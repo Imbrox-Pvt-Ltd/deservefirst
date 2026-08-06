@@ -34,6 +34,7 @@ import {
 
 import { chooseStore, createAccount, lookupEmail, signIn } from '../app/actions/auth';
 import { SignInAlternatives } from './SignInAlternatives';
+import type { SignInMethod } from '../lib/sign-in-methods';
 
 type Store = { id: string; handle: string; name: string };
 type Step = 'email' | 'password' | 'signup' | 'store';
@@ -52,7 +53,14 @@ const MIN_PASSWORD = 8;
 
 const NEED_HELP = 'Need help? Contact your store owner or administrator.';
 
-export function SignIn({ returnPath }: { returnPath: string }) {
+export function SignIn({
+  returnPath,
+  methods,
+}: {
+  returnPath: string;
+  /** From the server's registry. Empty is survivable — see lib/sign-in-methods. */
+  methods: readonly SignInMethod[];
+}) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('email');
   const [rid, setRid] = useState<string | null>(null);
@@ -297,7 +305,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       title="Log in"
       subtitle={`Continue to ${BRAND}`}
       pageNote={NEED_HELP}
-      footer={<SignInAlternatives />}
+      footer={<SignInAlternatives methods={methods} />}
     >
       <form
         onSubmit={(event) => {

@@ -52,6 +52,7 @@ import { bootstrap, newRequestId } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
+import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -546,6 +547,40 @@ async function start(): Promise<void> {
   // store scope, and here there is not one yet.
 
   const auth = new AuthController(platform.auth);
+  const signInMethods = createSignInMethodRegistry();
+
+  /**
+   * What may be offered on one sign-in screen.
+   *
+   * Public and unauthenticated by necessity — it is read before anyone has
+   * identified themselves. It discloses nothing about any account: the same
+   * answer comes back for every caller, because it describes the INSTALL, not
+   * a person.
+   */
+  app.get(`/${API_VERSION}/auth/methods`, async (request) => {
+    const context = await contextFor(request as never);
+    const query = (request.query ?? {}) as Record<string, string | undefined>;
+
+    const surface = query.surface === 'signup' ? 'signup' : 'login';
+    const intent = query.intent === 'partner' ? 'partner' : 'store';
+
+    return success(
+      {
+        surface,
+        intent,
+        methods: signInMethods.forSurface(surface, intent).map((method) => ({
+          id: method.id,
+          kind: method.kind,
+          label: method.label,
+          available: method.available,
+          // The reason is for a merchant reading logs, not for the visitor —
+          // the screen says "coming soon" and does not repeat this.
+          unavailableReason: method.unavailableReason ?? null,
+        })),
+      },
+      { requestId: context.requestId },
+    );
+  });
 
   const setSessionCookie = (reply: FastifyReply, sealed: string, expiresAt: Date) => {
     reply.header(

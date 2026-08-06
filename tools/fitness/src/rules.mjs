@@ -333,7 +333,36 @@ export const urlSafety = {
   description: 'No sensitive parameter names in URL schemas (§24.4)',
   run(sources) {
     const violations = [];
-    const sensitive = /['"](?:access_token|refresh_token|password|secret|api_key|apikey|ssn|cvv)['"]\s*[,:]/i;
+
+    /**
+     * Matched in PARAMETER position only, not wherever the word appears.
+     *
+     * It used to match any quoted occurrence followed by a comma or colon,
+     * which flagged `id: 'password'` — the name of a sign-in method, which
+     * travels as `?signup_strategy=password` and is the method's name rather
+     * than anybody's password. Widening a rule until it catches correct code
+     * teaches people to route around it, so it now matches the three shapes
+     * that actually put a secret in a URL:
+     *   ?password=…            a literal query string
+     *   params.set('password') built through URLSearchParams
+     *   { 'password': … }      a quoted key in a query schema
+     *
+     * A fourth — a bare `password: string` — was tried and removed. It matches
+     * TYPE ANNOTATIONS rather than URLs, and flagged two pieces of correct
+     * code: the `secret: string` parameter of the otpauth:// builder, where the
+     * secret is required by the TOTP standard and the URI only ever becomes a
+     * QR code, and the `{ access_token: string }` shape of a JSON response body,
+     * which is not a URL at all.
+     */
+    const WORDS = 'access_token|refresh_token|password|secret|api_key|apikey|ssn|cvv';
+    const sensitive = new RegExp(
+      [
+        String.raw`[?&](?:${WORDS})=`,
+        String.raw`\.(?:set|append|get|has|delete)\(\s*['"](?:${WORDS})['"]`,
+        String.raw`['"](?:${WORDS})['"]\s*:`,
+      ].join('|'),
+      'i',
+    );
     for (const source of sources) {
       if (!/URLSearchParams|searchParams|\?\w+=/.test(source.text)) continue;
       if (source.relativePath === 'packages/contracts/src/list-query.ts') continue;
