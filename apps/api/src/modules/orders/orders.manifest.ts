@@ -13,7 +13,7 @@
 
 import type { ModuleManifest } from '@deservefirst/contracts';
 
-import { requestResource } from './contracts';
+import { orderResource, requestResource } from './contracts';
 
 export const ordersManifest: ModuleManifest = {
   id: 'orders',
@@ -109,15 +109,36 @@ export const ordersManifest: ModuleManifest = {
     },
   ],
 
-  resources: [requestResource],
+  resources: [
+    orderResource,
+    requestResource,
+  ],
 
   routes: [
+    { path: '/store/:handle/orders', screen: 'ListScreen', entity: 'Order', permission: 'orders.read' },
+    { path: '/store/:handle/orders/:id', screen: 'DetailScreen', entity: 'Order', permission: 'orders.read' },
     { path: '/store/:handle/requests', screen: 'ListScreen', entity: 'Request', permission: 'orders.read' },
     { path: '/store/:handle/requests/new', screen: 'CreateScreen', entity: 'Request', permission: 'orders.manage' },
     { path: '/store/:handle/requests/:id', screen: 'DetailScreen', entity: 'Request', permission: 'orders.read' },
   ],
 
   navigation: [
+    {
+      /**
+       * Its own entry, beside Requests rather than inside it.
+       *
+       * A request is something a merchant answers; an order is something they
+       * fulfil. The reference admin keeps Orders as a top-level destination and
+       * folds the pre-order states beneath it, and a merchant looking for
+       * "where are my orders" should not have to know they were once requests.
+       */
+      id: 'orders-placed',
+      label: 'Orders',
+      path: '/store/:handle/orders',
+      section: 'primary',
+      position: 9,
+      permission: 'orders.read',
+    },
     {
       // Claims the reference admin's "Orders" slot rather than sitting beside
       // it. This module IS that section — a buyer request is how an order

@@ -26,6 +26,8 @@ import {
 
 const rate = (overrides = {}) => ({
   id: 'osr_1',
+  // Empty is "rest of world" — most stores start with exactly one zone.
+  countries: [],
   code: 'standard',
   name: 'Standard delivery',
   description: '2–3 working days',
@@ -37,9 +39,9 @@ const rate = (overrides = {}) => ({
   ...overrides,
 });
 
-const order = (items) => ({
+const order = (items, countryCode = 'GB') => ({
   currency: 'GBP',
-  destination: { countryCode: 'GB' },
+  destination: { countryCode },
   items,
 });
 
@@ -203,4 +205,53 @@ test('a rate with no code is refused, because a saved choice is matched on it', 
 
 test('a rate a customer cannot name is refused', async () => {
   assert.throws(() => assertOfflineRateValid(rate({ name: '' })), OfflineRateInvalidError);
+});
+
+// ------------------------------------------------------------------- zones
+
+test('a rate that names no countries reaches everywhere', async () => {
+  /**
+   * The reason empty has to mean "everywhere" rather than "nowhere": a store
+   * whose zones all name countries would quote nothing at all to a customer it
+   * had not thought about, and a checkout with no delivery option cannot be
+   * completed.
+   */
+  assert.equal(applies(rate(), order([item(100)], 'GB')), true);
+  assert.equal(applies(rate(), order([item(100)], 'JP')), true);
+  assert.equal(applies(rate(), order([item(100)], '')), true);
+});
+
+test('a zone only applies to the countries it names', async () => {
+  /**
+   * £4.99 at home and £12 abroad is one rate with two prices, not two
+   * unrelated ones — which is why the destination decides before anything else
+   * is considered.
+   */
+  const domestic = rate({ countries: ['GB'] });
+  assert.equal(applies(domestic, order([item(100)], 'GB')), true);
+  assert.equal(applies(domestic, order([item(100)], 'FR')), false);
+});
+
+test('a customer whose country is unknown gets only the unrestricted rates', async () => {
+  const domestic = rate({ countries: ['GB'] });
+  assert.equal(applies(domestic, order([item(100)], '')), false);
+  assert.equal(applies(rate(), order([item(100)], '')), true, 'rest of world still quotes');
+});
+
+test('a country is matched however it was written', async () => {
+  const zone = rate({ countries: ['GB'] });
+  assert.equal(applies(zone, order([item(100)], ' gb ')), true);
+});
+
+test('a zone and a threshold both have to be satisfied', async () => {
+  const freeAtHome = rate({ countries: ['GB'], basis: 'price_based', priceMinor: 0, min: 5000 });
+  assert.equal(applies(freeAtHome, order([item(5000)], 'GB')), true);
+  assert.equal(applies(freeAtHome, order([item(4000)], 'GB')), false, 'below the threshold');
+  assert.equal(applies(freeAtHome, order([item(5000)], 'FR')), false, 'outside the zone');
+});
+
+test('a country code that is not one is refused at configuration time', async () => {
+  assert.throws(() => assertOfflineRateValid(rate({ countries: ['GBR'] })), OfflineRateInvalidError);
+  assert.throws(() => assertOfflineRateValid(rate({ countries: ['gb'] })), OfflineRateInvalidError);
+  assertOfflineRateValid(rate({ countries: ['GB', 'IE'] }));
 });

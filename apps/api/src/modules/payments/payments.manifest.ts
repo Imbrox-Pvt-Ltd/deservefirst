@@ -8,6 +8,8 @@
 
 import type { ModuleManifest } from '@deservefirst/contracts';
 
+import { offlinePaymentMethodResource } from './contracts';
+
 export const paymentsManifest: ModuleManifest = {
   id: 'payments',
   version: '0.1.0',
@@ -22,7 +24,31 @@ export const paymentsManifest: ModuleManifest = {
 
   // Declare only what this module actually supplies; each capability's contract
   // is validated at boot and a missing piece fails the load loudly (§31.7).
-  capabilities: ['entities', 'permissions', 'events'],
+  resources: [offlinePaymentMethodResource],
+
+  routes: [
+    { path: '/store/:handle/settings/payment-methods', screen: 'ListScreen', entity: 'OfflinePaymentMethod', permission: 'payments.read' },
+    { path: '/store/:handle/settings/payment-methods/new', screen: 'CreateScreen', entity: 'OfflinePaymentMethod', permission: 'payments.write' },
+    { path: '/store/:handle/settings/payment-methods/:id', screen: 'DetailScreen', entity: 'OfflinePaymentMethod', permission: 'payments.read' },
+  ],
+
+  navigation: [
+    {
+      /**
+       * Under Settings, where the reference admin puts it and where a
+       * merchant looks: this is configured once and revisited, not a daily
+       * workspace.
+       */
+      id: 'payment-methods',
+      label: 'Payments',
+      path: '/store/:handle/settings/payment-methods',
+      section: 'settings',
+      position: 50,
+      permission: 'payments.read',
+    },
+  ],
+
+  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events'],
 
   entities: [
     {

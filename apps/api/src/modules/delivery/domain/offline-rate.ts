@@ -33,6 +33,19 @@ export type OfflineRateBasis = 'flat' | 'free' | 'price_based' | 'weight_based' 
 
 export interface OfflineRate {
   readonly id: string;
+  /**
+   * The zone this rate belongs to, as a list of country codes.
+   *
+   * Empty means everywhere — the "Rest of world" zone every store needs so a
+   * customer from an unlisted country is quoted something rather than told
+   * there is no delivery.
+   *
+   * Rates are grouped into zones because a merchant charges differently by
+   * destination and nothing else about the rate changes: £4.99 at home and £12
+   * abroad is one rate with two prices, not two unrelated ones. Without this a
+   * store can only have a single set of prices for the whole world.
+   */
+  readonly countries: readonly string[];
   /** The service code a customer's choice is remembered by. */
   readonly code: string;
   /** What a customer sees — "Standard delivery", "Collect in store". */
@@ -94,6 +107,15 @@ export function assertOfflineRateValid(rate: OfflineRate): void {
     throw new OfflineRateInvalidError('min', 'cannot be negative.');
   }
 
+  for (const country of rate.countries) {
+    if (!/^[A-Z]{2}$/.test(country)) {
+      throw new OfflineRateInvalidError(
+        'countries',
+        `expects ISO 3166-1 alpha-2 codes; got "${country}".`,
+      );
+    }
+  }
+
   /**
    * A band that ends before it begins matches nothing.
    *
@@ -127,6 +149,19 @@ function measureFor(rate: OfflineRate, request: RateRequest): number | null {
  */
 export function applies(rate: OfflineRate, request: RateRequest): boolean {
   if (!rate.active) return false;
+
+  /**
+   * The destination decides the zone before anything else is considered.
+   *
+   * An unknown destination matches only the unrestricted rates, which is why an
+   * empty list has to mean "everywhere": a store whose zones all name countries
+   * would otherwise quote nothing at all to a customer it has not thought
+   * about, and a checkout with no delivery option cannot be completed.
+   */
+  if (rate.countries.length > 0) {
+    const destination = request.destination.countryCode.trim().toUpperCase();
+    if (destination === '' || !rate.countries.includes(destination)) return false;
+  }
 
   const measure = measureFor(rate, request);
   if (measure === null) return true;

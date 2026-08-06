@@ -969,6 +969,23 @@ export async function bootstrap(): Promise<Platform> {
    * Stripe — without this function changing shape, which is the whole reason
    * first-party methods were built as providers rather than beside them.
    */
+  const safeJson = (value: string): unknown => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  };
+
+  /** A JSON country column as codes, ignoring anything that is not one. */
+  const parseCountryList = (value: unknown): string[] => {
+    const raw = typeof value === 'string' ? safeJson(value) : value;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((entry) => String(entry ?? '').trim().toUpperCase())
+      .filter((entry) => /^[A-Z]{2}$/.test(entry));
+  };
+
   const storeOfferingFor = (storeId: string, currency: string) => ({
     rates: async () => {
       const rows = await executor.query<Record<string, unknown>>(
@@ -983,6 +1000,8 @@ export async function bootstrap(): Promise<Platform> {
         name: String(row.name ?? ''),
         description: String(row.description ?? ''),
         basis: String(row.basis ?? 'flat') as never,
+        // Empty means "rest of world" — see the note on OfflineRate.countries.
+        countries: parseCountryList(row.countries),
         priceMinor: Number(row.price_amount_minor ?? 0),
         min: row.min_value === null || row.min_value === undefined ? null : Number(row.min_value),
         max: row.max_value === null || row.max_value === undefined ? null : Number(row.max_value),

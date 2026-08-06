@@ -80,8 +80,15 @@ test('three product modules compose into one admin', () => {
   registry.seal();
 
   const nav = registry.navigation().map((entry) => entry.item.label);
-  // Sorted by declared position across three independent manifests.
-  assert.deepEqual(nav, ['Requests', 'Products', 'Collections', 'Customers']);
+  /**
+   * Sorted by declared position across independent manifests.
+   *
+   * Orders sits above Requests because the orders module now contributes both:
+   * a request is something a merchant answers, an order is something they
+   * fulfil, and a merchant looking for "where are my orders" should not have to
+   * know they were once requests.
+   */
+  assert.deepEqual(nav, ['Orders', 'Requests', 'Products', 'Collections', 'Customers']);
 
   const permissions = new Set(registry.permissions().map((entry) => entry.item.key));
   for (const entry of registry.routes()) {
