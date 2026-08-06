@@ -153,6 +153,7 @@ import {
   SqlTransferRepository,
 } from './modules/inventory/infrastructure';
 import { ordersManifest } from './modules/orders/orders.manifest';
+import { paymentsManifest } from './modules/payments/payments.manifest';
 import { RequestService } from './modules/orders/application';
 import { SqlRequestRepository } from './modules/orders/infrastructure';
 import { CollectionService, ProductService } from './modules/catalog/application';
@@ -264,6 +265,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(catalogManifest);
   registry.register(customersManifest);
   registry.register(ordersManifest);
+  registry.register(paymentsManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
   registry.register(appsManifest);

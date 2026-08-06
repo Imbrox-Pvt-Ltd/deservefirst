@@ -20,6 +20,7 @@ import { contentManifest } from './modules/content/content.manifest';
 import { customersManifest } from './modules/customers/customers.manifest';
 import { inventoryManifest } from './modules/inventory/inventory.manifest';
 import { ordersManifest } from './modules/orders/orders.manifest';
+import { paymentsManifest } from './modules/payments/payments.manifest';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { contentController } from './modules/content/api/content.controller';
 import { customersController } from './modules/customers/api/customers.controller';
@@ -65,6 +66,7 @@ export function describePlatform(): {
     catalogManifest,
     customersManifest,
     ordersManifest,
+    paymentsManifest,
     contentManifest,
     inventoryManifest,
     appsManifest,
