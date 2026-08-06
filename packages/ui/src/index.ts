@@ -13,6 +13,8 @@ export * from './components/AdminFrame';
 export * from './components/AuthShell';
 export * from './components/UnavailableSection';
 export * from './theme/tokens';
+export * from './theme/color-scheme';
+export * from './theme/ColorSchemeProvider';
 export * from './templates/use-list-state';
 export * from './templates/ListScreen';
 export * from './templates/DetailScreen';

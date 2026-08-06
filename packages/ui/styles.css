@@ -3,6 +3,38 @@
 @import '@shopify/polaris/build/esm/styles.css';
 
 /* ---------------------------------------------------------------------------
+   Dark theme: the gaps the library leaves.
+
+   Its dark theme is marked experimental by its authors, and the reason is
+   measurable — it overrides 40 custom properties where the light theme defines
+   452. What it covers is the core ramp: backgrounds, text, icons, fills and
+   their hover/selected states. What it does NOT cover is every token that then
+   keeps its LIGHT value on a dark surface.
+
+   Two of those are load-bearing, so we define them rather than ship a screen
+   that is half dark:
+
+   - `bg-surface-secondary` is the panel behind a card. Left light, it renders a
+     near-white slab in the middle of a dark page — the single most obvious way
+     a dark mode looks broken.
+   - `border` is every card and field outline. Left at its light value it is
+     brighter than the surface it divides, so borders glow.
+
+   Values follow the library's own dark ramp rather than being invented: the
+   surface it defines is #303030 and the secondary border it defines is #4a4a4a,
+   so a secondary surface sits just below the first and the border matches the
+   second. Anything the library later defines itself will override this, because
+   its own rules load above.
+   --------------------------------------------------------------------------- */
+
+.p-theme-dark-experimental {
+  --p-color-bg-surface-secondary: rgba(38, 38, 38, 1);
+  --p-color-bg-surface-secondary-selected: rgba(74, 74, 74, 1);
+  --p-color-border: rgba(74, 74, 74, 1);
+  --p-color-border-hover: rgba(97, 97, 97, 1);
+}
+
+/* ---------------------------------------------------------------------------
    Admin chrome (AdminFrame)
 
    Measured from the captured reference admin at 2× and halved: a 56px dark bar,
@@ -15,13 +47,22 @@
 .df-shell {
   --df-topbar-h: 56px;
   --df-nav-w: 240px;
+
+  /* The top bar is dark in BOTH themes, which is not an oversight. It is dark
+     in the reference's light mode too — it reads as the application's frame
+     rather than as part of the page, and a bar that inverts with the theme
+     stops being a constant. These four stay literal for that reason. */
   --df-bar: #1a1a1a;
   --df-bar-raised: #303030;
   --df-bar-text: #e3e3e3;
   --df-bar-muted: #b5b5b5;
-  --df-nav-bg: #ebebeb;
-  --df-ink: #303030;
-  --df-ink-muted: #616161;
+
+  /* These do follow the theme. The rail and body text sit against the page, so
+     leaving them literal is what would put a light-grey rail and near-black
+     text on a dark screen. */
+  --df-nav-bg: var(--p-color-bg-surface-secondary);
+  --df-ink: var(--p-color-text);
+  --df-ink-muted: var(--p-color-text-secondary);
 
   display: flex;
   flex-direction: column;
@@ -279,7 +320,7 @@
   min-width: 240px;
   padding: 6px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--p-color-bg-surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 
@@ -300,17 +341,33 @@
 }
 
 .df-storemenu__item:hover {
-  background: #f1f1f1;
+  background: var(--p-color-bg-surface-hover);
 }
 
 .df-storemenu__item[aria-current='true'] {
   font-weight: 600;
 }
 
+.df-storemenu__label {
+  padding: 6px 8px 2px;
+  color: var(--df-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Pushed to the trailing edge so the three appearance rows read as one control
+   with a current value, rather than as a list with a stray glyph in it. */
+.df-storemenu__check {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .df-storemenu__divider {
   height: 1px;
   margin: 6px 4px;
-  background: #e3e3e3;
+  background: var(--p-color-border);
 }
 
 /* --- body ------------------------------------------------------------------ */
@@ -394,12 +451,12 @@
 }
 
 .df-navrow--open {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--p-color-bg-surface-secondary-hover, rgba(255, 255, 255, 0.55));
 }
 
 .df-navrow--selected,
 .df-navrow--selected:hover {
-  background: #fff;
+  background: var(--p-color-bg-surface);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
@@ -458,7 +515,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
-  background: #f7f7f7;
+  background: var(--p-color-bg);
   border-top-left-radius: 12px;
 }
 

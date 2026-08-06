@@ -20,6 +20,18 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Icon, isIconName } from './icons';
 import type { NavSection } from '../navigation';
+import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
+import { useColorScheme } from '../theme/ColorSchemeProvider';
+
+/**
+ * "System" first, because it is the default and the one most people should
+ * leave alone — it follows the machine, including when the machine changes.
+ */
+const APPEARANCE_LABEL: Record<ColorSchemePreference, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+};
 
 export interface AdminFrameStore {
   readonly handle: string;
@@ -74,6 +86,7 @@ export function AdminFrame({
   children,
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
+  const { preference, setPreference } = useColorScheme();
   const [term, setTerm] = useState(searchTerm);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -220,6 +233,37 @@ export function AdminFrame({
                   >
                     All stores
                   </button>
+
+                  <div className="df-storemenu__divider" />
+                  <div className="df-storemenu__label">Appearance</div>
+                  {COLOR_SCHEME_PREFERENCES.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      /**
+                       * `menuitemradio`, not `menuitem`: these are three states
+                       * of one setting, and a screen reader should say which is
+                       * current rather than read three unrelated commands.
+                       */
+                      role="menuitemradio"
+                      aria-checked={preference === option}
+                      className="df-storemenu__item"
+                      /**
+                       * The menu deliberately stays open. The whole screen
+                       * changes colour behind it, and closing at the same
+                       * moment hides the control that did it — which is what
+                       * makes a theme picker feel like it did something else.
+                       */
+                      onClick={() => setPreference(option)}
+                    >
+                      {APPEARANCE_LABEL[option]}
+                      {preference === option ? (
+                        <span className="df-storemenu__check" aria-hidden="true">
+                          ✓
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
                   <button
                     type="button"
                     role="menuitem"
