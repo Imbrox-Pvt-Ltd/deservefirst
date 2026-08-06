@@ -180,4 +180,53 @@ export class SqlOrderRepository {
 
     return { id: sessionId };
   }
+  /** The total of one order, for the confirmation page. */
+  async totalFor(orderId: string): Promise<number> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('total_amount_minor')} AS total FROM ${this.q('orders')}
+        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
+          AND ${this.q('id')} = ${bind.add(orderId)} LIMIT 1`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  /**
+   * The order a checkout became.
+   *
+   * Found through the checkout's own `order_id` rather than by searching orders
+   * for a checkout column — the link belongs to the checkout, and duplicating
+   * it would give two answers that can disagree.
+   */
+  async byCheckout(checkoutId: string): Promise<{
+    reference: string;
+    email: string;
+    totalMinor: number;
+    currency: string;
+    paymentStatus: string;
+  } | null> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT o.${this.q('reference')} AS reference, o.${this.q('email')} AS email,
+                        o.${this.q('total_amount_minor')} AS total, o.${this.q('total_currency')} AS currency,
+                        o.${this.q('payment_status')} AS payment_status
+           FROM ${this.q('checkouts')} c
+           JOIN ${this.q('orders')} o ON o.${this.q('id')} = c.${this.q('order_id')}
+          WHERE c.${this.q('store_id')} = ${bind.add(this.storeId())}
+            AND c.${this.q('id')} = ${bind.add(checkoutId)}
+          LIMIT 1`;
+
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const row = rows[0];
+    if (!row) return null;
+
+    return {
+      reference: String(row.reference),
+      email: String(row.email ?? ''),
+      totalMinor: Number(row.total ?? 0),
+      currency: String(row.currency ?? 'USD'),
+      paymentStatus: String(row.payment_status ?? 'unpaid'),
+    };
+  }
+
 }

@@ -51,6 +51,21 @@ export const paymentsManifest: ModuleManifest = {
     },
     {
       /**
+       * A payment a merchant collects themselves — cash on delivery, bank
+       * transfer, cheque. No provider, no callback; the platform fulfils it.
+       */
+      name: 'OfflinePaymentMethod',
+      tableName: 'offline_payment_methods',
+      fields: [
+        { name: 'name', type: 'string', required: true, searchable: true },
+        // Required: a customer shown no instructions has no way to pay.
+        { name: 'instructions', type: 'text', required: true },
+        { name: 'requiresApproval', type: 'boolean', filterable: true },
+        { name: 'active', type: 'boolean', filterable: true },
+      ],
+    },
+    {
+      /**
        * One attempt to move money.
        *
        * `providerReference` is the provider's own id for it, kept so support

@@ -24,3 +24,4 @@ export * from './dns-probe';
 export * from './sql-domains';
 
 export * from './sql-editor-resources';
+export * from './storefront-checkout';

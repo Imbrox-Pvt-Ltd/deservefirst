@@ -93,6 +93,8 @@ import {
 import {
   PageRenderer,
   renderContentForHeader,
+  renderCheckoutPage,
+  renderOrderConfirmationPage,
   renderStoreNotFoundPage,
   withTitleFallback,
 } from '../application';
@@ -446,7 +448,9 @@ export class StorefrontHandler {
 
     return withRequestContext(storefrontContext(store.storeId), () =>
       input.method === 'POST'
-        ? input.path.startsWith('/cart/')
+        ? input.path.startsWith('/checkout')
+          ? this.checkoutPost(store, input)
+          : input.path.startsWith('/cart/')
           ? this.mutateRequest(store, input, canonicalPathOf(input.path))
           : this.submit(store, input)
         : this.serveCached(store, input),
@@ -604,6 +608,10 @@ export class StorefrontHandler {
      */
     if (path === '/search/suggest') {
       return this.suggest(store, input);
+    }
+
+    if (path.startsWith('/checkout/')) {
+      return this.checkoutPage(store, path);
     }
 
     /**
@@ -1941,6 +1949,147 @@ export class StorefrontHandler {
       body: '',
       cacheKey: null,
     };
+  }
+
+  /**
+   * The checkout page, rendered by the platform rather than by the theme.
+   *
+   * A checkout is where money and addresses are handled, and a theme is
+   * merchant-editable code — see `application/checkout-page.ts`. Never cached
+   * and never indexed: it holds one person's address and total.
+   */
+  private async checkoutPage(store: ResolvedStore, path: string): Promise<StorefrontResponse> {
+    const checkout = store.checkout;
+    if (!checkout) return text(404, 'This store cannot take orders yet.');
+
+    const [, , token = '', tail] = path.split('/');
+    if (token === '') return text(404, 'No such checkout.');
+
+    if (tail === 'confirmation') {
+      const placed = await checkout.confirmation(token);
+      if (!placed) return text(404, 'No such order.');
+      return this.privatePage(renderOrderConfirmationPage(placed));
+    }
+
+    const view = await checkout.view(token);
+    if (!view) return text(404, 'No such checkout.');
+
+    /**
+     * A placed checkout shows its confirmation instead of its form.
+     *
+     * Somebody pressing back after paying would otherwise see a live-looking
+     * checkout for an order that already exists, and press the button again.
+     */
+    if (view.placedReference) {
+      return {
+        status: 303,
+        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
+        body: '',
+        cacheKey: null,
+      };
+    }
+
+    return this.privatePage(renderCheckoutPage({ ...view, error: null }));
+  }
+
+  /**
+   * Every write a checkout takes: opening one, saving a step, placing it.
+   *
+   * All of them refuse a cross-site POST for the same reason the cart does —
+   * the browser sends `Origin` on every one and cannot be made to lie about it.
+   */
+  private async checkoutPost(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    const checkout = store.checkout;
+    if (!checkout) return text(404, 'This store cannot take orders yet.');
+    if (!this.sameOrigin(input)) return text(403, 'That request did not come from this store.');
+
+    const path = canonicalPathOf(input.path);
+    const fields = input.form ?? {};
+
+    /**
+     * Opening one needs the cart token, not a checkout token — this is the
+     * moment a basket becomes something being bought.
+     */
+    if (path === '/checkout') {
+      const cart = requestTokenFrom(input.cookies);
+      if (!cart) return text(422, 'There is nothing to check out.');
+
+      const token = await checkout.open(cart);
+      if (!token) return text(422, 'There is nothing to check out.');
+
+      return {
+        status: 303,
+        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}`, 'cache-control': 'no-store' },
+        body: '',
+        cacheKey: null,
+      };
+    }
+
+    const [, , token = '', tail] = path.split('/');
+    if (token === '') return text(404, 'No such checkout.');
+
+    if (tail === 'place') {
+      try {
+        await checkout.place(token);
+      } catch (error) {
+        /**
+         * A refusal re-renders the checkout with the reason on it.
+         *
+         * The customer is mid-purchase; a bare error page loses everything they
+         * typed and tells them nothing about which step to fix.
+         */
+        const view = await checkout.view(token);
+        if (!view) return text(404, 'No such checkout.');
+        return this.privatePage(
+          renderCheckoutPage({ ...view, error: error instanceof Error ? error.message : 'That did not work.' }),
+          422,
+        );
+      }
+
+      return {
+        status: 303,
+        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
+        body: '',
+        cacheKey: null,
+      };
+    }
+
+    await checkout.update(token, fields);
+    return {
+      status: 303,
+      headers: { ...SECURITY_HEADERS, location: `/checkout/${token}`, 'cache-control': 'no-store' },
+      body: '',
+      cacheKey: null,
+    };
+  }
+
+  /** A page holding one person's order: never cached, never indexed. */
+  private privatePage(html: string, status = 200): StorefrontResponse {
+    return {
+      status,
+      headers: {
+        ...SECURITY_HEADERS,
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+      body: html,
+      cacheKey: null,
+    };
+  }
+
+  /** The browser sends Origin on every POST and cannot be made to lie about it. */
+  private sameOrigin(input: StorefrontRequestInput): boolean {
+    const origin = (input.origin ?? '').trim();
+    if (origin === '') return true;
+    try {
+      return new URL(origin).host.toLowerCase().replace(/:\d+$/, '') === normaliseHost(input.host);
+    } catch {
+      return false;
+    }
   }
 
   private async robots(store: ResolvedStore, host: string): Promise<StorefrontResponse> {

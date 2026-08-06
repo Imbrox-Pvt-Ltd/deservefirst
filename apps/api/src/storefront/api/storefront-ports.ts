@@ -233,6 +233,16 @@ export interface ResolvedStore {
   /** Absent for a store that cannot yet take submissions. */
   readonly submissions?: StorefrontSubmissions;
   /**
+   * The checkout, as far as the storefront needs to drive it.
+   *
+   * A port rather than the modules themselves: the storefront answers a URL and
+   * renders HTML, and knowing that a checkout becomes a `Checkout` aggregate
+   * and an `Order` would tie the transport to two modules it has no business
+   * depending on.
+   */
+  readonly checkout?: StorefrontCheckout;
+
+  /**
    * A store not yet open. Renders the password page and disallows crawling.
    */
   readonly closed?: boolean;
@@ -278,6 +288,52 @@ export interface StoreResolver {
  * decision that belongs to whoever owns enquiries, not to the transport that
  * received one.
  */
+/**
+ * Driving a checkout from the storefront.
+ *
+ * Every method takes the customer's token rather than an id, because the token
+ * is what a URL can safely carry — an id would let somebody walk other people's
+ * checkouts by counting.
+ */
+export interface StorefrontCheckout {
+  /** Opens one from the draft request behind a cart token, returning its token. */
+  open(requestToken: string): Promise<string | null>;
+  /** Everything the page renders, or null if the token names nothing. */
+  view(token: string): Promise<CheckoutView | null>;
+  /** Records one step. Unknown fields are ignored rather than refused. */
+  update(token: string, fields: Readonly<Record<string, string>>): Promise<void>;
+  /** Places it, returning what the confirmation page shows. */
+  place(token: string): Promise<PlacedView>;
+  /** The confirmation, so a refresh does not re-place anything. */
+  confirmation(token: string): Promise<PlacedView | null>;
+}
+
+export interface CheckoutView {
+  readonly token: string;
+  readonly currency: string;
+  readonly lines: readonly { title: string; quantity: number; unitPriceMinor: number }[];
+  readonly subtotalMinor: number;
+  readonly email: string | null;
+  readonly address: Readonly<Record<string, string>> | null;
+  readonly rates: readonly { code: string; name: string; description: string; totalMinor: number }[];
+  readonly chosenRateCode: string | null;
+  readonly methods: readonly { id: string; name: string; instructions: string | null }[];
+  readonly chosenMethodId: string | null;
+  readonly taxMinor: number | null;
+  readonly missing: readonly string[];
+  /** Set once placed, so the page can redirect instead of rendering a form. */
+  readonly placedReference: string | null;
+}
+
+export interface PlacedView {
+  readonly reference: string;
+  readonly email: string;
+  readonly totalMinor: number;
+  readonly currency: string;
+  readonly instructions: string | null;
+  readonly paid: boolean;
+}
+
 export interface StorefrontSubmissions {
   /**
    * Records a quote request. Phase-1 commerce is request-only (D10), so this is

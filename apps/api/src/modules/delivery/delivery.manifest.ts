@@ -12,7 +12,7 @@ export const deliveryManifest: ModuleManifest = {
   id: 'delivery',
   version: '0.1.0',
   label: 'Delivery',
-  description: 'TODO: one sentence on what this module does for a merchant.',
+  description: 'How things get to a customer: the rates a merchant sets and the carriers that quote them.',
 
   entitlementKey: 'delivery',
   dependsOn: [
@@ -22,7 +22,37 @@ export const deliveryManifest: ModuleManifest = {
 
   // Declare only what this module actually supplies; each capability's contract
   // is validated at boot and a missing piece fails the load loudly (§31.7).
-  capabilities: ['permissions'],
+  capabilities: ['entities', 'permissions'],
+
+  entities: [
+    {
+      /**
+       * A rate a merchant set themselves — flat, free over a threshold,
+       * collection. Carrier apps register separately and their rates join the
+       * same list at checkout.
+       */
+      name: 'OfflineShippingRate',
+      tableName: 'offline_shipping_rates',
+      fields: [
+        // The identity a customer's saved choice is matched on, so renaming the
+        // rate does not silently reselect a different service.
+        { name: 'code', type: 'string', required: true, indexed: true, filterable: true },
+        { name: 'name', type: 'string', required: true, searchable: true },
+        { name: 'description', type: 'text' },
+        {
+          name: 'basis',
+          type: 'enum',
+          values: ['flat', 'free', 'price_based', 'weight_based', 'pickup'],
+          filterable: true,
+        },
+        { name: 'price', type: 'money' },
+        // Inclusive at both ends — "free over £50" includes a £50 order.
+        { name: 'minValue', type: 'decimal' },
+        { name: 'maxValue', type: 'decimal' },
+        { name: 'active', type: 'boolean', filterable: true },
+      ],
+    },
+  ],
 
   permissions: [
     {

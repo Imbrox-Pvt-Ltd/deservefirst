@@ -15,7 +15,14 @@
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
-import type { ResolvedStore, StorefrontSubmissions, StoreResolver } from '../api/storefront-ports';
+import type {
+  ResolvedStore,
+  StorefrontCheckout,
+  StorefrontSubmissions,
+  StoreResolver,
+} from '../api/storefront-ports';
+
+
 import type { ThemeSource } from '../domain';
 import { FilesystemThemeSource } from './filesystem-theme-source';
 import { SqlStorefrontData } from './sql-storefront-data';
@@ -33,6 +40,8 @@ export interface StoreResolverOptions {
    * store happened to construct it.
    */
   readonly submissionsFor?: (storeId: string, currency: string) => StorefrontSubmissions;
+  /** Absent for a store on a plan that cannot take orders. */
+  readonly checkoutFor?: (storeId: string, currency: string) => StorefrontCheckout;
   /**
    * Where a theme's files live, given its id and what it points at.
    *
@@ -130,6 +139,7 @@ export class SqlStoreResolver implements StoreResolver {
        * The handler says so plainly rather than pretending a form worked, which
        * would lose a customer's enquiry silently.
        */
+      checkout: this.options.checkoutFor?.(String(row.id), String(row.base_currency ?? 'USD')),
       submissions: this.options.submissionsFor?.(
         storeId,
         String(row.base_currency ?? 'USD'),

@@ -34,6 +34,7 @@ import {
   SqlDraftStore,
   SqlEditorResources,
   SqlMessageStatus,
+  SqlStorefrontCheckout,
   SqlStorefrontSubmissions,
   SqlStoreResolver,
   SqlThemeRepository,
@@ -122,6 +123,8 @@ import { ordersController } from './modules/orders/api/orders.controller';
 import { catalogManifest } from './modules/catalog/catalog.manifest';
 import { customersManifest } from './modules/customers/customers.manifest';
 import { CompanyService, CustomerService, SegmentService } from './modules/customers/application';
+import { SqlCheckoutRepository } from './modules/checkout/infrastructure';
+import { SqlOrderRepository } from './modules/orders/infrastructure';
 import {
   CustomerRepositoryImpl,
   SqlCompanyRepository,
@@ -958,11 +961,119 @@ export async function bootstrap(): Promise<Platform> {
     });
   }
 
+  /**
+   * What a store offers a customer at checkout.
+   *
+   * Reads the merchant's own configuration. Everything here is a list that a
+   * carrier or payment APP joins later — `rates` gains UPS, `methods` gains
+   * Stripe — without this function changing shape, which is the whole reason
+   * first-party methods were built as providers rather than beside them.
+   */
+  const storeOfferingFor = (storeId: string, currency: string) => ({
+    rates: async () => {
+      const rows = await executor.query<Record<string, unknown>>(
+        `SELECT * FROM ${dialect.quoteIdentifier('offline_shipping_rates')}
+          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
+            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
+        [storeId],
+      );
+      return rows.map((row) => ({
+        id: String(row.id),
+        code: String(row.code ?? ''),
+        name: String(row.name ?? ''),
+        description: String(row.description ?? ''),
+        basis: String(row.basis ?? 'flat') as never,
+        priceMinor: Number(row.price_amount_minor ?? 0),
+        min: row.min_value === null || row.min_value === undefined ? null : Number(row.min_value),
+        max: row.max_value === null || row.max_value === undefined ? null : Number(row.max_value),
+        active: row.active === 1 || row.active === true,
+      }));
+    },
+
+    methods: async () => {
+      const rows = await executor.query<Record<string, unknown>>(
+        `SELECT * FROM ${dialect.quoteIdentifier('offline_payment_methods')}
+          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
+            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
+        [storeId],
+      );
+      return rows.map((row) => ({
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        instructions: String(row.instructions ?? ''),
+        requiresApproval: row.requires_approval === 1 || row.requires_approval === true,
+        active: row.active === 1 || row.active === true,
+      }));
+    },
+
+    taxMode: async () =>
+      (((await settings.get('taxMode', storeId as never)).value as string) ?? 'none') as
+        | 'none'
+        | 'provider',
+
+    /**
+     * The draft request behind a cart token — only if it has something in it.
+     *
+     * An empty basket producing a checkout would give a customer a page with a
+     * "place order" button and nothing to order.
+     */
+    requestForCart: async (cartToken: string) => {
+      const rows = await executor.query<Record<string, unknown>>(
+        `SELECT ${dialect.quoteIdentifier('id')}, ${dialect.quoteIdentifier('currency')},
+                ${dialect.quoteIdentifier('line_count')}
+           FROM ${dialect.quoteIdentifier('requests')}
+          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
+            AND ${dialect.quoteIdentifier('handle')} = ${dialect.placeholder(2)}
+            AND ${dialect.quoteIdentifier('status')} = 'draft'
+            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL
+          LIMIT 1`,
+        [storeId, cartToken],
+      );
+      const row = rows[0];
+      if (!row || Number(row.line_count ?? 0) === 0) return null;
+      return { id: String(row.id), currency: String(row.currency ?? currency) };
+    },
+
+    lineDetails: async (checkoutId: string) => {
+      const rows = await executor.query<Record<string, unknown>>(
+        `SELECT ${dialect.quoteIdentifier('variant_id')} AS variant_id,
+                ${dialect.quoteIdentifier('product_id')} AS product_id,
+                ${dialect.quoteIdentifier('title')} AS title,
+                ${dialect.quoteIdentifier('sku')} AS sku
+           FROM ${dialect.quoteIdentifier('checkout_lines')}
+          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
+            AND ${dialect.quoteIdentifier('checkout_id')} = ${dialect.placeholder(2)}
+            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
+        [storeId, checkoutId],
+      );
+      return rows.map((row) => ({
+        variantId: String(row.variant_id ?? ''),
+        productId: String(row.product_id ?? ''),
+        title: String(row.title ?? ''),
+        sku: (row.sku as string | null) ?? null,
+      }));
+    },
+  });
+
   const storefront = new StorefrontHandler(
     new SqlStoreResolver(
       executor,
       {
         submissionsFor: storefrontSubmissionsFor,
+        /**
+         * The checkout, built per store like everything else here.
+         *
+         * The offering it reads — rates, payment methods, tax mode — is the
+         * merchant's own configuration. Carrier and payment APPS join those
+         * lists later without this wiring changing, which is the point of the
+         * provider model.
+         */
+        checkoutFor: (storeId, currency) =>
+          new SqlStorefrontCheckout(
+            new SqlCheckoutRepository(executor, dialect),
+            new SqlOrderRepository(executor, dialect),
+            storeOfferingFor(storeId, currency),
+          ),
         // The same function the editor uses. Two copies of this disagreed the
         // moment versions existed, and a successful publish 500'd the store.
         themeSourceFor,

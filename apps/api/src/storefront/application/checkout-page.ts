@@ -1,0 +1,301 @@
+/**
+ * Storefront · application/checkout-page.ts
+ * The checkout, rendered by the platform rather than by the theme.
+ *
+ * Deliberately not a theme template. A checkout is where money and addresses
+ * are handled, and a theme is merchant-editable code — putting the payment step
+ * inside it would mean every theme edit is a change to the surface that takes
+ * card details, and every theme bug is a checkout bug. Keeping it here also
+ * means a store with a half-finished theme can still take an order.
+ *
+ * Plain HTML forms, no JavaScript. Not nostalgia: a checkout that needs a
+ * script to submit is one that fails silently on a bad connection, an old
+ * phone, or a blocked bundle — and it fails at the exact moment the customer
+ * was about to pay. Everything here works with the network dropping between
+ * every step, because each step is a separate POST that either happened or
+ * did not.
+ *
+ * Self-contained styles for the same reason as the store-not-found page: it has
+ * to render correctly when it is the only thing that worked.
+ * Layer: application.
+ */
+
+import { branding } from '@deservefirst/config';
+
+import { escapeHtml } from '../engine';
+
+export interface CheckoutLineView {
+  readonly title: string;
+  readonly quantity: number;
+  readonly unitPriceMinor: number;
+}
+
+export interface CheckoutRateView {
+  readonly code: string;
+  readonly name: string;
+  readonly description: string;
+  readonly totalMinor: number;
+}
+
+export interface CheckoutMethodView {
+  readonly id: string;
+  readonly name: string;
+  readonly instructions: string | null;
+}
+
+export interface CheckoutPageView {
+  readonly token: string;
+  readonly currency: string;
+  readonly lines: readonly CheckoutLineView[];
+  readonly subtotalMinor: number;
+  readonly email: string | null;
+  readonly address: Readonly<Record<string, string>> | null;
+  readonly rates: readonly CheckoutRateView[];
+  readonly chosenRateCode: string | null;
+  readonly methods: readonly CheckoutMethodView[];
+  readonly chosenMethodId: string | null;
+  readonly taxMinor: number | null;
+  readonly missing: readonly string[];
+  /** Shown above the form when a step was refused. */
+  readonly error: string | null;
+}
+
+/** Minor units as the customer reads them. */
+function money(minor: number, currency: string): string {
+  const symbols: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', INR: '₹', JPY: '¥' };
+  const symbol = symbols[currency.toUpperCase()];
+  const amount = (minor / 100).toFixed(2);
+  return symbol ? `${symbol}${amount}` : `${amount} ${currency.toUpperCase()}`;
+}
+
+/**
+ * What is still needed, said in words a customer can act on.
+ *
+ * The domain names these for programmers — `shipping_rate`, `payment_method`.
+ * Showing those to somebody trying to buy a shirt would be rude and useless.
+ */
+const MISSING_LABELS: Readonly<Record<string, string>> = {
+  lines: 'There is nothing in this order.',
+  email: 'Enter an email address so we can send your confirmation.',
+  shipping_address: 'Enter the address this should be delivered to.',
+  phone: 'Add a phone number — the shop needs to ring you about collection.',
+  shipping_rate: 'Choose how you would like this delivered.',
+  tax: 'This store has not finished setting up tax. Please contact them.',
+  payment_method: 'Choose how you would like to pay.',
+};
+
+const STYLES = `
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: #fafafa; color: #1a1a1a;
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 1.5rem; font-weight: 600; }
+  h2 { font-size: 1rem; margin: 2rem 0 0.75rem; font-weight: 600; }
+  section { background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+  label { display: block; margin: 0 0 0.75rem; }
+  label span { display: block; font-size: 0.85rem; color: #565656; margin-bottom: 0.25rem; }
+  input[type=text], input[type=email], input[type=tel] {
+    width: 100%; padding: 0.6rem; border: 1px solid #cfcfcf; border-radius: 6px; font: inherit;
+  }
+  .choice { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0; border-top: 1px solid #f0f0f0; }
+  .choice:first-of-type { border-top: 0; }
+  .choice small { display: block; color: #565656; }
+  .row { display: flex; justify-content: space-between; padding: 0.35rem 0; }
+  .row.total { border-top: 1px solid #e5e5e5; margin-top: 0.5rem; padding-top: 0.75rem; font-weight: 600; }
+  button {
+    font: inherit; padding: 0.7rem 1.2rem; border-radius: 6px; border: 0;
+    background: #1a1a1a; color: #fff; cursor: pointer;
+  }
+  button.secondary { background: #efefef; color: #1a1a1a; }
+  .notice { background: #fff4f4; border: 1px solid #f3c9c9; color: #8a1f1f; padding: 0.8rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+  .todo { color: #7a5c00; background: #fff9e6; border: 1px solid #f0dfae; padding: 0.8rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+  .todo ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+`;
+
+function field(name: string, label: string, value: string, type = 'text', required = true): string {
+  return `<label><span>${escapeHtml(label)}</span>
+    <input type="${type}" name="${escapeHtml(name)}" value="${escapeHtml(value)}"${required ? ' required' : ''}></label>`;
+}
+
+/**
+ * The checkout page.
+ *
+ * One form per decision. A single form for everything would mean a customer
+ * losing their address because they mistyped an email — each step stands alone
+ * so a refusal costs only that step.
+ */
+export function renderCheckoutPage(view: CheckoutPageView): string {
+  const platform = escapeHtml(branding.platformName);
+  const token = escapeHtml(view.token);
+  const address = view.address ?? {};
+
+  const lines = view.lines
+    .map(
+      (line) =>
+        `<div class="row"><span>${escapeHtml(line.title)} × ${line.quantity}</span>
+         <span>${escapeHtml(money(line.unitPriceMinor * line.quantity, view.currency))}</span></div>`,
+    )
+    .join('');
+
+  const chosenRate = view.rates.find((rate) => rate.code === view.chosenRateCode);
+  const shippingRow = chosenRate
+    ? `<div class="row"><span>Delivery — ${escapeHtml(chosenRate.name)}</span>
+       <span>${escapeHtml(money(chosenRate.totalMinor, view.currency))}</span></div>`
+    : '';
+
+  const taxRow =
+    view.taxMinor === null
+      ? ''
+      : `<div class="row"><span>Tax</span><span>${escapeHtml(money(view.taxMinor, view.currency))}</span></div>`;
+
+  const total =
+    chosenRate && view.taxMinor !== null
+      ? `<div class="row total"><span>Total</span>
+         <span>${escapeHtml(money(view.subtotalMinor + chosenRate.totalMinor + view.taxMinor, view.currency))}</span></div>`
+      : '';
+
+  const rates = view.rates
+    .map(
+      (rate) => `<div class="choice">
+        <input type="radio" id="rate-${escapeHtml(rate.code)}" name="rate" value="${escapeHtml(rate.code)}"
+          ${rate.code === view.chosenRateCode ? 'checked' : ''}>
+        <label for="rate-${escapeHtml(rate.code)}" style="margin:0">
+          <strong>${escapeHtml(rate.name)}</strong> — ${escapeHtml(money(rate.totalMinor, view.currency))}
+          ${rate.description ? `<small>${escapeHtml(rate.description)}</small>` : ''}
+        </label></div>`,
+    )
+    .join('');
+
+  const methods = view.methods
+    .map(
+      (method) => `<div class="choice">
+        <input type="radio" id="pm-${escapeHtml(method.id)}" name="payment_provider_id" value="${escapeHtml(method.id)}"
+          ${method.id === view.chosenMethodId ? 'checked' : ''}>
+        <label for="pm-${escapeHtml(method.id)}" style="margin:0">
+          <strong>${escapeHtml(method.name)}</strong>
+          ${method.instructions ? `<small>${escapeHtml(method.instructions)}</small>` : ''}
+        </label></div>`,
+    )
+    .join('');
+
+  const todo =
+    view.missing.length > 0
+      ? `<div class="todo"><strong>Before you can place this order:</strong><ul>${view.missing
+          .map((piece) => `<li>${escapeHtml(MISSING_LABELS[piece] ?? piece)}</li>`)
+          .join('')}</ul></div>`
+      : '';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout &middot; ${platform}</title>
+<meta name="robots" content="noindex, nofollow">
+<style>${STYLES}</style>
+</head>
+<body>
+<main>
+  <h1>Checkout</h1>
+  ${view.error ? `<div class="notice">${escapeHtml(view.error)}</div>` : ''}
+  ${todo}
+
+  <section>
+    <h2 style="margin-top:0">Your order</h2>
+    ${lines}
+    <div class="row"><span>Subtotal</span><span>${escapeHtml(money(view.subtotalMinor, view.currency))}</span></div>
+    ${shippingRow}${taxRow}${total}
+  </section>
+
+  <form method="post" action="/checkout/${token}">
+    <section>
+      <h2 style="margin-top:0">Contact</h2>
+      ${field('email', 'Email', view.email ?? '', 'email')}
+      <h2>Delivery address</h2>
+      ${field('name', 'Full name', String(address.name ?? ''))}
+      ${field('line1', 'Address', String(address.line1 ?? ''))}
+      ${field('line2', 'Address line 2', String(address.line2 ?? ''), 'text', false)}
+      ${field('city', 'City', String(address.city ?? ''))}
+      ${field('postalCode', 'Postcode', String(address.postalCode ?? ''), 'text', false)}
+      ${field('countryCode', 'Country code (e.g. GB)', String(address.countryCode ?? ''))}
+      ${field('phone', 'Phone (needed for collection)', String(address.phone ?? ''), 'tel', false)}
+      <button type="submit">Save contact and address</button>
+    </section>
+  </form>
+
+  ${
+    view.rates.length > 0
+      ? `<form method="post" action="/checkout/${token}">
+    <section><h2 style="margin-top:0">Delivery</h2>${rates}
+      <button type="submit" class="secondary">Choose delivery</button></section></form>`
+      : `<section><h2 style="margin-top:0">Delivery</h2>
+      <p>No delivery methods are available for this address yet.</p></section>`
+  }
+
+  ${
+    view.methods.length > 0
+      ? `<form method="post" action="/checkout/${token}">
+    <section><h2 style="margin-top:0">Payment</h2>${methods}
+      <button type="submit" class="secondary">Choose payment</button></section></form>`
+      : `<section><h2 style="margin-top:0">Payment</h2>
+      <p>This store has no payment methods set up yet.</p></section>`
+  }
+
+  <form method="post" action="/checkout/${token}/place">
+    <section>
+      <button type="submit"${view.missing.length > 0 ? ' disabled' : ''}>Place order</button>
+    </section>
+  </form>
+</main>
+</body>
+</html>`;
+}
+
+/**
+ * The page after the order exists.
+ *
+ * Shows the reference prominently because it is the one thing the customer will
+ * be asked for if anything goes wrong, and the payment instructions because for
+ * cash on delivery and bank transfer THIS is where the customer learns what to
+ * do — there is nothing else coming.
+ */
+export function renderOrderConfirmationPage(view: {
+  readonly reference: string;
+  readonly email: string;
+  readonly totalMinor: number;
+  readonly currency: string;
+  readonly instructions: string | null;
+  readonly paid: boolean;
+}): string {
+  const platform = escapeHtml(branding.platformName);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order ${escapeHtml(view.reference)} &middot; ${platform}</title>
+<meta name="robots" content="noindex, nofollow">
+<style>${STYLES}</style>
+</head>
+<body>
+<main>
+  <h1>Thank you — your order is placed</h1>
+  <section>
+    <div class="row"><span>Order reference</span><strong>${escapeHtml(view.reference)}</strong></div>
+    <div class="row"><span>Total</span><span>${escapeHtml(money(view.totalMinor, view.currency))}</span></div>
+    <div class="row"><span>Confirmation sent to</span><span>${escapeHtml(view.email)}</span></div>
+  </section>
+  ${
+    view.instructions
+      ? `<section><h2 style="margin-top:0">How to pay</h2><p>${escapeHtml(view.instructions)}</p></section>`
+      : ''
+  }
+  <p><a href="/">Continue shopping</a></p>
+</main>
+</body>
+</html>`;
+}
