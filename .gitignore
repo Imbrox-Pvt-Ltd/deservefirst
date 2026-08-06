@@ -17,8 +17,14 @@ out/
 # commercial theme. It is enormously useful to validate against and must not end
 # up in this repository — the conformance tests skip when it is absent, so a
 # clone without it still passes CI.
-theme/
+#
+# Anchored with a leading slash to mean THIS directory and no other. Unanchored,
+# `theme/` matches a directory of that name at any depth, which silently ignored
+# packages/ui/src/theme — our own brand tokens. Files already tracked are
+# unaffected by a rule, so nothing broke; a NEW file there would simply never
+# have been added, and `git status` would not have mentioned it.
+/theme/
 
 # Theme versions written by a publish. Content-addressed and reproducible;
 # a working copy is not a build artefact worth committing.
-theme/.versions/
+/theme/.versions/
