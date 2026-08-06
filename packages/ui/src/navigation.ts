@@ -129,6 +129,14 @@ export function coreNavigation(handle: string): NavSection[] {
           ],
         },
         soon({ id: 'markets', label: 'Markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets' }),
+        /**
+         * Present but not built, like Markets beside it.
+         *
+         * The rail shows the product's whole information architecture (§8.2), so
+         * a merchant looking for where money reporting will live finds the
+         * answer rather than an absence they have to ask about.
+         */
+        soon({ id: 'finance', label: 'Finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance' }),
         {
           id: 'analytics',
           label: 'Analytics',

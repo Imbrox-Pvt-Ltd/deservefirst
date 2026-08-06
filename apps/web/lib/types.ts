@@ -638,3 +638,20 @@ export interface FunctionDeploymentDto {
   readonly memoryPages: number;
   readonly sizeBytes: number;
 }
+
+/**
+ * An order, as the list and detail screens read it.
+ *
+ * The money fields arrive as the wire's exact decimal STRING inside a MoneyDto
+ * rather than a number — a total that has been through a float on the way to a
+ * screen is one that can render a penny away from what was charged.
+ */
+export interface OrderDto {
+  readonly id: string;
+  readonly reference: string;
+  readonly email: string;
+  readonly total: MoneyDto;
+  readonly paymentStatus: 'unpaid' | 'pending' | 'paid' | 'failed';
+  readonly fulfilmentStatus: 'unfulfilled' | 'partial' | 'fulfilled' | 'cancelled';
+  readonly placedAt: string | null;
+}

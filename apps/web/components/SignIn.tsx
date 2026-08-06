@@ -2,31 +2,30 @@
 
 /**
  * Web · components/SignIn.tsx
- * The sign-in form, and choosing a store when there is more than one.
+ * Signing in, and then choosing which store you are signing in TO.
  *
- * Two steps rather than one screen, because they are two different questions:
- * who are you, and which of your stores are you working in. A person with one
- * store never sees the second — the API scopes the session for them.
+ * Two steps rather than one screen, because they are two different questions
+ * and only the first has a wrong answer. Merging them would mean a store picker
+ * that appears and disappears under the password field depending on how many
+ * stores somebody turns out to have.
+ *
+ * The failure message is whatever the API said, unchanged. It deliberately does
+ * not say WHICH of the email or the password was wrong — narrowing it here
+ * would turn this form into an account-existence oracle, which is the one thing
+ * a public login screen must not be.
  * Layer: web.
  */
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField } from '@deservefirst/ui';
 
 import { chooseStore, signIn } from '../app/actions/auth';
 
 type Store = { id: string; handle: string; name: string };
+
+const BRAND = 'Deservefirst';
 
 export function SignIn({ returnPath }: { returnPath: string }) {
   const router = useRouter();
@@ -64,60 +63,90 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       router.refresh();
     });
 
-  return (
-    <Page title={stores ? 'Choose a store' : 'Sign in'} narrowWidth>
-      <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title="Could not sign in">
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
+  if (stores) {
+    return (
+      <AuthShell
+        brandName={BRAND}
+        title="Choose a store"
+        subtitle="Everything after this is scoped to the one you pick. You can switch without signing in again."
+      >
+        <BlockStack gap="200">
+          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {stores.map((store) => (
+            <Button
+              key={store.id}
+              size="large"
+              fullWidth
+              textAlign="left"
+              disabled={pending}
+              onClick={() => pick(store)}
+            >
+              {store.name}
+            </Button>
+          ))}
+        </BlockStack>
+      </AuthShell>
+    );
+  }
 
-        <Card>
-          <Box padding="500">
-            {stores ? (
-              <BlockStack gap="300">
-                <Text as="p" tone="subdued">
-                  You have access to more than one store. Everything after this is scoped to the
-                  one you pick, and you can switch without signing in again.
-                </Text>
-                {stores.map((store) => (
-                  <Button key={store.id} disabled={pending} onClick={() => pick(store)}>
-                    {store.name}
-                  </Button>
-                ))}
-              </BlockStack>
-            ) : (
-              <BlockStack gap="400">
-                <TextField
-                  label="Email"
-                  type="email"
-                  value={email}
-                  autoComplete="username"
-                  disabled={pending}
-                  onChange={setEmail}
-                />
-                <TextField
-                  label="Password"
-                  type="password"
-                  value={password}
-                  autoComplete="current-password"
-                  disabled={pending}
-                  onChange={setPassword}
-                />
-                <Button
-                  variant="primary"
-                  loading={pending}
-                  disabled={!email.trim() || !password}
-                  onClick={submit}
-                >
-                  Sign in
-                </Button>
-              </BlockStack>
-            )}
-          </Box>
-        </Card>
-      </BlockStack>
-    </Page>
+  return (
+    <AuthShell
+      brandName={BRAND}
+      title="Log in"
+      subtitle={`Continue to ${BRAND}`}
+      footer={
+        <Text as="span" tone="subdued">
+          New here? <Link url="/register">Create an account</Link>
+        </Text>
+      }
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (email.trim() && password) submit();
+        }}
+      >
+        <BlockStack gap="300">
+          {error ? <Banner tone="critical">{error}</Banner> : null}
+
+          <TextField
+            label="Email"
+            type="email"
+            value={email}
+            autoComplete="username"
+            disabled={pending}
+            onChange={setEmail}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            value={password}
+            autoComplete="current-password"
+            disabled={pending}
+            onChange={setPassword}
+          />
+
+          {/**
+           * A real submit button, so Enter works from either field.
+           * A click-only handler is the most common way a login form ends up
+           * needing a mouse.
+           */}
+          <Button
+            submit
+            variant="primary"
+            size="large"
+            fullWidth
+            loading={pending}
+            disabled={!email.trim() || !password}
+          >
+            Log in
+          </Button>
+
+          <div style={{ textAlign: 'center' }}>
+            <Link url="/forgot-password">Forgot password?</Link>
+          </div>
+        </BlockStack>
+      </form>
+    </AuthShell>
   );
 }

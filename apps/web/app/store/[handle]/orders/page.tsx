@@ -1,0 +1,73 @@
+/**
+ * Web · app/store/[handle]/orders/page.tsx
+ * The orders list, server-rendered from the API using the URL's own search
+ * params — the same string the browser holds is the one the API receives, so a
+ * shared link reproduces exactly what the sender saw (§24.3).
+ * Layer: web.
+ */
+
+import type { Connection, SavedView } from '@deservefirst/contracts';
+
+import { ErrorState } from '../../../../components/ErrorState';
+import { OrdersList } from '../../../../components/OrdersList';
+import { apiFetch, withSearch } from '../../../../lib/api';
+import type { OrderDto } from '../../../../lib/types';
+
+/**
+ * The views a merchant actually works from.
+ *
+ * Payment and fulfilment are separate tabs because they are separate jobs:
+ * "who has not paid" is chased, "what has not shipped" is packed, and one list
+ * sorted by neither is how both get missed.
+ */
+const VIEWS: SavedView[] = [
+  { id: 'all', entity: 'Order', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'unfulfilled', entity: 'Order', name: 'Unfulfilled', query: 'fulfilmentStatus:unfulfilled', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'unpaid', entity: 'Order', name: 'Unpaid', query: 'paymentStatus:unpaid', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'pending', entity: 'Order', name: 'Payment pending', query: 'paymentStatus:pending', sort: null, columns: [], shared: true, position: 3 },
+];
+
+export default async function OrdersPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { handle } = await params;
+  const search = await searchParams;
+
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (typeof value === 'string') query.set(key, value);
+    else if (Array.isArray(value) && value[0]) query.set(key, value[0]);
+  }
+
+  const view = VIEWS.find((entry) => entry.id === query.get('savedViewId'));
+  if (view && view.query && !query.get('query')) query.set('query', view.query);
+
+  try {
+    const response = await apiFetch<OrderDto[]>(withSearch('/orders/orders', query));
+
+    const connection: Connection<OrderDto> = {
+      nodes: response.data,
+      pageInfo: response.meta.pagination ?? {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor: null,
+      },
+    };
+
+    return <OrdersList handle={handle} connection={connection} views={VIEWS} />;
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="Orders"
+        title="Could not load orders"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+        hint="Is the API running? pnpm --filter @deservefirst/api start"
+      />
+    );
+  }
+}
