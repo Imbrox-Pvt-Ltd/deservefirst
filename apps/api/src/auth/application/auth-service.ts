@@ -159,6 +159,42 @@ export class AuthService {
     return created;
   }
 
+  /**
+   * Signup reached from inside a login flow — the reference's
+   * lookup → "no account" → create path.
+   *
+   * The email comes from the FLOW, not from the request body. Taking it from
+   * the body would let a caller look up one address, be told it is free, and
+   * then register a different one — including one the lookup would have
+   * refused. The address that was checked is the address that gets created.
+   */
+  async signupInFlow(input: {
+    rid: string;
+    password: string;
+    firstName?: string;
+    lastName?: string;
+    locale?: string;
+    timeZone?: string;
+  }): Promise<{ next: LoginStep; flow: LoginFlow; user: User }> {
+    const flow = await this.requireFlow(input.rid);
+    assertStepTransition(flow.step, 'store-select', flow.rid);
+
+    if (!flow.email) throw new LoginFlowError(flow.rid, 'has no email to register');
+
+    const user = await this.signup({
+      email: flow.email,
+      password: input.password,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      locale: input.locale,
+      timeZone: input.timeZone,
+    });
+
+    const updated: LoginFlow = { ...flow, step: 'store-select', userId: user.id };
+    await this.flows.update(updated);
+    return { next: 'store-select', flow: updated, user };
+  }
+
   // --- login chain ----------------------------------------------------------
 
   /** Step 1. Opens a flow and returns its `rid`; every later step carries it. */
@@ -176,6 +212,53 @@ export class AuthService {
     };
     await this.flows.create(flow);
     return flow;
+  }
+
+  /**
+   * Step 1b. Does this address already have an account?
+   *
+   * The fork the reference makes: a known address is asked for a password, an
+   * unknown one is offered a signup. It is deliberate and it has a cost, so the
+   * cost is written down rather than discovered later.
+   *
+   * THIS TELLS AN ANONYMOUS CALLER WHETHER AN EMAIL IS REGISTERED. That is an
+   * account-enumeration oracle, and it is the reason `submitPassword` below
+   * refuses to say which of the email or password was wrong — a refusal this
+   * step makes largely moot. It is implemented because the product calls for
+   * the reference's flow, not because the exposure is nil.
+   *
+   * What limits it: the answer is only reachable inside a flow that was minted
+   * by us, is single-use per address, expires, and counts against the same
+   * attempt budget as a wrong password — so a caller enumerating a list burns
+   * one flow per address and trips the cap rather than reading them off. The
+   * transport rate-limits by IP on top of that.
+   *
+   * It deliberately does NOT reveal anything beyond existence: no name, no
+   * status, no sign-in method. A disabled account looks exactly like an active
+   * one here and finds out at the password step.
+   */
+  async submitLookup(input: {
+    rid: string;
+    email: string;
+  }): Promise<{ next: Extract<LoginStep, 'password' | 'signup'>; flow: LoginFlow }> {
+    const flow = await this.requireFlow(input.rid);
+
+    const email = normalizeEmail(input.email);
+    assertValidEmail(email);
+
+    const user = await this.identity.findUserByEmail(email);
+    const next = user ? 'password' : 'signup';
+    assertStepTransition(flow.step, next, flow.rid);
+
+    /**
+     * The attempt is recorded either way. Counting only misses would make the
+     * remaining budget itself the answer.
+     */
+    await this.flows.recordAttempt(flow.rid);
+
+    const updated: LoginFlow = { ...flow, step: next, email, userId: user?.id ?? null };
+    await this.flows.update(updated);
+    return { next, flow: updated };
   }
 
   /**

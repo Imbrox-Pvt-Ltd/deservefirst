@@ -25,6 +25,11 @@ export interface AuthRequest {
 export interface LoginOutcome {
   readonly step: string;
   readonly rid: string;
+  /**
+   * Echoed back after a lookup so the next screen can show the address it is
+   * about without the client having to keep its own copy in sync with ours.
+   */
+  readonly email?: string | null;
   /** Set only once the flow completes. */
   readonly session?: Session;
   readonly returnPath?: string | null;
@@ -86,10 +91,47 @@ export class AuthController {
         });
         return this.afterStep(flow.rid, outcome.next, device, body);
       }
+
+      /**
+       * An email on its own is a lookup: does this address have an account?
+       * Answering here rather than making the client ask again is what lets
+       * one round trip decide between the password screen and the signup one.
+       */
+      if (body.email !== undefined) {
+        const outcome = await this.service.submitLookup({
+          rid: flow.rid,
+          email: String(body.email),
+        });
+        return { step: outcome.next, rid: flow.rid, email: outcome.flow.email };
+      }
+
       return { step: flow.step, rid: flow.rid };
     }
 
     const rid = String(body.rid);
+
+    /**
+     * Signup, reached from a lookup that found nothing. Recognised by the
+     * password arriving WITHOUT an email — the address is already on the flow,
+     * and taking it from the body instead would let a caller register an
+     * address the lookup never cleared.
+     */
+    if (body.newPassword !== undefined) {
+      const outcome = await this.service.signupInFlow({
+        rid,
+        password: String(body.newPassword),
+        firstName: body.firstName === undefined ? undefined : String(body.firstName),
+        lastName: body.lastName === undefined ? undefined : String(body.lastName),
+      });
+      return this.afterStep(rid, outcome.next, device, body);
+    }
+
+    // A bare email against an existing flow re-runs the lookup — which is what
+    // "Change" on the signup screen does.
+    if (body.email !== undefined && body.password === undefined) {
+      const outcome = await this.service.submitLookup({ rid, email: String(body.email) });
+      return { step: outcome.next, rid, email: outcome.flow.email };
+    }
 
     if (body.password !== undefined) {
       const outcome = await this.service.submitPassword({

@@ -70,7 +70,13 @@ export function buildClaims(input: {
  * The multi-step login flow (§4.5). `rid` correlates every step, so a partial
  * attempt is resumable, auditable, and cannot be spliced with another attempt.
  */
-export type LoginStep = 'lookup' | 'password' | 'mfa' | 'store-select' | 'complete';
+export type LoginStep =
+  | 'lookup'
+  | 'password'
+  | 'signup'
+  | 'mfa'
+  | 'store-select'
+  | 'complete';
 
 export interface LoginFlow {
   readonly rid: string;
@@ -107,8 +113,19 @@ export function assertFlowUsable(flow: LoginFlow, now: Date): void {
 }
 
 const ALLOWED_STEPS: Readonly<Record<LoginStep, readonly LoginStep[]>> = {
-  lookup: ['password'],
+  /**
+   * Lookup forks. An address we know goes to a password; one we do not goes to
+   * signup. That fork is the whole reason the lookup step exists as its own
+   * state rather than being folded into the password step.
+   */
+  lookup: ['password', 'signup'],
   password: ['mfa', 'store-select', 'complete'],
+  /**
+   * A completed signup lands the same way a completed password does — the
+   * person is authenticated either way, and giving signup its own ending would
+   * mean two paths to a session instead of one.
+   */
+  signup: ['store-select', 'complete'],
   mfa: ['store-select', 'complete'],
   'store-select': ['complete'],
   complete: [],

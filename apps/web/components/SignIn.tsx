@@ -2,31 +2,41 @@
 
 /**
  * Web · components/SignIn.tsx
- * Signing in: email, then password, then which store you are signing in TO.
+ * The whole session-less flow: email, then either a password or a new account,
+ * then which store you are signing in TO.
  *
- * Three steps rather than one screen, matching the reference. They are three
- * different questions and merging them would mean a store picker that appears
- * and disappears under the password field depending on how many stores somebody
- * turns out to have.
+ * Four steps rather than one screen, matching the reference. The email step
+ * asks the server whether the address is known and the server decides what
+ * comes next — the browser never picks the step, it only reports what was
+ * typed. That is also what makes the flow resumable and auditable: every step
+ * after the first carries the `rid` the server minted.
  *
- * THE EMAIL STEP DELIBERATELY DOES NOT CALL THE API. It only moves to the next
- * step. Looking the address up first is what the reference does, and it is also
- * how a login screen becomes an account-existence oracle: anyone could type an
- * address and learn from the response whether it is registered. Both fields go
- * to the server together, and the failure message is whatever the API said,
- * unchanged — it does not say which of the two was wrong, for the same reason.
+ * The lookup DOES tell an anonymous caller whether an address is registered.
+ * That is the reference's behaviour and it is a deliberate trade; the API's
+ * `submitLookup` is where the cost and the limits on it are written down.
  * Layer: web.
  */
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta } from '@deservefirst/ui';
+import {
+  AuthShell,
+  Banner,
+  BlockStack,
+  Button,
+  InlineGrid,
+  Link,
+  Text,
+  TextField,
+  themeMeta,
+} from '@deservefirst/ui';
 
-import { chooseStore, signIn } from '../app/actions/auth';
+import { chooseStore, createAccount, lookupEmail, signIn } from '../app/actions/auth';
+import { SignInAlternatives } from './SignInAlternatives';
 
 type Store = { id: string; handle: string; name: string };
-type Step = 'email' | 'password' | 'store';
+type Step = 'email' | 'password' | 'signup' | 'store';
 
 const BRAND = themeMeta.platformName;
 
@@ -37,33 +47,72 @@ const BRAND = themeMeta.platformName;
  */
 const looksLikeEmail = (value: string) => /.+@.+/.test(value.trim());
 
+/** Mirrors the API's policy. Stated up front rather than only on rejection. */
+const MIN_PASSWORD = 8;
+
 const NEED_HELP = 'Need help? Contact your store owner or administrator.';
 
 export function SignIn({ returnPath }: { returnPath: string }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('email');
+  const [rid, setRid] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [stores, setStores] = useState<readonly Store[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const submit = () =>
+  /** Every step ends here: the server said what is next, so go there. */
+  const land = (result: { step?: string; stores?: readonly Store[] }) => {
+    if (result.step === 'store-select' && result.stores?.length) {
+      setStores(result.stores);
+      setStep('store');
+      return;
+    }
+    router.push(returnPath);
+    router.refresh();
+  };
+
+  const lookup = () =>
     startTransition(async () => {
-      const result = await signIn(email, password);
+      const result = await lookupEmail(email, returnPath);
+      if (!result.ok) {
+        setError(result.error ?? 'Could not continue');
+        return;
+      }
+      setError(null);
+      setRid(result.rid ?? null);
+      // 'password' or 'signup' — the server's answer, not a guess from here.
+      setStep(result.step === 'signup' ? 'signup' : 'password');
+    });
+
+  const submitPassword = () =>
+    startTransition(async () => {
+      const result = await signIn(email, password, rid ?? undefined);
       if (!result.ok) {
         setError(result.error ?? 'Could not sign in');
         return;
       }
       setError(null);
+      land(result);
+    });
 
-      if (result.step === 'store-select' && result.stores?.length) {
-        setStores(result.stores);
-        setStep('store');
+  const submitSignup = () =>
+    startTransition(async () => {
+      if (!rid) {
+        setError('That took too long. Start again.');
+        setStep('email');
         return;
       }
-      router.push(returnPath);
-      router.refresh();
+      const result = await createAccount({ rid, password, firstName, lastName });
+      if (!result.ok) {
+        setError(result.error ?? 'Could not create your account');
+        return;
+      }
+      setError(null);
+      land(result);
     });
 
   const pick = (store: Store) =>
@@ -77,6 +126,13 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       router.refresh();
     });
 
+  const restart = () => {
+    setStep('email');
+    setPassword('');
+    setError(null);
+    setRid(null);
+  };
+
   if (step === 'store') {
     return (
       <AuthShell
@@ -87,6 +143,11 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       >
         <BlockStack gap="200">
           {error ? <Banner tone="critical">{error}</Banner> : null}
+          {stores.length === 0 ? (
+            <Text as="p" tone="subdued">
+              This account does not have a store yet.
+            </Text>
+          ) : null}
           {stores.map((store) => (
             <Button
               key={store.id}
@@ -100,6 +161,74 @@ export function SignIn({ returnPath }: { returnPath: string }) {
             </Button>
           ))}
         </BlockStack>
+      </AuthShell>
+    );
+  }
+
+  if (step === 'signup') {
+    return (
+      <AuthShell
+        brandName={BRAND}
+        title="Create an account"
+        subtitle={
+          <>
+            {email} · <Link onClick={restart}>Change</Link>
+          </>
+        }
+        pageNote={NEED_HELP}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (pending) return;
+            if (password.length < MIN_PASSWORD) {
+              setError(`Your password must be at least ${MIN_PASSWORD} characters.`);
+              return;
+            }
+            setError(null);
+            submitSignup();
+          }}
+        >
+          <BlockStack gap="400">
+            {error ? <Banner tone="critical">{error}</Banner> : null}
+
+            {/**
+             * Both names optional, and neither blocks the button. They are how
+             * a colleague recognises you in a list of staff, not something the
+             * account cannot exist without.
+             */}
+            <InlineGrid columns={2} gap="300">
+              <TextField
+                label="First name"
+                value={firstName}
+                autoComplete="given-name"
+                disabled={pending}
+                onChange={setFirstName}
+              />
+              <TextField
+                label="Last name"
+                value={lastName}
+                autoComplete="family-name"
+                disabled={pending}
+                onChange={setLastName}
+              />
+            </InlineGrid>
+
+            <TextField
+              label="Create a password"
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              disabled={pending}
+              helpText={`Must be at least ${MIN_PASSWORD} characters.`}
+              onChange={setPassword}
+            />
+
+            <Button submit variant="primary" size="large" fullWidth loading={pending}>
+              Create account
+            </Button>
+          </BlockStack>
+        </form>
       </AuthShell>
     );
   }
@@ -125,7 +254,8 @@ export function SignIn({ returnPath }: { returnPath: string }) {
               setError('Enter your password.');
               return;
             }
-            submit();
+            setError(null);
+            submitPassword();
           }}
         >
           <BlockStack gap="400">
@@ -153,15 +283,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
             </Button>
 
             <div style={{ textAlign: 'center' }}>
-              <Link
-                onClick={() => {
-                  setStep('email');
-                  setPassword('');
-                  setError(null);
-                }}
-              >
-                Use a different email
-              </Link>
+              <Link onClick={restart}>Use a different email</Link>
             </div>
           </BlockStack>
         </form>
@@ -175,11 +297,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       title="Log in"
       subtitle={`Continue to ${BRAND}`}
       pageNote={NEED_HELP}
-      footer={
-        <Text as="span" tone="subdued">
-          New here? Accounts are created by invitation.
-        </Text>
-      }
+      footer={<SignInAlternatives />}
     >
       <form
         onSubmit={(event) => {
@@ -190,7 +308,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
             return;
           }
           setError(null);
-          setStep('password');
+          lookup();
         }}
       >
         <BlockStack gap="400">

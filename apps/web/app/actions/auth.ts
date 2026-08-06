@@ -19,6 +19,8 @@ const SESSION_COOKIE = 'df_session';
 export interface SignInResult {
   readonly ok: boolean;
   readonly step?: string;
+  readonly rid?: string;
+  readonly email?: string | null;
   readonly stores?: readonly { id: string; handle: string; name: string }[];
   readonly error?: string;
 }
@@ -42,11 +44,61 @@ async function adoptSessionCookie(header: string | null): Promise<void> {
   });
 }
 
-export async function signIn(email: string, password: string): Promise<SignInResult> {
+/** One POST for every step; the server decides which step it was. */
+async function postLogin(payload: Record<string, unknown>): Promise<SignInResult> {
   const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(payload),
+    cache: 'no-store',
+  });
+
+  const body = await response.json();
+  if (body.errors?.length) return { ok: false, error: body.errors[0].detail };
+
+  await adoptSessionCookie(response.headers.get('set-cookie'));
+  return {
+    ok: true,
+    step: body.data.step,
+    rid: body.data.rid,
+    email: body.data.email ?? null,
+    stores: body.data.stores,
+  };
+}
+
+/**
+ * Does this address have an account?
+ *
+ * Answered by the server, which mints the flow the later steps run inside — so
+ * the browser never decides which step comes next, it only reports what was
+ * typed. See the API's `submitLookup` for what this deliberately discloses.
+ */
+export async function lookupEmail(email: string, returnPath: string): Promise<SignInResult> {
+  return postLogin({ email, returnPath });
+}
+
+/** Creates the account for the address the lookup already cleared. */
+export async function createAccount(input: {
+  rid: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+}): Promise<SignInResult> {
+  // `newPassword`, not `password`: the API reads the two as different steps,
+  // and the email is taken from the flow rather than resent from here.
+  return postLogin({
+    rid: input.rid,
+    newPassword: input.password,
+    firstName: input.firstName,
+    lastName: input.lastName,
+  });
+}
+
+export async function signIn(email: string, password: string, rid?: string): Promise<SignInResult> {
+  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(rid ? { rid, email, password } : { email, password }),
     cache: 'no-store',
   });
 
@@ -59,7 +111,12 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   }
 
   await adoptSessionCookie(response.headers.get('set-cookie'));
-  return { ok: true, step: body.data.step, stores: body.data.stores };
+  return {
+    ok: true,
+    step: body.data.step,
+    rid: body.data.rid,
+    stores: body.data.stores,
+  };
 }
 
 export async function chooseStore(storeId: string): Promise<{ ok: boolean; error?: string }> {
