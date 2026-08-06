@@ -57,8 +57,13 @@ export interface ProviderRegistration {
    * HTTPS only, and checked when it is registered rather than when it is used:
    * a payment session opened over plain HTTP puts an amount and an order
    * reference on the wire for anyone on the path to read and alter.
+   *
+   * Absent for an OFFLINE method, which the platform fulfils itself — cash on
+   * delivery has nobody to call. Requiring a URL there would mean requiring one
+   * that is never fetched, and a merchant would reasonably assume it does
+   * something.
    */
-  readonly sessionUrl: string;
+  readonly sessionUrl?: string | null;
   /**
    * A provider in test mode takes no real money.
    *
@@ -134,23 +139,6 @@ export function assertProviderValid(provider: ProviderRegistration): void {
     throw new ProviderInvalidError('appId', 'is required — a provider with no app cannot be reached.');
   }
 
-  let url: URL;
-  try {
-    url = new URL(provider.sessionUrl);
-  } catch {
-    throw new ProviderInvalidError('sessionUrl', 'is not a URL.');
-  }
-
-  /**
-   * HTTPS, with no exception for localhost.
-   *
-   * A development convenience here would be one somebody eventually ships, and
-   * the thing on the wire is a payment amount and an order reference.
-   */
-  if (url.protocol !== 'https:') {
-    throw new ProviderInvalidError('sessionUrl', 'must be https — a session carries an amount.');
-  }
-
   if (provider.methodKinds.length === 0) {
     throw new ProviderInvalidError('methodKinds', 'must name at least one kind of payment.');
   }
@@ -158,6 +146,44 @@ export function assertProviderValid(provider: ProviderRegistration): void {
   for (const kind of provider.methodKinds) {
     if (!isPaymentMethodKind(kind)) {
       throw new ProviderInvalidError('methodKinds', `does not recognise "${kind}".`);
+    }
+  }
+
+  /**
+   * An offline method is fulfilled by the platform, so it has nowhere to call.
+   *
+   * Refused rather than ignored if one is given: a merchant who sets a URL here
+   * would reasonably expect it to be reached, and silently dropping it is how a
+   * store ends up believing it has an integration it does not have.
+   */
+  // Checked AFTER the list is known non-empty: `every` on an empty array is
+  // true, so an unchecked empty list would read as "offline" and skip the URL.
+  const offlineOnly = provider.methodKinds.every((kind) => kind === 'offline');
+  const url = (provider.sessionUrl ?? '').trim();
+
+  if (offlineOnly) {
+    if (url !== '') {
+      throw new ProviderInvalidError(
+        'sessionUrl',
+        'is not used by an offline method — the platform fulfils it, so nothing is called.',
+      );
+    }
+  } else {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new ProviderInvalidError('sessionUrl', 'is not a URL.');
+    }
+
+    /**
+     * HTTPS, with no exception for localhost.
+     *
+     * A development convenience here would be one somebody eventually ships,
+     * and the thing on the wire is a payment amount and an order reference.
+     */
+    if (parsed.protocol !== 'https:') {
+      throw new ProviderInvalidError('sessionUrl', 'must be https — a session carries an amount.');
     }
   }
 

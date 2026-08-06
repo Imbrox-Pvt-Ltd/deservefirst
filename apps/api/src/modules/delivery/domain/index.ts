@@ -7,3 +7,4 @@
  */
 
 export * from './rate-provider';
+export * from './offline-rate';
