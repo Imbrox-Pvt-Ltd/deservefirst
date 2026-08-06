@@ -5,5 +5,4 @@
  * fails the build on any that is not (§14.2).
  * Layer: infrastructure.
  */
-
-export {};
+export * from './sql-offline-method.repository';

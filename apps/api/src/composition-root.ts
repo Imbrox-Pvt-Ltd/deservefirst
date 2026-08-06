@@ -120,6 +120,10 @@ import { contentController } from './modules/content/api/content.controller';
 import { customersController } from './modules/customers/api/customers.controller';
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
+import { deliveryController } from './modules/delivery/api';
+import { paymentsController } from './modules/payments/api';
+import { SqlOfflineRateRepository } from './modules/delivery/infrastructure';
+import { SqlOfflineMethodRepository } from './modules/payments/infrastructure';
 import { catalogManifest } from './modules/catalog/catalog.manifest';
 import { customersManifest } from './modules/customers/customers.manifest';
 import { CompanyService, CustomerService, SegmentService } from './modules/customers/application';
@@ -1301,6 +1305,20 @@ export async function bootstrap(): Promise<Platform> {
         segmentServiceFor: () =>
           new SegmentService(segmentRecords, customerRecords, customerToolkit),
         companyServiceFor: () => new CompanyService(companyRecords, companyToolkit),
+      }),
+      /**
+       * Where a merchant configures how their store takes money and ships.
+       *
+       * Built per store like every other service here: a rate or a method
+       * belongs to one store, and a repository constructed outside that scope
+       * would edit whichever store happened to build it.
+       */
+      deliveryController({
+        rateServiceFor: (storeId) => new SqlOfflineRateRepository(executor, storeId, dialect),
+      }),
+      paymentsController({
+        offlineMethodServiceFor: (storeId) =>
+          new SqlOfflineMethodRepository(executor, storeId, dialect),
       }),
       ordersController({
         requestServiceFor: (storeId) =>

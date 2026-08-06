@@ -5,5 +5,4 @@
  * may live here (§13.1).
  * Layer: api.
  */
-
-export {};
+export * from './payments.controller';

@@ -28,6 +28,8 @@ import { contentController } from './modules/content/api/content.controller';
 import { customersController } from './modules/customers/api/customers.controller';
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
+import { deliveryController } from './modules/delivery/api';
+import { paymentsController } from './modules/payments/api';
 import { webhooksController } from './core/webhooks/webhooks.controller';
 import { partnerController } from './auth/api/partner.controller';
 import { appsController } from './apps/api/apps.controller';
@@ -88,6 +90,8 @@ export function describePlatform(): {
       catalogController(unused),
       customersController(unused),
       ordersController(unused),
+      deliveryController(unused),
+      paymentsController(unused),
       inventoryController(unused),
       contentController(unused),
       // Core contributes routes too, and they are the ones an integrator needs
