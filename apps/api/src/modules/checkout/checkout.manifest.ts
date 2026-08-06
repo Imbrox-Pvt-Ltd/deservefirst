@@ -12,7 +12,7 @@ export const checkoutManifest: ModuleManifest = {
   id: 'checkout',
   version: '0.1.0',
   label: 'Checkout',
-  description: 'TODO: one sentence on what this module does for a merchant.',
+  description: 'The last step between a basket and an order: address, delivery, payment.',
 
   entitlementKey: 'checkout',
   dependsOn: [
@@ -22,7 +22,74 @@ export const checkoutManifest: ModuleManifest = {
 
   // Declare only what this module actually supplies; each capability's contract
   // is validated at boot and a missing piece fails the load loudly (§31.7).
-  capabilities: ['permissions'],
+  capabilities: ['entities', 'permissions', 'settings'],
+
+  entities: [
+    {
+      /**
+       * One customer's attempt to buy, in progress.
+       *
+       * Short-lived by design. A checkout that is neither placed nor abandoned
+       * after a while is a customer who left, and keeping it forever would mean
+       * holding an address somebody never finished giving us.
+       */
+      name: 'Checkout',
+      tableName: 'checkouts',
+      fields: [
+        { name: 'token', type: 'string', required: true, indexed: true },
+        { name: 'status', type: 'enum', values: ['open', 'placed', 'abandoned', 'expired'], filterable: true },
+        { name: 'currency', type: 'string', required: true },
+        { name: 'email', type: 'string', indexed: true },
+        { name: 'shippingAddress', type: 'json' },
+        { name: 'chosenRate', type: 'json' },
+        { name: 'paymentProviderId', type: 'string', indexed: true },
+        // Nullable on purpose: "not determined" is a state, not zero.
+        { name: 'taxTotal', type: 'money' },
+        { name: 'taxSource', type: 'string' },
+        { name: 'requestId', type: 'string', indexed: true },
+        { name: 'orderId', type: 'string', indexed: true },
+      ],
+    },
+    {
+      name: 'CheckoutLine',
+      tableName: 'checkout_lines',
+      fields: [
+        { name: 'checkoutId', type: 'reference', references: 'Checkout', indexed: true, filterable: true },
+        { name: 'productId', type: 'reference', references: 'Product', indexed: true },
+        { name: 'variantId', type: 'reference', references: 'ProductVariant', indexed: true },
+        { name: 'title', type: 'string' },
+        { name: 'sku', type: 'string' },
+        { name: 'quantity', type: 'integer' },
+        { name: 'unitPrice', type: 'money' },
+      ],
+    },
+  ],
+
+  settings: [
+    {
+      /**
+       * How this store determines tax, until a provider does.
+       *
+       * `none` is a merchant SAYING they owe none, which is a decision somebody
+       * made — different from a zero nobody chose. Without this a store with no
+       * tax provider could never complete a checkout, and the temptation would
+       * be to default the figure to zero silently.
+       */
+      key: 'taxMode',
+      label: 'Tax calculation',
+      description: 'How this store works out tax. "Not applicable" is a decision, not a default.',
+      group: 'Checkout',
+      section: 'Tax',
+      kind: 'select',
+      scope: 'store',
+      defaultValue: 'none',
+      options: [
+        { value: 'none', label: 'Not applicable — this store owes no tax' },
+        { value: 'provider', label: 'Calculated by a tax provider' },
+      ],
+      permission: 'checkout.write',
+    },
+  ],
 
   permissions: [
     {

@@ -42,6 +42,52 @@ export const ordersManifest: ModuleManifest = {
       moneyFields: ['subtotal'],
     },
     {
+      /**
+       * A record of an agreement that already happened.
+       *
+       * The financial columns are frozen at placement — see `domain/order.ts`.
+       * They are not a view of the catalogue and must never be recomputed.
+       */
+      name: 'Order',
+      tableName: 'orders',
+      fields: [
+        { name: 'reference', type: 'string', required: true, indexed: true, filterable: true, searchable: true },
+        { name: 'customerId', type: 'reference', references: 'Customer', indexed: true, filterable: true },
+        { name: 'email', type: 'string', required: true, indexed: true, searchable: true },
+        { name: 'currency', type: 'string', required: true },
+        { name: 'shippingAddress', type: 'json' },
+        { name: 'shippingCode', type: 'string', filterable: true },
+        { name: 'shippingName', type: 'string' },
+        { name: 'subtotal', type: 'money' },
+        { name: 'shippingTotal', type: 'money' },
+        { name: 'taxTotal', type: 'money' },
+        { name: 'total', type: 'money', sortable: true },
+        // Zero because a provider said so, and zero because nobody looked, are
+        // the same number and different facts. Only one is defensible.
+        { name: 'taxSource', type: 'string' },
+        // No refunded state until the refund flow that sets it exists (ADR 0004).
+        { name: 'paymentStatus', type: 'enum', values: ['unpaid', 'pending', 'paid', 'failed'], filterable: true },
+        { name: 'fulfilmentStatus', type: 'enum', values: ['unfulfilled', 'partial', 'fulfilled', 'cancelled'], filterable: true },
+        { name: 'paymentSessionId', type: 'string', indexed: true },
+        { name: 'placedAt', type: 'datetime', sortable: true, filterable: true },
+      ],
+    },
+    {
+      name: 'OrderLine',
+      tableName: 'order_lines',
+      fields: [
+        { name: 'orderId', type: 'reference', references: 'Order', indexed: true, filterable: true },
+        { name: 'productId', type: 'reference', references: 'Product', indexed: true },
+        { name: 'variantId', type: 'reference', references: 'ProductVariant', indexed: true },
+        // Copied, not referenced: renaming the product tomorrow must not change
+        // what this order says the customer bought.
+        { name: 'title', type: 'string', required: true },
+        { name: 'sku', type: 'string', filterable: true },
+        { name: 'quantity', type: 'integer' },
+        { name: 'unitPrice', type: 'money' },
+      ],
+    },
+    {
       name: 'RequestLine',
       tableName: 'request_lines',
       toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },

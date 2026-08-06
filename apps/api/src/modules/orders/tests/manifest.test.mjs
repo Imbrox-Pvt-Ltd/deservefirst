@@ -108,11 +108,21 @@ test('the internal note never reaches the public surface', () => {
   assert.equal(note.visibility, 'private');
 });
 
-test('the manifest declares nothing about payment, tax or fulfilment', () => {
-  // The absence is the design (ADR 0001 D10). If this test starts failing,
-  // someone has begun a half-built checkout.
+test('the manifest declares nothing that belongs to Phase 3', () => {
+  /**
+   * The guard moved rather than went away.
+   *
+   * ADR 0001 D10 forbade payment and fulfilment here, to stop a half-built
+   * checkout appearing by accident. ADR 0004 supersedes it: Phase 2 has begun,
+   * an Order exists because a payment must attach to something, and it carries
+   * payment and fulfilment STATUS.
+   *
+   * What is still absent is Phase 3 — the workflows around an order rather than
+   * the record of it. If this starts failing, somebody has begun order
+   * management inside a phase that only needed orders to exist.
+   */
   const declared = JSON.stringify(ordersManifest).toLowerCase();
-  for (const forbidden of ['payment', 'refund', 'tax', 'fulfil', 'fulfill', 'shipping']) {
+  for (const forbidden of ['refund', 'discount', 'promotion', 'return', 'restock']) {
     assert.ok(!declared.includes(forbidden), `manifest mentions "${forbidden}"`);
   }
 });
