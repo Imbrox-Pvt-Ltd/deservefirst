@@ -113,7 +113,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
         pageNote={NEED_HELP}
         footer={
           <Text as="span" tone="subdued">
-            Forgotten it? Your store owner or administrator can reset it for you.
+            Forgotten it? An administrator can reset it.
           </Text>
         }
       >
@@ -128,7 +128,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
             submit();
           }}
         >
-          <BlockStack gap="300">
+          <BlockStack gap="400">
             {error ? <Banner tone="critical">{error}</Banner> : null}
 
             {/**
@@ -177,7 +177,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
       pageNote={NEED_HELP}
       footer={
         <Text as="span" tone="subdued">
-          New here? Accounts are created by invitation — ask your store owner to send you one.
+          New here? Accounts are created by invitation.
         </Text>
       }
     >
@@ -193,7 +193,7 @@ export function SignIn({ returnPath }: { returnPath: string }) {
           setStep('password');
         }}
       >
-        <BlockStack gap="300">
+        <BlockStack gap="400">
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField

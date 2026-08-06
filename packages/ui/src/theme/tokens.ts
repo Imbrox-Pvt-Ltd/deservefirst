@@ -20,17 +20,15 @@ export const brandTokens = {
   '--p-color-text-brand-on-bg-fill': '#ffffff',
   '--p-color-border-brand': '#1f6feb',
   '--p-border-radius-200': '8px',
-
-  /**
-   * The field the session-less screens sit on (see AuthShell).
-   *
-   * Near-black rather than a light grey, and cooled slightly towards the brand
-   * blue rather than neutral. It is the only full-bleed colour we own — every
-   * other screen is a white admin — so it is what signing in is remembered as.
-   * Prefixed `--df-` because it has no Polaris equivalent to override.
-   */
-  '--df-color-auth-backdrop': '#0d1117',
 } as const satisfies Record<string, string>;
+
+/**
+ * Deliberately NOT defined here: a backdrop colour for the session-less
+ * screens. The design system already ships `--p-color-bg-inverse` and the
+ * matching `--p-color-text-inverse*` for text on it, which is what the
+ * reference uses. A `--df-` colour invented to look like it was a value we
+ * would then have had to keep in agreement with something we do not control.
+ */
 
 export const themeMeta = {
   platformName: branding.platformName,

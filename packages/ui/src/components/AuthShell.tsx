@@ -9,17 +9,25 @@
  * until we know who is asking. The reference draws these as a white card on a
  * near-black field with the mark above it, and that is what this is.
  *
+ * BUILT FROM THE DESIGN SYSTEM, NOT FROM CSS. An earlier version drew this by
+ * hand — its own radii, its own greys, its own type sizes — and no amount of
+ * adjusting those numbers made it match, because they were never the reference's
+ * numbers. Every value here now comes from a design-system component or token:
+ * the card is `Card`, the heading is a `Text` variant, the backdrop is the
+ * system's own inverse surface. Matching is then not something we maintain.
+ *
  * Deliberately not Polaris `Page`. `Page` renders admin page chrome — a title
  * row, action slots, breadcrumbs — which is the furniture of a screen you have
  * already signed in to. Using it here put an admin header above a login form.
  *
- * The layout is drawn here rather than composed from primitives for the same
- * reason `AdminFrame` is: it is chrome, it is drawn once, and no screen can
- * drift from it. Everything INSIDE the card is still design-system components.
+ * The only hand-written CSS left is the full-viewport centring, which is layout
+ * mechanics with no component equivalent.
  * Layer: ui.
  */
 
 import type { ReactNode } from 'react';
+
+import { BlockStack, Box, Card, Text } from '../primitives';
 
 export interface AuthShellProps {
   readonly brandName: string;
@@ -40,6 +48,9 @@ export interface AuthShellProps {
   readonly children: ReactNode;
 }
 
+/** Matches the reference's card. Not a token: the system has no width scale. */
+const CARD_WIDTH = 480;
+
 export function AuthShell({
   brandName,
   title,
@@ -56,9 +67,14 @@ export function AuthShell({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'var(--df-color-auth-backdrop, #0d1117)',
-        padding: '48px 20px',
         boxSizing: 'border-box',
+        /**
+         * The system's own inverse surface, not a colour picked to look like
+         * it. This is the same value the reference uses because it is the same
+         * token, which is the whole point of going through the design system.
+         */
+        background: 'var(--p-color-bg-inverse)',
+        padding: 'var(--p-space-1200) var(--p-space-400)',
       }}
     >
       {/**
@@ -74,78 +90,63 @@ export function AuthShell({
         aria-label={brandName}
         role="img"
         style={{
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          background: 'var(--p-color-bg-fill-brand, #1f6feb)',
+          width: 64,
+          height: 64,
+          flexShrink: 0,
+          marginBottom: 'var(--p-space-1000)',
+          borderRadius: 'var(--p-border-radius-400)',
+          background: 'var(--p-color-bg-fill-brand)',
+          color: 'var(--p-color-text-brand-on-bg-fill)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: 'var(--p-color-text-brand-on-bg-fill, #fff)',
-          fontSize: 28,
-          fontWeight: 700,
+          fontSize: 'var(--p-font-size-750)',
+          fontWeight: 'var(--p-font-weight-bold)',
           lineHeight: 1,
-          marginBottom: 40,
-          flexShrink: 0,
         }}
       >
         {brandName.trim().charAt(0).toUpperCase()}
       </span>
 
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 480,
-          background: 'var(--p-color-bg-surface, #fff)',
-          // No border. On a near-black field the card is already separated by
-          // 20:1 of contrast, and an outline on top of that reads as a seam.
-          borderRadius: 16,
-          padding: 40,
-          boxSizing: 'border-box',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.28)',
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 24,
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            lineHeight: 1.2,
-            color: 'var(--p-color-text, #303030)',
-          }}
-        >
-          {title}
-        </h1>
-        {subtitle ? (
-          <p
-            style={{
-              margin: '4px 0 0',
-              fontSize: 14,
-              lineHeight: 1.4,
-              color: 'var(--p-color-text-secondary, #616161)',
-            }}
-          >
-            {subtitle}
-          </p>
-        ) : null}
+      <div style={{ width: '100%', maxWidth: CARD_WIDTH }}>
+        {/**
+         * `Card` rather than a styled div, so its surface, radius, border and
+         * shadow are the system's and cannot drift from the rest of the admin.
+         */}
+        <Card padding="1000">
+          <BlockStack gap="600">
+            <BlockStack gap="100">
+              <Text as="h1" variant="headingXl">
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text as="p" variant="bodyMd" tone="subdued">
+                  {subtitle}
+                </Text>
+              ) : null}
+            </BlockStack>
 
-        <div style={{ marginTop: 28 }}>{children}</div>
+            {children}
 
-        {footer ? <div style={{ marginTop: 28, fontSize: 14 }}>{footer}</div> : null}
+            {footer ? <Box>{footer}</Box> : null}
+          </BlockStack>
+        </Card>
       </div>
 
       {pageNote ? (
         <div
           style={{
-            marginTop: 32,
-            maxWidth: 480,
+            marginTop: 'var(--p-space-800)',
+            maxWidth: CARD_WIDTH,
             textAlign: 'center',
-            fontSize: 13,
-            lineHeight: 1.5,
-            // Not pure white. This is the least important text on the screen
-            // and it sits on the highest-contrast background we have.
-            color: 'rgba(255,255,255,0.62)',
+            /**
+             * The system's text colour FOR an inverse surface. `tone="subdued"`
+             * would be correct on a white card and invisible here.
+             */
+            color: 'var(--p-color-text-inverse-secondary)',
+            fontFamily: 'var(--p-font-family-sans)',
+            fontSize: 'var(--p-font-size-325)',
+            lineHeight: 'var(--p-font-line-height-500)',
           }}
         >
           {pageNote}
