@@ -12,7 +12,7 @@ export const paymentsManifest: ModuleManifest = {
   id: 'payments',
   version: '0.1.0',
   label: 'Payments',
-  description: 'TODO: one sentence on what this module does for a merchant.',
+  description: 'Payment providers a merchant installs, and the sessions that move money through them.',
 
   entitlementKey: 'payments',
   dependsOn: [
@@ -22,7 +22,70 @@ export const paymentsManifest: ModuleManifest = {
 
   // Declare only what this module actually supplies; each capability's contract
   // is validated at boot and a missing piece fails the load loudly (§31.7).
-  capabilities: ['permissions'],
+  capabilities: ['entities', 'permissions', 'events'],
+
+  entities: [
+    {
+      /**
+       * A payment method an installed app supplies.
+       *
+       * The secret is what a callback is signed with, so nothing may read it
+       * back after creation — see the `visibility: 'private'` note on webhook
+       * secrets, which this follows for the same reason.
+       */
+      name: 'PaymentProvider',
+      tableName: 'payment_providers',
+      fields: [
+        { name: 'appId', type: 'string', required: true, indexed: true, filterable: true },
+        { name: 'name', type: 'string', required: true, searchable: true },
+        { name: 'methodKinds', type: 'json' },
+        { name: 'currencies', type: 'json' },
+        { name: 'countries', type: 'json' },
+        { name: 'sessionUrl', type: 'string', required: true },
+        // Never returned after creation. A leaked callback secret lets anybody
+        // mark any payment as succeeded.
+        { name: 'secret', type: 'string', required: true, visibility: 'private' },
+        { name: 'testMode', type: 'boolean', filterable: true },
+        { name: 'active', type: 'boolean', filterable: true },
+      ],
+    },
+    {
+      /**
+       * One attempt to move money.
+       *
+       * `providerReference` is the provider's own id for it, kept so support
+       * can match a row here to a row in their dashboard — which is the first
+       * thing anybody asks when a payment is disputed.
+       */
+      name: 'PaymentSession',
+      tableName: 'payment_sessions',
+      fields: [
+        { name: 'providerId', type: 'reference', references: 'PaymentProvider', indexed: true, filterable: true },
+        { name: 'kind', type: 'enum', values: ['payment', 'refund', 'void', 'verification'], filterable: true },
+        {
+          name: 'status',
+          type: 'enum',
+          values: ['open', 'redirected', 'pending', 'resolved', 'rejected', 'expired'],
+          filterable: true,
+        },
+        { name: 'amount', type: 'money' },
+        { name: 'requestId', type: 'string', indexed: true, filterable: true },
+        { name: 'providerReference', type: 'string', indexed: true, filterable: true },
+        { name: 'rejectionReason', type: 'string', filterable: true },
+        // The provider's own words, kept beside the narrowed reason so support
+        // can read what actually happened.
+        { name: 'providerMessage', type: 'text' },
+        { name: 'redirectUrl', type: 'string' },
+        { name: 'resolvedAt', type: 'datetime', sortable: true },
+      ],
+    },
+  ],
+
+  events: [
+    { type: 'payments.session.resolved', version: 1, label: 'Payment resolved', description: 'A payment session succeeded.', direction: 'emits' },
+    { type: 'payments.session.rejected', version: 1, label: 'Payment rejected', description: 'A payment session failed.', direction: 'emits' },
+    { type: 'payments.session.pending', version: 1, label: 'Payment pending', description: 'A payment session is awaiting settlement.', direction: 'emits' },
+  ],
 
   permissions: [
     {
