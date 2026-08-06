@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node start.mjs dev",
-    "build": "next build",
+    "build": "node build.mjs",
     "start": "node start.mjs",
     "clean": "rm -rf .next",
     "typecheck": "tsc --noEmit"
