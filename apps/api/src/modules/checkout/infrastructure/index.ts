@@ -6,4 +6,4 @@
  * Layer: infrastructure.
  */
 
-export {};
+export * from './sql-checkout.repository';

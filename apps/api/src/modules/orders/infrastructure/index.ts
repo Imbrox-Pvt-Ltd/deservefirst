@@ -5,3 +5,4 @@
  */
 
 export * from './request.repository';
+export * from './sql-order.repository';
