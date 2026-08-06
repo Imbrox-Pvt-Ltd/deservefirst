@@ -70,6 +70,13 @@ export function buildClaims(input: {
  * The multi-step login flow (§4.5). `rid` correlates every step, so a partial
  * attempt is resumable, auditable, and cannot be spliced with another attempt.
  */
+/**
+ * What the flow is WAITING FOR — the screen the person is looking at.
+ *
+ * Deliberately not "the step just completed". This value is returned by the API
+ * and rendered by the client, so storing the other meaning made one field mean
+ * two things. See `assertAwaiting` for what that cost.
+ */
 export type LoginStep =
   | 'lookup'
   | 'password'
@@ -112,19 +119,20 @@ export function assertFlowUsable(flow: LoginFlow, now: Date): void {
   }
 }
 
-const ALLOWED_STEPS: Readonly<Record<LoginStep, readonly LoginStep[]>> = {
-  /**
-   * Lookup forks. An address we know goes to a password; one we do not goes to
-   * signup. That fork is the whole reason the lookup step exists as its own
-   * state rather than being folded into the password step.
-   */
+/**
+ * What may follow what.
+ *
+ * Read as: a flow WAITING FOR the key may next wait for one of the values.
+ *
+ * `lookup` forks — an address we know goes to a password, one we do not goes to
+ * signup — and that fork is the whole reason lookup is its own state rather
+ * than being folded into the password step. Both `password` and `signup` land
+ * in the same place afterwards, because the person is authenticated either way
+ * and two endings would mean two paths to a session.
+ */
+const NEXT_STEPS: Readonly<Record<LoginStep, readonly LoginStep[]>> = {
   lookup: ['password', 'signup'],
   password: ['mfa', 'store-select', 'complete'],
-  /**
-   * A completed signup lands the same way a completed password does — the
-   * person is authenticated either way, and giving signup its own ending would
-   * mean two paths to a session instead of one.
-   */
   signup: ['store-select', 'complete'],
   mfa: ['store-select', 'complete'],
   'store-select': ['complete'],
@@ -132,11 +140,31 @@ const ALLOWED_STEPS: Readonly<Record<LoginStep, readonly LoginStep[]>> = {
 };
 
 /**
+ * The flow must be waiting for the step being answered.
+ *
+ * This is the check that was missing, and its absence is worth recording. The
+ * step field had come to mean two different things: `submitPassword` read it as
+ * "the step just completed" and asserted a move TO password, while the lookup
+ * step wrote "the step now awaited". One field, two meanings — so a real login
+ * died with "cannot move from password to password", and only on the one path
+ * that had not been driven end to end.
+ *
+ * There is now one meaning: `step` is what the flow is WAITING FOR. It is also
+ * what the API returns and what the client renders, so the stored state and the
+ * published contract cannot drift apart again.
+ */
+export function assertAwaiting(flow: LoginFlow, expected: LoginStep): void {
+  if (flow.step !== expected) {
+    throw new LoginFlowError(flow.rid, `is waiting for ${flow.step}, not ${expected}`);
+  }
+}
+
+/**
  * A flow may only move forward along a declared path. Without this, a client
  * could post straight to the completion step and skip the MFA challenge.
  */
-export function assertStepTransition(from: LoginStep, to: LoginStep, rid: string): void {
-  if (!ALLOWED_STEPS[from].includes(to)) {
+export function assertAdvance(from: LoginStep, to: LoginStep, rid: string): void {
+  if (!NEXT_STEPS[from].includes(to)) {
     throw new LoginFlowError(rid, `cannot move from ${from} to ${to}`);
   }
 }

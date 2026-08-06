@@ -11,7 +11,7 @@ import test from 'node:test';
 import {
   assertBusinessEntityBelongsToOrganization,
   assertPermissionsAllowed,
-  assertStepTransition,
+  assertAdvance,
   assertStoreTypeTransition,
   assertValidEmail,
   assertValidStoreHandle,
@@ -153,11 +153,14 @@ test('recovery codes avoid ambiguous characters', () => {
 // --- login flow -------------------------------------------------------------
 
 test('a login flow may only move along declared steps', () => {
-  assert.doesNotThrow(() => assertStepTransition('lookup', 'password', 'r1'));
-  assert.doesNotThrow(() => assertStepTransition('password', 'mfa', 'r1'));
+  // `assertAdvance` replaced `assertStepTransition` when the step field was
+  // given one meaning — what the flow is WAITING FOR. The edges are unchanged;
+  // see login-flow-machine.test.mjs for the awaiting half of the check.
+  assert.doesNotThrow(() => assertAdvance('lookup', 'password', 'r1'));
+  assert.doesNotThrow(() => assertAdvance('password', 'mfa', 'r1'));
   // The critical one: you cannot skip the MFA challenge by posting to complete.
-  assert.throws(() => assertStepTransition('lookup', 'complete', 'r1'), LoginFlowError);
-  assert.throws(() => assertStepTransition('complete', 'password', 'r1'), LoginFlowError);
+  assert.throws(() => assertAdvance('lookup', 'complete', 'r1'), LoginFlowError);
+  assert.throws(() => assertAdvance('complete', 'password', 'r1'), LoginFlowError);
 });
 
 test('returnPath refuses anything that could become an open redirect', () => {

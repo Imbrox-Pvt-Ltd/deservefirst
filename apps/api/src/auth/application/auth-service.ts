@@ -11,7 +11,8 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   assertFlowUsable,
-  assertStepTransition,
+  assertAdvance,
+  assertAwaiting,
   assertValidEmail,
   buildClaims,
   checkPasswordPolicy,
@@ -177,7 +178,10 @@ export class AuthService {
     timeZone?: string;
   }): Promise<{ next: LoginStep; flow: LoginFlow; user: User }> {
     const flow = await this.requireFlow(input.rid);
-    assertStepTransition(flow.step, 'store-select', flow.rid);
+    // Only a flow whose lookup found NOTHING may register. Otherwise a caller
+    // could look up an address that exists and then overwrite it.
+    assertAwaiting(flow, 'signup');
+    assertAdvance('signup', 'store-select', flow.rid);
 
     if (!flow.email) throw new LoginFlowError(flow.rid, 'has no email to register');
 
@@ -246,9 +250,11 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     assertValidEmail(email);
 
+    assertAwaiting(flow, 'lookup');
+
     const user = await this.identity.findUserByEmail(email);
     const next = user ? 'password' : 'signup';
-    assertStepTransition(flow.step, next, flow.rid);
+    assertAdvance('lookup', next, flow.rid);
 
     /**
      * The attempt is recorded either way. Counting only misses would make the
@@ -273,7 +279,7 @@ export class AuthService {
     password: string;
   }): Promise<{ next: LoginStep; flow: LoginFlow }> {
     const flow = await this.requireFlow(input.rid);
-    assertStepTransition(flow.step, 'password', flow.rid);
+    assertAwaiting(flow, 'password');
 
     const email = normalizeEmail(input.email);
     const user = await this.identity.findUserByEmail(email);
@@ -303,7 +309,8 @@ export class AuthService {
     }
 
     const next: LoginStep = user.mfaEnabled ? 'mfa' : 'store-select';
-    const updated: LoginFlow = { ...flow, step: 'password', email, userId: user.id };
+    assertAdvance('password', next, flow.rid);
+    const updated: LoginFlow = { ...flow, step: next, email, userId: user.id };
     await this.flows.update(updated);
     return { next, flow: updated };
   }
@@ -311,7 +318,7 @@ export class AuthService {
   /** Step 3. TOTP, or a recovery code when the device is lost. */
   async submitMfa(input: { rid: string; code: string; useRecoveryCode?: boolean }): Promise<LoginFlow> {
     const flow = await this.requireFlow(input.rid);
-    assertStepTransition(flow.step, 'mfa', flow.rid);
+    assertAwaiting(flow, 'mfa');
     if (!flow.userId) throw new LoginFlowError(flow.rid, 'has no authenticated user yet');
 
     const accepted = input.useRecoveryCode
@@ -330,7 +337,8 @@ export class AuthService {
       throw new AuthenticationError('That verification code is not valid.');
     }
 
-    const updated: LoginFlow = { ...flow, step: 'mfa' };
+    assertAdvance('mfa', 'store-select', flow.rid);
+    const updated: LoginFlow = { ...flow, step: 'store-select' };
     await this.flows.update(updated);
     return updated;
   }
@@ -358,7 +366,8 @@ export class AuthService {
     device: DeviceInfo;
   }): Promise<{ tokens: TokenPair; session: Session; returnPath: string | null }> {
     const flow = await this.requireFlow(input.rid);
-    assertStepTransition(flow.step, 'complete', flow.rid);
+    assertAwaiting(flow, 'store-select');
+    assertAdvance('store-select', 'complete', flow.rid);
     if (!flow.userId) throw new LoginFlowError(flow.rid, 'has no authenticated user yet');
 
     const memberships = await this.identity.membershipsFor(flow.userId);

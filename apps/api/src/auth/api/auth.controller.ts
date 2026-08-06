@@ -12,7 +12,7 @@
 
 import type { StoreId } from '@deservefirst/contracts';
 
-import type { AuthService } from '../application';
+import { AuthenticationError, type AuthService } from '../application';
 import type { Session } from '../domain';
 
 export interface AuthRequest {
@@ -80,13 +80,27 @@ export class AuthController {
         returnPath: (body.returnPath ?? null) as string | null,
       });
 
-      // Nothing is verified yet, so the password that arrived alongside is
-      // checked as its own step rather than trusted for having travelled with
-      // the email.
+      /**
+       * Email and password together — an API client signing in in one call.
+       *
+       * It still walks the same state machine rather than jumping into the
+       * middle of it: lookup first, then password. Skipping the lookup is what
+       * left the flow waiting for a step nobody had answered, and a second way
+       * to reach the password step is a second way to get it wrong.
+       */
       if (body.password) {
+        const email = String(body.email ?? '');
+        const lookup = await this.service.submitLookup({ rid: flow.rid, email });
+
+        if (lookup.next === 'signup') {
+          // Deliberately the same message the password step gives, so a
+          // one-shot caller cannot use this path to enumerate addresses.
+          throw new AuthenticationError('Incorrect email or password.');
+        }
+
         const outcome = await this.service.submitPassword({
           rid: flow.rid,
-          email: String(body.email ?? ''),
+          email,
           password: String(body.password),
         });
         return this.afterStep(flow.rid, outcome.next, device, body);
@@ -148,7 +162,10 @@ export class AuthController {
         code: String(body.code),
         useRecoveryCode: body.useRecoveryCode === true,
       });
-      return this.afterStep(rid, flow.step === 'mfa' ? 'store-select' : flow.step, device, body);
+      // The flow now reports what it is WAITING for, so this is 'store-select'
+      // and needs no translation. It used to need a ternary here precisely
+      // because the field meant something else.
+      return this.afterStep(rid, flow.step, device, body);
     }
 
     return this.afterStep(rid, 'store-select', device, body);
