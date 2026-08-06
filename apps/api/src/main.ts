@@ -2467,7 +2467,15 @@ async function start(): Promise<void> {
     );
   });
 
-  const port = Number(process.env.PORT ?? 4000);
+  /**
+   * `API_PORT` first, then `PORT`.
+   *
+   * Two servers run side by side in development and both would otherwise read
+   * the same `PORT` — whichever started second would fail to bind, or worse,
+   * the admin would call itself. The generic name is kept as a fallback because
+   * hosting platforms set it and cannot be told otherwise.
+   */
+  const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
   await app.listen({ port, host: '0.0.0.0' });
 
   // eslint-disable-next-line no-console
