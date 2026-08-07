@@ -30,7 +30,7 @@ import {
   Text,
 } from '@deservefirst/ui';
 
-import { formatMoney, type OrderDto } from '../lib/types';
+import { formatMoney, type OrderDto, type OrderLineDto } from '../lib/types';
 
 const PAYMENT_TONE: Record<string, 'success' | 'attention' | 'critical' | 'neutral'> = {
   paid: 'success',
@@ -91,7 +91,16 @@ function NotStoredYet({ title, what }: { title: string; what: string }) {
   );
 }
 
-export function OrderDetail({ handle, order }: { handle: string; order: OrderDto }) {
+export function OrderDetail({
+  handle,
+  order,
+  lines,
+}: {
+  handle: string;
+  order: OrderDto;
+  /** Null when the read failed, which is different from an order with none. */
+  lines: readonly OrderLineDto[] | null;
+}) {
   return (
     <Page
       title={order.reference}
@@ -111,10 +120,46 @@ export function OrderDetail({ handle, order }: { handle: string; order: OrderDto
       <Layout>
         <Layout.Section>
           <BlockStack gap="400">
-            <NotStoredYet
-              title="Products"
-              what="Line items are not stored on an order yet. An order records what was agreed and what was paid; the items it was agreed for arrive with Phase 3."
-            />
+            {lines === null ? (
+              <NotStoredYet
+                title="Products"
+                what="This order's items could not be read just now. The order itself is unaffected."
+              />
+            ) : lines.length === 0 ? (
+              <NotStoredYet
+                title="Products"
+                what="This order has no items recorded against it."
+              />
+            ) : (
+              <Card>
+                <BlockStack gap="300">
+                  <Text as="h2" variant="headingMd">
+                    Products
+                  </Text>
+                  {lines.map((line) => (
+                    <InlineGrid columns="1fr auto" gap="200" key={line.id}>
+                      <BlockStack gap="50">
+                        <Text as="span" variant="bodyMd">
+                          {line.title}
+                        </Text>
+                        {/* The price AGREED, not today's — the whole reason a
+                            line is copied onto an order rather than referenced. */}
+                        <Text as="span" variant="bodySm" tone="subdued">
+                          {line.sku ? `${line.sku} · ` : ''}
+                          {line.quantity} × {formatMoney(line.unitPrice)}
+                        </Text>
+                      </BlockStack>
+                      <Text as="span" variant="bodyMd">
+                        {formatMoney({
+                          amount: (Number(line.unitPrice.amount) * line.quantity).toFixed(2),
+                          currency: line.unitPrice.currency,
+                        })}
+                      </Text>
+                    </InlineGrid>
+                  ))}
+                </BlockStack>
+              </Card>
+            )}
 
             <Card>
               <BlockStack gap="400">

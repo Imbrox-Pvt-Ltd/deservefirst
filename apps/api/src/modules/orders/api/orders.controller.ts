@@ -16,6 +16,27 @@ import { RequestInvariantError, subtotal, type Request as QuoteRequest } from '.
 
 export interface OrdersServices {
   requestServiceFor(storeId: string): RequestService;
+  /**
+   * What one order was for, read only.
+   *
+   * A hand-written read rather than a declared resource on purpose: declaring
+   * one would generate create, update and delete alongside it, and order lines
+   * are copied at placement precisely so that nothing can rewrite what a
+   * customer bought.
+   */
+  orderLinesFor(
+    storeId: string,
+    orderId: string,
+  ): Promise<
+    readonly {
+      id: string;
+      title: string;
+      sku: string | null;
+      quantity: number;
+      unitPriceMinor: number;
+      currency: string;
+    }[]
+  >;
 }
 
 /** The wire shape, including lines, which the generic reader does not load. */
@@ -76,6 +97,32 @@ export function ordersController(services: OrdersServices): ModuleController {
             note: (body.note ?? null) as string | null,
           }),
         );
+      },
+    },
+    {
+      method: 'GET',
+      path: '/orders/:id/lines',
+      permission: 'orders.read',
+      handle: async (request) => {
+        const lines = await services.orderLinesFor(request.storeId, request.params.id!);
+        return {
+          lines: lines.map((line) => ({
+            id: line.id,
+            title: line.title,
+            sku: line.sku,
+            quantity: line.quantity,
+            // The price agreed at placement, not today's.
+            unitPrice: {
+              // `amountMinor` is a bigint in the money type; the column is an
+              // integer, so it is converted rather than cast.
+              amount: toDecimalString({
+                amountMinor: BigInt(line.unitPriceMinor),
+                currency: line.currency,
+              } as never),
+              currency: line.currency,
+            },
+          })),
+        };
       },
     },
     {

@@ -11,7 +11,7 @@ import { notFound } from 'next/navigation';
 
 import { OrderDetail } from '../../../../../components/OrderDetail';
 import { apiFetch } from '../../../../../lib/api';
-import type { OrderDto } from '../../../../../lib/types';
+import type { OrderDto, OrderLineDto } from '../../../../../lib/types';
 
 export default async function OrderDetailPage({
   params,
@@ -32,5 +32,22 @@ export default async function OrderDetailPage({
 
   if (!order) notFound();
 
-  return <OrderDetail handle={handle} order={order} />;
+  /**
+   * A second read, because order lines are not part of the order resource.
+   *
+   * Failing softly: an order whose lines cannot be read is still an order worth
+   * showing, and the screen says the list is unavailable rather than replacing
+   * the whole page with an error.
+   */
+  let lines: readonly OrderLineDto[] | null = null;
+  try {
+    const response = await apiFetch<{ lines: readonly OrderLineDto[] }>(
+      `/orders/orders/${encodeURIComponent(id)}/lines`,
+    );
+    lines = response.data.lines;
+  } catch {
+    lines = null;
+  }
+
+  return <OrderDetail handle={handle} order={order} lines={lines} />;
 }

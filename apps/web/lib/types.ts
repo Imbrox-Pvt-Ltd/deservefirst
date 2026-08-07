@@ -646,6 +646,15 @@ export interface FunctionDeploymentDto {
  * rather than a number — a total that has been through a float on the way to a
  * screen is one that can render a penny away from what was charged.
  */
+export interface OrderLineDto {
+  readonly id: string;
+  readonly title: string;
+  readonly sku: string | null;
+  readonly quantity: number;
+  /** What was agreed when the order was placed, not today's price. */
+  readonly unitPrice: MoneyDto;
+}
+
 export interface OrderAddressDto {
   readonly name?: string | null;
   readonly line1?: string | null;

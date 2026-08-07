@@ -192,6 +192,49 @@ export class SqlOrderRepository {
   }
 
   /**
+   * What one order was for.
+   *
+   * READ ONLY, and there is no counterpart that writes. Order lines are copied
+   * at placement rather than referenced — renaming a product tomorrow must not
+   * change what this order says the customer bought — so a surface that could
+   * edit them would be a surface that rewrites history. That is also why this
+   * is a hand-written endpoint rather than a declared resource: declaring one
+   * would generate create, update and delete alongside the read.
+   */
+  async linesOf(orderId: string): Promise<
+    readonly {
+      id: string;
+      title: string;
+      sku: string | null;
+      quantity: number;
+      unitPriceMinor: number;
+      currency: string;
+    }[]
+  > {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('id')}, ${this.q('title')}, ${this.q('sku')},
+                        ${this.q('quantity')}, ${this.q('unit_price_amount_minor')} AS unit_price,
+                        ${this.q('unit_price_currency')} AS currency
+                   FROM ${this.q('order_lines')}
+                  WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
+                    AND ${this.q('order_id')} = ${bind.add(orderId)}
+                    AND ${this.q('deleted_at')} IS NULL
+                  ORDER BY ${this.q('created_at')} ASC`;
+
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+
+    return rows.map((row) => ({
+      id: String(row.id),
+      title: String(row.title ?? ''),
+      sku: row.sku === null || row.sku === undefined ? null : String(row.sku),
+      quantity: Number(row.quantity ?? 0),
+      unitPriceMinor: Number(row.unit_price ?? 0),
+      currency: String(row.currency ?? 'USD'),
+    }));
+  }
+
+  /**
    * The order a checkout became.
    *
    * Found through the checkout's own `order_id` rather than by searching orders

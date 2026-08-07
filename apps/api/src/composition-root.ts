@@ -1574,6 +1574,10 @@ export async function bootstrap(): Promise<Platform> {
           new SqlOfflineMethodRepository(executor, storeId, dialect),
       }),
       ordersController({
+        orderLinesFor: (storeId, orderId) =>
+          withRequestContext(storefrontContext(storeId), () =>
+            new SqlOrderRepository(executor, dialect).linesOf(orderId),
+          ),
         requestServiceFor: (storeId) =>
           new RequestService(
             requests,
