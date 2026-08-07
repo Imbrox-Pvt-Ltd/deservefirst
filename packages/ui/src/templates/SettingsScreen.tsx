@@ -7,9 +7,10 @@
  * Layer: ui.
  */
 
+import { BlockStack, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
+
 import type { ReactNode } from 'react';
 
-import { BlockStack, Box, Card, InlineStack, Layout, Page, Text } from '@shopify/polaris';
 
 import { SETTINGS_NAV } from '../navigation';
 
@@ -101,7 +102,7 @@ function SettingsNavItem({
       as="div"
       padding="200"
       borderRadius="200"
-      background={active ? 'bg-surface-selected' : undefined}
+      background={active ? 'surfaceSelected' : undefined}
     >
       <InlineStack align="start">
         <button

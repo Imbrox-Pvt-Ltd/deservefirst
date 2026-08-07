@@ -20,17 +20,8 @@
 
 export {
   // Layout
-  Page,
-  Layout,
-  Divider,
   // Typography and status
-  Link,
-  Tag,
   // Controls
-  ButtonGroup,
-  Checkbox,
-  Select,
-  Spinner,
   // A real slider for a `range` setting. Drawing one as a text field would let
   // a merchant type a value off the schema's step, which the server refuses —
   // an error they would hit without understanding why.
@@ -54,7 +45,6 @@ export {
 
 export type {
   IndexTableProps,
-  SelectProps,
 } from '@shopify/polaris';
 
 /**
@@ -70,6 +60,15 @@ export { Badge } from './kit/Badge';
 export { Banner } from './kit/Banner';
 export { Button } from './kit/Button';
 export { TextField } from './kit/TextField';
+export { Link } from './kit/Link';
+export { Divider } from './kit/Divider';
+export { Spinner } from './kit/Spinner';
+export { Tag } from './kit/Tag';
+export { Select } from './kit/Select';
+export { Checkbox } from './kit/Checkbox';
+export { Page } from './kit/Page';
+export { Layout } from './kit/Layout';
+export { ButtonGroup } from './kit/ButtonGroup';
 
 export type { TextProps, TextTone } from './kit/Text';
 export type { BoxProps, BoxBackground } from './kit/Box';
@@ -79,3 +78,10 @@ export type { BadgeProps, BadgeTone } from './kit/Badge';
 export type { BannerProps, BannerTone } from './kit/Banner';
 export type { ButtonProps, ButtonVariant } from './kit/Button';
 export type { TextFieldProps } from './kit/TextField';
+export type { LinkProps } from './kit/Link';
+export type { SelectProps, SelectOption } from './kit/Select';
+export type { CheckboxProps } from './kit/Checkbox';
+export type { PageProps, PageAction } from './kit/Page';
+export type { LayoutProps, LayoutSectionProps } from './kit/Layout';
+export type { TagProps } from './kit/Tag';
+export type { SpinnerProps } from './kit/Spinner';

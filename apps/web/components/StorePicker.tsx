@@ -24,7 +24,10 @@ export function StorePicker({ stores }: { stores: readonly StoreOption[] }) {
       <BlockStack gap="300">
         {stores.map((store) => (
           <Card key={store.handle}>
-            <Link href={`/store/${store.handle}`} style={{ textDecoration: 'none' }}>
+            {/* Through /enter, which scopes the session before navigating. A
+                link straight to /store/{handle} changed the URL and left the
+                session scoped to nothing. */}
+            <Link href={`/enter/${store.handle}`} style={{ textDecoration: 'none' }}>
               <InlineStack align="space-between" blockAlign="center">
                 <BlockStack gap="100">
                   <Text as="h2" variant="headingMd">{store.name}</Text>

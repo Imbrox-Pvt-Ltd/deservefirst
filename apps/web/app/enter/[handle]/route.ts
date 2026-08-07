@@ -1,0 +1,47 @@
+/**
+ * Web · app/enter/[handle]/route.ts
+ * Scopes the session to a store, then sends you into it.
+ *
+ * A ROUTE HANDLER rather than a link or a server component, and the reason is
+ * a hard constraint rather than a preference: scoping reissues an httpOnly
+ * session cookie, and a cookie can only be set from an action or a route
+ * handler — never during a page render.
+ *
+ * Its absence was a real bug. The store picker was a plain link: the URL
+ * changed, the admin loaded, and every screen behind it asked the API for data
+ * with a session scoped to nothing. It looked like a working navigation and
+ * produced "this session is not scoped to a store" on every page. The same was
+ * true of the shortcut taken when somebody has exactly one store, which is the
+ * case nobody would have tested by hand.
+ *
+ * Being a GET is deliberate: this is how a person ENTERS a store, so it has to
+ * work from a bookmark, from a link in an email, and with JavaScript off.
+ * Layer: web.
+ */
+
+import { redirect } from 'next/navigation';
+
+import { currentSession } from '../../../lib/stores';
+import { scopeSessionToStore } from '../../actions/auth';
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ handle: string }> },
+) {
+  const { handle } = await params;
+  const session = await currentSession();
+
+  if (!session) redirect(`/lookup?returnPath=${encodeURIComponent(`/store/${handle}`)}`);
+
+  /**
+   * The store is resolved from the SESSION's own list, never from the URL.
+   * Taking an id from the path would let anyone scope themselves to a store by
+   * guessing one — the handle is only a lookup key into what this person is
+   * already allowed to open.
+   */
+  const store = session.stores.find((candidate) => candidate.handle === handle);
+  if (!store) redirect('/');
+
+  await scopeSessionToStore(store.id);
+  redirect(`/store/${handle}`);
+}

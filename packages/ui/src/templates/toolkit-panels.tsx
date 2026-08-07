@@ -8,15 +8,10 @@
 
 import { useState } from 'react';
 
-import {
-  Link,
-  Select,
-  Tag,
-} from '@shopify/polaris';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { Badge, BlockStack, Box, Button, Card, InlineStack, Text, TextField } from '../primitives';
+import { Badge, BlockStack, Box, Button, Card, InlineStack, Link, Select, Tag, Text, TextField } from '../primitives';
 
 // --- tags -------------------------------------------------------------------
 

@@ -11,13 +11,11 @@ import type { ReactNode } from 'react';
 
 import {
   ContextualSaveBar,
-  Layout,
-  Page,
 } from '@shopify/polaris';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { BlockStack, Card, InlineGrid, Text } from '../primitives';
+import { BlockStack, Card, InlineGrid, Layout, Page, Text } from '../primitives';
 
 export interface DetailSection {
   readonly id: string;

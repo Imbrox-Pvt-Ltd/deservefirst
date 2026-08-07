@@ -10,11 +10,9 @@
 import type { ReactNode } from 'react';
 
 import {
-  ButtonGroup,
   EmptySearchResult,
   IndexFilters,
   IndexTable,
-  Page,
   Pagination,
   useIndexResourceState,
   useSetIndexFiltersMode,
@@ -22,7 +20,7 @@ import {
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { Badge, BlockStack, Button, Card, Text } from '../primitives';
+import { Badge, BlockStack, Button, ButtonGroup, Card, Page, Text } from '../primitives';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 

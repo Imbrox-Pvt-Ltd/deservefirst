@@ -63,6 +63,12 @@ export interface BoxProps {
   readonly overflowX?: 'visible' | 'auto' | 'hidden';
   /** For a pane that scrolls independently of the page — an editor sidebar. */
   readonly overflowY?: 'visible' | 'auto' | 'hidden' | 'scroll';
+  /**
+   * The element rendered. For when a box IS a landmark or a list item — a
+   * settings rail is a `nav`, and a div wrapping links is not navigable by
+   * anyone using landmarks to move around.
+   */
+  readonly as?: 'div' | 'nav' | 'section' | 'aside' | 'header' | 'footer' | 'li' | 'ul' | 'span';
   readonly children?: ReactNode;
 }
 
@@ -88,6 +94,7 @@ export function Box({
   minHeight,
   overflowX,
   overflowY,
+  as: Element = 'div',
   children,
 }: BoxProps) {
   /** A per-edge rule, in the box's border colour. */
@@ -104,7 +111,7 @@ export function Box({
       : (borderWidth ?? (borderColor ? 1 : 0));
 
   return (
-    <div
+    <Element
       style={{
         boxSizing: 'border-box',
         ...(background === 'transparent'
@@ -146,6 +153,6 @@ export function Box({
       }}
     >
       {children}
-    </div>
+    </Element>
   );
 }

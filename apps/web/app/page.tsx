@@ -17,8 +17,9 @@ export default async function StoreEntry() {
   const session = await currentSession();
   if (!session) redirect('/login');
 
-  // One store means no choice worth making.
-  if (session.stores.length === 1) redirect(`/store/${session.stores[0]!.handle}`);
+  // One store means no choice worth making. Through /enter, so the session is
+  // scoped on the way — going straight to /store/{handle} arrives unscoped.
+  if (session.stores.length === 1) redirect(`/enter/${session.stores[0]!.handle}`);
 
   return (
     <StorePicker

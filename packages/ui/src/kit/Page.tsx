@@ -1,0 +1,162 @@
+'use client';
+
+/**
+ * UI · kit/Page.tsx
+ * The header and width of one admin screen.
+ *
+ * The `h1` lives here and nowhere else. One per document is what lets a screen
+ * reader answer "where am I", and a title that each screen renders for itself
+ * is how a page ends up with two or none.
+ * Layer: ui.
+ */
+
+import type { ReactNode } from 'react';
+
+import { color } from '../system/colors';
+import { SPACE } from '../system/scales';
+import { Button } from './Button';
+import { InlineStack } from './Stack';
+import { Text } from './Text';
+
+/** A descriptor is a plain object; anything else is already a node. */
+function isAction(value: unknown): value is PageAction {
+  return typeof value === 'object' && value !== null && 'content' in value;
+}
+
+function renderAction(action: PageAction, variant: 'primary' | 'secondary') {
+  return (
+    <Button
+      key={action.content}
+      variant={action.destructive ? 'critical' : variant}
+      url={action.url}
+      disabled={action.disabled}
+      loading={action.loading}
+      onClick={action.onAction}
+    >
+      {action.content}
+    </Button>
+  );
+}
+
+export interface PageAction {
+  readonly content: string;
+  readonly onAction?: () => void;
+  readonly url?: string;
+  readonly disabled?: boolean;
+  readonly loading?: boolean;
+  /**
+   * Marks an action that removes or cannot be undone. Rendered critical, so
+   * "Delete" does not sit in the same grey as "Duplicate" — the one that ends
+   * something should not look like the one that copies it.
+   */
+  readonly destructive?: boolean;
+}
+
+export interface PageProps {
+  readonly title?: string;
+  readonly subtitle?: string;
+  /** Beside the title — a status badge for the thing being edited. */
+  readonly titleMetadata?: ReactNode;
+  /** A narrower measure, for a single column of prose or a short form. */
+  readonly narrowWidth?: boolean;
+  /** A labelled way back. Not a browser-back button — that already exists. */
+  readonly backAction?: { readonly content?: string; readonly onAction?: () => void; readonly url?: string };
+  /**
+   * Either a descriptor or rendered nodes.
+   *
+   * Descriptors exist because a screen usually wants to SAY what the action is
+   * and let the page decide how a page-level action looks. Nodes stay allowed
+   * for the screen that needs something the descriptor cannot express.
+   */
+  readonly primaryAction?: PageAction | ReactNode;
+  readonly secondaryActions?: readonly PageAction[] | ReactNode;
+  /**
+   * Widens to fill. Off by default: a line of body text past about 90
+   * characters is measurably harder to track back from, and most admin screens
+   * are text. Tables ask for it.
+   */
+  readonly fullWidth?: boolean;
+  readonly children: ReactNode;
+}
+
+export function Page({
+  title,
+  subtitle,
+  titleMetadata,
+  narrowWidth,
+  backAction,
+  primaryAction,
+  secondaryActions,
+  fullWidth,
+  children,
+}: PageProps) {
+  return (
+    <div
+      style={{
+        boxSizing: 'border-box',
+        width: '100%',
+        maxWidth: fullWidth ? 'none' : narrowWidth ? 640 : 1000,
+        marginInline: 'auto',
+        padding: `${SPACE['600']} ${SPACE['500']}`,
+      }}
+    >
+      {title || backAction || primaryAction ? (
+        <div style={{ marginBottom: SPACE['500'] }}>
+          {backAction ? (
+            <div style={{ marginBottom: SPACE['200'] }}>
+              <a
+                href={backAction.url ?? '#'}
+                onClick={
+                  backAction.onAction
+                    ? (event) => {
+                        // Only intercept when there is a handler; otherwise the
+                        // href is the real destination and should be followed.
+                        if (!backAction.url) event.preventDefault();
+                        backAction.onAction?.();
+                      }
+                    : undefined
+                }
+                style={{ color: color('link'), textDecoration: 'none', fontSize: 13 }}
+              >
+                ← {backAction.content ?? 'Back'}
+              </a>
+            </div>
+          ) : null}
+
+          <InlineStack align="space-between" gap="400" blockAlign="start">
+            <div style={{ minWidth: 0 }}>
+              {title ? (
+                <InlineStack gap="200">
+                  <Text as="h1" variant="headingXl">
+                    {title}
+                  </Text>
+                  {titleMetadata}
+                </InlineStack>
+              ) : null}
+              {subtitle ? (
+                <Text as="p" variant="bodyMd" tone="subdued">
+                  {subtitle}
+                </Text>
+              ) : null}
+            </div>
+
+            {primaryAction || secondaryActions ? (
+              <InlineStack gap="200" wrap={false}>
+                {Array.isArray(secondaryActions)
+                  ? (secondaryActions as readonly PageAction[]).map((action) =>
+                      renderAction(action, 'secondary'),
+                    )
+                  : (secondaryActions as ReactNode)}
+                {isAction(primaryAction)
+                  ? renderAction(primaryAction, 'primary')
+                  : (primaryAction as ReactNode)}
+              </InlineStack>
+            ) : null}
+          </InlineStack>
+        </div>
+      ) : null}
+
+      {children}
+    </div>
+  );
+}
