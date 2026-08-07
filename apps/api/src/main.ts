@@ -799,6 +799,56 @@ async function start(): Promise<void> {
     return success({ signedOut: true }, { requestId: context.requestId });
   });
 
+  /**
+   * The person, as opposed to the session.
+   *
+   * `/auth/session` answers "what can this token do" — scopes, permissions,
+   * stores. This answers "who is this" — the name, the address, whether it is
+   * confirmed, whether two-step is on. They are different questions and a
+   * screen that changes the second should not have to read the first and hope
+   * the session was minted recently enough to be right.
+   */
+  app.get(`/${API_VERSION}/auth/me`, async (request, reply) => {
+    const context = await contextFor(request as never);
+    if (context.userId === null) {
+      return reply
+        .status(401)
+        .send(
+          failure([apiError('unauthenticated', 'Sign in first', 'Sign in to read your account.')], {
+            requestId: context.requestId,
+          }),
+        );
+    }
+
+    const user = await platform.identity.findUserById(context.userId as UserId);
+    if (!user) {
+      return reply
+        .status(404)
+        .send(
+          failure([apiError('not_found', 'No such account', 'That account no longer exists.')], {
+            requestId: context.requestId,
+          }),
+        );
+    }
+
+    return success(
+      {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        // A timestamp on the wire as well as the boolean: a screen showing
+        // "confirmed" often wants to say when.
+        emailVerified: user.emailVerifiedAt !== null,
+        emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+        mfaEnabled: user.mfaEnabled,
+        locale: user.locale,
+        timeZone: user.timeZone,
+      },
+      { requestId: context.requestId },
+    );
+  });
+
   /** Who am I, and which stores may I open. */
   app.get(`/${API_VERSION}/auth/session`, async (request) => {
     const context = await contextFor(request as never);
