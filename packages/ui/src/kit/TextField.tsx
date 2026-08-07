@@ -75,6 +75,11 @@ export interface TextFieldProps {
    * indistinguishable in exactly those places.
    */
   readonly monospaced?: boolean;
+  /**
+   * The soft keyboard to offer. `numeric` for a one-time code — six digits on a
+   * full keyboard while glancing at another app is a needless error.
+   */
+  readonly inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'url' | 'decimal' | 'search';
   readonly multiline?: number;
 }
 
@@ -101,6 +106,7 @@ export function TextField({
   min,
   max,
   monospaced,
+  inputMode,
   multiline,
 }: TextFieldProps) {
   const id = useId();
@@ -130,6 +136,7 @@ export function TextField({
     maxLength,
     min,
     max,
+    inputMode,
     'aria-invalid': hasError || undefined,
     'aria-describedby': describedBy || undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),

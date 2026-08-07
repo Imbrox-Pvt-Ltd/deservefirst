@@ -15,6 +15,7 @@
 import { redirect } from 'next/navigation';
 
 import { EmailStep } from '../../components/auth/EmailStep';
+import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
 import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
 import { signInMethods } from '../../lib/sign-in-methods';
@@ -37,6 +38,15 @@ export default async function LookupPage({
 
     // An expired or unknown rid: start again rather than show a dead form.
     if (!flow) redirect('/lookup');
+
+    /**
+     * The two-step challenge lives here too. It is still "identify yourself",
+     * and giving it its own URL would put a page in the address bar that only
+     * ever renders mid-flow.
+     */
+    if (flow.step === 'mfa') {
+      return <MfaStep rid={flow.rid} returnPath={returnPath} />;
+    }
 
     // The flow has moved past this page — send the browser where it belongs.
     if (flow.step !== 'lookup' && flow.step !== 'password') {

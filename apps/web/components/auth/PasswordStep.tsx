@@ -41,6 +41,17 @@ export function PasswordStep({
     }
     setError(null);
 
+    /**
+     * The server decides. A two-step challenge is not something this screen
+     * can predict — it depends on the account, which is only known once the
+     * password has been checked.
+     */
+    if (result.step === 'mfa') {
+      router.push(`/lookup?rid=${encodeURIComponent(rid)}`);
+      router.refresh();
+      return;
+    }
+
     if (result.step === 'store-select') {
       router.push('/');
       router.refresh();

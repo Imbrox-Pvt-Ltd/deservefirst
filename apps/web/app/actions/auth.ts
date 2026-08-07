@@ -237,3 +237,16 @@ export async function verifyEmail(token: string): Promise<{ ok: boolean; error?:
   const body = await response.json();
   return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
 }
+
+/** The two-step code at sign-in. Part of the login flow, so it carries the rid. */
+export async function submitMfaCode(input: {
+  rid: string;
+  code: string;
+  useRecoveryCode?: boolean;
+}): Promise<SignInResult> {
+  return postLogin({
+    rid: input.rid,
+    code: input.code,
+    ...(input.useRecoveryCode ? { useRecoveryCode: true } : {}),
+  });
+}
