@@ -253,6 +253,15 @@ export interface StorefrontOptions {
  * would teach everyone to ignore the console.
  */
 /**
+ * How many collections the directory page renders.
+ *
+ * Generous, because a store with more collections than this has a navigation
+ * problem the theme should solve rather than a page that silently truncates —
+ * and small enough that the query stays one bounded read.
+ */
+const LIST_COLLECTIONS_LIMIT = 250;
+
+/**
  * Records properties a theme reads that no drop declares.
  *
  * Off unless `DF_DROP_AUDIT` is set, because it turns every drop into a Proxy.
@@ -264,15 +273,6 @@ export interface StorefrontOptions {
  * Each miss is printed once. A property read inside a `{% for %}` over 200
  * products is one gap, not two hundred lines of log.
  */
-/**
- * How many collections the directory page renders.
- *
- * Generous, because a store with more collections than this has a navigation
- * problem the theme should solve rather than a page that silently truncates —
- * and small enough that the query stays one bounded read.
- */
-const LIST_COLLECTIONS_LIMIT = 250;
-
 const DROP_AUDIT: ((dropName: string, property: string) => void) | undefined =
   process.env.DF_DROP_AUDIT
     ? (() => {

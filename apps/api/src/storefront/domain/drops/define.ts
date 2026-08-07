@@ -229,17 +229,67 @@ export function defineDrop<Source>(name: string, spec: DropSpec<Source>): DropFa
     }
 
     /**
+     * Foreign names, defined as REAL properties rather than trapped.
+     *
+     * They used to be resolved in the Proxy's `get`, and that never once ran:
+     * liquidjs looks a property up with `getOwnPropertyDescriptor`, and when
+     * there is no descriptor it stops — it never calls the getter. So a theme
+     * written for another platform read the foreign name, found nothing, and
+     * rendered empty, which is the precise failure `config/theme-compat.json`
+     * exists to prevent.
+     *
+     * Defining them here also side-steps a Proxy invariant that would make the
+     * trapped version impossible to fix in place: the target is frozen, and a
+     * proxy may not report a property that a non-extensible target does not
+     * have. Same technique as the `x?` spelling above, and for the same reason.
+     */
+    const aliases = aliasesFor(name, context.propertyAliases);
+    if (aliases) {
+      for (const [foreign, ours] of Object.entries(aliases)) {
+        // Ours always wins: a declared property is never shadowed by an alias.
+        if (!properties.includes(ours) || properties.includes(foreign)) continue;
+        Object.defineProperty(drop, foreign, {
+          // Not enumerable: a foreign spelling must not appear twice in a
+          // `{% for %}` over the drop's own properties.
+          enumerable: false,
+          configurable: false,
+          get: () => (drop as Record<string, unknown>)[ours],
+        });
+      }
+    }
+
+    /**
      * Frozen, so a theme cannot add a property and have another part of the
      * same render read it back. Liquid has no assignment into an object, but
      * this costs nothing and closes the question.
      */
     const frozen = Object.freeze(drop);
 
-    /** Foreign names for THIS drop, resolved once rather than per read. */
-    const aliases = aliasesFor(name, context.propertyAliases);
-    if (!context.onMissingProperty && !aliases) return frozen;
+    if (!context.onMissingProperty) return frozen;
 
     return new Proxy(frozen, {
+      /**
+       * Where the audit actually happens.
+       *
+       * `get` is not enough and never was: liquidjs resolves a property with
+       * `getOwnPropertyDescriptor`, and for a name the drop does not have it
+       * stops there without ever reading. Every "no gaps" reading this audit
+       * ever produced was that silence, not an absence of gaps.
+       */
+      getOwnPropertyDescriptor(target, key) {
+        const asked =
+          typeof key === 'string' && key.endsWith('?') ? key.slice(0, -1) : key;
+
+        if (
+          typeof asked === 'string' &&
+          !properties.includes(asked) &&
+          !PROBED.has(asked) &&
+          Reflect.getOwnPropertyDescriptor(target, key) === undefined
+        ) {
+          context.onMissingProperty?.(name, asked);
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
       get(target, key, receiver) {
         /**
          * `x?` is the same property as `x`, not a missing one.
@@ -251,13 +301,12 @@ export function defineDrop<Source>(name: string, spec: DropSpec<Source>): DropFa
         const asked =
           typeof key === 'string' && key.endsWith('?') ? key.slice(0, -1) : key;
 
-        if (typeof asked === 'string' && !properties.includes(asked)) {
-          // Ours first: a declared property always wins over an alias.
-          const ours = aliases?.[asked];
-          if (ours !== undefined && properties.includes(ours)) {
-            return Reflect.get(target, ours, receiver);
+        // Aliases are real properties now, so nothing is resolved here. This
+        // still reports, for the engines and call sites that do read directly.
+        if (typeof asked === 'string' && !properties.includes(asked) && !PROBED.has(asked)) {
+          if (Reflect.getOwnPropertyDescriptor(target, key) === undefined) {
+            context.onMissingProperty?.(name, asked);
           }
-          if (!PROBED.has(asked)) context.onMissingProperty?.(name, asked);
         }
         return Reflect.get(target, key, receiver);
       },
