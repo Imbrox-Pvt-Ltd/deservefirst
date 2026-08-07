@@ -15,6 +15,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { collectionDrop, variantDrop } from '../../../dist/storefront/domain/drops/catalog.js';
 import { createDropContext } from '../../../dist/storefront/domain/drops/define.js';
 import { shopDrop } from '../../../dist/storefront/domain/drops/global.js';
 import { createThemeEngine, defaultContext } from '../../../dist/storefront/engine/index.js';
@@ -114,4 +115,46 @@ test('a foreign spelling does not appear twice when iterating', async () => {
     aliases: { 'shop.alias_for_name': 'name' },
   });
   assert.ok(!html.includes('alias_for_name'), html);
+});
+
+// ---------------------------------------------------------------- the gaps
+
+test('a collection reports both the filtered and the unfiltered count', async () => {
+  /**
+   * A theme renders "24 of 100" beside a filtered grid. If both numbers came
+   * from the same loader the sentence would always read "24 of 24", which is
+   * worse than not showing it.
+   */
+  const context = createDropContext({
+    currency: 'USD',
+    locale: 'en',
+    baseUrl: 'http://x',
+    load: {
+      productCountOfCollection: () => 24,
+      allProductCountOfCollection: () => 100,
+    },
+  });
+  const drop = collectionDrop({ id: 'c', handle: 'h', title: 'T' }, context);
+
+  assert.equal(await drop.products_count, 24);
+  assert.equal(await drop.all_products_count, 100);
+});
+
+test('a variant names its own media, and nothing when it has none', async () => {
+  const image = { id: 'i1', src: '/a.png', width: 10, height: 10, alt: 'A' };
+  const context = createDropContext({
+    currency: 'USD',
+    locale: 'en',
+    baseUrl: 'http://x',
+    load: { image: (id) => (id === 'i1' ? image : null) },
+  });
+
+  const withImage = variantDrop({ id: 'v1', productId: 'p', imageId: 'i1' }, context);
+  const media = await withImage.featured_media;
+  assert.ok(media, 'a variant with an image must expose it');
+
+  // Null rather than the product's first photograph: the theme falls back to
+  // the right picture rather than being handed a wrong one.
+  const without = variantDrop({ id: 'v2', productId: 'p' }, context);
+  assert.equal(await without.featured_media, null);
 });

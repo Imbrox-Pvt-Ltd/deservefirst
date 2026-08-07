@@ -237,6 +237,23 @@ export const variantDrop = defineDrop<VariantRow>('variant', {
     return pricing ? measurementOf(pricing) : null;
   },
 
+  /**
+   * The image chosen for THIS variant, as media.
+   *
+   * A theme swaps the gallery when a customer picks a colour, and reads
+   * `variant.featured_media` to do it. Without it the picture never changed:
+   * every option showed the product's first photograph.
+   *
+   * Null when the variant names no image of its own — the theme falls back to
+   * the product's, which is the right picture rather than a wrong one.
+   */
+  featured_media: async (variant, context) => {
+    if (!variant.imageId) return null;
+    const load = context.load.image as ((id: string) => ImageRow | null) | undefined;
+    const image = await load?.(variant.imageId);
+    return image ? mediaDrop(imageAsMedia(image), context) : null;
+  },
+
   price: (variant) => minorUnits(variant.priceAmountMinor),
   compare_at_price: (variant) => minorUnits(variant.compareAtPriceAmountMinor),
   /** The chosen values in the product's option order — `["S", "Red"]`. */
@@ -489,6 +506,19 @@ export const collectionDrop = defineDrop<CollectionRow>('collection', {
    */
   products_count: (collection, context) => {
     const count = context.load.productCountOfCollection as
+      | ((id: string) => number)
+      | undefined;
+    return count?.(collection.id) ?? 0;
+  },
+  /**
+   * How many products the collection holds, before the visitor filtered it.
+   *
+   * `products_count` is the filtered number — the size of what is on screen —
+   * and a theme showing "24 of 100" needs both. Reported by the drop audit as a
+   * property the reference theme reads and we did not answer.
+   */
+  all_products_count: (collection, context) => {
+    const count = context.load.allProductCountOfCollection as
       | ((id: string) => number)
       | undefined;
     return count?.(collection.id) ?? 0;

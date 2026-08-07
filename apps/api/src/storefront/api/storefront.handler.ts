@@ -2328,6 +2328,14 @@ function loadersFor(
       filtered(id)
         ? data.productCountOfCollection(id, view!.criteria)
         : data.productCountOfCollection(id)) as never,
+    /**
+     * The count IGNORING the visitor's filters.
+     *
+     * A theme renders "24 of 100" beside a filtered grid, so it needs both this
+     * and the filtered `productCountOfCollection` — passing the criteria here
+     * would make the two numbers identical and the sentence meaningless.
+     */
+    allProductCountOfCollection: ((id: string) => data.productCountOfCollection(id)) as never,
     facetsOfCollection: ((id: string) =>
       data.facetsOfCollection(id, filtered(id) ? view!.criteria : NO_FILTERS)) as never,
     productCount: (() => data.productCount()) as never,
