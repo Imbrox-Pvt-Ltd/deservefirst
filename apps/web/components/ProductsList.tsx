@@ -10,14 +10,17 @@
  */
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
+import { archiveProduct } from '../app/actions/products';
 import { formatMoney, type ProductDto } from '../lib/types';
 import {
   Badge,
+  Banner,
   ListScreen,
+  Modal,
   Text,
   type ListColumn,
   useListState,
@@ -90,7 +93,26 @@ export function ProductsList({
     [],
   );
 
+  /**
+   * What the confirmation is about, held here rather than in the URL.
+   *
+   * The list's own dialog state IS in the URL, and that was the bug: nothing
+   * read it, so `Archive` set `?dialog=archive` and did nothing. A selection is
+   * also not a destination — a shared link that reopens somebody else's
+   * "archive these five" is not a link worth sharing.
+   */
+  const [pendingArchive, setPendingArchive] = useState<readonly ProductDto[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [archiving, startArchiving] = useTransition();
+  const count = pendingArchive?.length ?? 0;
+
   return (
+    <>
+    {error ? (
+      <Banner tone="critical" title="Could not archive">
+        <Text as="p">{error}</Text>
+      </Banner>
+    ) : null}
     <ListScreen<ProductDto>
       title="Products"
       resourceName={{ singular: 'product', plural: 'products' }}
@@ -119,9 +141,71 @@ export function ProductsList({
               )}&ids=${ids.join(',')}`,
             ),
         },
-        { id: 'archive', label: 'Archive', destructive: true, onAction: () => state.openDialog('archive') },
+        {
+          id: 'archive',
+          label: 'Archive',
+          destructive: true,
+          // The ids are captured here rather than re-read from the URL: the
+          // dialog has to archive exactly what was selected when it opened.
+          /**
+           * The rows, not just their ids: archiving is a versioned write, and
+           * the version has to be the one this screen actually read.
+           */
+          onAction: (ids) =>
+            setPendingArchive(
+              connection.nodes.filter((node) => ids.includes(node.id)),
+            ),
+        },
       ]}
       onRowClick={(row) => router.push(`/store/${handle}/products/${row.id}`)}
     />
+
+      <Modal
+        open={pendingArchive !== null}
+        destructive
+        title={
+          count === 1 ? 'Archive this product?' : `Archive ${count} products?`
+        }
+        onClose={() => setPendingArchive(null)}
+        secondaryAction={{ content: 'Cancel', onAction: () => setPendingArchive(null) }}
+        primaryAction={{
+          content: archiving ? 'Archiving…' : 'Archive',
+          loading: archiving,
+          disabled: archiving,
+          onAction: () =>
+            startArchiving(async () => {
+              const ids = pendingArchive ?? [];
+              /**
+               * One at a time, and the first failure stops the rest.
+               *
+               * There is no bulk endpoint, and firing them together would make
+               * a partial failure impossible to describe: "three of five
+               * archived, and not these two" needs to know which two.
+               */
+              for (const [index, product] of ids.entries()) {
+                const result = await archiveProduct(handle, product.id, product.version);
+                if (!result.ok) {
+                  setError(
+                    index === 0
+                      ? (result.error ?? 'Could not archive.')
+                      : `Archived ${index} of ${ids.length}. ${result.error ?? 'The rest were not archived.'}`,
+                  );
+                  setPendingArchive(null);
+                  return;
+                }
+              }
+              setError(null);
+              setPendingArchive(null);
+              router.refresh();
+            }),
+        }}
+      >
+        <Text as="p">
+          {count === 1
+            ? 'An archived product is hidden from the storefront. It stays in the Archived view, and its status can be changed back.'
+            : 'Archived products are hidden from the storefront. They stay in the Archived view, and their status can be changed back.'}
+        </Text>
+      </Modal>
+    </>
   );
 }

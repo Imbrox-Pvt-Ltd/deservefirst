@@ -251,7 +251,7 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
           destructive: true,
           onAction: () =>
             startTransition(async () => {
-              const result = await archiveProduct(handle, saved.id);
+              const result = await archiveProduct(handle, saved.id, saved.version);
               if (result.ok) router.push(`/store/${handle}/products`);
               else setBanner({ tone: 'critical', message: result.error ?? 'Could not archive.' });
             }),

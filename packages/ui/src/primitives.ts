@@ -10,8 +10,9 @@
  * the vendor package anywhere outside packages/ui fails the build.
  * ELEVEN EXPORTS WERE REMOVED HERE and not replaced: Modal, Popover, ActionList,
  * Navigation, TopBar, Toast, DataTable, DropZone, Frame, EmptyState and
- * RadioButton. EmptyState is back, BUILT — the theme editor needed one to
- * explain an absent preview, which is the condition this note set.
+ * RadioButton. EmptyState and Modal are back, BUILT — the theme editor needed
+ * an empty state to explain an absent preview, and bulk archive needed a
+ * confirmation. That is the condition this note set.
  * Every one had zero usages across every screen — this file had
  * been publishing an aspirational surface rather than a used one, and each
  * unused name was a component somebody would otherwise have had to reimplement
@@ -36,6 +37,7 @@ export { Banner } from './kit/Banner';
 export { Button } from './kit/Button';
 export { TextField } from './kit/TextField';
 export { EmptyState } from './kit/EmptyState';
+export { Modal } from './kit/Modal';
 export { PasswordStrength } from './kit/PasswordStrength';
 export { assessPassword } from './kit/password-strength';
 export { Link } from './kit/Link';
@@ -65,6 +67,7 @@ export type { BannerProps, BannerTone } from './kit/Banner';
 export type { ButtonProps, ButtonVariant } from './kit/Button';
 export type { TextFieldProps } from './kit/TextField';
 export type { EmptyStateProps } from './kit/EmptyState';
+export type { ModalProps, ModalAction } from './kit/Modal';
 export type { PasswordStrengthProps } from './kit/PasswordStrength';
 export type { StrengthLevel, Assessment } from './kit/password-strength';
 export type { LinkProps } from './kit/Link';

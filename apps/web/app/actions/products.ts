@@ -113,20 +113,27 @@ export async function publishProduct(
   }
 }
 
+/**
+ * Archives a product — which means setting its STATUS, not deleting it.
+ *
+ * This used to send `DELETE`, a soft delete that left `status` untouched. So a
+ * product a merchant "archived" never reached the Archived view, the screen's
+ * own promise that it could be brought back from there was false, and the only
+ * record of what happened was a `deleted_at` no screen reads. The status field
+ * has had an `archived` value the whole time; nothing was setting it.
+ *
+ * Takes the version, because every other write does: archiving a product
+ * somebody else has since edited should be refused rather than applied to a
+ * copy of the record this screen last saw.
+ */
 export async function archiveProduct(
   handle: string,
   id: string,
-): Promise<ActionResult<{ id: string }>> {
-  try {
-    await apiFetch<{ id: string }>(
-      `/catalog/products/${id}`,
-      { method: 'DELETE' },
-    );
-    revalidatePath(`/store/${handle}/products`);
-    return { ok: true, data: { id } };
-  } catch (error) {
-    return toResult<{ id: string }>(error);
-  }
+  version: number,
+): Promise<ActionResult<ProductDto>> {
+  const result = await write(handle, `/${id}`, 'PATCH', { version, status: 'archived' });
+  if (result.ok) revalidatePath(`/store/${handle}/products/${id}`);
+  return result;
 }
 
 /** Sends a write to the catalog's product surface and revalidates the screens. */
