@@ -177,6 +177,29 @@ export const authManifest: ModuleManifest = {
       ],
     },
 
+    {
+      name: 'VerificationToken',
+      tableName: 'verification_tokens',
+      scope: 'platform',
+      toolkit: { ...IDENTITY_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'userId', type: 'reference', references: 'User', indexed: true, filterable: true },
+        {
+          name: 'purpose',
+          type: 'enum',
+          values: ['email-verification', 'password-reset'],
+          indexed: true,
+          filterable: true,
+        },
+        // The hash, never the token. Indexed because redemption looks a token
+        // up by it — the plaintext exists only in the email.
+        { name: 'tokenHash', type: 'string', unique: true, indexed: true },
+        { name: 'status', type: 'enum', values: ['pending', 'used', 'revoked'], filterable: true },
+        { name: 'expiresAt', type: 'datetime', filterable: true },
+        { name: 'usedAt', type: 'datetime' },
+      ],
+    },
+
     // Organization scope: these belong to an org and span its stores.
     { name: 'BusinessEntity', tableName: 'business_entities', scope: 'organization', toolkit: { ...IDENTITY_TOOLKIT, audit: true } },
     { name: 'Store', tableName: 'stores', scope: 'organization', toolkit: { ...IDENTITY_TOOLKIT, timeline: true, audit: true } },

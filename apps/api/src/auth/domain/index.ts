@@ -13,3 +13,4 @@ export * from './session';
 export * from './permissions';
 export * from './partner';
 export * from './messages';
+export * from './verification';

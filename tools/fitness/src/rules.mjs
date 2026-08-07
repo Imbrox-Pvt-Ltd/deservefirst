@@ -309,13 +309,27 @@ export const tenantScope = {
       if (!queryPattern.test(source.text)) continue;
 
       const mentionsScope = /storeId|store_id|tenantId|tenant_id|withStoreScope/.test(source.text);
-      if (!mentionsScope) {
+
+      /**
+       * Some entities genuinely have no store: a user, a session, a login flow,
+       * a verification token. They belong to a PERSON, and scoping them by
+       * store would be wrong rather than merely unnecessary.
+       *
+       * Declared rather than exempted by path, so the claim is visible at the
+       * top of the file that makes it and a reviewer can disagree with it. A
+       * path list in this rule would have moved the decision somewhere nobody
+       * reading the repository will look.
+       */
+      const declaresPlatformScope = /Scope:\s*platform/i.test(source.text);
+
+      if (!mentionsScope && !declaresPlatformScope) {
         violations.push(
           violation(
             source.relativePath,
             1,
             'tenant-scope',
-            'repository issues queries but never references the store boundary',
+            'repository issues queries but never references the store boundary — ' +
+              'scope them, or state "Scope: platform" in the header if the entity has no store',
           ),
         );
       }
