@@ -929,6 +929,65 @@ async function start(): Promise<void> {
   };
 
   /**
+   * Two-step authentication, from account settings.
+   *
+   * Every one of these requires a SESSION — this is somebody changing their own
+   * security, not signing in. The step that verifies a code at LOGIN is part of
+   * the login flow and lives on /auth/login with the rest of it.
+   *
+   * Placed after `requireUser` rather than beside the other auth routes,
+   * because that helper already exists here and a second one would be a second
+   * answer to "is this a real person".
+   */
+  app.post(`/${API_VERSION}/auth/mfa/begin`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const result = await platform.mfa.beginEnrolment(context.userId as never);
+    /**
+     * The secret is returned as well as the URI, because somebody whose camera
+     * cannot read the QR — or who is setting this up on the same device that
+     * shows it — has to be able to type it in.
+     */
+    return success(result, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/mfa/confirm`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    const result = await platform.mfa.confirmEnrolment(
+      context.userId as never,
+      String(body.code ?? ''),
+    );
+    // The only time these are ever readable. The screen has to say so.
+    return success(result, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/mfa/disable`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    await platform.mfa.disable(context.userId as never, String(body.password ?? ''));
+    return success({ enabled: false }, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/mfa/recovery-codes`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    const result = await platform.mfa.regenerateRecoveryCodes(
+      context.userId as never,
+      String(body.password ?? ''),
+    );
+    return success(result, { requestId: context.requestId });
+  });
+
+
+  /**
    * Creating a store.
    *
    * The endpoint `stores.create` has always described and nothing provided —

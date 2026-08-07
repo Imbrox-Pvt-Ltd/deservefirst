@@ -244,6 +244,16 @@ export class SqlIdentityRepository implements IdentityRepository {
     return rows.map((row) => row.name);
   }
 
+  /** The stored hash, for the places that must re-check a current password. */
+  async passwordHashFor(userId: UserId): Promise<string | null> {
+    const [p1] = this.args(1);
+    const rows = await this.executor.query<{ password_hash: string | null }>(
+      `SELECT ${this.q('password_hash')} FROM ${this.q('users')} WHERE ${this.q('id')} = ${p1}`,
+      [userId],
+    );
+    return rows[0]?.password_hash ?? null;
+  }
+
   async mfaSecretFor(userId: UserId): Promise<string | null> {
     const [p1] = this.args(1);
     const rows = await this.executor.query<{ mfa_secret: string | null }>(
@@ -260,6 +270,25 @@ export class SqlIdentityRepository implements IdentityRepository {
       [userId],
     );
     return parseJsonArray(rows[0]?.recovery_code_hashes);
+  }
+
+  /**
+   * Turns two-factor on or off, secret and flag together.
+   *
+   * ONE statement, because the two must never disagree. Enabled with no secret
+   * locks somebody out of their own account permanently — every code fails and
+   * there is nothing to check against — and a secret with the flag off is a
+   * credential lying around doing nothing.
+   */
+  async setMfa(userId: UserId, input: { enabled: boolean; secret: string | null }): Promise<void> {
+    const [p1, p2, p3] = this.args(3);
+    await this.executor.query(
+      `UPDATE ${this.q('users')}
+          SET ${this.q('mfa_enabled')} = ${p1},
+              ${this.q('mfa_secret')} = ${p2}
+        WHERE ${this.q('id')} = ${p3}`,
+      [input.enabled ? 1 : 0, input.secret, userId],
+    );
   }
 
   async replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<void> {

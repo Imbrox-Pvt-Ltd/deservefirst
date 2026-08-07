@@ -56,7 +56,7 @@ import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
 import { Mailer, createMailTransport } from './core/mail';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService, VerificationService } from './auth/application';
+import { AccessEvaluator, AuthService, MfaService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
@@ -201,6 +201,7 @@ export interface Platform {
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
   readonly verification: VerificationService;
+  readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
   /** Partners, their staff, and their grants into client stores. */
@@ -1223,9 +1224,42 @@ export async function bootstrap(): Promise<Platform> {
     },
   );
 
+  /**
+   * Two-step authentication. Enrolment state is held in the service, so an
+   * abandoned setup expires rather than leaving a secret on the user row that
+   * nobody's authenticator knows.
+   */
+  const mfa = new MfaService(
+    {
+      findUserById: async (id) => {
+        const user = await identity.findUserById(id);
+        return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
+      },
+      passwordHashFor: (userId) => identity.passwordHashFor(userId),
+      mfaSecretFor: (userId) => identity.mfaSecretFor(userId),
+      setMfa: (userId, input) => identity.setMfa(userId, input),
+      replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
+    },
+    {
+      now: () => new Date(),
+      issuer: () => branding.platformName,
+      audit: async (event) => {
+        await events.emit('auth.audit', {
+          action: event.action,
+          userId: event.userId,
+          storeId: null,
+          severity: event.severity,
+          at: new Date().toISOString(),
+          ...event.metadata,
+        });
+      },
+    },
+  );
+
   return {
     mailer,
     verification,
+    mfa,
     registry,
     dialect,
     executor,
