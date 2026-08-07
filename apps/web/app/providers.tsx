@@ -13,6 +13,8 @@ import type { ReactNode } from 'react';
 import {
   AppProvider,
   ColorSchemeProvider,
+  PendingProvider,
+  TopProgress,
   brandStyle,
   polarisThemeFor,
   useColorScheme,
@@ -28,7 +30,11 @@ function ThemedAppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppProvider i18n={enTranslations} theme={polarisThemeFor(resolved)}>
-      <div style={brandStyle()}>{children}</div>
+      <div style={brandStyle()}>
+        {/* Above every screen, so one indicator serves the whole app. */}
+        <TopProgress />
+        {children}
+      </div>
     </AppProvider>
   );
 }
@@ -36,7 +42,9 @@ function ThemedAppProvider({ children }: { children: ReactNode }) {
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ColorSchemeProvider>
-      <ThemedAppProvider>{children}</ThemedAppProvider>
+      <PendingProvider>
+        <ThemedAppProvider>{children}</ThemedAppProvider>
+      </PendingProvider>
     </ColorSchemeProvider>
   );
 }

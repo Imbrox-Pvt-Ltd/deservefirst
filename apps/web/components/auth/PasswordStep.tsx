@@ -1,0 +1,96 @@
+'use client';
+
+/**
+ * Web · components/auth/PasswordStep.tsx
+ * The password, for an address the lookup recognised.
+ *
+ * The address is shown but not editable here — changing it is a step BACK to
+ * the lookup, not an edit in place, because a different address is a different
+ * flow and would leave this one waiting for a password nobody is going to give.
+ * Layer: web.
+ */
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction } from '@deservefirst/ui';
+
+import { signIn } from '../../app/actions/auth';
+
+const BRAND = themeMeta.platformName;
+const NEED_HELP = 'Need help? Contact your store owner or administrator.';
+
+export function PasswordStep({
+  rid,
+  email,
+  returnPath,
+}: {
+  rid: string;
+  email: string;
+  returnPath: string;
+}) {
+  const router = useRouter();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const { pending, run } = useAction(async () => {
+    const result = await signIn(email, password, rid);
+    if (!result.ok) {
+      setError(result.error ?? 'Could not sign in');
+      return;
+    }
+    setError(null);
+
+    if (result.step === 'store-select') {
+      router.push('/');
+      router.refresh();
+      return;
+    }
+    router.push(returnPath);
+    router.refresh();
+  });
+
+  return (
+    <AuthShell brandName={BRAND} title="Log in" subtitle={email} pageNote={NEED_HELP}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!password) {
+            setError('Enter your password.');
+            return;
+          }
+          setError(null);
+          void run();
+        }}
+      >
+        <BlockStack gap="400">
+          {error ? <Banner tone="critical">{error}</Banner> : null}
+
+          {/**
+           * A real field, so a password manager can see which account this
+           * password belongs to. Hidden inputs are ignored by some managers.
+           */}
+          <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
+
+          <TextField
+            label="Password"
+            type="password"
+            value={password}
+            autoComplete="current-password"
+            autoFocus
+            onChange={setPassword}
+          />
+
+          <Button submit variant="primary" size="large" fullWidth loading={pending}>
+            Log in
+          </Button>
+
+          <div style={{ textAlign: 'center' }}>
+            {/* A link, not a handler: a different address is a new flow. */}
+            <Link url="/lookup">Use a different email</Link>
+          </div>
+        </BlockStack>
+      </form>
+    </AuthShell>
+  );
+}

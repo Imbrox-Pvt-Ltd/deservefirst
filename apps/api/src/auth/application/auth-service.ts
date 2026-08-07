@@ -26,6 +26,7 @@ import {
   LOGIN_FLOW_TTL_SECONDS,
   LoginFlowError,
   type AccessTokenClaims,
+  type FlowIntent,
   type LoginFlow,
   type LoginStep,
   type Membership,
@@ -202,11 +203,17 @@ export class AuthService {
   // --- login chain ----------------------------------------------------------
 
   /** Step 1. Opens a flow and returns its `rid`; every later step carries it. */
-  async beginLogin(input: { email?: string; returnPath?: string | null }): Promise<LoginFlow> {
+  async beginLogin(input: {
+    email?: string;
+    returnPath?: string | null;
+    intent?: FlowIntent;
+  }): Promise<LoginFlow> {
     const now = this.ports.now();
     const flow: LoginFlow = {
       rid: generateRequestId(),
       step: 'lookup',
+      // Settled once, here, and never re-read from the URL again.
+      intent: input.intent ?? 'store',
       email: input.email ? normalizeEmail(input.email) : null,
       userId: null,
       returnPath: sanitizeReturnPath(input.returnPath),
@@ -538,6 +545,23 @@ export class AuthService {
 
   async listSessions(userId: UserId): Promise<readonly Session[]> {
     return this.sessions.listForUser(userId);
+  }
+
+  /**
+   * A flow, by its rid — what a page load needs to render the right step.
+   *
+   * The rid is in the URL, so this is reachable by anyone holding that URL.
+   * It returns only what the screen must draw: which step, which address, which
+   * intent. No user id, no store list, and nothing that says whether the
+   * password has been tried. An expired or unknown rid returns null rather than
+   * throwing, because "start again" is the honest answer to a stale link.
+   */
+  async describeFlow(rid: string): Promise<Pick<LoginFlow, 'rid' | 'step' | 'intent' | 'email'> | null> {
+    const flow = await this.flows.find(rid);
+    if (!flow) return null;
+    if (flow.expiresAt.getTime() <= this.ports.now().getTime()) return null;
+
+    return { rid: flow.rid, step: flow.step, intent: flow.intent, email: flow.email };
   }
 
   private async requireFlow(rid: string): Promise<LoginFlow> {

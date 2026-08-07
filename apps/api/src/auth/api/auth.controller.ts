@@ -78,6 +78,9 @@ export class AuthController {
       const flow = await this.service.beginLogin({
         email: body.email === undefined ? undefined : String(body.email),
         returnPath: (body.returnPath ?? null) as string | null,
+        // Only honoured HERE, when the flow is opened. Every later step reads
+        // it back off the flow, so it cannot be switched halfway through.
+        intent: body.intent === 'partner' ? 'partner' : 'store',
       });
 
       /**

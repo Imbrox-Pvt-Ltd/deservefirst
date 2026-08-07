@@ -165,7 +165,10 @@ export const authManifest: ModuleManifest = {
       toolkit: { ...IDENTITY_TOOLKIT, timeline: false, softDelete: false },
       fields: [
         { name: 'rid', type: 'string', unique: true, indexed: true, filterable: true },
-        { name: 'step', type: 'enum', values: ['lookup', 'password', 'mfa', 'store-select', 'complete'] },
+        { name: 'step', type: 'enum', values: ['lookup', 'password', 'signup', 'mfa', 'store-select', 'complete'] },
+        // What the flow was opened to do. Settled at creation and never
+        // re-read from the URL, so a visitor cannot switch it mid-flow.
+        { name: 'intent', type: 'enum', values: ['store', 'partner'] },
         { name: 'email', type: 'string' },
         { name: 'userId', type: 'reference', references: 'User' },
         { name: 'returnPath', type: 'string' },

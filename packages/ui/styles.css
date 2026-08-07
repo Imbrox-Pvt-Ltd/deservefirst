@@ -559,3 +559,21 @@
 .df-widget-link:hover {
   color: #004299;
 }
+
+/* The travelling bar in TopProgress. Kept here rather than inline because a
+   keyframes rule cannot be expressed as a style attribute.
+
+   `prefers-reduced-motion` gets a pulse instead of a sweep: something still has
+   to say "busy", and for a reader who asked for less motion a moving object
+   crossing the screen is the thing they asked to avoid. */
+@keyframes df-top-progress {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes df-top-progress {
+    0%, 100% { transform: translateX(0); opacity: 0.4; }
+    50%      { transform: translateX(0); opacity: 1; }
+  }
+}

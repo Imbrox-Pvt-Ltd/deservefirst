@@ -21,6 +21,8 @@ export interface SignInResult {
   readonly step?: string;
   readonly rid?: string;
   readonly email?: string | null;
+  /** Where the browser should go next, built from the step the server chose. */
+  readonly nextUrl?: string;
   readonly stores?: readonly { id: string; handle: string; name: string }[];
   readonly error?: string;
 }
@@ -73,8 +75,27 @@ async function postLogin(payload: Record<string, unknown>): Promise<SignInResult
  * the browser never decides which step comes next, it only reports what was
  * typed. See the API's `submitLookup` for what this deliberately discloses.
  */
-export async function lookupEmail(email: string, returnPath: string): Promise<SignInResult> {
-  return postLogin({ email, returnPath });
+export async function lookupEmail(
+  email: string,
+  returnPath: string,
+  intent: 'store' | 'partner' = 'store',
+): Promise<SignInResult> {
+  const result = await postLogin({ email, returnPath, intent });
+  if (!result.ok || !result.rid) return result;
+
+  /**
+   * The URL is built HERE, from the step the server chose, so the address bar
+   * and the flow cannot disagree. `signup_strategy` names the sign-in method
+   * and matches its id in the registry.
+   */
+  const params = new URLSearchParams({ rid: result.rid });
+  if (returnPath && returnPath !== '/') params.set('returnPath', returnPath);
+
+  if (result.step === 'signup') {
+    params.set('signup_strategy', 'password');
+    return { ...result, nextUrl: `/signup?${params.toString()}` };
+  }
+  return { ...result, nextUrl: `/lookup?${params.toString()}` };
 }
 
 /** Creates the account for the address the lookup already cleared. */
@@ -83,6 +104,8 @@ export async function createAccount(input: {
   password: string;
   firstName: string;
   lastName: string;
+  /** ISO 3166-1 alpha-2. Absent for the partner flow, which does not ask. */
+  country?: string;
 }): Promise<SignInResult> {
   // `newPassword`, not `password`: the API reads the two as different steps,
   // and the email is taken from the flow rather than resent from here.
@@ -91,6 +114,7 @@ export async function createAccount(input: {
     newPassword: input.password,
     firstName: input.firstName,
     lastName: input.lastName,
+    ...(input.country ? { country: input.country } : {}),
   });
 }
 

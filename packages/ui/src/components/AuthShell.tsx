@@ -43,6 +43,12 @@ export interface AuthShellProps {
    * the one person who needs it is the one who cannot use the form.
    */
   readonly footer?: ReactNode;
+  /**
+   * Sits between the card and the page note — the reference puts the country
+   * selector here. Outside the card because it is not part of the form: it
+   * chooses a market, and inside it would read as another required field.
+   */
+  readonly below?: ReactNode;
   /** Help and legal, under the card, quiet. Present on every auth screen. */
   readonly pageNote?: ReactNode;
   readonly children: ReactNode;
@@ -56,6 +62,7 @@ export function AuthShell({
   title,
   subtitle,
   footer,
+  below,
   pageNote,
   children,
 }: AuthShellProps) {
@@ -132,6 +139,12 @@ export function AuthShell({
           </BlockStack>
         </Card>
       </div>
+
+      {below ? (
+        <div style={{ marginTop: 'var(--p-space-500)', display: 'flex', justifyContent: 'center' }}>
+          {below}
+        </div>
+      ) : null}
 
       {pageNote ? (
         <div

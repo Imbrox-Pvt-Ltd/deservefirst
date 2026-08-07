@@ -7,6 +7,7 @@
  * Layer: domain (pure).
  */
 
+import { isValidEmail } from '@deservefirst/contracts';
 import type {
   BusinessEntityId,
   OrganizationId,
@@ -96,7 +97,13 @@ export class IdentityRuleError extends Error {
   readonly status = 422;
   constructor(
     readonly field: string,
-    detail: string,
+    /**
+     * Kept as its own property, not only folded into `message`. The transport
+     * turns (field, detail) into a sentence a person can act on, and parsing
+     * that back out of "email: is not a valid address" is how the raw form
+     * reached a screen in the first place.
+     */
+    readonly detail: string,
   ) {
     super(`${field}: ${detail}`);
     this.name = 'IdentityRuleError';
@@ -104,19 +111,13 @@ export class IdentityRuleError extends Error {
 }
 
 /**
- * Normalises an email for storage and comparison. Case-folding the whole address
- * is deliberate: the local part is technically case-sensitive per RFC 5321, but
- * no mail provider treats it that way, and honouring it would let one person
- * register twice and see two different accounts.
+ * Re-exported rather than redefined. The browser validates the same field and
+ * the two definitions had drifted — see @deservefirst/contracts/email.
  */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export { normalizeEmail } from '@deservefirst/contracts';
 
 export function assertValidEmail(email: string): void {
-  if (!EMAIL_PATTERN.test(email.trim())) {
+  if (!isValidEmail(email)) {
     throw new IdentityRuleError('email', 'is not a valid address');
   }
 }

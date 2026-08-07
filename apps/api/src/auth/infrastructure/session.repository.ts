@@ -185,6 +185,7 @@ export class SqlSessionRepository implements SessionRepository {
 interface FlowRow extends Record<string, unknown> {
   id: string;
   step: string;
+  intent: string | null;
   email: string | null;
   user_id: string | null;
   return_path: string | null;
@@ -220,6 +221,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
       handle: flow.rid,
       rid: flow.rid,
       step: flow.step,
+      intent: flow.intent,
       email: flow.email,
       user_id: flow.userId,
       return_path: flow.returnPath,
@@ -247,6 +249,8 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
     return {
       rid: row.id,
       step: row.step as LoginFlow['step'],
+      // Older rows predate the column; a store flow is the safe reading.
+      intent: (row.intent as LoginFlow['intent']) ?? 'store',
       email: row.email,
       userId: row.user_id as UserId | null,
       returnPath: row.return_path,

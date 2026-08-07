@@ -1,23 +1,15 @@
 /**
  * Web · app/login/page.tsx
- * Sign in. Deliberately outside /store, because it is the one screen that must
- * render without a store — or a session.
+ * Kept as a redirect to /lookup.
  *
- * A SERVER component now, which is a change worth noting: it used to read the
- * query string with a client hook, which meant Next could not prerender the
- * content and the served HTML was an empty shell filled in after hydration.
- * That is how a bug where a component resolved to `undefined` reached a browser
- * with the server logs completely clean. Reading `searchParams` as a prop puts
- * the markup back in the response.
- *
- * It also lets the sign-in methods be fetched here and passed down, so the
- * screen arrives with its full shape rather than growing buttons a moment
- * later.
+ * The captured reference calls this step "lookup", because that is what it does
+ * — it asks whether an address is known before deciding what to ask next. This
+ * path stays because it is in bookmarks, in the returnPath of older links, and
+ * in muscle memory, and a 404 for a login URL is the worst possible 404.
  * Layer: web.
  */
 
-import { SignIn } from '../../components/SignIn';
-import { signInMethods } from '../../lib/sign-in-methods';
+import { redirect } from 'next/navigation';
 
 export default async function LoginPage({
   searchParams,
@@ -25,14 +17,11 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === 'string') query.set(key, value);
+  }
 
-  // Round-tripped so signing in returns you to what you were opening, rather
-  // than dumping you on a home page you did not ask for. The API sanitises it
-  // against open redirects; this only picks the first value.
-  const raw = params.returnPath;
-  const returnPath = typeof raw === 'string' && raw.startsWith('/') ? raw : '/';
-
-  const methods = await signInMethods('login', 'store');
-
-  return <SignIn returnPath={returnPath} methods={methods} />;
+  const suffix = query.toString();
+  redirect(suffix ? `/lookup?${suffix}` : '/lookup');
 }

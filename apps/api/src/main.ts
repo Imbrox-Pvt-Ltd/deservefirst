@@ -53,6 +53,7 @@ import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
+import { sentenceFor } from './auth/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -632,6 +633,31 @@ async function start(): Promise<void> {
       },
       { requestId: context.requestId },
     );
+  });
+
+  /**
+   * A flow, by its rid — what a page load needs to draw the right step.
+   *
+   * This is what makes the URL structure real rather than cosmetic: the step
+   * lives on the server and the URL carries only the rid, so reloading
+   * /signup?rid=... mid-flow restores the screen instead of starting over.
+   *
+   * Unauthenticated by necessity — nobody has identified themselves yet — and
+   * it returns only what the screen must draw. An unknown or expired rid is a
+   * 404, which is the honest answer to a stale link.
+   */
+  app.get(`/${API_VERSION}/auth/flow/:rid`, async (request, reply) => {
+    const context = await contextFor(request as never);
+    const { rid } = request.params as { rid: string };
+
+    const flow = await platform.auth.describeFlow(rid);
+    if (!flow) {
+      return reply
+        .status(404)
+        .send(failure([apiError('not_found', 'No such flow', 'That link has expired. Start again.')], { requestId: context.requestId }));
+    }
+
+    return success(flow, { requestId: context.requestId });
   });
 
   app.post(`/${API_VERSION}/auth/logout`, async (request, reply) => {
@@ -2330,6 +2356,32 @@ async function start(): Promise<void> {
         .send(
           failure(
             [apiError((error as { code: ErrorCode }).code, 'Authorization failed', message)],
+            { requestId },
+          ),
+        );
+    }
+
+    /**
+     * A broken rule, said as a sentence.
+     *
+     * This used to fall through to the generic mapper, which sent the error's
+     * own message — "email: is not a valid address" — straight to the screen.
+     * The field still travels separately so a form can mark the right input.
+     */
+    if (name === 'IdentityRuleError') {
+      const rule = error as { field: string; detail: string };
+      return reply
+        .status(422)
+        .send(
+          failure(
+            [
+              apiError(
+                'validation_failed',
+                'Refused',
+                sentenceFor(rule.field, rule.detail),
+                rule.field,
+              ),
+            ],
             { requestId },
           ),
         );

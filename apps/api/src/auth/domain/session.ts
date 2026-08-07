@@ -85,9 +85,21 @@ export type LoginStep =
   | 'store-select'
   | 'complete';
 
+/**
+ * What the flow was opened to do (ADR 0005).
+ *
+ * The same signup screen serves both and renders differently — a store gets
+ * "Start your free trial" and a country, a partner gets "Create an account" and
+ * a name. Which one is settled ONCE, when the flow is created, and stored here.
+ * Re-reading it from the URL on every step would let a visitor switch it
+ * halfway through and get a screen they were never sent to.
+ */
+export type FlowIntent = 'store' | 'partner';
+
 export interface LoginFlow {
   readonly rid: string;
   readonly step: LoginStep;
+  readonly intent: FlowIntent;
   readonly email: string | null;
   readonly userId: UserId | null;
   /** Where to land once the flow completes; round-tripped from ?returnPath. */
