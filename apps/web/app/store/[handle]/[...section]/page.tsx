@@ -39,8 +39,24 @@ function findEntry(handle: string, pathname: string): NavItem | undefined {
     }
   }
 
+  /**
+   * Home is the store root, which is a prefix of EVERY path in the admin — so
+   * matching it by prefix meant nothing under a store could ever 404. A
+   * genuinely unknown path like `/store/acme/bulk/product` was answered with
+   * "Home is not part of this install. Nothing is broken and nothing is missing
+   * from your store", which is reassurance about the wrong page and untrue
+   * about this one.
+   *
+   * Prefix matching is right for a section — `/products` should answer for
+   * `/products/new` — and wrong for the root, which is a page rather than a
+   * section.
+   */
+  const root = `/store/${handle}`;
+
   return candidates
-    .filter((item) => matches(item.path, pathname))
+    .filter((item) =>
+      baseOf(item.path) === root ? pathname === root : matches(item.path, pathname),
+    )
     .sort((a, b) => baseOf(b.path).length - baseOf(a.path).length)[0];
 }
 
