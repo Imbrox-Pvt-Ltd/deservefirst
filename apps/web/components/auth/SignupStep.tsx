@@ -144,12 +144,12 @@ export function SignupStep({
            * editing here, because a different address is a different flow.
            */}
           <Box
-            background="bg-surface-secondary"
+            background="surfaceSecondary"
             borderRadius="200"
             padding="300"
           >
             <InlineGrid columns="1fr auto" gap="200">
-              <BlockStack gap="050">
+              <BlockStack gap="50">
                 <Text as="span" variant="bodySm" tone="subdued">
                   Email address
                 </Text>

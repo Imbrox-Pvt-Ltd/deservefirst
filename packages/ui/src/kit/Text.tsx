@@ -18,7 +18,15 @@ import type { ReactNode } from 'react';
 import { color } from '../system/colors';
 import { TYPE, type TypeToken } from '../system/scales';
 
-export type TextTone = 'default' | 'subdued' | 'critical' | 'success' | 'warning' | 'onBrand';
+export type TextTone =
+  | 'default'
+  | 'subdued'
+  | 'critical'
+  | 'success'
+  | 'warning'
+  /** Same colour as `warning`; kept because screens already say it. */
+  | 'caution'
+  | 'onBrand';
 
 const TONE_COLOR: Record<TextTone, string> = {
   default: color('text'),
@@ -26,6 +34,7 @@ const TONE_COLOR: Record<TextTone, string> = {
   critical: color('criticalText'),
   success: color('successText'),
   warning: color('warningText'),
+  caution: color('warningText'),
   onBrand: color('textOnBrand'),
 };
 
@@ -44,7 +53,12 @@ export interface TextProps {
    * the same feature, and having only the first is why long titles get their
    * own bespoke CSS every time.
    */
-  readonly truncate?: number;
+  readonly truncate?: number | boolean;
+  /**
+   * Lets a long unbroken run — an order reference, a URL, a hostname — wrap
+   * mid-word instead of pushing its container wider than the screen.
+   */
+  readonly breakWord?: boolean;
   readonly children: ReactNode;
 }
 
@@ -57,6 +71,7 @@ export function Text({
   alignment,
   fontWeight,
   truncate,
+  breakWord,
   children,
 }: TextProps) {
   const type = TYPE[variant];
@@ -71,10 +86,12 @@ export function Text({
         letterSpacing: type.letterSpacing,
         color: TONE_COLOR[tone],
         ...(alignment ? { textAlign: alignment } : {}),
+        ...(breakWord ? { overflowWrap: 'anywhere' as const } : {}),
         ...(truncate
           ? {
               display: '-webkit-box',
-              WebkitLineClamp: truncate,
+              // `true` means one line, which is what truncation usually means.
+              WebkitLineClamp: truncate === true ? 1 : truncate,
               WebkitBoxOrient: 'vertical' as const,
               overflow: 'hidden',
               // Without this a long unbroken string — an order reference, a

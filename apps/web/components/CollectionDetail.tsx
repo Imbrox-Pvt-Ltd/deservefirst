@@ -315,7 +315,7 @@ function ConditionRow({
           value={condition.value}
           onChange={(value) => onChange({ ...condition, value })}
         />
-        <Button tone="critical" variant="plain" onClick={onRemove}>
+        <Button tone="critical" variant="tertiary" onClick={onRemove}>
           Remove
         </Button>
       </InlineStack>

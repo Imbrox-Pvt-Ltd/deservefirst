@@ -129,7 +129,7 @@ export function AppFunctions({
 
                   {entry.status === 'active' ? (
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       tone="critical"
                       disabled={pending}
                       onClick={() =>

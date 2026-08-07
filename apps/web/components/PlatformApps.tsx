@@ -113,7 +113,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                   <IndexTable.Cell>
                     {app.status === 'suspended' ? (
                       <Button
-                        variant="plain"
+                        variant="tertiary"
                         disabled={pending}
                         onClick={() => run(app.id, false)}
                       >
@@ -121,7 +121,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                       </Button>
                     ) : (
                       <Button
-                        variant="plain"
+                        variant="tertiary"
                         tone="critical"
                         disabled={pending}
                         onClick={() => {
@@ -167,7 +167,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                 >
                   Suspend everywhere
                 </Button>
-                <Button variant="plain" disabled={pending} onClick={() => setSuspending(null)}>
+                <Button variant="tertiary" disabled={pending} onClick={() => setSuspending(null)}>
                   Cancel
                 </Button>
               </InlineStack>

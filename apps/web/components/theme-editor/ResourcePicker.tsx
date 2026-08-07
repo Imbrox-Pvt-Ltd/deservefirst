@@ -112,7 +112,7 @@ export function ResourcePicker({
       />
 
       {open && (
-        <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+        <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
               label={`Search ${noun}s`}
@@ -176,7 +176,7 @@ export function ResourcePicker({
                         {match.subtitle ? ` · ${match.subtitle}` : ''}
                       </Text>
                     </BlockStack>
-                    {!match.published && <Badge tone="attention">Not published</Badge>}
+                    {!match.published && <Badge tone="warning">Not published</Badge>}
                   </InlineStack>
                 </button>
               ))}

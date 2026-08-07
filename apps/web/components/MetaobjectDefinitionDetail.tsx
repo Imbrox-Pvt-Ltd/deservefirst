@@ -229,9 +229,9 @@ export function MetaobjectDefinitionDetail({
             entries.map((entry) => (
               <Box key={entry.id} padding="400" borderBlockEndWidth="025" borderColor="border">
                 <InlineStack align="space-between" blockAlign="center">
-                  <BlockStack gap="050">
+                  <BlockStack gap="50">
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       onClick={() =>
                         router.push(
                           `/store/${handle}/content/metaobjects/${definition.id}/entries/${entry.id}`,

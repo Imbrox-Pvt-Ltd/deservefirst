@@ -180,7 +180,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                   />
                 </Box>
                 <Button
-                  variant="plain"
+                  variant="tertiary"
                   tone="critical"
                   disabled={pending}
                   onClick={() => setConditions((current) => current.filter((_, at) => at !== index))}
@@ -212,7 +212,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
               <Box key={customer.id} padding="400" borderBlockEndWidth="025" borderColor="border">
                 <InlineStack align="space-between" blockAlign="center">
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     onClick={() => router.push(`/store/${handle}/customers/${customer.id}`)}
                   >
                     {customer.displayName}

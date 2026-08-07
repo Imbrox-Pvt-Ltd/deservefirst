@@ -63,6 +63,7 @@ export type RadiusToken = keyof typeof RADIUS;
  * text the moment control heights are tuned, which is exactly what is coming.
  */
 export const TYPE = {
+  heading2xl: { fontSize: '30px', lineHeight: '34px', fontWeight: 700, letterSpacing: '-0.02em' },
   headingXl: { fontSize: '24px', lineHeight: '28px', fontWeight: 700, letterSpacing: '-0.02em' },
   headingLg: { fontSize: '20px', lineHeight: '24px', fontWeight: 650, letterSpacing: '-0.01em' },
   headingMd: { fontSize: '16px', lineHeight: '20px', fontWeight: 650, letterSpacing: '0' },

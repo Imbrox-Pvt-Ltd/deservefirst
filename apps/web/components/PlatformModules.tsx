@@ -88,7 +88,7 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
 
                 {module.enabled ? (
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     tone="critical"
                     disabled={pending}
                     onClick={() => {
@@ -100,7 +100,7 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
                   </Button>
                 ) : (
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     disabled={pending}
                     onClick={() => run(module.moduleId, true)}
                   >
@@ -138,7 +138,7 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
                 >
                   Turn off everywhere
                 </Button>
-                <Button variant="plain" disabled={pending} onClick={() => setDisabling(null)}>
+                <Button variant="tertiary" disabled={pending} onClick={() => setDisabling(null)}>
                   Cancel
                 </Button>
               </InlineStack>

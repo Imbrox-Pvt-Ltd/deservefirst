@@ -122,7 +122,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
             <Badge>{TARGETS.find((t) => t.value === item.target)?.label ?? item.target}</Badge>
           </InlineStack>
           <Button
-            variant="plain"
+            variant="tertiary"
             tone="critical"
             onClick={() => setItems((tree) => edit(tree, item.id, () => null))}
           >
@@ -195,7 +195,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         {depth < MAX_DEPTH ? (
           <InlineStack>
             <Button
-              variant="plain"
+              variant="tertiary"
               onClick={() =>
                 setItems((tree) =>
                   edit(tree, item.id, (entry) => ({
@@ -267,7 +267,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
           </Button>
           {dirty ? (
             <Button
-              variant="plain"
+              variant="tertiary"
               disabled={pending}
               onClick={() => {
                 setTitle(menu.title);

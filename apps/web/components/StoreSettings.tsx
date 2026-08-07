@@ -304,7 +304,7 @@ function SettingField({
     <InlineStack gap="200" blockAlign="center">
       <Badge tone={source === 'store' ? 'success' : undefined}>{SOURCE_NOTE[source]}</Badge>
       {source === 'store' ? (
-        <Button variant="plain" disabled={pending} onClick={onReset}>
+        <Button variant="tertiary" disabled={pending} onClick={onReset}>
           Reset to inherited
         </Button>
       ) : null}

@@ -298,7 +298,7 @@ function LineRow({
     <Card>
       <BlockStack gap="200">
         <InlineStack align="space-between" blockAlign="start">
-          <BlockStack gap="050">
+          <BlockStack gap="50">
             <Text as="p" variant="bodyMd" fontWeight="semibold">{line.title}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
               {line.quantity} × {formatMoney(line.listPrice)} list
@@ -319,7 +319,7 @@ function LineRow({
             <Button disabled={busy || draft.trim() === ''} onClick={() => onQuote(draft.trim())}>
               {line.quotedPrice ? 'Update' : 'Set price'}
             </Button>
-            <Button tone="critical" variant="plain" disabled={busy} onClick={onRemove}>
+            <Button tone="critical" variant="tertiary" disabled={busy} onClick={onRemove}>
               Remove
             </Button>
           </InlineStack>

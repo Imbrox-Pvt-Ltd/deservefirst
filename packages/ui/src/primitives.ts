@@ -22,24 +22,14 @@ export {
   // Layout
   Page,
   Layout,
-  Card,
-  Box,
-  BlockStack,
-  InlineStack,
-  InlineGrid,
   Divider,
   // Typography and status
-  Text,
-  Badge,
-  Banner,
   Link,
   Tag,
   // Controls
-  Button,
   ButtonGroup,
   Checkbox,
   Select,
-  TextField,
   Spinner,
   // A real slider for a `range` setting. Drawing one as a text field would let
   // a merchant type a value off the schema's step, which the server refuses —
@@ -63,9 +53,29 @@ export {
 } from '@shopify/polaris';
 
 export type {
-  BannerProps,
-  ButtonProps,
   IndexTableProps,
   SelectProps,
-  TextFieldProps,
 } from '@shopify/polaris';
+
+/**
+ * OURS, from ./kit. Nine components carrying most of the product's usage,
+ * re-exported through this same boundary so no screen changed when they were
+ * swapped — which is the whole reason the boundary exists (ADR 0006).
+ */
+export { Text } from './kit/Text';
+export { Box } from './kit/Box';
+export { BlockStack, InlineStack, InlineGrid } from './kit/Stack';
+export { Card } from './kit/Card';
+export { Badge } from './kit/Badge';
+export { Banner } from './kit/Banner';
+export { Button } from './kit/Button';
+export { TextField } from './kit/TextField';
+
+export type { TextProps, TextTone } from './kit/Text';
+export type { BoxProps, BoxBackground } from './kit/Box';
+export type { StackProps, InlineStackProps, InlineGridProps } from './kit/Stack';
+export type { CardProps } from './kit/Card';
+export type { BadgeProps, BadgeTone } from './kit/Badge';
+export type { BannerProps, BannerTone } from './kit/Banner';
+export type { ButtonProps, ButtonVariant } from './kit/Button';
+export type { TextFieldProps } from './kit/TextField';

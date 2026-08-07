@@ -101,7 +101,7 @@ export function AppVersions({
                 <Text as="h2" variant="headingMd">
                   {draft.name}
                 </Text>
-                <Badge tone="attention">Draft</Badge>
+                <Badge tone="warning">Draft</Badge>
               </InlineStack>
 
               <TextField

@@ -86,7 +86,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                         <Badge tone="critical">Stopped by DeserveFirst</Badge>
                       ) : null}
                       {entry.scopeDetail.some((scope) => scope.restricted) ? (
-                        <Badge tone="attention">Sensitive access</Badge>
+                        <Badge tone="warning">Sensitive access</Badge>
                       ) : null}
                     </InlineStack>
 
@@ -128,7 +128,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
 
                   {canManage ? (
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       tone="critical"
                       disabled={pending}
                       onClick={() => remove(entry.appId)}

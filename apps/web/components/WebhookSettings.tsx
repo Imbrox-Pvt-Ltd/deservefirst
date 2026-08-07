@@ -113,7 +113,7 @@ export function WebhookSettings({
               <code>df-webhook-signature</code> header on every request we send. If it is lost,
               remove the endpoint and register it again.
             </Text>
-            <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+            <Box background="surfaceSecondary" padding="300" borderRadius="200">
               <Text as="p" fontWeight="medium" breakWord>
                 <code>{issuedSecret}</code>
               </Text>
@@ -173,7 +173,7 @@ export function WebhookSettings({
                   <IndexTable.Cell>
                     {canManage ? (
                       <Button
-                        variant="plain"
+                        variant="tertiary"
                         tone="critical"
                         disabled={pending}
                         onClick={() => run(() => removeWebhook(handle, subscription.id))}
@@ -274,7 +274,7 @@ export function WebhookSettings({
                 <IndexTable.Cell>
                   {canManage ? (
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       disabled={pending}
                       onClick={() => run(() => replayDelivery(handle, delivery.id))}
                     >

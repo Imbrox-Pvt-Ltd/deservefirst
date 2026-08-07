@@ -9,18 +9,14 @@
 import { useState } from 'react';
 
 import {
-  Badge,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
   Link,
   Select,
   Tag,
-  Text,
-  TextField,
 } from '@shopify/polaris';
+// Ours (ADR 0006). Imported from the kit directly rather than through
+// primitives.ts, because this file IS inside the design system — going
+// through the boundary from within it would be a cycle.
+import { Badge, BlockStack, Box, Button, Card, InlineStack, Text, TextField } from '../primitives';
 
 // --- tags -------------------------------------------------------------------
 
@@ -168,12 +164,12 @@ export function SeoPanel({
           <Text as="h2" variant="headingMd">
             Search engine listing
           </Text>
-          {onEdit && <Button variant="plain" onClick={onEdit}>Edit</Button>}
+          {onEdit && <Button variant="tertiary" onClick={onEdit}>Edit</Button>}
         </InlineStack>
 
         {/* The preview is what the merchant is actually editing — show it first. */}
-        <Box padding="300" background="bg-surface-secondary" borderRadius="200">
-          <BlockStack gap="050">
+        <Box padding="300" background="surfaceSecondary" borderRadius="200">
+          <BlockStack gap="50">
             <Link url={preview.url} removeUnderline>
               {preview.title || 'Untitled'}
             </Link>
@@ -239,9 +235,9 @@ export function TranslationsPanel({
                 {entry.label}
               </Text>
               {/* Outdated means the source changed after this was translated. */}
-              {entry.outdated && <Badge tone="attention">Needs review</Badge>}
+              {entry.outdated && <Badge tone="warning">Needs review</Badge>}
             </InlineStack>
-            <Box padding="200" background="bg-surface-secondary" borderRadius="100">
+            <Box padding="200" background="surfaceSecondary" borderRadius="100">
               <Text as="p" variant="bodySm" tone="subdued">
                 {entry.source}
               </Text>

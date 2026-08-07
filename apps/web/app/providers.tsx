@@ -16,6 +16,7 @@ import {
   PendingProvider,
   TopProgress,
   brandStyle,
+  cssVarsFor,
   polarisThemeFor,
   useColorScheme,
 } from '@deservefirst/ui';
@@ -30,7 +31,17 @@ function ThemedAppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppProvider i18n={enTranslations} theme={polarisThemeFor(resolved)}>
-      <div style={brandStyle()}>
+      {/**
+       * The kit's colour tokens are emitted HERE, as custom properties for the
+       * resolved scheme.
+       *
+       * Every kit component asks for `var(--df-surface)` and never for a
+       * literal, so without this element the whole page renders with empty
+       * colour values — dark text on a dark card, invisible borders, a button
+       * with no fill. That is exactly what happened: it typechecked, it built,
+       * and the screen was unusable. Only a screenshot catches it.
+       */}
+      <div style={{ ...brandStyle(), ...cssVarsFor(resolved) }}>
         {/* Above every screen, so one indicator serves the whole app. */}
         <TopProgress />
         {children}

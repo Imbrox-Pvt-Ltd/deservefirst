@@ -105,14 +105,14 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
                   Nothing. This app is not asking for any access.
                 </Text>
               ) : (
-                <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+                <Box background="surfaceSecondary" padding="300" borderRadius="200">
                   <BlockStack gap="200">
                     {consent.scopes.map((scope) => (
                       <InlineStack key={scope.key} gap="200" blockAlign="start" wrap={false}>
                         <Badge tone={scope.access === 'write' ? 'attention' : undefined}>
                           {scope.access === 'write' ? 'Change' : 'Read'}
                         </Badge>
-                        <BlockStack gap="050">
+                        <BlockStack gap="50">
                           <Text as="span" fontWeight="medium">
                             {scope.label}
                           </Text>

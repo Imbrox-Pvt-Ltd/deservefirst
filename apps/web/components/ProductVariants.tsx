@@ -175,7 +175,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
           </Box>
 
           {/* Column headings once, rather than a label on all six rows. */}
-          <Box padding="300" paddingInlineStart="400" paddingInlineEnd="400" background="bg-surface-secondary">
+          <Box padding="300" paddingInlineStart="400" paddingInlineEnd="400" background="surfaceSecondary">
             <div style={VARIANT_GRID}>
               <Text as="span" variant="bodySm" tone="subdued">Variant</Text>
               <Text as="span" variant="bodySm" tone="subdued">SKU</Text>
@@ -287,7 +287,7 @@ function OptionRow({
               onChange={(value) => onChange({ ...option, name: value })}
             />
           </Box>
-          <Button variant="plain" tone="critical" disabled={disabled} onClick={onRemove}>
+          <Button variant="tertiary" tone="critical" disabled={disabled} onClick={onRemove}>
             Remove
           </Button>
         </InlineStack>

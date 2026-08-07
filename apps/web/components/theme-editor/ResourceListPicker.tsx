@@ -167,7 +167,7 @@ export function ResourceListPicker({
         {chosen.map((match, index) => (
           <Box
             key={`${match.handle}-${index}`}
-            background="bg-surface-secondary"
+            background="surfaceSecondary"
             padding="200"
             borderRadius="200"
           >
@@ -183,9 +183,9 @@ export function ResourceListPicker({
               </BlockStack>
 
               <InlineStack gap="100" blockAlign="center">
-                {!match.published && <Badge tone="attention">Not published</Badge>}
+                {!match.published && <Badge tone="warning">Not published</Badge>}
                 <Button
-                  size="micro"
+                  size="slim"
                   disabled={disabled || index === 0}
                   onClick={() => move(index, -1)}
                   accessibilityLabel={`Move ${match.title} earlier`}
@@ -193,7 +193,7 @@ export function ResourceListPicker({
                   ↑
                 </Button>
                 <Button
-                  size="micro"
+                  size="slim"
                   disabled={disabled || index === chosen.length - 1}
                   onClick={() => move(index, 1)}
                   accessibilityLabel={`Move ${match.title} later`}
@@ -201,9 +201,9 @@ export function ResourceListPicker({
                   ↓
                 </Button>
                 <Button
-                  size="micro"
+                  size="slim"
                   tone="critical"
-                  variant="plain"
+                  variant="tertiary"
                   disabled={disabled}
                   onClick={() => onChange(value.filter((_, at) => at !== index))}
                   accessibilityLabel={`Remove ${match.title}`}
@@ -228,7 +228,7 @@ export function ResourceListPicker({
       </InlineStack>
 
       {open && (
-        <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+        <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
               label={`Search ${element}s`}
@@ -269,7 +269,7 @@ export function ResourceListPicker({
                         {match.handle}
                       </Text>
                     </BlockStack>
-                    {!match.published && <Badge tone="attention">Not published</Badge>}
+                    {!match.published && <Badge tone="warning">Not published</Badge>}
                   </InlineStack>
                 </button>
               ))}

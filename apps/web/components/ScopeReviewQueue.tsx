@@ -104,7 +104,7 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                               {decision.status}
                             </Badge>
                           ) : (
-                            <Badge tone="attention">Waiting</Badge>
+                            <Badge tone="warning">Waiting</Badge>
                           )}
                         </InlineStack>
 

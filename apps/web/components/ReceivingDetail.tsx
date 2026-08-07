@@ -193,7 +193,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
           <Box padding="400">
             <InlineStack gap="600">
               {props.summary.map((item) => (
-                <BlockStack gap="050" key={item.label}>
+                <BlockStack gap="50" key={item.label}>
                   <Text as="span" tone="subdued" variant="bodySm">{item.label}</Text>
                   <Text as="span" fontWeight="semibold">{item.value}</Text>
                 </BlockStack>
@@ -231,7 +231,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
             props.lines.map((line) => (
               <Box key={line.id} padding="400" borderBlockEndWidth="025" borderColor="border">
                 <InlineStack gap="400" blockAlign="center" align="space-between">
-                  <BlockStack gap="050">
+                  <BlockStack gap="50">
                     <Text as="span" fontWeight="semibold">{line.title}</Text>
                     <Text as="span" tone="subdued" variant="bodySm">
                       {line.received} of {line.expected} received

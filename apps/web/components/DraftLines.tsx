@@ -160,7 +160,7 @@ export function DraftLines({
               </Box>
 
               <Button
-                variant="plain"
+                variant="tertiary"
                 tone="critical"
                 disabled={pending}
                 onClick={() => setDraft((current) => current.filter((_, at) => at !== index))}

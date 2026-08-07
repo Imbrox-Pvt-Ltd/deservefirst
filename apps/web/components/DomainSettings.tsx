@@ -213,7 +213,7 @@ function DomainCard({
                 Make primary
               </Button>
             )}
-            <Button tone="critical" variant="plain" loading={pending} onClick={onDisconnect}>
+            <Button tone="critical" variant="tertiary" loading={pending} onClick={onDisconnect}>
               Disconnect
             </Button>
           </ButtonGroup>
@@ -251,7 +251,7 @@ function DomainCard({
  */
 function RecordRow({ label, record }: { label: string; record: DnsRecord }) {
   return (
-    <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+    <Box background="surfaceSecondary" padding="300" borderRadius="200">
       <BlockStack gap="100">
         <Text as="span" variant="bodySm" tone="subdued">
           {label} · {record.type} record
@@ -267,7 +267,7 @@ function RecordRow({ label, record }: { label: string; record: DnsRecord }) {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <BlockStack gap="050">
+    <BlockStack gap="50">
       <Text as="span" variant="bodyXs" tone="subdued">
         {label}
       </Text>

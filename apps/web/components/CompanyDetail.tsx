@@ -128,7 +128,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
-              <BlockStack gap="050">
+              <BlockStack gap="50">
                 <Text as="h2" variant="headingSm">Locations</Text>
                 <Text as="p" tone="subdued" variant="bodySm">
                   Terms belong to a location, not the company — sites of the same group genuinely
@@ -228,7 +228,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     {location.isDefault ? 'Default location' : 'Make default'}
                   </Button>
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     tone="critical"
                     disabled={pending || locations.length === 1}
                     onClick={() => setLocations((c) => c.filter((_, at) => at !== index))}
@@ -317,7 +317,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     />
                   </Box>
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     disabled={pending}
                     onClick={() =>
                       router.push(`/store/${handle}/customers/${contact.customerId}`)
@@ -326,7 +326,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     Open {nameOf(contact.customerId)}
                   </Button>
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     tone="critical"
                     disabled={pending}
                     onClick={() => setContacts((c) => c.filter((_, at) => at !== index))}

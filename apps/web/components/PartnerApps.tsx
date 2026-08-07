@@ -96,7 +96,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                 This is the only time it will be shown. There is no endpoint that returns it — if
                 it is lost, register the app again.
               </Text>
-              <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+              <Box background="surfaceSecondary" padding="300" borderRadius="200">
                 <BlockStack gap="100">
                   <Text as="p" variant="bodySm">
                     <code>client_id: {issued.clientId}</code>
@@ -143,7 +143,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
 
                   <InlineStack gap="200">
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       onClick={() =>
                         router.push(`/partners/${partnerId}/apps/${entry.id}/monitoring/api_health`)
                       }
@@ -151,13 +151,13 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                       API health
                     </Button>
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/versions`)}
                     >
                       Versions
                     </Button>
                     <Button
-                      variant="plain"
+                      variant="tertiary"
                       onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/functions`)}
                     >
                       Functions

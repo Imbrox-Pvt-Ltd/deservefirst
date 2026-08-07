@@ -146,14 +146,14 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                   <InlineStack gap="200">
                     {entry.status === 'active' && entry.storeHandle ? (
                       <Button
-                        variant="plain"
+                        variant="tertiary"
                         onClick={() => router.push(`/store/${entry.storeHandle}`)}
                       >
                         Open
                       </Button>
                     ) : null}
                     {entry.createdByPartner && canRequest ? (
-                      <Button variant="plain" onClick={() => setTransferring(entry.storeId)}>
+                      <Button variant="tertiary" onClick={() => setTransferring(entry.storeId)}>
                         Hand to client
                       </Button>
                     ) : null}
@@ -201,7 +201,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               >
                 Hand it over
               </Button>
-              <Button variant="plain" disabled={pending} onClick={() => setTransferring(null)}>
+              <Button variant="tertiary" disabled={pending} onClick={() => setTransferring(null)}>
                 Cancel
               </Button>
             </InlineStack>

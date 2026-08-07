@@ -24,3 +24,5 @@ export * from './templates/toolkit-panels';
 export * from './progress/PendingProvider';
 export * from './progress/use-action';
 export * from './components/TopProgress';
+export * from './system/colors';
+export * from './system/scales';

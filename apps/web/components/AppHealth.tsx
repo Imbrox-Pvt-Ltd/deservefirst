@@ -137,7 +137,7 @@ export function AppHealth({
                     </Text>
                   </IndexTable.Cell>
                   <IndexTable.Cell>
-                    <BlockStack gap="050">
+                    <BlockStack gap="50">
                       <Text as="span">
                         {entry.method} {entry.path}
                       </Text>

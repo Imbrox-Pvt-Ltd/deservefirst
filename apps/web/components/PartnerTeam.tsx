@@ -86,7 +86,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                   <Text as="span" fontWeight="medium">
                     {member.userId}
                   </Text>
-                  {member.status === 'invited' ? <Badge tone="attention">Invited</Badge> : null}
+                  {member.status === 'invited' ? <Badge tone="warning">Invited</Badge> : null}
                 </InlineStack>
               </IndexTable.Cell>
               <IndexTable.Cell>
@@ -106,7 +106,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                   </Text>
                 ) : (
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     tone="critical"
                     disabled={pending}
                     onClick={() => run(() => removeStaff(partnerId, member.id))}

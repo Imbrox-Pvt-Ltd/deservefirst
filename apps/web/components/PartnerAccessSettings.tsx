@@ -139,7 +139,7 @@ export function PartnerAccessSettings({
                       ) : null}
                       <Button
                         tone="critical"
-                        variant="plain"
+                        variant="tertiary"
                         disabled={pending}
                         onClick={() =>
                           run(() =>
@@ -201,7 +201,7 @@ export function PartnerAccessSettings({
                       >
                         Grant full access
                       </Button>
-                      <Button variant="plain" disabled={pending} onClick={() => setAnswering(null)}>
+                      <Button variant="tertiary" disabled={pending} onClick={() => setAnswering(null)}>
                         Cancel
                       </Button>
                     </InlineStack>

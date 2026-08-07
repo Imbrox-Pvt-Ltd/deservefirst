@@ -182,7 +182,7 @@ function LevelRow({
   return (
     <Box padding="400" borderBlockEndWidth="025" borderColor="border">
       <div style={ROW_GRID}>
-        <BlockStack gap="050">
+        <BlockStack gap="50">
           <Text as="span" fontWeight="semibold">{level.title}</Text>
           {showLocation ? (
             <Text as="span" tone="subdued" variant="bodySm">{locationName}</Text>

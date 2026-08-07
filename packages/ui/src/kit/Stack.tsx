@@ -110,10 +110,27 @@ export interface InlineGridProps {
    * it is the one case where a raw CSS value earns its place — a token scale
    * for track sizing would have to reinvent `fr`.
    */
-  readonly columns: number | string;
+  readonly columns: number | string | { readonly xs?: number; readonly sm?: number; readonly md?: number; readonly lg?: number };
   readonly gap?: SpaceToken;
   readonly blockAlign?: CrossAlign;
   readonly children: ReactNode;
+}
+
+/**
+ * Resolves a column count to grid tracks.
+ *
+ * The responsive object collapses to its SMALLEST declared breakpoint rather
+ * than its largest. Without a media query to switch on — the kit ships no
+ * stylesheet — the mobile count is the safe one: too few columns is a tall
+ * page, too many is a page that overflows sideways on a phone.
+ */
+function tracks(columns: InlineGridProps['columns']): string {
+  if (typeof columns === 'string') return columns;
+  const count =
+    typeof columns === 'number'
+      ? columns
+      : (columns.xs ?? columns.sm ?? columns.md ?? columns.lg ?? 1);
+  return `repeat(${count}, minmax(0, 1fr))`;
 }
 
 /** A fixed-column grid. For paired fields and label/value rows. */
@@ -122,8 +139,7 @@ export function InlineGrid({ columns, gap, blockAlign, children }: InlineGridPro
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns:
-          typeof columns === 'number' ? `repeat(${columns}, minmax(0, 1fr))` : columns,
+        gridTemplateColumns: tracks(columns),
         ...(gap ? { gap: SPACE[gap] } : {}),
         ...(blockAlign ? { alignItems: ALIGN[blockAlign] } : {}),
       }}

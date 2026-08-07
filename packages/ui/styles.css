@@ -577,3 +577,16 @@
     50%      { transform: translateX(0); opacity: 1; }
   }
 }
+
+/* The in-button spinner. A keyframes rule cannot be a style attribute, so this
+   is the one thing kit components need from a stylesheet. */
+@keyframes df-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes df-spin {
+    0%, 100% { opacity: 0.4; }
+    50%      { opacity: 1; }
+  }
+}

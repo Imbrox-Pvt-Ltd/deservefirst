@@ -164,7 +164,7 @@ export function AppCharges({
                 charge,
                 canApprove ? (
                   <Button
-                    variant="plain"
+                    variant="tertiary"
                     tone="critical"
                     disabled={pending}
                     onClick={() => run(charge.id, 'cancel')}

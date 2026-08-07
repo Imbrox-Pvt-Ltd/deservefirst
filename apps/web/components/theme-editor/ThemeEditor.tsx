@@ -240,7 +240,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         </Box>
 
         {/* ------------------------------------------------- middle: the store */}
-        <Box background="bg-surface-secondary" padding="200">
+        <Box background="surfaceSecondary" padding="200">
           <div style={{ position: 'relative', height: '100%' }}>
             {pending ? (
               <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 2 }}>
@@ -329,7 +329,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
       </div>
 
       {dirty ? (
-        <Box padding="300" background="bg-surface-secondary" borderBlockStartWidth="025" borderColor="border">
+        <Box padding="300" background="surfaceSecondary" borderBlockStartWidth="025" borderColor="border">
           <InlineStack align="space-between" blockAlign="center">
             <Text as="p" tone="subdued">
               Unsaved changes. Customers still see the published theme.
@@ -397,7 +397,7 @@ function SectionRow({
     <Box
       padding="200"
       borderRadius="200"
-      background={selected ? 'bg-surface-selected' : undefined}
+      background={selected ? 'surfaceSelected' : undefined}
     >
       <InlineStack align="space-between" blockAlign="center" gap="200" wrap={false}>
         <button
@@ -419,23 +419,23 @@ function SectionRow({
           </InlineStack>
         </button>
 
-        <InlineStack gap="050" wrap={false}>
+        <InlineStack gap="50" wrap={false}>
           {/*
             Buttons rather than drag-and-drop, deliberately for now. They are
             keyboard-reachable and work on a touch screen, and a half-built drag
             interaction that drops a section in the wrong place is worse than a
             pair of arrows that always work.
           */}
-          <Button size="micro" disabled={first || busy} onClick={() => onMove(-1)} accessibilityLabel={`Move ${schemaName} up`}>
+          <Button size="slim" disabled={first || busy} onClick={() => onMove(-1)} accessibilityLabel={`Move ${schemaName} up`}>
             ↑
           </Button>
-          <Button size="micro" disabled={last || busy} onClick={() => onMove(1)} accessibilityLabel={`Move ${schemaName} down`}>
+          <Button size="slim" disabled={last || busy} onClick={() => onMove(1)} accessibilityLabel={`Move ${schemaName} down`}>
             ↓
           </Button>
-          <Button size="micro" disabled={busy} onClick={onToggle} accessibilityLabel={section.disabled ? 'Show' : 'Hide'}>
+          <Button size="slim" disabled={busy} onClick={onToggle} accessibilityLabel={section.disabled ? 'Show' : 'Hide'}>
             {section.disabled ? '◯' : '●'}
           </Button>
-          <Button size="micro" tone="critical" disabled={busy} onClick={onRemove} accessibilityLabel={`Remove ${schemaName}`}>
+          <Button size="slim" tone="critical" disabled={busy} onClick={onRemove} accessibilityLabel={`Remove ${schemaName}`}>
             ×
           </Button>
         </InlineStack>
@@ -532,14 +532,14 @@ function Blocks({
                 {schema.blocks?.find((b) => b.type === entry.type)?.name ?? entry.type}
               </Text>
             </button>
-            <InlineStack gap="050" wrap={false}>
-              <Button size="micro" disabled={index === 0 || busy}
+            <InlineStack gap="50" wrap={false}>
+              <Button size="slim" disabled={index === 0 || busy}
                 onClick={() => onSend({ kind: 'move_block', sectionId: section.id, blockId: entry.id, toIndex: index - 1 })}
                 accessibilityLabel="Move block up">↑</Button>
-              <Button size="micro" disabled={index === section.blocks.length - 1 || busy}
+              <Button size="slim" disabled={index === section.blocks.length - 1 || busy}
                 onClick={() => onSend({ kind: 'move_block', sectionId: section.id, blockId: entry.id, toIndex: index + 1 })}
                 accessibilityLabel="Move block down">↓</Button>
-              <Button size="micro" tone="critical" disabled={busy}
+              <Button size="slim" tone="critical" disabled={busy}
                 onClick={() => onSend({ kind: 'remove_block', sectionId: section.id, blockId: entry.id })}
                 accessibilityLabel="Remove block">×</Button>
             </InlineStack>

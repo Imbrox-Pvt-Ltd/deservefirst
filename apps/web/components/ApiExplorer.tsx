@@ -106,7 +106,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
                   gap="200"
                   blockAlign="center"
                 >
-                  <Button variant="plain" onClick={() => choose(operation)}>
+                  <Button variant="tertiary" onClick={() => choose(operation)}>
                     {operation.method} {operation.path}
                   </Button>
                   {operation.permission ? (
@@ -186,7 +186,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
                       {String(result.status)}
                     </Badge>
                   </InlineStack>
-                  <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+                  <Box background="surfaceSecondary" padding="300" borderRadius="200">
                     <Text as="p" variant="bodySm" breakWord>
                       <code>{result.body}</code>
                     </Text>
