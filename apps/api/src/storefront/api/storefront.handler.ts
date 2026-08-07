@@ -1866,8 +1866,20 @@ export class StorefrontHandler {
 
     if (path === '/cart/add') {
       const variantId = String(fields.id ?? fields.variant_id ?? '').trim();
-      // Absent quantity means one, which is what an "Add to list" button sends.
-      const quantity = fields.quantity === undefined ? 1 : normaliseQuantity(fields.quantity);
+      /**
+       * A quantity that is absent OR BLANK means one.
+       *
+       * Only "absent" counted before, and no theme sends that: the reference
+       * theme's product form carries an empty `quantity` input, so every
+       * browser posts `quantity=`. That parsed to zero and every add-to-cart on
+       * every themed storefront was refused with "a variant and a quantity are
+       * required" — while a form containing both.
+       *
+       * An explicit `0` is still a refusal. Somebody who typed zero meant zero.
+       */
+      const requested = fields.quantity;
+      const unspecified = requested === undefined || String(requested).trim() === '';
+      const quantity = unspecified ? 1 : normaliseQuantity(requested);
       if (variantId === '' || quantity <= 0) {
         return text(422, 'A variant and a quantity are required.');
       }

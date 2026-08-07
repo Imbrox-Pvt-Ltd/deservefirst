@@ -23,6 +23,7 @@ import {
   success,
   withRequestContext,
 } from './core';
+import { boundaryOf, parseMultipart } from './storefront/domain';
 import { AccessDeniedError } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -166,10 +167,24 @@ async function storefrontFormBody(request: {
   raw: NodeJS.ReadableStream;
   headers: Record<string, unknown>;
 }): Promise<Record<string, string> | undefined> {
-  const type = String(request.headers['content-type'] ?? '').toLowerCase();
+  const rawType = String(request.headers['content-type'] ?? '');
+  const type = rawType.toLowerCase();
   const isForm = type.startsWith('application/x-www-form-urlencoded');
   const isJson = type.startsWith('application/json');
-  if (!isForm && !isJson) return undefined;
+  /**
+   * Themes submit with `FormData`, which a browser always encodes as multipart.
+   * Without this every add-to-cart made by a theme's JavaScript arrived with no
+   * fields and was refused for missing the variant it had included.
+   */
+  /**
+   * From the ORIGINAL header, not the lowercased copy. A boundary is
+   * case-sensitive and browsers write things like
+   * `----WebKitFormBoundaryABC`; lowercasing it means it matches nothing in the
+   * body and every field comes back empty — which is the same symptom as not
+   * parsing multipart at all, and cost a round of debugging to tell apart.
+   */
+  const multipartBoundary = type.startsWith('multipart/form-data') ? boundaryOf(rawType) : null;
+  if (!isForm && !isJson && multipartBoundary === null) return undefined;
 
   const LIMIT = 128 * 1024;
   const chunks: Buffer[] = [];
@@ -186,6 +201,8 @@ async function storefrontFormBody(request: {
 
   const text = Buffer.concat(chunks).toString('utf8');
   if (text === '') return {};
+
+  if (multipartBoundary !== null) return parseMultipart(text, multipartBoundary);
 
   if (isJson) {
     try {

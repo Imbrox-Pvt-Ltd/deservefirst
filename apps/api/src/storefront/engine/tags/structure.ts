@@ -169,9 +169,23 @@ const FORM_ACTIONS: Readonly<Record<string, { action: string; method: string }>>
   customer_address: { action: '/account/addresses', method: 'post' },
   recover_customer_password: { action: '/account/recover', method: 'post' },
   new_comment: { action: '/comments', method: 'post' },
-  // Phase 1 is request-only (D10), so this is a quote request rather than a
-  // cart submission. The theme writes the same tag either way.
-  product: { action: '/requests/add', method: 'post' },
+  /**
+   * Phase 1 is request-only (D10): what a shopper builds is a quote request
+   * rather than an order. That is what the SERVER does with it — the PATH is
+   * still `/cart`, because that is the path the handler serves, the path
+   * `routes.cart_add_url` gives out and the path every test uses.
+   *
+   * This table said `/requests/add`, which nothing has ever handled. Adding to
+   * the cart from any theme returned 422, with JavaScript and without it, and
+   * the naming was the only thing that made it look intentional.
+   */
+  product: { action: '/cart/add', method: 'post' },
+  /**
+   * Left alone deliberately. A `{% form 'cart' %}` posts the whole cart with an
+   * update or a checkout button, and this platform has no route for that —
+   * `/cart/update` changes ONE line. Pointing it there would half-work, which
+   * is harder to notice than a refusal.
+   */
   cart: { action: '/requests', method: 'post' },
   localization: { action: '/localization', method: 'post' },
 };
