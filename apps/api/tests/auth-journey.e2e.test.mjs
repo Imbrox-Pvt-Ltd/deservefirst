@@ -13,6 +13,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { before, describe, test } from 'node:test';
 
 const BASE = process.env.API_TEST_URL ?? 'http://127.0.0.1:5100';
@@ -238,5 +239,162 @@ describe('sign-in methods', () => {
         assert.ok(method.unavailableReason, `${method.id} must say why it is unavailable`);
       }
     }
+  });
+});
+
+/**
+ * Two-step is imported from the build rather than reimplemented here. A test
+ * that computes its own TOTP is a test of the test's arithmetic; this way a
+ * change to the algorithm breaks the assertion, which is the point.
+ */
+const { generateTotp } = createRequire(import.meta.url)('../dist/auth/domain/mfa.js');
+
+/** A fresh account, signed in, with its session cookie. */
+const newAccountSession = async (password = 'a-perfectly-fine-passphrase') => {
+  const email = fresh();
+  const { data: flow } = await (await post('/auth/login', { email })).json();
+  const signup = await post('/auth/login', { rid: flow.rid, newPassword: password });
+  return { email, password, cookie: sessionFrom(signup) };
+};
+
+describe('two-step authentication', () => {
+  test('enrolling then signing in asks for a code, and the right code completes', async (t) => {
+    if (!reachable) return t.skip();
+
+    const account = await newAccountSession();
+    const begin = await (await post('/auth/mfa/begin', {}, account.cookie)).json();
+    assert.deepEqual(begin.errors, [], JSON.stringify(begin.errors));
+    assert.ok(begin.data.secret, 'the secret must be readable for anyone who cannot scan a QR');
+    assert.match(begin.data.otpauthUrl, /^otpauth:\/\/totp\//);
+
+    const confirm = await (
+      await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie)
+    ).json();
+    assert.deepEqual(confirm.errors, [], JSON.stringify(confirm.errors));
+    assert.ok(confirm.data.recoveryCodes?.length, 'confirming must hand back recovery codes');
+
+    // Now the whole point: signing in stops short of a session.
+    const login = await post('/auth/login', {
+      email: account.email,
+      password: account.password,
+    });
+    const body = await login.json();
+    assert.equal(body.data.step, 'mfa', 'an enrolled account must be asked for a code');
+    assert.equal(sessionFrom(login), null, 'no session may be issued before the second step');
+
+    const second = await post('/auth/login', {
+      rid: body.data.rid,
+      code: generateTotp(begin.data.secret),
+    });
+    const done = await second.json();
+    assert.deepEqual(done.errors, [], JSON.stringify(done.errors));
+    assert.notEqual(done.data.step, 'mfa');
+    assert.ok(sessionFrom(second), 'the second step must issue the session');
+  });
+
+  test('a wrong code does not advance and does not issue a session', async (t) => {
+    if (!reachable) return t.skip();
+
+    const account = await newAccountSession();
+    const begin = await (await post('/auth/mfa/begin', {}, account.cookie)).json();
+    await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie);
+
+    const { data: flow } = await (
+      await post('/auth/login', { email: account.email, password: account.password })
+    ).json();
+    const wrong = await post('/auth/login', { rid: flow.rid, code: '000000' });
+    const body = await wrong.json();
+
+    assert.equal(body.errors.length, 1, JSON.stringify(body));
+    assert.equal(sessionFrom(wrong), null);
+  });
+
+  test('a recovery code works once and is then spent', async (t) => {
+    if (!reachable) return t.skip();
+
+    const account = await newAccountSession();
+    const begin = await (await post('/auth/mfa/begin', {}, account.cookie)).json();
+    const confirm = await (
+      await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie)
+    ).json();
+    const [recovery] = confirm.data.recoveryCodes;
+
+    const attempt = async () => {
+      const { data: flow } = await (
+        await post('/auth/login', { email: account.email, password: account.password })
+      ).json();
+      // The same field as a TOTP code, flagged. Sending a `recoveryCode` field
+      // instead falls through to store-select and fails confusingly — which is
+      // how this test found out it had invented the contract.
+      return post('/auth/login', { rid: flow.rid, code: recovery, useRecoveryCode: true });
+    };
+
+    const first = await attempt();
+    assert.deepEqual((await first.clone().json()).errors, []);
+    assert.ok(sessionFrom(first), 'a recovery code must be a way in');
+
+    // A code that keeps working is a password that was printed on paper.
+    const second = await attempt();
+    assert.equal((await second.json()).errors.length, 1, 'a spent recovery code must be refused');
+    assert.equal(sessionFrom(second), null);
+  });
+
+  test('turning two-step off needs the password, not a code', async (t) => {
+    if (!reachable) return t.skip();
+
+    const account = await newAccountSession();
+    const begin = await (await post('/auth/mfa/begin', {}, account.cookie)).json();
+    await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie);
+
+    /**
+     * Somebody holding an unlocked phone has a code. Requiring the password is
+     * what stops them switching the protection off with it.
+     */
+    const refused = await (
+      await post('/auth/mfa/disable', { password: 'definitely-not-it' }, account.cookie)
+    ).json();
+    assert.equal(refused.errors.length, 1);
+
+    const allowed = await (
+      await post('/auth/mfa/disable', { password: account.password }, account.cookie)
+    ).json();
+    assert.deepEqual(allowed.errors, [], JSON.stringify(allowed.errors));
+
+    // And the next sign-in goes straight through.
+    const { data } = await (
+      await post('/auth/login', { email: account.email, password: account.password })
+    ).json();
+    assert.notEqual(data.step, 'mfa');
+  });
+});
+
+describe("a new owner's permissions", () => {
+  test('the owner of a brand new store can read what modules declared', async (t) => {
+    if (!reachable) return t.skip();
+
+    /**
+     * The regression: store creation made a membership but no ROLE, so the nav
+     * rendered empty and every list refused. Then the deeper one — the owner
+     * role was built from CORE permissions only, so `catalog.read`, declared by
+     * the catalog module, reached no role at all. Reading a module-owned
+     * collection is the assertion that covers both.
+     */
+    const account = await newAccountSession();
+    const handle = `owner-${Math.random().toString(36).slice(2, 8)}`;
+    const store = await (
+      await post('/stores', { name: 'Owner Store', handle, type: 'live' }, account.cookie)
+    ).json();
+    assert.deepEqual(store.errors, [], JSON.stringify(store.errors));
+
+    // Scoping mutates the session server-side; the cookie is unchanged.
+    const scoped = await (
+      await post('/auth/switch-store', { storeId: store.data.id }, account.cookie)
+    ).json();
+    assert.deepEqual(scoped.errors, [], JSON.stringify(scoped.errors));
+
+    const products = await get('/catalog/products?limit=1', account.cookie);
+    const body = await products.json();
+    assert.equal(products.status, 200, JSON.stringify(body));
+    assert.deepEqual(body.errors ?? [], [], 'the owner must be able to read products');
   });
 });
