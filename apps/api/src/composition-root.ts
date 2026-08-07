@@ -73,7 +73,7 @@ import {
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
 import type { RequestContext } from '@deservefirst/contracts';
-import { platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
+import { getRequestContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
   DashboardService,
@@ -659,7 +659,24 @@ export async function bootstrap(): Promise<Platform> {
   for (const entry of registry.events()) {
     if (entry.item.direction !== 'emits') continue;
     events.subscribe('core.webhooks', entry.item.type, async (envelope) => {
-      const storeId = requireStoreContext('core.webhooks').storeId;
+      /**
+       * A webhook subscription belongs to a STORE, so an event emitted without
+       * one has nobody to deliver to.
+       *
+       * This used to call `requireStoreContext`, which threw on every
+       * platform-level event — `auth.tenant.created`, `auth.user.created`,
+       * `auth.partner.created` — because none of them has a store context by
+       * definition: the store does not exist yet, or the subject is a person
+       * rather than a shop. The event bus caught it, logged it and carried on,
+       * so signing up printed a stack trace that meant nothing was wrong and
+       * every real delivery failure looked the same as the noise.
+       *
+       * Skipping is the correct answer and not merely the quiet one: at
+       * tenant-creation time no subscription for that store can exist yet.
+       */
+      const storeId = getRequestContext()?.storeId ?? null;
+      if (storeId === null) return;
+
       await webhooks.enqueue({
         storeId,
         eventId: envelope.id,
