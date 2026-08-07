@@ -17,6 +17,7 @@ import { Badge, BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexF
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import type { ListState } from './use-list-state';
+import { nameOfRow } from './row-name';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -148,6 +149,14 @@ export function ListScreen<T extends { id: string }>({
                 id={row.id}
                 key={row.id}
                 position={index}
+                /**
+                 * What the row's checkbox is CALLED to a screen reader.
+                 *
+                 * Without this it fell back to the id, so every row in every
+                 * list was announced as "Select item 6daa1017-6a16-410f-…".
+                 * Thirty rows of that is thirty indistinguishable controls.
+                 */
+                accessibilityLabel={`Select ${nameOfRow(row, index)}`}
                 selected={selectedResources.includes(row.id)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
@@ -213,3 +222,4 @@ export function ColumnPicker({
     </ButtonGroup>
   );
 }
+
