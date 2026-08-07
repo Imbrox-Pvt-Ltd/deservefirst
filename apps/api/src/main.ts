@@ -1005,10 +1005,28 @@ async function start(): Promise<void> {
     const body = request.body as Record<string, unknown>;
     const partnerId = typeof body.partnerId === 'string' ? body.partnerId : null;
 
+    /**
+     * A person's FIRST store is a special case, and not recognising it made the
+     * product impossible to start using.
+     *
+     * `stores.create` is a store-scoped permission, so asserting it demands an
+     * active store context — which somebody with no stores can never have. The
+     * check therefore refused exactly the people it exists to serve: a brand
+     * new account could not create a store, could not therefore get a store
+     * context, and could not therefore create a store. Every seeded account
+     * already had one, so nothing caught it.
+     *
+     * Somebody with no membership anywhere has nothing to escalate to and
+     * nobody else's data to reach, so their first store needs no permission —
+     * only a session. Every store after that goes through the normal check.
+     */
+    const memberships = await platform.identity.membershipsFor(context.userId as UserId);
+    const isFirstStore = memberships.length === 0;
+
     if (partnerId) {
       // Proves the caller works at this partner before the store is theirs.
       await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
-    } else {
+    } else if (!isFirstStore) {
       await platform.access.assert({
         context,
         permission: 'stores.create',
@@ -1016,8 +1034,26 @@ async function start(): Promise<void> {
       });
     }
 
-    const organizationId =
+    let organizationId =
       context.organizationId ?? ((body.organizationId as OrganizationId | undefined) ?? null);
+
+    /**
+     * A first store brings its own organisation.
+     *
+     * Every store belongs to one, and somebody signing up has none — so the
+     * alternative to creating it here is asking a person who wants to open a
+     * shop to first create an abstraction they have not heard of.
+     */
+    if (!organizationId && isFirstStore) {
+      const created = await platform.identity.createOrganization({
+        id: randomUUID() as OrganizationId,
+        name: String(body.name ?? '').trim() || 'My organization',
+        requireSecureSignIn: false,
+        createdAt: new Date(),
+      });
+      organizationId = created.id;
+    }
+
     if (!organizationId) {
       return reply.status(400).send(
         failure(
