@@ -12,6 +12,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
+import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
 import { apiFetch } from '../../../lib/api';
 import { currentSession } from '../../../lib/stores';
 import type { NavigationDto } from '../../../lib/types';
@@ -37,6 +38,20 @@ export default async function StoreLayout({
     redirect('/');
   }
 
+  /**
+   * Whether the address is confirmed. Read here rather than from the session,
+   * because a session minted before somebody confirmed would keep telling them
+   * to confirm.
+   */
+  let unverifiedEmail: string | null = null;
+  try {
+    const me = await apiFetch<{ email: string; emailVerified: boolean }>('/auth/me');
+    if (me.data && !me.data.emailVerified) unverifiedEmail = me.data.email;
+  } catch {
+    // Never block the admin on this. An unreachable check means no banner,
+    // which is the right failure: the notice is a nudge, not a gate.
+  }
+
   let contributed: NavigationDto[] = [];
   try {
     const response = await apiFetch<NavigationDto[]>('/platform/navigation');
@@ -56,6 +71,13 @@ export default async function StoreLayout({
       // cannot open is not shown to them at all.
       permissions={session.permissions}
     >
+      {/* Above the screen rather than inside it, so it is on every page until
+          it is dealt with, and no screen has to remember to render it. */}
+      {unverifiedEmail ? (
+        <div style={{ padding: '16px 20px 0' }}>
+          <VerifyEmailNotice email={unverifiedEmail} />
+        </div>
+      ) : null}
       {children}
     </AdminShell>
   );

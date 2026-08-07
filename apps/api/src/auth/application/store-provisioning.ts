@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import type { OrganizationId, StoreId, StoreType, UserId } from '@deservefirst/contracts';
 
 import { IdentityRuleError, assertValidStoreHandle, type Store } from '../domain/identity';
+import { SYSTEM_ROLES } from '../domain/permissions';
 
 /**
  * What a store can be created as.
@@ -43,7 +44,36 @@ export interface StoreProvisioningPorts {
       createdAt: Date;
     }): Promise<unknown>;
     takenStoreHandles(handle: string): Promise<readonly string[]>;
+    createRole(role: {
+      id: string;
+      organizationId: OrganizationId;
+      storeId: StoreId | null;
+      category: string;
+      name: string;
+      description: string;
+      permissions: readonly string[];
+      system: boolean;
+      grantsApproval: boolean;
+    }): Promise<unknown>;
+    assignRole(assignment: {
+      id: string;
+      organizationId: OrganizationId;
+      userId: UserId;
+      roleId: string;
+      storeId: StoreId | null;
+    }): Promise<unknown>;
   };
+  /**
+   * Every permission a store role may hold, read off the module registry.
+   *
+   * NOT the static SYSTEM_ROLES list. That is built from CORE permissions only,
+   * so a store created through it had a "Store administrator" who could not
+   * read the catalogue — `catalog.read` is declared by the catalog module and
+   * never reached any role. This is the systemic version of a gap that has
+   * previously been patched in seed data: asking the registry means a
+   * permission a module adds is granted the day it exists.
+   */
+  readonly storePermissions?: () => readonly string[];
   /** Records that a partner built this one, so it is theirs without asking. */
   readonly recordPartnerStore: (partnerId: string, storeId: StoreId) => Promise<void>;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
@@ -117,6 +147,46 @@ export class StoreProvisioningService {
       invitedBy: null,
       createdAt: at,
     });
+
+    /**
+     * The creator's ROLE, alongside their membership.
+     *
+     * Membership says they may open the store; a role says what they may do
+     * inside it. Without this a brand new store gave its owner zero permissions
+     * — the navigation rendered almost empty, every list refused, and the only
+     * screen that could have fixed it was one of the ones being refused. The
+     * seeded stores had roles from the seed, so nothing caught it until a store
+     * was created the way a real merchant creates one.
+     */
+    const owner = SYSTEM_ROLES.find((role) => role.key === 'store-admin');
+    if (owner) {
+      /**
+       * Registry first, the static list as a fallback. The fallback matters for
+       * tests and for any caller that has no registry — a store whose owner
+       * holds only the core permissions is degraded, where one whose owner
+       * holds none is unusable.
+       */
+      const permissions = this.ports.storePermissions?.() ?? owner.permissions;
+      const roleId = randomUUID();
+      await this.ports.identity.createRole({
+        id: roleId,
+        organizationId: input.organizationId,
+        storeId: store.id,
+        category: owner.category,
+        name: owner.name,
+        description: 'Created with the store, for whoever created it.',
+        permissions,
+        system: true,
+        grantsApproval: owner.grantsApproval,
+      });
+      await this.ports.identity.assignRole({
+        id: randomUUID(),
+        organizationId: input.organizationId,
+        userId: input.createdByUserId,
+        roleId,
+        storeId: store.id,
+      });
+    }
 
     if (input.partnerId) {
       // A store the partner built is theirs without the approval an ordinary

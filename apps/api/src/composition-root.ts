@@ -1279,6 +1279,25 @@ export async function bootstrap(): Promise<Platform> {
     identity,
     storeProvisioning: new StoreProvisioningService({
       identity,
+      /**
+       * Every store-scoped permission the platform currently declares.
+       *
+       * Read off the registry rather than the static SYSTEM_ROLES list, which
+       * is built from CORE permissions only — so a freshly created store had a
+       * "Store administrator" who could not read the catalogue, because
+       * `catalog.read` is declared by the catalog module and reached no role.
+       * Partner and platform grants are excluded: neither belongs to a
+       * merchant's own store role, and handing them out with a store would be
+       * an escalation.
+       */
+      storePermissions: () =>
+        registry
+          .permissions()
+          .filter(
+            (entry) =>
+              !entry.item.key.startsWith('partner.') && !entry.item.key.startsWith('platform.'),
+          )
+          .map((entry) => entry.item.key),
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
       },
