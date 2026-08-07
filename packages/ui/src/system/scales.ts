@@ -15,31 +15,37 @@
  * Layer: ui.
  */
 
-/** Multiples of 4px. The keys are the step × 100, so 200 is two steps. */
+/**
+ * Multiples of 4px. The keys are the step × 100, so '200' is two steps.
+ *
+ * STRING keys, not numbers. Screens write `gap="400"`, and a numeric scale
+ * would mean `gap={400}` — 59 files of churn for nothing, on a package whose
+ * whole promise is that swapping what is behind it leaves screens alone.
+ */
 export const SPACE = {
-  0: '0',
-  50: '2px',
-  100: '4px',
-  150: '6px',
-  200: '8px',
-  300: '12px',
-  400: '16px',
-  500: '20px',
-  600: '24px',
-  800: '32px',
-  1000: '40px',
-  1200: '48px',
-  1600: '64px',
+  '0': '0',
+  '50': '2px',
+  '100': '4px',
+  '150': '6px',
+  '200': '8px',
+  '300': '12px',
+  '400': '16px',
+  '500': '20px',
+  '600': '24px',
+  '800': '32px',
+  '1000': '40px',
+  '1200': '48px',
+  '1600': '64px',
 } as const;
 
 export type SpaceToken = keyof typeof SPACE;
 
 export const RADIUS = {
-  0: '0',
-  100: '4px',
-  200: '8px',
-  300: '12px',
-  400: '16px',
+  '0': '0',
+  '100': '4px',
+  '200': '8px',
+  '300': '12px',
+  '400': '16px',
   full: '9999px',
 } as const;
 

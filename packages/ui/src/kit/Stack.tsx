@@ -1,0 +1,134 @@
+/**
+ * UI · kit/Stack.tsx
+ * The two stacking directions, and a grid. 354 usages between them.
+ *
+ * Two named components rather than one with a `direction` prop, because the
+ * direction is the only thing a reader needs to know at a glance and
+ * `<BlockStack>` says it where `<Stack direction="vertical">` makes them read a
+ * prop to find out.
+ *
+ * "Block" and "inline" rather than "vertical" and "horizontal": they follow the
+ * writing mode, so the same markup lays out correctly in a right-to-left
+ * locale. Markets and languages are a shipped feature, so this is not
+ * theoretical tidiness.
+ * Layer: ui.
+ */
+
+import type { ReactNode } from 'react';
+
+import { SPACE, type SpaceToken } from '../system/scales';
+
+type Align = 'start' | 'center' | 'end' | 'space-between';
+type CrossAlign = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+
+const JUSTIFY: Record<Align, string> = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  'space-between': 'space-between',
+};
+
+const ALIGN: Record<CrossAlign, string> = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  baseline: 'baseline',
+};
+
+export interface StackProps {
+  readonly gap?: SpaceToken;
+  /** Along the stacking direction. */
+  readonly align?: Align;
+  /** Across it. */
+  readonly inlineAlign?: CrossAlign;
+  readonly children: ReactNode;
+}
+
+/** Children stacked one above the next. */
+export function BlockStack({ gap, align, inlineAlign, children }: StackProps) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        ...(gap ? { gap: SPACE[gap] } : {}),
+        ...(align ? { justifyContent: JUSTIFY[align] } : {}),
+        ...(inlineAlign ? { alignItems: ALIGN[inlineAlign] } : {}),
+        // Without this a flex child with long content refuses to shrink and
+        // pushes the layout wider than its container.
+        minWidth: 0,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export interface InlineStackProps extends StackProps {
+  /**
+   * Whether children may wrap onto another line. Defaults to true — a row that
+   * cannot wrap overflows on a narrow screen, and the admin is used on narrow
+   * screens. Set false for things that must stay on one line, like a row of
+   * equal-width tiles.
+   */
+  readonly wrap?: boolean;
+  /** Across the direction — vertical alignment for a row. */
+  readonly blockAlign?: CrossAlign;
+}
+
+/** Children in a row, following the writing direction. */
+export function InlineStack({
+  gap,
+  align,
+  blockAlign = 'center',
+  wrap = true,
+  children,
+}: InlineStackProps) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'row',
+        flexWrap: wrap ? 'wrap' : 'nowrap',
+        ...(gap ? { gap: SPACE[gap] } : {}),
+        ...(align ? { justifyContent: JUSTIFY[align] } : {}),
+        alignItems: ALIGN[blockAlign],
+        minWidth: 0,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export interface InlineGridProps {
+  /**
+   * A column count, or explicit tracks like `"1fr auto"`.
+   *
+   * The string form is what a two-column row with a trailing action needs, and
+   * it is the one case where a raw CSS value earns its place — a token scale
+   * for track sizing would have to reinvent `fr`.
+   */
+  readonly columns: number | string;
+  readonly gap?: SpaceToken;
+  readonly blockAlign?: CrossAlign;
+  readonly children: ReactNode;
+}
+
+/** A fixed-column grid. For paired fields and label/value rows. */
+export function InlineGrid({ columns, gap, blockAlign, children }: InlineGridProps) {
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns:
+          typeof columns === 'number' ? `repeat(${columns}, minmax(0, 1fr))` : columns,
+        ...(gap ? { gap: SPACE[gap] } : {}),
+        ...(blockAlign ? { alignItems: ALIGN[blockAlign] } : {}),
+      }}
+    >
+      {children}
+    </div>
+  );
+}
