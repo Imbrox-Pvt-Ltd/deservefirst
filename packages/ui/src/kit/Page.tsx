@@ -29,6 +29,7 @@ function renderAction(action: PageAction, variant: 'primary' | 'secondary') {
       key={action.content}
       variant={action.destructive ? 'critical' : variant}
       url={action.url}
+      formId={action.formId}
       disabled={action.disabled}
       loading={action.loading}
       onClick={action.onAction}
@@ -50,6 +51,13 @@ export interface PageAction {
    * something should not look like the one that copies it.
    */
   readonly destructive?: boolean;
+  /**
+   * The form this action submits, when the fields live below the header.
+   *
+   * Without it the header button and the form are unrelated and Enter in a
+   * field does nothing.
+   */
+  readonly formId?: string;
 }
 
 export interface PageProps {

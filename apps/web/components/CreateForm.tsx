@@ -59,6 +59,14 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
     (field) => field.required && !(values[field.name] ?? '').trim(),
   );
 
+  /**
+   * A stable id, because the page header's button names it.
+   *
+   * One create screen renders at a time, so a constant is enough and a
+   * generated id would only make the association harder to read.
+   */
+  const FORM_ID = 'create-form';
+
   const submit = () =>
     startTransition(async () => {
       const result = await createRecord(kind, handle, { ...values, currency: values.currency ?? currency });
@@ -76,6 +84,9 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
       backAction={{ content: 'Back', onAction: () => router.push(spec.listPath(handle)) }}
       primaryAction={{
         content: spec.submitLabel,
+        // Associated with the form below, so Enter in any field saves. The
+        // button sits in the page header and is therefore not inside the form.
+        formId: FORM_ID,
         loading: pending,
         // Disabled rather than hidden, so it is obvious that something is
         // outstanding rather than that the button is missing.
@@ -93,6 +104,15 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
               </Banner>
             ) : null}
 
+            <form
+              id={FORM_ID}
+              onSubmit={(event) => {
+                event.preventDefault();
+                // The same guard the button has: Enter must not save a record
+                // that is missing a required field.
+                if (missing.length === 0 && !pending) submit();
+              }}
+            >
             <Card>
               <Box padding="400">
                 <BlockStack gap="400">
@@ -143,6 +163,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
                 </BlockStack>
               </Box>
             </Card>
+            </form>
           </BlockStack>
         </Layout.Section>
       </Layout>

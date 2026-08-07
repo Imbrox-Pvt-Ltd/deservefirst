@@ -35,6 +35,19 @@ export interface ButtonProps {
   readonly loading?: boolean;
   /** Submits the form it sits in. */
   readonly submit?: boolean;
+  /**
+   * The id of a form this button submits, when it sits outside that form.
+   *
+   * An admin screen puts its primary action in the page header and its fields
+   * in a card below, so the button is not a descendant of the form. Without
+   * this the two are unrelated: the browser has no submit button inside the
+   * form, so pressing Enter in a field does nothing at all — which is the first
+   * thing anybody does after typing a title.
+   *
+   * Implies `type="submit"`, because a button that names a form and does not
+   * submit it would be a puzzle.
+   */
+  readonly formId?: string;
   readonly onClick?: () => void;
   /**
    * Renders an anchor that looks like a button.
@@ -103,6 +116,7 @@ export function Button({
   disabled,
   loading,
   submit,
+  formId,
   onClick,
   url,
   tone,
@@ -181,7 +195,8 @@ export function Button({
 
   return (
     <button
-      type={submit ? 'submit' : 'button'}
+      type={submit || formId ? 'submit' : 'button'}
+      form={formId}
       aria-disabled={inert || undefined}
       aria-busy={loading || undefined}
       aria-pressed={pressed}
