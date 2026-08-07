@@ -30,10 +30,28 @@ const paginateTag: TagDefinition = {
   name: 'paginate',
   kind: 'block',
   open: (args, context): BlockOpening => {
-    // `<expression> by <n>` — `by` is the reference product's spelling.
-    const match = /^(.+?)\s+by\s+(\d+)\s*$/.exec(args.trim());
+    /**
+     * `<expression> by <size>` — `by` is the reference product's spelling.
+     *
+     * The size may be a NUMBER or a VARIABLE. It used to accept `\d+` only, so
+     * `{% paginate collection.products by product_limit %}` — which is what the
+     * reference theme actually writes, because the page size is a section
+     * setting — did not match at all. The whole argument was then evaluated as
+     * one expression, `"collection.products by product_limit"`, which resolves
+     * to nothing: the body iterated an empty list and the page rendered no
+     * products, with no error anywhere.
+     */
+    const match = /^(.+?)\s+by\s+(\S+)\s*$/.exec(args.trim());
     const expression = (match?.[1] ?? args).trim();
-    const pageSize = match ? Number(match[2]) : 20;
+
+    /**
+     * Defaulted rather than refused when the size resolves to nothing.
+     *
+     * A theme whose setting is unset should show a page of products, not zero
+     * of them — and zero would be indistinguishable from an empty collection.
+     */
+    const declaredSize = match ? resolveSize(match[2] as string, context) : null;
+    const pageSize = declaredSize && declaredSize > 0 ? declaredSize : 20;
 
     const source = context.get(expression);
     const items = Array.isArray(source) ? source : [];
@@ -62,6 +80,20 @@ const paginateTag: TagDefinition = {
     };
   },
 };
+
+/**
+ * The page size, whether the theme wrote a number or named a setting.
+ *
+ * A literal is read as one; anything else is looked up in scope, because
+ * `product_limit` is a variable the section assigned a moment earlier.
+ */
+function resolveSize(token: string, context: { get(path: string): unknown }): number | null {
+  if (/^\d+$/.test(token)) return Number(token);
+
+  const value = context.get(token);
+  const size = Number(value);
+  return Number.isFinite(size) ? size : null;
+}
 
 interface PaginateInput {
   currentPage: number;
