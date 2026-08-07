@@ -94,7 +94,20 @@ export function SignupStep({
       return;
     }
     setError(null);
-    router.push(result.step === 'store-select' ? '/' : returnPath);
+    /**
+     * Where they were going, if they said.
+     *
+     * This used to send anybody whose next step was `store-select` to `/`, and
+     * a brand new account ALWAYS has that next step — so every signup that
+     * carried a destination lost it. Somebody who started at `/partners/signup`
+     * was put in front of "Create your first store", which is the merchant
+     * onboarding and not the thing they asked for.
+     *
+     * `/` remains the answer when there is nowhere else to be: it is the
+     * store picker, which for an account with no stores is the invitation to
+     * create one.
+     */
+    router.push(returnPath && returnPath !== '/' ? returnPath : '/');
     router.refresh();
   });
 
