@@ -58,11 +58,13 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
 
         {partners.length > 0 ? (
           <Card>
-            <ResourceList
-              resourceName={{ singular: 'partner', plural: 'partners' }}
-              items={[...partners]}
-              renderItem={(partner) => (
+            {/* Children, not a `renderItem` callback. A render prop cannot
+                cross the extension sandbox's message boundary (see the kit's
+                README), so the list takes its items the ordinary way. */}
+            <ResourceList resourceName={{ singular: 'partner', plural: 'partners' }}>
+              {partners.map((partner) => (
                 <ResourceItem
+                  key={partner.id}
                   id={partner.id}
                   onClick={() => router.push(`/partners/${partner.id}`)}
                 >
@@ -73,8 +75,8 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
                     {partner.role === 'owner' ? 'You own this account' : `You are ${partner.role === 'admin' ? 'an admin' : 'a member'}`}
                   </Text>
                 </ResourceItem>
-              )}
-            />
+              ))}
+            </ResourceList>
           </Card>
         ) : (
           <Card>

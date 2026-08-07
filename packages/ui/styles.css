@@ -1,38 +1,48 @@
+/**
+ * The base type face and page reset.
+ *
+ * This was coming from the vendor stylesheet, and removing that dropped the
+ * whole admin to the browser's default serif — every screen, in one step, with
+ * a green build. A design system that ships no stylesheet still has to say what
+ * the text is set in.
+ *
+ * A system stack: it is already on the machine, so there is no web font to wait
+ * for, no layout shift when it arrives, and nothing to fail.
+ */
+:root {
+  --df-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji";
+  --df-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  font-family: var(--df-font-sans);
+  /* Stops iOS inflating text in landscape, which silently breaks every
+     measured layout on a phone. */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--df-bg);
+  color: var(--df-text);
+  font-family: var(--df-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Controls do not inherit the page font by default — this is why a button
+   rendered in the browser's default face beside text that did not. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* Design-system stylesheet, re-exported so screens import it from
    @deservefirst/ui rather than the vendor package (§8.1). */
-@import '@shopify/polaris/build/esm/styles.css';
 
-/* ---------------------------------------------------------------------------
-   Dark theme: the gaps the library leaves.
-
-   Its dark theme is marked experimental by its authors, and the reason is
-   measurable — it overrides 40 custom properties where the light theme defines
-   452. What it covers is the core ramp: backgrounds, text, icons, fills and
-   their hover/selected states. What it does NOT cover is every token that then
-   keeps its LIGHT value on a dark surface.
-
-   Two of those are load-bearing, so we define them rather than ship a screen
-   that is half dark:
-
-   - `bg-surface-secondary` is the panel behind a card. Left light, it renders a
-     near-white slab in the middle of a dark page — the single most obvious way
-     a dark mode looks broken.
-   - `border` is every card and field outline. Left at its light value it is
-     brighter than the surface it divides, so borders glow.
-
-   Values follow the library's own dark ramp rather than being invented: the
-   surface it defines is #303030 and the secondary border it defines is #4a4a4a,
-   so a secondary surface sits just below the first and the border matches the
-   second. Anything the library later defines itself will override this, because
-   its own rules load above.
-   --------------------------------------------------------------------------- */
-
-.p-theme-dark-experimental {
-  --p-color-bg-surface-secondary: rgba(38, 38, 38, 1);
-  --p-color-bg-surface-secondary-selected: rgba(74, 74, 74, 1);
-  --p-color-border: rgba(74, 74, 74, 1);
-  --p-color-border-hover: rgba(97, 97, 97, 1);
-}
 
 /* ---------------------------------------------------------------------------
    Admin chrome (AdminFrame)
@@ -60,9 +70,9 @@
   /* These do follow the theme. The rail and body text sit against the page, so
      leaving them literal is what would put a light-grey rail and near-black
      text on a dark screen. */
-  --df-nav-bg: var(--p-color-bg-surface-secondary);
-  --df-ink: var(--p-color-text);
-  --df-ink-muted: var(--p-color-text-secondary);
+  --df-nav-bg: var(--df-surface-secondary);
+  --df-ink: var(--df-text);
+  --df-ink-muted: var(--df-text-secondary);
 
   display: flex;
   flex-direction: column;
@@ -320,7 +330,7 @@
   min-width: 240px;
   padding: 6px;
   border-radius: 12px;
-  background: var(--p-color-bg-surface);
+  background: var(--df-surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 
@@ -341,7 +351,7 @@
 }
 
 .df-storemenu__item:hover {
-  background: var(--p-color-bg-surface-hover);
+  background: var(--df-surface-hover);
 }
 
 .df-storemenu__item[aria-current='true'] {
@@ -367,7 +377,7 @@
 .df-storemenu__divider {
   height: 1px;
   margin: 6px 4px;
-  background: var(--p-color-border);
+  background: var(--df-border);
 }
 
 /* --- body ------------------------------------------------------------------ */
@@ -451,12 +461,12 @@
 }
 
 .df-navrow--open {
-  background: var(--p-color-bg-surface-secondary-hover, rgba(255, 255, 255, 0.55));
+  background: var(--df-surface-hover);
 }
 
 .df-navrow--selected,
 .df-navrow--selected:hover {
-  background: var(--p-color-bg-surface);
+  background: var(--df-surface);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
@@ -515,7 +525,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
-  background: var(--p-color-bg);
+  background: var(--df-bg);
   border-top-left-radius: 12px;
 }
 

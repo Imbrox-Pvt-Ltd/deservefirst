@@ -9,18 +9,10 @@
 
 import type { ReactNode } from 'react';
 
-import {
-  EmptySearchResult,
-  IndexFilters,
-  IndexTable,
-  Pagination,
-  useIndexResourceState,
-  useSetIndexFiltersMode,
-} from '@shopify/polaris';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { Badge, BlockStack, Button, ButtonGroup, Card, Page, Text } from '../primitives';
+import { Badge, BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
@@ -69,7 +61,6 @@ export function ListScreen<T extends { id: string }>({
   onRowClick,
   emptyState,
 }: ListScreenProps<T>) {
-  const { mode, setMode } = useSetIndexFiltersMode();
   const rows = connection.nodes;
 
   const { selectedResources, allResourcesSelected, handleSelectionChange } =
@@ -107,9 +98,7 @@ export function ListScreen<T extends { id: string }>({
             queryValue={state.query.text}
             queryPlaceholder={`Search ${resourceName.plural}`}
             onQueryChange={(value) => state.setText(value)}
-            onQueryClear={() => state.setText('')}
             onClearAll={() => state.clearFilters()}
-            filters={[]}
             appliedFilters={appliedFilters}
             tabs={views.map((view) => ({
               id: view.id,
@@ -118,10 +107,7 @@ export function ListScreen<T extends { id: string }>({
             }))}
             selected={selectedTab}
             onSelect={(index) => state.selectView(views[index]?.id ?? null)}
-            mode={mode}
-            setMode={setMode}
             loading={loading}
-            cancelAction={{ onAction: () => state.clearFilters(), disabled: false, loading: false }}
           />
 
           <IndexTable
@@ -153,7 +139,6 @@ export function ListScreen<T extends { id: string }>({
                 <EmptySearchResult
                   title={`No ${resourceName.plural} found`}
                   description="Try changing the filters or search term"
-                  withIllustration
                 />
               )
             }

@@ -18,34 +18,7 @@
  * Layer: ui.
  */
 
-export {
-  // Layout
-  // Typography and status
-  // Controls
-  // A real slider for a `range` setting. Drawing one as a text field would let
-  // a merchant type a value off the schema's step, which the server refuses —
-  // an error they would hit without understanding why.
-  RangeSlider,
-  // Reordering sections is the theme editor's central gesture.
-  // Data
-  IndexTable,
-  IndexFilters,
-  Pagination,
-  EmptySearchResult,
-  ResourceList,
-  ResourceItem,
-  // Overlays and chrome
-  ContextualSaveBar,
-  // Hooks
-  useIndexResourceState,
-  useSetIndexFiltersMode,
-  useBreakpoints,
-  AppProvider,
-} from '@shopify/polaris';
 
-export type {
-  IndexTableProps,
-} from '@shopify/polaris';
 
 /**
  * OURS, from ./kit. Nine components carrying most of the product's usage,
@@ -69,6 +42,14 @@ export { Checkbox } from './kit/Checkbox';
 export { Page } from './kit/Page';
 export { Layout } from './kit/Layout';
 export { ButtonGroup } from './kit/ButtonGroup';
+export { IndexTable } from './kit/IndexTable';
+export { IndexFilters } from './kit/IndexFilters';
+export { Pagination } from './kit/Pagination';
+export { EmptySearchResult } from './kit/EmptySearchResult';
+export { ContextualSaveBar } from './kit/ContextualSaveBar';
+export { useIndexResourceState } from './kit/use-index-resource-state';
+export { ResourceList, ResourceItem } from './kit/ResourceList';
+export { RangeSlider } from './kit/RangeSlider';
 
 export type { TextProps, TextTone } from './kit/Text';
 export type { BoxProps, BoxBackground } from './kit/Box';
@@ -85,3 +66,7 @@ export type { PageProps, PageAction } from './kit/Page';
 export type { LayoutProps, LayoutSectionProps } from './kit/Layout';
 export type { TagProps } from './kit/Tag';
 export type { SpinnerProps } from './kit/Spinner';
+export type { IndexTableProps, IndexTableHeading, IndexTableBulkAction } from './kit/IndexTable';
+export type { IndexFiltersProps, AppliedFilter } from './kit/IndexFilters';
+export type { PaginationProps } from './kit/Pagination';
+export type { ContextualSaveBarProps } from './kit/ContextualSaveBar';

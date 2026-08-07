@@ -618,6 +618,54 @@ export const errorsCarryStatus = {
   },
 };
 
+/**
+ * The vendor design system is gone and stays gone.
+ *
+ * ADR 0006: its licence permits use only for applications that integrate with
+ * Shopify, and for stand-alone ones only where they are "dissimilar and
+ * visually distinct" from Shopify's own admin — as judged by Shopify. We are a
+ * stand-alone competitor whose brief is an exact visual match, so we fail both
+ * limbs, and the better we execute the brief the clearer that becomes.
+ *
+ * The rule exists because the failure mode is a single `pnpm add` by somebody
+ * who reasonably believes it is MIT — it is widely described that way, and this
+ * repository recorded it that way for weeks. A licence problem cannot rely on
+ * everyone remembering.
+ *
+ * Copying the code into our own package does NOT satisfy this. The licence
+ * attaches to the code, not to the package name; a fork with renamed exports is
+ * still a derivative work. Replacements are written from our screens' needs,
+ * without their source open.
+ */
+export const noVendorDesignSystem = {
+  name: 'no-vendor-design-system',
+  description: 'The restricted vendor design system is not imported or depended on (ADR 0006)',
+  run(sources) {
+    const violations = [];
+    const banned = /@shopify\/(polaris|polaris-tokens|polaris-icons)/;
+
+    for (const source of sources) {
+      // This file names the packages in order to ban them.
+      if (source.relativePath === 'tools/fitness/src/rules.mjs') continue;
+      // The ADR quotes the licence and has to name what it is about.
+      if (source.relativePath.startsWith('docs/adr/')) continue;
+
+      const match = banned.exec(source.text);
+      if (!match) continue;
+
+      violations.push(
+        violation(
+          source.relativePath,
+          lineOf(source.text, match.index),
+          'no-vendor-design-system',
+          `${match[0]} is licence-restricted and cannot be used here — see ADR 0006`,
+        ),
+      );
+    }
+    return violations;
+  },
+};
+
 export const allRules = [
   errorsCarryStatus,
   platformPermissionsAreOperatorOnly,
@@ -631,4 +679,5 @@ export const allRules = [
   coreServicesOnly,
   tenantScope,
   urlSafety,
+  noVendorDesignSystem,
 ];

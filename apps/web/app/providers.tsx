@@ -8,16 +8,12 @@
  * Layer: web.
  */
 
-import enTranslations from '@deservefirst/ui/locales/en.json';
 import type { ReactNode } from 'react';
 import {
-  AppProvider,
   ColorSchemeProvider,
   PendingProvider,
   TopProgress,
-  brandStyle,
   cssVarsFor,
-  polarisThemeFor,
   useColorScheme,
 } from '@deservefirst/ui';
 
@@ -26,27 +22,23 @@ import {
  * read the resolved scheme, and the design system's provider is what applies
  * the theme to the document.
  */
-function ThemedAppProvider({ children }: { children: ReactNode }) {
+/**
+ * Emits the kit's colour tokens for the resolved scheme.
+ *
+ * There is no vendor provider under this any more. That package supplied an
+ * i18n context and wrote a theme class onto <html>; the kit needs neither — it
+ * reads `var(--df-*)` from this element, so the scheme changes by swapping the
+ * values here and nothing re-renders to find out.
+ */
+function ThemedRoot({ children }: { children: ReactNode }) {
   const { resolved } = useColorScheme();
 
   return (
-    <AppProvider i18n={enTranslations} theme={polarisThemeFor(resolved)}>
-      {/**
-       * The kit's colour tokens are emitted HERE, as custom properties for the
-       * resolved scheme.
-       *
-       * Every kit component asks for `var(--df-surface)` and never for a
-       * literal, so without this element the whole page renders with empty
-       * colour values — dark text on a dark card, invisible borders, a button
-       * with no fill. That is exactly what happened: it typechecked, it built,
-       * and the screen was unusable. Only a screenshot catches it.
-       */}
-      <div style={{ ...brandStyle(), ...cssVarsFor(resolved) }}>
-        {/* Above every screen, so one indicator serves the whole app. */}
-        <TopProgress />
-        {children}
-      </div>
-    </AppProvider>
+    <div style={cssVarsFor(resolved)}>
+      {/* Above every screen, so one indicator serves the whole app. */}
+      <TopProgress />
+      {children}
+    </div>
   );
 }
 
@@ -54,7 +46,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ColorSchemeProvider>
       <PendingProvider>
-        <ThemedAppProvider>{children}</ThemedAppProvider>
+        <ThemedRoot>{children}</ThemedRoot>
       </PendingProvider>
     </ColorSchemeProvider>
   );

@@ -19,6 +19,12 @@ import { SPACE, TYPE } from '../system/scales';
 
 export interface CheckboxProps {
   readonly label: ReactNode;
+  /**
+   * Keeps the label for assistive technology while hiding it visually — a
+   * selection box in a table row, where the column header already says what the
+   * column is but a screen reader still needs the row named.
+   */
+  readonly labelHidden?: boolean;
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly disabled?: boolean;
@@ -30,6 +36,7 @@ export interface CheckboxProps {
 
 export function Checkbox({
   label,
+  labelHidden,
   checked,
   onChange,
   disabled,
@@ -76,7 +83,22 @@ export function Checkbox({
             cursor: disabled ? 'default' : 'pointer',
           }}
         />
-        <span>{label}</span>
+        <span
+          style={
+            labelHidden
+              ? {
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  overflow: 'hidden',
+                  clip: 'rect(0 0 0 0)',
+                  whiteSpace: 'nowrap',
+                }
+              : undefined
+          }
+        >
+          {label}
+        </span>
       </label>
 
       {helpText ? (

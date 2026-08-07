@@ -13,6 +13,8 @@
  * Layer: ui.
  */
 
+import { cssVarsFor } from '../system/colors';
+
 /** What somebody chose. `system` means "no choice — follow the OS". */
 export type ColorSchemePreference = 'system' | 'light' | 'dark';
 
@@ -32,30 +34,14 @@ export const COLOR_SCHEME_PREFERENCES: readonly ColorSchemePreference[] = [
 ];
 
 /**
- * Our names on the left, the design system's on the right. This mapping is the
- * only place the vendor's theme names appear.
- */
-const POLARIS_THEME_NAME = {
-  light: 'light',
-  dark: 'dark-experimental',
-} as const satisfies Record<ResolvedColorScheme, string>;
-
-export type PolarisThemeName = (typeof POLARIS_THEME_NAME)[ResolvedColorScheme];
-
-export function polarisThemeFor(scheme: ResolvedColorScheme): PolarisThemeName {
-  return POLARIS_THEME_NAME[scheme];
-}
-
-/**
- * The class the design system puts on <html> for a theme.
+ * The class marking the active scheme on <html>.
  *
- * Derived from the same map the React provider uses, because the boot script
- * below has to set exactly the class the provider would later set. Two hand-
- * written copies of "p-theme-dark-experimental" is a flash of the wrong colour
- * that only appears in production and only on first load.
+ * Informational now rather than load-bearing — the colours come from the custom
+ * properties the boot script writes, not from this. Kept because it is a useful
+ * hook for a stylesheet or a test that wants to ask which scheme is showing.
  */
 export function themeClassName(scheme: ResolvedColorScheme): string {
-  return `p-theme-${polarisThemeFor(scheme)}`;
+  return `df-scheme-${scheme}`;
 }
 
 export function isColorSchemePreference(value: unknown): value is ColorSchemePreference {
@@ -90,16 +76,18 @@ export function resolveColorScheme(
  * and an exception here would leave the page unstyled rather than merely light.
  */
 export function colorSchemeBootScript(): string {
-  const classes = {
-    light: themeClassName('light'),
-    dark: themeClassName('dark'),
+  const vars = {
+    light: cssVarsFor('light'),
+    dark: cssVarsFor('dark'),
   };
 
   return `(function(){try{
 var p=localStorage.getItem(${JSON.stringify(COLOR_SCHEME_STORAGE_KEY)});
 var d=p==='dark'||((p===null||p==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);
 var e=document.documentElement;
-e.classList.toggle(${JSON.stringify(classes.dark)},d);
-e.classList.toggle(${JSON.stringify(classes.light)},!d);
+var v=d?${JSON.stringify(vars.dark)}:${JSON.stringify(vars.light)};
+for(var k in v){e.style.setProperty(k,v[k]);}
+e.classList.toggle(${JSON.stringify(themeClassName('dark'))},d);
+e.classList.toggle(${JSON.stringify(themeClassName('light'))},!d);
 }catch(_){}})();`;
 }

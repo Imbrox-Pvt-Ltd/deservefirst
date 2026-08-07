@@ -152,13 +152,7 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
           value={current}
           onChange={(next) => onChange(typeof next === 'number' ? next : Number(next))}
           disabled={disabled}
-          output
-          suffix={
-            <Text as="span" tone="subdued" variant="bodySm">
-              {current}
-              {setting.unit ?? ''}
-            </Text>
-          }
+          suffix={setting.unit ?? ''}
         />
       </BlockStack>
     );

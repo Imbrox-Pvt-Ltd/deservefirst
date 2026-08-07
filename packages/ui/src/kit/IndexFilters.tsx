@@ -1,0 +1,137 @@
+'use client';
+
+/**
+ * UI · kit/IndexFilters.tsx
+ * The saved views, the search box and the filters applied to a list.
+ *
+ * The tabs are a `tablist` with real `tab` roles, because saved views ARE tabs:
+ * arrow keys move between them and a screen reader says "2 of 5". A row of
+ * buttons looks the same and gives none of that.
+ *
+ * Applied filters render as removable tags rather than as a summary sentence,
+ * so each one can be taken off individually. A single "3 filters applied" with
+ * one "clear" is how somebody loses two filters they wanted to keep.
+ * Layer: ui.
+ */
+
+import { color } from '../system/colors';
+import { RADIUS, SPACE } from '../system/scales';
+import { Button } from './Button';
+import { InlineStack } from './Stack';
+import { Tag } from './Tag';
+import { TextField } from './TextField';
+
+export interface IndexFilterTab {
+  readonly id: string;
+  readonly content: string;
+}
+
+export interface AppliedFilter {
+  readonly key: string;
+  readonly label: string;
+  readonly onRemove: () => void;
+}
+
+export interface IndexFiltersProps {
+  readonly tabs?: readonly IndexFilterTab[];
+  readonly selected?: number;
+  readonly onSelect?: (index: number) => void;
+  readonly queryValue?: string;
+  readonly queryPlaceholder?: string;
+  readonly onQueryChange?: (value: string) => void;
+  readonly onQueryClear?: () => void;
+  readonly appliedFilters?: readonly AppliedFilter[];
+  readonly onClearAll?: () => void;
+  readonly loading?: boolean;
+}
+
+export function IndexFilters({
+  tabs = [],
+  selected = 0,
+  onSelect,
+  queryValue = '',
+  queryPlaceholder = 'Search',
+  onQueryChange,
+  appliedFilters = [],
+  onClearAll,
+}: IndexFiltersProps) {
+  return (
+    <div style={{ borderBlockEnd: `1px solid ${color('border')}` }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: SPACE['300'],
+          padding: SPACE['200'],
+          flexWrap: 'wrap',
+        }}
+      >
+        {tabs.length > 0 ? (
+          <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: SPACE['100'] }}>
+            {tabs.map((tab, index) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={index === selected}
+                // Only the current tab is tabbable; arrow keys move within the
+                // set. That is what a tablist is, and what stops a long row of
+                // views from swallowing the tab key.
+                tabIndex={index === selected ? 0 : -1}
+                onClick={() => onSelect?.(index)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                  event.preventDefault();
+                  const step = event.key === 'ArrowRight' ? 1 : -1;
+                  onSelect?.((index + step + tabs.length) % tabs.length);
+                }}
+                style={{
+                  border: 0,
+                  borderRadius: RADIUS['200'],
+                  padding: `${SPACE['150']} ${SPACE['300']}`,
+                  background: index === selected ? color('surfaceSelected') : 'transparent',
+                  color: index === selected ? color('text') : color('textSecondary'),
+                  font: 'inherit',
+                  fontSize: 13,
+                  fontWeight: index === selected ? 600 : 450,
+                  cursor: 'pointer',
+                }}
+              >
+                {tab.content}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <TextField
+            label={queryPlaceholder}
+            labelHidden
+            type="search"
+            size="slim"
+            placeholder={queryPlaceholder}
+            value={queryValue}
+            onChange={(value) => onQueryChange?.(value)}
+          />
+        </div>
+      </div>
+
+      {appliedFilters.length > 0 ? (
+        <div style={{ padding: `0 ${SPACE['200']} ${SPACE['200']}` }}>
+          <InlineStack gap="200">
+            {appliedFilters.map((filter) => (
+              <Tag key={filter.key} onRemove={filter.onRemove}>
+                {filter.label}
+              </Tag>
+            ))}
+            {onClearAll ? (
+              <Button variant="tertiary" size="slim" onClick={onClearAll}>
+                Clear all
+              </Button>
+            ) : null}
+          </InlineStack>
+        </div>
+      ) : null}
+    </div>
+  );
+}
