@@ -157,6 +157,17 @@ export interface StorefrontRequestInput {
   readonly form?: Readonly<Record<string, string>>;
   /** The Origin header, which is how a cross-site POST is recognised. */
   readonly origin?: string | null;
+  /**
+   * The scheme this request arrived on.
+   *
+   * Assets and images used to be built as `https://` plus the shop's domain
+   * regardless — which is correct in production and unreachable anywhere else.
+   * Locally every stylesheet, script and font resolved to a host that was not
+   * listening, so the storefront rendered as unstyled text and the theme
+   * editor's preview looked broken rather than plain. Defaulted to `https`, so
+   * a caller that does not know still gets the production answer.
+   */
+  readonly scheme?: 'http' | 'https';
   /** Whoever is asking, for the rate limit. */
   readonly clientIp?: string;
   /**
@@ -857,11 +868,22 @@ export class StorefrontHandler {
      */
     const nonce = this.options.csp?.enabled ? randomUUID().replace(/-/g, '') : null;
 
+    /**
+     * Where this page's own files live: the host the visitor is actually on.
+     *
+     * NOT the shop's canonical domain. A store reachable on more than one host
+     * — a platform subdomain and a connected domain, or localhost in
+     * development — must serve its stylesheets from whichever one the browser
+     * used, or every asset is a cross-origin request to a host that may not
+     * answer. The canonical URL below is a different thing and stays canonical.
+     */
+    const publicOrigin = originOf(input, shop.domain);
+
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `https://${shop.domain}/assets`,
-      cdnBaseUrl: `https://${shop.domain}/files`,
-      platformAssetBaseUrl: `https://${shop.domain}/platform`,
+      assetBaseUrl: `${publicOrigin}/assets`,
+      cdnBaseUrl: `${publicOrigin}/files`,
+      platformAssetBaseUrl: `${publicOrigin}/platform`,
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
       nonce,
@@ -905,7 +927,7 @@ export class StorefrontHandler {
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale: 'en',
-      baseUrl: `https://${shop.domain}`,
+      baseUrl: publicOrigin,
       load: loadersFor(store.data, view),
     });
 
@@ -1064,7 +1086,14 @@ export class StorefrontHandler {
           ? {
               [cspHeaderName(!this.options.csp?.enforce)]: buildCsp({
                 nonce,
-                assetHosts: [`https://${shop.domain}`],
+                /**
+                 * The origin the page's own assets were WRITTEN with, above.
+                 * Naming the canonical domain here instead allowed a policy
+                 * that forbade the very stylesheets the same render emitted —
+                 * report-only, so it complained on every load and blocked
+                 * nothing, which is the worst of both.
+                 */
+                assetHosts: [publicOrigin],
                 frameAncestors: this.options.frameAncestors,
                 reportOnly: !this.options.csp?.enforce,
                 reportUri: this.options.csp?.reportUri ?? null,
@@ -1553,21 +1582,24 @@ export class StorefrontHandler {
     const intent = normaliseIntent(query.get('intent'));
 
     const products = await store.data.recommendedProducts(productId, limit);
+    // The same rule as a full render: this section is injected into a page the
+    // visitor is already on, so its images must come from that same host.
+    const recommendationOrigin = originOf(input, shop.domain);
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale: 'en',
-      baseUrl: `https://${shop.domain}`,
+      baseUrl: recommendationOrigin,
       load: loadersFor(store.data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `https://${shop.domain}/assets`,
-      cdnBaseUrl: `https://${shop.domain}/files`,
-      platformAssetBaseUrl: `https://${shop.domain}/platform`,
+      assetBaseUrl: `${recommendationOrigin}/assets`,
+      cdnBaseUrl: `${recommendationOrigin}/files`,
+      platformAssetBaseUrl: `${recommendationOrigin}/platform`,
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
     });
@@ -2181,6 +2213,23 @@ function withHeader(
  * The port is dropped and the value lowercased, so `Shop.Test:8080` and
  * `shop.test` resolve to one store rather than to none.
  */
+/**
+ * The origin a page's own files should be requested from.
+ *
+ * The request's host, with its port kept — dropping it produced
+ * `https://demo.localhost/assets/theme.css` in development, which is a
+ * different port from the one serving the page and refuses every connection.
+ * Falls back to the shop's canonical domain when there is no host to read.
+ */
+function originOf(
+  input: { readonly host?: string; readonly scheme?: 'http' | 'https' },
+  canonicalDomain: string,
+): string {
+  const scheme = input.scheme ?? 'https';
+  const host = String(input.host ?? '').split(',')[0]!.trim().toLowerCase();
+  return host === '' ? `https://${canonicalDomain}` : `${scheme}://${host}`;
+}
+
 function normaliseHost(host: string): string {
   return String(host ?? '')
     .split(',')[0]!

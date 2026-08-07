@@ -37,3 +37,5 @@ export * from './facets';
 export * from './request-session';
 export * from './object-reference';
 export * from './unit-pricing';
+export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview';
+export type { PreviewTarget, ResourceKind } from './preview';

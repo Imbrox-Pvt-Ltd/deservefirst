@@ -15,6 +15,7 @@ import { colorFilters } from './color';
 import { commerceFilters } from './commerce';
 import { fontFilters } from './font';
 import { htmlFilters } from './html';
+import { jsonFilters } from './json';
 import { localizationFilters } from './localization';
 import { metafieldFilters } from './metafield';
 import { moneyFilters } from './money';
@@ -29,6 +30,7 @@ export const FILTER_GROUPS: readonly FilterGroup[] = [
   fontFilters,
   urlFilters,
   htmlFilters,
+  jsonFilters,
   localizationFilters,
   metafieldFilters,
   commerceFilters,

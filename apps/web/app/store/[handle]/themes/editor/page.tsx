@@ -21,7 +21,12 @@ interface EditorPayload {
   readonly version: number;
   readonly schemas: Readonly<Record<string, never>>;
   readonly addable: readonly { type: string; name: string }[];
-  readonly previewUrl: string;
+  /** Where the preview points, or why there is nowhere to point it. */
+  readonly preview: {
+    readonly url: string | null;
+    readonly needs: string | null;
+    readonly previewable: boolean;
+  };
   readonly unusable?: readonly { type: string; reason: string }[];
   readonly hasUnsavedChanges: boolean;
 }

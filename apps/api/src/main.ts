@@ -513,6 +513,14 @@ async function start(): Promise<void> {
        */
       form: await storefrontFormBody(request as never),
       origin: (request.headers.origin as string | undefined) ?? null,
+      /**
+       * The scheme the page's own assets are requested on.
+       *
+       * Fastify's `protocol` honours `x-forwarded-proto` behind a proxy, which
+       * is where every production storefront sits — without it a TLS-terminated
+       * request would be told its own stylesheets live on `http`.
+       */
+      scheme: request.protocol === 'https' ? 'https' : 'http',
       clientIp: request.ip,
       /**
        * Raw, for the draft request a visitor carries.

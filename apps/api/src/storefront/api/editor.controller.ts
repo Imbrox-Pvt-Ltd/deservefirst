@@ -37,7 +37,17 @@ export interface EditorServices {
     session: EditorSession;
     schemas: ThemeSchemas;
     templates: readonly string[];
-    previewUrl: (templatePath: string) => string;
+    /**
+     * Where the preview frame points, or why there is nowhere to point it.
+     *
+     * Async because a template that names a record needs one — see
+     * `domain/preview`.
+     */
+    previewUrl: (templatePath: string) => Promise<{
+      url: string | null;
+      needs: string | null;
+      previewable: boolean;
+    }>;
   }>;
   publish(storeId: string, themeId: string): Promise<void>;
   /** Records a setting can point at, for the picker. */
@@ -139,7 +149,7 @@ export function editorController(services: EditorServices): ModuleController {
           ),
           addable: schemas.addable(templateNameOf(templatePath)),
           unusable: schemas.unusable(),
-          previewUrl: previewUrl(templatePath),
+          preview: await previewUrl(templatePath),
           hasUnsavedChanges: pending.length > 0,
         };
       },

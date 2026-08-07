@@ -28,6 +28,7 @@ import {
   Banner,
   BlockStack,
   Box,
+  EmptyState,
   Button,
   Card,
   Divider,
@@ -73,7 +74,11 @@ export interface ThemeEditorProps {
   readonly version: number;
   readonly schemas: Readonly<Record<string, SectionSchemaSummary>>;
   readonly addable: readonly AddableSection[];
-  readonly previewUrl: string;
+  readonly preview: {
+    readonly url: string | null;
+    readonly needs: string | null;
+    readonly previewable: boolean;
+  };
   /** Sections whose schema could not be read, so the merchant is told which. */
   readonly unusable?: readonly { type: string; reason: string }[];
   readonly hasUnsavedChanges: boolean;
@@ -247,9 +252,29 @@ export function ThemeEditor(props: ThemeEditorProps) {
                 <Spinner accessibilityLabel="Updating the preview" size="small" />
               </div>
             ) : null}
+            {!props.preview.url ? (
+              /**
+               * Said plainly, rather than shown as a blank frame.
+               *
+               * An empty preview reads as "the theme is broken". The two real
+               * reasons are different and a merchant can act on one of them.
+               */
+              <EmptyState
+                heading={
+                  props.preview.needs
+                    ? `Nothing to preview this template with`
+                    : 'This template cannot be previewed'
+                }
+                description={
+                  props.preview.needs
+                    ? `This template renders one ${props.preview.needs}, and this store has none published yet. Create one and it will appear here.`
+                    : 'Account pages need somebody signed in, so they cannot be shown in an anonymous preview. Editing still works.'
+                }
+              />
+            ) : (
             <iframe
               key={previewNonce}
-              src={props.previewUrl}
+              src={props.preview.url}
               title="Storefront preview"
               style={{
                 width: '100%',
@@ -267,6 +292,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
                */
               sandbox="allow-scripts allow-forms"
             />
+            )}
           </div>
         </Box>
 

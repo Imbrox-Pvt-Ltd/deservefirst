@@ -21,7 +21,12 @@ import { authManifest } from './auth/auth.manifest';
 import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
 import { storefrontManifest } from './storefront/storefront.manifest';
-import { resolveCompatMap } from './storefront/domain';
+import {
+  previewTargetFor,
+  previewUrlFor,
+  resolveCompatMap,
+  storefrontOriginFor,
+} from './storefront/domain';
 import { STOREFRONT_EVENTS } from './storefront/events';
 import { CATALOG_EVENTS } from './modules/catalog/events';
 import { CONTENT_EVENTS } from './modules/content/events';
@@ -785,6 +790,79 @@ export async function bootstrap(): Promise<Platform> {
     branding.slug,
   );
 
+  /**
+   * The suffix every store's storefront lives under.
+   *
+   * ONE value, read by both the resolver that turns an incoming Host header
+   * into a store and the editor that builds the preview URL. When they were
+   * allowed to differ, the editor pointed at a host the resolver did not
+   * recognise and the preview 404ed on a store that was working.
+   *
+   * Overridable because development has no DNS for `stores.deservefirst.example`
+   * — with `DF_STOREFRONT_HOST=localhost` the preview loads
+   * `http://demo.localhost:5100/`, and browsers resolve every `*.localhost`
+   * label to the loopback address without anything in `/etc/hosts`.
+   */
+  const storefrontHostSuffix = process.env.DF_STOREFRONT_HOST ?? branding.domains.storefront;
+  const storefrontScheme = (process.env.DF_STOREFRONT_SCHEME ?? 'https') as 'http' | 'https';
+  const storefrontPort = process.env.DF_STOREFRONT_PORT
+    ? Number(process.env.DF_STOREFRONT_PORT)
+    : null;
+
+  /**
+   * One preview URL, or the reason there is not one.
+   *
+   * Runs inside the store's context, so the sample record it picks can only
+   * ever be that store's own.
+   */
+  const previewFor = async (
+    storeId: string,
+    themeId: string,
+    templatePath: string,
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
+    const target = previewTargetFor(templatePath);
+
+    if (!target.previewable) return { url: null, needs: null, previewable: false };
+
+    let path = target.path;
+    if (path === null && target.needs) {
+      // An empty term lists what there is; the first published record is as good
+      // a sample as any, and the merchant can navigate inside the frame.
+      const matches = await new SqlEditorResources(executor, dialect).search(
+        target.needs as never,
+        '',
+      );
+      const sample = matches[0]?.handle ?? null;
+      const resolved = previewTargetFor(templatePath, sample);
+      path = resolved.path;
+      if (path === null) return { url: null, needs: target.needs, previewable: true };
+    }
+    if (path === null) return { url: null, needs: null, previewable: false };
+
+    const rows = await executor.query<Record<string, unknown>>(
+      `SELECT ${dialect.quoteIdentifier('handle')} FROM ${dialect.quoteIdentifier('stores')}
+        WHERE ${dialect.quoteIdentifier('id')} = ${dialect.placeholder(1)} LIMIT 1`,
+      [storeId],
+    );
+    const handle = rows[0] ? String(rows[0].handle) : null;
+    if (!handle) return { url: null, needs: null, previewable: false };
+
+    return {
+      url: previewUrlFor({
+        origin: storefrontOriginFor({
+          handle,
+          storefrontHost: storefrontHostSuffix,
+          scheme: storefrontScheme,
+          port: storefrontPort,
+        }),
+        path,
+        themeId,
+      }),
+      needs: null,
+      previewable: true,
+    };
+  };
+
   const editorServices = {
     editor: editorService,
 
@@ -805,9 +883,25 @@ export async function bootstrap(): Promise<Platform> {
         session: { themeId: theme.id, source },
         schemas,
         templates: [...manifest].filter((path) => path.startsWith('templates/')).sort(),
-        // The preview renders the DRAFT, which is what makes it honest.
+        /**
+         * Where the preview frame points, for the template being edited.
+         *
+         * ABSOLUTE, onto the store's own storefront host. It used to be a bare
+         * `/store/preview?...`, which the browser resolved against the ADMIN
+         * origin, where it collided with the admin's `/store/[handle]` route
+         * and rendered the store picker inside the editor — a preview showing
+         * the admin, which looks enough like a page to be believed.
+         *
+         * Async because a template that names a record needs one: `product.json`
+         * previews at `/products/{handle}`, and which product is a question for
+         * the database. When there is none, this returns no URL and says what
+         * is missing rather than falling back to the home page, which renders a
+         * different template.
+         */
         previewUrl: (templatePath: string) =>
-          `/store/preview?theme=${theme.id}&template=${encodeURIComponent(templatePath)}`,
+          withRequestContext(storefrontContext(storeId), () =>
+            previewFor(storeId, theme.id, templatePath),
+          ),
       };
     },
 
@@ -1106,7 +1200,7 @@ export async function bootstrap(): Promise<Platform> {
         // The same function the editor uses. Two copies of this disagreed the
         // moment versions existed, and a successful publish 500'd the store.
         themeSourceFor,
-        storefrontHost: branding.domains.storefront,
+        storefrontHost: storefrontHostSuffix,
         // Filesystem themes are the development path; object storage is the
         // production one and is not built yet, so a store configured for it
         // resolves to nothing rather than to a page missing every section.
@@ -1135,9 +1229,21 @@ export async function bootstrap(): Promise<Platform> {
         reportUri: process.env.DF_CSP_REPORT_URI ?? null,
       },
 
-      // The admin frames a storefront to preview a theme, which is why
-      // X-Frame-Options is absent: it cannot express this.
-      frameAncestors: [`https://${branding.domains.admin}`, "'self'"],
+      /**
+       * The admin frames a storefront to preview a theme, which is why
+       * X-Frame-Options is absent: it cannot express this.
+       *
+       * `DF_ADMIN_ORIGIN` names the admin as a BROWSER reaches it, which in
+       * development is `http://localhost:5200` and not the production hostname.
+       * Without it the editor's preview is refused the moment CSP is enforced —
+       * and the report-only header already said so, on every load, while the
+       * frame kept working and nobody looked.
+       */
+      frameAncestors: [
+        `https://${branding.domains.admin}`,
+        ...(process.env.DF_ADMIN_ORIGIN ? [process.env.DF_ADMIN_ORIGIN] : []),
+        "'self'",
+      ],
 
       pageCache,
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
