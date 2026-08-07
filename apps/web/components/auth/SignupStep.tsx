@@ -33,6 +33,7 @@ import {
   Select,
   Text,
   TextField,
+  PasswordStrength,
   themeMeta,
   useAction,
 } from '@deservefirst/ui';
@@ -178,14 +179,19 @@ export function SignupStep({
             </InlineGrid>
           ) : null}
 
-          <TextField
-            label="Create a password"
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            helpText={`Must be at least ${MIN_PASSWORD} characters.`}
-            onChange={setPassword}
-          />
+          <BlockStack gap="200">
+            <TextField
+              label="Create a password"
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              revealable
+              onChange={setPassword}
+            />
+            {/* The meter carries the requirement, so the rule is not stated
+                twice in two places that could drift apart. */}
+            <PasswordStrength value={password} minimum={MIN_PASSWORD} />
+          </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             Create account

@@ -21,6 +21,7 @@ import {
   Link,
   Text,
   TextField,
+  PasswordStrength,
   themeMeta,
   useAction,
 } from '@deservefirst/ui';
@@ -99,15 +100,18 @@ export function ResetPassword({ token }: { token: string }) {
         <BlockStack gap="400">
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
-          <TextField
-            label="New password"
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            autoFocus
-            helpText={`Must be at least ${MIN_PASSWORD} characters.`}
-            onChange={setPassword}
-          />
+          <BlockStack gap="200">
+            <TextField
+              label="New password"
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              autoFocus
+              revealable
+              onChange={setPassword}
+            />
+            <PasswordStrength value={password} minimum={MIN_PASSWORD} />
+          </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             Change password

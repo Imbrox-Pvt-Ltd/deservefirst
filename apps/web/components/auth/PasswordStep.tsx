@@ -89,6 +89,7 @@ export function PasswordStep({
             value={password}
             autoComplete="current-password"
             autoFocus
+            revealable
             onChange={setPassword}
           />
 

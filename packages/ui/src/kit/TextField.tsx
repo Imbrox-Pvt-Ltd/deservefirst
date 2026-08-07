@@ -16,7 +16,7 @@
  * Layer: ui.
  */
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { color } from '../system/colors';
 import { CONTROL_HEIGHT, RADIUS, SPACE, TYPE, type ControlSize } from '../system/scales';
@@ -80,6 +80,16 @@ export interface TextFieldProps {
    * full keyboard while glancing at another app is a needless error.
    */
   readonly inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'url' | 'decimal' | 'search';
+  /**
+   * Offers a control to reveal a password.
+   *
+   * Only meaningful on `type="password"`. Somebody typing a long passphrase on
+   * a phone keyboard cannot see what they typed, and the usual response to that
+   * is to pick a shorter password — which is the opposite of what the field is
+   * for. Hidden by default, always: revealed-by-default is a password on a
+   * screen in an office.
+   */
+  readonly revealable?: boolean;
   readonly multiline?: number;
 }
 
@@ -107,9 +117,11 @@ export function TextField({
   max,
   monospaced,
   inputMode,
+  revealable,
   multiline,
 }: TextFieldProps) {
   const id = useId();
+  const [revealed, setRevealed] = useState(false);
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
   const hasError = Boolean(error);
@@ -232,6 +244,37 @@ export function TextField({
             <input {...field} type={type} />
           </div>
           {connectedRight}
+        </div>
+      ) : revealable && type === 'password' ? (
+        <div style={{ position: 'relative', display: 'flex' }}>
+          <input
+            {...field}
+            type={revealed ? 'text' : 'password'}
+            style={{ ...field.style, paddingInlineEnd: SPACE['1000'] }}
+          />
+          <button
+            type="button"
+            onClick={() => setRevealed((current) => !current)}
+            // Named for what pressing it DOES, and it changes — a control
+            // labelled "password" tells a screen reader nothing about state.
+            aria-label={revealed ? 'Hide password' : 'Show password'}
+            aria-pressed={revealed}
+            style={{
+              position: 'absolute',
+              insetInlineEnd: SPACE['200'],
+              top: '50%',
+              transform: 'translateY(-50%)',
+              border: 0,
+              background: 'transparent',
+              color: color('textSecondary'),
+              cursor: 'pointer',
+              fontSize: 12,
+              padding: SPACE['100'],
+              fontFamily: 'inherit',
+            }}
+          >
+            {revealed ? 'Hide' : 'Show'}
+          </button>
         </div>
       ) : (
         <input {...field} type={type} />
