@@ -646,11 +646,28 @@ export interface FunctionDeploymentDto {
  * rather than a number — a total that has been through a float on the way to a
  * screen is one that can render a penny away from what was charged.
  */
+export interface OrderAddressDto {
+  readonly name?: string | null;
+  readonly line1?: string | null;
+  readonly line2?: string | null;
+  readonly city?: string | null;
+  readonly postalCode?: string | null;
+  readonly countryCode?: string | null;
+  readonly phone?: string | null;
+}
+
 export interface OrderDto {
   readonly id: string;
   readonly reference: string;
   readonly email: string;
+  readonly subtotal?: MoneyDto | null;
+  readonly shippingTotal?: MoneyDto | null;
+  readonly taxTotal?: MoneyDto | null;
   readonly total: MoneyDto;
+  /** Null when nothing calculated tax, which is not the same as zero tax. */
+  readonly taxSource?: string | null;
+  readonly shippingAddress?: OrderAddressDto | null;
+  readonly shippingName?: string | null;
   readonly paymentStatus: 'unpaid' | 'pending' | 'paid' | 'failed';
   readonly fulfilmentStatus: 'unfulfilled' | 'partial' | 'fulfilled' | 'cancelled';
   readonly placedAt: string | null;

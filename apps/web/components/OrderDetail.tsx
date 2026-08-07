@@ -122,26 +122,69 @@ export function OrderDetail({ handle, order }: { handle: string; order: OrderDto
                   Payment
                 </Text>
 
+                {/**
+                 * The breakdown, because a total on its own cannot be checked.
+                 * Every figure here was frozen when the order was placed.
+                 */}
+                {order.subtotal ? (
+                  <InlineGrid columns="1fr auto" gap="200">
+                    <Text as="span" variant="bodyMd" tone="subdued">
+                      Subtotal
+                    </Text>
+                    <Text as="span" variant="bodyMd">
+                      {formatMoney(order.subtotal)}
+                    </Text>
+                  </InlineGrid>
+                ) : null}
+
+                {order.shippingTotal ? (
+                  <InlineGrid columns="1fr auto" gap="200">
+                    <Text as="span" variant="bodyMd" tone="subdued">
+                      {order.shippingName ?? 'Delivery'}
+                    </Text>
+                    <Text as="span" variant="bodyMd">
+                      {formatMoney(order.shippingTotal)}
+                    </Text>
+                  </InlineGrid>
+                ) : null}
+
+                {/**
+                 * THREE states, not two, and the domain insists on the
+                 * distinction: it refuses to store a tax figure with no source,
+                 * because an unattributable one cannot be defended.
+                 *
+                 * Nothing looked      → "Not calculated"
+                 * The store owes none → "Not applicable" (a deliberate answer)
+                 * A provider answered → the figure
+                 *
+                 * Rendering the second as £0.00 would claim a calculation that
+                 * never happened, which is the same lie in the other direction.
+                 */}
+                <InlineGrid columns="1fr auto" gap="200">
+                  <Text as="span" variant="bodyMd" tone="subdued">
+                    Tax
+                  </Text>
+                  {!order.taxSource ? (
+                    <Text as="span" variant="bodyMd" tone="subdued">
+                      Not calculated
+                    </Text>
+                  ) : order.taxSource === 'not applicable' ? (
+                    <Text as="span" variant="bodyMd" tone="subdued">
+                      Not applicable
+                    </Text>
+                  ) : (
+                    <Text as="span" variant="bodyMd">
+                      {order.taxTotal ? formatMoney(order.taxTotal) : 'Not calculated'}
+                    </Text>
+                  )}
+                </InlineGrid>
+
                 <InlineGrid columns="1fr auto" gap="200">
                   <Text as="span" variant="bodyMd" tone="subdued">
                     Total
                   </Text>
                   <Text as="span" variant="bodyMd" fontWeight="semibold">
                     {formatMoney(order.total)}
-                  </Text>
-                </InlineGrid>
-
-                {/**
-                 * Said out loud rather than shown as a zero. "Tax £0.00" is a
-                 * claim that tax was calculated and came to nothing; this is
-                 * the honest version of "no tax provider is configured".
-                 */}
-                <InlineGrid columns="1fr auto" gap="200">
-                  <Text as="span" variant="bodyMd" tone="subdued">
-                    Estimated tax
-                  </Text>
-                  <Text as="span" variant="bodyMd" tone="subdued">
-                    Not calculated
                   </Text>
                 </InlineGrid>
               </BlockStack>
@@ -171,10 +214,38 @@ export function OrderDetail({ handle, order }: { handle: string; order: OrderDto
               </BlockStack>
             </Card>
 
-            <NotStoredYet
-              title="Shipping address"
-              what="Addresses are captured at checkout and not yet kept on the order."
-            />
+            {order.shippingAddress ? (
+              <Card>
+                <BlockStack gap="200">
+                  <Text as="h2" variant="headingMd">
+                    Shipping address
+                  </Text>
+                  {/* One line per part, skipping the ones nobody filled in —
+                      a blank line reads as missing data rather than as an
+                      address that simply has no second line. */}
+                  {[
+                    order.shippingAddress.name,
+                    order.shippingAddress.line1,
+                    order.shippingAddress.line2,
+                    order.shippingAddress.city,
+                    order.shippingAddress.postalCode,
+                    order.shippingAddress.countryCode,
+                    order.shippingAddress.phone,
+                  ]
+                    .filter((part) => typeof part === 'string' && part.trim() !== '')
+                    .map((part, index) => (
+                      <Text as="p" variant="bodyMd" key={`${part}-${index}`}>
+                        {part}
+                      </Text>
+                    ))}
+                </BlockStack>
+              </Card>
+            ) : (
+              <NotStoredYet
+                title="Shipping address"
+                what="This order has no address on it. One is captured at checkout."
+              />
+            )}
 
             <NotStoredYet
               title="Notes and tags"

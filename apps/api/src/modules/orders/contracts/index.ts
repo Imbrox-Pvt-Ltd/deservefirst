@@ -54,7 +54,34 @@ export const orderResource: ResourceDefinition = {
     { name: 'id', type: 'id' },
     { name: 'reference', type: 'string', filterable: true, sortable: true, searchable: true },
     { name: 'email', type: 'string', filterable: true, searchable: true },
+    /**
+     * The breakdown, not only the total.
+     *
+     * All four are frozen at placement and already stored; the resource simply
+     * did not expose them, so the order screen showed `$49.99` with no way to
+     * see that it was $45.00 plus $4.99 of delivery. A merchant answering "why
+     * am I being charged this" needs the parts.
+     */
+    { name: 'currency', type: 'string' },
+    { name: 'subtotal', type: 'money' },
+    { name: 'shippingTotal', type: 'money' },
+    { name: 'taxTotal', type: 'money' },
     { name: 'total', type: 'money', sortable: true },
+    /**
+     * Where it goes. Captured at checkout and stored on the order from the
+     * moment it is placed — the detail screen said it was not kept, which was
+     * wrong, and left a merchant unable to see the address they must ship to.
+     */
+    { name: 'shippingAddress', type: 'json' },
+    { name: 'shippingName', type: 'string' },
+    /**
+     * Whether anything actually calculated the tax.
+     *
+     * The entity's own note says it: zero because a provider said so, and zero
+     * because nobody looked, are the same number and different facts. Without
+     * this the screen could only ever guess which it was showing.
+     */
+    { name: 'taxSource', type: 'string' },
     { name: 'paymentStatus', type: 'enum', values: ['unpaid', 'pending', 'paid', 'failed'], filterable: true },
     { name: 'fulfilmentStatus', type: 'enum', values: ['unfulfilled', 'partial', 'fulfilled', 'cancelled'], filterable: true },
     { name: 'placedAt', type: 'datetime', filterable: true, sortable: true },

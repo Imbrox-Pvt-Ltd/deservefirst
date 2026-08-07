@@ -609,6 +609,70 @@
             "type": "string",
             "nullable": true
           },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "subtotal": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "example": "19.99",
+                "description": "Exact decimal, never a float."
+              },
+              "currency": {
+                "type": "string",
+                "example": "USD",
+                "description": "ISO 4217."
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "nullable": true
+          },
+          "shippingTotal": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "example": "19.99",
+                "description": "Exact decimal, never a float."
+              },
+              "currency": {
+                "type": "string",
+                "example": "USD",
+                "description": "ISO 4217."
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "nullable": true
+          },
+          "taxTotal": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "example": "19.99",
+                "description": "Exact decimal, never a float."
+              },
+              "currency": {
+                "type": "string",
+                "example": "USD",
+                "description": "ISO 4217."
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "nullable": true
+          },
           "total": {
             "type": "object",
             "properties": {
@@ -627,6 +691,17 @@
               "amount",
               "currency"
             ],
+            "nullable": true
+          },
+          "shippingAddress": {
+            "description": "Arbitrary JSON declared by the module."
+          },
+          "shippingName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taxSource": {
+            "type": "string",
             "nullable": true
           },
           "paymentStatus": {
