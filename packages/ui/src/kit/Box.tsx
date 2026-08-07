@@ -97,17 +97,27 @@ export function Box({
   as: Element = 'div',
   children,
 }: BoxProps) {
-  /** A per-edge rule, in the box's border colour. */
+  /**
+   * A per-edge rule, in the box's border colour.
+   *
+   * The token is a FRACTION of the base, not a pixel count: "025" is a quarter
+   * — a hairline — and reading it as the number 25 drew a 25px slab under every
+   * row of the settings list. Mapped explicitly rather than parsed, because
+   * every value here is one of four and arithmetic on a zero-padded string is
+   * how the slab happened.
+   */
+  const EDGE_PX: Record<string, number> = { '0': 0, '025': 1, '050': 2, '100': 4 };
   const edge = (value: string | undefined) =>
-    value === undefined ? {} : { width: `${Number(value.replace(/^0+(?=\d)/, '')) || 1}px` };
+    value === undefined ? undefined : `${EDGE_PX[value] ?? 1}px`;
   /**
    * A border is only drawn when a colour is named. Defaulting the width to 1
    * whenever a colour appears is what stops `borderColor` silently doing
    * nothing — the commonest way a border prop gets reported as broken.
    */
+  // Same token scale as the per-edge widths above, for the same reason.
   const resolvedWidth =
     typeof borderWidth === 'string'
-      ? Number(borderWidth.replace(/^0+(?=\d)/, '')) || 1
+      ? (EDGE_PX[borderWidth] ?? 1)
       : (borderWidth ?? (borderColor ? 1 : 0));
 
   return (
@@ -133,16 +143,16 @@ export function Box({
             }
           : {}),
         ...(borderBlockStartWidth
-          ? { borderBlockStartStyle: 'solid' as const, borderBlockStartColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderBlockStartWidth: edge(borderBlockStartWidth).width } }
+          ? { borderBlockStartStyle: 'solid' as const, borderBlockStartColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderBlockStartWidth: edge(borderBlockStartWidth) } }
           : {}),
         ...(borderBlockEndWidth
-          ? { borderBlockEndStyle: 'solid' as const, borderBlockEndColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderBlockEndWidth: edge(borderBlockEndWidth).width } }
+          ? { borderBlockEndStyle: 'solid' as const, borderBlockEndColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderBlockEndWidth: edge(borderBlockEndWidth) } }
           : {}),
         ...(borderInlineStartWidth
-          ? { borderInlineStartStyle: 'solid' as const, borderInlineStartColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderInlineStartWidth: edge(borderInlineStartWidth).width } }
+          ? { borderInlineStartStyle: 'solid' as const, borderInlineStartColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderInlineStartWidth: edge(borderInlineStartWidth) } }
           : {}),
         ...(borderInlineEndWidth
-          ? { borderInlineEndStyle: 'solid' as const, borderInlineEndColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderInlineEndWidth: edge(borderInlineEndWidth).width } }
+          ? { borderInlineEndStyle: 'solid' as const, borderInlineEndColor: color((borderColor ?? 'border') as keyof ColorScale), ...{ borderInlineEndWidth: edge(borderInlineEndWidth) } }
           : {}),
         ...(maxWidth ? { maxWidth } : {}),
         ...(minWidth ? { minWidth } : {}),

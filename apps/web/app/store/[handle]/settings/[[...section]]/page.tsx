@@ -12,6 +12,10 @@ import { apiFetch } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
+  PaymentMethodDto,
+  ShippingRateDto,
+} from '../../../../../components/CommerceSettings';
+import type {
   ResolvedSettingDto,
   SettingDto,
   WebhookDeliveryDto,
@@ -117,6 +121,29 @@ export default async function SettingsPage({
     }
   }
 
+  /**
+   * Shipping and payments, each tolerated as absent.
+   *
+   * A module a store has not enabled answers 403, and a settings overlay that
+   * fails to render because one section's module is off would take every other
+   * section down with it.
+   */
+  /**
+   * NULL when the list could not be read, an empty array when there genuinely
+   * is nothing. The difference matters: "no payment methods" tells a merchant
+   * their checkout is broken, and showing that because a module is disabled or
+   * a session is unscoped is a false alarm about the most alarming thing on the
+   * screen.
+   */
+  const [shippingRates, paymentMethods] = await Promise.all([
+    apiFetch<ShippingRateDto[]>('/delivery/shipping-rates')
+      .then((response) => response.data)
+      .catch(() => null),
+    apiFetch<PaymentMethodDto[]>('/payments/payment-methods')
+      .then((response) => response.data)
+      .catch(() => null),
+  ]);
+
   return (
     <StoreSettings
       handle={handle}
@@ -136,6 +163,8 @@ export default async function SettingsPage({
       installedApps={installedApps}
       canManageApps={session.permissions.includes('store.apps.manage')}
       charges={charges}
+      shippingRates={shippingRates}
+      paymentMethods={paymentMethods}
       canApproveCharges={session.permissions.includes('store.billing.approve')}
     />
   );

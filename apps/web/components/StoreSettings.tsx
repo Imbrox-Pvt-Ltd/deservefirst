@@ -23,6 +23,12 @@ import type {
   WebhookDeliveryDto,
   WebhookSubscriptionDto,
 } from '../lib/types';
+import {
+  PaymentSettings,
+  ShippingSettings,
+  type PaymentMethodDto,
+  type ShippingRateDto,
+} from './CommerceSettings';
 import { WebhookSettings } from './WebhookSettings';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
 import { InstalledApps } from './InstalledApps';
@@ -61,6 +67,8 @@ export interface StoreSettingsProps {
   readonly installedApps: readonly InstalledAppDto[];
   readonly canManageApps: boolean;
   readonly charges: readonly AppChargeDto[];
+  readonly shippingRates: readonly ShippingRateDto[] | null;
+  readonly paymentMethods: readonly PaymentMethodDto[] | null;
   readonly canApproveCharges: boolean;
 }
 
@@ -112,6 +120,8 @@ export function StoreSettings({
   canManageApps,
   charges,
   canApproveCharges,
+  shippingRates,
+  paymentMethods,
   contributed,
   effective,
 }: StoreSettingsProps) {
@@ -207,6 +217,14 @@ export function StoreSettings({
         />
       ) : null}
 
+      {section === 'shipping' ? (
+        <ShippingSettings handle={handle} rates={shippingRates} />
+      ) : null}
+
+      {section === 'payments' ? (
+        <PaymentSettings handle={handle} methods={paymentMethods} />
+      ) : null}
+
       {section === 'billing' ? (
         <AppCharges handle={handle} charges={charges} canApprove={canApproveCharges} />
       ) : null}
@@ -225,6 +243,8 @@ export function StoreSettings({
       ) : null}
 
       {bySection.size === 0 &&
+      section !== 'shipping' &&
+      section !== 'payments' &&
       section !== 'notifications' &&
       section !== 'organization-account' &&
       section !== 'apps' &&
