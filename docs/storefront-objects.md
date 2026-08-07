@@ -51,9 +51,9 @@ Also answers to, for themes written elsewhere:
 
 ## `collection`
 
-16 implemented, 0 pending.
+17 implemented, 0 pending.
 
-`object_type`, `id`, `handle`, `title`, `description`, `url`, `updated_at`, `image`, `products`, `products_count`, `all_types`, `all_vendors`, `filters`, `sort_by`, `default_sort_by`, `sort_options`
+`object_type`, `id`, `handle`, `title`, `description`, `url`, `updated_at`, `image`, `products`, `products_count`, `all_products_count`, `all_types`, `all_vendors`, `filters`, `sort_by`, `default_sort_by`, `sort_options`
 
 ## `comment`
 
@@ -304,7 +304,7 @@ Also answers to, for themes written elsewhere:
 
 ## `variant`
 
-20 implemented, 0 pending.
+21 implemented, 0 pending.
 
-`id`, `product_id`, `title`, `sku`, `barcode`, `store_availabilities`, `unit_price`, `unit_price_measurement`, `price`, `compare_at_price`, `options`, `option1`, `option2`, `option3`, `available`, `inventory_quantity`, `weight`, `weight_unit`, `featured_image`, `url`
+`id`, `product_id`, `title`, `sku`, `barcode`, `store_availabilities`, `unit_price`, `unit_price_measurement`, `featured_media`, `price`, `compare_at_price`, `options`, `option1`, `option2`, `option3`, `available`, `inventory_quantity`, `weight`, `weight_unit`, `featured_image`, `url`
 
