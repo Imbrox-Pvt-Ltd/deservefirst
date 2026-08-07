@@ -39,3 +39,5 @@ export * from './object-reference';
 export * from './unit-pricing';
 export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview';
 export type { PreviewTarget, ResourceKind } from './preview';
+export { defaultsOf, schemaOf, withDefaults, NO_DEFAULTS } from './section-defaults';
+export type { SectionDefaults } from './section-defaults';

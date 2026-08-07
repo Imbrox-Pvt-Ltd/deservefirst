@@ -27,6 +27,13 @@ import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
 import { resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
+import {
+  defaultsOf,
+  NO_DEFAULTS,
+  schemaOf,
+  withDefaults,
+  type SectionDefaults,
+} from '../domain/section-defaults';
 
 export interface PageRequest {
   readonly pageType: PageType;
@@ -87,6 +94,26 @@ export class PageRenderer {
    * One method rather than three chained calls at each site, because there were
    * two sites and they had already drifted once.
    */
+  /**
+   * What each section type's schema says its settings default to.
+   *
+   * Cached per renderer, and read lazily: only the sections a page actually
+   * renders are parsed, and the file is one the engine is about to read anyway.
+   * A whole-theme read at construction would parse seventy schemas to render
+   * the four sections on a page.
+   */
+  private readonly defaults = new Map<string, SectionDefaults>();
+
+  private async defaultsFor(type: string): Promise<SectionDefaults> {
+    const cached = this.defaults.get(type);
+    if (cached) return cached;
+
+    const liquid = await this.source.read(`sections/${type}.liquid`);
+    const resolved = liquid === null ? NO_DEFAULTS : defaultsOf(schemaOf(liquid));
+    this.defaults.set(type, resolved);
+    return resolved;
+  }
+
   private resolveSettings(settings: Record<string, unknown>): Record<string, unknown> {
     return resolveLinkSettings(
       resolveColorSettings(resolveFontSettings(settings)),
@@ -244,6 +271,8 @@ export class PageRenderer {
       // stays in the file so its settings survive being switched back on.
       if (section.disabled) continue;
 
+      const defaults = await this.defaultsFor(section.type);
+
       const html = await this.renderOne(
         () =>
           this.engine.renderFile(`sections/${section.type}.liquid`, scope, {
@@ -266,10 +295,18 @@ export class PageRenderer {
                * typography rendered `font-family: , ;`, which browsers discard.
                * Theme settings alone were not enough.
                */
-              settings: this.resolveSettings(section.settings),
+              /**
+               * Defaults first, the template's own values on top.
+               *
+               * A template writing `"settings": {}` means "use the defaults",
+               * not "this section has no settings" — see `domain/section-defaults`.
+               */
+              settings: this.resolveSettings(withDefaults(defaults.settings, section.settings)),
               blocks: section.blocks.map((block, position) => ({
                 ...block,
-                settings: this.resolveSettings(block.settings ?? {}),
+                settings: this.resolveSettings(
+                  withDefaults(defaults.blocks[block.type] ?? {}, block.settings),
+                ),
                 index: position,
               })),
               index,

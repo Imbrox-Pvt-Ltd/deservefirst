@@ -881,9 +881,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `${publicOrigin}/assets`,
-      cdnBaseUrl: `${publicOrigin}/files`,
-      platformAssetBaseUrl: `${publicOrigin}/platform`,
+      ...assetBases(publicOrigin),
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
       nonce,
@@ -1597,9 +1595,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `${recommendationOrigin}/assets`,
-      cdnBaseUrl: `${recommendationOrigin}/files`,
-      platformAssetBaseUrl: `${recommendationOrigin}/platform`,
+      ...assetBases(recommendationOrigin),
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
     });
@@ -1663,15 +1659,13 @@ export class StorefrontHandler {
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale: 'en',
-      baseUrl: `https://${shop.domain}`,
+      baseUrl: originOf(input, shop.domain),
       load: loadersFor(store.data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `https://${shop.domain}/assets`,
-      cdnBaseUrl: `https://${shop.domain}/files`,
-      platformAssetBaseUrl: `https://${shop.domain}/platform`,
+      ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
     });
@@ -1747,15 +1741,13 @@ export class StorefrontHandler {
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale: 'en',
-      baseUrl: `https://${shop.domain}`,
+      baseUrl: originOf(input, shop.domain),
       load: loadersFor(store.data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
-      assetBaseUrl: `https://${shop.domain}/assets`,
-      cdnBaseUrl: `https://${shop.domain}/files`,
-      platformAssetBaseUrl: `https://${shop.domain}/platform`,
+      ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.themeVersion ?? undefined,
       translations: await this.translationsFor(store),
     });
@@ -2213,6 +2205,27 @@ function withHeader(
  * The port is dropped and the value lowercased, so `Shop.Test:8080` and
  * `shop.test` resolve to one store rather than to none.
  */
+/**
+ * The three base URLs every render needs, from one origin.
+ *
+ * A helper rather than three lines repeated at each entry point, because they
+ * WERE three repeated lines and only one of the four got fixed: a full page
+ * render served its assets from the right host while the section, variant and
+ * predictive-search renders — which return fragments injected into that same
+ * page — still pointed at a host that did not answer.
+ */
+function assetBases(origin: string): {
+  assetBaseUrl: string;
+  cdnBaseUrl: string;
+  platformAssetBaseUrl: string;
+} {
+  return {
+    assetBaseUrl: `${origin}/assets`,
+    cdnBaseUrl: `${origin}/files`,
+    platformAssetBaseUrl: `${origin}/platform`,
+  };
+}
+
 /**
  * The origin a page's own files should be requested from.
  *
