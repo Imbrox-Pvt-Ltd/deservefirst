@@ -41,4 +41,4 @@ export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview'
 export type { PreviewTarget, ResourceKind } from './preview';
 export { defaultsOf, schemaOf, withDefaults, NO_DEFAULTS } from './section-defaults';
 export type { SectionDefaults } from './section-defaults';
-export { boundaryOf, parseMultipart } from './multipart';
+export { boundaryOf, parseMultipart, parseMultipartAll } from './multipart';

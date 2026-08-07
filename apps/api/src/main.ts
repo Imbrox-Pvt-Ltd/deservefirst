@@ -23,7 +23,7 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, parseMultipart } from './storefront/domain';
+import { boundaryOf, parseMultipartAll } from './storefront/domain';
 import { AccessDeniedError } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -166,7 +166,7 @@ function cookieFrom(header: string | null): string | null {
 async function storefrontFormBody(request: {
   raw: NodeJS.ReadableStream;
   headers: Record<string, unknown>;
-}): Promise<Record<string, string> | undefined> {
+}): Promise<{ fields: Record<string, string>; lists: Record<string, string[]> } | undefined> {
   const rawType = String(request.headers['content-type'] ?? '');
   const type = rawType.toLowerCase();
   const isForm = type.startsWith('application/x-www-form-urlencoded');
@@ -200,31 +200,41 @@ async function storefrontFormBody(request: {
   }
 
   const text = Buffer.concat(chunks).toString('utf8');
-  if (text === '') return {};
+  if (text === '') return { fields: {}, lists: {} };
 
-  if (multipartBoundary !== null) return parseMultipart(text, multipartBoundary);
+  if (multipartBoundary !== null) {
+    const lists = parseMultipartAll(text, multipartBoundary);
+    return { fields: firstOf(lists), lists };
+  }
 
   if (isJson) {
     try {
       const parsed: unknown = JSON.parse(text);
-      if (!parsed || typeof parsed !== 'object') return {};
-      return Object.fromEntries(
+      if (!parsed || typeof parsed !== 'object') return { fields: {}, lists: {} };
+      const fields = Object.fromEntries(
         Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [
           key,
           String(value ?? ''),
         ]),
       );
+      return { fields, lists: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, [v]])) };
     } catch {
-      return {};
+      return { fields: {}, lists: {} };
     }
   }
 
-  const fields: Record<string, string> = {};
+  const lists: Record<string, string[]> = {};
   for (const [key, value] of new URLSearchParams(text)) {
-    // First value wins, matching how the storefront reads a form elsewhere.
-    if (!(key in fields)) fields[key] = value;
+    // Kept in order: a cart posts `updates[]` once per line and the order is
+    // the meaning. `fields` still answers with the first, as it always has.
+    (lists[key] ??= []).push(value);
   }
-  return fields;
+  return { fields: firstOf(lists), lists };
+}
+
+/** The first value of each field, which is what most reads want. */
+function firstOf(lists: Record<string, string[]>): Record<string, string> {
+  return Object.fromEntries(Object.entries(lists).map(([key, values]) => [key, values[0] ?? '']));
 }
 
 async function start(): Promise<void> {
@@ -513,6 +523,7 @@ async function start(): Promise<void> {
     if (!isStorefrontHost(host)) return;
 
     const url = new URL(request.url, 'http://internal');
+    const parsedBody = await storefrontFormBody(request as never);
 
     const response = await platform.storefront.handle({
       host,
@@ -528,7 +539,8 @@ async function start(): Promise<void> {
        * read ourselves, so a forwarded-for header cannot be used to reset
        * somebody else's budget.
        */
-      form: await storefrontFormBody(request as never),
+      form: parsedBody?.fields,
+      formLists: parsedBody?.lists,
       origin: (request.headers.origin as string | undefined) ?? null,
       /**
        * The scheme the page's own assets are requested on.

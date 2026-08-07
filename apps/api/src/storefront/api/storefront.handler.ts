@@ -153,8 +153,15 @@ export interface StorefrontRequestInput {
   readonly method: string;
   /** True when the theme editor is previewing. */
   readonly designMode?: boolean;
-  /** Parsed form body, for a POST. */
+  /** Parsed form body, for a POST. First value wins. */
   readonly form?: Readonly<Record<string, string>>;
+  /**
+   * Every value of every field, in order.
+   *
+   * A cart form posts `updates[]` once per line and the ORDER is which line it
+   * means, so the flattened `form` cannot express it.
+   */
+  readonly formLists?: Readonly<Record<string, readonly string[]>>;
   /** The Origin header, which is how a cross-site POST is recognised. */
   readonly origin?: string | null;
   /**
@@ -470,7 +477,14 @@ export class StorefrontHandler {
       input.method === 'POST'
         ? input.path.startsWith('/checkout')
           ? this.checkoutPost(store, input)
-          : input.path.startsWith('/cart/')
+          : /**
+             * `/cart` itself as well as `/cart/…`. The exact path is where every
+             * theme's cart form posts, and matching only the prefix with a
+             * slash sent it to the generic form handler, which refused it for
+             * carrying no `form_type` — "that form is not one this store
+             * accepts", on the store's own cart form.
+             */
+            input.path === '/cart' || input.path.startsWith('/cart/')
           ? this.mutateRequest(store, input, canonicalPathOf(input.path))
           : this.submit(store, input)
         : this.serveCached(store, input),
@@ -1893,6 +1907,38 @@ export class StorefrontHandler {
        */
       if (!result.added) return text(422, 'That product is not available.');
       settled = result.token;
+    } else if (path === '/cart') {
+      /**
+       * The cart page's own form, which every theme posts in one go.
+       *
+       * It carries `updates[]` once per line — POSITIONAL, so the nth value is
+       * the nth line's new quantity — plus whichever button was pressed. There
+       * was no route for it at all: pressing "Check Out" posted here and got
+       * "That form is not one this store accepts", so a shopper could fill a
+       * cart and then go nowhere with it.
+       */
+      const quantities = input.formLists?.['updates[]'] ?? input.formLists?.updates ?? [];
+      if (quantities.length > 0 && token) {
+        const draft = await store.data.draftRequest(token);
+        for (const [index, line] of draft.items.entries()) {
+          const wanted = quantities[index];
+          // A line the form did not mention is left alone rather than removed.
+          if (wanted === undefined) continue;
+          const quantity = normaliseQuantity(wanted);
+          if (quantity !== line.quantity) {
+            await store.data.setRequestLine(token, String(line.id), quantity);
+          }
+        }
+      }
+
+      /**
+       * "Check Out" is a different destination, not a different update. It goes
+       * where a direct POST to `/checkout` goes, so there is one path into a
+       * checkout rather than two that can drift.
+       */
+      if (fields.checkout !== undefined) {
+        return this.checkoutPost(store, { ...input, path: '/checkout' });
+      }
     } else if (path === '/cart/change' || path === '/cart/update') {
       const lineId = String(fields.line ?? fields.id ?? '').trim();
       if (token && lineId !== '') {

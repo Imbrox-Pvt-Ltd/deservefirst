@@ -46,10 +46,24 @@ function fieldNameOf(headers: string): string | null {
  * Parses a multipart body into flat fields.
  *
  * First value wins, exactly as the urlencoded reader does — a form that sends
- * the same name twice is answered the same way whichever encoding it used.
+ * the same name twice is answered the same way whichever encoding it used. Use
+ * `parseMultipartAll` where the repeats are the point.
  */
 export function parseMultipart(body: string, boundary: string): Record<string, string> {
-  const fields: Record<string, string> = {};
+  return Object.fromEntries(
+    Object.entries(parseMultipartAll(body, boundary)).map(([key, values]) => [key, values[0] ?? '']),
+  );
+}
+
+/**
+ * Every value for every field, in the order they arrived.
+ *
+ * A cart form posts `updates[]` once per line and the ORDER is the meaning —
+ * collapsing to the first value would set line one's quantity and silently drop
+ * the rest.
+ */
+export function parseMultipartAll(body: string, boundary: string): Record<string, string[]> {
+  const fields: Record<string, string[]> = {};
   const delimiter = `--${boundary}`;
 
   for (const raw of body.split(delimiter)) {
@@ -62,11 +76,12 @@ export function parseMultipart(body: string, boundary: string): Record<string, s
     if (!split) continue;
 
     const name = fieldNameOf(raw.slice(0, split.index));
-    if (name === null || name in fields) continue;
+    if (name === null) continue;
 
     // The CRLF before the next delimiter belongs to the delimiter, not the
     // value — keeping it appends a newline to every field.
-    fields[name] = raw.slice(split.index + split[0].length).replace(/\r?\n$/, '');
+    const value = raw.slice(split.index + split[0].length).replace(/\r?\n$/, '');
+    (fields[name] ??= []).push(value);
   }
 
   return fields;
