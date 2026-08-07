@@ -660,6 +660,132 @@ async function start(): Promise<void> {
     return success(flow, { requestId: context.requestId });
   });
 
+  /**
+   * Confirming an address.
+   *
+   * Unauthenticated: the whole point is that somebody who cannot get in can
+   * still prove the address is theirs.
+   */
+  app.post(`/${API_VERSION}/auth/verify-email`, async (request) => {
+    const context = await contextFor(request as never);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    const result = await platform.verification.verifyEmail(String(body.token ?? ''));
+    return success({ verified: true, userId: result.userId }, { requestId: context.requestId });
+  });
+
+  /**
+   * Starting a password reset.
+   *
+   * ALWAYS the same answer, whether or not the address is registered. This page
+   * is reachable by anyone with no flow and no session, so a "no such account"
+   * here is a plain enumeration oracle. The person who mistyped is told to check
+   * their inbox and finds nothing, which is also the right outcome for them.
+   */
+  app.post(`/${API_VERSION}/auth/forgot-password`, async (request) => {
+    const context = await contextFor(request as never);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    await platform.verification.requestPasswordReset(String(body.email ?? ''));
+    return success(
+      { sent: true, message: 'If that address has an account, a reset link is on its way.' },
+      { requestId: context.requestId },
+    );
+  });
+
+  /** Completing a reset. Ends every other session — see the service. */
+  app.post(`/${API_VERSION}/auth/reset-password`, async (request) => {
+    const context = await contextFor(request as never);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+
+    const result = await platform.verification.resetPassword({
+      token: String(body.token ?? ''),
+      password: String(body.password ?? ''),
+    });
+    return success({ reset: true, userId: result.userId }, { requestId: context.requestId });
+  });
+
+  /**
+   * Sending another confirmation link.
+   *
+   * Requires a SESSION rather than an address, so it cannot be used to mail
+   * somebody else — an endpoint that takes an email and sends to it is a way to
+   * send mail from our domain to an arbitrary inbox.
+   */
+  app.post(`/${API_VERSION}/auth/resend-verification`, async (request, reply) => {
+    const context = await contextFor(request as never);
+    if (context.userId === null) {
+      return reply
+        .status(401)
+        .send(
+          failure([apiError('unauthenticated', 'Sign in first', 'Sign in to resend a confirmation.')], {
+            requestId: context.requestId,
+          }),
+        );
+    }
+
+    await platform.verification.sendVerification(context.userId);
+    return success({ sent: true }, { requestId: context.requestId });
+  });
+
+  /**
+   * The developer mailbox — what would have been sent.
+   *
+   * The memory transport delivers nowhere, so without this a verification link
+   * exists only in a log line nobody is watching, and testing the flow locally
+   * means standing up an SMTP server to read one URL.
+   *
+   * REFUSED OUTRIGHT WHEN A REAL TRANSPORT IS CONFIGURED. On smtp these are
+   * genuine messages to real people, and an unauthenticated endpoint returning
+   * their bodies — password reset links included — is a way to take over every
+   * account on the platform. The guard is the mode, not a permission, because
+   * a permission can be granted by mistake and a mode cannot.
+   */
+  app.get(`/${API_VERSION}/dev/mail`, async (request, reply) => {
+    const context = await contextFor(request as never);
+
+    if (platform.mailer.mode !== 'memory') {
+      return reply.status(404).send(
+        failure(
+          [
+            apiError(
+              'not_found',
+              'Not available',
+              'The developer mailbox only exists when email is captured locally.',
+            ),
+          ],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    const query = (request.query ?? {}) as Record<string, string | undefined>;
+    const limit = Math.min(Number(query.limit ?? 25) || 25, 100);
+
+    return success(
+      {
+        transport: platform.mailer.mode,
+        messages: platform.mailer.recent(limit).map((delivery) => ({
+          id: delivery.id,
+          to: delivery.to,
+          subject: delivery.subject,
+          status: delivery.status,
+          createdAt: delivery.createdAt.toISOString(),
+          metadata: delivery.metadata,
+          text: delivery.text,
+          html: delivery.html,
+          /**
+           * Pulled out because it is the only part anybody wants. Reading a
+           * link out of an html body by eye is the friction this exists to
+           * remove.
+           */
+          links: [...new Set(Array.from(delivery.text.matchAll(/https?:\/\/\S+/g), (m) => m[0]))],
+        })),
+      },
+      { requestId: context.requestId },
+    );
+  });
+
   app.post(`/${API_VERSION}/auth/logout`, async (request, reply) => {
     const context = await contextFor(request as never);
     const sessionId = openSessionCookie(platform.sessionSecret, cookieFrom(

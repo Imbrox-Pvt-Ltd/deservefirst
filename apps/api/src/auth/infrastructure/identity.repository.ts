@@ -126,6 +126,22 @@ export class SqlIdentityRepository implements IdentityRepository {
   }
 
   /**
+   * Records that an address has been confirmed.
+   *
+   * A TIMESTAMP rather than a boolean, and the column already was one. When
+   * matters: it dates the evidence for a deliverability complaint, and it is
+   * what a re-verification after an address change compares against. A boolean
+   * answers "is it verified" and nothing else.
+   */
+  async markEmailVerified(userId: UserId, at: Date): Promise<void> {
+    const [p1, p2] = this.args(2);
+    await this.executor.query(
+      `UPDATE ${this.q('users')} SET ${this.q('email_verified_at')} = ${p1} WHERE ${this.q('id')} = ${p2}`,
+      [at, userId],
+    );
+  }
+
+  /**
    * Every store this user can reach. The join is the authorisation boundary at
    * login time — a store not returned here can never be switched into.
    */

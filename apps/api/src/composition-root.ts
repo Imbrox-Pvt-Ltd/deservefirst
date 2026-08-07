@@ -56,11 +56,12 @@ import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
 import { Mailer, createMailTransport } from './core/mail';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService } from './auth/application';
+import { AccessEvaluator, AuthService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
   SqlSessionRepository,
+  SqlVerificationTokenRepository,
   createAuthPorts,
   sealSessionId,
   type SessionIdentity,
@@ -199,6 +200,7 @@ export interface Platform {
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
+  readonly verification: VerificationService;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
   /** Partners, their staff, and their grants into client stores. */
@@ -500,6 +502,7 @@ export async function bootstrap(): Promise<Platform> {
   });
   const sessions = new SqlSessionRepository(executor, dialect);
   const loginFlows = new SqlLoginFlowRepository(executor, dialect);
+  const verificationTokens = new SqlVerificationTokenRepository(executor, dialect);
 
   /**
    * The one session secret, resolved once.
@@ -1174,8 +1177,55 @@ export async function bootstrap(): Promise<Platform> {
     },
   );
 
+  /**
+   * Email confirmation and password reset.
+   *
+   * Built after the mailer because it sends; the base URL is the WEB app's,
+   * not the API's — a person follows these links in a browser, and pointing
+   * them at the API produces a JSON error instead of a screen.
+   */
+  const verification = new VerificationService(
+    verificationTokens,
+    {
+      findUserByEmail: async (email) => {
+        const user = await identity.findUserByEmail(email);
+        return user ? { id: user.id, email: user.email } : null;
+      },
+      findUserById: async (id) => {
+        const user = await identity.findUserById(id);
+        return user ? { id: user.id, email: user.email } : null;
+      },
+      updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
+      markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
+    },
+    mailer,
+    {
+      newId: () => randomUUID(),
+      now: () => new Date(),
+      baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
+      brandName: () => branding.platformName,
+      revokeAllSessions: (userId) => sessions.revokeAllForUser(userId, new Date()),
+      /**
+       * Onto the bus, exactly as the auth ports do — there is no audit store
+       * yet, and a second private one inside this service is how a platform
+       * ends up with three.
+       */
+      audit: async (event) => {
+        await events.emit('auth.audit', {
+          action: event.action,
+          userId: event.userId,
+          storeId: null,
+          severity: event.severity,
+          at: new Date().toISOString(),
+          ...event.metadata,
+        });
+      },
+    },
+  );
+
   return {
     mailer,
+    verification,
     registry,
     dialect,
     executor,
