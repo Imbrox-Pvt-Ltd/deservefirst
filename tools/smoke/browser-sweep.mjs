@@ -69,7 +69,24 @@ const STOREFRONT_PATHS = [
   { path: '/this-path-does-not-exist', expect: 404 },
 ];
 
-const ADMIN_PATHS = [{ path: '/login', expect: 200 }];
+/**
+ * The admin pages reachable without a store in the URL.
+ *
+ * Anything under `/store/{handle}` needs a session and a store, which this does
+ * not have — that is what `apps/api/tests/*.e2e.test.mjs` are for. What is here
+ * is what an anonymous visitor can reach, plus the two that redirect, because a
+ * redirect that stops redirecting is its own kind of broken.
+ */
+const ADMIN_PATHS = [
+  { path: '/login', expect: 200 },
+  { path: '/lookup', expect: 200 },
+  { path: '/forgot-password', expect: 200 },
+  // No token: the honest answer is a page saying the link is incomplete, not a
+  // crash and not a silent success.
+  { path: '/verify-email', expect: 200 },
+  { path: '/reset-password', expect: 200 },
+  { path: '/partners/signup', expect: 200 },
+];
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
