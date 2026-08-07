@@ -80,8 +80,8 @@ export function AuthShell({
          * it. This is the same value the reference uses because it is the same
          * token, which is the whole point of going through the design system.
          */
-        background: 'var(--p-color-bg-inverse)',
-        padding: 'var(--p-space-1200) var(--p-space-400)',
+        background: 'var(--df-inverse-bg)',
+        padding: '48px 16px',
       }}
     >
       {/**
@@ -100,15 +100,15 @@ export function AuthShell({
           width: 64,
           height: 64,
           flexShrink: 0,
-          marginBottom: 'var(--p-space-1000)',
-          borderRadius: 'var(--p-border-radius-400)',
-          background: 'var(--p-color-bg-fill-brand)',
-          color: 'var(--p-color-text-brand-on-bg-fill)',
+          marginBottom: '40px',
+          borderRadius: '16px',
+          background: 'var(--df-brand)',
+          color: 'var(--df-text-on-brand)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 'var(--p-font-size-750)',
-          fontWeight: 'var(--p-font-weight-bold)',
+          fontSize: '30px',
+          fontWeight: '700',
           lineHeight: 1,
         }}
       >
@@ -141,7 +141,7 @@ export function AuthShell({
       </div>
 
       {below ? (
-        <div style={{ marginTop: 'var(--p-space-500)', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
           {below}
         </div>
       ) : null}
@@ -149,17 +149,17 @@ export function AuthShell({
       {pageNote ? (
         <div
           style={{
-            marginTop: 'var(--p-space-800)',
+            marginTop: '32px',
             maxWidth: CARD_WIDTH,
             textAlign: 'center',
             /**
              * The system's text colour FOR an inverse surface. `tone="subdued"`
              * would be correct on a white card and invisible here.
              */
-            color: 'var(--p-color-text-inverse-secondary)',
-            fontFamily: 'var(--p-font-family-sans)',
-            fontSize: 'var(--p-font-size-325)',
-            lineHeight: 'var(--p-font-line-height-500)',
+            color: 'var(--df-inverse-text-secondary)',
+            fontFamily: 'var(--df-font-sans)',
+            fontSize: '13px',
+            lineHeight: '20px',
           }}
         >
           {pageNote}

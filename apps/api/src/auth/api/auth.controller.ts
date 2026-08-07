@@ -57,7 +57,18 @@ export function deviceLabelFor(userAgent: string | null): string {
 }
 
 export class AuthController {
-  constructor(private readonly service: AuthService) {}
+  constructor(
+    private readonly service: AuthService,
+    /**
+     * Sends the confirmation email after a signup.
+     *
+     * Optional so the controller can be constructed without a mailer in a test.
+     * A missing one means no email, which is a quiet degradation — and the only
+     * alternative is refusing to sign anybody up because mail is unavailable,
+     * which is worse.
+     */
+    private readonly onAccountCreated?: (userId: string) => Promise<void>,
+  ) {}
 
   /**
    * One endpoint for the whole login, driven by the flow's step.
@@ -140,6 +151,24 @@ export class AuthController {
         firstName: body.firstName === undefined ? undefined : String(body.firstName),
         lastName: body.lastName === undefined ? undefined : String(body.lastName),
       });
+
+      /**
+       * Sent, but never allowed to fail the signup.
+       *
+       * The account exists by this point. Throwing here would leave somebody
+       * registered, signed out, and looking at an error — with no way to try
+       * again, because the address is now taken. An unsent confirmation is
+       * recoverable from the resend endpoint; a half-finished signup is not.
+       */
+      try {
+        await this.onAccountCreated?.(outcome.user.id);
+      } catch (error) {
+        console.warn(
+          `WARN [Auth] account ${outcome.user.id} created but the confirmation email failed: ` +
+            (error instanceof Error ? error.message : String(error)),
+        );
+      }
+
       return this.afterStep(rid, outcome.next, device, body);
     }
 

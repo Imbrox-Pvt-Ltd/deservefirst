@@ -547,7 +547,9 @@ async function start(): Promise<void> {
   // rather than in a module controller — that contract guarantees an authorised
   // store scope, and here there is not one yet.
 
-  const auth = new AuthController(platform.auth);
+  const auth = new AuthController(platform.auth, (userId) =>
+    platform.verification.sendVerification(userId as never),
+  );
   const signInMethods = createSignInMethodRegistry();
 
   /**

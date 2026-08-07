@@ -187,3 +187,53 @@ export async function signOut(): Promise<void> {
   // means every later request carries a cookie that can only ever fail.
   jar.delete(SESSION_COOKIE);
 }
+
+/**
+ * Starts a password reset.
+ *
+ * Always reports success, because the API always answers the same way. Passing
+ * a real result through here would let a screen branch on it and undo the whole
+ * point — see the API's requestPasswordReset.
+ */
+export async function requestPasswordReset(email: string): Promise<{ ok: true; message: string }> {
+  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email }),
+    cache: 'no-store',
+  });
+
+  const body = await response.json().catch(() => null);
+  return {
+    ok: true,
+    message:
+      body?.data?.message ?? 'If that address has an account, a reset link is on its way.',
+  };
+}
+
+export async function resetPassword(input: {
+  token: string;
+  password: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+    cache: 'no-store',
+  });
+
+  const body = await response.json();
+  return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
+}
+
+export async function verifyEmail(token: string): Promise<{ ok: boolean; error?: string }> {
+  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token }),
+    cache: 'no-store',
+  });
+
+  const body = await response.json();
+  return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
+}

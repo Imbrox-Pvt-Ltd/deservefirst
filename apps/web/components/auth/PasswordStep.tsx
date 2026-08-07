@@ -86,6 +86,13 @@ export function PasswordStep({
           </Button>
 
           <div style={{ textAlign: 'center' }}>
+            {/* Carries the address across, so nobody types it twice. */}
+            <Link url={`/forgot-password?email=${encodeURIComponent(email)}`}>
+              Forgot password?
+            </Link>
+          </div>
+
+          <div style={{ textAlign: 'center' }}>
             {/* A link, not a handler: a different address is a new flow. */}
             <Link url="/lookup">Use a different email</Link>
           </div>

@@ -53,7 +53,7 @@ export function TopProgress() {
           width: '40%',
           height: '100%',
           borderRadius: HEIGHT,
-          background: 'var(--p-color-bg-fill-brand, #1f6feb)',
+          background: 'var(--df-brand, #1f6feb)',
           // Only animate while running. A permanently animating element keeps
           // a compositor layer awake and shows up as idle battery use.
           animation: active ? 'df-top-progress 1.1s ease-in-out infinite' : 'none',
