@@ -426,6 +426,9 @@ export interface PartnerStoreDto {
 }
 
 export interface PartnerStaffDto {
+  /** Who this is. Absent when the user row has gone; the id is shown then. */
+  readonly email?: string | null;
+  readonly name?: string | null;
   readonly id: string;
   readonly userId: string;
   readonly role: 'owner' | 'admin' | 'member';

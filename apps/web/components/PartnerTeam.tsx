@@ -82,12 +82,22 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
           {listed.map((member, index) => (
             <IndexTable.Row id={member.id} key={member.id} position={index}>
               <IndexTable.Cell>
-                <InlineStack gap="200" blockAlign="center">
-                  <Text as="span" fontWeight="medium">
-                    {member.userId}
-                  </Text>
-                  {member.status === 'invited' ? <Badge tone="warning">Invited</Badge> : null}
-                </InlineStack>
+                <BlockStack gap="50">
+                  <InlineStack gap="200" blockAlign="center">
+                    {/* A name, then an address, and the id only when there is
+                        neither — a team screen listing UUIDs cannot tell you
+                        who is on your team, which is its entire job. */}
+                    <Text as="span" fontWeight="medium">
+                      {member.name ?? member.email ?? member.userId}
+                    </Text>
+                    {member.status === 'invited' ? <Badge tone="warning">Invited</Badge> : null}
+                  </InlineStack>
+                  {member.name && member.email ? (
+                    <Text as="span" variant="bodySm" tone="subdued">
+                      {member.email}
+                    </Text>
+                  ) : null}
+                </BlockStack>
               </IndexTable.Cell>
               <IndexTable.Cell>
                 <Text as="span">{member.role}</Text>

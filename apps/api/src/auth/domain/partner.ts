@@ -57,6 +57,16 @@ export interface PartnerStaff {
   readonly userId: UserId;
   readonly role: PartnerRole;
   readonly status: 'active' | 'invited' | 'removed';
+  /**
+   * Who this is, for the screens that list them.
+   *
+   * Optional because the id is the record and this is a convenience read: a
+   * write path that constructs a member has no user row to hand. Without it the
+   * team screen printed the raw user id, so a partner could not tell who was on
+   * their own team.
+   */
+  readonly email?: string | null;
+  readonly name?: string | null;
 }
 
 export interface PartnerStoreLink {

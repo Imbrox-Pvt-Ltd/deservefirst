@@ -196,13 +196,34 @@ export class SqlPartnerRepository {
   // --- staff -----------------------------------------------------------------
 
   async staffFor(partnerId: PartnerId): Promise<readonly PartnerStaff[]> {
-    const rows = await this.executor.query<StaffRow>(
-      `SELECT * FROM ${this.q('partner_staff')}
-        WHERE ${this.q('partner_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} ASC`,
+    /**
+     * Joined to the user, so the team screen can name people.
+     *
+     * A LEFT join: a member whose user row has gone is still a member of this
+     * partner, and dropping the row would make somebody disappear from a team
+     * they can still act on. They show as their id, which is at least true.
+     */
+    const rows = await this.executor.query<StaffRow & { email?: unknown; first_name?: unknown; last_name?: unknown }>(
+      `SELECT s.*, u.${this.q('email')} AS email,
+              u.${this.q('first_name')} AS first_name, u.${this.q('last_name')} AS last_name
+         FROM ${this.q('partner_staff')} s
+         LEFT JOIN ${this.q('users')} u ON u.${this.q('id')} = s.${this.q('user_id')}
+        WHERE s.${this.q('partner_id')} = ${this.p(1)} AND s.${this.q('deleted_at')} IS NULL
+        ORDER BY s.${this.q('created_at')} ASC`,
       [partnerId],
     );
-    return rows.map(toStaff);
+
+    return rows.map((row) => {
+      const full = [row.first_name, row.last_name]
+        .filter((part) => typeof part === 'string' && part.trim() !== '')
+        .join(' ')
+        .trim();
+      return {
+        ...toStaff(row),
+        email: row.email === null || row.email === undefined ? null : String(row.email),
+        name: full === '' ? null : full,
+      };
+    });
   }
 
   async insertStaff(partnerId: PartnerId, member: PartnerStaff): Promise<void> {
