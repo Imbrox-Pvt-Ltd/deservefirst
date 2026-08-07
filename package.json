@@ -16,7 +16,8 @@
     "doctor": "node tools/platform-cli/bin/platform.mjs doctor",
     "test": "node tools/platform-cli/bin/platform.mjs test",
     "ci": "node tools/platform-cli/bin/platform.mjs ci",
-    "typecheck": "pnpm -r exec tsc --noEmit"
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "smoke:browser": "node tools/smoke/browser-sweep.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
