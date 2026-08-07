@@ -29,13 +29,25 @@ const theme = new InMemoryThemeSource({
   'templates/product.json': JSON.stringify({ sections: { main: { type: 'main-product' } }, order: ['main'] }),
   'templates/page.json': JSON.stringify({ sections: { body: { type: 'page-body' } }, order: ['body'] }),
   'templates/404.json': JSON.stringify({ sections: { oops: { type: 'oops' } }, order: ['oops'] }),
+  // `"settings": {}` means "use every default the schema declares", which is
+  // what nothing applied.
+  'templates/list-collections.json': JSON.stringify({
+    sections: { list: { type: 'collection-list', settings: {} } },
+    order: ['list'],
+  }),
   'sections/hero.liquid': `<h1>{{ shop.name }}</h1>`,
   'sections/main-product.liquid': `<h1>{{ product.title }}</h1><p>{{ product.price | money }}</p>`,
   'sections/page-body.liquid': `<article>{{ page.title }}</article>`,
   'sections/oops.liquid': `<p>Nothing here</p>`,
+  'sections/collection-list.liquid':
+    `<div data-layout="{{ section.settings.layout }}" data-columns="{{ section.settings.columns }}">` +
+    `{% for collection in collections %}<a href="/collections/{{ collection.handle }}">{{ collection.title }}</a>{% endfor %}` +
+    `</div>` +
+    `{% schema %}{"settings":[{"type":"select","id":"layout","default":"grid"},` +
+    `{"type":"range","id":"columns","default":4},{"type":"text","id":"heading"}]}{% endschema %}`,
 });
 
-function storeFixture(name, { products = {}, pages = {}, redirects = [], closed = false } = {}) {
+function storeFixture(name, { products = {}, pages = {}, redirects = [], collections = [], closed = false } = {}) {
   return {
     storeId: `store-${name}`,
     theme,
@@ -53,6 +65,7 @@ function storeFixture(name, { products = {}, pages = {}, redirects = [], closed 
       settings: async () => ({}),
       productByHandle: async (handle) => products[handle] ?? null,
       collectionByHandle: async () => null,
+      allCollections: async () => collections,
       pageByHandle: async (handle) => pages[handle] ?? null,
       blogByHandle: async () => null,
       articleByHandle: async () => null,
@@ -371,4 +384,43 @@ test('a hostile parameter is inert by the time it reaches the page', async () =>
 
   assert.ok(!response.body.includes('<script>alert'), response.body);
   assert.ok(response.body.includes('&lt;script&gt;'), response.body);
+});
+
+test('the collections directory lists the store\u2019s collections', async () => {
+  /**
+   * There was no `list-collections` case at all, so `collections` was never in
+   * scope: the page returned 200 with the theme's heading over an empty grid,
+   * on a URL every theme links to from its navigation.
+   */
+  const store = storeFixture('directory', {
+    collections: [
+      { id: 'c1', handle: 'linen', title: 'Linen', description: null, updatedAt: null },
+      { id: 'c2', handle: 'wool', title: 'Wool', description: null, updatedAt: null },
+    ],
+  });
+  const handler = new StorefrontHandler({ resolve: async (host) => (host === 'directory.test' ? store : null) });
+
+  const response = await handler.handle({
+    host: 'directory.test', path: '/collections', query: '', method: 'GET',
+  });
+
+  assert.equal(response.status, 200);
+  assert.match(response.body, /href="\/collections\/linen"/);
+  assert.match(response.body, /href="\/collections\/wool"/);
+});
+
+test('a section with no stored settings still gets its schema defaults', async () => {
+  // `section.settings.layout` was nil where the schema said "grid", which is
+  // how the collections page ended up rendering nothing.
+  const store = storeFixture('defaults', {
+    collections: [{ id: 'c1', handle: 'x', title: 'X', description: null, updatedAt: null }],
+  });
+  const handler = new StorefrontHandler({ resolve: async (host) => (host === 'defaults.test' ? store : null) });
+
+  const response = await handler.handle({
+    host: 'defaults.test', path: '/collections', query: '', method: 'GET',
+  });
+
+  assert.match(response.body, /data-layout="grid"/);
+  assert.match(response.body, /data-columns="4"/);
 });

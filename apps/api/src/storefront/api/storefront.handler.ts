@@ -264,6 +264,15 @@ export interface StorefrontOptions {
  * Each miss is printed once. A property read inside a `{% for %}` over 200
  * products is one gap, not two hundred lines of log.
  */
+/**
+ * How many collections the directory page renders.
+ *
+ * Generous, because a store with more collections than this has a navigation
+ * problem the theme should solve rather than a page that silently truncates —
+ * and small enough that the query stays one bounded read.
+ */
+const LIST_COLLECTIONS_LIMIT = 250;
+
 const DROP_AUDIT: ((dropName: string, property: string) => void) | undefined =
   process.env.DF_DROP_AUDIT
     ? (() => {
@@ -1451,6 +1460,28 @@ export class StorefrontHandler {
               { currentPage: page, currentOffset: 0, items, pageSize: 24, basePath: input.path },
               drops,
             ),
+          },
+          found: true,
+        };
+      }
+      /**
+       * The collections directory.
+       *
+       * It had no case at all, so `collections` was never in scope and the page
+       * rendered its heading over an empty grid — a 200 with nothing on it, on
+       * a URL every theme links to from its navigation.
+       *
+       * Bounded, not paginated: a theme renders this as one directory grid, and
+       * the cap is what stops a store with ten thousand collections turning one
+       * page into an unbounded query.
+       */
+      case 'list-collections': {
+        const rows = await data.allCollections(LIST_COLLECTIONS_LIMIT);
+        return {
+          scope: {
+            ...base,
+            page_title: 'Collections',
+            collections: rows.map((row) => collectionDrop(row, drops)),
           },
           found: true,
         };

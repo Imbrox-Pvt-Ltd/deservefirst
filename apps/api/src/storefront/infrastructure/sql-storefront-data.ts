@@ -179,6 +179,27 @@ export class SqlStorefrontData implements StorefrontData {
       : null;
   }
 
+  async allCollections(limit: number): Promise<readonly CollectionRow[]> {
+    const rows = await this.executor.query<Row>(
+      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('title')},
+              ${this.q('description')}, ${this.q('updated_at')}
+         FROM ${this.q('collections')}
+        WHERE ${this.q('store_id')} = ${this.p(1)}
+          AND ${this.q('deleted_at')} IS NULL
+        ORDER BY ${this.q('title')} ASC
+        LIMIT ${this.p(2)}`,
+      [this.storeId(), limit],
+    );
+
+    return rows.map((row) => ({
+      id: String(row.id),
+      handle: String(row.handle),
+      title: String(row.title),
+      description: row.description as string | null,
+      updatedAt: row.updated_at as string | null,
+    }));
+  }
+
   async pageByHandle(handle: string): Promise<PageRow | null> {
     const rows = await this.executor.query<Row>(
       `SELECT * FROM ${this.q('pages')}

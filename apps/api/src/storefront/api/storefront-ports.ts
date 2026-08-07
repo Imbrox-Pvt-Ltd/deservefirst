@@ -49,6 +49,14 @@ export interface StorefrontData {
 
   productByHandle(handle: string): Promise<ProductRow | null>;
   collectionByHandle(handle: string): Promise<CollectionRow | null>;
+  /**
+   * Every collection this store publishes, for the collections listing page.
+   *
+   * Bounded rather than paginated: `/collections` is a directory, and a theme
+   * that renders one grid of them wants them all. The cap exists so a store
+   * with ten thousand collections cannot turn one page into an unbounded query.
+   */
+  allCollections(limit: number): Promise<readonly CollectionRow[]>;
   pageByHandle(handle: string): Promise<PageRow | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
