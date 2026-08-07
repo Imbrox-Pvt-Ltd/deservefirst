@@ -40,6 +40,14 @@ export interface DetailScreenProps {
   readonly slotContent?: Readonly<Record<string, ReactNode>>;
 }
 
+/**
+ * Names the one editable form on a detail screen.
+ *
+ * A constant rather than a generated id: one detail screen renders at a time,
+ * and the save bar has to name it from outside the form.
+ */
+const FORM_ID = 'detail-form';
+
 export function DetailScreen({
   title,
   subtitle,
@@ -60,7 +68,7 @@ export function DetailScreen({
       {dirty && (
         <ContextualSaveBar
           message="Unsaved changes"
-          saveAction={{ onAction: onSave, loading: saving, disabled: saving }}
+          saveAction={{ onAction: onSave, loading: saving, disabled: saving, formId: FORM_ID }}
           discardAction={{ onAction: onDiscard }}
         />
       )}
@@ -75,6 +83,28 @@ export function DetailScreen({
           onAction: action.onAction,
         }))}
       >
+        {/*
+          * A real form, so Enter in a field saves.
+          *
+          * Every edit screen used to render its fields as loose inputs with the
+          * only save control in a floating bar. Somebody who typed a new title
+          * and pressed Enter — which is what people do — got nothing: no save,
+          * no message, and a page that still showed their text, so they left
+          * believing it was saved. Losing an edit silently is worse than
+          * refusing it.
+          *
+          * Every button the kit renders is `type="button"` unless it asks to
+          * submit, so wrapping the sections does not turn "Add option" into a
+          * save. A textarea keeps its own Enter, which inserts a newline.
+          */}
+        <form
+          id={FORM_ID}
+          onSubmit={(event) => {
+            event.preventDefault();
+            // Nothing to save when nothing changed, and never twice at once.
+            if (dirty && !saving) onSave();
+          }}
+        >
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -114,6 +144,7 @@ export function DetailScreen({
             </BlockStack>
           </Layout.Section>
         </Layout>
+        </form>
       </Page>
     </>
   );

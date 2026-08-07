@@ -21,7 +21,19 @@ import { Text } from './Text';
 
 export interface ContextualSaveBarProps {
   readonly message?: string;
-  readonly saveAction?: { readonly onAction: () => void; readonly loading?: boolean; readonly disabled?: boolean };
+  readonly saveAction?: {
+    readonly onAction: () => void;
+    readonly loading?: boolean;
+    readonly disabled?: boolean;
+    /**
+     * The form this saves, when the fields are elsewhere on the page.
+     *
+     * It also makes the browser's implicit submission work: a form with no
+     * submit button among its elements does not submit on Enter, and this bar
+     * floats outside the form it belongs to.
+     */
+    readonly formId?: string;
+  };
   readonly discardAction?: { readonly onAction: () => void };
 }
 
@@ -64,6 +76,7 @@ export function ContextualSaveBar({
             size="slim"
             loading={saveAction.loading}
             disabled={saveAction.disabled}
+            formId={saveAction.formId}
             onClick={saveAction.onAction}
           >
             Save
