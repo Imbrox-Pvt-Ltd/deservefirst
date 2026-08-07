@@ -1,0 +1,152 @@
+/**
+ * Core · mail/tests/mailer.test.mjs
+ * The mailer's promises: it says when it is not really sending, it never
+ * swallows a failure, and it does not grow without bound.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  Mailer,
+  MailRuleError,
+  MemoryTransport,
+  SmtpTransport,
+  assertSendable,
+  createMailTransport,
+  normalizeRecipients,
+  passwordResetTemplate,
+  verifyEmailTemplate,
+} from '../../../../dist/core/mail/index.js';
+
+const ports = (sink = {}) => ({
+  newId: () => `mail-${Math.abs(Math.round(Number(process.hrtime.bigint() % 1000000n)))}-${(sink.n = (sink.n ?? 0) + 1)}`,
+  now: () => new Date('2026-08-07T00:00:00Z'),
+  warn: (message) => ((sink.warnings ??= []).push(message)),
+  info: (message) => ((sink.infos ??= []).push(message)),
+});
+
+const message = (overrides = {}) => ({
+  to: 'ada@example.test',
+  subject: 'Confirm your email',
+  html: '<p>hello</p>',
+  text: 'hello',
+  ...overrides,
+});
+
+test('the memory transport announces itself once, at boot', () => {
+  const sink = {};
+  new Mailer(new MemoryTransport(), ports(sink));
+
+  // The exact sentence matters: it is what somebody greps for when an email
+  // never arrives.
+  assert.equal(sink.warnings.length, 1);
+  assert.match(sink.warnings[0], /SMTP is not configured/);
+  assert.match(sink.warnings[0], /in-memory transport for local development/);
+});
+
+test('a real transport says nothing at boot', () => {
+  const sink = {};
+  new Mailer(new SmtpTransport({ smtpHost: 'mail.example.test' }), ports(sink));
+  assert.equal(sink.warnings, undefined);
+});
+
+test('a captured message is recorded and readable', async () => {
+  const sink = {};
+  const mailer = new Mailer(new MemoryTransport(), ports(sink));
+
+  const delivery = await mailer.send(message());
+
+  assert.equal(delivery.status, 'sent');
+  assert.equal(delivery.transport, 'memory');
+  // Null, not a fabricated id — nothing downstream may mistake a captured
+  // message for a delivered one.
+  assert.equal(delivery.providerMessageId, null);
+  assert.deepEqual(mailer.recent().map((d) => d.id), [delivery.id]);
+  assert.equal(mailer.find(delivery.id)?.subject, 'Confirm your email');
+});
+
+test('a failed send is recorded AND rethrown', async () => {
+  const sink = {};
+  const exploding = {
+    mode: 'smtp',
+    send: async () => {
+      throw new Error('connection refused');
+    },
+  };
+  const mailer = new Mailer(exploding, ports(sink));
+
+  await assert.rejects(() => mailer.send(message()), /connection refused/);
+
+  // Recorded, so the failure is visible; rethrown, so the caller decides what
+  // it means. Swallowing it would report a verification email as sent.
+  const [delivery] = mailer.recent();
+  assert.equal(delivery.status, 'failed');
+  assert.equal(delivery.error, 'connection refused');
+});
+
+test('the delivery log is bounded', async () => {
+  const sink = {};
+  const mailer = new Mailer(new MemoryTransport(), ports(sink));
+
+  for (let i = 0; i < 260; i += 1) await mailer.send(message({ subject: `m${i}` }));
+
+  // A long-running process holding every message body is a slow leak that only
+  // shows after a week.
+  assert.equal(mailer.recent(1000).length, 200);
+  assert.equal(mailer.recent()[0].subject, 'm259');
+});
+
+test('a message with no text part is refused', () => {
+  // Not a fallback nobody reads: it is what spam filters score.
+  assert.throws(() => assertSendable(message({ text: '  ' })), MailRuleError);
+  assert.throws(() => assertSendable(message({ to: '' })), MailRuleError);
+  assert.throws(() => assertSendable(message({ subject: '' })), MailRuleError);
+});
+
+test('recipients are trimmed, lowercased and split on commas', () => {
+  assert.deepEqual(normalizeRecipients(' Ada@Example.test , bob@example.test '), [
+    'ada@example.test',
+    'bob@example.test',
+  ]);
+});
+
+test('an smtp host alone selects smtp — a host means delivery is wanted', () => {
+  assert.equal(createMailTransport({ smtpHost: 'mail.example.test' }).mode, 'smtp');
+  assert.equal(createMailTransport({ transport: 'SMTP' }).mode, 'smtp');
+  assert.equal(createMailTransport({}).mode, 'memory');
+});
+
+test('smtp refuses rather than silently dropping mail', async () => {
+  // Until it is implemented, failing loudly beats claiming to have sent.
+  await assert.rejects(
+    () => new SmtpTransport({}).send(message()),
+    /not implemented yet/,
+  );
+});
+
+test('every template ships html AND text, and links absolutely', () => {
+  const url = 'https://accounts.example.test/verify?token=abc';
+  for (const template of [
+    verifyEmailTemplate({ brand: 'DeserveFirst', url, expiresInHours: 24 }),
+    passwordResetTemplate({ brand: 'DeserveFirst', url, expiresInMinutes: 30 }),
+  ]) {
+    assert.ok(template.subject.length > 0);
+    assert.ok(template.text.includes(url), 'the text part must carry the link');
+    assert.ok(template.html.includes(url), 'the html part must carry the link');
+    // A relative URL in an email resolves against the mail client.
+    assert.ok(!/href="\//.test(template.html));
+  }
+});
+
+test('a reset email says that ignoring it is safe, in both parts', () => {
+  const template = passwordResetTemplate({
+    brand: 'DeserveFirst',
+    url: 'https://x.test/r',
+    expiresInMinutes: 30,
+  });
+  // Someone who did not ask for this needs to know nothing has happened yet.
+  assert.match(template.text, /did not ask for this/);
+  assert.match(template.html, /did not ask for this/);
+});

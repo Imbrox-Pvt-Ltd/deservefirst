@@ -54,6 +54,7 @@ import { SqlDeploymentRepository } from './functions/infrastructure';
 import { BillingService } from './billing/application';
 import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
+import { Mailer, createMailTransport } from './core/mail';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService } from './auth/application';
 import {
@@ -197,6 +198,7 @@ export interface Platform {
   readonly webhookSubscriptions: SqlWebhookSubscriptionRepository;
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
+  readonly mailer: Mailer;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
   /** Partners, their staff, and their grants into client stores. */
@@ -1148,7 +1150,32 @@ export async function bootstrap(): Promise<Platform> {
     },
   );
 
+  /**
+   * Built at boot so the "SMTP is not configured" warning lands once, with
+   * everything else that starts up — not the first time somebody requests a
+   * password reset and waits for a message that was never going anywhere.
+   */
+  const mailer = new Mailer(
+    createMailTransport({
+      transport: process.env.MAIL_TRANSPORT,
+      smtpHost: process.env.SMTP_HOST,
+      smtpPort: process.env.SMTP_PORT,
+      smtpSecure: process.env.SMTP_SECURE,
+      smtpUsername: process.env.SMTP_USERNAME,
+      smtpPassword: process.env.SMTP_PASSWORD,
+      fromName: process.env.MAIL_FROM_NAME,
+      fromEmail: process.env.MAIL_FROM_EMAIL,
+    }),
+    {
+      newId: () => newRequestId(),
+      now: () => new Date(),
+      warn: (message) => console.warn(`WARN [Mailer] ${message}`),
+      info: (message) => console.log(`INFO [Mailer] ${message}`),
+    },
+  );
+
   return {
+    mailer,
     registry,
     dialect,
     executor,

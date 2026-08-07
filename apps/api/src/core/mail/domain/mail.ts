@@ -1,0 +1,77 @@
+/**
+ * Core · mail/domain/mail.ts
+ * What an email is, and what happened to it.
+ *
+ * Every message carries BOTH html and text. A text part is not a fallback
+ * nobody reads — it is what a spam filter scores, what a watch renders, and
+ * what someone using a screen reader in a plain-text client actually hears. A
+ * message with only html arrives looking suspicious to the filter and empty to
+ * the reader.
+ *
+ * Deliveries are recorded whichever transport sent them, because "did the
+ * verification email go out?" is the first question asked when somebody cannot
+ * get in, and it must be answerable without reading server logs.
+ * Layer: domain.
+ */
+
+export type MailTransportMode = 'smtp' | 'memory';
+
+export interface SendMailInput {
+  readonly to: string | readonly string[];
+  readonly subject: string;
+  readonly html: string;
+  readonly text: string;
+  readonly replyTo?: string;
+  /**
+   * Why this was sent — `{ kind: 'email-verification', userId }`. Strings only,
+   * so a record is safe to show in the developer mailbox and safe to log.
+   */
+  readonly metadata?: Readonly<Record<string, string>>;
+}
+
+export interface MailDelivery {
+  readonly id: string;
+  readonly transport: MailTransportMode;
+  readonly status: 'sent' | 'failed';
+  readonly to: readonly string[];
+  readonly subject: string;
+  readonly providerMessageId: string | null;
+  readonly createdAt: Date;
+  readonly html: string;
+  readonly text: string;
+  readonly metadata: Readonly<Record<string, string>> | null;
+  readonly error: string | null;
+}
+
+export class MailRuleError extends Error {
+  readonly status = 422;
+  constructor(detail: string) {
+    super(detail);
+    this.name = 'MailRuleError';
+  }
+}
+
+/** Whitespace, and the commas people paste in from a spreadsheet. */
+export function normalizeRecipients(to: string | readonly string[]): readonly string[] {
+  const list = Array.isArray(to) ? to : String(to).split(',');
+  return list.map((address) => address.trim().toLowerCase()).filter((address) => address !== '');
+}
+
+/**
+ * Checked before anything is queued, not after.
+ *
+ * A message with no recipient or no subject is a bug in the caller, and finding
+ * out at the transport means finding out in a log rather than in a test.
+ */
+export function assertSendable(input: SendMailInput): void {
+  if (normalizeRecipients(input.to).length === 0) {
+    throw new MailRuleError('An email needs at least one recipient.');
+  }
+  if (input.subject.trim() === '') {
+    throw new MailRuleError('An email needs a subject.');
+  }
+  if (input.text.trim() === '') {
+    // Deliberately as strict as the html check. See the file header.
+    throw new MailRuleError('An email needs a text part as well as html.');
+  }
+}
