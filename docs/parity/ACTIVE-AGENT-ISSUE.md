@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `01` |
 | **Title** | Auth, redirects, returnPath, canonical lookup |
-| **Status** | `READY_FOR_CODING_AGENT` |
+| **Status** | `WAITING_ANALYST_VERIFY` |
 | **Gaps in scope** | `B01-001`, `B01-002`, `B01-003`, `B01-004` |
 | **Detail brief** | `docs/parity/batches/BATCH-01-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -188,13 +188,13 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | |
-| Gaps claimed fixed | |
-| Files changed | |
-| Tests run | |
-| Browser verify steps | |
-| Risks | |
-| Date | |
+| Status | `WAITING_ANALYST_VERIFY` |
+| Gaps claimed fixed | B01-001, B01-002, B01-003, B01-004 |
+| Files changed | `apps/web/middleware.ts` (new), `apps/web/lib/auth-entry.ts` (new), `apps/web/tests/auth-entry.test.mjs` (new), `apps/web/app/store/[handle]/layout.tsx`, `apps/web/app/page.tsx`, `apps/web/app/enter/[handle]/route.ts`, `apps/web/app/platform/layout.tsx`, `apps/web/app/partners/layout.tsx`, `apps/web/app/partners/signup/page.tsx`, `apps/web/app/partners/signup/create-organization/page.tsx`, `apps/web/app/create-store/page.tsx`, `apps/web/app/account/security/page.tsx`, `apps/web/app/store/[handle]/settings/[[...section]]/page.tsx`, `apps/web/app/store/[handle]/oauth/authorize/page.tsx`, `apps/web/components/auth/PasswordStep.tsx`, `apps/web/components/auth/MfaStep.tsx`, `apps/web/components/SignInAlternatives.tsx` |
+| Tests run | `pnpm check` exit 0 (27 fitness checks); `pnpm ci` exit 0 (1491 tests); `node --experimental-strip-types --test apps/web/tests/auth-entry.test.mjs` 10/10, falsified by reintroducing both bugs (3 fail each) |
+| Browser verify steps | See BLOCK B — deep link, deep link + query, store home, logout re-gate, no SSO controls |
+| Risks | `/partners/signup` still gated by the partners layout (Batch 03); middleware checks cookie presence only, by design |
+| Date | 2026-08-08 |
 
 ---
 
