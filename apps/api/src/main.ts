@@ -2610,6 +2610,96 @@ async function start(): Promise<void> {
   // knows about HTTP. The module id comes from the controller that owns the
   // route, so it cannot be guessed at.
 
+  /**
+   * Partner-scoped module routes.
+   *
+   * The loop below serves modules that own a STORE's data. This one serves
+   * modules that own an ORGANISATION's — catalogs today — and it exists so
+   * those endpoints live in their module rather than growing here, which is
+   * what `transport-is-thin` refuses and what happened the first time catalogs
+   * were written.
+   *
+   * The preamble is the same shape and written once: prove the caller works at
+   * the organisation, then check the permission against what that seat actually
+   * holds. `platform.partners.get` throws if they do not, so a stranger never
+   * reaches a handler.
+   */
+  for (const moduleController of platform.partnerControllers ?? []) {
+    for (const route of moduleController.routes) {
+      const url = `/${API_VERSION}/partners/:partnerId/${moduleController.moduleId}${route.path}`;
+
+      const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+        const context = await requireUser(request as never, reply as never);
+        if (!context) return reply;
+
+        const { partnerId } = request.params as { partnerId: string };
+
+        /**
+         * The seat, which proves membership and carries the role in one read.
+         * Not on the staff list is indistinguishable from the organisation not
+         * existing, on purpose — a different answer for each would let a
+         * stranger discover real organisation ids.
+         */
+        const seats = await platform.partners.partnersFor(context.userId as UserId);
+        const seat = seats.find((entry) => entry.partner.id === partnerId);
+        if (!seat) {
+          return reply.status(404).send(
+            failure(
+              [apiError('not_found', 'Not found', 'That organisation does not exist.')],
+              { requestId: context.requestId },
+            ),
+          );
+        }
+
+        const declared = platform.registry
+          .permissions()
+          .filter((entry) => entry.item.categories.includes('partner'))
+          .map((entry) => entry.item.key);
+        const held = partnerPermissionsFor(seat.member.role, declared);
+
+        if (!held.includes(route.permission)) {
+          return reply.status(403).send(
+            failure(
+              [
+                apiError(
+                  'forbidden',
+                  'Access denied',
+                  `Your seat at this organisation does not grant "${route.permission}".`,
+                ),
+              ],
+              { requestId: context.requestId },
+            ),
+          );
+        }
+
+        return withRequestContext(context, async () => {
+          const payload = await route.handle({
+            params: (request.params ?? {}) as Record<string, string>,
+            body: (request.body ?? {}) as Record<string, unknown>,
+            query: new URL(request.url, 'http://internal').searchParams,
+            context,
+            organizationId: partnerId,
+          });
+
+          const body = success(payload, { requestId: context.requestId });
+          return route.status && route.status !== 200
+            ? reply.status(route.status).send(body)
+            : body;
+        });
+      };
+
+      const options = route.bodyLimit ? { bodyLimit: route.bodyLimit } : {};
+
+      switch (route.method) {
+        case 'GET': app.get(url, options, handler); break;
+        case 'POST': app.post(url, options, handler); break;
+        case 'PATCH': app.patch(url, options, handler); break;
+        case 'PUT': app.put(url, options, handler); break;
+        case 'DELETE': app.delete(url, options, handler); break;
+      }
+    }
+  }
+
   for (const moduleController of platform.controllers) {
     for (const route of moduleController.routes) {
       const url = `/${API_VERSION}/${moduleController.moduleId}${route.path}`;

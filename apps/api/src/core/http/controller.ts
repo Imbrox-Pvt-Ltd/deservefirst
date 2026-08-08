@@ -81,3 +81,66 @@ export function controller(
 
   return { moduleId, routes };
 }
+
+// --- organisation-scoped modules -------------------------------------------
+
+/**
+ * Everything a partner-scoped handler gets, already resolved and authorised.
+ *
+ * The store-scoped `RouteRequest` above guarantees a `storeId`, which is
+ * exactly right for a merchant's modules and impossible for a partner's: a
+ * catalog belongs to an ORGANISATION and outlives any one client store. Without
+ * this, a module owning organisation data had nowhere to put its endpoints and
+ * they grew in the transport instead — which `transport-is-thin` correctly
+ * refuses, and which is how the kernel ends up with a section per module.
+ */
+export interface PartnerRouteRequest {
+  readonly params: Readonly<Record<string, string>>;
+  readonly body: Readonly<Record<string, unknown>>;
+  readonly query: URLSearchParams;
+  readonly context: RequestContext;
+  /** Guaranteed: the caller has been proven to work at this organisation. */
+  readonly organizationId: string;
+}
+
+export interface PartnerRouteDefinition {
+  readonly method: ControllerMethod;
+  /**
+   * Relative to `/{version}/partners/{partnerId}/{moduleId}` — a module cannot
+   * mount outside itself, exactly as on the store side.
+   */
+  readonly path: string;
+  /**
+   * A permission from the PARTNER catalogue, checked against what this seat
+   * holds at this organisation. Not a store permission: those are granted per
+   * store and mean nothing here.
+   */
+  readonly permission: string;
+  readonly status?: number;
+  readonly bodyLimit?: number;
+  handle(request: PartnerRouteRequest): Promise<unknown>;
+}
+
+export interface PartnerModuleController {
+  readonly moduleId: string;
+  readonly routes: readonly PartnerRouteDefinition[];
+}
+
+/** Convenience for building a partner-scoped controller. */
+export function partnerController(
+  moduleId: string,
+  routes: readonly PartnerRouteDefinition[],
+): PartnerModuleController {
+  const duplicate = routes.find(
+    (route, index) =>
+      routes.findIndex((other) => other.method === route.method && other.path === route.path) !==
+      index,
+  );
+  if (duplicate) {
+    throw new Error(
+      `Module "${moduleId}" declares ${duplicate.method} ${duplicate.path} more than once.`,
+    );
+  }
+
+  return { moduleId, routes };
+}

@@ -59,3 +59,15 @@ an admin table alongside the partner one.
 
 The rail in these is **composed from manifests**. `DeveloperShell` held a
 hardcoded list until this batch, which §4.6.2 names as the anti-pattern.
+
+## Batch 09 — Catalogs, as a product
+
+| File | What it shows |
+|---|---|
+| `batch-09-catalogs-list.png` | `/dashboard/{org}/catalogs` — real rows from the database, status pills, and the handle each keeps |
+| `batch-09-catalogs-create.png` | The create form: two fields, because two is what the product stores |
+| `batch-09-catalogs-published.png` | A catalog published in the browser; only the transitions the domain allows are offered |
+
+There is **no SC Catalogs capture** in the repo, so unlike Batch 07 these were
+not measured against a reference. They use the partner chrome the analyst
+accepted in Batch 05; the comparison against SC Catalogs is open.

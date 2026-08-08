@@ -1,21 +1,57 @@
 /**
  * Web · app/dashboard/[orgId]/catalogs/page.tsx
- * Catalogs (gap B03-003 remainder).
+ * The catalogs this organisation offers (gap B03-003).
  *
- * `developerPaths.catalogs` has named this URL since before anything served it.
- * Nothing here is built, and this page says so rather than leaving the contract
- * describing a screen that does not exist — the same failure `partnerPaths.root`
- * had in Batch 03, found only when somebody finally built a link to it.
+ * Batch 08 served this address honestly while the product did not exist. It
+ * exists now, so the honest placeholder is gone — which is what installing a
+ * module is supposed to mean.
  * Layer: web.
  */
 
-import { DeveloperCatalogs } from '../../../../components/DeveloperCatalogs';
+import { apiFetch } from '../../../../lib/api';
+import { CatalogList } from '../../../../components/CatalogList';
+import { ErrorState } from '../../../../components/ErrorState';
+import type { CatalogDto, PartnerSummaryDto } from '../../../../lib/types';
 
-export default async function DeveloperCatalogsPage({
+const STATUSES = ['draft', 'published', 'archived'] as const;
+
+export default async function CatalogsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
-  return <DeveloperCatalogs orgId={orgId} />;
+  const requested = (await searchParams).status;
+  // An unknown value shows everything rather than nothing: a stale link should
+  // land on the catalogs, not on an empty screen that reads as loss.
+  const status = STATUSES.includes(requested as never)
+    ? (requested as (typeof STATUSES)[number])
+    : 'all';
+
+  let catalogs: CatalogDto[] = [];
+  let canManage = false;
+
+  try {
+    const query = status === 'all' ? '' : `?status=${status}`;
+    catalogs = (await apiFetch<CatalogDto[]>(`/partners/${orgId}/catalogs${query}`)).data;
+
+    // What this seat may do, from the server's own answer — never guessed here.
+    const partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
+    const mine = partners.find((partner) => partner.id === orgId);
+    canManage = (mine?.permissions ?? []).includes('catalogs.manage');
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="Catalogs"
+        title="Could not load catalogs"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+      />
+    );
+  }
+
+  return (
+    <CatalogList orgId={orgId} catalogs={catalogs} status={status} canManage={canManage} />
+  );
 }

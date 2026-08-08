@@ -35,6 +35,11 @@ export const developerManifest: ModuleManifest = {
    * Screens rather than entities: the records these open belong to the apps and
    * auth modules, and declaring an entity here would be this module claiming
    * a table it does not own.
+   *
+   * Catalogs left this manifest in Batch 09. It was here while the product did
+   * not exist, so the rail had a row and the URL had an honest page; now the
+   * `catalogs` module owns both, which is what "install a module and it appears"
+   * is supposed to mean.
    */
   routes: [
     { path: developerPaths.apps(ORG), screen: 'CustomScreen', permission: 'partner.read' },
@@ -42,7 +47,6 @@ export const developerManifest: ModuleManifest = {
     { path: developerPaths.appVersions(ORG, ':appId'), screen: 'CustomScreen', permission: 'partner.read' },
     { path: developerPaths.appApiHealth(ORG, ':appId'), screen: 'CustomScreen', permission: 'partner.read' },
     { path: developerPaths.appFunctionMonitoring(ORG, ':appId'), screen: 'CustomScreen', permission: 'partner.read' },
-    { path: developerPaths.catalogs(ORG), screen: 'CustomScreen', permission: 'partner.read' },
   ],
 
   /**
@@ -61,16 +65,6 @@ export const developerManifest: ModuleManifest = {
       position: 20,
       permission: 'partner.read',
       icon: 'apps',
-    },
-    {
-      id: 'catalogs',
-      label: 'Catalogs',
-      path: developerPaths.catalogs(ORG),
-      surface: 'developer',
-      section: 'primary',
-      position: 30,
-      permission: 'partner.read',
-      icon: 'products',
     },
   ],
 

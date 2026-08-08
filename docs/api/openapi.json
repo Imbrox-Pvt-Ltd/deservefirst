@@ -7055,6 +7055,88 @@
         }
       }
     },
+    "/2026-01/partners/{partnerId}/catalogs": {
+      "get": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "GET ",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "catalogs.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "POST ",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "catalogs.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/catalogs/{id}": {
+      "patch": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "PATCH /:id",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "catalogs.manage"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "DELETE /:id",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "catalogs.manage"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/catalog/products/{id}/detail": {
       "get": {
         "tags": [

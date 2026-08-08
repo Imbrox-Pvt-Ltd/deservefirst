@@ -59,6 +59,17 @@ export interface ProductDto {
   readonly version: number;
 }
 
+/** A catalog a partner organisation offers. */
+export interface CatalogDto {
+  readonly id: string;
+  readonly name: string;
+  readonly handle: string;
+  readonly description: string;
+  readonly status: 'draft' | 'published' | 'archived';
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
 /** A file in the media library, as the API returns it — row plus public URL. */
 export interface FileDto {
   readonly id: string;

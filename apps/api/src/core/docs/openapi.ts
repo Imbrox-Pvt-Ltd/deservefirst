@@ -16,7 +16,7 @@
 
 import type { FieldDefinition, ResourceDefinition } from '@deservefirst/contracts';
 
-import type { ModuleController } from '../http/controller';
+import type { ModuleController, PartnerModuleController } from '../http/controller';
 import type { ModuleRegistry } from '../module-registry/registry';
 
 export interface OpenApiOptions {
@@ -160,6 +160,12 @@ export function buildOpenApiDocument(
   registry: ModuleRegistry,
   controllers: readonly ModuleController[],
   options: OpenApiOptions,
+  /**
+   * Modules that own an ORGANISATION's data rather than a store's. They mount
+   * under `/partners/{partnerId}/…` and carry no store header, so they cannot
+   * be folded into the loop above without describing a header they never read.
+   */
+  partnerControllers: readonly PartnerModuleController[] = [],
 ): Json {
   const paths: Json = {};
   const schemas: Json = {
@@ -248,6 +254,26 @@ export function buildOpenApiDocument(
           200: { description: 'The record.', content: { 'application/json': { schema: envelopeOf(ref) } } },
           404: { description: 'No such record in this store.' },
         },
+      });
+    }
+  }
+
+  // --- organisation-scoped modules --------------------------------------------
+  for (const moduleController of partnerControllers) {
+    for (const route of moduleController.routes) {
+      const { path, parameters } = toOpenApiPath(
+        `/${options.version}/partners/{partnerId}/${moduleController.moduleId}${route.path}`,
+      );
+
+      add(path, route.method, {
+        tags: [moduleController.moduleId],
+        summary: `${route.method} ${route.path}`,
+        description:
+          'Declared by the module and scoped to a partner organisation. The caller is ' +
+          'proven to work there before the handler runs; there is no store header because ' +
+          'these records do not belong to a store.',
+        parameters,
+        security: [{ permission: [route.permission] }],
       });
     }
   }

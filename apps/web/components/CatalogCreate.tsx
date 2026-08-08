@@ -1,0 +1,99 @@
+'use client';
+
+/**
+ * Web · components/CatalogCreate.tsx
+ * Naming a catalog.
+ *
+ * Two fields, because two is what the product actually stores. A form asking
+ * for buyers and prices would be asking for things nothing keeps — the catalog
+ * ITEMS model is not built, and the screen says so rather than collecting data
+ * into a void (R5).
+ *
+ * The handle is not asked for. It is derived from the name on the server and
+ * fixed from then on, so a partner naming a catalog never has to think about
+ * URLs and a later rename cannot repoint what already refers to it.
+ * Layer: web.
+ */
+
+import { Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField } from '@deservefirst/ui';
+import { developerPaths } from '@deservefirst/contracts';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+
+import { createCatalog } from '../app/actions/catalogs';
+
+export function CatalogCreate({ orgId }: { orgId: string }) {
+  const router = useRouter();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const submit = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await createCatalog(orgId, { name, description });
+      if (!result.ok || !result.data) {
+        setError(result.error ?? 'That catalog could not be created.');
+        return;
+      }
+      // Straight to the thing that was just made, which is where somebody who
+      // pressed "create" expects to end up.
+      router.push(developerPaths.catalog(orgId, result.data.id));
+    });
+  };
+
+  return (
+    <Page
+      title="Create catalog"
+      narrowWidth
+      backAction={{ content: 'Catalogs', url: developerPaths.catalogs(orgId) }}
+    >
+      <BlockStack gap="400">
+        {error ? (
+          <Banner tone="critical" title="That did not work">
+            <Text as="p">{error}</Text>
+          </Banner>
+        ) : null}
+
+        <Card>
+          <Box padding="200">
+            <BlockStack gap="400">
+              <TextField
+                label="Name"
+                value={name}
+                autoComplete="off"
+                disabled={pending}
+                onChange={setName}
+                helpText="What you and your merchants will call it. Its address is made from this and does not change if you rename it."
+              />
+              <TextField
+                label="Description"
+                value={description}
+                multiline={4}
+                autoComplete="off"
+                disabled={pending}
+                onChange={setDescription}
+                helpText="Optional. What is in it, and who it is for."
+              />
+
+              <InlineStack gap="200">
+                <Button variant="primary" loading={pending} disabled={name.trim() === ''} onClick={submit}>
+                  Create catalog
+                </Button>
+                <Button url={developerPaths.catalogs(orgId)} disabled={pending}>
+                  Cancel
+                </Button>
+              </InlineStack>
+
+              <Text as="p" tone="subdued" variant="bodySm">
+                A new catalog starts as a draft. Nothing is offered to anybody until you
+                publish it.
+              </Text>
+            </BlockStack>
+          </Box>
+        </Card>
+      </BlockStack>
+    </Page>
+  );
+}

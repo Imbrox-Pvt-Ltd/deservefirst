@@ -13,6 +13,7 @@
  */
 
 import { ModuleRegistry, buildOpenApiDocument, type ModuleController } from './core';
+import type { PartnerModuleController } from './core/http/controller';
 import { platformManifest } from './core/platform.manifest';
 import { authManifest } from './auth/auth.manifest';
 import { catalogManifest } from './modules/catalog/catalog.manifest';
@@ -23,6 +24,8 @@ import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
+import { catalogsController } from './modules/catalogs/api';
+import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
@@ -66,6 +69,7 @@ const unused = describeOnlyServices();
 export function describePlatform(): {
   registry: ModuleRegistry;
   controllers: readonly ModuleController[];
+  partnerControllers: readonly PartnerModuleController[];
 } {
   const registry = new ModuleRegistry();
   for (const manifest of [
@@ -79,6 +83,7 @@ export function describePlatform(): {
     distributionManifest,
     filesManifest,
     developerManifest,
+    catalogsManifest,
     checkoutManifest,
     contentManifest,
     inventoryManifest,
@@ -93,6 +98,9 @@ export function describePlatform(): {
 
   return {
     registry,
+    // Organisation-scoped: these mount under /partners/{partnerId}/… and are
+    // described separately because they carry no store header.
+    partnerControllers: [catalogsController(unused)],
     controllers: [
       catalogController(unused),
       customersController(unused),
@@ -116,10 +124,11 @@ export function describePlatform(): {
 }
 
 export function generateOpenApi(version: string, serverUrl: string) {
-  const { registry, controllers } = describePlatform();
-  return buildOpenApiDocument(registry, controllers, {
-    version,
-    title: 'DeserveFirst Admin API',
-    serverUrl,
-  });
+  const { registry, controllers, partnerControllers } = describePlatform();
+  return buildOpenApiDocument(
+    registry,
+    controllers,
+    { version, title: 'DeserveFirst Admin API', serverUrl },
+    partnerControllers,
+  );
 }

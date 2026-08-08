@@ -172,6 +172,12 @@ import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
 import type { StorageProvider } from './core/adapters';
+import type { PartnerModuleController } from './core/http/controller';
+import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
+import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
+import { catalogsController } from './modules/catalogs/api';
+import { CatalogService } from './modules/catalogs/application';
+import { SqlCatalogRepository } from './modules/catalogs/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
@@ -199,6 +205,10 @@ export interface Platform {
     readonly provider: StorageProvider;
     readonly config: StorageConfig;
   };
+  /** The catalogs one organisation offers. */
+  readonly catalogsFor: (organizationId: string) => CatalogServiceType;
+  /** Module controllers that own an ORGANISATION's data rather than a store's. */
+  readonly partnerControllers: readonly PartnerModuleController[];
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -311,6 +321,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(distributionManifest);
   registry.register(filesManifest);
   registry.register(developerManifest);
+  registry.register(catalogsManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -1472,6 +1483,19 @@ export async function bootstrap(): Promise<Platform> {
 
   return {
     storage: { provider: storageProvider, config: storageConfig },
+    /**
+     * Built per organisation, like every other scoped service here: a catalog
+     * belongs to one partner, and a repository constructed outside that scope
+     * would edit whichever organisation happened to build it.
+     */
+    catalogsFor: (organizationId: string) =>
+      new CatalogService(new SqlCatalogRepository(executor, organizationId, dialect)),
+    partnerControllers: [
+      catalogsController({
+        catalogServiceFor: (organizationId) =>
+          new CatalogService(new SqlCatalogRepository(executor, organizationId, dialect)),
+      }),
+    ],
     mailer,
     verification,
     mfa,

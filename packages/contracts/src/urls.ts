@@ -343,6 +343,14 @@ export const developerPaths = {
   stores: (orgId: string, storeType?: DevStoreTab) =>
     storeType ? `${dev(orgId)}/stores?store_type=${storeType}` : `${dev(orgId)}/stores`,
   catalogs: (orgId: string) => `${dev(orgId)}/catalogs`,
+  /**
+   * Create and detail, following the platform's own resource convention:
+   * list `/{resource}`, create `/{resource}/new`, detail `/{resource}/{id}`.
+   * Declared beside the list rather than derived at a call site, so nothing
+   * spells a catalog's URL twice.
+   */
+  catalogNew: (orgId: string) => `${dev(orgId)}/catalogs/new`,
+  catalog: (orgId: string, id: string) => `${dev(orgId)}/catalogs/${id}`,
   apps: (orgId: string) => `${dev(orgId)}/apps`,
   appNew: (orgId: string) => `${dev(orgId)}/apps/new`,
   app: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}`,

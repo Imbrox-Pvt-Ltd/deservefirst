@@ -34,30 +34,31 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, §6 R1–R16, §9.3–§9.4:
 
-1. ~**5–6 hours** per pack.  
+1. ~**5–6 hours** per pack (**analyst owns volume** — briefs must include an **hour-budget table** of workstreams; packs that finish in ~20–45m are an analyst miss).  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
-3. `started_at` / `ended_at` in BLOCK B.  
+3. `started_at` / `ended_at` in BLOCK B — if wall **&lt; 3h**, coding agent must list skipped streams.  
 4. Browser proof + **visual parity vs SC** when UI touched (R16).  
 5. Injectability (R13).  
 6. **UI:** apps → `@deservefirst/ui` only. **May copy** reference source **into** our kit and own it. **Never** npm `@shopify/polaris*` (R8). Match SC **100%**. Colour later.  
 7. Pre-handoff smoke §9.8.1.  
-8. Instruction loop §9.8.2.
+8. Instruction loop §9.8.2.  
+9. **Do not hand off early:** if streams remain in the brief and CI is green, keep building until the hour budget is used or the brief’s mandatory streams are done.
 
 ## Current batch (source of truth)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `08` |
-| **Title** | Partner Catalogs + App distribution depth |
-| **Status** | `WAITING_ANALYST_VERIFY` — build depth moved to the Dev Dashboard 2026-08-08; the last hardcoded rail is gone |
-| **Gaps in scope** | `B03-003` remainder; `B03-005` apps depth slice |
-| **Detail brief** | `docs/parity/batches/BATCH-08-AGENT-BRIEF.md` |
+| **Batch ID** | `09` |
+| **Title** | Partner Catalogs product (B03-003) |
+| **Status** | `READY` — Batch 08 ACCEPT; **expanded hour-budget brief** (streams A–F, ~4.5–6h) — coding agent must consume the window |
+| **Gaps in scope** | `B03-003` Catalogs product (not honesty alone) |
+| **Detail brief** | `docs/parity/batches/BATCH-09-AGENT-BRIEF.md` (**re-read** — hour budget table is binding) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.14, §5–§6 · ADR 0006 |
-| **Out of scope** | Store Settings tree, Discounts/Markets products, npm `@shopify/*`, B01-006 |
+| **Out of scope** | Fake App ads, npm `@shopify/*`, store Discounts/Markets |
 
-**Previous batch:** `07` — **ACCEPT** store admin chrome (B01-007). Debt: Settings tree + list internals. Wall **~25.2m** — again undersized; Batch 08 **must** fill ~5–6h with product depth.  
-**Queued next:** after 08 — Content pages depth / Settings / security gate from gap register.
+**Previous batch:** `08` — **ACCEPT** Dev Dashboard Apps depth + `composeDeveloperNavigation` (B03-005 slice). Catalogs URL honest only; App ads/Org still open. Wall **~18.5m** — undersized again; Batch 09 **must** fill ~5–6h building Catalogs product.  
+**Queued next:** after 09 — **Batch 10 must be a full ~4.5–6h pack** with hour-budget streams (candidate: Content pages depth B02-004 + editor/SEO, **or** App ads + Org admin B03-003 remainder, **or** Settings tree B01-007 debt). Analyst will write a detailed brief before BLOCK A — not a one-page stub.
 
 ---
 
@@ -68,23 +69,24 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-08-AGENT-BRIEF.md` (entire)  
+2. `docs/parity/batches/BATCH-09-AGENT-BRIEF.md` (entire)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5.14, §5, §6  
 4. ADR 0006 ownership + visual amendments  
-5. Gaps B03-003 remainder + B03-005  
+5. Gap B03-003 Catalogs product  
 
-### Implementation rules (Batch 08)
+### Implementation rules (Batch 09)
 
-1. Advance Partner **Catalogs / App ads / Apps depth** with real module slices (~5–6h of product work).  
-2. `surface: 'partner'` only via `composePartnerNavigation` — **no merchant-rail leak** (R13).  
-3. Visual match SC Partner for touched UI via `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
-4. Honest empties (R5); domain-correct writes (§4.7).  
-5. Full ~**5–6 hours** — do not hand off after chrome tweaks.  
-6. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
+1. Follow **hour-budget streams A–F** in `BATCH-09-AGENT-BRIEF.md` — do not ship honesty-only or list-only stubs.  
+2. **Real Catalogs module** — list/create/detail (or drawer) + archive on `developerPaths.catalogs`.  
+3. `surface: 'developer'` + `composeDeveloperNavigation` — **no R13 regression**; no merchant leak.  
+4. Visual match SC Partner Catalogs via `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
+5. Wall time should be **multi-hour**. If under 3h, explain skipped streams in BLOCK B.  
+6. Honest empties only when zero rows (R5); real writes (§4.7).  
+7. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser proof on seed partner org.  
+1. Pre-handoff smoke + browser create→list on seed partner org.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Reply with **exactly BLOCK B**.  
@@ -99,19 +101,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 08: Partner Catalogs + App distribution depth.
+Current batch = Batch 09: Partner Catalogs product (B03-003).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~5–6 hours MANDATORY (Batches 05–07 finished in ~25–45m). Real Partner
-product modules/slices via composePartnerNavigation (R13). Match SC Partner
-UI via @deservefirst/ui (no @shopify/*). Honest empties (R5).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-09-AGENT-BRIEF.md
+(Batches 05–08 finished in ~18–45m — that was undersized; do not hand off early).
+Build a real Catalogs module (list/create/detail/archive) on the Dev Dashboard
+via composeDeveloperNavigation (R13). Match SC via @deservefirst/ui (no @shopify/*).
+No fake App ads. If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-08-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-09-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003, B03-005)
+- docs/parity/GAP-REGISTER.md (B03-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 reply with EXACTLY BLOCK B.
@@ -123,22 +127,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 08
+batch: 09
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B03-003 Catalogs slice; B03-005 versions»
+gaps_claimed_fixed: «e.g. B03-003 Catalogs product slice»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «Partner Catalogs / Apps on seed org»
-2. «merchant rail still free of Sales/Themes leak»
+1. «Dev Dashboard Catalogs — create → list after reload»
+2. «merchant rail still free of leak»
 seed_credentials_used: «partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «manifest surface partner / compose»
+extensibility_note: «catalogs module / surface developer»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -148,10 +152,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6.  
-2. Browser: Partner product paths claimed; no merchant leak; visual family.  
+2. Browser: Catalogs create→list; no merchant leak; visual family.  
 3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 08 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 09 only.  
 6. Reply **exactly BLOCK D**.  
 
 ---
@@ -166,7 +170,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Partner product paths + no merchant-rail leak. Do not trust the coding agent alone.
+Browser proof required — Catalogs create→list + no merchant-rail leak. Do not trust the coding agent alone.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
@@ -181,16 +185,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 08
+batch: 09
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «Partner product + merchant leak check + packages»
+- «Catalogs create→list + leak check + packages»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 08|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 09|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -200,90 +204,93 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 08 — Partner Catalogs + App distribution depth (B03-003 / B03-005)**
+**Batch 09 — Partner Catalogs product (B03-003)**
 
 | Field | Value |
 |---|---|
-| started_at | `2026-08-08T16:27:15Z` |
-| ended_at | `2026-08-08T16:45:47Z` |
-| CI | `pnpm check` 31/31 rules, 689 files · `pnpm run ci` 1554 tests, 0 fail |
+| started_at | `2026-08-08T18:04:10Z` |
+| ended_at | `2026-08-08T18:22:46Z` |
+| CI | `pnpm check` 31/31 rules, 706 files · `pnpm run ci` 1574 tests, 0 fail (+20) |
+| API | 19 checks end to end |
+| Browser | 13 checks, creating and publishing through the real form |
 
-### The last closed rail
+### A real module, not an honest page
 
-`DeveloperShell` still built its navigation from an array in the component —
-which §4.6.2 names outright: *"Dev Dashboard nav | Closed developer rail grown
-per feature in shell | Compose + contributions with surface `developer`"*.
-Adding Apps would have meant editing that component, and so would the next one.
+`Catalog` is an **organisation-scoped** entity — the platform derived the table,
+its index and its soft-delete column from the manifest, so there is no
+hand-written DDL. A catalog outlives any one client store and can be offered to
+several; store-scoping it would have meant one row per client for the same offer
+with no way to say they are the same one.
 
-So this batch added the **developer surface** — `NavigationSurface` gains
-`'developer'`, `coreDeveloperNavigation` is chrome only (Stores, and the way
-back to the partner organisation), and `composeDeveloperNavigation` merges by
-id and orders by position exactly as the other two shells do. All three rails
-now behave the same way; three rails behaving three ways is how a platform
-grows three sets of bugs.
+What it does: list (filtered by state), create, rename, publish, archive,
+restore, delete. All real writes, all tenant-scoped, all proven end to end.
 
-### What the contracts had been promising
+### The decisions worth naming
 
-`developerPaths` declared eleven URLs and served two. That is the "contract
-quietly becomes fiction" failure `dev-dashboard-owns-stores` was written after,
-and it only ever checked the roots. Now served, from the **real** API:
+- **A declared state machine (§4.7).** draft ⇄ published, either to archived,
+  archived back to **draft** — a catalog is usually archived because something
+  in it was wrong, so it comes back to be looked at rather than straight to
+  merchants. Invalid moves are a domain error, not a silent 200: publishing an
+  already-published catalog is refused, because "it worked" twice leaves a
+  partner unsure which time counted.
+- **The screen offers only the allowed moves.** It reads the same table, so
+  there is no button that exists in order to be refused (R5). A test pins the
+  two copies together.
+- **Handles are derived once and survive a rename**, for the reason a delivery
+  rate's code does: everything that refers to a catalog refers to it by handle,
+  and re-deriving on rename would repoint those references at nothing.
+- **Two catalogs of the same name are not an error.** An agency runs one "Spring
+  2026" per client; the second gets its own handle rather than a message telling
+  somebody to rename a thing they named correctly.
 
-| Path | Backed by |
+### A kernel gap this exposed
+
+`transport-is-thin` refused the first version of these endpoints, and it was
+right: they were in `main.ts`. The reason they were is that the module
+controller contract **guarantees a `storeId`** — so a module owning
+organisation data had nowhere to put its endpoints and grew the transport
+instead, which is how a kernel ends up with a section per module.
+
+So the contract gained a partner-scoped sibling: `PartnerModuleController`
+mounts under `/partners/{partnerId}/{moduleId}`, and the transport proves the
+caller works at the organisation and holds the permission once, for every such
+module. The catalogs endpoints moved into `modules/catalogs/api/`, `main.ts`
+lost the four hand-written routes, and the OpenAPI builder describes the new
+shape (no store header, a `partnerId` path parameter).
+
+### A bug the tests found
+
+`handleFrom` normalised with NFKD and then did not remove what NFKD produced,
+so `Ünïcode` decomposed to `u` + a combining mark and the word broke in half:
+`u-ni-code`. Fixed in the domain rather than in the test.
+
+### Not built, deliberately
+
+- **Catalog items** — the products, buyers and prices a catalog carries. The
+  detail screen says so instead of offering a picker that would throw the
+  choices away.
+- **App ads** and **Organization admin** (B03-003 remainder) — no product
+  decision to implement against, and a campaign list without a backend is the
+  fake this brief rules out.
+
+
+## Analyst checklist (Batch 09)
+
+- [ ] Catalogs create → list after reload on seed partner org  
+- [ ] Merchant rail free of partner/developer leak  
+- [ ] composeDeveloperNavigation / surface developer (R13); no `@shopify/*` (R8)  
+- [ ] Visual family vs SC Catalogs (R16)  
+- [ ] Real writes (R5/R7); ~5–6h pack (mandatory)  
+
+## Analyst filled fields (Batch 08 — ACCEPT)
+
+| Field | Value |
 |---|---|
-| `…/apps` | `GET /partners/{id}/apps` |
-| `…/apps/{id}` | the app record — client id and the three surfaces that exist |
-| `…/apps/{id}/versions` | `GET/POST …/versions` |
-| `…/apps/{id}/monitoring/api_health` | `GET …/health` |
-| `…/apps/{id}/monitoring/function` | `GET/POST …/functions` |
-| `…/catalogs` | nothing — and the page says so (R5) |
-
-`appLogs` and `appWebhookMonitoring` stay unserved: there is no backend behind
-them, and a placeholder for every declared URL would be five more screens
-claiming a product that does not exist.
-
-### The half-migration, finished
-
-Apps were on the partner surface while ADR 0001 D9 and the contracts both put
-building on the Dev Dashboard — so this batch briefly had **two apps lists**,
-which is the R10 the stores rule exists to refuse. The partner paths are now
-308 redirects and the rail's *App distribution* row points straight at the build
-surface, exactly as Stores has since Batch 03. Bookmarks keep working.
-
-### Two defects found by walking it
-
-1. **`AppVersions` and `AppHealth` hardcoded `/partners/${partnerId}/apps`** as
-   their back link — wrong on the Dev Dashboard, and a hardcoded path besides.
-   Both take a `backUrl` now, built from the contract by whichever surface
-   renders them.
-2. **`PartnerFrame` selected only on an exact path match**, so every app detail
-   page — versions, functions, API health — rendered with *nothing* selected in
-   the rail. Three clicks into a build surface it stopped saying where you were.
-   Now selected on descendants, with the same root guard the store admin has so
-   Overview does not light on every screen.
-
-### New guard
-
-`developer-nav-destinations` fails CI if the Dev rail advertises a path no
-builder produces or no page serves. Falsified before being trusted.
-
-### Not touched, and in scope for a later pack
-
-- **App ads** (B03-003 remainder) — no product, no backend, and I am not
-  shipping a fake campaign list.
-- **Organization admin** (B03-003 remainder).
-- App **logs** and **webhook monitoring** — both declared in contracts, neither
-  has an endpoint.
-- Partner **Catalogs** as a product: this batch serves the address honestly; the
-  B2B catalog model itself is unbuilt.
-
-
-## Analyst checklist (Batch 08)
-
-- [ ] Partner Catalogs / Apps depth paths live on seed org  
-- [ ] Merchant rail free of Sales/Themes leak  
-- [ ] composePartnerNavigation / surface partner (R13); no `@shopify/*` (R8)  
-- [ ] Visual family vs SC Partner for touched UI (R16)  
-- [ ] Honest empties (R5); ~5–6h pack (mandatory)  
+| Verdict | **ACCEPT** |
+| Evidence | Live Dev Dashboard `/dashboard/{org}/apps`: composed rail Stores/Apps/Catalogs/Partner org; apps list + register; Versions depth (`Billed App — versions`, Apps stays selected). Catalogs: honest “not part of this install” (R5). `/partners/…/apps` redirects to dashboard. Merchant `/store/acme-us`: no Sales/Themes leak. R13 `composeDeveloperNavigation` + `surface: 'developer'`; R8 clean. B03-003 Catalogs **product** + App ads/Org still open. Wall **18.5m** (`16:27:15Z`–`16:45:47Z`) — undersized; Batch 09 sized for Catalogs product. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 09 Catalogs product** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 07 — ACCEPT)
 
