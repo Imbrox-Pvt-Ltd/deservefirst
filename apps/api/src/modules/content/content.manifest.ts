@@ -93,12 +93,12 @@ export const contentManifest: ModuleManifest = {
   ],
 
   routes: [
-    { path: '/store/:handle/navigation', screen: 'ListScreen', entity: 'Menu', permission: 'content.read' },
-    { path: '/store/:handle/navigation/new', screen: 'CreateScreen', entity: 'Menu', permission: 'content.manage' },
-    { path: '/store/:handle/navigation/:id', screen: 'DetailScreen', entity: 'Menu', permission: 'content.read' },
-    { path: '/store/:handle/blogs', screen: 'ListScreen', entity: 'BlogPost', permission: 'content.read' },
-    { path: '/store/:handle/blogs/new', screen: 'CreateScreen', entity: 'BlogPost', permission: 'content.manage' },
-    { path: '/store/:handle/blogs/:id', screen: 'DetailScreen', entity: 'BlogPost', permission: 'content.read' },
+    { path: '/store/:handle/content/menus', screen: 'ListScreen', entity: 'Menu', permission: 'content.read' },
+    { path: '/store/:handle/content/menus/new', screen: 'CreateScreen', entity: 'Menu', permission: 'content.manage' },
+    { path: '/store/:handle/content/menus/:id', screen: 'DetailScreen', entity: 'Menu', permission: 'content.read' },
+    { path: '/store/:handle/content/articles', screen: 'ListScreen', entity: 'BlogPost', permission: 'content.read' },
+    { path: '/store/:handle/content/articles/new', screen: 'CreateScreen', entity: 'BlogPost', permission: 'content.manage' },
+    { path: '/store/:handle/content/articles/:id', screen: 'DetailScreen', entity: 'BlogPost', permission: 'content.read' },
     { path: '/store/:handle/pages', screen: 'ListScreen', entity: 'Page', permission: 'content.read' },
     { path: '/store/:handle/pages/new', screen: 'CreateScreen', entity: 'Page', permission: 'content.manage' },
     { path: '/store/:handle/pages/:id', screen: 'DetailScreen', entity: 'Page', permission: 'content.read' },
@@ -149,7 +149,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'menus',
       label: 'Menus',
-      path: '/store/:handle/navigation',
+      path: '/store/:handle/content/menus',
       parentId: 'content',
       section: 'primary',
       position: 43,
@@ -158,7 +158,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'blog-posts',
       label: 'Blog posts',
-      path: '/store/:handle/blogs',
+      path: '/store/:handle/content/articles',
       parentId: 'content',
       section: 'primary',
       position: 44,

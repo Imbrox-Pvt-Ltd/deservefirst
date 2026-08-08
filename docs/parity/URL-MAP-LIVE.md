@@ -32,14 +32,15 @@ Path shape under `/store/{handle}/…` is the shared convention. Host split (`ad
 | Dev Dashboard stores | `dev.shopify.com/dashboard/{org}/stores` | (folded into partner `/stores`) | MISSING host | D9 not built; DF `/partners/{id}/stores` is closest |
 | Dev Dashboard apps | `dev.shopify.com/dashboard/{org}/…` | folded into partner apps | MISSING host | |
 
-## Auth behaviour (Batch 01)
+## Auth behaviour (Batch 01) — accepted 2026-08-08
 
 | Behaviour | SC | DF | Verdict |
 |---|---|---|---|
-| Deep-link return after login | Expected (accounts rid flow) | Truncates to `/store/{h}`; multi-store drops to `/` | WRONG — B01-001/002 |
-| Post-login security review | Passkeys / 2FA / recovery summary | Not equivalent | PARTIAL / MISSING |
-| Passkeys | Recommended on security gate | Button “coming soon” on lookup | PARTIAL — B01-004 |
-| 2FA | Authenticator + SMS + security key + mobile prompts | Authenticator-style 2FA exists in DF | PARTIAL (SMS/keys TBD) |
+| Deep-link return after login | Expected (accounts rid flow) | Full path+query via middleware; multi-store auto-enters matching store | **PARITY** — B01-001/002 fixed |
+| Canonical identity entry | accounts host | `/lookup`; `/login` redirects | **PARITY** — B01-003 fixed |
+| Unavailable SSO | — | Text only, no fake buttons | **PARITY** — B01-004 fixed |
+| Post-login security review | Passkeys / 2FA / recovery summary | Not equivalent | PARTIAL / MISSING — B01-009 still open |
+| 2FA methods breadth | Authenticator + SMS + security key + mobile prompts | Authenticator-style 2FA exists in DF | PARTIAL (SMS/keys TBD) |
 
 ## WordPress wedge implication
 

@@ -6,10 +6,10 @@
 
 import { notFound } from 'next/navigation';
 
-import { BlogPostEditor } from '../../../../../components/BlogPostEditor';
-import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { BlogPostDto } from '../../../../../lib/types';
+import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
+import { ErrorState } from '../../../../../../components/ErrorState';
+import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import type { BlogPostDto } from '../../../../../../lib/types';
 
 export default async function BlogPostDetail({
   params,

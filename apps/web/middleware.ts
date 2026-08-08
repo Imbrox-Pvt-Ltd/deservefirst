@@ -25,6 +25,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { SESSION_COOKIE, signInUrl } from './lib/auth-entry';
+import { canonicalFor } from './lib/legacy-paths';
 
 /**
  * Prefixes that require somebody signed in.
@@ -57,6 +58,24 @@ function isProtected(pathname: string): boolean {
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  /**
+   * A moved admin path is canonicalised BEFORE the auth gate, deliberately.
+   *
+   * Gating first would work, but the `returnPath` it saved would be the old
+   * URL — so somebody signing in would be sent back to a path that immediately
+   * redirects again, and any link they copied out of the address bar would be
+   * the dead one. Canonicalising first means everything downstream, sign-in
+   * included, only ever sees the current URL.
+   *
+   * 308 rather than 307: the move is permanent, and a permanent status is what
+   * lets a browser and a crawler stop asking.
+   */
+  const canonical = canonicalFor(pathname);
+  if (canonical) {
+    return NextResponse.redirect(new URL(`${canonical}${search}`, request.url), 308);
+  }
+
   if (!isProtected(pathname)) return NextResponse.next();
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 

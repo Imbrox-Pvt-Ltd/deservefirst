@@ -8,10 +8,10 @@
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
-import { EntityList } from '../../../../components/EntityList';
-import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
-import { listQueryFrom } from '../../../../lib/stores';
+import { EntityList } from '../../../../../components/EntityList';
+import { ErrorState } from '../../../../../components/ErrorState';
+import { apiFetch, withSearch } from '../../../../../lib/api';
+import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'Title', defaultVisible: true },
@@ -54,7 +54,7 @@ export default async function BlogPostsPage({
       <EntityList
         title="Blog posts"
         handle={handle}
-        urlSegment="blogs"
+        urlSegment="content/articles"
         resourceName={{ singular: 'post', plural: 'posts' }}
         columns={COLUMNS}
         connection={connection}

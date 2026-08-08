@@ -7,10 +7,10 @@
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
-import { EntityList } from '../../../../components/EntityList';
-import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
-import { listQueryFrom } from '../../../../lib/stores';
+import { EntityList } from '../../../../../components/EntityList';
+import { ErrorState } from '../../../../../components/ErrorState';
+import { apiFetch, withSearch } from '../../../../../lib/api';
+import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'Title', defaultVisible: true },
@@ -52,7 +52,7 @@ export default async function MenusPage({
       <EntityList
         title="Menus"
         handle={handle}
-        urlSegment="navigation"
+        urlSegment="content/menus"
         resourceName={{ singular: 'menu', plural: 'menus' }}
         columns={COLUMNS}
         connection={connection}

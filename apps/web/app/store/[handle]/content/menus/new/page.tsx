@@ -4,7 +4,7 @@
  * Layer: web.
  */
 
-import { CreateForm } from '../../../../../components/CreateForm';
+import { CreateForm } from '../../../../../../components/CreateForm';
 
 export default async function NewMenu({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;

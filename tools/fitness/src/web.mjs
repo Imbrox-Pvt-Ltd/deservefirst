@@ -494,10 +494,104 @@ export const authorityFromSession = {
   },
 };
 
+
+/**
+ * §parity B02 — content admin URLs stay canonical.
+ *
+ * Two things must remain true once a path has moved, and both have failed in
+ * this repository before in other guises: the OLD segment must not come back as
+ * a real route, and the NEW one must actually exist. A half-migration — nav
+ * pointing one way, routes the other — is the state this rule exists to make
+ * impossible, because it is invisible until somebody clicks.
+ *
+ * The list of moves is read from `packages/contracts`, never restated here. A
+ * rule with its own copy of the table is a second source of truth that agrees
+ * only until one of them is edited.
+ */
+export const canonicalContentUrls = {
+  name: 'canonical-content-urls',
+  description: 'Moved admin paths stay moved, and their replacements exist (§parity B02)',
+  run(_sources, rootDir) {
+    const violations = [];
+
+    let moves;
+    try {
+      ({ legacyStorePaths: moves } = require(join(rootDir, 'packages/contracts/dist/index.js')));
+    } catch {
+      // Contracts not built: the rules that need it cannot judge, and guessing
+      // would report a violation that says more about the build than the code.
+      return violations;
+    }
+    if (!Array.isArray(moves) || moves.length === 0) return violations;
+
+    const tree = readRouteTree(rootDir);
+    if (!tree) return violations;
+
+    const storeNode = tree.children.get('store')?.children.get('[handle]');
+    if (!storeNode) return violations;
+
+    /** Walks `a/b/c` through the route tree, returning the node or null. */
+    const nodeAt = (path) => {
+      let node = storeNode;
+      for (const segment of path.split('/')) {
+        node = node?.children.get(segment);
+        if (!node) return null;
+      }
+      return node;
+    };
+
+    for (const move of moves) {
+      const stale = nodeAt(move.from);
+      if (stale?.hasPage) {
+        violations.push(
+          violation(
+            `apps/web/app/store/[handle]/${move.from}/page.tsx`,
+            1,
+            'canonical-content-urls',
+            `"${move.from}" moved to "${move.to}" but is a real route again — ` +
+              'the old path must redirect, not serve',
+          ),
+        );
+      }
+
+      if (!nodeAt(move.to)?.hasPage) {
+        violations.push(
+          violation(
+            'packages/contracts/src/urls.ts',
+            1,
+            'canonical-content-urls',
+            `"${move.to}" is declared canonical but no page serves it — ` +
+              'the redirect would land on a 404',
+          ),
+        );
+      }
+    }
+
+    // The navigation must name the canonical paths, not the moved-from ones.
+    for (const [path, source] of navigationPaths(rootDir)) {
+      const segment = path.split('/').filter(Boolean)[2];
+      const moved = moves.find((entry) => entry.from === segment);
+      if (moved) {
+        violations.push(
+          violation(
+            source,
+            1,
+            'canonical-content-urls',
+            `navigation links to "${segment}", which moved to "${moved.to}"`,
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   polarisNeedsClient,
   screenDestinations,
   transportIsThin,
   authorityFromSession,
+  canonicalContentUrls,
 ];

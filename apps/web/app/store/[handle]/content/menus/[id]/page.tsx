@@ -6,10 +6,10 @@
 
 import { notFound } from 'next/navigation';
 
-import { ErrorState } from '../../../../../components/ErrorState';
-import { MenuEditor } from '../../../../../components/MenuEditor';
-import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { MenuDto } from '../../../../../lib/types';
+import { ErrorState } from '../../../../../../components/ErrorState';
+import { MenuEditor } from '../../../../../../components/MenuEditor';
+import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import type { MenuDto } from '../../../../../../lib/types';
 
 export default async function MenuDetail({
   params,

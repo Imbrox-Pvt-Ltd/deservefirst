@@ -22,14 +22,16 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `01` |
-| **Title** | Auth, redirects, returnPath, canonical lookup |
-| **Status** | `WAITING_ANALYST_VERIFY` |
-| **Gaps in scope** | `B01-001`, `B01-002`, `B01-003`, `B01-004` |
-| **Detail brief** | `docs/parity/batches/BATCH-01-AGENT-BRIEF.md` |
+| **Batch ID** | `02` |
+| **Title** | Content URL canonicalisation (articles, menus) + Files honesty |
+| **Status** | `READY_FOR_CODING_AGENT` |
+| **Gaps in scope** | `B02-001`, `B02-002`, `B02-005` |
+| **Detail brief** | `docs/parity/batches/BATCH-02-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards (rule book)** | `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` — especially §2.1 shuttle, §4–§6 |
-| **Out of scope** | B02 Content URLs, B03 Partner/Dev, Files module, visual SC clone, `@shopify/*` packages |
+| **Out of scope** | B02-003 Files media library product, B03 Partner/Dev, auth (Batch 01 accepted), `@shopify/*` packages |
+
+**Previous batch:** `01` — **ACCEPT** (2026-08-08). Gaps B01-001…004 fixed.
 
 ---
 
@@ -48,20 +50,21 @@ You are implementing code. You are **not** the browser analyst.
 ### Required reading order
 
 1. This **Current batch** table  
-2. `docs/parity/batches/BATCH-01-AGENT-BRIEF.md`  
+2. `docs/parity/batches/BATCH-02-AGENT-BRIEF.md`  
 3. `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, §4, §5, §6  
 4. Matching rows in `docs/parity/GAP-REGISTER.md` for in-scope gap IDs only  
+5. `docs/parity/URL-MAP-LIVE.md` for SC path evidence  
 
-### Implementation rules (Batch 01)
+### Implementation rules (Batch 02)
 
-1. Proper fix, not a patch. Manageable later. No hardcoded hosts, store handles, tenant ids, brand strings, or competitor names.  
-2. Auth gate preserves **FULL** `returnPath` (middleware or equivalent). Layouts must **NOT** truncate to `/store/{handle}`.  
-3. Canonical identity entry is `/lookup`. `/login` redirects to `/lookup` preserving query (`rid`, `returnPath`, `intent`).  
-4. `store-select` must **NOT** drop `returnPath` (`PasswordStep`, `MfaStep`, signup success).  
-5. No fake enabled SSO buttons — hide or one honest disabled state until providers exist.  
-6. Tests must fail if `returnPath` is truncated or discarded.  
+1. Proper fix, not a patch. Canonical paths in `packages/contracts` + app routes + redirects from old paths.  
+2. Blog posts admin URL = `/store/{h}/content/articles` (SC). Redirect `/blogs` → that.  
+3. Menus admin URL = `/store/{h}/content/menus` (SC). Redirect `/navigation` → that.  
+4. Do **not** build Files storage/CDN. Keep honest placeholder or hide nav — no fake upload (R5).  
+5. No hardcoded hosts/handles/brand. No `@shopify/*`.  
+6. Tests/fitness must fail if old paths return without redirect.  
 7. `pnpm check` / relevant tests green.  
-8. Do not start the next batch. Do not claim full SC parity.  
+8. Do not start Batch 03.  
 
 ### When you finish
 
@@ -73,7 +76,7 @@ You are implementing code. You are **not** the browser analyst.
 
 ## BLOCK A — human pastes this to the coding agent
 
-> Human: copy everything inside the fence below into the coding-agent chat.
+> Human: copy everything inside the fence below into the coding-agent chat. Or run `pnpm parity:a`.
 
 ```
 You are the CODING AGENT for DeserveFirst parity.
@@ -81,15 +84,16 @@ You are the CODING AGENT for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Also open that file's "Current batch" table — that is your scope.
+Also open that file's "Current batch" table — that is your scope (Batch 02).
 
 Do NOT follow BLOCK C or BLOCK D in that file (those are for the analyst/human).
 Do NOT act as the browser analyst. Do NOT start the next batch.
 
 Implement the batch using:
-- docs/parity/batches/BATCH-01-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-02-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §4–§6
 - docs/parity/GAP-REGISTER.md (in-scope gap IDs only)
+- docs/parity/URL-MAP-LIVE.md
 
 When finished: update ACTIVE-AGENT-ISSUE.md status + "Coding agent filled fields",
 then reply with EXACTLY BLOCK B from that file (every field filled).
@@ -103,9 +107,9 @@ Coding agent: replace every `«…»`. Output nothing before/after except this b
 
 ```
 ### PARITY_HANDOFF
-batch: 01
+batch: 02
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B01-001, B01-002, B01-003, B01-004»
+gaps_claimed_fixed: «e.g. B02-001, B02-002, B02-005»
 gaps_not_fixed: «none or list»
 files_changed:
 - «path»
@@ -126,7 +130,7 @@ standards_self_check: «no R1–R12 knowingly violated — or list concerns»
 
 ## ANALYST — START HERE
 
-You run when the human pastes **BLOCK C**. You do **not** implement features unless rework is tiny and already rejected once for process reasons — your job is verify + accept/reject + advance the issue file.
+You run when the human pastes **BLOCK C**. You do **not** implement features — verify + accept/reject + advance the issue file.
 
 1. Read Current batch + standards §5–§6.  
 2. Run browser steps from the embedded BLOCK B **and** [Analyst checklist](#analyst-checklist).  
@@ -139,7 +143,7 @@ You run when the human pastes **BLOCK C**. You do **not** implement features unl
 
 ## BLOCK C — human pastes this to the analyst
 
-> Human: copy the fence below; replace the middle with the coding agent’s full BLOCK B.
+> Human: run `pnpm parity:c`, then put the coding agent’s BLOCK B in the middle.
 
 ```
 You are the ANALYST for DeserveFirst parity.
@@ -165,7 +169,7 @@ Analyst: replace every `«…»`.
 
 ```
 ### PARITY_VERDICT
-batch: 01
+batch: 02
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
@@ -174,7 +178,7 @@ evidence:
 - «what you verified in browser / tests»
 rework_required:
 - «if REJECT: exact required fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 01|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 02|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -188,35 +192,35 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | `WAITING_ANALYST_VERIFY` |
-| Gaps claimed fixed | B01-001, B01-002, B01-003, B01-004 |
-| Files changed | `apps/web/middleware.ts` (new), `apps/web/lib/auth-entry.ts` (new), `apps/web/tests/auth-entry.test.mjs` (new), `apps/web/app/store/[handle]/layout.tsx`, `apps/web/app/page.tsx`, `apps/web/app/enter/[handle]/route.ts`, `apps/web/app/platform/layout.tsx`, `apps/web/app/partners/layout.tsx`, `apps/web/app/partners/signup/page.tsx`, `apps/web/app/partners/signup/create-organization/page.tsx`, `apps/web/app/create-store/page.tsx`, `apps/web/app/account/security/page.tsx`, `apps/web/app/store/[handle]/settings/[[...section]]/page.tsx`, `apps/web/app/store/[handle]/oauth/authorize/page.tsx`, `apps/web/components/auth/PasswordStep.tsx`, `apps/web/components/auth/MfaStep.tsx`, `apps/web/components/SignInAlternatives.tsx` |
-| Tests run | `pnpm check` exit 0 (27 fitness checks); `pnpm ci` exit 0 (1491 tests); `node --experimental-strip-types --test apps/web/tests/auth-entry.test.mjs` 10/10, falsified by reintroducing both bugs (3 fail each) |
-| Browser verify steps | See BLOCK B — deep link, deep link + query, store home, logout re-gate, no SSO controls |
-| Risks | `/partners/signup` still gated by the partners layout (Batch 03); middleware checks cookie presence only, by design |
-| Date | 2026-08-08 |
+| Status | |
+| Gaps claimed fixed | |
+| Files changed | |
+| Tests run | |
+| Browser verify steps | |
+| Risks | |
+| Date | |
 
 ---
 
-## Analyst checklist
+## Analyst checklist (Batch 02)
 
-- [ ] Logged out → `/store/acme-us/products` → after login land on **`/store/acme-us/products`**
-- [ ] Logged out → `/store/acme-us` → correct store intent preserved
-- [ ] `/login?returnPath=/store/acme-us` → `/lookup?returnPath=…`
-- [ ] Logout → protected URL redirects with **full** returnPath
-- [ ] No fake enabled SSO buttons on lookup
-- [ ] Cited tests / `pnpm check` green
-- [ ] No R1–R12 patch/hardcode/fake-affordance
+- [ ] `/store/acme-us/content/articles` → Blog posts list  
+- [ ] `/store/acme-us/blogs` → redirects to `…/content/articles`  
+- [ ] `/store/acme-us/content/menus` → Menus list; `/navigation` redirects  
+- [ ] Content nav hrefs use canonical paths  
+- [ ] Files: honest placeholder or hidden — no fake upload  
+- [ ] Cited tests / `pnpm check` green  
+- [ ] No R1–R12  
 
-## Analyst filled fields
+## Analyst filled fields (Batch 01 — closed)
 
 | Field | Value |
 |---|---|
-| Verdict | |
-| Evidence | |
-| Rework | |
-| Next batch prepared in this file? | |
-| Date | |
+| Verdict | **ACCEPT** |
+| Evidence | Middleware preserves full returnPath incl. query; `/login`→`/lookup`; multi-store login landed on `/store/acme-us/products`; SSO is text not buttons; auth-entry 10/10 tests |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 02** |
+| Date | 2026-08-08 |
 
 ---
 

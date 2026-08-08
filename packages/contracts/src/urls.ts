@@ -169,10 +169,26 @@ export const storePaths = {
   pageNew: (h: string) => `${store(h)}/pages/new`,
   page: (h: string, id: string) => `${store(h)}/pages/${id}`,
   files: (h: string) => `${store(h)}/content/files`,
-  blogs: (h: string) => `${store(h)}/blogs`,
+  /**
+   * Blog posts and menus live under `content/`, matching the reference admin.
+   *
+   * They were `/blogs` and `/navigation`, which put two Content children
+   * outside `content/` and gave menus a segment that did not match its own
+   * label. Theme and app authors navigate by muscle memory and by these paths;
+   * a divergent admin URL is a divergence every tool built on top inherits
+   * (gaps B02-001, B02-002).
+   *
+   * The old paths still resolve — see `legacyStorePaths` below — so bookmarks
+   * do not 404.
+   */
+  articles: (h: string) => `${store(h)}/content/articles`,
+  articleNew: (h: string) => `${store(h)}/content/articles/new`,
+  article: (h: string, id: string) => `${store(h)}/content/articles/${id}`,
   blogPost: (h: string, blogId: string, postId: string) =>
-    `${store(h)}/blogs/${blogId}/posts/${postId}`,
-  navigation: (h: string) => `${store(h)}/navigation`,
+    `${store(h)}/content/articles/${blogId}/posts/${postId}`,
+  menus: (h: string) => `${store(h)}/content/menus`,
+  menuNew: (h: string) => `${store(h)}/content/menus/new`,
+  menu: (h: string, id: string) => `${store(h)}/content/menus/${id}`,
 
   // Sales channels
   onlineStore: (h: string) => `${store(h)}/online-store`,
@@ -199,6 +215,25 @@ export const storePaths = {
     return `${store(h)}/bulk/${entity.toLowerCase()}?${params.toString()}`;
   },
 } as const;
+
+/**
+ * Admin paths that MOVED, and where they moved to.
+ *
+ * A table rather than a redirect written into each route file, because three
+ * things need the same answer and must not drift: the redirect routes, the
+ * fitness rule that fails if a canonical path regresses, and anybody reading
+ * this to find out what changed.
+ *
+ * Entries are permanent. A moved admin URL is a bookmark somebody already has,
+ * and removing the redirect later is the same breakage, deferred.
+ */
+export const legacyStorePaths: readonly { readonly from: string; readonly to: string }[] = [
+  // gap B02-001 — the reference admin calls these articles.
+  { from: 'blogs', to: 'content/articles' },
+  // gap B02-002 — the label said Menus while the path said navigation.
+  { from: 'navigation', to: 'content/menus' },
+];
+
 
 // ---------------------------------------------------------------------------
 // Store settings — rendered as an overlay above the admin, with real URLs.
