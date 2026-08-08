@@ -39,6 +39,40 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const pending = new Map();
 const send = (m, p = {}, s) => new Promise((res) => { const msg = { id: ++id, method: m, params: p, ...(s ? { sessionId: s } : {}) }; pending.set(msg.id, res); ws.send(JSON.stringify(msg)); });
 
+/**
+ * The store admin's chrome, measured off
+ * `out/screenshots/admin/home/interactions/admin__products.png` (2880×1866, a
+ * 2x capture of a 1440×933 viewport) by decoding its pixels.
+ *
+ * The two background values are the ones worth reading twice. The reference
+ * puts the GREY on the rail and near-white in the content pane; this product
+ * had them the other way round, which is not a shade difference — it inverts
+ * which half of the screen reads as furniture and which reads as the work.
+ */
+const WANT_ADMIN = {
+  'bar height': '56px',
+  'bar bg': 'rgb(10, 10, 10)',
+  'rail width': '240px',
+  'rail bg': 'rgb(235, 235, 235)',
+  'content bg': 'rgb(251, 251, 251)',
+  'nav row height': '28px',
+  'nav row font': '14px',
+  'selected row bg': 'rgb(250, 250, 250)',
+  // Every top-level row draws a glyph. A row without one starts its label at
+  // the CHILD label column and reads as a sub-item of the row above it.
+  'rows missing a glyph': 'none',
+  /**
+   * The reference's own rows, in the reference's order.
+   *
+   * Not an exact sequence: this product has sections the reference does not
+   * (Requests is its own concept) and draws reference sections it has not built
+   * as honest placeholders. What must hold is that the rows SC has appear in
+   * the order SC has them — which is what broke when contributions were
+   * appended and Orders rendered after Analytics.
+   */
+  'reference rows in order': 'Home > Orders > Products > Customers > Growth > Discounts > Content > Markets > Analytics > Online Store > Agentic',
+};
+
 // What the reference capture measures, in CSS pixels.
 const WANT = {
   'top bar height': '56px',
@@ -144,6 +178,84 @@ try {
       `${ok ? 'PASS' : 'FAIL'}  ${('title · ' + label).padEnd(24)} ${(t.size + ' / ' + t.weight).padEnd(22)} (reference ${wantSize} / ${wantWeight})` +
       (t.inline.includes('font-size') ? '  inline font-size present' : ''),
     );
+  }
+
+  // --- store admin chrome ----------------------------------------------------
+  // A different shell with its own reference capture, so its own table.
+  const adminSession = process.env.ADMIN_SESSION;
+  if (adminSession) {
+    const { readFileSync: rf } = await import('node:fs');
+    const store = JSON.parse(rf(adminSession, 'utf8'));
+    /**
+     * The store's own session, not the partner's.
+     *
+     * The partner cookie set at the top of this run is scoped to a partner, and
+     * `/store/{handle}` with it lands on the sign-in bounce — where none of the
+     * admin selectors exist. That reported "admin chrome not found", which is
+     * true and unhelpful.
+     */
+    const [adminName, adminValue] = store.cookie.split('=');
+    await send('Network.setCookie', {
+      name: adminName, value: adminValue, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax',
+    }, sessionId);
+    await send('Page.navigate', { url: `http://localhost:5200/store/${store.handle}` }, sessionId);
+    await wait(2600);
+
+    const { result: adminResult } = await send('Runtime.evaluate', {
+      expression: `(() => {
+        const px = (n) => Math.round(n) + 'px';
+        const bar = document.querySelector('.df-topbar');
+        const rail = document.querySelector('.df-nav');
+        const row = document.querySelector('.df-navrow');
+        const sel = document.querySelector('.df-navrow--selected') || row;
+        const main = document.querySelector('.df-main');
+        // Say what is missing rather than throwing: a selector that stopped
+        // matching is the most likely reason this file ever goes wrong, and an
+        // undefined result tells nobody which one.
+        if (!bar || !rail || !row || !main) {
+          return JSON.stringify({ missing: [['bar', bar], ['rail', rail], ['row', row], ['main', main]].filter(([, el]) => !el).map(([name]) => name).join(', ') });
+        }
+        return JSON.stringify({
+          'bar height': px(bar.getBoundingClientRect().height),
+          'bar bg': getComputedStyle(bar).backgroundColor,
+          'rail width': px(rail.getBoundingClientRect().width),
+          'rail bg': getComputedStyle(rail).backgroundColor,
+          'content bg': getComputedStyle(main).backgroundColor,
+          'nav row height': px(row.getBoundingClientRect().height),
+          'nav row font': getComputedStyle(row).fontSize,
+          'selected row bg': getComputedStyle(sel).backgroundColor,
+          'rows missing a glyph': (() => {
+            const bare = [...document.querySelectorAll('.df-navrow')]
+              .filter((el) => !el.className.includes('df-navrow--child'))
+              .filter((el) => !el.querySelector('.df-icon'))
+              .map((el) => el.textContent.trim())
+              .filter((label) => label && label !== 'Add');
+            return bare.length === 0 ? 'none' : bare.join(', ');
+          })(),
+          'reference rows in order': (() => {
+            const REFERENCE = ['Home','Orders','Products','Customers','Growth','Discounts','Content','Markets','Analytics','Online Store','Agentic'];
+            const ours = [...document.querySelectorAll('.df-navrow')]
+              .filter((el) => !el.className.includes('df-navrow--child'))
+              .map((el) => (el.querySelector('.df-navrow__label') || el).textContent.trim());
+            return ours.filter((label) => REFERENCE.includes(label)).join(' > ');
+          })(),
+        });
+      })()`,
+      returnByValue: true,
+    }, sessionId);
+
+    const admin = JSON.parse(adminResult.value);
+    console.log('');
+    if (admin.missing) {
+      console.log(`FAIL  admin chrome not found on the page: ${admin.missing}`);
+      bad++;
+    } else {
+      for (const [k, want] of Object.entries(WANT_ADMIN)) {
+        const ok = admin[k] === want;
+        if (!ok) bad++;
+        console.log(`${ok ? 'PASS' : 'FAIL'}  ${('admin · ' + k).padEnd(24)} ${String(admin[k]).padEnd(22)} (reference ${want})`);
+      }
+    }
   }
 
   console.log(bad === 0 ? '\nevery measured value matches the capture' : `\n${bad} mismatch(es)`);

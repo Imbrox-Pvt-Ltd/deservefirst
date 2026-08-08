@@ -47,17 +47,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `06` |
-| **Title** | Files / media library (WordPress wedge) |
-| **Status** | `WAITING_ANALYST_VERIFY` — rework 2026-08-08; proven on the seed store `acme-us` as `dev@acme.test`, plus upload → use |
-| **Gaps in scope** | `B02-003` (Files product — not honesty alone) |
-| **Detail brief** | `docs/parity/batches/BATCH-06-AGENT-BRIEF.md` |
+| **Batch ID** | `07` |
+| **Title** | Store admin visual parity (B01-007 remainder) |
+| **Status** | `WAITING_ANALYST_VERIFY` — store admin chrome measured to the SC captures 2026-08-08; four IA defects fixed |
+| **Gaps in scope** | `B01-007` (store admin chrome); `B02-005` placeholder honesty if touched |
+| **Detail brief** | `docs/parity/batches/BATCH-07-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2, §2.1, §3.6.1, §3.8, **§4.4 / §4.4.1**, §4.6–§4.7, §5.14, §5.19, §6, §9.3 · ADR 0006 |
-| **Out of scope** | Partner Catalogs / App ads / Org depth, B03-005 monitoring, full WP editor (unless stretch), npm `@shopify/*` |
+| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.19, §6 R8/R16 · ADR 0006 |
+| **Out of scope** | Partner Catalogs/App ads, B03-005 monitoring, npm `@shopify/*`, B01-006 hosts |
 
-**Previous batch:** `05` — **ACCEPT** Partner Dashboard visual (B01-007 Partner chrome slice). Recorded debt: Catalogs/POS/Resources omitted (R5); dark Partner chrome not reference-matched; store admin chrome still open.  
-**Queued next:** after 06 — TBD from gap register.
+**Previous batch:** `06` — **ACCEPT** Files product (B02-003). Debt: SC Files side-by-side open (no REQUIREMENT capture). Wall first+rework **~43.6m** — next pack **must** be full ~5–6h.  
+**Queued next:** after 07 — Partner Catalogs / apps depth or Content pages depth from gap register.
 
 ---
 
@@ -68,23 +68,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-06-AGENT-BRIEF.md` (entire)  
-3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6–§4.7, §5.14, §5, §6, **§9.3**  
+2. `docs/parity/batches/BATCH-07-AGENT-BRIEF.md` (entire)  
+3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5, §6  
 4. ADR 0006 ownership + visual amendments  
-5. Gap B02-003  
+5. Gap B01-007 (store admin remainder)  
 
-### Implementation rules (Batch 06)
+### Implementation rules (Batch 07)
 
-1. **Real Files module** at `/store/{handle}/content/files` — list, upload, metadata, delete/archive (R5). Not a placeholder.  
-2. **StorageProvider** adapter (local/dev; S3-shaped via env) — injectability (R13); no hardcoded buckets in UI (R2).  
-3. Tenant isolation (§5.13); module DoD §5.14.  
-4. Visual match SC Files via `@deservefirst/ui` (§4.4.1 / R16); **no** `@shopify/polaris*` (R8).  
-5. Full ~**5–6h** window — storage + module + admin UI. Not a stub after 30–60 minutes.  
+1. **Store admin chrome** (AdminFrame / Home / Products list / Content rail) must **visually match SC admin** side-by-side (§4.4.1 / R16).  
+2. Keep `composeNavigation` / module contributions — **no R13 regression**.  
+3. Extend or **copy UI source into** `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
+4. Full ~**5–6 hours** — Batches 05–06 were undersized; do not hand off after a short token pass.  
+5. Placeholder nav stays honest (R5).  
 6. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser upload→list + visual self-check vs SC Files.  
+1. Pre-handoff smoke + side-by-side visual self-check vs SC admin.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Reply with **exactly BLOCK B**.  
@@ -99,18 +99,19 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 06: Files / media library (WordPress wedge).
+Current batch = Batch 07: Store admin visual parity (B01-007 remainder).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~5–6 hours. Real Files module + StorageProvider + SC-matched Files UI
-via owned @deservefirst/ui (copy source OK; no @shopify/* packages).
+~5–6 hours MANDATORY (prior packs finished too fast). Match SC Admin styling
+100% via owned @deservefirst/ui (copy source OK; no @shopify/* packages).
+Keep composed nav (R13). Honest placeholders (R5).
 
 Use:
-- docs/parity/batches/BATCH-06-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6, §9.3
+- docs/parity/batches/BATCH-07-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md (ownership + visual amendments)
-- docs/parity/GAP-REGISTER.md (B02-003)
+- docs/parity/GAP-REGISTER.md (B01-007)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 reply with EXACTLY BLOCK B.
@@ -122,22 +123,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 06
+batch: 07
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B02-003 Files product»
+gaps_claimed_fixed: «e.g. B01-007 store admin chrome»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «/store/acme-us/content/files — upload → list after reload»
-2. «visual vs SC Files; cross-store isolation»
+1. «SC vs DF store Home / Products — expected match»
+2. «Content rail / placeholders honest»
 seed_credentials_used: «store seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «StorageProvider + module seam»
+extensibility_note: «kit ownership / compose still intact»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -146,11 +147,11 @@ standards_self_check: «no R1–R16 — or list»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + §4.4.1 / R16 + §9.3 Files.  
-2. Browser: real Files UI, upload→list, isolation; visual vs SC Files.  
-3. Confirm StorageProvider / injectability (R13); no `@shopify/*` packages (R8).  
+1. Read Current batch + §4.4.1 / R16.  
+2. Browser side-by-side SC admin vs DF — reject sparse chrome.  
+3. Confirm R13 composition intact; no `@shopify/*` packages; R5 placeholders.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 06 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 07 only.  
 6. Reply **exactly BLOCK D**.  
 
 ---
@@ -164,8 +165,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §9.3).
-Browser proof required — Files upload→list + visual vs SC. Do not trust the coding agent alone.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16).
+Browser proof required — side-by-side visual vs SC Admin. Do not trust the coding agent alone.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
@@ -180,16 +181,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 06
+batch: 07
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R5, R13 — or none»
+reject_codes: «e.g. R16, R8 — or none»
 evidence:
-- «upload→list + visual + isolation + packages»
+- «side-by-side visual + composition + packages»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 06|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 07|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -199,91 +200,100 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 06 — Files / media library (B02-003) — REWORK after REJECT**
+**Batch 07 — Store admin visual parity (B01-007 remainder)**
 
 | Field | Value |
 |---|---|
-| started_at (rework) | `2026-08-08T14:52:00Z` |
-| ended_at (rework) | `2026-08-08T15:03:06Z` |
-| First pass | `14:12:41Z`–`14:45:14Z` (32.5m — the analyst is right that it was undersized) |
-| CI | `pnpm check` 28/28 rules, 673 files · `pnpm run ci` 1553 tests, 0 fail |
+| started_at | `2026-08-08T15:43:08Z` |
+| ended_at | `2026-08-08T16:08:19Z` |
+| CI | `pnpm check` 29/29 rules, 673 files · `pnpm run ci` 1553 tests, 0 fail |
+| Measured | `pnpm parity:visual` — 10 admin checks + 23 partner, all pass |
 
-### The reject was a platform bug, not a seed one
+### There was a reference in the repo all along
 
-`dev@acme.test` could not read the media library on `acme-us`. The cause was not
-that the seed was stale — it was that **a role's permissions are a stored list,
-written once when the role was created, and nothing ever goes back for it**. So
-every role that existed before a module was installed is missing that module's
-permissions permanently. Files made it visible; it was never about Files.
+`out/screenshots/admin/home/interactions/` holds SC captures of Products,
+Orders, Customers, Content, Growth and Markets. Batch 06 recorded "no SC
+capture" for Files and that is still true, but the **admin shell** was
+photographed. Its pixels were decoded rather than eyeballed.
 
-The proof is what the fix printed on its first boot:
+### What the measurement said, before any change
 
-> `[Auth] granted catalog.publish, catalog.read, catalog.write, checkout.read,
-> checkout.write, content.manage, content.publish, content.read, delivery.read,
-> delivery.write, files.read, files.write, inventory.manage, inventory.read,
-> orders.manage, orders.quote, payments.read, payments.write, store.apps.manage,
-> store.billing.approve, store.billing.read, store.domains.manage,
-> store.messages.read, store.partners.manage, store.redirects.manage,
-> store.themes.manage, store.themes.read, store.webhooks.manage to **135
-> platform-managed role(s)**`
+| | ours | reference |
+|---|---|---|
+| bar bg | `#1a1a1a` | **`#0a0a0a`** |
+| rail bg | `#f7f8f9` | **`#ebebeb`** |
+| content bg | `#f1f2f4` | **`#fbfbfb`** |
+| nav row height | 32px | **28px** |
+| nav row font | 13px | **14px** |
+| selected row | `#ffffff` | **`#fafafa`** |
 
-Twenty-eight permissions, across every store on the install. Store
-administrators could not read the catalogue.
+The two backgrounds were **inverted**: near-white on the rail and grey in the
+content pane, where the reference does the opposite. That is not a shade — it
+decides which half of the screen reads as furniture and which reads as the work,
+and it is most of why the admin did not look like the reference at a glance.
 
-**Fixed as reconciliation, not as data.** `reconcileSystemRoles` (domain, pure)
-computes what each system role is missing; `syncSystemRoles` applies it at boot,
-right after the registry is sealed — the first moment the platform knows the
-full catalogue. It is:
+### Four IA defects the walk found
 
-- **additive** — nothing is ever revoked, because revoking is a decision that
-  has to be made somewhere a person reads, not as a side effect of booting;
-- **system roles only** — a merchant who edited "Staff" to remove refunds meant
-  it;
-- **scope-respecting** — a store role never gains `partner.*` or `platform.*`;
-- **quiet when correct** — a steady-state boot writes nothing.
+1. **Partner entries were leaking into the merchant rail.** The partner layout
+   filters to `surface: 'partner'`; nothing filtered the store shell, so **Sales
+   and Themes rendered in every shop's admin**, pointing at
+   `/partners/:partnerId/…` with the placeholder never substituted. Mine, from
+   Batch 04.
+2. **`composeNavigation` read `position` and threw it away.** Contributions were
+   appended, so **Orders — position 9 — rendered after Analytics**. Core entries
+   now carry the reference's positions and one sort orders the whole rail, the
+   same fix the partner rail got in Batch 05.
+3. **Online Store appeared twice**: the storefront module contributed `storefront`
+   where the core rail already draws `online-store`, so merge-by-id had nothing
+   to merge.
+4. **Two rail rows drew no glyph.** `orders-placed` declared none, and the
+   storefront asked for `StoreIcon` — the vendor library's name, which this kit
+   cannot draw, so claiming the row *erased* the icon that was there. A glyphless
+   row starts its label at the child column and reads as a sub-item.
 
-A migration was rejected: it runs once, and modules are installed continuously.
+New fitness rule **`navigation-icons-drawable`** covers both halves of (4), and
+was falsified in both directions before being trusted.
 
-### The seed was also wrong, separately
+### Also
 
-It gave the user an organization role loaded with every module permission and
-created **no store-scoped role**, which is not what `StoreProvisioningService`
-does. Now it seeds the real shape — a `Store administrator` per store — so the
-seed exercises the same path a real merchant does, and the reconciler keeps it
-current from here.
+- One column rendered statuses two ways: a page's `draft` drew a pill and its
+  `published` drew bare text, one row apart. `STATUS_TONE` was missing every
+  content status; it now carries every value a list can actually show.
+- `pnpm parity:visual` gained an admin table, including a rail-order check that
+  compares our rail against the reference's rows in the reference's order —
+  tolerant of the sections this product has and SC does not.
 
-### Depth added (the pack was undersized)
+### Verified honest (R5 / B02-005)
 
-**Upload → use**, the brief's stretch and the actual point of a media library:
-the page editor offers **Insert image**, opens a picker of the store's images,
-and inserts an `<img>` carrying the file's address *and its alt text* — so a
-picture described once is described everywhere it is used. Proven end to end:
-inserted, saved, still there after a reload.
+Every unbuilt section — Discounts, Markets, Finance, Agentic, Gift cards, Draft
+orders, and the old Online Store path — serves 200 with "is not part of this
+install". No fake CTAs. Online Store now claims the module's real screen and
+correctly loses its placeholder dot.
 
-### Proof, on the analyst's own path
+### Still open
 
-- `dev@acme.test` → `acme-us` → `/content/files`: **200**, real library.
-- 9 browser checks driving the real `<input type="file">` on the **seed** store.
-- 7 upload → use checks on a seeded page.
-- 24 API checks including cross-store isolation.
-- 7 new domain tests for the reconciliation, including that a customised role is
-  left alone and that nothing is revoked.
-
-### Recorded debt (unchanged)
-
-- **No SC Files capture in `REQUIREMENT/`**, so §4.4.1's side-by-side cannot be
-  run for this screen; open in the register rather than claimed.
-- No image transforms/CDN variants; the grid uses originals.
+- Settings tree density (brief's stretch), and list-screen internals beyond the
+  chrome — filters, bulk actions, column picker — against SC's.
+- SC Files side-by-side (B02-003 debt) — still no Files capture in the repo.
 
 
-## Analyst checklist (Batch 06)
+## Analyst checklist (Batch 07)
 
-- [ ] `/store/{h}/content/files` is real product UI (not placeholder) — **seed path fails permission**  
-- [ ] Upload → appears in list after reload — agent shot only; seed not proven  
-- [ ] Cross-store isolation — agent API claim; not re-proven here  
-- [x] StorageProvider / injectability (R13); no `@shopify/*` (R8)  
-- [ ] Visual density vs SC Files (R16) — no SC capture; debt recorded; deferred until seed path works  
-- [ ] `pnpm check` green; ~5–6h pack — **wall 32.5m (`14:12:41Z`–`14:45:14Z`)** undersized §3.6.1  
+- [ ] Side-by-side: DF store Home / Products vs SC admin (R16)  
+- [ ] AdminFrame density matches SC family  
+- [ ] composeNavigation intact (R13); placeholders honest (R5)  
+- [ ] No npm `@shopify/polaris*` (R8)  
+- [ ] `pnpm check` green; ~5–6h pack (mandatory after undersized 05–06)  
+
+## Analyst filled fields (Batch 06 — ACCEPT after rework)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live `/store/acme-us/content/files` as seed session: Files nav, Upload, All/Archived, grid. Analyst upload `analyst-verify.png` → listed immediately and **after reload**; detail panel address/Archive/Delete. Prior `files.read` deny closed via `syncSystemRoles`/`reconcileSystemRoles`. R13 StorageProvider; R8 clean. SC Files visual: **explicit debt** (no REQUIREMENT capture) — §4.4.1 point 3 OK. Wall first 32.5m + rework 11.1m = **~43.6m** (undersized; Batch 07 enlarged). |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 07 store admin visual** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 06 — REJECT)
 

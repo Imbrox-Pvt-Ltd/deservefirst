@@ -64,7 +64,18 @@ export default async function StoreLayout({
   let contributed: NavigationDto[] = [];
   try {
     const response = await apiFetch<NavigationDto[]>('/platform/navigation');
-    contributed = response.data;
+    /**
+     * This shell's own entries only.
+     *
+     * The partner surface filters to `partner`; nothing filtered here, so every
+     * `surface: 'partner'` contribution reached the MERCHANT's rail — Sales and
+     * Themes rendered in a shop's admin, pointing at `/partners/:partnerId/…`
+     * with the placeholder never substituted. Absent means `store`, because
+     * every declaration written before surfaces existed meant this one.
+     */
+    contributed = response.data.filter(
+      (item) => item.surface === undefined || item.surface === 'store',
+    );
   } catch {
     // The shell must render even when the API is down — a merchant seeing an
     // empty nav is better than a merchant seeing a stack trace.

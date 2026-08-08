@@ -32,3 +32,18 @@ in this batch.
 There is **no SC Files capture in `REQUIREMENT/`**, so unlike Batch 05 these
 were not measured against a reference. They match the store admin chrome the
 analyst accepted, and the visual comparison against SC Files is open.
+
+## Batch 07 — Store admin chrome
+
+Measured against `out/screenshots/admin/home/interactions/admin__products.png`
+and `admin__content.png` — the SC admin captures already in the repo, decoded
+for their pixel values rather than eyeballed. `pnpm parity:visual` now carries
+an admin table alongside the partner one.
+
+| File | What it shows |
+|---|---|
+| `batch-07-admin-home.png` | Store home — dark bar, grey rail, near-white pane |
+| `batch-07-admin-products.png` | Products list with the rail's child treatment |
+| `batch-07-admin-content.png` | Content children in the reference's order; one pill treatment per column |
+| `batch-07-admin-placeholder.png` | An unbuilt section, still honest (R5) |
+| `batch-07-admin-dark.png` | Dark scheme, unaffected by the light-scoped values |

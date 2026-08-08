@@ -138,6 +138,11 @@ export const ordersManifest: ModuleManifest = {
       section: 'primary',
       position: 9,
       permission: 'orders.read',
+      // A new top-level rail row draws its own glyph or none at all — and a
+      // row with no glyph sits at the label column, reading as a child of
+      // whatever is above it. The entries that omit an icon here are the ones
+      // that CLAIM a reference row and inherit its.
+      icon: 'orders',
     },
     {
       // Claims the reference admin's "Orders" slot rather than sitting beside

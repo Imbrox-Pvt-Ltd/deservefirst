@@ -54,6 +54,20 @@ textarea {
    that re-themes it stops looking like the same application.
    --------------------------------------------------------------------------- */
 
+/* The reference's own values, sampled from
+   out/screenshots/admin/home/interactions/admin__products.png.
+
+   The two backgrounds were INVERTED here: this product put near-white on the
+   rail and grey in the content pane, and the reference does the opposite. That
+   is not a shade — it decides which half of the screen reads as furniture and
+   which reads as the work, and it is most of why the admin did not look like
+   the reference at a glance. */
+html.df-scheme-light .df-shell {
+  --df-nav-bg: #ebebeb;
+  --df-content-bg: #fbfbfb;
+  --df-row-selected: #fafafa;
+}
+
 .df-shell {
   --df-topbar-h: 56px;
   --df-nav-w: 240px;
@@ -61,9 +75,10 @@ textarea {
   /* The top bar is dark in BOTH themes, which is not an oversight. It is dark
      in the reference's light mode too — it reads as the application's frame
      rather than as part of the page, and a bar that inverts with the theme
-     stops being a constant. These four stay literal for that reason. */
-  --df-bar: #1a1a1a;
-  --df-bar-raised: #303030;
+     stops being a constant. These four stay literal for that reason.
+     `#0a0a0a` is measured off the capture; it was `#1a1a1a` by estimate. */
+  --df-bar: #0a0a0a;
+  --df-bar-raised: #282828;
   --df-bar-text: #e3e3e3;
   --df-bar-muted: #b5b5b5;
 
@@ -71,6 +86,8 @@ textarea {
      leaving them literal is what would put a light-grey rail and near-black
      text on a dark screen. */
   --df-nav-bg: var(--df-surface-secondary);
+  --df-content-bg: var(--df-bg);
+  --df-row-selected: var(--df-surface);
   --df-ink: var(--df-text);
   --df-ink-muted: var(--df-text-secondary);
 
@@ -438,22 +455,19 @@ textarea {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
-  padding: 6px 8px;
+  /* 28px flush, measured. Rows were 32px with a 2px gap — a 34px pitch against
+     the reference's 28, which is two fewer sections visible before scrolling. */
+  min-height: 28px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--df-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-align: left;
-}
-
-.df-navrow + .df-navrow,
-.df-nav__children .df-navrow + .df-navrow {
-  margin-top: 2px;
 }
 
 .df-navrow:hover {
@@ -466,7 +480,7 @@ textarea {
 
 .df-navrow--selected,
 .df-navrow--selected:hover {
-  background: var(--df-surface);
+  background: var(--df-row-selected);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
@@ -525,7 +539,7 @@ textarea {
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
-  background: var(--df-bg);
+  background: var(--df-content-bg);
   border-top-left-radius: 12px;
 }
 

@@ -70,12 +70,12 @@ export function coreNavigation(handle: string): NavSection[] {
       id: 'primary',
       label: null,
       items: [
-        { id: 'home', label: 'Home', path: storePaths.root(handle), permission: 'store.read', icon: 'home' },
+        { id: 'home', label: 'Home', path: storePaths.root(handle), permission: 'store.read', icon: 'home', position: 0 },
         {
           id: 'orders',
           label: 'Orders',
           path: storePaths.orders(handle),
-          permission: 'orders.read',
+          permission: 'orders.read', position: 10,
           icon: 'orders',
           children: [
             soon({ id: 'drafts', label: 'Drafts', path: storePaths.draftOrders(handle), permission: 'orders.read' }),
@@ -85,7 +85,7 @@ export function coreNavigation(handle: string): NavSection[] {
           id: 'products',
           label: 'Products',
           path: storePaths.products(handle),
-          permission: 'catalog.read',
+          permission: 'catalog.read', position: 20,
           icon: 'products',
           children: [
             { id: 'collections', label: 'Collections', path: storePaths.collections(handle), permission: 'catalog.read' },
@@ -104,7 +104,7 @@ export function coreNavigation(handle: string): NavSection[] {
           id: 'customers',
           label: 'Customers',
           path: storePaths.customers(handle),
-          permission: 'customers.read',
+          permission: 'customers.read', position: 30,
           icon: 'customers',
           children: [
             {
@@ -116,12 +116,12 @@ export function coreNavigation(handle: string): NavSection[] {
             { id: 'companies', label: 'Companies', path: storePaths.companies(handle), permission: 'customers.read' },
           ],
         },
-        { id: 'growth', label: 'Growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth' },
+        { id: 'growth', label: 'Growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
         soon({
           id: 'discounts',
           label: 'Discounts',
           path: storePaths.discounts(handle),
-          permission: 'store.read',
+          permission: 'store.read', position: 38,
           icon: 'discounts',
         }),
         {
@@ -131,7 +131,7 @@ export function coreNavigation(handle: string): NavSection[] {
           id: 'content',
           label: 'Content',
           path: storePaths.pages(handle),
-          permission: 'content.read',
+          permission: 'content.read', position: 40,
           icon: 'content',
           children: [
             { id: 'metaobjects', label: 'Metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
@@ -142,7 +142,7 @@ export function coreNavigation(handle: string): NavSection[] {
             { id: 'blog-posts', label: 'Blog posts', path: storePaths.articles(handle), permission: 'content.read' },
           ],
         },
-        soon({ id: 'markets', label: 'Markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets' }),
+        soon({ id: 'markets', label: 'Markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),
         /**
          * Present but not built, like Markets beside it.
          *
@@ -150,12 +150,12 @@ export function coreNavigation(handle: string): NavSection[] {
          * a merchant looking for where money reporting will live finds the
          * answer rather than an absence they have to ask about.
          */
-        soon({ id: 'finance', label: 'Finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance' }),
+        soon({ id: 'finance', label: 'Finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance', position: 47 }),
         {
           id: 'analytics',
           label: 'Analytics',
           path: storePaths.analytics(handle),
-          permission: 'store.read',
+          permission: 'store.read', position: 50,
           icon: 'analytics',
         },
       ],
@@ -168,10 +168,10 @@ export function coreNavigation(handle: string): NavSection[] {
           id: 'online-store',
           label: 'Online Store',
           path: storePaths.onlineStore(handle),
-          permission: 'store.read',
+          permission: 'store.read', position: 10,
           icon: 'online-store',
         }),
-        soon({ id: 'agentic', label: 'Agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic' }),
+        soon({ id: 'agentic', label: 'Agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic', position: 20 }),
       ],
     },
     { id: 'apps', label: 'Apps', items: [] },
@@ -226,7 +226,13 @@ export function composeNavigation(
       } else {
         const at = items.findIndex((item) => item.id === entry.item.id);
         if (at === -1) {
-          items.push({ ...entry.item, path: canonicalNavPath(entry.item.path) });
+          // `position` travels with it, so the sort below can place it where the
+          // module said rather than wherever the loop happened to finish.
+          items.push({
+            ...entry.item,
+            position: entry.item.position ?? entry.position,
+            path: canonicalNavPath(entry.item.path),
+          });
         } else {
           const current = items[at]!;
           // A module now provides it, so the reference placeholder's
@@ -244,9 +250,30 @@ export function composeNavigation(
       }
     }
 
+    /**
+     * One sort across the reference sections and the contributions together.
+     *
+     * Contributions used to be appended, so a module's entry landed at the
+     * BOTTOM of the rail however small a position it declared — Orders, at
+     * position 9, rendered after Analytics. `position` was being read for the
+     * order contributions have among THEMSELVES and then thrown away, which is
+     * the same defect the partner rail had.
+     *
+     * Ties keep their existing order, so a section whose items share a position
+     * does not shuffle between renders.
+     */
+    const ordered = items
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          (a.item.position ?? Number.MAX_SAFE_INTEGER) -
+            (b.item.position ?? Number.MAX_SAFE_INTEGER) || a.index - b.index,
+      )
+      .map((entry) => entry.item);
+
     return {
       ...section,
-      items: items
+      items: ordered
         .filter((item) => grantedPermissions.has(item.permission))
         .map((item) => ({
           ...item,

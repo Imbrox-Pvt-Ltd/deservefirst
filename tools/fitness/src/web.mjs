@@ -913,6 +913,112 @@ export const partnerNavDestinations = {
   },
 };
 
+/**
+ * A rail row a module contributes must be drawable.
+ *
+ * Two failures, both of which render as a menu that looks subtly wrong and
+ * neither of which any test could see.
+ *
+ * An icon name the kit does not know draws NOTHING — and because a contribution
+ * overwrites the reference entry it claims, naming one ERASES a glyph that was
+ * there. The storefront module asked for `StoreIcon`, which belongs to the
+ * vendor library this product no longer uses, and Online Store lost its icon.
+ *
+ * A NEW top-level row with no icon at all is the other half: the label then
+ * starts at the label column, which is exactly where a CHILD's label starts, so
+ * a section reads as a sub-item of whatever is above it. Orders arrived that
+ * way and looked like it belonged to Home. Entries that omit an icon while
+ * CLAIMING a reference row are fine — they inherit its.
+ */
+export const navigationIconsAreDrawable = {
+  name: 'navigation-icons-drawable',
+  description: 'Contributed rail rows declare an icon the kit can draw (§8.2)',
+  run(_sources, rootDir) {
+    const violations = [];
+
+    let icons;
+    let coreIds;
+    try {
+      icons = require(join(rootDir, 'packages/ui/dist/components/icons.js'));
+      const nav = require(join(rootDir, 'packages/ui/dist/navigation.js'));
+      coreIds = new Set(
+        nav.coreNavigation('__handle__').flatMap((section) => [
+          ...section.items.map((item) => item.id),
+          ...section.items.flatMap((item) => (item.children ?? []).map((child) => child.id)),
+        ]),
+      );
+    } catch {
+      // A broken build is the build's failure to report.
+      return violations;
+    }
+
+    const manifests = [];
+    const distRoot = join(rootDir, 'apps/api/dist/modules');
+    if (existsSync(distRoot)) {
+      for (const name of readdirSync(distRoot)) {
+        manifests.push([
+          join(distRoot, name, `${name}.manifest.js`),
+          `apps/api/src/modules/${name}/${name}.manifest.ts`,
+        ]);
+      }
+    }
+    for (const [dist, source] of [
+      ['apps/api/dist/storefront/storefront.manifest.js', 'apps/api/src/storefront/storefront.manifest.ts'],
+      ['apps/api/dist/auth/auth.manifest.js', 'apps/api/src/auth/auth.manifest.ts'],
+    ]) {
+      manifests.push([join(rootDir, dist), source]);
+    }
+
+    for (const [dist, source] of manifests) {
+      if (!existsSync(dist)) continue;
+      let manifest;
+      try {
+        const loaded = require(dist);
+        manifest =
+          loaded.default ??
+          Object.values(loaded).find((value) => value && typeof value === 'object' && 'id' in value);
+      } catch {
+        continue;
+      }
+
+      for (const entry of manifest?.navigation ?? []) {
+        // Settings entries render in a list, not the icon rail.
+        if (entry.section === 'settings') continue;
+        // Another shell's rail; the store's icon set does not apply.
+        if (entry.surface && entry.surface !== 'store') continue;
+
+        if (entry.icon !== undefined && !icons.isIconName(entry.icon)) {
+          violations.push(
+            violation(
+              source,
+              1,
+              'navigation-icons-drawable',
+              `navigation entry "${entry.id}" asks for icon "${entry.icon}", which the kit ` +
+                `cannot draw — the row renders with no glyph, and if it claims a reference ` +
+                `entry it erases the glyph that was there`,
+            ),
+          );
+        }
+
+        if (entry.icon === undefined && !entry.parentId && !coreIds.has(entry.id)) {
+          violations.push(
+            violation(
+              source,
+              1,
+              'navigation-icons-drawable',
+              `navigation entry "${entry.id}" adds a NEW top-level rail row with no icon — ` +
+                `its label starts where a child's label starts, so it reads as a sub-item of ` +
+                `the row above it`,
+            ),
+          );
+        }
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   screenDestinations,
@@ -921,4 +1027,5 @@ export const webRules = [
   canonicalContentUrls,
   devDashboardOwnsStores,
   partnerNavDestinations,
+  navigationIconsAreDrawable,
 ];

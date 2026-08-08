@@ -284,9 +284,20 @@ export const storefrontManifest: ModuleManifest = {
 
   navigation: [
     {
-      id: 'storefront',
-      label: 'Online store',
-      icon: 'StoreIcon',
+      /**
+       * Claims the reference rail's own "Online Store" entry rather than
+       * sitting beside it. Contributing `storefront` produced two rows for one
+       * channel — the placeholder the core rail draws, and this — which is the
+       * duplicate `mergeById` exists to prevent and only prevents when the ids
+       * agree.
+       */
+      id: 'online-store',
+      label: 'Online Store',
+      // The kit's own name. `StoreIcon` is the vendor library's, which this
+      // set cannot draw — and because a contribution overwrites the entry it
+      // claims, naming it erased the reference row's glyph rather than adding
+      // one.
+      icon: 'online-store',
       path: '/store/:handle/themes',
       // A storefront is a sales channel rather than a primary admin area: it is
       // where the store is presented, not where its records are edited.

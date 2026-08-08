@@ -40,12 +40,25 @@ export interface EntityListProps<T extends { id: string }> {
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
 }
 
+/**
+ * Which status strings render as a pill, and in what tone.
+ *
+ * A value missing from this map falls through to plain text — which is how one
+ * column ended up with two treatments: a page's `draft` drew a badge and its
+ * `published` drew bare text, in the same Visibility column, one row apart.
+ * Every status a list can actually show belongs here, so the column reads as
+ * one thing.
+ */
 const STATUS_TONE: Record<string, 'success' | 'info' | 'attention' | undefined> = {
   active: 'success',
+  published: 'success',
   subscribed: 'success',
+  accepted: 'success',
   draft: 'info',
   invited: 'info',
+  quoted: 'info',
   pending: 'attention',
+  submitted: 'attention',
   archived: undefined,
   disabled: undefined,
   declined: undefined,
