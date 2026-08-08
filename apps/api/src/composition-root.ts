@@ -656,6 +656,9 @@ export async function bootstrap(): Promise<Platform> {
     transport: httpTransport(),
   });
 
+  /** Event types already reported as unscoped, so each is said once. */
+  const unscopedEventsSeen = new Set<string>();
+
   for (const entry of registry.events()) {
     if (entry.item.direction !== 'emits') continue;
     events.subscribe('core.webhooks', entry.item.type, async (envelope) => {
@@ -675,7 +678,26 @@ export async function bootstrap(): Promise<Platform> {
        * tenant-creation time no subscription for that store can exist yet.
        */
       const storeId = getRequestContext()?.storeId ?? null;
-      if (storeId === null) return;
+      if (storeId === null) {
+        /**
+         * Said ONCE per event type, not once per occurrence.
+         *
+         * Skipping silently would have traded a stack trace on every signup for
+         * no trace at all — and a store-scoped event that genuinely lost its
+         * context would then disappear without anyone knowing. One line per
+         * type is short enough to read and specific enough to act on: the
+         * platform-level events say it at boot and never again, and anything
+         * unexpected in that list is the thing to look at.
+         */
+        if (!unscopedEventsSeen.has(entry.item.type)) {
+          unscopedEventsSeen.add(entry.item.type);
+          console.info(
+            `INFO [Webhooks] "${entry.item.type}" is emitted without a store context, ` +
+              'so it is not delivered to webhook subscriptions — those belong to a store.',
+          );
+        }
+        return;
+      }
 
       await webhooks.enqueue({
         storeId,
