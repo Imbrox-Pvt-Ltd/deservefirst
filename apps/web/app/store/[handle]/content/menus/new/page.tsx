@@ -1,5 +1,5 @@
 /**
- * Web · app/store/[handle]/navigation/new/page.tsx
+ * Web · app/store/[handle]/content/menus/new/page.tsx
  * New menu — rendered from the shared create-form declaration.
  * Layer: web.
  */

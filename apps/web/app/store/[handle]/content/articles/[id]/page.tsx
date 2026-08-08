@@ -1,10 +1,12 @@
 /**
- * Web · app/store/[handle]/blogs/[id]/page.tsx
+ * Web · app/store/[handle]/content/articles/[id]/page.tsx
  * One blog post.
  * Layer: web.
  */
 
 import { notFound } from 'next/navigation';
+
+import { storePaths } from '@deservefirst/contracts';
 
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
@@ -28,7 +30,7 @@ export default async function BlogPostDetail({
         pageTitle="Blog post"
         title="Could not load this post"
         message={error instanceof Error ? error.message : 'Unknown error'}
-        backUrl={`/store/${handle}/blogs`}
+        backUrl={storePaths.articles(handle)}
       />
     );
   }

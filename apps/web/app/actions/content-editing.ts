@@ -12,6 +12,8 @@
 
 import { revalidatePath } from 'next/cache';
 
+import { storePaths } from '@deservefirst/contracts';
+
 import { apiFetch } from '../../lib/api';
 import type { MenuItemDto } from '../../lib/types';
 
@@ -35,8 +37,8 @@ export async function saveMenu(
       method: 'PATCH',
       body: JSON.stringify({ version, ...patch }),
     });
-    revalidatePath(`/store/${handle}/navigation`);
-    revalidatePath(`/store/${handle}/navigation/${id}`);
+    revalidatePath(storePaths.menus(handle));
+    revalidatePath(storePaths.menu(handle, id));
     return { ok: true };
   } catch (error) {
     return failed(error);
@@ -60,8 +62,8 @@ export async function saveBlogPost(
       method: 'PATCH',
       body: JSON.stringify({ version, ...patch }),
     });
-    revalidatePath(`/store/${handle}/blogs`);
-    revalidatePath(`/store/${handle}/blogs/${id}`);
+    revalidatePath(storePaths.articles(handle));
+    revalidatePath(storePaths.article(handle, id));
     return { ok: true };
   } catch (error) {
     return failed(error);

@@ -1,5 +1,5 @@
 /**
- * Web · app/store/[handle]/blogs/page.tsx
+ * Web · app/store/[handle]/content/articles/page.tsx
  * Blog posts. Listed rather than the blogs that hold them, because the captured
  * nav says "Blog posts" — a merchant manages posts, and the blog is a field on
  * one. See `blogResource`, which declares no screens for the same reason.

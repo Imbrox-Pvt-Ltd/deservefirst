@@ -7,7 +7,7 @@
  * Layer: ui (pure data; no React).
  */
 
-import { storePaths } from '@deservefirst/contracts';
+import { legacyStorePaths, storePaths } from '@deservefirst/contracts';
 
 export interface NavItem {
   readonly id: string;
@@ -212,7 +212,7 @@ export function composeNavigation(
       } else {
         const at = items.findIndex((item) => item.id === entry.item.id);
         if (at === -1) {
-          items.push({ ...entry.item });
+          items.push({ ...entry.item, path: canonicalNavPath(entry.item.path) });
         } else {
           const current = items[at]!;
           // A module now provides it, so the reference placeholder's
@@ -221,6 +221,8 @@ export function composeNavigation(
           items[at] = {
             ...current,
             ...defined(entry.item),
+            // Same rule as every other place a contribution lands.
+            path: canonicalNavPath(entry.item.path ?? current.path),
             children: current.children,
             unavailable: false,
           };
@@ -244,13 +246,42 @@ export function composeNavigation(
 }
 
 /** Replaces the child with this id, keeping its position, or appends it. */
+
+/**
+ * A contributed path, forced onto the canonical segment.
+ *
+ * A module's navigation entry OVERWRITES the core one (see `mergeById`), so a
+ * module that names a path we have since moved silently un-moves it in the
+ * running admin — the URL still works, because middleware redirects, but the
+ * rail is pointing at the old one and nothing looks selected on the new one.
+ * That is precisely how this shipped once: source and CI were canonical while
+ * the running process served the old paths.
+ *
+ * CI already refuses a moved segment in OUR manifests. This is the runtime half
+ * of the same rule, and it matters for the cases CI cannot see: a module
+ * compiled before the move, or one somebody else wrote. Rewritten rather than
+ * rejected, because an app with a stale path should lose the argument, not take
+ * the admin down with it.
+ *
+ * Reads the same table as the redirects and the fitness rule.
+ */
+function canonicalNavPath(path: string): string {
+  const match = /^(\/store\/[^/]+)\/([^/?#]+)(.*)$/.exec(path);
+  if (!match) return path;
+
+  const [, prefix, segment, rest = ''] = match;
+  const moved = legacyStorePaths.find((entry) => entry.from === segment);
+  return moved ? `${prefix}/${moved.to}${rest}` : path;
+}
+
 function mergeById(
   children: readonly Omit<NavItem, 'children'>[],
   item: NavItem,
 ): Omit<NavItem, 'children'>[] {
   const next = children.map((child) => ({ ...child }));
   const at = next.findIndex((child) => child.id === item.id);
-  const { children: _ignored, ...flat } = item;
+  const { children: _ignored, ...rest } = item;
+  const flat = { ...rest, path: canonicalNavPath(rest.path) };
   if (at === -1) next.push(flat);
   else next[at] = { ...next[at], ...defined(flat), unavailable: false };
   return next;

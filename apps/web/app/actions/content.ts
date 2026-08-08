@@ -152,7 +152,7 @@ export async function createMenu(
   // menu" has not asked for a Home link, and guessing one they then delete is
   // worse than an empty list.
   return call<{ id: string }>(storeHandle, '/content/menus', 'POST', { ...input, items: [] }, [
-    '/navigation',
+    '/content/menus',
   ]);
 }
 
@@ -167,6 +167,6 @@ export async function createBlogPost(
     '/content/blog_posts',
     'POST',
     { ...input, status: 'draft', publishedAt: null },
-    ['/blogs'],
+    ['/content/articles'],
   );
 }

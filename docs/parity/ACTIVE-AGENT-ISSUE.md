@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `02` |
 | **Title** | Content URL canonicalisation (articles, menus) + Files honesty |
-| **Status** | `WAITING_ANALYST_VERIFY` |
+| **Status** | `READY_FOR_CODING_AGENT` (rework after REJECT) |
 | **Gaps in scope** | `B02-001`, `B02-002`, `B02-005` |
 | **Detail brief** | `docs/parity/batches/BATCH-02-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -194,10 +194,10 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 |---|---|
 | Status | `WAITING_ANALYST_VERIFY` |
 | Gaps claimed fixed | B02-001, B02-002, B02-005 (honesty slice) |
-| Files changed | `packages/contracts/src/urls.ts`, `packages/ui/src/navigation.ts`, `apps/api/src/modules/content/content.manifest.ts`, `apps/web/lib/legacy-paths.ts` (new), `apps/web/middleware.ts`, `tools/fitness/src/web.mjs`, routes moved `app/store/[handle]/blogs/**` → `content/articles/**` and `navigation/**` → `content/menus/**` (6 files) |
-| Tests run | `pnpm check` exit 0 (28 fitness checks incl. new `canonical-content-urls`); `pnpm ci` exit 0 (1491 tests); rule falsified by regressing a canonical helper → FAIL, restored → PASS |
-| Browser verify steps | See BLOCK B — canonical lists, 308 redirects with suffix, nav destinations, new/detail routes, Files honesty |
-| Risks | Storefront public `/blogs/{blog}/{post}` unchanged (out of scope per brief); Files remains a placeholder by design |
+| Files changed | `apps/web/lib/create-forms.ts`, `apps/web/components/BlogPostEditor.tsx`, `apps/web/components/MenuEditor.tsx`, `apps/web/app/actions/content-editing.ts`, `apps/web/app/actions/content.ts`, `apps/web/app/store/[handle]/content/articles/[id]/page.tsx`, `apps/web/app/store/[handle]/content/menus/[id]/page.tsx`, `apps/web/app/store/[handle]/content/{articles,menus}/**` header comments, `packages/ui/src/components/AdminFrame.tsx`, `tools/fitness/src/web.mjs` (literal scan) |
+| Tests run | `pnpm check` exit 0 (28 fitness incl. `canonical-content-urls`); rule falsified by restoring `/blogs` in create-forms → FAIL; restored → PASS; `pnpm --filter @deservefirst/ui build` ok |
+| Browser verify steps | See BLOCK B — leftover path migration + Content children open on canonical URLs |
+| Risks | Storefront public `/blogs/{blog}/{post}` unchanged (out of scope); Files remains honest placeholder (B02-003 out of scope) |
 | Date | 2026-08-08 |
 
 
@@ -205,13 +205,23 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 ## Analyst checklist (Batch 02)
 
-- [ ] `/store/acme-us/content/articles` → Blog posts list  
-- [ ] `/store/acme-us/blogs` → redirects to `…/content/articles`  
-- [ ] `/store/acme-us/content/menus` → Menus list; `/navigation` redirects  
+- [x] `/store/acme-us/content/articles` → Blog posts list  
+- [x] `/store/acme-us/blogs` → redirects to `…/content/articles`  
+- [x] `/store/acme-us/content/menus` → Menus list; `/navigation` redirects  
 - [ ] Content nav hrefs use canonical paths  
-- [ ] Files: honest placeholder or hidden — no fake upload  
-- [ ] Cited tests / `pnpm check` green  
+- [x] Files: honest placeholder or hidden — no fake upload  
+- [x] Cited tests / `pnpm check` green  
 - [ ] No R1–R12  
+
+## Analyst filled fields (Batch 02 — rejected: runtime nav)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT** |
+| Evidence | Lists + 308 redirects + Files honesty OK; `pnpm check` green; source leftovers mostly migrated. **R9:** runtime composed nav still has menus→`/store/:handle/navigation`, blog-posts→`/store/:handle/blogs` (AdminShell `contributed` from platform/navigation). Those overwrite core `storePaths`, so Content children expand on `/content/files` but **not** on `/content/articles` or `/content/menus`. Clicking Menus redirects to canonical via middleware — selection still broken. `.next` still bundles old create-forms `/blogs`/`/navigation` until web rebuild. |
+| Rework | Rebuild+restart API so platform/navigation contributions are canonical; ensure merge cannot reintroduce moved segments; restart/rebuild web so editors/create-forms/nav are live; browser-prove Content children open with Menus/Blog posts `aria-current` on canonical URLs and hrefs are `/content/menus` / `/content/articles` (no redirect hop) |
+| Next batch prepared in this file? | **no — stay on Batch 02** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 01 — closed)
 
@@ -220,7 +230,7 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 | Verdict | **ACCEPT** |
 | Evidence | Middleware preserves full returnPath incl. query; `/login`→`/lookup`; multi-store login landed on `/store/acme-us/products`; SSO is text not buttons; auth-entry 10/10 tests |
 | Rework | none |
-| Next batch prepared in this file? | **yes — Batch 02** |
+| Next batch prepared in this file? | yes — Batch 02 |
 | Date | 2026-08-08 |
 
 ---

@@ -1,7 +1,6 @@
 /**
- * Web · app/store/[handle]/navigation/page.tsx
- * Storefront menus. Lives at /navigation rather than /menus because that is the
- * captured URL, and the URL is the part a merchant bookmarks.
+ * Web · app/store/[handle]/content/menus/page.tsx
+ * Storefront menus — admin path matches the reference (`/content/menus`).
  * Layer: web.
  */
 

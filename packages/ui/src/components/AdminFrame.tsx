@@ -295,8 +295,14 @@ export function AdminFrame({
                 ) : null}
 
                 {section.items.map((item) => {
-                  const open = isWithin(item.path) || (item.children ?? []).some((c) => isWithin(c.path));
-                  const selected = isSelected(item.path);
+                  // A child match keeps the section open even when the parent's
+                  // own path is unrelated (Content → Pages, children under
+                  // `/content/…`). Parent "selected" only when its exact path
+                  // matches and no child does — otherwise the parent would
+                  // steal the selected state and collapse the open cue.
+                  const childActive = (item.children ?? []).some((c) => isWithin(c.path));
+                  const open = isWithin(item.path) || childActive;
+                  const selected = isSelected(item.path) && !childActive;
 
                   return (
                     <div key={item.id}>

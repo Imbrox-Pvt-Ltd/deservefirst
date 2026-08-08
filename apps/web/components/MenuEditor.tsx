@@ -20,6 +20,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { storePaths } from '@deservefirst/contracts';
 import {
   Badge,
   Banner,
@@ -216,7 +217,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
   return (
     <Page
       title={menu.title}
-      backAction={{ content: 'Menus', url: `/store/${handle}/navigation` }}
+      backAction={{ content: 'Menus', url: storePaths.menus(handle) }}
     >
       <BlockStack gap="400">
         {error ? (

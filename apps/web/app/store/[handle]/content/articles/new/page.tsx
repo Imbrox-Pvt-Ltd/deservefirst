@@ -1,5 +1,5 @@
 /**
- * Web · app/store/[handle]/blogs/new/page.tsx
+ * Web · app/store/[handle]/content/articles/new/page.tsx
  * New blog post — rendered from the shared create-form declaration.
  * Layer: web.
  */

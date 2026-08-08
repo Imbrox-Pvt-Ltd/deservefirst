@@ -583,6 +583,43 @@ export const canonicalContentUrls = {
       }
     }
 
+    // Admin code must not still hardcode the moved segments. Redirect wiring
+    // and the legacy-path helper are allowed to name them — everything else
+    // must go through storePaths / the canonical routes (R10 half-migration).
+    const allowlisted = new Set([
+      'apps/web/lib/legacy-paths.ts',
+      'apps/web/middleware.ts',
+    ]);
+    const froms = moves.map((entry) => entry.from).join('|');
+    // `/blogs`, `/blogs/…`, `/navigation`, … — path segments, not bare words.
+    const staleLiteral = new RegExp(`/(?:${froms})(?:/|['"\`]|$)`);
+
+    for (const source of _sources) {
+      if (!source.relativePath.startsWith('apps/web/')) continue;
+      if (allowlisted.has(source.relativePath)) continue;
+      if (source.relativePath.includes('/storefront/')) continue;
+
+      const lines = source.text.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        // Skip comments that document the move.
+        if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
+        if (!staleLiteral.test(line)) continue;
+        // `next/navigation` imports and `/platform/navigation` API calls are
+        // not admin route leftovers.
+        if (line.includes('next/navigation') || line.includes('/platform/navigation')) continue;
+
+        violations.push(
+          violation(
+            source.relativePath,
+            i + 1,
+            'canonical-content-urls',
+            `admin still hardcodes a moved path segment — use storePaths / canonical helpers`,
+          ),
+        );
+      }
+    }
+
     return violations;
   },
 };

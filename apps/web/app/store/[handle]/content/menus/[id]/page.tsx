@@ -1,10 +1,12 @@
 /**
- * Web · app/store/[handle]/navigation/[id]/page.tsx
+ * Web · app/store/[handle]/content/menus/[id]/page.tsx
  * One menu, and its tree.
  * Layer: web.
  */
 
 import { notFound } from 'next/navigation';
+
+import { storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
@@ -28,7 +30,7 @@ export default async function MenuDetail({
         pageTitle="Menu"
         title="Could not load this menu"
         message={error instanceof Error ? error.message : 'Unknown error'}
-        backUrl={`/store/${handle}/navigation`}
+        backUrl={storePaths.menus(handle)}
       />
     );
   }

@@ -15,6 +15,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { storePaths } from '@deservefirst/contracts';
 import {
   Badge,
   Banner,
@@ -67,7 +68,7 @@ export function BlogPostEditor({ handle, post }: { handle: string; post: BlogPos
   return (
     <Page
       title={post.title}
-      backAction={{ content: 'Blog posts', url: `/store/${handle}/blogs` }}
+      backAction={{ content: 'Blog posts', url: storePaths.articles(handle) }}
     >
       <BlockStack gap="400">
         {error ? (

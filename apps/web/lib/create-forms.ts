@@ -14,6 +14,8 @@
  * Layer: web/lib.
  */
 
+import { storePaths } from '@deservefirst/contracts';
+
 export type CreateFieldKind = 'text' | 'textarea' | 'email' | 'select' | 'date' | 'money';
 
 export interface CreateField {
@@ -138,8 +140,8 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
   menu: {
     title: 'Add menu',
     submitLabel: 'Save menu',
-    listPath: (h) => `${store(h)}/navigation`,
-    detailPath: (h, id) => `${store(h)}/navigation/${id}`,
+    listPath: storePaths.menus,
+    detailPath: storePaths.menu,
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Main menu' },
       {
@@ -157,8 +159,8 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
   'blog-post': {
     title: 'Add blog post',
     submitLabel: 'Save post',
-    listPath: (h) => `${store(h)}/blogs`,
-    detailPath: (h, id) => `${store(h)}/blogs/${id}`,
+    listPath: storePaths.articles,
+    detailPath: storePaths.article,
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Our new collection' },
       {
