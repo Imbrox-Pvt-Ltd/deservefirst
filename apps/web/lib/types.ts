@@ -81,7 +81,7 @@ export interface NavigationDto {
   readonly label: string;
   readonly path: string;
   /** Which shell's rail this belongs to; absent means the store admin. */
-  readonly surface?: 'store' | 'partner';
+  readonly surface?: 'store' | 'partner' | 'developer';
   readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings' | 'admin';
   readonly position: number;
   readonly permission: string;

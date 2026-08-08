@@ -531,6 +531,93 @@ export function composePartnerNavigation(
   });
 }
 
+/**
+ * The Dev Dashboard's SKELETON.
+ *
+ * Two entries, both platform chrome: where the builder works, and the way back
+ * to the other half of the split. Everything a builder actually does — apps,
+ * catalogs, whatever lands next — arrives as a `surface: 'developer'` manifest
+ * contribution, for the same reason the partner rail works that way.
+ *
+ * This shell was the last one still holding a hardcoded list, which §4.6.2
+ * names outright as the anti-pattern: "closed developer rail grown per feature
+ * in shell". Adding Apps meant editing `DeveloperShell`, and so would the one
+ * after it.
+ */
+export function coreDeveloperNavigation(orgId: string): NavSection[] {
+  return [
+    {
+      id: 'primary',
+      label: null,
+      items: [
+        {
+          id: 'stores',
+          label: 'Stores',
+          path: developerPaths.stores(orgId),
+          permission: 'partner.read',
+          icon: 'store',
+          position: 10,
+        },
+        {
+          /**
+           * The way back to the other half of the split. Somebody who lands
+           * here needs to know distribution, listings and payouts still exist
+           * and live over there — a Dev Dashboard with no route back reads as
+           * the whole product.
+           */
+          id: 'partner-organization',
+          label: 'Partner organization',
+          path: partnerPaths.root(orgId),
+          permission: 'partner.read',
+          icon: 'home',
+          position: 90,
+        },
+      ],
+    },
+  ];
+}
+
+/**
+ * The Dev Dashboard rail: skeleton plus every contribution this seat may open.
+ *
+ * The same merge and the same ordering as the other two shells, deliberately —
+ * three rails behaving three ways is how a platform grows three sets of bugs.
+ */
+export function composeDeveloperNavigation(
+  orgId: string,
+  contributed: readonly ContributedNavItem[],
+  grantedPermissions: ReadonlySet<string>,
+): NavSection[] {
+  return coreDeveloperNavigation(orgId).map((section) => {
+    const items = section.items.map((item) => ({ ...item }));
+
+    for (const entry of contributed.filter((candidate) => candidate.section === section.id)) {
+      const item = {
+        ...entry.item,
+        position: entry.item.position ?? entry.position,
+        path: entry.item.path.replace(':orgId', orgId),
+      };
+      const at = items.findIndex((existing) => existing.id === item.id);
+      if (at === -1) items.push(item);
+      else items[at] = { ...items[at]!, ...defined(item) };
+    }
+
+    const ordered = items
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          (a.item.position ?? Number.MAX_SAFE_INTEGER) -
+            (b.item.position ?? Number.MAX_SAFE_INTEGER) || a.index - b.index,
+      )
+      .map((entry) => entry.item);
+
+    return {
+      ...section,
+      items: ordered.filter((item) => grantedPermissions.has(item.permission)),
+    };
+  });
+}
+
 /** The settings rail, in the order the reference product renders it. */
 export const SETTINGS_NAV: readonly { id: string; label: string }[] = [
   { id: 'general', label: 'General' },

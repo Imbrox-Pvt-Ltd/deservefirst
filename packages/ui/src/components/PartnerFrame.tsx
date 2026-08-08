@@ -113,6 +113,8 @@ export function PartnerFrame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const root = `/partners/${organisation.id}`;
+
   return (
     <div className="dfp-shell">
       <header className="dfp-topbar">
@@ -254,7 +256,22 @@ export function PartnerFrame({
               {section.label ? <div className="dfp-nav__title">{section.label}</div> : null}
               {section.items.map((item) => {
                 const path = stripQuery(item.path);
-                const selected = pathname === path;
+                /**
+                 * Selected on the row's own path AND on anything beneath it.
+                 *
+                 * An exact match meant every app detail page — versions,
+                 * functions, API health — rendered with nothing selected, so
+                 * three clicks into a build surface the rail stopped saying
+                 * where you were.
+                 *
+                 * The root is excluded from the prefix test because it prefixes
+                 * every path in the shell: Overview would otherwise be lit on
+                 * every screen, which is the same bug the store admin's `Home`
+                 * has a guard for.
+                 */
+                const isRoot = path === root;
+                const selected =
+                  pathname === path || (!isRoot && pathname.startsWith(`${path}/`));
                 return (
                   <button
                     key={item.id}

@@ -31,6 +31,15 @@ import { draftVersion, releaseVersion, updateVersion } from '../app/actions/vers
 import type { AppScopeDto, AppVersionDto } from '../lib/types';
 
 export interface AppVersionsProps {
+  /**
+   * Where "Apps" goes back to.
+   *
+   * Passed in rather than built here: this screen is reached from the partner
+   * surface AND from the Dev Dashboard, and a hardcoded `/partners/…` sent a
+   * builder out of the shell they were working in. The caller knows which one
+   * it is; this does not need to.
+   */
+  readonly backUrl: string;
   readonly partnerId: string;
   readonly appId: string;
   readonly appName: string;
@@ -39,6 +48,7 @@ export interface AppVersionsProps {
 }
 
 export function AppVersions({
+  backUrl,
   partnerId,
   appId,
   appName,
@@ -77,7 +87,7 @@ export function AppVersions({
   return (
     <Page
       title={`${appName} — versions`}
-      backAction={{ content: 'Apps', url: `/partners/${partnerId}/apps` }}
+      backAction={{ content: 'Apps', url: backUrl }}
     >
       <BlockStack gap="400">
         {error ? (

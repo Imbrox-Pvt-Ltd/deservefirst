@@ -47,3 +47,15 @@ an admin table alongside the partner one.
 | `batch-07-admin-content.png` | Content children in the reference's order; one pill treatment per column |
 | `batch-07-admin-placeholder.png` | An unbuilt section, still honest (R5) |
 | `batch-07-admin-dark.png` | Dark scheme, unaffected by the light-scoped values |
+
+## Batch 08 — Partner build depth on the Dev Dashboard
+
+| File | What it shows |
+|---|---|
+| `batch-08-dev-apps.png` | `/dashboard/{org}/apps` — the apps list on the surface that builds them |
+| `batch-08-dev-app-hub.png` | One app: its client id and the three surfaces this platform has for it |
+| `batch-08-dev-app-versions.png` | Versions, from the real API, with the rail still saying where you are |
+| `batch-08-dev-catalogs.png` | Catalogs — honest about not being built, at the URL the contract has always named |
+
+The rail in these is **composed from manifests**. `DeveloperShell` held a
+hardcoded list until this batch, which §4.6.2 names as the anti-pattern.

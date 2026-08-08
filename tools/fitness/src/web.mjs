@@ -1019,6 +1019,145 @@ export const navigationIconsAreDrawable = {
   },
 };
 
+/**
+ * The Dev Dashboard's rail may only advertise destinations that exist.
+ *
+ * The same rule as the partner rail's, for the same reason, on the third shell.
+ * `developerPaths` declared eleven URLs — apps, versions, logs, monitoring,
+ * catalogs — and served two of them, which is how a contract quietly becomes
+ * fiction; `dev-dashboard-owns-stores` was written after exactly that and only
+ * ever checked the roots.
+ *
+ * Contract paths nothing links to are not checked here: an unserved builder is
+ * a gap, but an unserved builder somebody put in the MENU is a 404 with a
+ * signpost pointing at it (R5).
+ */
+export const developerNavDestinations = {
+  name: 'developer-nav-destinations',
+  description: 'The Dev Dashboard rail advertises only real routes (§4.6.2)',
+  run(_sources, rootDir) {
+    const violations = [];
+    const tree = readRouteTree(rootDir);
+    if (!tree) return violations;
+
+    let nav;
+    let paths;
+    try {
+      nav = require(join(rootDir, 'packages/ui/dist/navigation.js'));
+      paths = require(join(rootDir, 'packages/contracts/dist/index.js'));
+    } catch {
+      return violations;
+    }
+
+    if (typeof nav.composeDeveloperNavigation !== 'function') {
+      violations.push(
+        violation(
+          'packages/ui/src/navigation.ts',
+          1,
+          'developer-nav-destinations',
+          'composeDeveloperNavigation is gone — the Dev Dashboard rail is no longer ' +
+            'composed, so a module can no longer contribute a build surface',
+        ),
+      );
+      return violations;
+    }
+
+    const ID = '__id__';
+
+    const declared = new Map();
+    for (const [group, table] of [
+      ['developerPaths', paths.developerPaths],
+      ['partnerPaths', paths.partnerPaths],
+    ]) {
+      for (const [key, build] of Object.entries(table ?? {})) {
+        if (typeof build !== 'function') continue;
+        for (const args of [[ID], [ID, '__a__'], [ID, '__a__', '__b__']]) {
+          try {
+            const built = build(...args);
+            if (typeof built === 'string' && !declared.has(built)) {
+              declared.set(built, `${group}.${key}`);
+            }
+          } catch {
+            // Wrong arity for this builder; another shape in the list fits.
+          }
+        }
+      }
+    }
+
+    const contributed = [];
+    const distRoot = join(rootDir, 'apps/api/dist/modules');
+    if (existsSync(distRoot)) {
+      for (const name of readdirSync(distRoot)) {
+        const file = join(distRoot, name, `${name}.manifest.js`);
+        if (!existsSync(file)) continue;
+        let manifest;
+        try {
+          const loaded = require(file);
+          manifest =
+            loaded.default ??
+            Object.values(loaded).find((value) => value && typeof value === 'object' && 'id' in value);
+        } catch {
+          continue;
+        }
+        for (const item of manifest?.navigation ?? []) {
+          if (item.surface !== 'developer') continue;
+          contributed.push({
+            section: 'primary',
+            position: item.position,
+            item: {
+              id: item.id,
+              label: item.label,
+              path: item.path,
+              permission: item.permission,
+              icon: item.icon,
+            },
+          });
+        }
+      }
+    }
+
+    const composed = nav.composeDeveloperNavigation(
+      ID,
+      contributed,
+      new Set([
+        ...contributed.map((entry) => entry.item.permission),
+        ...nav.coreDeveloperNavigation(ID).flatMap((s) => s.items.map((i) => i.permission)),
+      ]),
+    );
+
+    for (const item of composed.flatMap((section) => section.items)) {
+      if (typeof item.path !== 'string') continue;
+
+      if (!declared.has(item.path)) {
+        violations.push(
+          violation(
+            'packages/ui/src/navigation.ts',
+            1,
+            'developer-nav-destinations',
+            `the Dev Dashboard rail entry "${item.label}" points at "${item.path}", which no ` +
+              `developerPaths or partnerPaths builder produces`,
+          ),
+        );
+        continue;
+      }
+
+      if (!servesPath(tree, item.path)) {
+        violations.push(
+          violation(
+            'packages/ui/src/navigation.ts',
+            1,
+            'developer-nav-destinations',
+            `the Dev Dashboard rail entry "${item.label}" advertises "${item.path}" ` +
+              `(${declared.get(item.path)}), which no page serves — clicking it is a 404`,
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   screenDestinations,
@@ -1028,4 +1167,5 @@ export const webRules = [
   devDashboardOwnsStores,
   partnerNavDestinations,
   navigationIconsAreDrawable,
+  developerNavDestinations,
 ];

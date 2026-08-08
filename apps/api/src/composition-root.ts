@@ -172,6 +172,7 @@ import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
 import type { StorageProvider } from './core/adapters';
+import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import { FileService } from './modules/files/application';
@@ -309,6 +310,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(deliveryManifest);
   registry.register(distributionManifest);
   registry.register(filesManifest);
+  registry.register(developerManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);

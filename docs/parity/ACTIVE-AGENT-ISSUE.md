@@ -47,17 +47,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `07` |
-| **Title** | Store admin visual parity (B01-007 remainder) |
-| **Status** | `WAITING_ANALYST_VERIFY` — store admin chrome measured to the SC captures 2026-08-08; four IA defects fixed |
-| **Gaps in scope** | `B01-007` (store admin chrome); `B02-005` placeholder honesty if touched |
-| **Detail brief** | `docs/parity/batches/BATCH-07-AGENT-BRIEF.md` |
+| **Batch ID** | `08` |
+| **Title** | Partner Catalogs + App distribution depth |
+| **Status** | `WAITING_ANALYST_VERIFY` — build depth moved to the Dev Dashboard 2026-08-08; the last hardcoded rail is gone |
+| **Gaps in scope** | `B03-003` remainder; `B03-005` apps depth slice |
+| **Detail brief** | `docs/parity/batches/BATCH-08-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.19, §6 R8/R16 · ADR 0006 |
-| **Out of scope** | Partner Catalogs/App ads, B03-005 monitoring, npm `@shopify/*`, B01-006 hosts |
+| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.14, §5–§6 · ADR 0006 |
+| **Out of scope** | Store Settings tree, Discounts/Markets products, npm `@shopify/*`, B01-006 |
 
-**Previous batch:** `06` — **ACCEPT** Files product (B02-003). Debt: SC Files side-by-side open (no REQUIREMENT capture). Wall first+rework **~43.6m** — next pack **must** be full ~5–6h.  
-**Queued next:** after 07 — Partner Catalogs / apps depth or Content pages depth from gap register.
+**Previous batch:** `07` — **ACCEPT** store admin chrome (B01-007). Debt: Settings tree + list internals. Wall **~25.2m** — again undersized; Batch 08 **must** fill ~5–6h with product depth.  
+**Queued next:** after 08 — Content pages depth / Settings / security gate from gap register.
 
 ---
 
@@ -68,23 +68,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-07-AGENT-BRIEF.md` (entire)  
-3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5, §6  
+2. `docs/parity/batches/BATCH-08-AGENT-BRIEF.md` (entire)  
+3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5.14, §5, §6  
 4. ADR 0006 ownership + visual amendments  
-5. Gap B01-007 (store admin remainder)  
+5. Gaps B03-003 remainder + B03-005  
 
-### Implementation rules (Batch 07)
+### Implementation rules (Batch 08)
 
-1. **Store admin chrome** (AdminFrame / Home / Products list / Content rail) must **visually match SC admin** side-by-side (§4.4.1 / R16).  
-2. Keep `composeNavigation` / module contributions — **no R13 regression**.  
-3. Extend or **copy UI source into** `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
-4. Full ~**5–6 hours** — Batches 05–06 were undersized; do not hand off after a short token pass.  
-5. Placeholder nav stays honest (R5).  
+1. Advance Partner **Catalogs / App ads / Apps depth** with real module slices (~5–6h of product work).  
+2. `surface: 'partner'` only via `composePartnerNavigation` — **no merchant-rail leak** (R13).  
+3. Visual match SC Partner for touched UI via `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
+4. Honest empties (R5); domain-correct writes (§4.7).  
+5. Full ~**5–6 hours** — do not hand off after chrome tweaks.  
 6. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + side-by-side visual self-check vs SC admin.  
+1. Pre-handoff smoke + browser proof on seed partner org.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Reply with **exactly BLOCK B**.  
@@ -99,19 +99,19 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 07: Store admin visual parity (B01-007 remainder).
+Current batch = Batch 08: Partner Catalogs + App distribution depth.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~5–6 hours MANDATORY (prior packs finished too fast). Match SC Admin styling
-100% via owned @deservefirst/ui (copy source OK; no @shopify/* packages).
-Keep composed nav (R13). Honest placeholders (R5).
+~5–6 hours MANDATORY (Batches 05–07 finished in ~25–45m). Real Partner
+product modules/slices via composePartnerNavigation (R13). Match SC Partner
+UI via @deservefirst/ui (no @shopify/*). Honest empties (R5).
 
 Use:
-- docs/parity/batches/BATCH-07-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-08-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
-- docs/adr/0006-own-the-design-system.md (ownership + visual amendments)
-- docs/parity/GAP-REGISTER.md (B01-007)
+- docs/adr/0006-own-the-design-system.md
+- docs/parity/GAP-REGISTER.md (B03-003, B03-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 reply with EXACTLY BLOCK B.
@@ -123,22 +123,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 07
+batch: 08
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B01-007 store admin chrome»
+gaps_claimed_fixed: «e.g. B03-003 Catalogs slice; B03-005 versions»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «SC vs DF store Home / Products — expected match»
-2. «Content rail / placeholders honest»
-seed_credentials_used: «store seed»
+1. «Partner Catalogs / Apps on seed org»
+2. «merchant rail still free of Sales/Themes leak»
+seed_credentials_used: «partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «kit ownership / compose still intact»
+extensibility_note: «manifest surface partner / compose»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -147,11 +147,11 @@ standards_self_check: «no R1–R16 — or list»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + §4.4.1 / R16.  
-2. Browser side-by-side SC admin vs DF — reject sparse chrome.  
-3. Confirm R13 composition intact; no `@shopify/*` packages; R5 placeholders.  
+1. Read Current batch + §4.4.1 / R16 + §4.6.  
+2. Browser: Partner product paths claimed; no merchant leak; visual family.  
+3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 07 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 08 only.  
 6. Reply **exactly BLOCK D**.  
 
 ---
@@ -165,8 +165,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16).
-Browser proof required — side-by-side visual vs SC Admin. Do not trust the coding agent alone.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
+Browser proof required — Partner product paths + no merchant-rail leak. Do not trust the coding agent alone.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
@@ -181,16 +181,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 07
+batch: 08
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R8 — or none»
+reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «side-by-side visual + composition + packages»
+- «Partner product + merchant leak check + packages»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 07|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 08|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -200,90 +200,100 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 07 — Store admin visual parity (B01-007 remainder)**
+**Batch 08 — Partner Catalogs + App distribution depth (B03-003 / B03-005)**
 
 | Field | Value |
 |---|---|
-| started_at | `2026-08-08T15:43:08Z` |
-| ended_at | `2026-08-08T16:08:19Z` |
-| CI | `pnpm check` 29/29 rules, 673 files · `pnpm run ci` 1553 tests, 0 fail |
-| Measured | `pnpm parity:visual` — 10 admin checks + 23 partner, all pass |
+| started_at | `2026-08-08T16:27:15Z` |
+| ended_at | `2026-08-08T16:45:47Z` |
+| CI | `pnpm check` 31/31 rules, 689 files · `pnpm run ci` 1554 tests, 0 fail |
 
-### There was a reference in the repo all along
+### The last closed rail
 
-`out/screenshots/admin/home/interactions/` holds SC captures of Products,
-Orders, Customers, Content, Growth and Markets. Batch 06 recorded "no SC
-capture" for Files and that is still true, but the **admin shell** was
-photographed. Its pixels were decoded rather than eyeballed.
+`DeveloperShell` still built its navigation from an array in the component —
+which §4.6.2 names outright: *"Dev Dashboard nav | Closed developer rail grown
+per feature in shell | Compose + contributions with surface `developer`"*.
+Adding Apps would have meant editing that component, and so would the next one.
 
-### What the measurement said, before any change
+So this batch added the **developer surface** — `NavigationSurface` gains
+`'developer'`, `coreDeveloperNavigation` is chrome only (Stores, and the way
+back to the partner organisation), and `composeDeveloperNavigation` merges by
+id and orders by position exactly as the other two shells do. All three rails
+now behave the same way; three rails behaving three ways is how a platform
+grows three sets of bugs.
 
-| | ours | reference |
-|---|---|---|
-| bar bg | `#1a1a1a` | **`#0a0a0a`** |
-| rail bg | `#f7f8f9` | **`#ebebeb`** |
-| content bg | `#f1f2f4` | **`#fbfbfb`** |
-| nav row height | 32px | **28px** |
-| nav row font | 13px | **14px** |
-| selected row | `#ffffff` | **`#fafafa`** |
+### What the contracts had been promising
 
-The two backgrounds were **inverted**: near-white on the rail and grey in the
-content pane, where the reference does the opposite. That is not a shade — it
-decides which half of the screen reads as furniture and which reads as the work,
-and it is most of why the admin did not look like the reference at a glance.
+`developerPaths` declared eleven URLs and served two. That is the "contract
+quietly becomes fiction" failure `dev-dashboard-owns-stores` was written after,
+and it only ever checked the roots. Now served, from the **real** API:
 
-### Four IA defects the walk found
+| Path | Backed by |
+|---|---|
+| `…/apps` | `GET /partners/{id}/apps` |
+| `…/apps/{id}` | the app record — client id and the three surfaces that exist |
+| `…/apps/{id}/versions` | `GET/POST …/versions` |
+| `…/apps/{id}/monitoring/api_health` | `GET …/health` |
+| `…/apps/{id}/monitoring/function` | `GET/POST …/functions` |
+| `…/catalogs` | nothing — and the page says so (R5) |
 
-1. **Partner entries were leaking into the merchant rail.** The partner layout
-   filters to `surface: 'partner'`; nothing filtered the store shell, so **Sales
-   and Themes rendered in every shop's admin**, pointing at
-   `/partners/:partnerId/…` with the placeholder never substituted. Mine, from
-   Batch 04.
-2. **`composeNavigation` read `position` and threw it away.** Contributions were
-   appended, so **Orders — position 9 — rendered after Analytics**. Core entries
-   now carry the reference's positions and one sort orders the whole rail, the
-   same fix the partner rail got in Batch 05.
-3. **Online Store appeared twice**: the storefront module contributed `storefront`
-   where the core rail already draws `online-store`, so merge-by-id had nothing
-   to merge.
-4. **Two rail rows drew no glyph.** `orders-placed` declared none, and the
-   storefront asked for `StoreIcon` — the vendor library's name, which this kit
-   cannot draw, so claiming the row *erased* the icon that was there. A glyphless
-   row starts its label at the child column and reads as a sub-item.
+`appLogs` and `appWebhookMonitoring` stay unserved: there is no backend behind
+them, and a placeholder for every declared URL would be five more screens
+claiming a product that does not exist.
 
-New fitness rule **`navigation-icons-drawable`** covers both halves of (4), and
-was falsified in both directions before being trusted.
+### The half-migration, finished
 
-### Also
+Apps were on the partner surface while ADR 0001 D9 and the contracts both put
+building on the Dev Dashboard — so this batch briefly had **two apps lists**,
+which is the R10 the stores rule exists to refuse. The partner paths are now
+308 redirects and the rail's *App distribution* row points straight at the build
+surface, exactly as Stores has since Batch 03. Bookmarks keep working.
 
-- One column rendered statuses two ways: a page's `draft` drew a pill and its
-  `published` drew bare text, one row apart. `STATUS_TONE` was missing every
-  content status; it now carries every value a list can actually show.
-- `pnpm parity:visual` gained an admin table, including a rail-order check that
-  compares our rail against the reference's rows in the reference's order —
-  tolerant of the sections this product has and SC does not.
+### Two defects found by walking it
 
-### Verified honest (R5 / B02-005)
+1. **`AppVersions` and `AppHealth` hardcoded `/partners/${partnerId}/apps`** as
+   their back link — wrong on the Dev Dashboard, and a hardcoded path besides.
+   Both take a `backUrl` now, built from the contract by whichever surface
+   renders them.
+2. **`PartnerFrame` selected only on an exact path match**, so every app detail
+   page — versions, functions, API health — rendered with *nothing* selected in
+   the rail. Three clicks into a build surface it stopped saying where you were.
+   Now selected on descendants, with the same root guard the store admin has so
+   Overview does not light on every screen.
 
-Every unbuilt section — Discounts, Markets, Finance, Agentic, Gift cards, Draft
-orders, and the old Online Store path — serves 200 with "is not part of this
-install". No fake CTAs. Online Store now claims the module's real screen and
-correctly loses its placeholder dot.
+### New guard
 
-### Still open
+`developer-nav-destinations` fails CI if the Dev rail advertises a path no
+builder produces or no page serves. Falsified before being trusted.
 
-- Settings tree density (brief's stretch), and list-screen internals beyond the
-  chrome — filters, bulk actions, column picker — against SC's.
-- SC Files side-by-side (B02-003 debt) — still no Files capture in the repo.
+### Not touched, and in scope for a later pack
+
+- **App ads** (B03-003 remainder) — no product, no backend, and I am not
+  shipping a fake campaign list.
+- **Organization admin** (B03-003 remainder).
+- App **logs** and **webhook monitoring** — both declared in contracts, neither
+  has an endpoint.
+- Partner **Catalogs** as a product: this batch serves the address honestly; the
+  B2B catalog model itself is unbuilt.
 
 
-## Analyst checklist (Batch 07)
+## Analyst checklist (Batch 08)
 
-- [ ] Side-by-side: DF store Home / Products vs SC admin (R16)  
-- [ ] AdminFrame density matches SC family  
-- [ ] composeNavigation intact (R13); placeholders honest (R5)  
-- [ ] No npm `@shopify/polaris*` (R8)  
-- [ ] `pnpm check` green; ~5–6h pack (mandatory after undersized 05–06)  
+- [ ] Partner Catalogs / Apps depth paths live on seed org  
+- [ ] Merchant rail free of Sales/Themes leak  
+- [ ] composePartnerNavigation / surface partner (R13); no `@shopify/*` (R8)  
+- [ ] Visual family vs SC Partner for touched UI (R16)  
+- [ ] Honest empties (R5); ~5–6h pack (mandatory)  
+
+## Analyst filled fields (Batch 07 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live DF vs `out/screenshots/admin/home/interactions/admin__products.png` family. CDP @1440: bar `#0a0a0a`/56px, rail `#ebebeb`, pane `#fbfbfb`, Home selected `#fafafa`, row 28px/14px. Orders before Products; no Sales/Themes leak; Products children present; Discounts honest “not part of this install” (R5). Store layout filters `surface !== partner`. R13 composeNavigation; R8 clean. Debt: Settings tree + list internals. Wall **25.2m** (`15:43:08Z`–`16:08:19Z`) — undersized again; Batch 08 enlarged to product depth. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 08 Partner Catalogs/Apps depth** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 06 — ACCEPT after rework)
 

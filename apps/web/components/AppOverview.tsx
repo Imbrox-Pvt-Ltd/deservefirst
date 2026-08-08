@@ -1,0 +1,89 @@
+'use client';
+
+/**
+ * Web · components/AppOverview.tsx
+ * One app on the Dev Dashboard, and the three surfaces this platform has for it.
+ *
+ * A hub rather than a fourth list. Versions, Functions and API health are what
+ * exist; there is no fabricated "analytics" tile beside them, because a card
+ * that opens nothing is the dead control R5 is about. When a fourth surface is
+ * built it lands here beside the others.
+ * Layer: web.
+ */
+
+import { BlockStack, Box, Card, InlineGrid, Link, Page, Text } from '@deservefirst/ui';
+import { developerPaths } from '@deservefirst/contracts';
+
+import type { PartnerAppDto } from '../lib/types';
+
+export interface AppOverviewProps {
+  readonly orgId: string;
+  readonly app: PartnerAppDto;
+}
+
+export function AppOverview({ orgId, app }: AppOverviewProps) {
+  const destinations = [
+    {
+      label: 'Versions',
+      href: developerPaths.appVersions(orgId, app.id),
+      hint: 'What this app has asked merchants to approve, and what they approved.',
+    },
+    {
+      label: 'Functions',
+      href: developerPaths.appFunctionMonitoring(orgId, app.id),
+      hint: 'Code this app runs inside the platform’s own decisions.',
+    },
+    {
+      label: 'API health',
+      href: developerPaths.appApiHealth(orgId, app.id),
+      hint: 'What this app called, and what came back.',
+    },
+  ];
+
+  return (
+    <Page title={app.name} subtitle="What this app is, and what it is doing" backAction={{ content: 'Apps', url: developerPaths.apps(orgId) }}>
+      <BlockStack gap="500">
+        <Card>
+          <BlockStack gap="200">
+            <Text as="h2" variant="headingSm">
+              Client ID
+            </Text>
+            {/* The identifier an author pastes into their own configuration —
+                the single most-copied string on this screen. */}
+            <Text as="p" breakWord>
+              {app.clientId}
+            </Text>
+            <Text as="p" tone="subdued" variant="bodySm">
+              Its secret is shown once, when the app is created. This platform does not
+              keep a copy it could show you again.
+            </Text>
+          </BlockStack>
+        </Card>
+
+        <BlockStack gap="300">
+          <Text as="h2" variant="headingMd">
+            Where to go next
+          </Text>
+          <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
+            {destinations.map((destination) => (
+              <Card key={destination.label}>
+                <BlockStack gap="100">
+                  <Text as="h3" variant="headingSm">
+                    <Link url={destination.href} removeUnderline>
+                      {destination.label}
+                    </Link>
+                  </Text>
+                  <Box>
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {destination.hint}
+                    </Text>
+                  </Box>
+                </BlockStack>
+              </Card>
+            ))}
+          </InlineGrid>
+        </BlockStack>
+      </BlockStack>
+    </Page>
+  );
+}

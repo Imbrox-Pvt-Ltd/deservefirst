@@ -4,9 +4,11 @@
  * Web · components/DeveloperShell.tsx
  * The Dev Dashboard's frame.
  *
- * Deliberately thin: this batch builds the Stores surface, and a rail listing
- * Apps, Catalogs and monitoring that all resolve to nothing would be five dead
- * controls pretending to be a product (R5). Entries arrive as their screens do.
+ * The rail is composed, not written here. It held a hardcoded list until Batch
+ * 08 — which §4.6.2 names outright as the anti-pattern, "closed developer rail
+ * grown per feature in shell" — so adding Apps meant editing this file, and so
+ * would the next one. Rows now arrive as `surface: 'developer'` manifest
+ * contributions and this component has never heard of any of them.
  *
  * The way back to the partner organisation is explicit, because the split is
  * the point and somebody who lands here needs to know the other half exists —
@@ -24,55 +26,54 @@ import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { branding } from '@deservefirst/config';
-import { PartnerFrame, type NavSection } from '@deservefirst/ui';
-import { developerPaths, partnerPaths } from '@deservefirst/contracts';
+import { PartnerFrame, composeDeveloperNavigation, type ContributedNavItem } from '@deservefirst/ui';
+import { developerPaths } from '@deservefirst/contracts';
 
 import { signOut } from '../app/actions/auth';
+import type { NavigationDto } from '../lib/types';
 
 export interface DeveloperShellProps {
   readonly orgId: string;
   readonly orgName: string;
+  /** Developer-surface navigation declared by the installed modules. */
+  readonly contributed: readonly NavigationDto[];
+  /** What this seat may open, as issued by the server — never derived here. */
+  readonly permissions: readonly string[];
+  readonly accountName?: string;
   readonly children: React.ReactNode;
 }
 
-export function DeveloperShell({ orgId, orgName, children }: DeveloperShellProps) {
+export function DeveloperShell({
+  orgId,
+  orgName,
+  contributed,
+  permissions,
+  accountName,
+  children,
+}: DeveloperShellProps) {
   const router = useRouter();
   const pathname = usePathname();
 
   const sections = useMemo(
-    (): NavSection[] => [
-      {
-        id: 'primary',
-        label: null,
-        items: [
-          {
-            id: 'stores',
-            label: 'Stores',
-            path: developerPaths.stores(orgId),
-            permission: 'partner.read',
-            icon: 'store',
-            position: 10,
-          },
-          /**
-           * The way back to the other half of the split.
-           *
-           * Somebody who lands here needs to know distribution, listings and
-           * payouts still exist and live over there — a Dev Dashboard with no
-           * route back reads as the whole product.
-           */
-          {
-            id: 'partner-organization',
-            label: 'Partner organization',
-            path: partnerPaths.root(orgId),
-            permission: 'partner.read',
-            icon: 'home',
-            position: 20,
-          },
-        ],
-      },
-
-    ],
-    [orgId],
+    () =>
+      composeDeveloperNavigation(
+        orgId,
+        contributed.map(
+          (item): ContributedNavItem => ({
+            section: 'primary',
+            position: item.position,
+            item: {
+              id: item.id,
+              label: item.label,
+              path: item.path,
+              permission: item.permission,
+              icon: item.icon,
+            },
+          }),
+        ),
+        new Set(permissions),
+      ),
+    [orgId, contributed, permissions],
   );
 
   return (
@@ -82,6 +83,7 @@ export function DeveloperShell({ orgId, orgName, children }: DeveloperShellProps
       pathname={pathname}
       organisation={{ id: orgId, name: orgName }}
       organisations={[{ id: orgId, name: orgName }]}
+      accountName={accountName}
       onNavigate={(path) => router.push(path)}
       onSearch={() => {}}
       onSwitchOrganisation={(id) => router.push(developerPaths.stores(id))}

@@ -1,54 +1,20 @@
 /**
  * Web · app/partners/[partnerId]/apps/[appId]/functions/page.tsx
+ * Moved to the Dev Dashboard, at the URL the contract names for it
+ * (`developerPaths.appFunctionMonitoring`). Kept as a redirect: this path is a
+ * bookmark, and the contract's own spelling is the one that should survive.
  * Layer: web.
  */
 
-import { notFound } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
-import { AppFunctions } from '../../../../../../components/AppFunctions';
-import { ErrorState } from '../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../lib/api';
-import type {
-  FunctionDeploymentDto,
-  FunctionPointDto,
-  PartnerAppDto,
-} from '../../../../../../lib/types';
+import { developerPaths } from '@deservefirst/contracts';
 
-export default async function AppFunctionsPage({
+export default async function PartnerAppFunctionsMoved({
   params,
 }: {
   params: Promise<{ partnerId: string; appId: string }>;
 }) {
   const { partnerId, appId } = await params;
-
-  try {
-    const [deployments, points, apps] = await Promise.all([
-      apiFetch<FunctionDeploymentDto[]>(`/partners/${partnerId}/apps/${appId}/functions`),
-      apiFetch<FunctionPointDto[]>('/functions/points'),
-      apiFetch<PartnerAppDto[]>(`/partners/${partnerId}/apps`),
-    ]);
-
-    const app = apps.data.find((entry) => entry.id === appId);
-    if (!app) notFound();
-
-    return (
-      <AppFunctions
-        partnerId={partnerId}
-        appId={appId}
-        appName={app.name}
-        deployments={deployments.data}
-        points={points.data}
-      />
-    );
-  } catch (error) {
-    if (isNotFound(error)) notFound();
-    return (
-      <ErrorState
-        pageTitle="Functions"
-        title="Could not load functions"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        backUrl={`/partners/${partnerId}/apps`}
-      />
-    );
-  }
+  permanentRedirect(developerPaths.appFunctionMonitoring(partnerId, appId));
 }

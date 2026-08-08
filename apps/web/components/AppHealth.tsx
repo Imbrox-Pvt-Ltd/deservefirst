@@ -29,13 +29,20 @@ import {
 import type { AppHealthDto } from '../lib/types';
 
 export function AppHealth({
-  partnerId,
   appName,
   health,
+  backUrl,
 }: {
-  partnerId: string;
   appName: string;
   health: AppHealthDto;
+  /**
+   * Where "Apps" goes back to.
+   *
+   * Passed in rather than built here: this screen is reached from the partner
+   * surface AND from the Dev Dashboard, and a hardcoded `/partners/…` sent a
+   * builder out of the shell they were working in.
+   */
+  backUrl: string;
 }) {
   const tiles = [
     { label: 'Calls', value: health.total, hint: `Last ${health.days} days` },
@@ -47,7 +54,7 @@ export function AppHealth({
   return (
     <Page
       title={`${appName} — API health`}
-      backAction={{ content: 'Apps', url: `/partners/${partnerId}/apps` }}
+      backAction={{ content: 'Apps', url: backUrl }}
     >
       <BlockStack gap="400">
         {health.headline ? (

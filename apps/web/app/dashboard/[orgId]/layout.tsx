@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 
 import { apiFetch } from '../../../lib/api';
 import { DeveloperShell } from '../../../components/DeveloperShell';
-import type { PartnerSummaryDto } from '../../../lib/types';
+import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
 
 export default async function DeveloperLayout({
   children,
@@ -48,8 +48,41 @@ export default async function DeveloperLayout({
   const active = partners.find((partner) => partner.id === orgId);
   if (!active) redirect('/partners');
 
+  /**
+   * This shell's own entries only.
+   *
+   * Filtered here rather than in the component, for the reason the store admin
+   * learned the hard way: nothing filtered that surface and every partner
+   * contribution rendered in a merchant's rail.
+   */
+  let contributed: NavigationDto[] = [];
+  try {
+    const response = await apiFetch<NavigationDto[]>('/platform/navigation');
+    contributed = response.data.filter((item) => item.surface === 'developer');
+  } catch {
+    // The shell renders without them; a builder seeing the skeleton rail beats
+    // a builder seeing a stack trace.
+  }
+
+  let accountName: string | undefined;
+  try {
+    const me = await apiFetch<{ firstName?: string; lastName?: string; email: string }>('/auth/me');
+    const full = [me.data?.firstName, me.data?.lastName].filter(Boolean).join(' ').trim();
+    accountName = full || me.data?.email;
+  } catch {
+    // A missing second line on the bar is not worth a failure.
+  }
+
   return (
-    <DeveloperShell orgId={orgId} orgName={active.name}>
+    <DeveloperShell
+      orgId={orgId}
+      orgName={active.name}
+      contributed={contributed}
+      // The grants the server issued for this seat, so a row this person
+      // cannot open is never drawn.
+      permissions={active.permissions ?? []}
+      accountName={accountName}
+    >
       {children}
     </DeveloperShell>
   );

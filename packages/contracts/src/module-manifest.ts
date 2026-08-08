@@ -184,9 +184,10 @@ export interface RouteDeclaration {
  * declaration written before partners existed meant the store admin.
  *
  * Paths are templates per surface: `:handle` for a store, `:partnerId` for a
- * partner. The shell substitutes the one it is rendering.
+ * partner, `:orgId` for the Dev Dashboard. The shell substitutes the one it is
+ * rendering.
  */
-export type NavigationSurface = 'store' | 'partner';
+export type NavigationSurface = 'store' | 'partner' | 'developer';
 
 export interface NavigationDeclaration {
   readonly id: string;
