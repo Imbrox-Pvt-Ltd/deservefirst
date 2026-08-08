@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 
 import { apiFetch } from '../../../lib/api';
 import { PartnerShell } from '../../../components/PartnerShell';
-import type { PartnerSummaryDto } from '../../../lib/types';
+import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
 
 export default async function PartnerLayout({
   children,
@@ -36,12 +36,32 @@ export default async function PartnerLayout({
   // a different answer for each would let a stranger discover real partner ids.
   if (!active) redirect('/partners');
 
+  /**
+   * The rail, from the same registry the store admin reads.
+   *
+   * Filtered to the partner surface here rather than in the shell: the shell
+   * should never see a store's entries at all, and a client component deciding
+   * which shell an entry belongs to is one refactor away from showing a
+   * merchant's Orders inside an agency.
+   */
+  let contributed: NavigationDto[] = [];
+  try {
+    const response = await apiFetch<NavigationDto[]>('/platform/navigation');
+    contributed = response.data.filter((item) => item.surface === 'partner');
+  } catch {
+    // The shell must render even when the API is down — a partner seeing the
+    // skeleton rail is better than a partner seeing a stack trace.
+  }
+
   return (
     <PartnerShell
       partnerId={partnerId}
       partnerName={active.name}
       partners={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
-      role={active.role}
+      contributed={contributed}
+      // The grants the server issued for this seat, so an entry this person
+      // cannot open is never drawn.
+      permissions={active.permissions ?? []}
     >
       {children}
     </PartnerShell>

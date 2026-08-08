@@ -1,0 +1,21 @@
+/**
+ * Web · app/partners/[partnerId]/partner_leads/page.tsx
+ * The Sales surface (gap B03-003).
+ *
+ * `partner_leads` and not `sales`: the rail says Sales because that is what a
+ * partner calls the work, the URL says leads because that is what the records
+ * are, and `partnerPaths.leads` is the only thing that gets to decide the
+ * spelling.
+ * Layer: web.
+ */
+
+import { PartnerLeads } from '../../../../components/PartnerLeads';
+
+export default async function PartnerLeadsPage({
+  params,
+}: {
+  params: Promise<{ partnerId: string }>;
+}) {
+  const { partnerId } = await params;
+  return <PartnerLeads partnerId={partnerId} />;
+}

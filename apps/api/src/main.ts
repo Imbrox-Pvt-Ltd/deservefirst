@@ -54,7 +54,7 @@ import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
-import { sentenceFor } from './auth/domain';
+import { partnerPermissionsFor, sentenceFor } from './auth/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -1190,12 +1190,29 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const entries = await platform.partners.partnersFor(context.userId as UserId);
+
+    /**
+     * Every partner-scoped permission the installed modules declare.
+     *
+     * Read per request rather than snapshotted at boot: a module enabled later
+     * declares permissions later, and a menu composed against a stale list is a
+     * feature that is installed but invisible.
+     */
+    const declared = platform.registry
+      .permissions()
+      .filter((entry) => entry.item.categories.includes('partner'))
+      .map((entry) => entry.item.key);
+
     return success(
       entries.map(({ partner, member }) => ({
         id: partner.id,
         name: partner.name,
         status: partner.status,
         role: member.role,
+        // Sent so the shell draws only what this seat can open. The client is
+        // never the one deciding — this is the server's answer, and the service
+        // checks the seat again on every call regardless.
+        permissions: partnerPermissionsFor(member.role, declared),
       })),
       { requestId: context.requestId },
     );

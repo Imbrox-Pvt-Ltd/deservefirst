@@ -22,6 +22,7 @@ import { inventoryManifest } from './modules/inventory/inventory.manifest';
 import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
+import { distributionManifest } from './modules/distribution/distribution.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { contentController } from './modules/content/api/content.controller';
@@ -72,6 +73,7 @@ export function describePlatform(): {
     ordersManifest,
     paymentsManifest,
     deliveryManifest,
+    distributionManifest,
     checkoutManifest,
     contentManifest,
     inventoryManifest,

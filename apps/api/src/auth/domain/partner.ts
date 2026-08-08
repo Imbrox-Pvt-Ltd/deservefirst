@@ -261,6 +261,34 @@ export function narrowByPartnerRole(
 }
 
 /**
+ * The permissions a seat at a partner organisation carries.
+ *
+ * The rail is composed from module manifests now, and composition filters by
+ * grant — so "only an owner sees Team" has to be a fact about permissions
+ * rather than a role check written into the menu. Two places deciding who may
+ * manage staff is how they end up disagreeing.
+ *
+ * `declared` is every partner-category permission the installed modules
+ * declare, so a module that adds one gets it granted here without this function
+ * being touched.
+ *
+ *   - **owner** holds everything the install declares for a partner.
+ *   - **admin** runs the business but does not change who works there; hiring
+ *     is the owner's alone.
+ *   - **member** can look. The same rule `narrowByPartnerRole` applies to a
+ *     member's reach into client stores, for the same reason.
+ */
+export function partnerPermissionsFor(
+  role: PartnerRole,
+  declared: readonly string[],
+): readonly string[] {
+  const unique = [...new Set(declared)].sort();
+  if (role === 'owner') return unique;
+  if (role === 'admin') return unique.filter((key) => key !== 'partner.staff.manage');
+  return unique.filter((key) => key.endsWith('.read'));
+}
+
+/**
  * Whether a partner may transfer a store to a client.
  *
  * Only a store they made, and only while the link is theirs by construction —

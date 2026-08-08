@@ -7,7 +7,7 @@
  * Layer: ui (pure data; no React).
  */
 
-import { legacyStorePaths, storePaths } from '@deservefirst/contracts';
+import { developerPaths, legacyStorePaths, partnerPaths, storePaths } from '@deservefirst/contracts';
 
 export interface NavItem {
   readonly id: string;
@@ -16,6 +16,15 @@ export interface NavItem {
   readonly permission: string;
   /** Named from the reference admin's icon set; the shell maps it to a glyph. */
   readonly icon?: string;
+  /**
+   * Where this sits in a rail its owners share.
+   *
+   * The store rail is one core list with modules merged into it, so order comes
+   * from the core list and this is unused there. The partner rail has no such
+   * list — the skeleton and every contributing module are peers — so the only
+   * thing that can decide the order is a number they all state.
+   */
+  readonly position?: number;
   /**
    * True when the reference admin shows this section but no module in this
    * install provides it. The entry still renders — the information architecture
@@ -327,6 +336,141 @@ export function assertNavigationParents(
         `which is not a known navigation entry`,
     );
   }
+}
+
+/**
+ * The partner shell's SKELETON: the ACCOUNT, and nothing a module provides.
+ *
+ * Four entries, and each one exists in every install because core auth serves
+ * it — where you are, the stores you build (on the Dev Dashboard, since Batch
+ * 03), the apps you publish, and the people holding a seat here. What a partner
+ * *does* with the account — sells, lists, gets paid — is not here. Those arrive
+ * as `surface: 'partner'` manifest contributions, so installing the module that
+ * provides them changes the menu and uninstalling it takes the menu back.
+ *
+ * That line is not ceremony. The store admin has composed its rail from module
+ * manifests since §31.2, and a partner rail with its features written into this
+ * file would mean somebody has to come back and edit core to reveal each one. A
+ * closed list here is the same defect as a closed list in `PartnerShell`, one
+ * package further down.
+ *
+ * Apps and Team sit on the skeleton side rather than being contributed by auth
+ * for a specific reason: `route-coherence` requires a manifest that declares any
+ * route to declare a listing route for every resource it exposes, and auth's
+ * User / Store / BusinessEntity / Partner resources are opened through the
+ * Entity Toolkit rather than declared routes. Adding partner routes to auth
+ * would mean either four invented `ListScreen` routes or weakening that rule,
+ * and both are worse than this. A module may still claim either entry — the
+ * composer merges by id — so neither is closed to extension.
+ *
+ * Stores points straight at the Dev Dashboard rather than at the partner path
+ * that redirects there: a nav entry that bounces is a nav entry whose selected
+ * state never matches the URL you land on.
+ */
+export function corePartnerNavigation(partnerId: string): NavSection[] {
+  return [
+    {
+      id: 'primary',
+      label: null,
+      items: [
+        {
+          id: 'overview',
+          label: 'Overview',
+          path: partnerPaths.root(partnerId),
+          permission: 'partner.read',
+          icon: 'home',
+          position: 10,
+        },
+        {
+          id: 'stores',
+          label: 'Stores',
+          path: developerPaths.stores(partnerId),
+          permission: 'partner.read',
+          icon: 'store',
+          position: 20,
+        },
+        {
+          id: 'apps',
+          label: 'Apps',
+          path: partnerPaths.apps(partnerId),
+          permission: 'partner.read',
+          icon: 'apps',
+          position: 40,
+        },
+        {
+          // Only an owner holds `partner.staff.manage`, so only an owner is
+          // shown the door. A member clicking through to a 403 learns the same
+          // thing later and worse — and the composer's permission filter is the
+          // single place that decision is made.
+          id: 'team',
+          label: 'Team',
+          path: partnerPaths.team(partnerId),
+          permission: 'partner.staff.manage',
+          icon: 'team',
+          position: 90,
+        },
+      ],
+    },
+  ];
+}
+
+/**
+ * The partner rail a person actually sees: skeleton plus every contribution
+ * they hold the permission for.
+ *
+ * The same merge rules as `composeNavigation`, for the same reasons — by id so
+ * a module can claim an entry rather than adding a duplicate beside it, by
+ * position so the order is the product's rather than the registration order's,
+ * and filtered by grant so an entry nobody can open is never drawn.
+ *
+ * Paths arrive as templates (`/partners/:partnerId/...`) because a manifest is
+ * written once and rendered for every partner. Substituting here rather than in
+ * each module is what stops a module needing to know how this platform spells
+ * an organisation's URL.
+ */
+export function composePartnerNavigation(
+  partnerId: string,
+  contributed: readonly ContributedNavItem[],
+  grantedPermissions: ReadonlySet<string>,
+): NavSection[] {
+  return corePartnerNavigation(partnerId).map((section) => {
+    const items = section.items.map((item) => ({ ...item }));
+
+    for (const entry of contributed.filter((candidate) => candidate.section === section.id)) {
+      const item = {
+        ...entry.item,
+        position: entry.item.position ?? entry.position,
+        path: entry.item.path.replace(':partnerId', partnerId),
+      };
+      const at = items.findIndex((existing) => existing.id === item.id);
+      if (at === -1) items.push(item);
+      // A contribution claiming a skeleton entry takes it over rather than
+      // sitting beside it — the same rule the store rail applies.
+      else items[at] = { ...items[at]!, ...defined(item) };
+    }
+
+    /**
+     * One sort across skeleton and contributions together.
+     *
+     * Sorting only the contributions and appending them was the first version,
+     * and it put Sales after Team — because "after everything core has" is not
+     * an opinion about where Sales belongs, it is the absence of one. A rail
+     * whose owners are peers has to be ordered by what they each declare.
+     */
+    const ordered = items
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          (a.item.position ?? Number.MAX_SAFE_INTEGER) -
+            (b.item.position ?? Number.MAX_SAFE_INTEGER) || a.index - b.index,
+      )
+      .map((entry) => entry.item);
+
+    return {
+      ...section,
+      items: ordered.filter((item) => grantedPermissions.has(item.permission)),
+    };
+  });
 }
 
 /** The settings rail, in the order the reference product renders it. */

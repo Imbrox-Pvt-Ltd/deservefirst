@@ -275,6 +275,26 @@ function resolve(tree, segments) {
 }
 
 /**
+ * Whether a concrete URL lands on a page in the App Router tree.
+ *
+ * Concrete meaning already built — `/partners/__id__/payouts`, not a pattern.
+ * A segment that names no folder falls through to whatever dynamic folder is
+ * there, because that is what the router does: `__id__` is meant to match
+ * `[partnerId]`, and the id filler is why the caller can pass any string.
+ */
+function servesPath(tree, path) {
+  let node = tree;
+  for (const segment of path.split('?')[0].split('/').filter(Boolean)) {
+    const next =
+      node?.children.get(segment) ??
+      [...(node?.children ?? [])].find(([key]) => key.startsWith('['))?.[1];
+    node = next;
+    if (!node) return false;
+  }
+  return Boolean(node?.hasPage);
+}
+
+/**
  * Every store path the platform declares a screen for: navigation entries AND
  * the routes in each manifest.
  *
@@ -682,18 +702,7 @@ export const devDashboardOwnsStores = {
       for (const [name, path] of roots) {
         if (typeof path !== 'string') continue;
 
-        // "/partners/__id__" → walk ["partners","__id__"], dynamic segments
-        // matching whatever the route tree calls them.
-        let node = tree;
-        for (const segment of path.split('/').filter(Boolean)) {
-          const next =
-            node?.children.get(segment) ??
-            [...(node?.children ?? [])].find(([key]) => key.startsWith('['))?.[1];
-          node = next;
-          if (!node) break;
-        }
-
-        if (!node?.hasPage) {
+        if (!servesPath(tree, path)) {
           violations.push(
             violation(
               'packages/contracts/src/urls.ts',
@@ -738,6 +747,229 @@ export const devDashboardOwnsStores = {
   },
 };
 
+/**
+ * The partner rail may only advertise destinations that exist, spelled the way
+ * the contract spells them — and it must still be composed rather than listed.
+ *
+ * Three failures, one rule, because they are three views of the same mistake.
+ *
+ * A rail entry pointing at a route nothing serves is a 404 the operator finds
+ * for us (R5), and the rail is exactly where that hides: every entry looks
+ * equally real until clicked. An entry whose URL was typed by hand instead of
+ * built from `partnerPaths` survives a rename of the contract and becomes the
+ * stale half of a migration (R10) — Apps was literally that, a hand-written
+ * `${base}/apps` between two neighbours that used the builders.
+ *
+ * And the third: the feature entries drifting back INTO the core skeleton. The
+ * partner rail composes from `surface: 'partner'` manifest contributions the
+ * same way the store rail composes from module manifests. The cheap version of
+ * this batch was a closed list in `packages/ui` — which works, right up until
+ * installing a module leaves the menu unchanged and somebody has to edit core
+ * to reveal it (R13). A regression there is silent, so it is checked here.
+ */
+export const partnerNavDestinations = {
+  name: 'partner-nav-destinations',
+  description: 'Partner rail composes from manifests and advertises only real routes (§parity B03-003)',
+  run(_sources, rootDir) {
+    const violations = [];
+    const tree = readRouteTree(rootDir);
+    if (!tree) return violations;
+
+    let nav;
+    let paths;
+    try {
+      nav = require(join(rootDir, 'packages/ui/dist/navigation.js'));
+      paths = require(join(rootDir, 'packages/contracts/dist/index.js'));
+    } catch {
+      // A broken build is the build's failure to report, not this rule's.
+      return violations;
+    }
+
+    if (typeof nav.composePartnerNavigation !== 'function') {
+      violations.push(
+        violation(
+          'packages/ui/src/navigation.ts',
+          1,
+          'partner-nav-destinations',
+          'composePartnerNavigation is gone — the partner rail is no longer composed ' +
+            'from manifests, so a module can no longer contribute a destination',
+        ),
+      );
+      return violations;
+    }
+
+    const ID = '__id__';
+
+    /**
+     * Every URL the two builders can produce for this id.
+     *
+     * Called with filler arguments at each arity; comparing against the whole
+     * set is what makes "this path came from the contract" checkable without
+     * reading anybody's source.
+     */
+    const declared = new Map();
+    for (const [group, table] of [
+      ['partnerPaths', paths.partnerPaths],
+      ['developerPaths', paths.developerPaths],
+    ]) {
+      for (const [key, build] of Object.entries(table ?? {})) {
+        if (typeof build !== 'function') continue;
+        for (const args of [[ID], [ID, '__a__'], [ID, '__a__', '__b__']]) {
+          try {
+            const built = build(...args);
+            if (typeof built === 'string' && !declared.has(built)) {
+              declared.set(built, `${group}.${key}`);
+            }
+          } catch {
+            // Wrong arity for this builder; another shape in the list fits.
+          }
+        }
+      }
+    }
+
+    /**
+     * The partner-surface entries the installed manifests contribute.
+     *
+     * Read from the built manifests rather than a fixture, because the point is
+     * to check what this install will actually compose.
+     */
+    const contributed = [];
+    const manifestFiles = [
+      ['apps/api/dist/auth/auth.manifest.js', 'apps/api/src/auth/auth.manifest.ts'],
+    ];
+    const distRoot = join(rootDir, 'apps/api/dist/modules');
+    if (existsSync(distRoot)) {
+      for (const name of readdirSync(distRoot)) {
+        manifestFiles.push([
+          `apps/api/dist/modules/${name}/${name}.manifest.js`,
+          `apps/api/src/modules/${name}/${name}.manifest.ts`,
+        ]);
+      }
+    }
+
+    for (const [dist, source] of manifestFiles) {
+      const full = join(rootDir, dist);
+      if (!existsSync(full)) continue;
+      let manifest;
+      try {
+        const loaded = require(full);
+        manifest =
+          loaded.default ??
+          Object.values(loaded).find((value) => value && typeof value === 'object' && 'id' in value);
+      } catch {
+        continue;
+      }
+      for (const item of manifest?.navigation ?? []) {
+        if (item.surface !== 'partner') continue;
+        contributed.push({ source, entry: item });
+      }
+    }
+
+    if (contributed.length === 0) {
+      violations.push(
+        violation(
+          'packages/ui/src/navigation.ts',
+          1,
+          'partner-nav-destinations',
+          'no manifest contributes partner navigation — either the surface stopped being ' +
+            'composed, or the feature entries moved back into the core skeleton',
+        ),
+      );
+    }
+
+    const composed = nav.composePartnerNavigation(
+      ID,
+      contributed.map(({ entry }) => ({
+        section: 'primary',
+        position: entry.position,
+        item: {
+          id: entry.id,
+          label: entry.label,
+          path: entry.path,
+          permission: entry.permission,
+          icon: entry.icon,
+        },
+      })),
+      // Everything granted: a rule run against a narrow seat would pass while
+      // the entries it never saw pointed at 404s.
+      new Set([
+        ...contributed.map(({ entry }) => entry.permission),
+        ...(typeof nav.corePartnerNavigation === 'function'
+          ? nav.corePartnerNavigation(ID).flatMap((s) => s.items.map((i) => i.permission))
+          : []),
+      ]),
+    );
+
+    const advertised = [
+      ...composed.flatMap((section) =>
+        section.items.flatMap((item) => [item, ...(item.children ?? [])]),
+      ),
+      // The gear is a destination like any other, and was the one that used to
+      // point at the overview because nothing served settings.
+      { id: 'settings-gear', label: 'Settings', path: paths.partnerPaths?.settings?.(ID) },
+    ];
+
+    for (const item of advertised) {
+      if (typeof item.path !== 'string') continue;
+
+      if (!declared.has(item.path)) {
+        violations.push(
+          violation(
+            'packages/ui/src/navigation.ts',
+            1,
+            'partner-nav-destinations',
+            `the partner rail entry "${item.label}" points at "${item.path}", which no ` +
+              `partnerPaths or developerPaths builder produces — build it from the ` +
+              `contract, or the two will disagree the next time either is renamed`,
+          ),
+        );
+        continue;
+      }
+
+      if (!servesPath(tree, item.path)) {
+        violations.push(
+          violation(
+            'packages/ui/src/navigation.ts',
+            1,
+            'partner-nav-destinations',
+            `the partner rail entry "${item.label}" advertises "${item.path}" ` +
+              `(${declared.get(item.path)}), which no page serves — clicking it is a 404`,
+          ),
+        );
+      }
+    }
+
+    /**
+     * The skeleton stays a skeleton.
+     *
+     * Named ids rather than a count, so the failure says which feature crept
+     * back into core and where it belongs instead.
+     */
+    if (typeof nav.corePartnerNavigation === 'function') {
+      // The account entries (overview, stores, apps, team) are core auth's and
+      // belong here; these three are what a module provides.
+      const FEATURES = new Set(['sales', 'themes', 'payouts']);
+      for (const section of nav.corePartnerNavigation(ID)) {
+        for (const item of section.items) {
+          if (!FEATURES.has(item.id)) continue;
+          violations.push(
+            violation(
+              'packages/ui/src/navigation.ts',
+              1,
+              'partner-nav-destinations',
+              `"${item.id}" is hardcoded into the partner skeleton — it belongs in a ` +
+                `module manifest as a "surface: 'partner'" contribution, or installing ` +
+                `that module will not change the menu`,
+            ),
+          );
+        }
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   polarisNeedsClient,
@@ -746,4 +978,5 @@ export const webRules = [
   authorityFromSession,
   canonicalContentUrls,
   devDashboardOwnsStores,
+  partnerNavDestinations,
 ];

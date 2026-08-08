@@ -51,6 +51,26 @@ export interface PermissionDeclaration {
   readonly categories: readonly string[];
 }
 
+/** Categories that belong to somebody other than a store's own staff. */
+const NON_STORE_CATEGORIES = new Set(['partner', 'platform']);
+
+/**
+ * Whether a store's roles may be granted this permission.
+ *
+ * Read from the declared categories rather than the shape of the key. The key
+ * prefix was standing in for this — anything named `partner.*` or `platform.*`
+ * was kept out of a store's grant pool — which works only for as long as every
+ * partner-scoped permission is named after the partner. `referrals.read` and
+ * `finance.read` are partner permissions that are not, so the prefix test would
+ * have handed both to every store owner the moment a module declared them.
+ *
+ * The categories are already the authority on who may hold a permission; this
+ * just stops a second, weaker answer from being derived from the name.
+ */
+export function isStoreGrantable(permission: PermissionDeclaration): boolean {
+  return permission.categories.some((category) => !NON_STORE_CATEGORIES.has(category));
+}
+
 /**
  * A scope a third-party app may ask a merchant for.
  *
@@ -154,11 +174,26 @@ export interface RouteDeclaration {
   readonly shadows?: readonly string[];
 }
 
+/**
+ * Which rail an entry belongs to.
+ *
+ * The admin is not the only shell any more. A partner organisation has its own
+ * chrome with its own destinations, and `section: 'primary'` means a different
+ * rail depending on which one you are in — so the surface is stated rather than
+ * inferred from the section id. Absent means `store`, because every navigation
+ * declaration written before partners existed meant the store admin.
+ *
+ * Paths are templates per surface: `:handle` for a store, `:partnerId` for a
+ * partner. The shell substitutes the one it is rendering.
+ */
+export type NavigationSurface = 'store' | 'partner';
+
 export interface NavigationDeclaration {
   readonly id: string;
   readonly label: string;
   readonly path: string;
   readonly icon?: string;
+  readonly surface?: NavigationSurface;
   readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings';
   readonly position: number;
   readonly permission: string;

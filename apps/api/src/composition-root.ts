@@ -72,7 +72,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
-import type { RequestContext } from '@deservefirst/contracts';
+import { isStoreGrantable, type RequestContext } from '@deservefirst/contracts';
 import { getRequestContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -169,6 +169,7 @@ import {
 import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
+import { distributionManifest } from './modules/distribution/distribution.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
 import { SqlRequestRepository } from './modules/orders/infrastructure';
@@ -286,6 +287,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(ordersManifest);
   registry.register(paymentsManifest);
   registry.register(deliveryManifest);
+  registry.register(distributionManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -503,8 +505,8 @@ export async function bootstrap(): Promise<Platform> {
     allStorePermissions: () =>
       registry
         .permissions()
-        .map((entry) => entry.item.key)
-        .filter((key) => !key.startsWith('partner.') && !key.startsWith('platform.')),
+        .filter((entry) => isStoreGrantable(entry.item))
+        .map((entry) => entry.item.key),
   });
   const sessions = new SqlSessionRepository(executor, dialect);
   const loginFlows = new SqlLoginFlowRepository(executor, dialect);
@@ -1442,10 +1444,7 @@ export async function bootstrap(): Promise<Platform> {
       storePermissions: () =>
         registry
           .permissions()
-          .filter(
-            (entry) =>
-              !entry.item.key.startsWith('partner.') && !entry.item.key.startsWith('platform.'),
-          )
+          .filter((entry) => isStoreGrantable(entry.item))
           .map((entry) => entry.item.key),
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
@@ -1647,10 +1646,7 @@ export async function bootstrap(): Promise<Platform> {
         grantablePermissions: () =>
           registry
             .permissions()
-            .filter(
-              (entry) =>
-                !entry.item.key.startsWith('partner.') && !entry.item.key.startsWith('platform.'),
-            )
+            .filter((entry) => isStoreGrantable(entry.item))
             .map((entry) => ({ key: entry.item.key, label: entry.item.label })),
       }),
       // Core's own routes go through the same door as a module's, so they are

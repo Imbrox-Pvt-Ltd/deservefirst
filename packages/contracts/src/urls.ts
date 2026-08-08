@@ -386,6 +386,19 @@ export type AppLogType = (typeof APP_LOG_TYPES)[number];
  */
 const partner = (partnerId: string) => `/partners/${partnerId}`;
 
+/**
+ * The kinds of lead a partner can refer.
+ *
+ * A list rather than a union written inline at the one call site, because the
+ * screen has to OFFER these — and a screen that hardcodes its own copy is the
+ * screen that disagrees with the URL builder the day a fourth kind lands. A
+ * later referrals module adds a kind here and the Sales surface picks it up
+ * with no edit to the shell (§4.6).
+ */
+export const PARTNER_LEAD_KINDS = ['plus', 'pos', 'b2b'] as const;
+
+export type PartnerLeadKind = (typeof PARTNER_LEAD_KINDS)[number];
+
 export const partnerPaths = {
   root: partner,
   stores: (p: string) => `${partner(p)}/stores`,
@@ -394,9 +407,15 @@ export const partnerPaths = {
   apps: (p: string) => `${partner(p)}/apps`,
   app: (p: string, appId: string) => `${partner(p)}/apps/${appId}`,
   leads: (p: string) => `${partner(p)}/partner_leads`,
-  leadNew: (p: string, kind: 'plus' | 'pos' | 'b2b') => `${partner(p)}/partner_leads/${kind}`,
+  leadNew: (p: string, kind: PartnerLeadKind) => `${partner(p)}/partner_leads/${kind}`,
   referralHistory: (p: string) => `${partner(p)}/referral_history`,
   payouts: (p: string) => `${partner(p)}/payouts`,
+  /**
+   * The partner's own theme listings — what they offer for sale — not a store's
+   * installed themes. `/store/{handle}/themes` is the other thing entirely, and
+   * the two must never resolve to each other.
+   */
+  themes: (p: string) => `${partner(p)}/themes`,
   team: (p: string) => `${partner(p)}/team`,
   teamMember: (p: string, id: string) => `${partner(p)}/team/${id}`,
   settings: (p: string) => `${partner(p)}/settings`,

@@ -26,11 +26,13 @@ Path shape under `/store/{handle}/…` is the shared convention. Host split (`ad
 | Partners org picker | `partners.shopify.com/organizations` | `/partners` | PARTIAL | Same job; SC host-based |
 | Partner home | `partners.shopify.com/{orgId}/` | `/partners/{uuid}` | PARTIAL | Numeric vs UUID id OK; nav set thinner on DF |
 | Partner apps (listing) | `partners…/{orgId}/apps` | `/partners/{id}/apps` | PARTIAL | SC build/monitor → Dev Dashboard |
-| Partner themes | `partners…/{orgId}/themes` | **MISSING** | NO | Theme Store submit surface absent on DF |
-| Partner payouts | `partners…/{orgId}/payments` | **MISSING** | NO | |
-| Partner sales/leads | `partners…/{orgId}/partner_leads` | **MISSING** | NO | |
-| Dev Dashboard stores | `dev.shopify.com/dashboard/{org}/stores` | (folded into partner `/stores`) | MISSING host | D9 not built; DF `/partners/{id}/stores` is closest |
-| Dev Dashboard apps | `dev.shopify.com/dashboard/{org}/…` | folded into partner apps | MISSING host | |
+| Partner themes | `partners…/{orgId}/themes` | **MISSING** | NO | Theme Store submit surface absent on DF — Batch 04 |
+| Partner payouts | `partners…/{orgId}/payments` (SC) / contracts `…/payouts` | **MISSING** | NO | Batch 04; DF contract path is `payouts` |
+| Partner sales/leads | `partners…/{orgId}/partner_leads` | **MISSING** | NO | Batch 04 |
+| Dev Dashboard stores | `dev.shopify.com/dashboard/{org}/stores` | `/dashboard/{org}/stores` (+ tabs) | PATH YES (local) | Batch 03 **ACCEPT**; host split later (ADR 0005) |
+| Dev Dashboard apps | `dev.shopify.com/dashboard/{org}/…` | folded into partner apps | MISSING host | later (B03-005) |
+| Partner→Dev stores redirect | — | `/partners/{id}/stores` → dashboard | YES | Batch 03 |
+| Dev→Partner cross-link | Partner org from Dev Dashboard | `/partners/{id}` Overview | YES | Batch 03 rework (`partnerPaths.root`) |
 
 ## Auth behaviour (Batch 01) — accepted 2026-08-08
 

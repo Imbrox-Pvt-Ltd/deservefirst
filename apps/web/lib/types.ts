@@ -64,6 +64,8 @@ export interface NavigationDto {
   readonly id: string;
   readonly label: string;
   readonly path: string;
+  /** Which shell's rail this belongs to; absent means the store admin. */
+  readonly surface?: 'store' | 'partner';
   readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings';
   readonly position: number;
   readonly permission: string;
@@ -408,6 +410,8 @@ export interface PartnerSummaryDto {
   readonly name: string;
   readonly status: 'active' | 'suspended' | 'closed';
   readonly role: 'owner' | 'admin' | 'member';
+  /** What this seat may open, decided by the server (§ authority-from-session). */
+  readonly permissions?: readonly string[];
 }
 
 export interface PartnerStoreDto {

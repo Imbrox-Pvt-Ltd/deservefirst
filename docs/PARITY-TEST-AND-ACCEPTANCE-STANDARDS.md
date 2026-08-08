@@ -52,11 +52,15 @@ When unsure whether something is “standard,” check the table above and the f
 
 ## 2. Roles & escalation
 
-| Role | Responsibility |
-|---|---|
-| Analyst (this track) | Drive browsers, record gaps, reject weak fixes, write agent-ready notes, ACCEPT/REJECT batches |
-| Coding agent | Implement only the in-scope gaps in `ACTIVE-AGENT-ISSUE.md`; reply as BLOCK B only |
-| Human (you) | Shuttle BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
+Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-pasteable. **Behaviour behind those labels is senior, not junior checklist work.**
+
+| Shuttle label | Real profile (how to act) | Responsibility |
+|---|---|---|
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R13 without “accept for now,” advance gap register only on browser proof. Not a pixel twin of SC (ADR 0006); owns functional/URL/IA parity and honesty. |
+| **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
+| **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
+
+**Analyst mindset (binding):** Think like a product co-owner who has shipped multi-vendor commerce platforms — not like a scripted QA. Prefer rejecting closed-core, fake affordances, half-migrations, and SC-label theatre. Prefer accepting honest incomplete surfaces with clear seams over fake “Submit” that writes nowhere. **Always apply §4.6 universal injectability** to every touched surface (nav, settings, slots, providers, registries) — Partner nav was only one example.
 
 **If the analyst is stuck on Shopify auth, MFA, CAPTCHA, org picker, or any loop:** stop after two failed attempts, describe the exact screen and URL, and wait for human navigation. Do not invent credentials or bypasses.
 
@@ -129,12 +133,22 @@ For each SC screen / flow, record:
 | Redirect / auth gate behaviour | Yes |
 | Validation rules (client + server) | Yes if forms |
 | Permissions / scope behaviour | Yes if gated |
-| Empty / loading / error / success states | Yes |
+| Empty / loading / error / success states | Yes — and **distinguish** “no records” vs “query/load failed” (§3.3.1) |
+| Keyboard / Enter path | Yes if forms — Enter submits create without data loss; edit handles Enter without wiping fields; primary actions keyboard-reachable |
 | Bulk actions / import / export if SC has them | Yes |
 | Extensibility touchpoints (app blocks, webhooks, theme settings) | When relevant |
+| Resource / field coverage (detail screens) | Yes if detail — every displayed field declared on the API resource; PII behind scope (§5.15) |
 | Security notes (PII, CSRF, open redirects, IDOR, capability URLs) | Always scan |
 | Verdict | `PARITY` / `PARTIAL` / `MISSING` / `BETTER` / `WRONG` / `LICENCE-RISK` |
 | Evidence | Screenshot or short repro steps |
+
+#### 3.3.1 Empty honesty vs broken query (binding)
+
+- A list that always shows “no items” because the **query is wrong, unscoped, or failing silently** is **not** an honest empty state — it is **R9 / R12** (and often R1 if errors are swallowed).
+- UI and tests must distinguish:
+  - **Empty:** query succeeded; zero records (honest empty copy OK).
+  - **Failed:** query/error path; show error / retry — never identical chrome to empty.
+- Honest **product placeholders** (“not part of this install”) are allowed (R5 satisfied). A **200 + empty grid** that hides a broken backend is not.
 
 ### 3.4 URL structure rules for notes
 
@@ -164,7 +178,15 @@ Walk N screens → write gap batch → human/agent implement → review vs §5�
 
 Do **not** start the next major surface (e.g. Partner) while Store list/detail gaps from the current batch are still open or only “patched.”
 
-Suggested first batches (adjust after first login):
+#### 3.6.1 Batch sizing (binding — from human 2026-08-08)
+
+- Target **one coding-agent session of ~5–6 continuous hours** of real implementation per batch (not micro-batches of 30–60 minutes unless REJECT rework is tiny).
+- Analyst prepares the next batch to **cover as much coherent surface as fits that window** so development velocity stays high — related gaps in one brief, one contracts/URL story, one browser proof set.
+- **Never trade speed for the bar:** §5 and §6 stay strict. Larger batch ≠ looser accept. If scope cannot finish cleanly in ~6h, cut **non-goals** explicitly rather than shipping half-migrations (R10) or dead controls (R5).
+- Every batch brief must cite the **REQUIREMENT / ADR / contracts** rows that justify the work — agents and analyst re-read those before claiming done.
+- Coding agents record **`started_at` / `ended_at`** (ISO local or UTC) in BLOCK B and in Coding agent filled fields so the human/analyst can measure real wall time.
+
+Suggested first batches (adjust after first login; later batches should be 5–6h-sized coherent packs):
 
 1. Auth + redirects + first-store / no-store
 2. Admin shell + Home + URL list-state conventions
@@ -184,6 +206,31 @@ Suggested first batches (adjust after first login):
 2. **Batch briefs** for agents: scope, files likely touched, acceptance tests, explicit non-goals
 3. **Reject log** when agent work fails §6 (so the same mistake is not resubmitted)
 4. Updates to this file when you add missing standards
+
+### 3.8 Storefront / public surface acceptance (binding)
+
+Admin parity alone is insufficient. Any batch that **touches** storefront, theme, Liquid, cart, collections, blogs public URLs, or storefront assets must meet this section before ACCEPT. Batches that do **not** touch storefront may skip browser storefront proof, but must not break it (regression smoke if theme/host config changed).
+
+| Check | Required |
+|---|---|
+| Storefront loads **with styles** on the local origin (not unstyled HTML / wrong asset host) | Yes when storefront in scope |
+| Collections (`/collections/{handle}` or DF equivalent) show products when data exists — not a silent empty grid from a missing scope/query | Yes |
+| Cart: add → quantity update → checkout path functional in browser (not API-green alone) | Yes when cart/checkout touched |
+| Liquid / theme filters used by the reference theme exist; output XSS-safe (e.g. `| json` and script-breaking payloads) | Yes when theme/Liquid touched |
+| Scheduling / visibility (`isVisible` or equivalent) — scheduled content must **not** appear before its time | Yes when content scheduling touched |
+| Customer account public URLs (`/account`, login, register) — either work or honest documented gap (not silent wrong 200) | When walking storefront |
+| Drop / smoke audit (`pnpm smoke:browser` or current equivalent) green when batch claims storefront done | Yes |
+| Intentional missing public routes documented in gap register | Yes |
+
+Analyst must not ACCEPT a storefront-touching batch on CI alone if the theme was never opened in a browser in that session (§6 R9).
+
+### 3.9 Admin shell + module nav contribution (binding)
+
+When a batch touches admin shell, navigation composition, module manifests, or `/platform/navigation` (or successor):
+
+1. Platform navigation endpoint that the store layout calls **must exist and return contributions** — a layout that fetches nav that no controller serves is **R9/R10**.  
+2. **Proof:** enable or fixture a first-party module with `navigation` in its manifest → its rail entry appears **without** editing `AdminShell.tsx` / closed core lists (§4.6).  
+3. Same proof standard applies to Partner / Dev compose surfaces when those batches run.
 
 ---
 
@@ -209,19 +256,20 @@ These apply to every line written for parity work.
 
 ### 4.3 Code quality bar (20+ years)
 
-- Correct domain model first; UI is a projection
-- Explicit errors and honest empty states — never fake success
+- Correct domain model first; UI is a projection (§4.7)
+- Explicit errors and honest empty states — never fake success (§3.3.1)
 - Tests that would fail if the bug returned (prefer behaviour / e2e on money and auth paths)
 - No dead controls, placeholder buttons that 404, or “working” UI that discards data
-- Performance-conscious: no unbounded lists, no N+1 introduced casually, cache invalidation declared when caching
-- Accessibility: controls named for screen readers; forms submittable with keyboard
+- **Performance gate (binding):** structural perf fitness in `pnpm check` / `pnpm ci` is a **merge gate**, not advisory — no list endpoint without pagination, no tenant-unscoped query, no casual N+1, no unbounded bundle growth past fitness thresholds (§30.7 / module guide CI list)
+- Accessibility: controls named for screen readers; forms submittable with keyboard (**Enter** path required — §3.3)
 - Comments explain **why**, not what; file headers per §33.2
 
-### 4.4 Licensing & brand
+### 4.4 Licensing & brand + design-system migration gate (ADR 0006)
 
 - **Rejected:** `@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge, or any Shopify field-of-use licensed package
 - **Rejected:** copying Polaris source while “rewriting”
 - **Rejected:** competitor product names in shipped code, comments, UI, public docs
+- **Migration gate (binding):** any batch that **adds or modifies UI** must use `@deservefirst/ui` only. **No new** `@shopify/*` usages. Existing usages in **touched** files must be migrated in that batch **or** marked with a dated `TODO(ADR0006)` comment naming the follow-up — silent new debt is **R8**.
 - Theme compatibility may need a **decided** global / alias strategy that does not violate licence or fitness — escalate; do not sneak the name in
 - Trade-dress (pixel-identical admin) remains a counsel question — functional IA/URL parity is the engineering target
 
@@ -229,10 +277,89 @@ These apply to every line written for parity work.
 
 A change is not done when CI is green. It is done when:
 
-1. Fitness / targeted tests pass for the touched area  
-2. The **browser path** that motivated the fix works end-to-end  
+1. Fitness / targeted tests pass for the touched area (incl. structural perf)  
+2. The **browser path** that motivated the fix works end-to-end (incl. Enter on forms; storefront if touched)  
 3. Adjacent regressions checked (e.g. fix delete does not break archive)  
 4. No new inert UI or hardcoded brand / host / tenant values  
+5. **Extensibility check (§4.6)** passes for the touched core path  
+6. **Domain correctness (§4.7)** holds for touched writes / money / state  
+7. **Migration safety (§4.8)** if schema changed  
+
+### 4.6 Extensibility / injectability (binding — universal)
+
+**This is not optional and not limited to Partner nav.** It applies to **every** place the platform grows: admin rails, Partner, Dev Dashboard, settings, detail slots, auth providers, payments, search, storage, email, jobs, webhooks, dashboards, commands, and any future surface.
+
+**North star:** install or enable a module/app → capabilities appear through the **registry / manifest / provider / slot** model. The next feature must **not** require editing kernel shells, closed lists in `packages/ui`, or another module’s internals.
+
+Future capabilities arrive as **apps, plugins, or modules** — not by forking kernel code each time.
+
+#### 4.6.1 Trust tiers (who may inject what)
+
+| Tier | Who | Allowed power | Injection path |
+|---|---|---|---|
+| **A · First-party platform modules** (our team only) | Partner/platform modules, internal plugins | **Full:** manifests, routes, permissions, events, jobs, webhooks, search, **nav on any surface**, settings into shared groups, **migrations / new tables / columns** via module schema, domain services | Declare in `MODULE_CONTRACT` / manifest → Runtime discovers → registries compose. **Zero** edits to `AdminShell` / `PartnerShell` / `DeveloperShell` / closed core arrays for each new module. |
+| **B · Store apps / merchant extensions** | External or limited apps | **Bounded (WordPress-grade sections, Magento/SC-safe):** Admin/Storefront API, OAuth scopes, webhooks, Functions, **declared UI slots / app blocks**, metafields/metaobjects, theme app extensions | Slots + scopes + sandboxed tier (§31.3). **Not** arbitrary core file edits; **not** raw injection into kernel DB tables. |
+| **Kernel / compose layer** | Platform only | Tiny compose APIs, placeholders, permission filters, provider interfaces | Merges contributions; almost never gains one-off feature rows |
+
+Tier A is powerful **on purpose** (our team builds the platform). Tier B is flexible **inside safety bounds** so merchants get WP-like section control without WordPress-style in-process plugin hell.
+
+#### 4.6.2 Where injectability is mandatory (non-exhaustive — same rule everywhere it applies)
+
+| Surface / concern | Closed-core anti-pattern (REJECT R13) | Required shape (ACCEPT) |
+|---|---|---|
+| **Store admin nav** | New menu row hardcoded only in `coreNavigation` / AdminShell | `composeNavigation` + manifest `navigation` (already the model — do not regress) |
+| **Partner nav** | Closed `partnerNavigation()` listing Sales/Themes/Payouts/… | `composePartnerNavigation` (name flexible) + contributions with surface `partner` |
+| **Dev Dashboard nav** | Closed developer rail grown per feature in shell | Compose + contributions with surface `developer` |
+| **Settings** | New settings page forked in core per module | Schema-driven settings contributed into **shared groups** (§31.9) |
+| **Detail / index UI** | Editing Product/Order screen code to add a card | Declared **UI slots**; modules/apps fill slots |
+| **Auth** | One social login baked into auth core | Provider interface; SSO modules plug in |
+| **Payments / tax / shipping / email / storage / search** | One PSP/carrier/CDN hardcoded in kernel | Adapter / provider registry |
+| **Jobs, webhooks, events, commands, dashboards** | Switch statements in core per module | Manifest registries compose |
+| **Permissions** | Parallel ad-hoc strings in UI only | Declared permissions; gate from catalogue |
+| **Storefront / theme** | Core theme fork per merchant feature | Theme + app blocks / sections within platform rules |
+| **Any new admin surface** | “Just hardcode it in the shell for now” | Compose/contribute first; honest empty OK |
+
+If a batch touches a surface in this table (or an analogous one), the coding agent **must** leave or use the compose/contribute path. “We’ll make it injectable later” is **not** acceptance.
+
+#### 4.6.3 Analyst / coding-agent tests (every batch)
+
+Before ACCEPT, both roles answer **yes**:
+
+1. Can a **new first-party module** (tier A) add the next related capability by shipping its own module package/manifest — **without** editing the kernel shell or a closed feature list just shipped?  
+2. If tier B is relevant: can a store app extend **only** via declared slots/scopes/metafields — without core edits?  
+3. Is incomplete behaviour **honest** (R5) rather than a fake control with no backend (R12)?  
+4. BLOCK B `extensibility_note` names the **seam** (manifest key, provider interface, slot id, registry).
+
+**Reject examples (R13):** closed Partner/Dev nav helpers; “modules don’t apply to partners”; settings page only in core; auth with hardcoded Google-only; payments with a single PSP import in kernel; any “temporary” hardcoded menu/slot that forces the next module to PR core.
+
+**Prefer:** manifests, providers, hooks/filters-style events, UI slots, entitlement gates, OAuth/app scopes — over editing another module’s internals.
+
+### 4.7 Domain correctness (binding)
+
+URL/IA parity is worthless if writes lie. Work-log class failures (archive that deletes, cart that cannot add, “store does not exist,” order UI missing stored fields) are **rejectable** even when URLs match.
+
+| Rule | Required |
+|---|---|
+| Business rules live in the **domain layer** (not only API Zod/UI) | Yes — with a test that fails if the rule regresses |
+| Aggregate writes are **atomic** | Partial writes (e.g. membership without role) are bugs, not warnings |
+| State machines are **complete** | Every valid transition declared; invalid transitions refuse with a domain error — not silent 200 |
+| **Money** uses the platform `Money` value object (bigint-safe) — never raw `number` for currency | Fitness/convention enforced; new `number` money is **R14** |
+| Soft delete ≠ archive ≠ hard delete | Deleted recoverable per product rules; archived reaches Archived views; actions must not silently swap behaviours (**R1** if archive deletes) |
+| Detail UI ↔ resource declaration | Every field shown is on the resource; missing declared fields that exist in storage are **R15**; PII fields scope-gated |
+
+Analyst REJECT when browser shows success but data/state is wrong — cite **R9** and/or **R14/R15**.
+
+### 4.8 Migration safety (binding)
+
+Any batch that includes a schema change:
+
+1. **Expand → migrate → contract** (ADR 0001 / module guide) — no rename/drop in the same step as add.  
+2. Expand phase is **additive-only**.  
+3. Migration verified on a **populated** database (seed or realistic fixture), not only empty schema.  
+4. Rolling-deploy safe: old code can run against expand schema until contract phase.  
+5. Document rollback / forward-fix intent in the PR or BLOCK B `risks_or_followups`.
+
+Violations → **R10** (unmanageable later) or **R1** if “just force it.”
 
 ---
 
@@ -242,16 +369,24 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 
 1. **Solves the stated gap** from the batch brief, not a neighbouring symptom  
 2. **Fits the architecture** (layers, manifests, contracts, entitlements, tenant rules)  
-3. **Is manageurable later** — config/manifest/API driven; a second entity can reuse the same mechanism without copy-paste  
-4. **No Shopify-licensed dependency** introduced or reintroduced  
+3. **Is manageuable later** — config/manifest/API driven; a second entity can reuse the same mechanism without copy-paste  
+4. **No Shopify-licensed dependency** introduced or reintroduced; ADR 0006 migration gate (§4.4) held for touched UI  
 5. **URL / redirect behaviour** matches the agreed SC-aligned map, or a documented intentional difference with ADR/this-file reference  
 6. **Validation** exists on the server (client-only validation is insufficient)  
 7. **Security** unchanged or improved: no open redirect, no cross-tenant leak, no widened PII without scope review  
-8. **Proof:** browser repro or automated test that exercises the real path  
-9. **`pnpm check` / relevant CI** green for the change set  
-10. **Honesty:** README / gap register updated if behaviour is still partial — no false “parity” claims  
+8. **Proof:** **browser** repro of the real path (analyst must not accept on CI alone) **and** automated tests where they exist — including **Enter/keyboard** on forms (§3.3) and **storefront** when §3.8 applies  
+9. **`pnpm check` / relevant CI** green for the change set — including **structural perf** fitness (§4.3)  
+10. **Honesty:** README / gap register updated if behaviour is still partial — no false “parity” claims; empty ≠ failed query (§3.3.1)  
+11. **Extensibility / injectability (§4.6 — universal):** for **every** surface this batch touched, a later tier-A module (and tier-B app where relevant) can plug in **without rewriting** kernel/shells/closed lists; BLOCK B states the seam; analyst verifies §4.6.3  
+12. **Requirements trace:** work maps to cited REQUIREMENT / ADR / contracts / gap IDs in the batch brief  
+13. **Tenant isolation:** `platform smoke:rls` (or current equivalent) passes when the batch touches auth, session resolution, QueryGuard, permissions, or tenant-scoped queries — no ACCEPT without it for those batches  
+14. **Module Definition of Done:** any batch that **ships a new module** or **substantially changes** one must satisfy the checklist in `REQUIREMENT/module_author_guide.md` (manifest/capabilities, i18n/Money/UTC, SEO if public, fluent expand→contract migrations, entitlement gate, tenant-scoped queries, events versioned, slots/nav registered, `platform doctor` / CI). Cite gaps honestly if a DoD item is deferred with human approval  
+15. **API resource coverage:** detail screens show only fields declared on the resource; stored data the screen needs must be exposed (or intentionally omitted with reason); PII behind the correct scope (§4.7)  
+16. **Domain correctness (§4.7)** for touched writes, money, and state transitions  
+17. **Migration safety (§4.8)** when schema changes  
+18. **Admin module nav (§3.9)** when shell/nav/manifests touched — contributions load without shell edits  
 
-Content / blogging work is accepted only if it also preserves the WordPress wedge: rich content operations through platform APIs and declared hooks — not by exposing DB or filesystem escapes to merchants.
+Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
 ---
 
@@ -273,6 +408,9 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R10 | **Unmanageable later** — magic numbers, undocumented side channels, env-specific forks, “just for demo” branches left in main |
 | R11 | **Scope creep disguised as fix** — rewrites unrelated systems without batch approval |
 | R12 | **Parity theatre** — matches SC labels/URLs but not behaviour, permissions, or data integrity |
+| R13 | **Closed core / non-injectable surface** — hard-wires a feature so the next tier-A module or provider cannot plug in without rewriting kernel/shells/closed lists (violates **§4.6 universal**). Examples: closed `partnerNavigation` / developer rail feature arrays; hardcoded nav/settings/slots; one social login or PSP baked into core with no provider seam; “modules don’t apply to this surface.” Applies **everywhere** injectability is needed — not only Partner nav. |
+| R14 | **Domain / money incorrectness** — business rule only in UI/API; silent 200 on invalid transition; non-atomic aggregate write; currency via raw `number` instead of `Money`; archive/delete/soft-delete behaviours swapped or no-op (§4.7) |
+| R15 | **Resource / projection gap** — detail UI needs fields that exist in storage but are missing from the resource declaration, or PII exposed without the required scope (§4.7 / §5.15) |
 
 When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated.
 
@@ -288,14 +426,18 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 ## Gaps (from register)
 ## Non-goals (explicit)
 ## Implementation constraints
-- Follow PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §4–§6
-- Follow ADRs + module layer law
-- No Shopify packages; no competitor names in shipped code
+- Follow PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §3.3–§3.9, §4–§6 (batch size, injectability, domain, storefront when in scope)
+- Follow ADRs + module layer law + cited REQUIREMENT docs + module DoD when shipping modules
+- No Shopify packages; no competitor names; ADR 0006 migration gate on touched UI
+- Target ~5–6h coherent pack; record started_at / ended_at in BLOCK B
+- **No closed lists/shells:** nav, settings, slots, providers — §4.6.2
 ## Proof required
-- [ ] Browser steps …
-- [ ] Tests …
+- [ ] Browser steps (incl. Enter on forms; storefront if §3.8 applies)
+- [ ] Tests + tenant isolation smoke if auth/QueryGuard touched
+- [ ] Extensibility note — tier-A inject without kernel edit (§4.6.3)
+- [ ] Domain / resource / Money checks if writes or detail screens touched (§4.7)
 ## Done when
-- Acceptance §5 all true; none of §6
+- Acceptance §5.1–§5.18 as applicable; none of §6 (incl. R13–R15)
 ```
 
 ---
@@ -310,9 +452,11 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 2. Open DF; smoke Home + one create/save with Enter.  
 3. Ask human for SC login if needed; stop if stuck in a loop.  
 4. Walk current batch screens with §3.3 checklist.  
-5. Write gap register rows + one agent batch brief.  
+5. Write gap register rows + one agent batch brief sized for **~5–6h** (§3.6.1), citing REQUIREMENT/ADR.  
 6. Put the next work into `ACTIVE-AGENT-ISSUE.md` (do not expand scope mid-batch).  
-7. After coding agent BLOCK B: browser re-verify; ACCEPT/REJECT via BLOCK D only then advance.  
+7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain, §3.3 Enter/empty honesty, §3.8 if storefront touched; ACCEPT/REJECT via BLOCK D only then advance.  
+8. Note agent `started_at` / `ended_at` from BLOCK B when sizing the next pack.  
+9. Run instruction-quality loop (§9.8.2); upgrade this file when work-log bugs show a missing standard.  
 
 ---
 
@@ -328,9 +472,21 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 
 - <!-- paste absolute paths -->
 
-### 9.3 WordPress capabilities that are non-negotiable for v1
+### 9.3 WordPress capabilities that are non-negotiable for v1 (binding)
 
-- <!-- e.g. custom post types analog, taxonomies, revisions, roles for editors, hook names map -->
+These define “WordPress-grade content flexibility” for ACCEPT on content batches. Incomplete items stay in the gap register as **MISSING/PARTIAL** — never claim parity without browser proof.
+
+| Capability | Acceptance bar |
+|---|---|
+| **Custom content types** | Merchant (or tier-A module) can define a metaobject / custom type, create entries, and reach them via API + admin UI **without** a one-off core migration per type |
+| **Rich text** | Page and post bodies support formatted content (headings, links, images) — not plain `<textarea>` only. Biggest known content gap until proven in browser |
+| **Draft / revision recovery** | Drafts recoverable; accidental publish reversible per product rules (table stakes vs WP) |
+| **Taxonomy** | Tags/categories usable on content in the **UI** (entity toolkit alone is insufficient if the content screens never expose them) |
+| **Scheduled publishing** | End-to-end in **browser**: scheduled content stays invisible on storefront until time; unit tests alone are not enough |
+| **Files / media library** | Real upload + storage adapter path (B02-003) — honest placeholder OK until then; no fake upload (R5) |
+| **RSS / feeds** | **Documented non-goal for current v1** unless a batch explicitly pulls it in — do not silently claim WP parity without feeds |
+
+Content batches must cite this table in the brief and mark each row fixed / deferred.
 
 ### 9.4 Legal / licensing constraints beyond ADR 0006
 
@@ -342,7 +498,89 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 
 ### 9.6 Other rejection rules you want added
 
-- <!-- -->
+- R13 closed-core / non-injectable surface — §4.6 (universal) + §6  
+- R14 domain / money incorrectness — §4.7 + §6  
+- R15 resource / projection gap — §4.7 + §6
+
+### 9.7 Velocity + quality (human 2026-08-08) — binding
+
+- Prefer **larger coherent batches** (~5–6 hours continuous coding-agent work) for speed; still **strict** on goal, REQUIREMENT/ADR/contracts, §5–§6.
+- Analyst and coding agent must **always** re-read cited requirements for the batch.
+- Coding agent BLOCK B must include **`started_at`** and **`ended_at`**.
+- Verification is **browser + code**, never green CI alone; include **universal injectability (§4.6)** on every touched surface — not a Partner-nav-only rule.
+
+### 9.8 Process efficiency without lowering the bar (binding)
+
+Speed comes from **fewer REJECT loops** and **clearer briefs**, never from skipping browser proof, security, or honesty (R5/R7/R9/R12/R13).
+
+**What already works**
+
+| Practice | Keep |
+|---|---|
+| Human shuttle (BLOCK A–D) | Clear ownership; no agent-to-agent confusion |
+| Issue file = source of truth | Coding agent cannot invent next batch |
+| Browser ACCEPT (analyst) | Catches R5/R9 the coding agent misses |
+| Larger coherent packs (~5–6h) | Less context-loss than micro-batches |
+| Rejection codes R1–R13 | Shared language; no “accept for now” |
+
+**What has leaked time (fix these)**
+
+| Leak | Fix |
+|---|---|
+| Coding agent claims done; analyst finds dead nav (Batch 03 Partner org 404) | **Mandatory pre-handoff smoke** (§9.8.1) before `WAITING_ANALYST_VERIFY` |
+| Human pastes empty BLOCK B into BLOCK C | Analyst still verifies from **Coding agent filled fields** + browser; coding agent must also paste full BLOCK B in chat |
+| Briefs vague on intentional DF vs SC diffs | Analyst briefs must name spellings/IA (e.g. `payouts` vs SC `payments`) up front |
+| Rework expands scope | REJECT rework = **only** the reject codes; no drive-by features |
+| Analyst over-narrow then expands mid-flight | Size once at ACCEPT of previous batch; do not resize in-flight |
+
+#### 9.8.1 Coding agent — pre-handoff smoke (mandatory)
+
+Before setting status to `WAITING_ANALYST_VERIFY` and emitting BLOCK B, the coding agent **must**:
+
+1. Restart / use running services as needed so the analyst can hit the same build.  
+2. Click (or `curl` authenticated equivalent) **every new or changed nav/rail/settings control** in the batch — expect **200**, not 404.  
+3. On every new/changed **form**: prove **Enter** submit (create) or non-destructive Enter (edit).  
+4. If list screens changed: prove empty vs error are distinguishable (§3.3.1).  
+5. If storefront touched: open it in a browser with styles (§3.8).  
+6. Run `pnpm check` (or the batch’s cited fitness) green; run tenant-isolation smoke when §5.13 applies.  
+7. Fill BLOCK B `browser_verify_steps` with the **exact URLs they personally opened**, not aspirational URLs.  
+8. If any smoke step fails → **do not hand off**; fix or narrow `gaps_not_fixed` honestly.
+
+Skipping this is an automatic analyst REJECT under **R9** (green CI / claim, red product).
+
+#### 9.8.2 Analyst — instruction quality loop (mandatory)
+
+After every ACCEPT or REJECT, the analyst briefly asks: *Did my brief cause this delay?*
+
+| Outcome | Analyst upgrades |
+|---|---|
+| REJECT for something the brief never named | Tighten next brief / checklist (path spelling, nav order, “must click X”) |
+| REJECT for something the brief forbade but agent ignored | Keep brief; strengthen BLOCK A “read brief Product intent”; do not weaken bar |
+| ACCEPT but wall-clock >> 6h with thrash | Cut non-goals earlier next time; keep §5–§6 |
+| Security / tenancy concern appears | Escalate; never trade R7 for speed |
+
+Analyst may amend §9 / briefs / `ACTIVE-AGENT-ISSUE.md` when the loop shows instruction failure — that is expected self-upgrade, not scope creep.
+
+#### 9.8.3 Security & goal — non-negotiable under speed pressure
+
+Never accelerate by:
+
+- Weakening auth, tenant isolation, or validation (R6/R7)  
+- Shipping fake affordances to look complete (R5/R12)  
+- Claiming parity without browser proof (R9)  
+- Closed-core shortcuts that block later modules (R13)  
+- Reintroducing Shopify-licensed UI (R8)
+
+**Done sooner** = better briefs + pre-handoff smoke + coherent batches. **Not** a lower accept bar.
+
+### 9.9 ADR 0001 D5 — security review before external tenants (binding)
+
+ADR 0001 **D5** (own auth behind `AuthProvider`) carries an open obligation: **independent security review before the first external tenant onboards**.
+
+- No batch may treat “ready for merchants we don’t operate” as done without that review named and scheduled/completed.  
+- Work that **narrows the gap to external tenants** (multi-tenant hardening, public signup, real money, production hosts) must call out D5 in BLOCK B `risks_or_followups` and the gap register.  
+- Interim MySQL (ADR 0002): **no external tenants** on interim DB — still law.  
+- This is a **milestone gate**, not a per-microbatch checkbox — but analysts must not “accept for production external use” in parity notes until D5 is satisfied.
 
 ---
 
