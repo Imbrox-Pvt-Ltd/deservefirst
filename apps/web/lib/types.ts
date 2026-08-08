@@ -66,7 +66,7 @@ export interface NavigationDto {
   readonly path: string;
   /** Which shell's rail this belongs to; absent means the store admin. */
   readonly surface?: 'store' | 'partner';
-  readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings';
+  readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings' | 'admin';
   readonly position: number;
   readonly permission: string;
   /** Nests the entry under a core section — see NavigationDeclaration.parentId. */

@@ -9,11 +9,18 @@
  * Layer: web.
  */
 
-import { BlockStack, Card, InlineGrid, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, InlineGrid, InlineStack, Link, Page, Text } from '@deservefirst/ui';
+import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
 import type { PartnerStoreDto } from '../lib/types';
 
-export function PartnerOverview({ stores }: { stores: readonly PartnerStoreDto[] }) {
+export interface PartnerOverviewProps {
+  readonly partnerId: string;
+  readonly partnerName: string;
+  readonly stores: readonly PartnerStoreDto[];
+}
+
+export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverviewProps) {
   const active = stores.filter((entry) => entry.status === 'active');
   const waiting = stores.filter((entry) => entry.status === 'pending');
   const built = stores.filter((entry) => entry.createdByPartner && entry.status !== 'revoked');
@@ -24,9 +31,51 @@ export function PartnerOverview({ stores }: { stores: readonly PartnerStoreDto[]
     { label: 'Stores you built', value: built.length, hint: 'Yours until you transfer them' },
   ];
 
+  /**
+   * Where the work actually happens, as a panel rather than a paragraph.
+   *
+   * Every one of these is a real route this install serves — the reference's
+   * home is dense with entry points, and an overview that is three numbers and
+   * white space is the "sparse" reading the last batch earned. Adding a tile
+   * for something we have not built would be the other failure (R5), so the
+   * list is exactly what the rail can already open.
+   */
+  const destinations = [
+    {
+      label: 'Stores',
+      href: developerPaths.stores(partnerId),
+      hint: 'Development stores, client transfers, and stores you collaborate on.',
+    },
+    {
+      label: 'Sales',
+      href: partnerPaths.leads(partnerId),
+      hint: 'Merchants you have referred, and what came of them.',
+    },
+    {
+      label: 'Apps',
+      href: partnerPaths.apps(partnerId),
+      hint: 'The apps this organisation publishes.',
+    },
+    {
+      label: 'Themes',
+      href: partnerPaths.themes(partnerId),
+      hint: 'Themes you offer to merchants.',
+    },
+    {
+      label: 'Payouts',
+      href: partnerPaths.payouts(partnerId),
+      hint: 'Earnings from referrals, and how they are paid out.',
+    },
+    {
+      label: 'Settings',
+      href: partnerPaths.settings(partnerId),
+      hint: 'The organisation, its people, and API access.',
+    },
+  ];
+
   return (
-    <Page title="Overview">
-      <BlockStack gap="400">
+    <Page title={partnerName} subtitle="What this organisation is waiting on, and what it can reach">
+      <BlockStack gap="500">
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           {tiles.map((tile) => (
             <Card key={tile.label}>
@@ -73,6 +122,32 @@ export function PartnerOverview({ stores }: { stores: readonly PartnerStoreDto[]
             </BlockStack>
           </Card>
         ) : null}
+
+        <BlockStack gap="300">
+          <Text as="h2" variant="headingMd">
+            Where to go next
+          </Text>
+          <InlineGrid columns={{ xs: 1, sm: 2, md: 3 }} gap="400">
+            {destinations.map((destination) => (
+              <Card key={destination.label}>
+                <BlockStack gap="100">
+                  <InlineStack gap="200" blockAlign="center">
+                    <Text as="h3" variant="headingSm">
+                      <Link url={destination.href} removeUnderline>
+                        {destination.label}
+                      </Link>
+                    </Text>
+                  </InlineStack>
+                  <Box>
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {destination.hint}
+                    </Text>
+                  </Box>
+                </BlockStack>
+              </Card>
+            ))}
+          </InlineGrid>
+        </BlockStack>
       </BlockStack>
     </Page>
   );

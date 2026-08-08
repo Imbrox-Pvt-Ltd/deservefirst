@@ -16,7 +16,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, InlineStack, Page, Tag, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, EmptyState, InlineStack, Page, Tag, Text } from '@deservefirst/ui';
 import { PARTNER_LEAD_KINDS, type PartnerLeadKind } from '@deservefirst/contracts';
 
 /** How each kind reads to a person; the contract carries the identifier only. */
@@ -37,27 +37,17 @@ export function PartnerLeads(_props: PartnerLeadsProps) {
       subtitle="Merchants you have referred, and what came of them"
     >
       <BlockStack gap="400">
-        <Card>
-          <Box padding="600">
-            <BlockStack gap="300" inlineAlign="start">
-              <Text as="h2" variant="headingMd">
-                No leads yet
-              </Text>
-              <Text as="p" tone="subdued">
-                A lead is a merchant you have introduced to the platform. None have
-                been recorded for this organisation.
-              </Text>
-              <Text as="p" tone="subdued">
-                Submitting and tracking leads arrives with the referrals module. Until
-                it is installed there is nowhere to put one, so this page does not
-                offer a form that would throw it away.
-              </Text>
-            </BlockStack>
-          </Box>
+        <Card padding="0">
+          <EmptyState
+            art="inbox"
+            heading="No leads yet"
+            description="A lead is a merchant you have introduced to the platform. None have been recorded for this organisation."
+            detail="Submitting and tracking leads arrives with the referrals module. Until it is installed there is nowhere to put one, so this page does not offer a form that would throw it away."
+          />
         </Card>
 
         <Card>
-          <Box padding="600">
+          <Box padding="200">
             <BlockStack gap="300" inlineAlign="start">
               <Text as="h3" variant="headingSm">
                 Referral kinds this platform recognises

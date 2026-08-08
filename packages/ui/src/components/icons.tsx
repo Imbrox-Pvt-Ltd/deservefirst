@@ -16,7 +16,12 @@ export type IconName =
   | 'home' | 'orders' | 'products' | 'customers' | 'growth' | 'discounts'
   | 'content' | 'markets' | 'finance' | 'analytics' | 'online-store' | 'agentic'
   | 'settings' | 'add' | 'search' | 'bell' | 'assistant' | 'view'
-  | 'chevron-right' | 'inventory' | 'transfers' | 'purchase-orders';
+  | 'chevron-right' | 'inventory' | 'transfers' | 'purchase-orders'
+  // The partner rail's own glyphs. Without these five, `isIconName` returned
+  // false and Stores, Sales, Apps, Themes and Team each rendered a 20px hole
+  // where the reference draws an icon — which is most of what made that rail
+  // read as sparse beside the reference's.
+  | 'store' | 'sales' | 'apps' | 'themes' | 'team';
 
 const PATHS: Record<IconName, ReactElement> = {
   home: (
@@ -81,6 +86,26 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   view: (
     <path d="M10 4.25c-3.6 0-6.63 2.2-7.86 5.3a1.25 1.25 0 0 0 0 .9C3.37 13.55 6.4 15.75 10 15.75s6.63-2.2 7.86-5.3a1.25 1.25 0 0 0 0-.9C16.63 6.45 13.6 4.25 10 4.25Zm0 2.5a3.25 3.25 0 1 1 0 6.5 3.25 3.25 0 0 1 0-6.5Zm0 1.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z" />
+  ),
+  /** A shopfront: awning over a door. Stores, on the partner rail. */
+  store: (
+    <path d="M3.6 2.5h12.8a1 1 0 0 1 .95.68l1.1 3.3a.75.75 0 0 1-.71.99h-.24V16a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5V7.47h-.24a.75.75 0 0 1-.71-.99l1.1-3.3a1 1 0 0 1 .95-.68ZM4 7.47V16h4v-3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V16h4V7.47H4Z" />
+  ),
+  /** An arrow leaving a circle — a referral handed on. Sales. */
+  sales: (
+    <path d="M10 2a8 8 0 1 0 8 8 .75.75 0 0 0-1.5 0A6.5 6.5 0 1 1 10 3.5a.75.75 0 0 0 0-1.5Zm3.4 3.54a.75.75 0 0 0 0 1.06l.65.65H8.25a.75.75 0 0 0 0 1.5h5.8l-.65.65a.75.75 0 1 0 1.06 1.06l1.93-1.93a.75.75 0 0 0 0-1.06L14.46 5.54a.75.75 0 0 0-1.06 0Z" />
+  ),
+  /** Four tiles, one detached — an installed set you can add to. Apps. */
+  apps: (
+    <path d="M3.5 3.5A1.5 1.5 0 0 1 5 2h2.5A1.5 1.5 0 0 1 9 3.5V6a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 6V3.5Zm7.5 0A1.5 1.5 0 0 1 12.5 2H15a1.5 1.5 0 0 1 1.5 1.5V6A1.5 1.5 0 0 1 15 7.5h-2.5A1.5 1.5 0 0 1 11 6V3.5ZM3.5 14A1.5 1.5 0 0 1 5 12.5h2.5A1.5 1.5 0 0 1 9 14v2.5A1.5 1.5 0 0 1 7.5 18H5a1.5 1.5 0 0 1-1.5-1.5V14Zm10.25-1.5a.75.75 0 0 1 .75.75v1.25h1.25a.75.75 0 0 1 0 1.5H14.5v1.25a.75.75 0 0 1-1.5 0V16h-1.25a.75.75 0 0 1 0-1.5H13v-1.25a.75.75 0 0 1 .75-.75Z" />
+  ),
+  /** A layout: header band over two columns. Themes. */
+  themes: (
+    <path d="M4 2.5h12A1.5 1.5 0 0 1 17.5 4v12a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V4A1.5 1.5 0 0 1 4 2.5ZM4 4v2.5h12V4H4Zm0 4v8h4.25V8H4Zm5.75 0v8H16V8H9.75Z" />
+  ),
+  /** Two people, one behind the other. Team. */
+  team: (
+    <path d="M7.5 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2 15.25C2 13.06 4.46 11.5 7.5 11.5s5.5 1.56 5.5 3.75v.25a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 2 15.5v-.25ZM13.75 4a2.5 2.5 0 0 0-1.03.22.75.75 0 0 0-.1 1.32 3.9 3.9 0 0 1 0 6.42.75.75 0 0 0 .1 1.32A2.5 2.5 0 0 0 13.75 4Zm1.06 8.9a.75.75 0 0 0-.5 1.34c.72.5 1.19 1.16 1.19 1.76v.5h1a1.5 1.5 0 0 0 1.5-1.5c0-1.02-1.32-1.85-3.19-2.1Z" />
   ),
   'chevron-right': (
     <path d="M7.72 4.72a.75.75 0 0 1 1.06 0l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06L11.69 10 7.72 6.03a.75.75 0 0 1 0-1.06Z" />

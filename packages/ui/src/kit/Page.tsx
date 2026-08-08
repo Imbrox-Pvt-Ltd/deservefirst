@@ -99,14 +99,14 @@ export function Page({
   children,
 }: PageProps) {
   return (
+    /**
+     * Measure and padding come from the stylesheet so a shell can set its own —
+     * the partner chrome runs wider and starts beside the rail. Inline values
+     * could not be overridden by any rule, which is why every surface had the
+     * store admin's 1000px centred column whether it suited it or not.
+     */
     <div
-      style={{
-        boxSizing: 'border-box',
-        width: '100%',
-        maxWidth: fullWidth ? 'none' : narrowWidth ? 640 : 1000,
-        marginInline: 'auto',
-        padding: `${SPACE['600']} ${SPACE['500']}`,
-      }}
+      className={`df-page${fullWidth ? ' df-page--full' : ''}${narrowWidth ? ' df-page--narrow' : ''}`}
     >
       {title || backAction || primaryAction ? (
         <div style={{ marginBottom: SPACE['500'] }}>

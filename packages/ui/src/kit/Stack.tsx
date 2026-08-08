@@ -14,7 +14,7 @@
  * Layer: ui.
  */
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { SPACE, type SpaceToken } from '../system/scales';
 
@@ -124,25 +124,42 @@ export interface InlineGridProps {
  * stylesheet — the mobile count is the safe one: too few columns is a tall
  * page, too many is a page that overflows sideways on a phone.
  */
-function tracks(columns: InlineGridProps['columns']): string {
-  if (typeof columns === 'string') return columns;
-  const count =
-    typeof columns === 'number'
-      ? columns
-      : (columns.xs ?? columns.sm ?? columns.md ?? columns.lg ?? 1);
-  return `repeat(${count}, minmax(0, 1fr))`;
+/**
+ * Responsive column counts, as custom properties the stylesheet reads.
+ *
+ * This used to collapse `{ xs: 1, sm: 3 }` to `columns.xs ?? columns.sm ?? …`,
+ * which always answered `xs` when `xs` was present — so every responsive grid
+ * in the product rendered ONE column at every width, on a 1400px screen, for
+ * as long as the helper has existed. Three metric cards stacked into a column
+ * of full-width bars is most of what "sparse" meant.
+ *
+ * Inline styles cannot carry a media query, so the breakpoints live in CSS and
+ * only the counts come from here.
+ */
+function gridVars(columns: InlineGridProps['columns']): Record<string, string> {
+  if (typeof columns === 'number') return { '--df-grid-xs': String(columns) };
+  if (typeof columns === 'string') return {};
+  const out: Record<string, string> = {};
+  for (const key of ['xs', 'sm', 'md', 'lg'] as const) {
+    const value = columns[key];
+    if (value !== undefined) out[`--df-grid-${key}`] = String(value);
+  }
+  return out;
 }
 
 /** A fixed-column grid. For paired fields and label/value rows. */
 export function InlineGrid({ columns, gap, blockAlign, children }: InlineGridProps) {
+  // Explicit tracks stay inline — `"1fr auto"` has no breakpoints to honour.
+  const explicit = typeof columns === 'string' ? columns : undefined;
+
   return (
     <div
+      className="df-grid"
       style={{
-        display: 'grid',
-        gridTemplateColumns: tracks(columns),
+        ...(explicit ? { gridTemplateColumns: explicit } : gridVars(columns)),
         ...(gap ? { gap: SPACE[gap] } : {}),
         ...(blockAlign ? { alignItems: ALIGN[blockAlign] } : {}),
-      }}
+      } as CSSProperties}
     >
       {children}
     </div>

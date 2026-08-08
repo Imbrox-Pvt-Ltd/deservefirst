@@ -68,12 +68,20 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
                   id={partner.id}
                   onClick={() => router.push(`/partners/${partner.id}`)}
                 >
-                  <Text as="span" fontWeight="medium">
-                    {partner.name}
-                  </Text>
-                  <Text as="span" tone="subdued" variant="bodySm">
-                    {partner.role === 'owner' ? 'You own this account' : `You are ${partner.role === 'admin' ? 'an admin' : 'a member'}`}
-                  </Text>
+                  {/* Two spans in a row ran together — "Batch Four AgencyYou
+                      own this account" — because nothing stacked them. The name
+                      and the seat are two facts, and the row is the first thing
+                      anyone sees on this surface. */}
+                  <BlockStack gap="100">
+                    <Text as="span" fontWeight="medium">
+                      {partner.name}
+                    </Text>
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {partner.role === 'owner'
+                        ? 'You own this account'
+                        : `You are ${partner.role === 'admin' ? 'an admin' : 'a member'}`}
+                    </Text>
+                  </BlockStack>
                 </ResourceItem>
               ))}
             </ResourceList>

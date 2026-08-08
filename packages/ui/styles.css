@@ -600,3 +600,596 @@ textarea {
     50%      { opacity: 1; }
   }
 }
+
+/* === partner dashboard chrome ==============================================
+   A second shell, not a themed first one. Every number here was measured off
+   the reference capture (REQUIREMENT/PARTNER-FLOW/IMAGE-16.png) rather than
+   estimated: 56px bar, 240px rail, 28px rows inset 8px, a 4px selected accent
+   flush with the rail's outer edge, #f6f6f7 behind everything.
+
+   Colours are custom properties so dark mode keeps working. The literal values
+   sampled from the reference are applied in the light-scheme block below; in
+   dark the shell falls back to the platform's own dark scale, because there is
+   no reference capture of a dark partner dashboard and inventing one would be
+   a guess dressed as a measurement.
+   ========================================================================== */
+
+.dfp-shell {
+  --dfp-bar-h: 56px;
+  --dfp-rail-w: 240px;
+  --dfp-rail-pad: 8px;
+
+  --dfp-bar: var(--df-surface);
+  --dfp-page: var(--df-bg);
+  --dfp-rail: var(--df-bg);
+  --dfp-line: var(--df-border);
+  --dfp-field: var(--df-surface-secondary);
+  --dfp-ink: var(--df-text);
+  --dfp-ink-muted: var(--df-text-secondary);
+  --dfp-accent: var(--df-brand);
+  --dfp-accent-ink: var(--df-brand);
+  --dfp-row-selected: var(--df-surface-selected);
+
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--dfp-page);
+}
+
+/* The reference's palette, sampled. Light only — see the note above. */
+html.df-scheme-light .dfp-shell {
+  --dfp-bar: #ffffff;
+  --dfp-page: #f6f6f7;
+  --dfp-rail: #f6f6f7;
+  --dfp-line: #e2e3e5;
+  --dfp-field: #f1f2f3;
+  --dfp-ink: #202223;
+  --dfp-ink-muted: #6d7175;
+  --dfp-accent: #377e62;
+  --dfp-accent-ink: #35795e;
+  --dfp-row-selected: #edeeef;
+
+  /* Kit components inside the pane read these, so Card, Button, Link and Text
+     adopt the partner palette without a single screen asking for it. */
+  --df-bg: #f6f6f7;
+  --df-surface: #ffffff;
+  --df-surface-secondary: #f1f2f3;
+  --df-surface-hover: #f1f1f2;
+  --df-surface-selected: #edeeef;
+  --df-text: #202223;
+  --df-text-secondary: #6d7175;
+  --df-border: #e2e3e5;
+  --df-brand: #377e62;
+  --df-brand-hover: #2f6d55;
+  --df-brand-active: #295e49;
+  --df-link: #3e6dc5;
+  --df-link-hover: #33599f;
+  --df-focus-ring: #377e62;
+}
+
+/* --- top bar --------------------------------------------------------------- */
+
+.dfp-topbar {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: var(--dfp-bar-h);
+  background: var(--dfp-bar);
+  border-bottom: 1px solid var(--dfp-line);
+  color: var(--dfp-ink);
+}
+
+.dfp-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* At LEAST the rail's width, so the wordmark and the rail share an edge —
+     but allowed to grow, because a brand name longer than the reference's
+     rendered as "Deser…" when this was pinned to exactly 240px. */
+  flex: 0 0 auto;
+  min-width: var(--dfp-rail-w);
+  padding: 0 12px;
+}
+
+.dfp-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.dfp-brand:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-brand__mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--dfp-accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dfp-brand__name {
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* The reference sets the surface's name in an italic lighter face beside the
+   wordmark, which is what says "this is the partner side" before you read a
+   single nav item. */
+.dfp-brand__suffix {
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--dfp-ink);
+}
+
+.dfp-brand__release {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dfp-field);
+  color: var(--dfp-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dfp-topbar__center {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 16px;
+}
+
+.dfp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 680px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--dfp-field);
+  color: var(--dfp-ink-muted);
+}
+
+.dfp-search:focus-within {
+  border-color: var(--dfp-accent);
+  background: var(--df-surface);
+}
+
+.dfp-search__icon {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.dfp-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dfp-ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.dfp-search__input::placeholder {
+  color: var(--dfp-ink-muted);
+}
+
+.dfp-search__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.dfp-topbar__account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 0 12px 0 0;
+}
+
+.dfp-iconbutton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dfp-ink);
+  cursor: pointer;
+}
+
+.dfp-iconbutton:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--df-critical);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.dfp-accountmenu {
+  position: relative;
+}
+
+.dfp-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dfp-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.dfp-account:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-account__avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--dfp-row-selected);
+  color: var(--dfp-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dfp-account__avatar--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.dfp-account__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.dfp-account__org {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dfp-account__person {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dfp-ink-muted);
+  font-size: 12px;
+}
+
+.dfp-accountmenu__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.dfp-accountmenu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 21;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--dfp-line);
+  border-radius: 12px;
+  background: var(--df-surface);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.dfp-accountmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dfp-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.dfp-accountmenu__item:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-accountmenu__item[aria-current='true'] {
+  font-weight: 650;
+}
+
+.dfp-accountmenu__label {
+  padding: 6px 8px 2px;
+  color: var(--dfp-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.dfp-accountmenu__check {
+  margin-left: auto;
+  color: var(--dfp-accent-ink);
+}
+
+.dfp-accountmenu__divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--dfp-line);
+}
+
+/* --- rail ------------------------------------------------------------------ */
+
+.dfp-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dfp-nav {
+  flex: 0 0 var(--dfp-rail-w);
+  width: var(--dfp-rail-w);
+  padding: 8px var(--dfp-rail-pad) 24px;
+  overflow-y: auto;
+  background: var(--dfp-rail);
+  border-right: 1px solid var(--dfp-line);
+}
+
+.dfp-nav__section + .dfp-nav__section {
+  margin-top: 20px;
+}
+
+/* "Admin" / "Resources": a quiet label, not a control. The reference does not
+   let you collapse these groups, and drawing a chevron would promise that. */
+.dfp-nav__title {
+  padding: 4px 14px 6px;
+  color: var(--dfp-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dfp-navrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px 4px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dfp-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.dfp-navrow + .dfp-navrow {
+  margin-top: 2px;
+}
+
+.dfp-navrow:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-navrow--selected,
+.dfp-navrow--selected:hover {
+  background: var(--dfp-row-selected);
+  color: var(--dfp-accent-ink);
+  font-weight: 600;
+}
+
+/* Flush with the rail's outer edge rather than the row's, which is why it is
+   pulled out by the rail's own padding. Inset by 8px it reads as a bullet. */
+.dfp-navrow--selected::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--dfp-rail-pad));
+  width: 4px;
+  border-radius: 0 2px 2px 0;
+  background: var(--dfp-accent);
+}
+
+.dfp-navrow__icon {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  color: currentColor;
+}
+
+.dfp-navrow__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dfp-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--dfp-page);
+}
+
+.dfp-main > * {
+  min-height: 100%;
+}
+
+@media (max-width: 900px) {
+  .dfp-topbar__center {
+    display: none;
+  }
+
+  .dfp-topbar__brand {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .dfp-nav {
+    --dfp-rail-w: 68px;
+  }
+
+  .dfp-navrow__label,
+  .dfp-nav__title {
+    display: none;
+  }
+}
+
+/* --- card ------------------------------------------------------------------
+   Values unchanged from when they were inline; moved here so a shell can
+   restyle a card without every screen passing a prop. */
+
+.df-card {
+  border: 1px solid var(--df-border);
+}
+
+.df-card--rounded {
+  border-radius: 12px;
+}
+
+/* The reference's partner cards are borderless and float on the grey page: an
+   8px corner and a soft shadow, measured off the capture. An outlined card on
+   #f6f6f7 reads as a form field, which is most of what made these pages look
+   like a different product. */
+.dfp-main .df-card {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.02),
+    0 1px 2px rgba(0, 0, 0, 0.07),
+    0 4px 8px rgba(0, 0, 0, 0.04);
+}
+
+.dfp-main .df-card--rounded {
+  border-radius: 8px;
+}
+
+html.df-scheme-dark .dfp-main .df-card {
+  border-color: var(--df-border);
+  box-shadow: none;
+}
+
+/* --- responsive grid --------------------------------------------------------
+   `InlineGrid` supplies the counts as custom properties; the breakpoints are
+   here because an inline style cannot hold a media query. Each step falls back
+   to the one below it, so `{ xs: 1, sm: 3 }` means "1, then 3 from small up"
+   without the component having to fill in md and lg. */
+
+.df-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--df-grid-xs, 1), minmax(0, 1fr));
+}
+
+@media (min-width: 490px) {
+  .df-grid {
+    grid-template-columns: repeat(var(--df-grid-sm, var(--df-grid-xs, 1)), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .df-grid {
+    grid-template-columns: repeat(
+      var(--df-grid-md, var(--df-grid-sm, var(--df-grid-xs, 1))),
+      minmax(0, 1fr)
+    );
+  }
+}
+
+@media (min-width: 1040px) {
+  .df-grid {
+    grid-template-columns: repeat(
+      var(--df-grid-lg, var(--df-grid-md, var(--df-grid-sm, var(--df-grid-xs, 1)))),
+      minmax(0, 1fr)
+    );
+  }
+}
+
+/* --- page -------------------------------------------------------------------
+   Measure and padding move out of inline styles for the same reason Card's
+   border did: a shell could not otherwise change them. Defaults reproduce what
+   was inline. */
+
+.df-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1000px;
+  margin-inline: auto;
+  padding: 24px 20px;
+}
+
+.df-page--narrow {
+  max-width: 640px;
+}
+
+.df-page--full {
+  max-width: none;
+}
+
+/* The reference's partner pages start beside the rail rather than floating in
+   the middle of the pane, and they run wider. Centred 1000px inside a 1470px
+   pane is what left a gutter the size of the rail down the left of every
+   screen. */
+.dfp-main .df-page {
+  max-width: 1160px;
+  margin-inline: 0;
+  padding: 24px 24px 48px;
+}
+
+.dfp-main .df-page--narrow {
+  max-width: 640px;
+}

@@ -1,0 +1,281 @@
+'use client';
+
+/**
+ * UI · components/PartnerFrame.tsx
+ * The partner dashboard's chrome: a light top bar, a grouped rail, a content
+ * pane.
+ *
+ * A second frame rather than a prop on `AdminFrame`, because the two surfaces
+ * genuinely are two shells. The store admin is a dark full-width bar with the
+ * search inside it, a store switcher, and a settings gear pinned to the bottom
+ * of the rail. The partner dashboard is white on grey: wordmark over the rail,
+ * centred search, a bell and an account block at the right, and a rail split
+ * into an unlabelled primary group and an "Admin" group holding the things you
+ * do to the organisation itself. Bending one component into both would mean a
+ * `variant` prop threaded through every line of chrome, and the first person to
+ * change the store bar would silently change the partner bar too.
+ *
+ * The measurements are taken from the reference capture rather than guessed:
+ * 56px bar, 240px rail, 28px rows inset 8px, a 4px selected accent flush with
+ * the rail's outer edge. Those numbers are what "matches at a glance" is made
+ * of — a 32px row in a 240px rail is a different product.
+ *
+ * Everything INSIDE the content pane is kit components. This draws chrome only,
+ * and it draws it once so no partner screen can drift from it.
+ * Layer: ui.
+ */
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { Icon, isIconName } from './icons';
+import type { NavSection } from '../navigation';
+import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
+import { useColorScheme } from '../theme/ColorSchemeProvider';
+
+const APPEARANCE_LABEL: Record<ColorSchemePreference, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+};
+
+export interface PartnerFrameOrganisation {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface PartnerFrameProps {
+  readonly brandName: string;
+  readonly sections: readonly NavSection[];
+  readonly pathname: string;
+  /** The organisation being worked inside. */
+  readonly organisation: PartnerFrameOrganisation;
+  /** Every organisation this person holds a seat at, for the switcher. */
+  readonly organisations: readonly PartnerFrameOrganisation[];
+  /** Shown under the organisation name, as the reference shows the person. */
+  readonly accountName?: string;
+  readonly notificationCount?: number;
+  readonly searchTerm?: string;
+  readonly onNavigate: (path: string) => void;
+  readonly onSearch: (term: string) => void;
+  readonly onSwitchOrganisation: (id: string) => void;
+  readonly onSignOut: () => void;
+  readonly children: ReactNode;
+}
+
+/** Two letters, as the reference renders the account avatar. */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return words
+    .map((word) => word[0]!)
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+/** Nav paths may carry a default query; match on the path. */
+function stripQuery(path: string): string {
+  const at = path.indexOf('?');
+  return at === -1 ? path : path.slice(0, at);
+}
+
+export function PartnerFrame({
+  brandName,
+  sections,
+  pathname,
+  organisation,
+  organisations,
+  accountName,
+  notificationCount = 0,
+  searchTerm = '',
+  onNavigate,
+  onSearch,
+  onSwitchOrganisation,
+  onSignOut,
+  children,
+}: PartnerFrameProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [term, setTerm] = useState(searchTerm);
+  const { preference, setPreference } = useColorScheme();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setTerm(searchTerm), [searchTerm]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return (
+    <div className="dfp-shell">
+      <header className="dfp-topbar">
+        {/* Sized to the rail so the wordmark and the rail share an edge, which
+            is what makes the bar read as one frame rather than two strips. */}
+        <div className="dfp-topbar__brand">
+          <button type="button" className="dfp-brand" onClick={() => onNavigate(`/partners/${organisation.id}`)}>
+            <span className="dfp-brand__mark" aria-hidden="true">
+              {brandName.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="dfp-brand__name">{brandName}</span>
+            <span className="dfp-brand__suffix">partners</span>
+          </button>
+        </div>
+
+        <div className="dfp-topbar__center">
+          <form
+            className="dfp-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSearch(term);
+            }}
+          >
+            <span className="dfp-search__icon" aria-hidden="true">
+              <Icon name="search" size={16} />
+            </span>
+            <input
+              ref={searchRef}
+              className="dfp-search__input"
+              type="search"
+              value={term}
+              placeholder="Search"
+              aria-label="Search"
+              onChange={(event) => setTerm(event.target.value)}
+            />
+          </form>
+        </div>
+
+        <div className="dfp-topbar__account">
+          <button type="button" className="dfp-iconbutton" aria-label="Notifications">
+            <Icon name="bell" size={20} />
+            {notificationCount > 0 ? (
+              <span className="dfp-badge" aria-label={`${notificationCount} unread`}>
+                {notificationCount > 9 ? '9+' : notificationCount}
+              </span>
+            ) : null}
+          </button>
+
+          <div className="dfp-accountmenu">
+            <button
+              type="button"
+              className="dfp-account"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span className="dfp-account__avatar" aria-hidden="true">
+                {initialsOf(organisation.name)}
+              </span>
+              {/* Two lines, as the reference shows them: the organisation you
+                  are working inside, and underneath, who you are inside it. */}
+              <span className="dfp-account__text">
+                <span className="dfp-account__org">{organisation.name}</span>
+                {accountName ? <span className="dfp-account__person">{accountName}</span> : null}
+              </span>
+            </button>
+
+            {menuOpen ? (
+              <>
+                <div className="dfp-accountmenu__scrim" onClick={() => setMenuOpen(false)} />
+                <div className="dfp-accountmenu__list" role="menu">
+                  <div className="dfp-accountmenu__label">Organizations</div>
+                  {organisations.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      role="menuitem"
+                      className="dfp-accountmenu__item"
+                      aria-current={entry.id === organisation.id}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onSwitchOrganisation(entry.id);
+                      }}
+                    >
+                      <span className="dfp-account__avatar dfp-account__avatar--sm" aria-hidden="true">
+                        {initialsOf(entry.name)}
+                      </span>
+                      {entry.name}
+                    </button>
+                  ))}
+
+                  <div className="dfp-accountmenu__divider" />
+                  <div className="dfp-accountmenu__label">Appearance</div>
+                  {COLOR_SCHEME_PREFERENCES.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={preference === option}
+                      className="dfp-accountmenu__item"
+                      // Stays open on purpose: the screen changes colour behind
+                      // it, and closing at the same moment hides the control
+                      // that did it.
+                      onClick={() => setPreference(option)}
+                    >
+                      {APPEARANCE_LABEL[option]}
+                      {preference === option ? (
+                        <span className="dfp-accountmenu__check" aria-hidden="true">
+                          ✓
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
+
+                  <div className="dfp-accountmenu__divider" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dfp-accountmenu__item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSignOut();
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      <div className="dfp-body">
+        <nav className="dfp-nav" aria-label="Partner">
+          {sections.map((section) => (
+            <div className="dfp-nav__section" key={section.id}>
+              {section.label ? <div className="dfp-nav__title">{section.label}</div> : null}
+              {section.items.map((item) => {
+                const path = stripQuery(item.path);
+                const selected = pathname === path;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`dfp-navrow${selected ? ' dfp-navrow--selected' : ''}`}
+                    aria-current={selected ? 'page' : undefined}
+                    onClick={() => onNavigate(item.path)}
+                  >
+                    <span className="dfp-navrow__icon" aria-hidden="true">
+                      {isIconName(item.icon) ? <Icon name={item.icon} size={18} /> : null}
+                    </span>
+                    <span className="dfp-navrow__label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <main className="dfp-main">{children}</main>
+      </div>
+    </div>
+  );
+}

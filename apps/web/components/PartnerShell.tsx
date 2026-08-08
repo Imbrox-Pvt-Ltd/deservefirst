@@ -28,7 +28,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
 import { partnerPaths } from '@deservefirst/contracts';
-import { AdminFrame, composePartnerNavigation, type ContributedNavItem } from '@deservefirst/ui';
+import { PartnerFrame, composePartnerNavigation, type ContributedNavItem } from '@deservefirst/ui';
 
 import { signOut } from '../app/actions/auth';
 import type { NavigationDto } from '../lib/types';
@@ -41,6 +41,8 @@ export interface PartnerShellProps {
   readonly contributed: readonly NavigationDto[];
   /** What this seat may open, as issued by the server — never derived here. */
   readonly permissions: readonly string[];
+  /** Who is signed in, shown under the organisation name as the reference does. */
+  readonly accountName?: string;
   readonly children: ReactNode;
 }
 
@@ -50,6 +52,7 @@ export function PartnerShell({
   partners,
   contributed,
   permissions,
+  accountName,
   children,
 }: PartnerShellProps) {
   const router = useRouter();
@@ -64,9 +67,10 @@ export function PartnerShell({
         partnerId,
         contributed.map(
           (item): ContributedNavItem => ({
-            // The partner rail has one section; `surface` is what separates
-            // these from a store's `primary`, and the layout filtered on it.
-            section: 'primary',
+            // `surface` is what separated these from a store's entries; the
+            // section is which GROUP of the partner rail they land in, and a
+            // module gets to say — Payouts belongs beside Team, not Sales.
+            section: item.section === 'admin' ? 'admin' : 'primary',
             position: item.position,
             item: {
               id: item.id,
@@ -82,26 +86,20 @@ export function PartnerShell({
     [partnerId, contributed, permissions],
   );
 
-  const settingsPath = partnerPaths.settings(partnerId);
-
   return (
-    <AdminFrame
+    <PartnerFrame
       brandName={branding.platformName}
-      release={branding.release}
       sections={sections}
-      // The gear now opens the partner's own settings rather than bouncing to
-      // the overview, which was honest only while nothing served the path.
-      settingsPath={settingsPath}
-      settingsSelected={pathname === settingsPath || pathname.startsWith(`${settingsPath}/`)}
       pathname={pathname}
-      store={{ handle: partnerId, name: partnerName }}
-      stores={partners.map((partner) => ({ handle: partner.id, name: partner.name }))}
+      organisation={{ id: partnerId, name: partnerName }}
+      organisations={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
+      accountName={accountName}
       onNavigate={(path) => router.push(path)}
       onSearch={() => {}}
-      onSwitchStore={(handle) => router.push(partnerPaths.root(handle))}
+      onSwitchOrganisation={(id) => router.push(partnerPaths.root(id))}
       onSignOut={() => void signOut()}
     >
       {children}
-    </AdminFrame>
+    </PartnerFrame>
   );
 }

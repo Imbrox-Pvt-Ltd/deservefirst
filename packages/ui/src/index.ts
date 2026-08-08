@@ -10,6 +10,7 @@ export * from './primitives';
 export * from './navigation';
 export * from './components/icons';
 export * from './components/AdminFrame';
+export * from './components/PartnerFrame';
 export * from './components/AuthShell';
 export * from './components/UnavailableSection';
 export * from './theme/tokens';

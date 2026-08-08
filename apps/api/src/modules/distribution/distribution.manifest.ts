@@ -81,8 +81,10 @@ export const distributionManifest: ModuleManifest = {
       label: 'Payouts',
       path: partnerPaths.payouts(PARTNER),
       surface: 'partner',
-      section: 'primary',
-      position: 60,
+      // Getting paid is something the ORGANISATION does, which is the group the
+      // reference puts it in — beside Team and Settings, not beside Sales.
+      section: 'admin',
+      position: 10,
       permission: 'finance.read',
       icon: 'finance',
     },

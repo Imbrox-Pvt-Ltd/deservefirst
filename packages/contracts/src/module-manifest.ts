@@ -194,7 +194,12 @@ export interface NavigationDeclaration {
   readonly path: string;
   readonly icon?: string;
   readonly surface?: NavigationSurface;
-  readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings';
+  /**
+   * The group within the surface's rail. `sales-channels` and `apps` are the
+   * store admin's; `admin` is the partner shell's group for the organisation
+   * itself — payouts, team, settings.
+   */
+  readonly section: 'primary' | 'sales-channels' | 'apps' | 'settings' | 'admin';
   readonly position: number;
   readonly permission: string;
   /**

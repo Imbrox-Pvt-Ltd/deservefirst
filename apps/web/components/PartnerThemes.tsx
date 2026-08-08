@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Card, EmptyState, Page } from '@deservefirst/ui';
 
 export interface PartnerThemesProps {
   readonly partnerId: string;
@@ -25,23 +25,13 @@ export function PartnerThemes(_props: PartnerThemesProps) {
   return (
     <Page title="Themes" subtitle="Themes this organisation offers to merchants">
       <BlockStack gap="400">
-        <Card>
-          <Box padding="600">
-            <BlockStack gap="300" inlineAlign="start">
-              <Text as="h2" variant="headingMd">
-                No theme listings
-              </Text>
-              <Text as="p" tone="subdued">
-                Theme listing is not part of this install yet. Nothing has been
-                submitted, and there is no review queue for it to sit in.
-              </Text>
-              <Text as="p" tone="subdued">
-                This page is about the themes you sell. The theme a merchant is
-                running lives in that store&rsquo;s own admin, under its Online store
-                section, and is not managed from here.
-              </Text>
-            </BlockStack>
-          </Box>
+        <Card padding="0">
+          <EmptyState
+            art="layout"
+            heading="No theme listings"
+            description="Theme listing is not part of this install yet. Nothing has been submitted, and there is no review queue for it to sit in."
+            detail="This page is about the themes you sell. The theme a merchant is running lives in that store’s own admin, under its Online store section, and is not managed from here."
+          />
         </Card>
       </BlockStack>
     </Page>

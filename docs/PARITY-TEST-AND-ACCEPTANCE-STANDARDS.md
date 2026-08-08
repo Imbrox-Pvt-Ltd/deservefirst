@@ -56,11 +56,11 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R13 without “accept for now,” advance gap register only on browser proof. Not a pixel twin of SC (ADR 0006); owns functional/URL/IA parity and honesty. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R16 without “accept for now,” advance gap register only on browser proof. Owns **functional/URL/IA parity and 100% visual match via `@deservefirst/ui`** (ADR 0006 amendment 2026-08-08) — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
-**Analyst mindset (binding):** Think like a product co-owner who has shipped multi-vendor commerce platforms — not like a scripted QA. Prefer rejecting closed-core, fake affordances, half-migrations, and SC-label theatre. Prefer accepting honest incomplete surfaces with clear seams over fake “Submit” that writes nowhere. **Always apply §4.6 universal injectability** to every touched surface (nav, settings, slots, providers, registries) — Partner nav was only one example.
+**Analyst mindset (binding):** Think like a product co-owner who has shipped multi-vendor commerce platforms — not like a scripted QA. Prefer rejecting closed-core, fake affordances, half-migrations, SC-label theatre, and **sparse UI that does not match SC chrome** (R16). Prefer accepting honest incomplete surfaces with clear seams over fake “Submit” that writes nowhere. **Always apply §4.6 universal injectability** and **§4.4 visual parity via `@deservefirst/ui`**.
 
 **If the analyst is stuck on Shopify auth, MFA, CAPTCHA, org picker, or any loop:** stop after two failed attempts, describe the exact screen and URL, and wait for human navigation. Do not invent credentials or bypasses.
 
@@ -87,7 +87,7 @@ We do **not** rely on two agents talking to each other. The human copies fixed b
 5. Final chat replies must be the BLOCK B / BLOCK D templates — so the human can copy-paste without editing.  
 6. “Done” means browser proof + standards §5, not green CI alone (§6 R9).
 
-North star: **same URLs and flows as SC from login onward**, WordPress-grade content through APIs, no Shopify-licensed packages, no patch fixes.
+North star: **same URLs, flows, and visual chrome as SC** from login onward (matched with `@deservefirst/ui`, never Shopify kits), WordPress-grade content through APIs, no Shopify-licensed packages, no patch fixes.
 
 ---
 
@@ -138,6 +138,7 @@ For each SC screen / flow, record:
 | Bulk actions / import / export if SC has them | Yes |
 | Extensibility touchpoints (app blocks, webhooks, theme settings) | When relevant |
 | Resource / field coverage (detail screens) | Yes if detail — every displayed field declared on the API resource; PII behind scope (§5.15) |
+| Visual / styling parity (ADR 0006 amd. 2026-08-08) | Yes when UI in scope — side-by-side with SC: layout, density, chrome, typography, spacing, control size; built only with `@deservefirst/ui` |
 | Security notes (PII, CSRF, open redirects, IDOR, capability URLs) | Always scan |
 | Verdict | `PARITY` / `PARTIAL` / `MISSING` / `BETTER` / `WRONG` / `LICENCE-RISK` |
 | Evidence | Screenshot or short repro steps |
@@ -182,6 +183,8 @@ Do **not** start the next major surface (e.g. Partner) while Store list/detail g
 
 - Target **one coding-agent session of ~5–6 continuous hours** of real implementation per batch (not micro-batches of 30–60 minutes unless REJECT rework is tiny).
 - Analyst prepares the next batch to **cover as much coherent surface as fits that window** so development velocity stays high — related gaps in one brief, one contracts/URL story, one browser proof set.
+- **Analyst owns pack volume:** if a coding agent finishes a “READY” batch in well under ~3 hours with quality ACCEPT, that is usually an **undersized brief** (instruction failure), not a win. Next pack must be enlarged with coherent related gaps — do not keep shipping 30–60 minute slices while claiming 5–6h discipline.
+- **Coding agent:** do not pad with fake work. If you finish early, say so in BLOCK B (`ended_at` + honest wall time) and list **adjacent in-scope candidates** you did *not* touch because they were non-goals — so the analyst can open a continuation pack immediately. Do not expand past explicit non-goals without approval (R11).
 - **Never trade speed for the bar:** §5 and §6 stay strict. Larger batch ≠ looser accept. If scope cannot finish cleanly in ~6h, cut **non-goals** explicitly rather than shipping half-migrations (R10) or dead controls (R5).
 - Every batch brief must cite the **REQUIREMENT / ADR / contracts** rows that justify the work — agents and analyst re-read those before claiming done.
 - Coding agents record **`started_at` / `ended_at`** (ISO local or UTC) in BLOCK B and in Coding agent filled fields so the human/analyst can measure real wall time.
@@ -264,14 +267,25 @@ These apply to every line written for parity work.
 - Accessibility: controls named for screen readers; forms submittable with keyboard (**Enter** path required — §3.3)
 - Comments explain **why**, not what; file headers per §33.2
 
-### 4.4 Licensing & brand + design-system migration gate (ADR 0006)
+### 4.4 Licensing & brand + design-system + visual parity (ADR 0006)
 
-- **Rejected:** `@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge, or any Shopify field-of-use licensed package
-- **Rejected:** copying Polaris source while “rewriting”
-- **Rejected:** competitor product names in shipped code, comments, UI, public docs
-- **Migration gate (binding):** any batch that **adds or modifies UI** must use `@deservefirst/ui` only. **No new** `@shopify/*` usages. Existing usages in **touched** files must be migrated in that batch **or** marked with a dated `TODO(ADR0006)` comment naming the follow-up — silent new debt is **R8**.
-- Theme compatibility may need a **decided** global / alias strategy that does not violate licence or fitness — escalate; do not sneak the name in
-- Trade-dress (pixel-identical admin) remains a counsel question — functional IA/URL parity is the engineering target
+- **Rejected (R8):** depending on or importing npm `@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge, or other Shopify field-of-use UI packages — including thin re-exports that still resolve to those packages.
+- **Allowed (product owner 2026-08-08):** copy reference UI **source** (components, tokens, icons) **into** `@deservefirst/ui` so DeserveFirst **owns** and maintains it; then match SC 100% by editing our owned source. No remaining `@shopify/*` UI imports in apps or kit.
+- **Rejected:** competitor product names in shipped code, comments, UI, public docs; public marketing of the kit as “Polaris.”
+- **Migration gate (binding):** any batch that **adds or modifies UI** must use `@deservefirst/ui` only at the app layer. **No new** `@shopify/*` package usages. Existing package imports in **touched** files must be migrated to `@deservefirst/ui` in that batch **or** marked with a dated `TODO(ADR0006)` — silent new package debt is **R8**.
+- **Visual parity target (binding):** match SC styling **100%** for surfaces in batch scope using our owned kit — layout, spacing, type scale, chrome, density, controls. Extend or vendor-into `@deservefirst/ui` as needed.
+- **Brand colour differentiation:** deferred; product owner will later shift tokens/colours.
+- Trade dress / counsel: product owner owns legal risk; engineering never ships Shopify UI **packages**.
+
+#### 4.4.1 Visual acceptance (how analyst judges)
+
+For each screen in the batch with an SC counterpart:
+
+1. Open SC and DF side-by-side (or screenshots from the same walk).  
+2. Compare: shell chrome, nav structure/density, page header, primary actions, table/list treatment, empty states, form density.  
+3. **ACCEPT** only if a senior product eye would call them the same product family at a glance **or** gaps are listed as explicit visual debt with a follow-up batch (not silent).  
+4. **REJECT R16** if the batch claimed UI done but DF is clearly a sparse/different shell while SC is dense/polished — “URLs match” is not enough.  
+5. **REJECT R8** if the look was achieved by adding/keeping `@shopify/*` package imports — copying into owned `@deservefirst/ui` source is the allowed path.
 
 ### 4.5 Verification before calling done
 
@@ -279,6 +293,7 @@ A change is not done when CI is green. It is done when:
 
 1. Fitness / targeted tests pass for the touched area (incl. structural perf)  
 2. The **browser path** that motivated the fix works end-to-end (incl. Enter on forms; storefront if touched)  
+2b. **Visual parity (§4.4.1)** for touched UI vs SC counterpart — or explicit visual debt listed  
 3. Adjacent regressions checked (e.g. fix delete does not break archive)  
 4. No new inert UI or hardcoded brand / host / tenant values  
 5. **Extensibility check (§4.6)** passes for the touched core path  
@@ -370,7 +385,7 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 1. **Solves the stated gap** from the batch brief, not a neighbouring symptom  
 2. **Fits the architecture** (layers, manifests, contracts, entitlements, tenant rules)  
 3. **Is manageuable later** — config/manifest/API driven; a second entity can reuse the same mechanism without copy-paste  
-4. **No Shopify-licensed dependency** introduced or reintroduced; ADR 0006 migration gate (§4.4) held for touched UI  
+4. **No Shopify-licensed dependency** introduced or reintroduced; ADR 0006 migration gate (§4.4) held for touched UI; **visual match via `@deservefirst/ui` only**  
 5. **URL / redirect behaviour** matches the agreed SC-aligned map, or a documented intentional difference with ADR/this-file reference  
 6. **Validation** exists on the server (client-only validation is insufficient)  
 7. **Security** unchanged or improved: no open redirect, no cross-tenant leak, no widened PII without scope review  
@@ -385,6 +400,7 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 16. **Domain correctness (§4.7)** for touched writes, money, and state transitions  
 17. **Migration safety (§4.8)** when schema changes  
 18. **Admin module nav (§3.9)** when shell/nav/manifests touched — contributions load without shell edits  
+19. **Visual / styling parity (§4.4 / §4.4.1):** touched UI matches SC counterpart at a glance via `@deservefirst/ui` — or visual debt is explicit in the gap register / BLOCK B; never “URLs only” when chrome was in scope  
 
 Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
@@ -403,7 +419,7 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R5 | **Fake affordance** — button, nav item, or bulk action that does nothing, half-works, or 404s |
 | R6 | **Client-only validation** or trust of query/body without server checks |
 | R7 | **Weakens isolation or auth** “temporarily” |
-| R8 | **Reintroduces Shopify-licensed packages** or Polaris source patterns under a new name without owning the design |
+| R8 | **Reintroduces Shopify UI packages** — `@shopify/polaris*`, tokens, icons, App Bridge, or thin re-exports that still depend on them. Copying source **into** owned `@deservefirst/ui` is allowed (ADR 0006 ownership rule); leaving a package dependency is not. |
 | R9 | **Green CI, red product** — tests pass while the browser path still fails |
 | R10 | **Unmanageable later** — magic numbers, undocumented side channels, env-specific forks, “just for demo” branches left in main |
 | R11 | **Scope creep disguised as fix** — rewrites unrelated systems without batch approval |
@@ -411,6 +427,7 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R13 | **Closed core / non-injectable surface** — hard-wires a feature so the next tier-A module or provider cannot plug in without rewriting kernel/shells/closed lists (violates **§4.6 universal**). Examples: closed `partnerNavigation` / developer rail feature arrays; hardcoded nav/settings/slots; one social login or PSP baked into core with no provider seam; “modules don’t apply to this surface.” Applies **everywhere** injectability is needed — not only Partner nav. |
 | R14 | **Domain / money incorrectness** — business rule only in UI/API; silent 200 on invalid transition; non-atomic aggregate write; currency via raw `number` instead of `Money`; archive/delete/soft-delete behaviours swapped or no-op (§4.7) |
 | R15 | **Resource / projection gap** — detail UI needs fields that exist in storage but are missing from the resource declaration, or PII exposed without the required scope (§4.7 / §5.15) |
+| R16 | **Visual parity miss** — batch touched UI but DF chrome/density/styling clearly diverges from SC without recorded visual debt; or “fixed” look by depending on `@shopify/*` packages (then also **R8**) — violates ADR 0006 amd. 2026-08-08 / §4.4.1 |
 
 When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated.
 
@@ -437,7 +454,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 - [ ] Extensibility note — tier-A inject without kernel edit (§4.6.3)
 - [ ] Domain / resource / Money checks if writes or detail screens touched (§4.7)
 ## Done when
-- Acceptance §5.1–§5.18 as applicable; none of §6 (incl. R13–R15)
+- Acceptance §5.1–§5.19 as applicable; none of §6 (incl. R13–R16)
 ```
 
 ---
@@ -490,7 +507,10 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 
 ### 9.4 Legal / licensing constraints beyond ADR 0006
 
-- <!-- counsel notes, brand, trade dress -->
+- **Hard (engineering):** no npm `@shopify/polaris*` / App Bridge / field-of-use Shopify UI **packages**; apps import only `@deservefirst/ui`.
+- **Allowed:** copy reference UI source into `@deservefirst/ui` and **own** it under DeserveFirst (product owner 2026-08-08).
+- **Visual match:** 100% styling match to SC via that owned kit; colour distinctiveness later.
+- Counsel track remains open for launch risk on copied source / trade dress; does not block the ownership rule above.
 
 ### 9.5 Environments & accounts
 
@@ -500,7 +520,8 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 
 - R13 closed-core / non-injectable surface — §4.6 (universal) + §6  
 - R14 domain / money incorrectness — §4.7 + §6  
-- R15 resource / projection gap — §4.7 + §6
+- R15 resource / projection gap — §4.7 + §6  
+- R16 visual parity miss — §4.4.1 + ADR 0006 amd. 2026-08-08 + §6
 
 ### 9.7 Velocity + quality (human 2026-08-08) — binding
 
@@ -569,7 +590,7 @@ Never accelerate by:
 - Shipping fake affordances to look complete (R5/R12)  
 - Claiming parity without browser proof (R9)  
 - Closed-core shortcuts that block later modules (R13)  
-- Reintroducing Shopify-licensed UI (R8)
+- Reintroducing Shopify UI **packages** (R8) — owned copies inside `@deservefirst/ui` are the allowed path
 
 **Done sooner** = better briefs + pre-handoff smoke + coherent batches. **Not** a lower accept bar.
 

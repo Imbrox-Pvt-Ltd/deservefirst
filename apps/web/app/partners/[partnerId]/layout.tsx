@@ -53,6 +53,20 @@ export default async function PartnerLayout({
     // skeleton rail is better than a partner seeing a stack trace.
   }
 
+  /**
+   * Who is signed in, for the account block. Read here rather than taken from
+   * the session cookie: the shell shows it beside the organisation name, and a
+   * name that went stale would be the one thing on the bar nobody re-reads.
+   */
+  let accountName: string | undefined;
+  try {
+    const me = await apiFetch<{ firstName?: string; lastName?: string; email: string }>('/auth/me');
+    const full = [me.data?.firstName, me.data?.lastName].filter(Boolean).join(' ').trim();
+    accountName = full || me.data?.email;
+  } catch {
+    // The bar renders without it; a missing second line is not worth a failure.
+  }
+
   return (
     <PartnerShell
       partnerId={partnerId}
@@ -62,6 +76,7 @@ export default async function PartnerLayout({
       // The grants the server issued for this seat, so an entry this person
       // cannot open is never drawn.
       permissions={active.permissions ?? []}
+      accountName={accountName}
     >
       {children}
     </PartnerShell>

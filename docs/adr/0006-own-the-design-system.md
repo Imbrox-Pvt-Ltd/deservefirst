@@ -48,22 +48,30 @@ that it is now a free product choice rather than something forced by tooling.
 
 Build `@deservefirst/ui` as our own component library.
 
-### The clean-room rule, which is the part that matters
+### Ownership rule (binding — updated 2026-08-08)
 
-Copying their files into our repository changes nothing. **The licence attaches
-to the code, not to the package name.** A fork with renamed exports is still a
-derivative work, and doing it deliberately is worse than doing it by accident.
+**Forbidden:** depending on or importing npm packages  
+`@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge,
+or any other Shopify field-of-use UI package at runtime or in `package.json`.
+Fitness must fail the build on those imports (R8).
 
-So:
+**Allowed (product owner 2026-08-08):** copy reference implementation **into**
+`@deservefirst/ui` (components, token values, icon SVGs as needed) so that we
+**own and maintain** the source under DeserveFirst. After copy:
 
-- **Nobody opens Polaris source while writing a replacement component.** Work
-  from our own screens' requirements and from rendered behaviour.
-- Their CSS, token *values* and icon SVGs are assets and are equally out.
-- An API shaped like theirs is fine — names of components and props are
-  functional vocabulary, and interface compatibility is ordinary practice. What
-  is not fine is starting from their implementation and editing it.
-- Do not describe the package as "Polaris-compatible" in anything public.
-  Describing our own API is fine; borrowing their trademark to do it is not.
+- Code lives only under `@deservefirst/ui` (or clearly DF-owned paths).
+- No remaining `import from '@shopify/…'` in app or kit code.
+- Headers / provenance note that this is DF-owned source adapted for our kit
+  (do not ship Shopify trademarks in public package marketing).
+- We may edit freely for visual parity and brand tokens; colour distinctiveness
+  can come later without waiting on Shopify releases.
+
+**Not allowed:** “thin re-export” wrappers that still resolve to `@shopify/*` at
+build time, or documenting the kit as “Polaris” / Shopify-branded publicly.
+
+Counsel note (non-blocking for engineering): field-of-use terms may still be
+argued to attach to copied source; product owner accepts that track separately.
+Engineering rule for agents is the ownership rule above.
 
 ### Dependencies
 
@@ -138,3 +146,31 @@ affordable.
 5. `IndexTable`, `IndexFilters` and the four templates.
 6. Remove the dependency and add a fitness rule failing the build on any import
    of it, so it cannot come back.
+
+---
+
+## Amendment — visual parity + owned source (2026-08-08) — binding
+
+**Status:** accepted by product owner (human) · 2026-08-08 · amends trade-dress stance **and** replaces the old clean-room “never copy” rule with the **ownership rule** above.
+
+### Decision
+
+1. **No Shopify packages (hard):** never depend on or import `@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge, or other Shopify field-of-use UI packages (R8). Fitness fails the build on those imports.
+2. **Copy into our kit (allowed):** agents **may** copy reference UI source (components, tokens, icons) **into** `@deservefirst/ui` so DeserveFirst **owns** and maintains it. After copy there must be **zero** runtime/`package.json` dependency on `@shopify/*` for UI.
+3. **Implementation surface:** all admin / Partner / Dev Dashboard UI is consumed only through **`@deservefirst/ui`** (+ Radix where this ADR already allows).
+4. **Visual / styling target:** **100% visual match** to SC surfaces via our owned kit — layout, spacing, type, chrome, density, controls, icons.
+5. **Brand differentiation (deferred):** later colour/token pass for distinctiveness; until then SC-like look is intentional.
+6. **Trade dress / counsel:** product owner owns legal risk separately. Gap `B01-007` = visual match program via owned kit.
+
+### What agents must do
+
+- Side-by-side visual parity when UI is in batch scope.
+- Prefer extending or **vendoring-into** `@deservefirst/ui` to hit the look — then own/edit under DF.
+- Remove any remaining `@shopify/*` UI package imports from apps (migrate call sites to `@deservefirst/ui`).
+
+### What agents must not do
+
+- Add `@shopify/polaris*` / App Bridge (etc.) to `package.json` or import them from node_modules.
+- Leave thin re-exports that still pull Shopify packages at build time.
+- Use competitor product names in shipped UI copy.
+- Market the kit publicly as “Polaris” / Shopify-branded.

@@ -37,7 +37,12 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  readonly id: 'primary' | 'sales-channels' | 'apps';
+  /**
+   * `sales-channels` and `apps` are the store admin's; `admin` is the partner
+   * shell's, where the reference groups the things you do to the ORGANISATION
+   * — getting paid, hiring, settings — apart from the work itself.
+   */
+  readonly id: 'primary' | 'sales-channels' | 'apps' | 'admin';
   readonly label: string | null;
   readonly items: readonly NavItem[];
 }
@@ -397,6 +402,18 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           icon: 'apps',
           position: 40,
         },
+      ],
+    },
+    {
+      /**
+       * The reference calls this group Admin and puts payouts, team and
+       * settings in it — the organisation itself, rather than the work done
+       * through it. Settings is a row here rather than a gear pinned to the
+       * bottom, which is where the store admin keeps its own.
+       */
+      id: 'admin',
+      label: 'Admin',
+      items: [
         {
           // Only an owner holds `partner.staff.manage`, so only an owner is
           // shown the door. A member clicking through to a 403 learns the same
@@ -407,7 +424,15 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           path: partnerPaths.team(partnerId),
           permission: 'partner.staff.manage',
           icon: 'team',
-          position: 90,
+          position: 20,
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: partnerPaths.settings(partnerId),
+          permission: 'partner.read',
+          icon: 'settings',
+          position: 30,
         },
       ],
     },

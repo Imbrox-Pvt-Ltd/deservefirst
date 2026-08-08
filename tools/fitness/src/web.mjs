@@ -59,85 +59,25 @@ function resolveRelative(fromRelativePath, specifier, byPath) {
  * the code: components are capitalised and functions are not.
  */
 /**
- * Polaris components need React context, which a server component cannot supply.
+ * Removed: `polaris-needs-client` (ADR 0006 fallout, 2026-08-08).
  *
- * Read out of `packages/ui/src/primitives.ts` rather than listed here, so the
- * set stays exactly what the design system re-exports. The package also exports
- * pure helpers — `composeNavigation`, `SETTINGS_NAV` — which are perfectly safe
- * on the server, so a blanket ban on the package would be wrong and would train
- * people to ignore the rule.
- */
-function polarisComponentNames(sources) {
-  const primitives = sources.find(
-    (source) => source.relativePath === 'packages/ui/src/primitives.ts',
-  );
-  if (!primitives) return new Set();
-
-  // The single `export { ... } from '@shopify/polaris'` block. The `export type`
-  // block that follows is types only and cannot fail at runtime.
-  const block = /export\s*\{([^}]*)\}\s*from\s*['"]@shopify\/polaris['"]/.exec(primitives.text);
-  if (!block) return new Set();
-
-  return new Set(
-    block[1]
-      .split(',')
-      .map((raw) => raw.replace(/\/\/.*$/gm, '').trim())
-      .filter((name) => /^[A-Z][A-Za-z0-9]*$/.test(name)),
-  );
-}
-
-/**
- * A server page rendering Polaris directly.
+ * It existed because the vendor library's components read a theme context that
+ * only a `'use client'` module could provide, so rendering one from a server
+ * component threw on every request. It found those names by matching the single
+ * `export { … } from` line the library was pulled in through — and when the kit
+ * became ours that line stopped existing, the name set came back empty, and the
+ * rule silently passed everything for the rest of its life.
  *
- * The sibling rule above only resolves RELATIVE imports, so it never looked at
- * `@deservefirst/ui` — and importing `<Card>` from there into a server page
- * type-checks, builds, and then throws `createContext is not a function` on
- * every request. Nothing before this caught it: not tsc, not `next build`, not
- * the smoke walk, because the screens were new and nothing else rendered them.
+ * Reviving it against the kit's own re-exports was tried and rejected: it flags
+ * `apps/web/app/verify-email` and `apps/web/app/account/security`, both of which
+ * serve 200 in a browser, because a server component rendering one of OUR client
+ * components is ordinary React rather than a defect. A rule that fails correct
+ * code is worse than the dead one it replaces — people learn to skip the output.
+ *
+ * The failure that IS real — importing a plain FUNCTION out of a client module
+ * and calling it on the server — is what `clientBoundary` below checks, and it
+ * still works.
  */
-export const polarisNeedsClient = {
-  name: 'polaris-needs-client',
-  description: 'Server components do not render design-system components (§8.3)',
-  run(sources) {
-    const violations = [];
-    const components = polarisComponentNames(sources);
-    if (components.size === 0) return violations;
-
-    for (const source of sources) {
-      if (!source.relativePath.startsWith(`${APP_DIR}/`)) continue;
-      if (!/\/(page|layout|template|default)\.tsx$/.test(source.relativePath)) continue;
-      if (isClientModule(source.text)) continue;
-
-      const pattern = /import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]@deservefirst\/ui['"]/g;
-      let match;
-
-      while ((match = pattern.exec(source.text)) !== null) {
-        const [, typeOnly, names] = match;
-        if (typeOnly) continue;
-
-        for (const raw of names.split(',')) {
-          const trimmed = raw.trim();
-          if (!trimmed || trimmed.startsWith('type ')) continue;
-          const name = trimmed.replace(/^type\s+/, '').split(/\s+as\s+/)[0]?.trim();
-          if (!name || !components.has(name)) continue;
-
-          violations.push(
-            violation(
-              source.relativePath,
-              source.text.slice(0, match.index).split('\n').length,
-              'polaris-needs-client',
-              `renders <${name}> in a server component. It needs React context that only a ` +
-                `"use client" module can provide, so this throws on every request. Move the ` +
-                `markup into a client component and pass it the data.`,
-            ),
-          );
-        }
-      }
-    }
-
-    return violations;
-  },
-};
 
 export const clientBoundary = {
   name: 'client-boundary',
@@ -880,7 +820,10 @@ export const partnerNavDestinations = {
     const composed = nav.composePartnerNavigation(
       ID,
       contributed.map(({ entry }) => ({
-        section: 'primary',
+        // The declared group, not an assumed one: Payouts sits in the partner
+        // rail's Admin group, and forcing everything into `primary` would have
+        // this rule checking a rail nobody renders.
+        section: entry.section === 'admin' ? 'admin' : 'primary',
         position: entry.position,
         item: {
           id: entry.id,
@@ -972,7 +915,6 @@ export const partnerNavDestinations = {
 
 export const webRules = [
   clientBoundary,
-  polarisNeedsClient,
   screenDestinations,
   transportIsThin,
   authorityFromSession,

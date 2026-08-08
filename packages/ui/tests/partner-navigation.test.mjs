@@ -29,8 +29,8 @@ const grantsFor = (contributed) =>
   ]);
 
 /** A contribution in the shape the shell hands over, from a manifest declaration. */
-const contribution = (id, label, path, permission, position) => ({
-  section: 'primary',
+const contribution = (id, label, path, permission, position, section = 'primary') => ({
+  section,
   position,
   item: { id, label, path, permission },
 });
@@ -39,7 +39,8 @@ const contribution = (id, label, path, permission, position) => ({
 const DISTRIBUTION = [
   contribution('sales', 'Sales', partnerPaths.leads(':partnerId'), 'referrals.read', 30),
   contribution('themes', 'Themes', partnerPaths.themes(':partnerId'), 'partner.read', 50),
-  contribution('payouts', 'Payouts', partnerPaths.payouts(':partnerId'), 'finance.read', 60),
+  // Admin, beside Team and Settings — where the reference groups getting paid.
+  contribution('payouts', 'Payouts', partnerPaths.payouts(':partnerId'), 'finance.read', 10, 'admin'),
 ];
 
 const itemsOf = (sections) => sections.flatMap((section) => section.items);
@@ -47,14 +48,48 @@ const idsOf = (sections) => itemsOf(sections).map((item) => item.id);
 
 test('the skeleton carries the account and nothing a module provides', () => {
   /**
-   * Overview, Stores, Apps and Team exist in every install because core auth
-   * serves them. Selling, listing and getting paid do not — a rail listing them
-   * with no module installed is a promise core cannot keep.
+   * Overview, Stores, Apps, Team and Settings exist in every install because
+   * core auth serves them. Selling, listing and getting paid do not — a rail
+   * listing them with no module installed is a promise core cannot keep.
    */
-  assert.deepEqual(idsOf(corePartnerNavigation(ID)), ['overview', 'stores', 'apps', 'team']);
+  assert.deepEqual(idsOf(corePartnerNavigation(ID)), [
+    'overview',
+    'stores',
+    'apps',
+    'team',
+    'settings',
+  ]);
   for (const id of ['sales', 'themes', 'payouts']) {
     assert.ok(!idsOf(corePartnerNavigation(ID)).includes(id), `${id} is hardcoded into core`);
   }
+});
+
+test('the rail is grouped the way the reference groups it', () => {
+  /**
+   * An unlabelled primary group and an "Admin" group. The grouping is not
+   * decoration: what you do to the ORGANISATION — get paid, hire, configure —
+   * is a different kind of thing from the work, and one flat list of seven
+   * makes the operator read all seven every time.
+   */
+  const composed = composePartnerNavigation(ID, DISTRIBUTION, grantsFor(DISTRIBUTION));
+  assert.deepEqual(
+    composed.map((section) => [section.id, section.label]),
+    [
+      ['primary', null],
+      ['admin', 'Admin'],
+    ],
+  );
+  assert.deepEqual(composed[1].items.map((item) => item.id), ['payouts', 'team', 'settings']);
+});
+
+test('a module chooses which group it lands in', () => {
+  // Payouts is contributed into Admin. If the shell forced every contribution
+  // into `primary` the module's opinion would be silently discarded.
+  const composed = composePartnerNavigation(ID, DISTRIBUTION, grantsFor(DISTRIBUTION));
+  const admin = composed.find((section) => section.id === 'admin');
+  assert.ok(admin.items.some((item) => item.id === 'payouts'));
+  const primary = composed.find((section) => section.id === 'primary');
+  assert.ok(!primary.items.some((item) => item.id === 'payouts'));
 });
 
 test('a module puts a destination on the rail without core knowing its name', () => {
@@ -87,6 +122,7 @@ test('this install composes the distribution slice in the operator order', () =>
     'themes',
     'payouts',
     'team',
+    'settings',
   ]);
 });
 
@@ -144,6 +180,7 @@ test('an entry nobody may open is never drawn', () => {
     'stores',
     'apps',
     'themes',
+    'settings',
   ]);
 });
 
@@ -160,6 +197,7 @@ test('every composed path comes from a URL builder', () => {
     partnerPaths.themes(ID),
     partnerPaths.payouts(ID),
     partnerPaths.team(ID),
+    partnerPaths.settings(ID),
     developerPaths.stores(ID),
   ]);
 

@@ -12,7 +12,7 @@
 import type { ReactNode } from 'react';
 
 import { color } from '../system/colors';
-import { RADIUS, SPACE, type SpaceToken } from '../system/scales';
+import { SPACE, type SpaceToken } from '../system/scales';
 
 export interface CardProps {
   readonly padding?: SpaceToken;
@@ -30,12 +30,18 @@ export function Card({
   children,
 }: CardProps) {
   return (
+    /**
+     * The border and the corner live in CSS rather than here, with the same
+     * values they always had. An inline style cannot be overridden by a rule,
+     * so a card was the one surface a shell could not restyle — and the partner
+     * chrome needs a shadowed, borderless card where the store admin wants an
+     * outlined one. Background and padding stay inline because they are props.
+     */
     <div
+      className={`df-card${rounded ? ' df-card--rounded' : ''}`}
       style={{
         boxSizing: 'border-box',
         background: color(background),
-        border: `1px solid ${color('border')}`,
-        borderRadius: rounded ? RADIUS[300] : 0,
         padding: SPACE[padding],
       }}
     >

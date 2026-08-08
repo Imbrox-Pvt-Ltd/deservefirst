@@ -17,7 +17,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, EmptyState, Page, Text } from '@deservefirst/ui';
 
 export interface PartnerPayoutsProps {
   readonly partnerId: string;
@@ -27,23 +27,17 @@ export function PartnerPayouts(_props: PartnerPayoutsProps) {
   return (
     <Page title="Payouts" subtitle="Earnings from referrals, and how they are paid out">
       <BlockStack gap="400">
-        <Card>
-          <Box padding="600">
-            <BlockStack gap="300" inlineAlign="start">
-              <Text as="h2" variant="headingMd">
-                No payouts yet
-              </Text>
-              <Text as="p" tone="subdued">
-                Payouts appear here when referral earnings are recorded. Nothing has
-                been earned by this organisation, so there is nothing owed.
-              </Text>
-            </BlockStack>
-          </Box>
+        <Card padding="0">
+          <EmptyState
+            art="money"
+            heading="No payouts yet"
+            description="Payouts appear here when referral earnings are recorded. Nothing has been earned by this organisation, so there is nothing owed."
+          />
         </Card>
 
         <Card>
-          <Box padding="600">
-            <BlockStack gap="300" inlineAlign="start">
+          <Box padding="200">
+            <BlockStack gap="200" inlineAlign="start">
               <Text as="h3" variant="headingSm">
                 Payout method
               </Text>
