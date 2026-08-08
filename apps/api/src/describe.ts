@@ -23,6 +23,7 @@ import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
+import { filesManifest } from './modules/files/files.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { contentController } from './modules/content/api/content.controller';
@@ -30,6 +31,7 @@ import { customersController } from './modules/customers/api/customers.controlle
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
 import { deliveryController } from './modules/delivery/api';
+import { filesController } from './modules/files/api';
 import { paymentsController } from './modules/payments/api';
 import { webhooksController } from './core/webhooks/webhooks.controller';
 import { partnerController } from './auth/api/partner.controller';
@@ -74,6 +76,7 @@ export function describePlatform(): {
     paymentsManifest,
     deliveryManifest,
     distributionManifest,
+    filesManifest,
     checkoutManifest,
     contentManifest,
     inventoryManifest,
@@ -93,6 +96,7 @@ export function describePlatform(): {
       customersController(unused),
       ordersController(unused),
       deliveryController(unused),
+      filesController(unused),
       paymentsController(unused),
       inventoryController(unused),
       contentController(unused),

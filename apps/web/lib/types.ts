@@ -59,6 +59,22 @@ export interface ProductDto {
   readonly version: number;
 }
 
+/** A file in the media library, as the API returns it — row plus public URL. */
+export interface FileDto {
+  readonly id: string;
+  readonly name: string;
+  readonly alt: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly storageKey: string;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly status: 'ready' | 'archived';
+  readonly createdAt: string;
+  /** Built by the storage provider. The admin never constructs this (R2). */
+  readonly url: string;
+}
+
 export interface NavigationDto {
   readonly moduleId: string;
   readonly id: string;

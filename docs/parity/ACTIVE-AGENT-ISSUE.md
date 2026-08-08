@@ -47,17 +47,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `05` |
-| **Title** | Partner Dashboard visual parity (correct Batch 04 look) |
-| **Status** | `WAITING_ANALYST_VERIFY` — rework 3 delivered 2026-08-08; titles measured at 20px/650 in the browser, plus two more mismatches measurement caught |
-| **Gaps in scope** | `B01-007` (Partner chrome slice); Batch 04 visual debt |
-| **Detail brief** | `docs/parity/batches/BATCH-05-AGENT-BRIEF.md` |
+| **Batch ID** | `06` |
+| **Title** | Files / media library (WordPress wedge) |
+| **Status** | `WAITING_ANALYST_VERIFY` — Files module delivered 2026-08-08; upload proven through the browser's own file input |
+| **Gaps in scope** | `B02-003` (Files product — not honesty alone) |
+| **Detail brief** | `docs/parity/batches/BATCH-06-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §5.19, §6 R8/R16 · ADR 0006 |
-| **Out of scope** | Catalogs/App ads/Org product depth, Files (Batch 06), npm `@shopify/*` |
+| **Standards** | §2, §2.1, §3.6.1, §3.8, **§4.4 / §4.4.1**, §4.6–§4.7, §5.14, §5.19, §6, §9.3 · ADR 0006 |
+| **Out of scope** | Partner Catalogs / App ads / Org depth, B03-005 monitoring, full WP editor (unless stretch), npm `@shopify/*` |
 
-**Previous batch:** `04` — **ACCEPT** for distribution **routes/composition** only. Product feedback: Partner **visual ~5% vs SC** — this batch corrects that under the new visual bar.  
-**Queued next:** `06` — Files / media (`BATCH-06-AGENT-BRIEF.md`, B02-003).
+**Previous batch:** `05` — **ACCEPT** Partner Dashboard visual (B01-007 Partner chrome slice). Recorded debt: Catalogs/POS/Resources omitted (R5); dark Partner chrome not reference-matched; store admin chrome still open.  
+**Queued next:** after 06 — TBD from gap register.
 
 ---
 
@@ -68,23 +68,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-05-AGENT-BRIEF.md` (entire)  
-3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5, §6  
+2. `docs/parity/batches/BATCH-06-AGENT-BRIEF.md` (entire)  
+3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6–§4.7, §5.14, §5, §6, **§9.3**  
 4. ADR 0006 ownership + visual amendments  
-5. Gaps B01-007 + Batch 04 Partner surfaces  
+5. Gap B02-003  
 
-### Implementation rules (Batch 05)
+### Implementation rules (Batch 06)
 
-1. **Correct Batch 04 look:** Partner Overview, Sales, Themes, Payouts, Settings (+ shell) must **visually match SC Partner** side-by-side (§4.4.1 / R16).  
-2. Keep `composePartnerNavigation` / `distribution` contributions — **no R13 regression**.  
-3. Extend or **copy UI source into** `@deservefirst/ui` and own it; **no** `@shopify/polaris*` packages (R8).  
-4. Full ~**5–6h** window — kit + Partner screens. Not a 30-minute token tweak.  
-5. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
-6. Do not start Batch 06 (Files). Do not rebuild Catalogs product.  
+1. **Real Files module** at `/store/{handle}/content/files` — list, upload, metadata, delete/archive (R5). Not a placeholder.  
+2. **StorageProvider** adapter (local/dev; S3-shaped via env) — injectability (R13); no hardcoded buckets in UI (R2).  
+3. Tenant isolation (§5.13); module DoD §5.14.  
+4. Visual match SC Files via `@deservefirst/ui` (§4.4.1 / R16); **no** `@shopify/polaris*` (R8).  
+5. Full ~**5–6h** window — storage + module + admin UI. Not a stub after 30–60 minutes.  
+6. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + side-by-side visual self-check.  
+1. Pre-handoff smoke + browser upload→list + visual self-check vs SC Files.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Reply with **exactly BLOCK B**.  
@@ -99,18 +99,18 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 05: Partner Dashboard visual parity (correct Batch 04 look).
+Current batch = Batch 06: Files / media library (WordPress wedge).
 
-Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst. Do NOT start Batch 06.
+Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~5–6 hours. Match SC Partner styling 100% via owned @deservefirst/ui
-(copy source into our kit OK; no @shopify/* packages). Keep composed nav (R13).
+~5–6 hours. Real Files module + StorageProvider + SC-matched Files UI
+via owned @deservefirst/ui (copy source OK; no @shopify/* packages).
 
 Use:
-- docs/parity/batches/BATCH-05-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
+- docs/parity/batches/BATCH-06-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6, §9.3
 - docs/adr/0006-own-the-design-system.md (ownership + visual amendments)
-- docs/parity/GAP-REGISTER.md (B01-007)
+- docs/parity/GAP-REGISTER.md (B02-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 reply with EXACTLY BLOCK B.
@@ -122,22 +122,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 05
+batch: 06
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B01-007 Partner chrome slice; Batch 04 visual debt»
+gaps_claimed_fixed: «e.g. B02-003 Files product»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «SC vs DF Partner Overview — expected match»
-2. «Sales / Themes / Payouts / Settings»
-seed_credentials_used: «partner seed»
+1. «/store/acme-us/content/files — upload → list after reload»
+2. «visual vs SC Files; cross-store isolation»
+seed_credentials_used: «store seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «kit ownership / compose still intact»
+extensibility_note: «StorageProvider + module seam»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -146,11 +146,11 @@ standards_self_check: «no R1–R16 — or list»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + §4.4.1 / R16.  
-2. Browser side-by-side SC Partner vs DF — reject sparse chrome.  
-3. Confirm R13 composition intact; no `@shopify/*` packages.  
+1. Read Current batch + §4.4.1 / R16 + §9.3 Files.  
+2. Browser: real Files UI, upload→list, isolation; visual vs SC Files.  
+3. Confirm StorageProvider / injectability (R13); no `@shopify/*` packages (R8).  
 4. Update gap register + this file.  
-5. ACCEPT → open Batch 06 Files; REJECT → rework Batch 05 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 06 only.  
 6. Reply **exactly BLOCK D**.  
 
 ---
@@ -164,8 +164,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16).
-Browser proof required — side-by-side visual vs SC Partner. Do not trust the coding agent alone.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §9.3).
+Browser proof required — Files upload→list + visual vs SC. Do not trust the coding agent alone.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
@@ -180,16 +180,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 05
+batch: 06
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R8 — or none»
+reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «side-by-side visual + composition + packages»
+- «upload→list + visual + isolation + packages»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 05|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 06|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -199,78 +199,94 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 05 — Partner visual parity — REWORK 3 (after R16/R9 on the title scale)**
+**Batch 06 — Files / media library (B02-003)**
 
 | Field | Value |
 |---|---|
-| started_at (rework 3) | `2026-08-08T12:14:00Z` |
-| ended_at (rework 3) | `2026-08-08T13:38:41Z` |
-| Earlier passes | first `09:36–10:00Z`, rework 2 `10:31–11:43Z` |
-| CI | `pnpm check` 28/28 rules · `pnpm run ci` 1526 tests, 0 fail |
-| New | `pnpm parity:visual` — 23 measured checks against the capture, all pass |
+| started_at | `2026-08-08T14:12:41Z` |
+| ended_at | `2026-08-08T14:45:14Z` |
+| CI | `pnpm check` 28/28 rules, 671 files · `pnpm run ci` 1546 tests, 0 fail (+23 new) |
+| API proof | 24 checks end to end, incl. cross-store isolation |
+| Browser proof | 9 checks driving the real `<input type="file">` over CDP |
 
-### The reject was right, and the cause is worth stating
+### §9.3 row: Files / media library
 
-`Text` wrote `font-size: 24px` **inline**, so `.dfp-main .df-page__title h1`
-never applied. I had already found and fixed exactly this trap in `Card` and in
-`Page` during the first pass — and then wrote the title override against the
-element and claimed it done without measuring. That is R9 and it is mine.
+**Fixed.** Real upload, real storage adapter path, no fake upload (R5). The
+placeholder that stood at this path is gone.
 
-**Fixed at the class, not the instance.** The type scale left the inline styles:
-`Text` renders `df-text df-text--<variant>` and `styles.css` carries one rule
-per token with values identical to `TYPE`. The partner override is now a plain
-specificity win — three classes to one. An explicit `fontWeight` prop is still
-inline, because that is a per-instance answer rather than a per-surface one.
+### What is actually built
 
-`packages/ui/tests/type-scale.test.mjs` fails if `TYPE` and the stylesheet ever
-disagree — two copies of one truth is a real cost, paid there rather than by
-whoever notices `bodySm` is a pixel off.
+- **`StorageProvider` was an interface nothing implemented.** It now has a
+  local disk provider, a registry keyed by name, and S3-shaped configuration
+  (`STORAGE_PROVIDER`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`,
+  `STORAGE_PREFIX`, `STORAGE_PUBLIC_URL`). An unregistered name fails at boot,
+  not on a merchant's first upload.
+- **First-party `files` module** (tier A): `File` entity → the platform derived
+  the table from the manifest, so no hand-written DDL. Routes, navigation,
+  permissions and events all declared. 16 modules where there were 15.
+- **The nav placeholder is claimed, not duplicated.** `id: 'files'` with
+  `parentId: 'content'` turns the core rail's "not in this install" row into a
+  real destination — which is what merge-by-id is for.
+- **Admin**: a dense thumbnail grid at full pane width, a sticky side panel with
+  the file's address, alt text, Archive and Delete, an Archived tab in the URL,
+  and honest empty states.
 
-### What measuring found that three passes of looking did not
+### Things that were decided rather than defaulted
 
-`pnpm parity:visual` drives the local Chrome over the DevTools protocol and
-reads **computed** styles. On its first run, with everything "done":
+- **Archive ≠ delete (§4.7).** Archiving keeps the bytes and the address
+  working; deleting removes the bytes and keeps the row so the library can still
+  explain the gap. The screen says so in as many words.
+- **Half-uploads are undone.** Bytes first, row second, and the bytes are
+  removed if the row fails — two systems with no shared transaction, so the undo
+  IS the transaction.
+- **SVG is refused**, with the reason in the code: an image everywhere else, a
+  script host when served from our own origin.
+- **Unknown extensions serve as `application/octet-stream`** with `nosniff`, so
+  the safe direction to be wrong in is "downloads" rather than "executes".
+- **The generic read surface is off for this resource.** A file row without its
+  address is unusable and the address is not a column — it comes from whichever
+  provider is configured. Two handlers on one path also refuse to boot, which is
+  how this was found.
 
-| | measured | reference |
-|---|---|---|
-| rail width | **257px** | 240px |
-| top bar height | **57px** | 56px |
+### A store-admin bug this uncovered
 
-Both were `box-sizing`: the rail's 8px insets and the bar's underline were being
-*added* to their sizes, so every column on every partner page sat 17px right of
-where it belonged. Invisible by eye, in three passes of screenshots, and
-obvious the moment anything measured it.
+`.df-main > *` applied `min-height: 100%` to **every** child of the content
+pane. The layout renders notices above the page, so the confirm-your-email
+banner was given a viewport of its own and pushed the actual screen ~1000px
+down. Every newly created store saw an apparently blank admin on every screen.
+Now `:last-child`. Found because the Files grid rendered perfectly in the HTML
+and was nowhere on the screenshot.
 
-That tool is committed and wired to `pnpm parity:visual` — 15 chrome values and
-8 page titles, each compared against a number decoded from the capture rather
-than estimated. It also carries the control the reject implies: the org picker,
-**outside** the partner shell, must still measure 24px/700.
+### Recorded debt
 
-### Measured result
-
-All 23 checks pass: bar 56px, rail 240px, rows 28px/14px, accent 4px `#377e62`,
-search 580px, avatar 32px, backgrounds `#f6f6f7`/`#ffffff`, selected row
-`#edeeef` on `#35795e`, card 8px with no border — and titles 20px/650 on all
-seven partner surfaces with 24px/700 on the control.
-
-### Still-recorded visual debt (§4.4.1 point 3)
-
-- Reference rail also lists **Catalogs**, **Shopify POS**, **Resources**. Not
-  added — we serve none of them (R5). Analyst has confirmed this twice.
-- **Dark mode is not reference-matched**: no dark capture of the partner
-  dashboard exists, so the shell uses the platform's own dark scale rather than
-  invented values. Committed as a shot so the choice is visible.
-- Store admin chrome untouched — different surface, not in scope.
+- **No SC Files capture exists in `REQUIREMENT/`**, so §4.4.1's side-by-side
+  could not be done for this screen. It matches the store admin chrome that was
+  accepted in Batch 05's family, and the visual comparison against SC Files is
+  left open in the register rather than claimed.
+- No image transforms, variants or CDN pipeline — the grid uses the original and
+  the browser scales it. Honest at this size, wrong at a hundred thousand files.
+- No file picker on pages/products yet (brief listed it as stretch); the
+  contracts export exists for it.
 
 
-## Analyst checklist (Batch 05)
+## Analyst checklist (Batch 06)
 
-- [x] Side-by-side: Partner Overview / Sales / Themes — family closer; **title scale still fails R16**  
-- [x] Shell chrome density matches SC Partner (light bar, grey rail, Admin group, outline glyphs)  
-- [x] `composePartnerNavigation` / distribution contributions still work (R13)  
-- [x] No npm `@shopify/polaris*` (R8); owned kit OK  
-- [x] `pnpm check` green (claimed; prior run accepted)  
-- [ ] ~5–6h effort reflected (first ~25m + rework ~70m — still short of pack size; not sole reject)  
+- [ ] `/store/{h}/content/files` is real product UI (not placeholder)  
+- [ ] Upload → appears in list after reload  
+- [ ] Cross-store isolation  
+- [ ] StorageProvider / injectability (R13); no `@shopify/*` (R8)  
+- [ ] Visual density vs SC Files (R16)  
+- [ ] `pnpm check` green; ~5–6h pack  
+
+## Analyst filled fields (Batch 05 — ACCEPT after rework 3)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live browser @1440 vs IMAGE-16. **Prior reject closed:** titles Overview/Sales/Themes/Payouts compute **20px/650** (Text class + `.dfp-main .df-page__title .df-text--headingXl`); org-picker control still **24px/700**. Chrome: bar **56px**, rail **240px**, search wrap **580px**, Home selected `#edeeef`/`#35795e`, 14px/28px rows. Labels Home/App distribution; outline glyphs; Sales/Themes empty **split** + warm art. R13 compose intact; R8 clean. Recorded debt OK: Catalogs/POS/Resources (R5); dark not reference-matched; store admin chrome open. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 06 Files** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 05 — rejected R16, rework 2)
 

@@ -72,7 +72,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
-import { isStoreGrantable, type RequestContext } from '@deservefirst/contracts';
+import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -170,6 +170,17 @@ import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
+import type { StorageProvider } from './core/adapters';
+import { filesManifest } from './modules/files/files.manifest';
+import { filesController } from './modules/files/api';
+import { FileService } from './modules/files/application';
+import { storageConfigFromEnv, type StorageConfig } from './modules/files/config';
+import {
+  LocalStorageProvider,
+  SqlFileRepository,
+  createStorageProvider,
+  registerStorageProvider,
+} from './modules/files/infrastructure';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
 import { SqlRequestRepository } from './modules/orders/infrastructure';
@@ -178,6 +189,14 @@ import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catal
 
 export interface Platform {
   readonly registry: ModuleRegistry;
+  /**
+   * Object storage, already chosen. Exposed so the transport can serve a file's
+   * bytes; nothing else should reach past it to a bucket.
+   */
+  readonly storage: {
+    readonly provider: StorageProvider;
+    readonly config: StorageConfig;
+  };
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -288,6 +307,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(paymentsManifest);
   registry.register(deliveryManifest);
   registry.register(distributionManifest);
+  registry.register(filesManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -314,6 +334,22 @@ export async function bootstrap(): Promise<Platform> {
     },
   });
   const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+
+  /**
+   * Object storage, chosen by configuration rather than by code.
+   *
+   * The local provider is registered here because this install ships it; an S3
+   * one registers beside it and `STORAGE_PROVIDER` picks. Nothing downstream —
+   * not the service, not a controller, and certainly not a screen — learns
+   * which one answered (§4.6). An unknown name fails HERE, at boot, rather than
+   * on the first merchant upload.
+   */
+  const storageConfig = storageConfigFromEnv();
+  const localStorage = new LocalStorageProvider(storageConfig);
+  registerStorageProvider('local', (config) => new LocalStorageProvider(config));
+  const storageProvider = createStorageProvider(storageConfig);
+  const storageUrlFor = (storeId: StoreId, key: string): string =>
+    localStorage.publicUrl(storeId, key);
 
   // 4. Core services.
   const cache = new CacheService(new MemoryCacheStore());
@@ -1408,6 +1444,7 @@ export async function bootstrap(): Promise<Platform> {
   );
 
   return {
+    storage: { provider: storageProvider, config: storageConfig },
     mailer,
     verification,
     mfa,
@@ -1593,6 +1630,22 @@ export async function bootstrap(): Promise<Platform> {
        */
       deliveryController({
         rateServiceFor: (storeId) => new SqlOfflineRateRepository(executor, storeId, dialect),
+      }),
+      /**
+       * The media library.
+       *
+       * The provider is chosen once, from configuration, and handed in — so
+       * nothing below this line knows whether the bytes land on a disk or in a
+       * bucket, which is the whole of §4.6 for storage.
+       */
+      filesController({
+        fileServiceFor: (storeId) =>
+          new FileService(
+            storeId as StoreId,
+            new SqlFileRepository(executor, storeId, dialect),
+            storageProvider,
+            (store, key) => storageUrlFor(store, key),
+          ),
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>

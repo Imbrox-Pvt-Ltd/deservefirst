@@ -18,3 +18,15 @@ in this batch.
 | `batch-05-dev-stores.png` | `/dashboard/{id}/stores` — now the same chrome family |
 | `batch-05-org-picker.png` | `/partners` — outside the shell; the regression check |
 | `batch-05-partner-sales-dark.png` | dark scheme; no reference capture exists, so it uses the platform's own dark scale |
+
+## Batch 06 — Files / media library
+
+| File | What it shows |
+|---|---|
+| `batch-06-files-library.png` | `/store/{handle}/content/files` — real thumbnails served from storage, sizes and pixel dimensions read from each file's own header |
+| `batch-06-files-detail.png` | A file open: its address, alt text, Archive and Delete, taken straight after a real browser upload |
+| `batch-06-files-archived.png` | The Archived tab, with an honest empty state |
+
+There is **no SC Files capture in `REQUIREMENT/`**, so unlike Batch 05 these
+were not measured against a reference. They match the store admin chrome the
+analyst accepted, and the visual comparison against SC Files is open.

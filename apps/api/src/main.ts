@@ -55,6 +55,7 @@ import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, sentenceFor } from './auth/domain';
+import { contentTypeOf } from './modules/files/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -1972,6 +1973,41 @@ async function start(): Promise<void> {
       { requestId: (await contextFor(request as never)).requestId },
     ),
   );
+
+  /**
+   * A file's bytes.
+   *
+   * Deliberately OUTSIDE the versioned API and deliberately unauthenticated: a
+   * media library exists so a merchant can paste a URL into a page and have a
+   * shopper's browser fetch it. Requiring a session would make every uploaded
+   * image invisible on the storefront, which is the whole point of the feature.
+   *
+   * What protects a file is that its key is unguessable — a v4 uuid leads every
+   * one — and that the store id is part of the path the provider resolves
+   * under, so a key from one store cannot address another's object even if
+   * somebody rewrote the URL. The provider itself refuses any path that climbs
+   * out of the store's own directory.
+   *
+   * In production this route is what a CDN sits in front of; `STORAGE_PUBLIC_URL`
+   * is how the URLs stop pointing here.
+   */
+  app.get('/files/:storeId/*', async (request, reply) => {
+    const { storeId } = request.params as { storeId: string };
+    const key = (request.params as Record<string, string>)['*'] ?? '';
+
+    const body = await platform.storage.provider.get(storeId as StoreId, key);
+    if (!body) return reply.status(404).send({ error: 'Not found' });
+
+    return reply
+      // Immutable because the bytes never change: an upload gets a new id, so
+      // a URL that resolved once resolves to the same thing forever.
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('Content-Type', contentTypeOf(key))
+      // Stops a browser from deciding an uploaded .txt is really HTML and
+      // running it on our origin.
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(body);
+  });
 
   /**
    * The API reference, built from the same declarations the routes come from.

@@ -1,0 +1,116 @@
+/**
+ * Files · infrastructure/local-storage.provider.ts
+ * The disk-backed `StorageProvider`, for development and small self-hosts.
+ *
+ * Every key is written under the store's own directory, and the store id is
+ * prepended HERE rather than trusted from the caller — a provider that took a
+ * fully-formed key would hand any caller who could build a string the ability
+ * to read another tenant's objects (R7). The path is also resolved and checked
+ * against the store's root before anything is opened, because `../` in a key is
+ * the oldest way out of a directory there is.
+ *
+ * Deliberately not clever. It is one of several providers behind the interface
+ * (§4.6), and an S3 one is a sibling rather than a rewrite: `put`, `get`,
+ * `delete` and `signedUrl` are the whole contract.
+ * Layer: infrastructure.
+ */
+
+import { createHmac } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve, sep } from 'node:path';
+
+import type { StoreId } from '@deservefirst/contracts';
+
+import type { StorageProvider, StoredObject } from '../../../core/adapters';
+import type { StorageConfig } from '../config';
+
+export class LocalStorageProvider implements StorageProvider {
+  private readonly root: string;
+
+  constructor(
+    private readonly config: StorageConfig,
+    /**
+     * Signs the URLs `signedUrl` hands out. Falls back to a constant in
+     * development so a missing secret does not stop a laptop working — the
+     * local provider's URLs are unguessable by their key alone anyway.
+     */
+    private readonly secret: string = process.env.SESSION_SECRET ?? 'local-development',
+  ) {
+    this.root = resolve(config.root);
+  }
+
+  /**
+   * The absolute path a key maps to, refusing anything that climbs out.
+   *
+   * The check is on the RESOLVED path rather than on the key's text: blocking
+   * the string `..` misses `%2e%2e`, a symlinked directory, and every encoding
+   * anybody thinks of next. Comparing where it actually landed does not.
+   */
+  private pathFor(storeId: StoreId, path: string): string {
+    const base = join(this.root, this.config.prefix, String(storeId));
+    const full = resolve(join(base, path));
+    if (full !== resolve(base) && !full.startsWith(resolve(base) + sep)) {
+      throw Object.assign(new Error('That file path is not allowed.'), {
+        status: 400,
+        code: 'validation_failed',
+      });
+    }
+    return full;
+  }
+
+  async put(
+    storeId: StoreId,
+    path: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<StoredObject> {
+    const full = this.pathFor(storeId, path);
+    await mkdir(dirname(full), { recursive: true });
+    await writeFile(full, body);
+
+    return {
+      key: path,
+      size: body.byteLength,
+      contentType,
+      url: this.publicUrl(storeId, path),
+    };
+  }
+
+  async get(storeId: StoreId, path: string): Promise<Buffer | null> {
+    try {
+      return await readFile(this.pathFor(storeId, path));
+    } catch (error) {
+      // Absent is an answer, not a failure — a deleted file being read by a
+      // stale page should 404, not 500.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
+  async delete(storeId: StoreId, path: string): Promise<void> {
+    await rm(this.pathFor(storeId, path), { force: true });
+  }
+
+  /**
+   * A URL that expires.
+   *
+   * The local provider serves public media, so this is not what the admin grid
+   * uses — it exists because the interface promises it and a caller that needs
+   * a time-boxed link (an export, an invoice) must get one from every provider,
+   * not just the object stores.
+   */
+  async signedUrl(storeId: StoreId, path: string, expiresInSeconds: number): Promise<string> {
+    const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const signature = createHmac('sha256', this.secret)
+      .update(`${storeId}:${path}:${expires}`)
+      .digest('hex')
+      .slice(0, 32);
+    return `${this.publicUrl(storeId, path)}?expires=${expires}&signature=${signature}`;
+  }
+
+  /** Where the bytes answer publicly. Built from config, never from a screen. */
+  publicUrl(storeId: StoreId, path: string): string {
+    const prefix = this.config.prefix ? `${this.config.prefix}/` : '';
+    return `${this.config.publicBaseUrl.replace(/\/+$/, '')}/files/${prefix}${storeId}/${path}`;
+  }
+}

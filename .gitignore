@@ -1,30 +1,28 @@
-node_modules/
-dist/
-.next/
-*.tsbuildinfo
+
+.data/
+.DS_Store
 .env
 .env.local
-.DS_Store
-coverage/
-
-# Reference capture material — large binaries, not source.
-recording/
-out/
-
-# Reference themes used as a conformance target.
-#
-# Broadcast and anything else dropped in here is somebody else's licensed
-# commercial theme. It is enormously useful to validate against and must not end
-# up in this repository — the conformance tests skip when it is absent, so a
-# clone without it still passes CI.
-#
-# Anchored with a leading slash to mean THIS directory and no other. Unanchored,
-# `theme/` matches a directory of that name at any depth, which silently ignored
-# packages/ui/src/theme — our own brand tokens. Files already tracked are
-# unaffected by a rule, so nothing broke; a NEW file there would simply never
-# have been added, and `git status` would not have mentioned it.
+.next/
+*.tsbuildinfo
 /theme/
-
-# Theme versions written by a publish. Content-addressed and reproducible;
-# a working copy is not a build artefact worth committing.
 /theme/.versions/
+#
+# `theme/` matches a directory of that name at any depth, which silently ignored
+# a working copy is not a build artefact worth committing.
+# Anchored with a leading slash to mean THIS directory and no other. Unanchored,
+# Broadcast and anything else dropped in here is somebody else's licensed
+# clone without it still passes CI.
+# commercial theme. It is enormously useful to validate against and must not end
+# have been added, and `git status` would not have mentioned it.
+# packages/ui/src/theme — our own brand tokens. Files already tracked are
+# Reference capture material — large binaries, not source.
+# Reference themes used as a conformance target.
+# Theme versions written by a publish. Content-addressed and reproducible;
+# unaffected by a rule, so nothing broke; a NEW file there would simply never
+# up in this repository — the conformance tests skip when it is absent, so a
+coverage/
+dist/
+node_modules/
+out/
+recording/

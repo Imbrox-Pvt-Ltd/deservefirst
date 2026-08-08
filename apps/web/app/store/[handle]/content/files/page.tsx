@@ -1,0 +1,57 @@
+/**
+ * Web · app/store/[handle]/content/files/page.tsx
+ * The media library (gap B02-003).
+ *
+ * This path resolved to "Files is not part of this install" until the files
+ * module landed. It is a real screen now, and the honest placeholder it
+ * replaced is the reason the nav entry was always reachable: the information
+ * architecture was right long before the product was.
+ *
+ * The tab is `status` in the URL rather than component state, so the archived
+ * view is a destination — linkable, reloadable, and where the back button
+ * returns you.
+ * Layer: web.
+ */
+
+import { apiFetch } from '../../../../../lib/api';
+import { currentSession } from '../../../../../lib/stores';
+import { ErrorState } from '../../../../../components/ErrorState';
+import { FilesLibrary } from '../../../../../components/FilesLibrary';
+import type { FileDto } from '../../../../../lib/types';
+
+export default async function FilesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { handle } = await params;
+  const requested = (await searchParams).status;
+  // An unknown value falls back rather than rendering nothing: a stale link
+  // should land on the library, not on an empty screen that reads as loss.
+  const status = requested === 'archived' ? 'archived' : 'ready';
+
+  let files: FileDto[] = [];
+  let canManage = false;
+
+  try {
+    files = (await apiFetch<FileDto[]>(`/files/files?status=${status}`)).data;
+    // What this seat may do, from the session the server issued — never
+    // guessed from a role in the browser (§authority-from-session).
+    const session = await currentSession();
+    canManage = (session?.permissions ?? []).includes('files.write');
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="Files"
+        title="Could not load the media library"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+      />
+    );
+  }
+
+  return (
+    <FilesLibrary handle={handle} files={files} status={status} canManage={canManage} />
+  );
+}
