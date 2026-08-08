@@ -27,7 +27,7 @@ import {
   TextField,
 } from '@deservefirst/ui';
 
-import { savePage, setPageStatus } from '../app/actions/content';
+import { duplicatePage, savePage, setPageStatus } from '../app/actions/content';
 import { PageSeoPanel } from './PageSeoPanel';
 import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
 
@@ -81,6 +81,23 @@ export function PageEditor({
       report(await savePage(handle, page.id, page.version, { title, body, handle: slug }));
     });
 
+  /**
+   * Duplicating goes straight to the copy.
+   *
+   * The alternative — staying here with a toast — leaves the merchant looking
+   * at the original wondering which page the next edit lands on. The copy is
+   * the thing they made; it should be the thing on screen.
+   */
+  const duplicate = () =>
+    startTransition(async () => {
+      const result = await duplicatePage(handle, page.id);
+      if (!result.ok || !result.data) {
+        setError(result.error ?? 'Could not duplicate this page');
+        return;
+      }
+      router.push(`/store/${handle}/pages/${result.data.id}`);
+    });
+
   const toggleVisibility = () =>
     startTransition(async () => {
       report(
@@ -101,6 +118,19 @@ export function PageEditor({
       }
       backAction={{ content: 'Pages', onAction: () => router.push(`/store/${handle}/pages`) }}
       primaryAction={{ content: 'Save', disabled: !dirty, loading: pending, onAction: save }}
+      secondaryActions={[
+        /**
+         * Only for a page that is actually live.
+         *
+         * A "View" that opens a 404 because the page is still a draft teaches
+         * merchants not to trust the link, and there is no honest URL to offer
+         * — an unpublished page is not there.
+         */
+        ...(page.previewUrl
+          ? [{ content: 'View on your store', url: page.previewUrl, external: true } as const]
+          : []),
+        { content: 'Duplicate', loading: pending, onAction: duplicate } as const,
+      ]}
     >
       <Layout>
         <Layout.Section>
@@ -271,7 +301,13 @@ export function PageEditor({
                     autoComplete="off"
                     onChange={setSlug}
                     disabled={pending}
-                    helpText="Changing this breaks existing links to the page."
+                    /**
+                     * This used to say the change "breaks existing links". It
+                     * no longer does — a rename records a redirect — and a
+                     * warning that is no longer true is worse than none: it
+                     * stops merchants doing something safe.
+                     */
+                    helpText="Old links keep working: renaming adds a redirect, listed under Online Store → URL redirects."
                   />
                 </BlockStack>
               </Box>

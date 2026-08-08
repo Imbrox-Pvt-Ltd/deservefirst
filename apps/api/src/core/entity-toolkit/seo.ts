@@ -111,6 +111,39 @@ export function redirectForHandleChange(
   };
 }
 
+/**
+ * The redirect a rename EVENT implies, or null.
+ *
+ * Separate from `redirectForHandleChange` because an event payload is untyped
+ * by the time it reaches a subscriber, and the decisions are the interesting
+ * part: most updates are not renames, a platform-scoped event has no store, and
+ * a payload missing either handle must do nothing rather than write half a
+ * rule. Deciding that inside a subscriber puts it somewhere no test looks.
+ */
+export function redirectForRenameEvent(input: {
+  readonly storeId: string | null | undefined;
+  readonly payload: unknown;
+  /** The URL segment the entity lives under, e.g. `products`. */
+  readonly urlSegment: string;
+  readonly now: Date;
+}): UrlRedirect | null {
+  if (!input.storeId) return null;
+  if (typeof input.payload !== 'object' || input.payload === null) return null;
+
+  const payload = input.payload as { handle?: unknown; previousHandle?: unknown };
+  const from = typeof payload.previousHandle === 'string' ? payload.previousHandle : null;
+  const to = typeof payload.handle === 'string' ? payload.handle : null;
+  if (!from || !to) return null;
+
+  return redirectForHandleChange(
+    input.storeId as StoreId,
+    input.urlSegment,
+    from,
+    to,
+    input.now,
+  );
+}
+
 /** Schema.org JSON-LD is what earns rich results (§34.2). */
 export function buildJsonLd(input: {
   type: 'Product' | 'Article' | 'BlogPosting' | 'BreadcrumbList' | 'Organization' | 'WebSite';

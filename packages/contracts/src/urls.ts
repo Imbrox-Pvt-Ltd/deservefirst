@@ -192,6 +192,15 @@ export const storePaths = {
 
   // Sales channels
   onlineStore: (h: string) => `${store(h)}/online-store`,
+  /**
+   * Where old links lead.
+   *
+   * At the storefront module's own contracted path rather than under
+   * `content/`: the rules apply to every address on the storefront — a renamed
+   * product, a collection that moved, a campaign URL from a printed card — and
+   * only some of them are content.
+   */
+  redirects: (h: string) => `${store(h)}/redirects`,
   themes: (h: string) => `${store(h)}/themes`,
   themeEditor: (h: string, id: string) => `${store(h)}/themes/${id}/editor`,
   /** AI-agent sales channel (PLAN/01 §5). */

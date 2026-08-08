@@ -68,6 +68,17 @@ export async function savePage(
   ]);
 }
 
+/**
+ * A copy of a page, as a draft.
+ *
+ * Returns the new page so the screen can go straight to it: a duplicate a
+ * merchant then has to find in the list is a duplicate they are not sure was
+ * made.
+ */
+export async function duplicatePage(handle: string, id: string) {
+  return call<PageDto>(handle, `/content/pages/${id}/duplicate`, 'POST', {}, ['/pages']);
+}
+
 export async function setPageStatus(
   handle: string,
   id: string,

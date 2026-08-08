@@ -20,6 +20,7 @@ import { branding, loadPlatformConfig } from '@deservefirst/config';
 import { authManifest } from './auth/auth.manifest';
 import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
+import { resolveFromInstall } from './core/install-root';
 import { storefrontManifest } from './storefront/storefront.manifest';
 import {
   previewTargetFor,
@@ -43,16 +44,24 @@ import {
   SqlStorefrontSubmissions,
   SqlStoreResolver,
   SqlThemeRepository,
+  SqlUrlRedirects,
 } from './storefront/infrastructure';
 import {
   DomainService,
   EditorService,
   PublishService,
+  RedirectService,
   ThemeInstallService,
   ThemeSchemas,
 } from './storefront/application';
 import { PublishError } from './storefront/domain';
-import { domainsController, editorController, messagesController, StorefrontHandler } from './storefront/api';
+import {
+  domainsController,
+  editorController,
+  messagesController,
+  redirectsController,
+  StorefrontHandler,
+} from './storefront/api';
 import { functionsManifest } from './functions/functions.manifest';
 import { FunctionRegistry } from './functions/application';
 import { SqlDeploymentRepository } from './functions/infrastructure';
@@ -98,6 +107,7 @@ import {
   httpTransport,
   webhooksController,
   createToolkitPorts,
+  redirectForRenameEvent,
   dialectFor,
   guardExecutor,
   type SqlDialect,
@@ -178,7 +188,7 @@ import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { catalogsController } from './modules/catalogs/api';
 import { CatalogService } from './modules/catalogs/application';
 import { SqlCatalogRepository } from './modules/catalogs/infrastructure';
-import { SqlRedirectRepository, SqlSeoRepository } from './modules/content/infrastructure';
+import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
@@ -660,6 +670,40 @@ export async function bootstrap(): Promise<Platform> {
   const definitions = new SqlDefinitionRepository(executor, dialect);
   const entries = new SqlEntryRepository(executor, dialect);
   const pageToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Page' });
+
+  /**
+   * The one writer of `url_redirects`.
+   *
+   * Shared rather than constructed per caller, because there are now two
+   * reasons a row appears — the platform recording a handle change, and a
+   * merchant asking for one — and two repositories would be two places for the
+   * rules about retiring and repointing to drift apart.
+   */
+  const urlRedirects = new SqlUrlRedirects(executor, dialect);
+
+  /**
+   * Built once and shared by the module surface and the controller.
+   *
+   * These were two separate constructions of the same service, which is how a
+   * capability gets wired into one and not the other — the SEO repository was
+   * added to both by hand, and nothing would have failed if it had not been.
+   */
+  const pageService = new PageService(
+    pageRecords,
+    pageToolkit,
+    /**
+     * The search listing, in the table the entity toolkit provisioned when
+     * `Page` declared `seo: true` — and which nothing had written to until
+     * Batch 10.
+     */
+    new SqlSeoRepository(executor, 'pages_seo', dialect),
+    /**
+     * Redirects for handle changes. The storefront has read this table since it
+     * was built; nothing wrote it, so renaming a page silently broke every link
+     * to it.
+     */
+    urlRedirects,
+  );
   const metaobjectToolkit = createToolkitPorts({
     executor,
     events,
@@ -875,9 +919,18 @@ export async function bootstrap(): Promise<Platform> {
    * the development path of "drop a theme in a folder" keeps working and the
    * first publish is what starts the version history.
    */
-  const themeVersions = new FilesystemThemeVersionStore(
-    `${process.env.DF_THEME_ROOT ?? 'theme'}/.versions`,
-  );
+  /**
+   * Anchored to the install, not to the working directory.
+   *
+   * `theme` sits at the repository root, so a process started in `apps/api` —
+   * which is what `pnpm --filter` does — looked for `apps/api/theme`, found
+   * nothing, and answered every storefront request with "This theme is
+   * incomplete". CI stayed green throughout, because the cart tests probe for a
+   * live storefront and SKIP themselves when it does not answer.
+   */
+  const themeRoot = resolveFromInstall(process.env.DF_THEME_ROOT ?? 'theme');
+
+  const themeVersions = new FilesystemThemeVersionStore(`${themeRoot}/.versions`);
   const drafts = new SqlDraftStore(executor, () => randomUUID(), dialect);
 
   const editorService = new EditorService(drafts, () => randomUUID().slice(0, 8));
@@ -885,9 +938,7 @@ export async function bootstrap(): Promise<Platform> {
   const themeSourceFor = (theme: { id: string; versionRef: string }) =>
     /^v_[0-9a-f]{16}$/.test(theme.versionRef)
       ? themeVersions.sourceFor(theme.id, theme.versionRef)
-      : new FilesystemThemeSource(
-          `${process.env.DF_THEME_ROOT ?? 'theme'}/${theme.versionRef}`,
-        );
+      : new FilesystemThemeSource(`${themeRoot}/${theme.versionRef}`);
 
   /**
    * The names another platform uses, and ours.
@@ -1182,6 +1233,33 @@ export async function bootstrap(): Promise<Platform> {
   }
 
   /**
+   * A renamed product leaves a redirect behind, like a renamed page.
+   *
+   * `product-service.ts` has said "the SEO toolkit records the 301 from the
+   * event" since it was written, and the event has carried `previousHandle` all
+   * along — but nothing was subscribed to it. So renaming a page was safe and
+   * renaming a PRODUCT silently broke every link to it: the search results, the
+   * ad, the customer's bookmark. Products are the most-linked thing in a store,
+   * which makes this the more expensive half of the same gap.
+   *
+   * Here rather than in the catalog module because the storefront owns
+   * `url_redirects`; catalog announces a rename and does not need to know that
+   * anybody cares (§4.6, R13).
+   */
+  events.subscribe('storefront', CATALOG_EVENTS.productUpdated, async (envelope) => {
+    // Most updates are not renames, and the payload is untyped by the time it
+    // arrives here. Both decisions live in the domain, where a test can see
+    // them.
+    const redirect = redirectForRenameEvent({
+      storeId: envelope.storeId,
+      payload: envelope.payload,
+      urlSegment: 'products',
+      now: new Date(),
+    });
+    if (redirect) await urlRedirects.recordFor(envelope.storeId as string, redirect);
+  });
+
+  /**
    * What a store offers a customer at checkout.
    *
    * Reads the merchant's own configuration. Everything here is a list that a
@@ -1320,7 +1398,7 @@ export async function bootstrap(): Promise<Platform> {
         // Filesystem themes are the development path; object storage is the
         // production one and is not built yet, so a store configured for it
         // resolves to nothing rather than to a page missing every section.
-        themeRoot: process.env.DF_THEME_ROOT ?? 'theme',
+        themeRoot,
       },
       () => Date.now(),
       dialect,
@@ -1651,22 +1729,7 @@ export async function bootstrap(): Promise<Platform> {
         storeId as never,
       ),
     inventory,
-    pages: new PageService(
-      pageRecords,
-      pageToolkit,
-      /**
-       * The search listing, in the table the entity toolkit provisioned when
-       * `Page` declared `seo: true` — and which nothing had written to until
-       * Batch 10.
-       */
-      new SqlSeoRepository(executor, 'pages_seo', dialect),
-      /**
-       * Redirects for handle changes. The storefront has read this table since
-       * it was built; nothing wrote it, so renaming a page silently broke every
-       * link to it.
-       */
-      new SqlRedirectRepository(executor, dialect),
-    ),
+    pages: pageService,
     metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
     purchaseOrders: new PurchaseOrderService(purchaseOrders, locations, inventory, purchaseOrderToolkit),
     transfers: new TransferService(transfers, locations, inventory, transferToolkit),
@@ -1749,22 +1812,29 @@ export async function bootstrap(): Promise<Platform> {
         transfers: new TransferService(transfers, locations, inventory, transferToolkit),
       }),
       contentController({
-        pages: new PageService(
-      pageRecords,
-      pageToolkit,
-      /**
-       * The search listing, in the table the entity toolkit provisioned when
-       * `Page` declared `seo: true` — and which nothing had written to until
-       * Batch 10.
-       */
-      new SqlSeoRepository(executor, 'pages_seo', dialect),
-      /**
-       * Redirects for handle changes. The storefront has read this table since
-       * it was built; nothing wrote it, so renaming a page silently broke every
-       * link to it.
-       */
-      new SqlRedirectRepository(executor, dialect),
-    ),
+        pages: pageService,
+        /**
+         * Where a page can be looked at on the live storefront.
+         *
+         * Built here because this is the only place that knows the host a
+         * storefront answers on — the same value the theme editor's preview
+         * frame uses, so the two cannot point at different origins.
+         */
+        storefrontUrlFor: async (storeId, path) => {
+          const rows = await executor.query<Record<string, unknown>>(
+            `SELECT ${dialect.quoteIdentifier('handle')} FROM ${dialect.quoteIdentifier('stores')}
+              WHERE ${dialect.quoteIdentifier('id')} = ${dialect.placeholder(1)} LIMIT 1`,
+            [storeId],
+          );
+          const storeHandle = rows[0] ? String(rows[0].handle) : null;
+          if (!storeHandle) return null;
+          return `${storefrontOriginFor({
+            handle: storeHandle,
+            storefrontHost: storefrontHostSuffix,
+            scheme: storefrontScheme,
+            port: storefrontPort,
+          })}${path}`;
+        },
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
         menus: new MenuService(menuRecords),
         blogPosts: new BlogPostService(blogPostRecords, blogRecords),
@@ -1773,6 +1843,17 @@ export async function bootstrap(): Promise<Platform> {
       // the modules. The partner's own half is not store-scoped and does not.
       appsController({ apps: appService }),
       messagesController(new SqlMessageStatus(executor, dialect) as never),
+      /**
+       * Where old links lead. The route, the permission and the event have been
+       * declared since the storefront was built; nothing served them, so the
+       * rules a handle change wrote could not be seen, let alone undone.
+       */
+      redirectsController({
+        redirects: () =>
+          new RedirectService(urlRedirects, async (type, payload) => {
+            await events.emit(type, payload);
+          }),
+      }),
       editorController(editorServices as never),
       domainsController({ domains: domainServiceFor } as never),
       billingController({ billing: billingService }),

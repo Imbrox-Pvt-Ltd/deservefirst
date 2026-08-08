@@ -298,6 +298,13 @@ export interface PageDto {
   readonly templateSuffix: string | null;
   readonly publishedAt: string | null;
   readonly version: number;
+  /**
+   * Where this page can be read on the live storefront, when it is published
+   * and the platform knows the store's host. Built by the API — the admin has
+   * no business guessing a storefront origin. Absent on the list, which does
+   * not ask for it.
+   */
+  readonly previewUrl?: string | null;
 }
 
 export type MetaobjectFieldType =

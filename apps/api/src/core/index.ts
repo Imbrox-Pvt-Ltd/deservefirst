@@ -21,3 +21,4 @@ export * from './entity-toolkit';
 export * from './list-engine';
 export * from './archive';
 export * from './database';
+export * from './install-root';

@@ -26,6 +26,8 @@ import {
   assertUploadAllowed,
   imageSizeOf,
   storageKeyFor,
+  type FileKind,
+  type FileSort,
   type FileStatus,
   type StoredFile,
 } from '../domain';
@@ -56,7 +58,9 @@ export class FileService {
     return { ...file, url: this.urlFor(this.storeId, file.storageKey) };
   }
 
-  async list(options: { status?: FileStatus; search?: string } = {}): Promise<readonly FileView[]> {
+  async list(
+    options: { status?: FileStatus; search?: string; kind?: FileKind; sort?: FileSort } = {},
+  ): Promise<readonly FileView[]> {
     const rows = await this.files.list(options);
     return rows.map((row) => this.view(row));
   }

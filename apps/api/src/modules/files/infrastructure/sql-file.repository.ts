@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { Binder, writerFor } from '../../../core/database/bind';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import type { FileStatus, StoredFile } from '../domain';
+import type { FileKind, FileSort, FileStatus, StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -63,7 +63,14 @@ export class SqlFileRepository {
    * view exists precisely so archived files are somewhere, and mixing them into
    * the main grid would make archiving look like it did nothing.
    */
-  async list(options: { status?: FileStatus; search?: string } = {}): Promise<readonly StoredFile[]> {
+  async list(
+    options: {
+      status?: FileStatus;
+      search?: string;
+      kind?: FileKind;
+      sort?: FileSort;
+    } = {},
+  ): Promise<readonly StoredFile[]> {
     const bind = new Binder(this.dialect);
     const where = [
       `${this.q('store_id')} = ${bind.add(this.storeId)}`,
@@ -71,6 +78,16 @@ export class SqlFileRepository {
     ];
 
     if (options.status) where.push(`${this.q('status')} = ${bind.add(options.status)}`);
+
+    /**
+     * Images or everything else.
+     *
+     * By mime prefix rather than by extension: a `.jpg` renamed to `.txt` is
+     * still an image and still draws a thumbnail, and the prefix is what the
+     * screen already branches on when it decides between a picture and a badge.
+     */
+    if (options.kind === 'image') where.push(`${this.q('mime_type')} LIKE 'image/%'`);
+    if (options.kind === 'document') where.push(`${this.q('mime_type')} NOT LIKE 'image/%'`);
     if (options.search && options.search.trim() !== '') {
       // Name and alt together: somebody searching "logo" means the picture,
       // and half the time the word they remember is in the description.
@@ -80,9 +97,23 @@ export class SqlFileRepository {
       );
     }
 
+    /**
+     * A closed set mapped here, never a column name from the caller.
+     *
+     * `ORDER BY` cannot be a bound parameter, so anything reaching it is
+     * concatenated — and a sort key taken straight from a query string is an
+     * injection point with a friendly name.
+     */
+    const order = {
+      newest: `${this.q('created_at')} DESC`,
+      oldest: `${this.q('created_at')} ASC`,
+      name: `${this.q('name')} ASC`,
+      largest: `${this.q('size_bytes')} DESC`,
+    }[options.sort ?? 'newest'];
+
     const sql = `SELECT * FROM ${this.q('files')}
         WHERE ${where.join(' AND ')}
-        ORDER BY ${this.q('created_at')} DESC`;
+        ORDER BY ${order}`;
     const statement = bind.finish(sql);
     const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
     return rows.map((row) => this.toFile(row));

@@ -137,3 +137,52 @@ export const storeDomainResource: ResourceDefinition = {
     write: 'store.domains.manage',
   },
 };
+
+/**
+ * A URL that used to work, and where it leads now.
+ *
+ * The entity, the table, the storefront's reader and the admin ROUTE
+ * (`/store/:handle/redirects`) have all existed since the storefront was built.
+ * What was missing was any way for a merchant to SEE the rules — including the
+ * ones the platform writes for them when a handle changes, which until now
+ * happened silently and could not be inspected, let alone undone.
+ *
+ * `rest: true` because the generic reader is exactly right here: a redirect row
+ * IS its two columns, so a hand-written list endpoint would only restate the
+ * declaration. Creating and deleting stay module-owned — a rule that loops or
+ * points off-site is refused by the domain, and a generic writer would be a way
+ * around it.
+ */
+export const urlRedirectResource: ResourceDefinition = {
+  name: 'UrlRedirect',
+  entity: 'UrlRedirect',
+  pluralName: 'UrlRedirects',
+  urlSegment: 'url-redirects',
+  aggregateRoot: 'UrlRedirect',
+  fields: [
+    { name: 'id', type: 'id', visibility: 'public' },
+    { name: 'path', type: 'string', filterable: true, sortable: true, searchable: true },
+    { name: 'target', type: 'string', searchable: true },
+    /**
+     * Whether the platform wrote it or the merchant did.
+     *
+     * Filterable because it is the one question this screen is asked: after
+     * renaming a batch of pages, "what did it do for me" is a different list
+     * from "what did I set up", and the first is the one nobody expected.
+     */
+    { name: 'createdBySystem', type: 'boolean', filterable: true },
+    { name: 'createdAt', type: 'datetime', sortable: true, filterable: true },
+  ],
+  api: { graphql: true, rest: true, visibility: 'public' },
+  screens: ['list'],
+  permissions: {
+    /**
+     * One permission for all three, matching domains next door and for the same
+     * reason: there is no useful role that reads the redirect table and must not
+     * change it, and the list is not sensitive on its own.
+     */
+    read: 'store.redirects.manage',
+    write: 'store.redirects.manage',
+    delete: 'store.redirects.manage',
+  },
+};

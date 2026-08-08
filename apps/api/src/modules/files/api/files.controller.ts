@@ -17,7 +17,7 @@
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import type { FileService } from '../application';
-import { MAX_FILE_BYTES, type FileStatus } from '../domain';
+import { MAX_FILE_BYTES, type FileSort, type FileStatus } from '../domain';
 
 export interface FilesServices {
   /** Per store, like every service here — one built outside a scope edits whichever store made it. */
@@ -31,6 +31,9 @@ function badRequest(message: string): Error {
 const isStatus = (value: unknown): value is FileStatus =>
   value === 'ready' || value === 'archived';
 
+/** The orders the library may be read in, as the domain declares them. */
+const SORTS: readonly FileSort[] = ['newest', 'oldest', 'name', 'largest'];
+
 export function filesController(services: FilesServices): ModuleController {
   return controller('files', [
     {
@@ -39,11 +42,19 @@ export function filesController(services: FilesServices): ModuleController {
       permission: 'files.read',
       handle: async (request: RouteRequest) => {
         const requested = request.query.get('status');
+        const kind = request.query.get('kind');
+        const sort = request.query.get('sort');
+
         return services.fileServiceFor(request.storeId).list({
           // An unknown status lists everything rather than nothing: a stale
           // link should show a library, not an empty screen that reads as loss.
           status: isStatus(requested) ? requested : undefined,
           search: request.query.get('query') ?? undefined,
+          // Same rule for both: an unrecognised value narrows nothing and
+          // sorts the default way, rather than returning an empty library
+          // because somebody edited the URL.
+          kind: kind === 'image' || kind === 'document' ? kind : undefined,
+          sort: SORTS.includes(sort as FileSort) ? (sort as FileSort) : undefined,
         });
       },
     },

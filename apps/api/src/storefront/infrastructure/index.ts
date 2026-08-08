@@ -25,3 +25,4 @@ export * from './sql-domains';
 
 export * from './sql-editor-resources';
 export * from './storefront-checkout';
+export * from './sql-redirects';

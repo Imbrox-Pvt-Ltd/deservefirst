@@ -220,8 +220,16 @@ export class ProductService {
       assertTransitionAllowed(existing.status, input.status);
     }
 
-    // A handle change is a URL change; the SEO toolkit records the 301 from the
-    // event, so the merchant never has to think about broken links.
+    /**
+     * A handle change is a URL change, and the 301 is recorded from the event
+     * below — `previousHandle` is carried for exactly that.
+     *
+     * That sentence was here before anything was listening, so renaming a
+     * product broke every link to it while the code said otherwise. The
+     * subscriber lives in the composition root, where the storefront (which
+     * owns the redirect table) can hear this module without this module
+     * learning that anybody cares.
+     */
     let handle = existing.handle;
     if (input.handle && input.handle !== existing.handle) {
       const base = this.toolkit.slugify(input.handle);

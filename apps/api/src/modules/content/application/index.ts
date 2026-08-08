@@ -189,6 +189,58 @@ export class PageService {
     return saved;
   }
 
+  /**
+   * A copy of a page, as a draft.
+   *
+   * This is how a merchant works on next season's version of a landing page
+   * without touching the one customers are reading — the alternative is editing
+   * the live page and hoping to finish before anyone notices, which is exactly
+   * what draft/published exists to prevent.
+   *
+   * Always a draft, whatever the original was. A copy that arrived published
+   * would put a second, near-identical page on the storefront the moment it was
+   * made — and two pages with the same content compete with each other in
+   * search, which is the opposite of what the merchant wanted.
+   */
+  async duplicate(id: string): Promise<Page> {
+    const original = await this.get(id);
+
+    const copy = await this.create({
+      title: `${original.title} copy`,
+      body: original.body,
+    });
+
+    /**
+     * The search listing comes too, including the canonical URL.
+     *
+     * Copying it looks wrong for about a second, and is right: a canonical
+     * pointing at the original is precisely what a duplicate should tell a
+     * search engine. What it must NOT inherit is a canonical the merchant set
+     * to something else — and it does not, because that is the original's own
+     * value and it means the same thing on the copy.
+     */
+    if (this.seo) {
+      const seo = await this.seo.get(original.id);
+      // By value, not by identity: most pages have no row at all, and writing an
+      // empty one for every copy would fill the table with rows that say nothing.
+      const configured =
+        seo.title !== null ||
+        seo.description !== null ||
+        seo.canonicalUrl !== null ||
+        seo.ogImageUrl !== null ||
+        seo.noIndex ||
+        seo.noFollow;
+      if (configured) await this.seo.put(copy.id, seo);
+    }
+
+    await this.toolkit.recordTimeline({
+      ownerId: copy.id,
+      message: `page "${copy.title}" duplicated from "${original.title}"`,
+      changes: [],
+    });
+    return copy;
+  }
+
   async update(
     id: string,
     expectedVersion: number,

@@ -18,6 +18,18 @@
 /** What a file is doing in the library. Archive is NOT delete (§4.7). */
 export type FileStatus = 'ready' | 'archived';
 
+/**
+ * What a merchant is looking for when they narrow the library.
+ *
+ * Two kinds, not a mime-type list: nobody scanning a media library thinks
+ * "show me image/webp". They think "the pictures" or "the PDFs I attach to
+ * orders", and a filter offering twelve mime types is one nobody uses.
+ */
+export type FileKind = 'image' | 'document';
+
+/** The orders the library can be read in. A closed set — see the repository. */
+export type FileSort = 'newest' | 'oldest' | 'name' | 'largest';
+
 export interface StoredFile {
   readonly id: string;
   /** What the merchant called it. Shown everywhere; never used as a key. */

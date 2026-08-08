@@ -1,0 +1,71 @@
+/**
+ * Storefront · api/redirects.controller.ts
+ * Creating and removing URL redirects.
+ *
+ * Two endpoints, because reading is already served by the generic surface from
+ * the resource declaration — the same division as contact messages next door.
+ * Writing is module-owned for a reason that is not ceremony: a rule that loops,
+ * points at another host, or duplicates a source is refused by the domain, and
+ * a generic writer would be a way around that check.
+ * Layer: api.
+ */
+
+import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
+import { RedirectRefused, type RedirectService } from '../application/redirect-service';
+
+export interface RedirectServices {
+  redirects(): RedirectService;
+}
+
+/**
+ * Turns a refusal into the status code it deserves.
+ *
+ * Without this each one is a 500, and a merchant who typed a rule for a path
+ * they already redirected gets "something went wrong" instead of being told
+ * which rule is in the way.
+ */
+function asHttp(error: unknown): never {
+  if (error instanceof RedirectRefused) {
+    const { status, code } = {
+      invalid: { status: 422, code: 'validation_failed' },
+      taken: { status: 409, code: 'conflict' },
+      not_found: { status: 404, code: 'not_found' },
+    }[error.code];
+    throw Object.assign(new Error(error.message), { status, code });
+  }
+  throw error;
+}
+
+export function redirectsController(services: RedirectServices): ModuleController {
+  return controller('storefront', [
+    {
+      method: 'POST',
+      path: '/url-redirects',
+      permission: 'store.redirects.manage',
+      status: 201,
+      handle: async (request: RouteRequest) => {
+        try {
+          return await services.redirects().create({
+            from: String(request.body.from ?? ''),
+            to: String(request.body.to ?? ''),
+          });
+        } catch (error) {
+          asHttp(error);
+        }
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/url-redirects/:id',
+      permission: 'store.redirects.manage',
+      handle: async (request: RouteRequest) => {
+        try {
+          await services.redirects().remove(request.params.id as string);
+          return { id: request.params.id, removed: true };
+        } catch (error) {
+          asHttp(error);
+        }
+      },
+    },
+  ]);
+}

@@ -125,15 +125,28 @@ export function coreNavigation(handle: string): NavSection[] {
           icon: 'discounts',
         }),
         {
-          // "Content" opens the Pages list — which is why Pages is not repeated
-          // as a child below. That matches both the captured nav (Metaobjects,
-          // Files, Menus, Blog posts) and the captured URL `/store/{h}/pages/new`.
+          // "Content" opens the Pages list, matching the captured URL
+          // `/store/{h}/pages/new`.
           id: 'content',
           label: 'Content',
           path: storePaths.pages(handle),
           permission: 'content.read', position: 40,
           icon: 'content',
           children: [
+            /**
+             * Pages is listed even though the captured rail shows only the four
+             * below it.
+             *
+             * The capture is right about a rail whose parent is the section's
+             * own screen — until you open a page. On `/store/{h}/pages/42` the
+             * rail highlighted "Content" and no child, so the one screen a
+             * merchant spends the most time on was the one place the rail could
+             * not say where they were, and the way back to the list was a
+             * parent row that does not look like a destination.
+             *
+             * A child that matches the URL is worth more than a row saved.
+             */
+            { id: 'pages', label: 'Pages', path: storePaths.pages(handle), permission: 'content.read' },
             { id: 'metaobjects', label: 'Metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
             soon({ id: 'files', label: 'Files', path: storePaths.files(handle), permission: 'content.read' }),
             // Files is still `soon` above: it needs the CDN story (§22). These

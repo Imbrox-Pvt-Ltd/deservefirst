@@ -14,6 +14,8 @@
  * Layer: config.
  */
 
+import { resolveFromInstall } from '../../../core/install-root';
+
 export interface StorageConfig {
   /** Which registered provider to use. Unknown names fail at boot, loudly. */
   readonly provider: string;
@@ -29,10 +31,18 @@ export interface StorageConfig {
   readonly publicBaseUrl: string;
 }
 
+/**
+ * Where a relative storage root is anchored: the install, never the working
+ * directory. See `core/install-root` — this is the bug that made every
+ * thumbnail in the media library a broken image.
+ */
 export function storageConfigFromEnv(env: NodeJS.ProcessEnv = process.env): StorageConfig {
+  const configuredRoot = env.STORAGE_ROOT ?? '.data/files';
+
   return {
     provider: env.STORAGE_PROVIDER ?? 'local',
-    root: env.STORAGE_ROOT ?? '.data/files',
+    // An absolute root is taken as given: somebody who wrote one meant it.
+    root: resolveFromInstall(configuredRoot),
     bucket: env.STORAGE_BUCKET ?? null,
     region: env.STORAGE_REGION ?? null,
     endpoint: env.STORAGE_ENDPOINT ?? null,

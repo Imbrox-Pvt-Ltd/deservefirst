@@ -20,6 +20,7 @@ import {
   SEO_TITLE_MAX,
   buildSeoPreview,
   redirectForHandleChange,
+  redirectForRenameEvent,
 } from '../../../../dist/core/entity-toolkit/index.js';
 
 const seo = (over = {}) => ({ ...EMPTY_SEO, ...over });
@@ -101,4 +102,62 @@ test('renaming to the same handle records nothing', () => {
   // Saving a page without touching its handle must not fill the table with
   // rules that point at themselves.
   assert.equal(redirectForHandleChange('store-1', 'pages', 'about', 'about', new Date(0)), null);
+});
+
+/**
+ * A rename arriving as an EVENT.
+ *
+ * Products announce a rename rather than writing the redirect themselves, and
+ * for a long time nothing was listening: renaming a page was safe while
+ * renaming a product — the most-linked thing in a store — silently broke every
+ * link to it. These are the decisions the subscriber makes on a payload that is
+ * untyped by the time it reaches it.
+ */
+test('a rename event becomes the redirect the storefront reads', () => {
+  const redirect = redirectForRenameEvent({
+    storeId: 'store-1',
+    payload: { handle: 'paper-notebook-a5', previousHandle: 'paper-notebook' },
+    urlSegment: 'products',
+    now: new Date(0),
+  });
+  assert.equal(redirect?.fromPath, '/products/paper-notebook');
+  assert.equal(redirect?.toPath, '/products/paper-notebook-a5');
+});
+
+test('an update that is not a rename writes nothing', () => {
+  // Most product updates are a price or a description. Recording a rule for
+  // each would fill the table with redirects from a path to itself.
+  assert.equal(
+    redirectForRenameEvent({
+      storeId: 'store-1',
+      payload: { handle: 'linen-shirt', previousHandle: 'linen-shirt' },
+      urlSegment: 'products',
+      now: new Date(0),
+    }),
+    null,
+  );
+});
+
+test('a payload with nothing useful in it is ignored rather than half-written', () => {
+  for (const payload of [null, {}, { handle: 'a' }, { previousHandle: 'b' }, 'nonsense']) {
+    assert.equal(
+      redirectForRenameEvent({ storeId: 'store-1', payload, urlSegment: 'products', now: new Date(0) }),
+      null,
+      `payload ${JSON.stringify(payload)} should record nothing`,
+    );
+  }
+});
+
+test('a platform-scoped event has no store, so it records nothing', () => {
+  // Writing this without a store would put a redirect in whichever tenant the
+  // executor happened to be pointed at.
+  assert.equal(
+    redirectForRenameEvent({
+      storeId: null,
+      payload: { handle: 'b', previousHandle: 'a' },
+      urlSegment: 'products',
+      now: new Date(0),
+    }),
+    null,
+  );
 });

@@ -29,6 +29,16 @@ export interface ContentServices {
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
   readonly blogPosts: BlogPostService;
+  /**
+   * The public address of a storefront path, when the platform knows one.
+   *
+   * A port rather than a value the module builds, because the host a storefront
+   * answers on is decided by configuration and by the store's connected domain
+   * — neither of which the content module has any business knowing. Optional
+   * so every existing construction of these services kept working, and so a
+   * test does not need a store host to edit a page.
+   */
+  readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
 }
 
 const toPageDto = (page: Page) => ({
@@ -77,7 +87,36 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'GET',
       path: '/pages/:id/detail',
       permission: 'content.read',
-      handle: async (request) => toPageDto(await pages.get(request.params.id!)),
+      handle: async (request) => {
+        const page = await pages.get(request.params.id!);
+
+        /**
+         * Where this page can be seen on the live storefront.
+         *
+         * Resolved by the platform rather than assembled in the browser: the
+         * host depends on the store's connected domain and on how this install
+         * is configured, and an admin that guessed would send merchants to a
+         * URL that does not answer. Null when there is nothing to link to,
+         * which the editor shows as an absence rather than a broken link.
+         */
+        const previewUrl =
+          page.status === 'published' && services.storefrontUrlFor
+            ? await services.storefrontUrlFor(request.storeId as string, `/pages/${page.handle}`)
+            : null;
+
+        return { ...toPageDto(page), previewUrl };
+      },
+    },
+    {
+      /**
+       * A copy, as a draft. See `PageService.duplicate` for why it is never
+       * published however the original stood.
+       */
+      method: 'POST',
+      path: '/pages/:id/duplicate',
+      permission: 'content.manage',
+      status: 201,
+      handle: async (request) => toPageDto(await pages.duplicate(request.params.id!)),
     },
     {
       /**

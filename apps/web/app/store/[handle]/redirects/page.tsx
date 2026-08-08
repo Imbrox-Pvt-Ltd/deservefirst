@@ -1,0 +1,44 @@
+/**
+ * Web · app/store/[handle]/redirects/page.tsx
+ * The redirect table, at the path the storefront manifest has contracted since
+ * the module was written.
+ * Layer: web.
+ */
+
+import { ErrorState } from '../../../../components/ErrorState';
+import { RedirectList, type RedirectDto } from '../../../../components/RedirectList';
+import { apiFetch } from '../../../../lib/api';
+
+export default async function RedirectsPage({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle } = await params;
+
+  try {
+    /**
+     * The generic resource surface, not an endpoint of its own.
+     *
+     * A redirect row IS its two columns, so a hand-written list would only
+     * restate the resource declaration — and would be a second answer to the
+     * same question the moment one of them changed.
+     */
+    const response = await apiFetch<RedirectDto[]>(
+      // Newest first: the rule a merchant is looking for is almost always the
+      // one that appeared because of what they just did.
+      '/storefront/url-redirects?order=createdAt%20desc',
+    );
+
+    return <RedirectList handle={handle} redirects={response.data} />;
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="URL redirects"
+        title="Could not load redirects"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+        hint="Is the API running? pnpm --filter @deservefirst/api start"
+      />
+    );
+  }
+}

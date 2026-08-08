@@ -31,6 +31,7 @@ import {
   IndexFilters,
   InlineStack,
   Page,
+  Select,
   Spinner,
   Text,
   TextField,
@@ -47,6 +48,9 @@ export interface FilesLibraryProps {
   readonly status: 'ready' | 'archived';
   /** The current search, from the URL — so a filtered library is linkable. */
   readonly query: string;
+  /** Which kinds are shown, and in what order. Both live in the URL. */
+  readonly kind: 'all' | 'image' | 'document';
+  readonly sort: 'newest' | 'oldest' | 'name' | 'largest';
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
@@ -87,7 +91,28 @@ function readAsBase64(file: File): Promise<string> {
   });
 }
 
-export function FilesLibrary({ handle, files, status, query, canManage }: FilesLibraryProps) {
+const KINDS = [
+  { label: 'All types', value: 'all' },
+  { label: 'Images', value: 'image' },
+  { label: 'Documents', value: 'document' },
+] as const;
+
+const SORTS = [
+  { label: 'Newest first', value: 'newest' },
+  { label: 'Oldest first', value: 'oldest' },
+  { label: 'Name A–Z', value: 'name' },
+  { label: 'Largest first', value: 'largest' },
+] as const;
+
+export function FilesLibrary({
+  handle,
+  files,
+  status,
+  query,
+  kind,
+  sort,
+  canManage,
+}: FilesLibraryProps) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -100,13 +125,33 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /**
+   * One navigation for every narrowing on the screen.
+   *
+   * Each control changes one part and carries the rest, because a filter that
+   * silently clears the search is a filter people stop trusting — and the URL
+   * has to describe the whole view for a link to it to mean anything.
+   */
   const go = useCallback(
-    (next: 'ready' | 'archived', term: string) => {
-      const params = new URLSearchParams({ status: next });
+    (next: {
+      status?: 'ready' | 'archived';
+      term?: string;
+      kind?: 'all' | 'image' | 'document';
+      sort?: 'newest' | 'oldest' | 'name' | 'largest';
+    }) => {
+      const params = new URLSearchParams({ status: next.status ?? status });
+      const term = next.term ?? search;
+      const nextKind = next.kind ?? kind;
+      const nextSort = next.sort ?? sort;
+
       if (term.trim() !== '') params.set('query', term.trim());
+      if (nextKind !== 'all') params.set('kind', nextKind);
+      // Omitted when it is the default, so an untouched library has a clean URL.
+      if (nextSort !== 'newest') params.set('sort', nextSort);
+
       router.push(`/store/${handle}/content/files?${params.toString()}`);
     },
-    [handle, router],
+    [handle, router, status, search, kind, sort],
   );
 
   const open = (file: FileDto) => {
@@ -196,7 +241,7 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
         <IndexFilters
           tabs={TABS.map((tab) => ({ id: tab.id, content: tab.label }))}
           selected={Math.max(0, TABS.findIndex((tab) => tab.id === status))}
-          onSelect={(index: number) => go(TABS[index]!.id, search)}
+          onSelect={(index: number) => go({ status: TABS[index]!.id })}
           queryValue={search}
           queryPlaceholder="Search files"
           /**
@@ -209,9 +254,41 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
           onQueryChange={(value: string) => {
             setSearch(value);
             if (timer.current) clearTimeout(timer.current);
-            timer.current = setTimeout(() => go(status, value), 350);
+            timer.current = setTimeout(() => go({ term: value }), 350);
           }}
         />
+
+        {/**
+          * The narrowings, and what they left.
+          *
+          * The count is not decoration: a library filtered to nothing looks
+          * identical to a library that is empty, and the difference decides
+          * whether a merchant clears a filter or uploads the file again.
+          */}
+        <InlineStack gap="300" blockAlign="center" align="space-between">
+          <InlineStack gap="200" blockAlign="center">
+            <Select
+              label="Type"
+              labelHidden
+              size="slim"
+              options={KINDS as unknown as { label: string; value: string }[]}
+              value={kind}
+              onChange={(value: string) => go({ kind: value as 'all' | 'image' | 'document' })}
+            />
+            <Select
+              label="Sort by"
+              labelHidden
+              size="slim"
+              options={SORTS as unknown as { label: string; value: string }[]}
+              value={sort}
+              onChange={(value: string) => go({ sort: value as typeof sort })}
+            />
+          </InlineStack>
+
+          <Text as="p" tone="subdued" variant="bodySm">
+            {files.length === 1 ? '1 file' : `${files.length} files`}
+          </Text>
+        </InlineStack>
 
         {busy ? (
           <InlineStack gap="200" blockAlign="center">
@@ -260,8 +337,8 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
               display: 'grid',
               // Dense on purpose: a media library's job is to show as many
               // recognisable thumbnails as the screen can hold.
-              gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-              gap: 16,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+              gap: 12,
             }}
           >
             {files.map((file) => (
@@ -274,10 +351,22 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
                 // miscounts reports a working upload as broken.
                 data-file-id={file.id}
                 onClick={() => open(file)}
+                /**
+                 * The open file is marked on the grid.
+                 *
+                 * The panel describes ONE tile and nothing said which — on a
+                 * screen of near-identical thumbnails that is the difference
+                 * between editing the alt text of the file you meant and the
+                 * one beside it.
+                 */
+                aria-pressed={selected?.id === file.id}
                 style={{
                   display: 'block',
                   padding: 0,
-                  border: '1px solid var(--df-border)',
+                  border:
+                    selected?.id === file.id
+                      ? '2px solid var(--df-focus, #005bd3)'
+                      : '1px solid var(--df-border)',
                   borderRadius: 8,
                   background: 'var(--df-surface)',
                   cursor: 'pointer',
@@ -310,8 +399,8 @@ export function FilesLibrary({ handle, files, status, query, canManage }: FilesL
                   )}
                 </div>
 
-                <Box padding="300">
-                  <BlockStack gap="100">
+                <Box padding="200">
+                  <BlockStack gap="50">
                     <Text as="p" variant="bodySm" truncate>
                       {file.name}
                     </Text>

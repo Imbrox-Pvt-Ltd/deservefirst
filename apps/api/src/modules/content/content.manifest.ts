@@ -125,9 +125,8 @@ export const contentManifest: ModuleManifest = {
 
   navigation: [
     {
-      // "Content" opens Pages — the captured nav lists Metaobjects, Files,
-      // Menus and Blog posts beneath it, but not Pages, because Pages is the
-      // section's own screen.
+      // "Content" opens Pages, which is also listed beneath it — see the core
+      // rail for why the captured nav omits the child and this one does not.
       id: 'content',
       label: 'Content',
       path: '/store/:handle/pages',
@@ -136,12 +135,21 @@ export const contentManifest: ModuleManifest = {
       permission: 'content.read',
     },
     {
+      id: 'pages',
+      label: 'Pages',
+      path: '/store/:handle/pages',
+      parentId: 'content',
+      section: 'primary',
+      position: 41,
+      permission: 'content.read',
+    },
+    {
       id: 'metaobjects',
       label: 'Metaobjects',
       path: '/store/:handle/content/metaobjects',
       parentId: 'content',
       section: 'primary',
-      position: 41,
+      position: 42,
       permission: 'content.read',
     },
     // Positions match the captured nav order: Files sits between these two and

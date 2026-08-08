@@ -34,12 +34,24 @@ export default async function FilesPage({
   const raw = (await searchParams).query;
   const query = typeof raw === 'string' ? raw : '';
 
+  // Every narrowing lives in the URL, so a filtered library is a destination
+  // somebody can link to — the same rule the tab and the search already follow.
+  const rawKind = (await searchParams).kind;
+  const kind = rawKind === 'image' || rawKind === 'document' ? rawKind : 'all';
+  const rawSort = (await searchParams).sort;
+  const sort =
+    rawSort === 'oldest' || rawSort === 'name' || rawSort === 'largest'
+      ? rawSort
+      : 'newest';
+
   let files: FileDto[] = [];
   let canManage = false;
 
   try {
-    const search = query.trim() === '' ? '' : `&query=${encodeURIComponent(query.trim())}`;
-    files = (await apiFetch<FileDto[]>(`/files/files?status=${status}${search}`)).data;
+    const search = new URLSearchParams({ status, sort });
+    if (query.trim() !== '') search.set('query', query.trim());
+    if (kind !== 'all') search.set('kind', kind);
+    files = (await apiFetch<FileDto[]>(`/files/files?${search.toString()}`)).data;
     // What this seat may do, from the session the server issued — never
     // guessed from a role in the browser (§authority-from-session).
     const session = await currentSession();
@@ -60,6 +72,8 @@ export default async function FilesPage({
       files={files}
       status={status}
       query={query}
+      kind={kind}
+      sort={sort}
       canManage={canManage}
     />
   );

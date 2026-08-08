@@ -10,7 +10,7 @@
 
 import type { ModuleManifest } from '@deservefirst/contracts';
 
-import { contactMessageResource, storeDomainResource } from './contracts';
+import { contactMessageResource, storeDomainResource, urlRedirectResource } from './contracts';
 
 const STOREFRONT_TOOLKIT = {
   metafields: false,
@@ -221,7 +221,7 @@ export const storefrontManifest: ModuleManifest = {
    * them would be a second way into the same rows, and the two would eventually
    * disagree about filtering.
    */
-  resources: [contactMessageResource, storeDomainResource],
+  resources: [contactMessageResource, storeDomainResource, urlRedirectResource],
 
   permissions: [
     {
@@ -304,6 +304,24 @@ export const storefrontManifest: ModuleManifest = {
       section: 'sales-channels',
       position: 10,
       permission: 'store.themes.read',
+    },
+    {
+      /**
+       * Beneath Online Store, where the addresses it serves are decided.
+       *
+       * The reference product reaches redirects through Online Store →
+       * Navigation. This install has no Navigation screen — menus live under
+       * Content — so hanging it directly off the channel is the closest honest
+       * placement, and it is where a merchant looking for "where do my old
+       * links go" would open first.
+       */
+      id: 'url-redirects',
+      label: 'URL redirects',
+      path: '/store/:handle/redirects',
+      parentId: 'online-store',
+      section: 'sales-channels',
+      position: 20,
+      permission: 'store.redirects.manage',
     },
   ],
 

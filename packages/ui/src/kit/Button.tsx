@@ -57,6 +57,16 @@ export interface ButtonProps {
    * announced as a link. A button that navigates via onClick does none of that.
    */
   readonly url?: string;
+  /**
+   * Opens the link in a new tab.
+   *
+   * Only meaningful with `url`, and only right when the destination leaves the
+   * admin — a merchant who clicks "View on your store" and loses the editor
+   * they were half way through has been punished for looking. `rel` goes with
+   * it: `noopener` because the opened page can otherwise reach back through
+   * `window.opener`.
+   */
+  readonly external?: boolean;
   /** Shorthand for the critical variant, kept because screens already say it. */
   readonly tone?: 'critical';
   /**
@@ -119,6 +129,7 @@ export function Button({
   formId,
   onClick,
   url,
+  external,
   tone,
   pressed,
   accessibilityLabel,
@@ -181,6 +192,8 @@ export function Button({
     return (
       <a
         href={inert ? undefined : url}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noopener noreferrer' : undefined}
         aria-disabled={inert || undefined}
         aria-label={accessibilityLabel}
         role="button"

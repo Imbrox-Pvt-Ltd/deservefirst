@@ -112,6 +112,15 @@ try {
       const rail = document.querySelector('.dfp-nav');
       const row = document.querySelector('.dfp-navrow');
       const sel = document.querySelector('.dfp-navrow--selected');
+      /**
+       * The partner top bar has no search.
+       *
+       * It had one until the control was found to be wired to nothing, and a
+       * search box that silently discards what you type is worse than an
+       * absence (R5). Measured as absent rather than crashing the whole
+       * check, so the gap stays visible on this report instead of being
+       * rediscovered as a broken harness.
+       */
       const search = document.querySelector('.dfp-search');
       const avatar = document.querySelector('.dfp-account__avatar');
       const main = document.querySelector('.dfp-main');
@@ -123,7 +132,7 @@ try {
         'rail row height': px(row.getBoundingClientRect().height),
         'rail row font': getComputedStyle(row).fontSize,
         'selected accent width': accent.width,
-        'search max width': getComputedStyle(search).maxWidth,
+        'search max width': search ? getComputedStyle(search).maxWidth : 'absent — not built',
         'avatar size': px(avatar.getBoundingClientRect().width),
         'page bg': getComputedStyle(main).backgroundColor,
         'rail bg': getComputedStyle(rail).backgroundColor,

@@ -29,6 +29,7 @@ function renderAction(action: PageAction, variant: 'primary' | 'secondary') {
       key={action.content}
       variant={action.destructive ? 'critical' : variant}
       url={action.url}
+      external={action.external}
       formId={action.formId}
       disabled={action.disabled}
       loading={action.loading}
@@ -43,6 +44,8 @@ export interface PageAction {
   readonly content: string;
   readonly onAction?: () => void;
   readonly url?: string;
+  /** Leaves the admin, so it opens in a new tab. See `Button`. */
+  readonly external?: boolean;
   readonly disabled?: boolean;
   readonly loading?: boolean;
   /**

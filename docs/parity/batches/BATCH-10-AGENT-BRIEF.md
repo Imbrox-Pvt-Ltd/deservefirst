@@ -19,9 +19,9 @@
 | **C · Page editor depth** | 1.0–1.25 | Editor UX: title/body/handle, Save vs Publish separation kept honest, insert image from Files library (already wired — prove + harden), conflict reload, template control **or** honest “not part of this install” if templates aren’t modeled (R5). |
 | **D · SEO / search listing** | 1.0–1.25 | Persist and edit SEO title, meta description, and search/visibility fields the content model already supports (or add columns/migrations if missing). UI in the editor sidebar matching SC job (not a fake preview that doesn’t save). Domain tests for write + readback. |
 | **E · Files visual (Content)** | 0.5–0.75 | Side-by-side Files library vs SC Files chrome/density (B02-003 visual debt). Improve `@deservefirst/ui` Files list/grid only — no StorageProvider rewrite. |
-| **F · If wall still &lt; ~4.5h** | remaining | **Mandatory continue:** page duplicate, archive/delete honesty, storefront preview link, or menus “add page” seam — real writes only. Do **not** hand off early. |
+| **F · Mandatory continue (wall &lt; ~4.5h)** | remaining | **Not optional.** Ship **all** of: (1) URL redirects **admin list** for system redirect rules already written on handle change; (2) page **duplicate** + storefront **preview** link; (3) Pages listed under Content children (or Online Store) so the rail matches the URL; (4) Files **visual** density pass — ask human for SC Files login if no capture; do not claim “blocked on capture” without requesting it. Rich text / scheduling need product decisions — **do not** use those as an early-exit excuse while 1–4 remain. |
 
-**Hand-off rule:** If `ended_at − started_at` &lt; **3 hours**, BLOCK B must list skipped streams. Analyst will **REJECT** for undersize/R9 unless A–E product bar is clearly met *and* remaining work needs a new product decision (document it).
+**Hand-off rule:** If `ended_at − started_at` &lt; **3 hours**, BLOCK B must list skipped streams. Analyst will **REJECT R9/undersize** when implementable F items remain. “Needs product decision” applies only to rich text / revisions / schedule — **not** redirects UI, duplicate, preview, nav placement, or Files chrome.
 
 ---
 
