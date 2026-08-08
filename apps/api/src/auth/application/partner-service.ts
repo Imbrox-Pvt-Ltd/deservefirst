@@ -230,6 +230,35 @@ export class PartnerService {
   }
 
   /**
+   * The store an identifier names.
+   *
+   * Accepts either, prefers the handle, and refuses to guess: an identifier
+   * that resolves to nothing is a plain "no such store" rather than a request
+   * filed against something arbitrary.
+   *
+   * The message deliberately does NOT distinguish "no such handle" from
+   * "handle exists but something else is wrong" — a partner probing handles
+   * learns only what they could learn by visiting the storefront.
+   */
+  private async resolveStore(input: {
+    storeId?: StoreId;
+    storeHandle?: string;
+  }): Promise<StoreId> {
+    const handle = input.storeHandle?.trim().toLowerCase();
+    if (handle) {
+      const store = await this.ports.partners.storeByHandle(handle);
+      if (!store) {
+        throw new IdentityRuleError('storeHandle', 'no store answers to that address');
+      }
+      return store.id;
+    }
+
+    if (input.storeId) return input.storeId;
+
+    throw new IdentityRuleError('storeHandle', 'a store handle or id is required');
+  }
+
+  /**
    * Asks a merchant for access. Creates a request, never a grant.
    *
    * The requested access level is recorded but not honoured until the owner
@@ -239,12 +268,33 @@ export class PartnerService {
   async requestStoreAccess(
     partnerId: PartnerId,
     actingUserId: UserId,
-    input: { storeId: StoreId; accessLevel: PartnerAccessLevel; permissions?: readonly string[] },
+    input: {
+      /** The internal id, when the caller already has one. */
+      storeId?: StoreId;
+      /** The store's public address — what a merchant would actually tell you. */
+      storeHandle?: string;
+      accessLevel: PartnerAccessLevel;
+      permissions?: readonly string[];
+    },
   ): Promise<PartnerStoreLink> {
     const member = await this.seat(partnerId, actingUserId);
     this.assertCan(member, 'partner.stores.request');
 
-    const existing = await this.ports.partners.findLink(partnerId, input.storeId);
+    /**
+     * A handle OR an id, resolved here rather than trusted from the client.
+     *
+     * Requiring the internal UUID meant a partner had to ask a merchant to go
+     * and find a value no merchant thinks of as their store's name, and paste
+     * it accurately (gap B03-004). A handle is the address their shop already
+     * answers on, so it is both public and the thing they would say out loud.
+     *
+     * Resolution is server-side because that is the only side that can be
+     * trusted to do it — a client mapping handle to id would be a client
+     * choosing which store the request lands on.
+     */
+    const storeId = await this.resolveStore(input);
+
+    const existing = await this.ports.partners.findLink(partnerId, storeId);
     if (existing && existing.status !== 'revoked') {
       throw new PartnerConflictError(
         existing.status === 'active'
@@ -262,7 +312,7 @@ export class PartnerService {
 
     const link: PartnerStoreLink = {
       id: randomUUID(),
-      storeId: input.storeId,
+      storeId,
       status: 'pending',
       accessLevel: input.accessLevel,
       permissions: input.accessLevel === 'limited' ? [...(input.permissions ?? [])] : [],
@@ -276,7 +326,7 @@ export class PartnerService {
     await this.ports.partners.insertLink(partnerId, link);
     await this.ports.publish({
       type: 'auth.partner-access.requested',
-      payload: { partnerId, storeId: input.storeId, accessLevel: input.accessLevel },
+      payload: { partnerId, storeId, accessLevel: input.accessLevel },
     });
     return link;
   }

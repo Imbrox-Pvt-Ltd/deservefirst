@@ -53,8 +53,21 @@ export function PartnerOverview({ stores }: { stores: readonly PartnerStoreDto[]
               </Text>
               {waiting.map((entry) => (
                 <Text as="p" key={entry.id} tone="subdued">
-                  {entry.storeName ?? entry.storeId} — asked for{' '}
-                  {entry.accessLevel === 'full' ? 'full access' : 'limited access'}
+                  {/**
+                   * Name, then handle, and an internal id NEVER as the label.
+                   *
+                   * This printed the raw UUID whenever a name was missing, which
+                   * on the "waiting" list is most of the time — that is the one
+                   * place a partner has asked about a store nobody has confirmed
+                   * to them yet. A merchant reading it over somebody's shoulder
+                   * could not tell which of their shops it meant (gap B03-004).
+                   *
+                   * A link with no name and no handle is one whose store has
+                   * been deleted; saying so beats printing an identifier that
+                   * now resolves to nothing.
+                   */}
+                  {entry.storeName ?? entry.storeHandle ?? 'A store that no longer exists'} — asked
+                  for {entry.accessLevel === 'full' ? 'full access' : 'limited access'}
                 </Text>
               ))}
             </BlockStack>

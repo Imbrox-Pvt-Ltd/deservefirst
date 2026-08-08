@@ -624,6 +624,72 @@ export const canonicalContentUrls = {
   },
 };
 
+
+/**
+ * §parity B03 — the Dev Dashboard owns stores, and keeps owning it.
+ *
+ * `developerPaths` has declared `/dashboard/{orgId}/…` since before anything
+ * served it, which is how a contract quietly becomes fiction. This checks the
+ * two halves that make the split real: the canonical route EXISTS, and the
+ * partner surface it moved from does not serve a competing list.
+ *
+ * Two stores UIs with no redirect between them is the half-migration the batch
+ * brief calls R10, and it is invisible until somebody uses the one that is
+ * stale.
+ */
+export const devDashboardOwnsStores = {
+  name: 'dev-dashboard-owns-stores',
+  description: 'Dev Dashboard serves stores; the partner path redirects (§parity B03)',
+  run(_sources, rootDir) {
+    const violations = [];
+    const tree = readRouteTree(rootDir);
+    if (!tree) return violations;
+
+    const dashboard = tree.children.get('dashboard')?.children.get('[orgId]');
+    if (!dashboard?.children.get('stores')?.hasPage) {
+      violations.push(
+        violation(
+          'packages/contracts/src/urls.ts',
+          1,
+          'dev-dashboard-owns-stores',
+          'developerPaths.stores is declared but no page serves it — the Dev Dashboard ' +
+            'stores surface has regressed to partner-only',
+        ),
+      );
+    }
+
+    /**
+     * The partner path must still resolve — it is a bookmark — but as a
+     * redirect. A page that renders its own list there is the second UI.
+     */
+    const partnerStores = tree.children
+      .get('partners')
+      ?.children.get('[partnerId]')
+      ?.children.get('stores');
+
+    if (partnerStores?.hasPage) {
+      const file = join(
+        rootDir,
+        'apps/web/app/partners/[partnerId]/stores/page.tsx',
+      );
+      const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+      if (!/permanentRedirect|redirect\(/.test(text)) {
+        violations.push(
+          violation(
+            'apps/web/app/partners/[partnerId]/stores/page.tsx',
+            1,
+            'dev-dashboard-owns-stores',
+            'the partner stores path renders a list instead of redirecting to the ' +
+              'Dev Dashboard — two stores UIs, one of them always stale',
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   polarisNeedsClient,
@@ -631,4 +697,5 @@ export const webRules = [
   transportIsThin,
   authorityFromSession,
   canonicalContentUrls,
+  devDashboardOwnsStores,
 ];

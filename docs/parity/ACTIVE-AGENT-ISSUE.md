@@ -22,16 +22,16 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `02` |
-| **Title** | Content URL canonicalisation (articles, menus) + Files honesty |
-| **Status** | `WAITING_ANALYST_VERIFY` (rework delivered) |
-| **Gaps in scope** | `B02-001`, `B02-002`, `B02-005` |
-| **Detail brief** | `docs/parity/batches/BATCH-02-AGENT-BRIEF.md` |
+| **Batch ID** | `03` |
+| **Title** | Dev Dashboard stores surface + partner stores request UX |
+| **Status** | `READY_FOR_CODING_AGENT` |
+| **Gaps in scope** | `B03-002`, `B03-004` |
+| **Detail brief** | `docs/parity/batches/BATCH-03-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards (rule book)** | `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` — especially §2.1 shuttle, §4–§6 |
-| **Out of scope** | B02-003 Files media library product, B03 Partner/Dev, auth (Batch 01 accepted), `@shopify/*` packages |
+| **Out of scope** | B03-003 full Partner nav product, B03-005 app monitoring depth, B02-003 Files media library, auth (Batch 01), content URLs (Batch 02 accepted), `@shopify/*` packages |
 
-**Previous batch:** `01` — **ACCEPT** (2026-08-08). Gaps B01-001…004 fixed.
+**Previous batch:** `02` — **ACCEPT** (2026-08-08). Gaps B02-001, B02-002, B02-005 (honesty) fixed.
 
 ---
 
@@ -50,21 +50,22 @@ You are implementing code. You are **not** the browser analyst.
 ### Required reading order
 
 1. This **Current batch** table  
-2. `docs/parity/batches/BATCH-02-AGENT-BRIEF.md`  
+2. `docs/parity/batches/BATCH-03-AGENT-BRIEF.md`  
 3. `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, §4, §5, §6  
 4. Matching rows in `docs/parity/GAP-REGISTER.md` for in-scope gap IDs only  
 5. `docs/parity/URL-MAP-LIVE.md` for SC path evidence  
+6. ADR 0001 D9 (developer surface)  
 
-### Implementation rules (Batch 02)
+### Implementation rules (Batch 03)
 
-1. Proper fix, not a patch. Canonical paths in `packages/contracts` + app routes + redirects from old paths.  
-2. Blog posts admin URL = `/store/{h}/content/articles` (SC). Redirect `/blogs` → that.  
-3. Menus admin URL = `/store/{h}/content/menus` (SC). Redirect `/navigation` → that.  
-4. Do **not** build Files storage/CDN. Keep honest placeholder or hide nav — no fake upload (R5).  
-5. No hardcoded hosts/handles/brand. No `@shopify/*`.  
-6. Tests/fitness must fail if old paths return without redirect.  
+1. Proper fix, not a patch. Use `developerPaths` in `packages/contracts` — real routes under `/dashboard/{orgId}/…`.  
+2. Dev Dashboard **Stores** list with Dev / Client transfer / Collaborations tabs (honest placeholders OK — no fake actions).  
+3. Partner shell must reach Dev Dashboard stores (nav link and/or redirect from builder-oriented partner stores).  
+4. Request-access UX: do not require raw UUID as the only merchant-facing identifier; Overview must not lead with raw UUID when handle/name exists.  
+5. No hardcoded hosts/org ids/brand. No `@shopify/*`.  
+6. Tests/fitness must fail if Dev Dashboard stores regresses away.  
 7. `pnpm check` / relevant tests green.  
-8. Do not start Batch 03.  
+8. Do not start Batch 04. Do not reopen Batch 02.  
 
 ### When you finish
 
@@ -84,13 +85,13 @@ You are the CODING AGENT for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Also open that file's "Current batch" table — that is your scope (Batch 02).
+Also open that file's "Current batch" table — that is your scope (Batch 03).
 
 Do NOT follow BLOCK C or BLOCK D in that file (those are for the analyst/human).
 Do NOT act as the browser analyst. Do NOT start the next batch.
 
 Implement the batch using:
-- docs/parity/batches/BATCH-02-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-03-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §4–§6
 - docs/parity/GAP-REGISTER.md (in-scope gap IDs only)
 - docs/parity/URL-MAP-LIVE.md
@@ -107,9 +108,9 @@ Coding agent: replace every `«…»`. Output nothing before/after except this b
 
 ```
 ### PARITY_HANDOFF
-batch: 02
+batch: 03
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B02-001, B02-002, B02-005»
+gaps_claimed_fixed: «e.g. B03-002, B03-004»
 gaps_not_fixed: «none or list»
 files_changed:
 - «path»
@@ -120,7 +121,7 @@ browser_verify_steps:
 1. «exact URL and expected result»
 2. «exact URL and expected result»
 3. «exact URL and expected result»
-seed_credentials_used: «e.g. dev@acme.test — or N/A»
+seed_credentials_used: «e.g. partner seed — or N/A»
 risks_or_followups: «or none»
 standards_self_check: «no R1–R12 knowingly violated — or list concerns»
 ### END_PARITY_HANDOFF
@@ -169,7 +170,7 @@ Analyst: replace every `«…»`.
 
 ```
 ### PARITY_VERDICT
-batch: 02
+batch: 03
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
@@ -178,7 +179,7 @@ evidence:
 - «what you verified in browser / tests»
 rework_required:
 - «if REJECT: exact required fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 02|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 03|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -192,36 +193,34 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | `WAITING_ANALYST_VERIFY` (rework after REJECT) |
-| Gaps claimed fixed | B02-001, B02-002, B02-005 (honesty slice) |
-| Files changed | rework: `packages/ui/src/navigation.ts` (canonicalNavPath guard), `packages/ui/tests/navigation-canonical.test.mjs` (new). Earlier in batch: `packages/contracts/src/urls.ts`, `apps/api/src/modules/content/content.manifest.ts`, `apps/web/lib/legacy-paths.ts`, `apps/web/middleware.ts`, `tools/fitness/src/web.mjs`, 6 route files moved |
-| Tests run | `pnpm check` exit 0 (28 checks); `pnpm ci` exit 0 (1496 tests); guard falsified (2 fail without it); full rebuild of contracts/ui/api/web with output visible; BOTH services restarted |
-| Browser verify steps | See BLOCK B — rail hrefs/selection with zero redirects, running-API nav payload, 308s, Files honesty |
-| Risks | Nav items are buttons not anchors (pre-existing, outside batch); storefront public `/blogs/{blog}/{post}` unchanged by design |
-| Date | 2026-08-08 |
-
+| Status | _(awaiting Batch 03 implementation)_ |
+| Gaps claimed fixed | |
+| Files changed | |
+| Tests run | |
+| Browser verify steps | |
+| Risks | |
+| Date | |
 
 
 ---
 
-## Analyst checklist (Batch 02)
+## Analyst checklist (Batch 03)
 
-- [x] `/store/acme-us/content/articles` → Blog posts list  
-- [x] `/store/acme-us/blogs` → redirects to `…/content/articles`  
-- [x] `/store/acme-us/content/menus` → Menus list; `/navigation` redirects  
-- [ ] Content nav hrefs use canonical paths  
-- [x] Files: honest placeholder or hidden — no fake upload  
-- [x] Cited tests / `pnpm check` green  
+- [ ] `developerPaths.stores(orgId)` → Stores screen (200)  
+- [ ] Tabs Dev / Client transfer / Collaborations present (honest if empty)  
+- [ ] Partner nav reaches Dev Dashboard stores  
+- [ ] Request-access / Overview not UUID-only for humans  
+- [ ] Cited tests / `pnpm check` green  
 - [ ] No R1–R12  
 
-## Analyst filled fields (Batch 02 — rejected: runtime nav)
+## Analyst filled fields (Batch 02 — accepted)
 
 | Field | Value |
 |---|---|
-| Verdict | **REJECT** |
-| Evidence | Lists + 308 redirects + Files honesty OK; `pnpm check` green; source leftovers mostly migrated. **R9:** runtime composed nav still has menus→`/store/:handle/navigation`, blog-posts→`/store/:handle/blogs` (AdminShell `contributed` from platform/navigation). Those overwrite core `storePaths`, so Content children expand on `/content/files` but **not** on `/content/articles` or `/content/menus`. Clicking Menus redirects to canonical via middleware — selection still broken. `.next` still bundles old create-forms `/blogs`/`/navigation` until web rebuild. |
-| Rework | Rebuild+restart API so platform/navigation contributions are canonical; ensure merge cannot reintroduce moved segments; restart/rebuild web so editors/create-forms/nav are live; browser-prove Content children open with Menus/Blog posts `aria-current` on canonical URLs and hrefs are `/content/menus` / `/content/articles` (no redirect hop) |
-| Next batch prepared in this file? | **no — stay on Batch 02** |
+| Verdict | **ACCEPT** |
+| Evidence | After rebuild/restart: composed nav menus→`/content/menus`, blog-posts→`/content/articles`. Content children expand; Menus/Blog posts `aria-current` on canonical URLs; Menus click lands on `/content/menus` with no redirect hop. 308s from `/blogs`/`/navigation` (incl. suffix). Files honesty OK. `pnpm check` green. `canonicalNavPath` guard in composeNavigation. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 03** |
 | Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 01 — closed)

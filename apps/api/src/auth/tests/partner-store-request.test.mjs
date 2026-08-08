@@ -1,0 +1,138 @@
+/**
+ * Auth · tests/partner-store-request.test.mjs
+ * Asking a merchant for access, by the address they would actually give you.
+ *
+ * The identifier is the security-relevant part. A handle is public — it is the
+ * address the storefront answers on — but the mapping from handle to store id
+ * must happen on the SERVER, because a client that mapped it would be a client
+ * choosing which store the request lands on.
+ *
+ * These pin that: the resolution happens here, an unknown handle is refused
+ * rather than guessed at, and nothing reaches the repository until it has.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { PartnerService } from '../../../dist/auth/application/partner-service.js';
+
+/** A partner whose acting user is an admin, so the seat check passes. */
+const STAFF = { id: 'stf-1', partnerId: 'prt-1', userId: 'usr-1', role: 'admin', status: 'active' };
+
+function serviceWith({ stores = {}, onInsert = () => {} } = {}) {
+  const calls = { insertedFor: null, lookedUp: [] };
+
+  const partners = {
+    staffFor: async () => [STAFF],
+    findStaff: async () => STAFF,
+    byId: async () => ({ id: 'prt-1', name: 'Northbound', ownerUserId: 'usr-1', status: 'active' }),
+    storeByHandle: async (handle) => {
+      calls.lookedUp.push(handle);
+      return stores[handle] ?? null;
+    },
+    findLink: async () => null,
+    // `(partnerId, link)`, matching the repository — getting this wrong is how
+    // the first run of this file read `undefined` and looked like a bug in the
+    // service.
+    insertLink: async (_partnerId, link) => {
+      calls.insertedFor = link.storeId;
+      onInsert(link);
+    },
+  };
+
+  const service = new PartnerService({
+    partners,
+    publish: async () => {},
+    allStorePermissions: () => ['catalog.read'],
+  });
+
+  return { service, calls };
+}
+
+test('a handle is resolved on the server, and the id it names is what is stored', async () => {
+  const { service, calls } = serviceWith({
+    stores: { 'acme-us': { id: 'store-real', name: 'Acme US', handle: 'acme-us' } },
+  });
+
+  await service.requestStoreAccess('prt-1', 'usr-1', {
+    storeHandle: 'acme-us',
+    accessLevel: 'limited',
+  });
+
+  assert.deepEqual(calls.lookedUp, ['acme-us']);
+  // The id came from the lookup, not from anything the caller sent.
+  assert.equal(calls.insertedFor, 'store-real');
+});
+
+test('a handle is matched case-insensitively and trimmed', async () => {
+  // People paste addresses with a stray space and a capital; refusing those
+  // teaches nothing and helps nobody.
+  const { service, calls } = serviceWith({
+    stores: { 'acme-us': { id: 'store-real', name: 'Acme US', handle: 'acme-us' } },
+  });
+
+  await service.requestStoreAccess('prt-1', 'usr-1', {
+    storeHandle: '  Acme-US  ',
+    accessLevel: 'limited',
+  });
+
+  assert.equal(calls.insertedFor, 'store-real');
+});
+
+test('an unknown handle is refused, and nothing is written', async () => {
+  const { service, calls } = serviceWith({ stores: {} });
+
+  await assert.rejects(
+    () =>
+      service.requestStoreAccess('prt-1', 'usr-1', {
+        storeHandle: 'no-such-shop',
+        accessLevel: 'limited',
+      }),
+    /storeHandle/,
+  );
+
+  assert.equal(calls.insertedFor, null, 'a refused request must not create a link');
+});
+
+test('neither identifier is refused rather than defaulted', async () => {
+  const { service, calls } = serviceWith();
+
+  await assert.rejects(
+    () => service.requestStoreAccess('prt-1', 'usr-1', { accessLevel: 'limited' }),
+    /storeHandle/,
+  );
+
+  assert.equal(calls.insertedFor, null);
+});
+
+test('an explicit id still works, for callers that already hold one', async () => {
+  /**
+   * The handle is the improvement, not a replacement: anything that already has
+   * an id — a link from elsewhere in the admin — should not have to find a
+   * handle to use it.
+   */
+  const { service, calls } = serviceWith();
+
+  await service.requestStoreAccess('prt-1', 'usr-1', {
+    storeId: 'store-by-id',
+    accessLevel: 'limited',
+  });
+
+  assert.equal(calls.insertedFor, 'store-by-id');
+  assert.deepEqual(calls.lookedUp, [], 'an id needs no handle lookup');
+});
+
+test('a handle wins when both are sent, so a client cannot smuggle an id past it', async () => {
+  const { service, calls } = serviceWith({
+    stores: { 'acme-us': { id: 'store-real', name: 'Acme US', handle: 'acme-us' } },
+  });
+
+  await service.requestStoreAccess('prt-1', 'usr-1', {
+    storeHandle: 'acme-us',
+    storeId: 'store-somebody-elses',
+    accessLevel: 'limited',
+  });
+
+  assert.equal(calls.insertedFor, 'store-real');
+});

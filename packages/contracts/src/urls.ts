@@ -327,9 +327,20 @@ export const settingsPaths = {
 
 const dev = (orgId: string) => `/dashboard/${orgId}`;
 
+/**
+ * The tabs the Dev Dashboard's stores list is divided into.
+ *
+ * Named here because three things must agree on the spelling: the URL a link
+ * builds, the tab the screen selects from `store_type`, and the test that
+ * proves the two match. A tab is a destination — it lives in the query string
+ * so it can be linked to and reloaded into, not in component state.
+ */
+export const DEV_STORE_TABS = ['dev', 'client_transfer', 'collaborations'] as const;
+export type DevStoreTab = (typeof DEV_STORE_TABS)[number];
+
 export const developerPaths = {
   root: dev,
-  stores: (orgId: string, storeType?: 'dev' | 'client_transfer') =>
+  stores: (orgId: string, storeType?: DevStoreTab) =>
     storeType ? `${dev(orgId)}/stores?store_type=${storeType}` : `${dev(orgId)}/stores`,
   catalogs: (orgId: string) => `${dev(orgId)}/catalogs`,
   apps: (orgId: string) => `${dev(orgId)}/apps`,

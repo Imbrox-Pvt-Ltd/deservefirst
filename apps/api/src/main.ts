@@ -1326,7 +1326,13 @@ async function start(): Promise<void> {
       partnerId as PartnerId,
       context.userId as UserId,
       {
-        storeId: String(body.storeId ?? '') as StoreId,
+        /**
+         * Either identifier. The service resolves and validates; passing both
+         * through untouched keeps that decision in one place rather than
+         * splitting it between the transport and the service.
+         */
+        storeId: body.storeId ? (String(body.storeId) as StoreId) : undefined,
+        storeHandle: body.storeHandle ? String(body.storeHandle) : undefined,
         accessLevel: (body.accessLevel as 'full' | 'limited') ?? 'limited',
         permissions: Array.isArray(body.permissions) ? (body.permissions as string[]) : [],
       },

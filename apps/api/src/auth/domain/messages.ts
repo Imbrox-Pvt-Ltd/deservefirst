@@ -30,6 +30,17 @@ const SENTENCES: Readonly<Record<string, string>> = {
   'handle:is reserved': 'That store address is not available. Try another.',
   'handle:is not a valid store handle':
     'Store addresses can use lowercase letters, numbers and hyphens.',
+  /**
+   * Asking a merchant for access, by the address their shop answers on.
+   *
+   * Says what to check rather than confirming whether that address exists —
+   * the storefront already answers that question to anybody, but there is no
+   * reason for this endpoint to become a second way to ask it.
+   */
+  'storeHandle:no store answers to that address':
+    'No store found at that address. Check it with the merchant and try again.',
+  'storeHandle:a store handle or id is required':
+    'Enter the store address the merchant gave you.',
 };
 
 /**

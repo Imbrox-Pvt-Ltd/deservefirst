@@ -19,6 +19,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
+import { developerPaths } from '@deservefirst/contracts';
 import { AdminFrame, type NavSection } from '@deservefirst/ui';
 
 import { signOut } from '../app/actions/auth';
@@ -49,7 +50,17 @@ export function PartnerShell({
     // acting user's seat on every call.
     const items = [
       { id: 'overview', label: 'Overview', path: base, permission: 'partner.read' },
-      { id: 'stores', label: 'Client stores', path: `${base}/stores`, permission: 'partner.read' },
+      /**
+       * Stores live on the Dev Dashboard now, so this points straight there
+       * rather than at the redirect — a nav entry that bounces is a nav entry
+       * whose selected state never matches the URL you land on.
+       */
+      {
+        id: 'stores',
+        label: 'Stores',
+        path: developerPaths.stores(partnerId),
+        permission: 'partner.read',
+      },
       { id: 'apps', label: 'Apps', path: `${base}/apps`, permission: 'partner.read' },
     ];
 

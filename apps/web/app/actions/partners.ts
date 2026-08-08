@@ -73,7 +73,16 @@ export async function createPartner(input: {
  */
 export async function requestStoreAccess(
   partnerId: string,
-  input: { storeId: string; accessLevel: 'full' | 'limited'; permissions?: readonly string[] },
+  /**
+   * A handle is what a merchant would actually give you; the id stays accepted
+   * for callers that already hold one. The server resolves and validates.
+   */
+  input: {
+    storeHandle?: string;
+    storeId?: string;
+    accessLevel: 'full' | 'limited';
+    permissions?: readonly string[];
+  },
 ): Promise<PartnerActionResult> {
   try {
     await apiFetch(`/partners/${partnerId}/stores`, {

@@ -44,7 +44,7 @@ export interface PartnerStoresProps {
 export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [storeId, setStoreId] = useState('');
+  const [storeRef, setStoreRef] = useState('');
   const [level, setLevel] = useState<'full' | 'limited'>('limited');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -56,8 +56,19 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
     startTransition(async () => {
       setError(null);
       setSent(false);
+      const typed = storeRef.trim();
+      /**
+       * A handle unless it is unmistakably an id.
+       *
+       * Sending it under the right key means the server does not have to guess
+       * what a merchant pasted, and a handle that happens to look like a UUID
+       * is not something a merchant can create — handles are their address.
+       */
+      const looksLikeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(typed)
+        || /^store_[A-Za-z0-9_]+$/.test(typed);
+
       const result = await requestStoreAccess(partnerId, {
-        storeId: storeId.trim(),
+        ...(looksLikeId ? { storeId: typed } : { storeHandle: typed }),
         accessLevel: level,
         // A limited ask with nothing named means "you choose" — the merchant
         // picks the permissions on their side, which is where that choice lives.
@@ -67,7 +78,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         setError(result.error ?? 'Could not send the request');
         return;
       }
-      setStoreId('');
+      setStoreRef('');
       setSent(true);
       router.refresh();
     });
@@ -264,11 +275,12 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               easier yes.
             </Text>
             <TextField
-              label="Store ID"
-              value={storeId}
-              onChange={setStoreId}
+              label="Store address"
+              value={storeRef}
+              onChange={setStoreRef}
               autoComplete="off"
-              helpText="The merchant can find this in their store settings."
+              placeholder="acme-us"
+              helpText="The handle their shop answers on — the merchant knows this one. A store ID works too."
             />
             <Select
               label="Access you are asking for"
@@ -280,7 +292,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               ]}
             />
             <InlineStack>
-              <Button variant="primary" disabled={pending || !storeId.trim()} onClick={ask}>
+              <Button variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
                 Send request
               </Button>
             </InlineStack>

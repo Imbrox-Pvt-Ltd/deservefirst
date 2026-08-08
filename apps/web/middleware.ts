@@ -35,7 +35,7 @@ import { canonicalFor } from './lib/legacy-paths';
  * absent deliberately: it resolves a store from the session's own list and
  * already redirects properly when there is none.
  */
-const PROTECTED = ['/store', '/partners', '/platform', '/create-store', '/account'];
+const PROTECTED = ['/store', '/partners', '/platform', '/create-store', '/account', '/dashboard'];
 
 /**
  * No exceptions, and `/partners/signup` is the one worth explaining.

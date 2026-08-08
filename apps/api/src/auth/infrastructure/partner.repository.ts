@@ -301,6 +301,32 @@ export class SqlPartnerRepository {
     }));
   }
 
+  /**
+   * The store a merchant-recognisable identifier names, or null.
+   *
+   * A HANDLE is a store's public address — it is the subdomain its storefront
+   * answers on — so resolving one discloses nothing a partner could not learn
+   * by typing it into a browser. That is what makes it safe to accept here, and
+   * it is why the internal id is no longer the only way to ask for access
+   * (gap B03-004).
+   *
+   * Deleted stores are excluded, so a handle freed by a deletion does not
+   * resolve to the record that used to hold it.
+   */
+  async storeByHandle(
+    handle: string,
+  ): Promise<{ id: StoreId; name: string; handle: string } | null> {
+    const rows = await this.executor.query<{ id: string; name: string; handle: string }>(
+      `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('handle')}
+         FROM ${this.q('stores')}
+        WHERE ${this.q('handle')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
+        LIMIT 1`,
+      [handle],
+    );
+    const row = rows[0];
+    return row ? { id: row.id as StoreId, name: row.name, handle: row.handle } : null;
+  }
+
   /** The partners asking for, or holding, access to one store. */
   async linksForStore(storeId: StoreId): Promise<readonly { partnerId: PartnerId; partnerName: string; link: PartnerStoreLink }[]> {
     const rows = await this.executor.query<LinkRow & { partner_name: string }>(
