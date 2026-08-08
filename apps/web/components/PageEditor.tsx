@@ -28,7 +28,8 @@ import {
 } from '@deservefirst/ui';
 
 import { savePage, setPageStatus } from '../app/actions/content';
-import type { FileDto, PageDto } from '../lib/types';
+import { PageSeoPanel } from './PageSeoPanel';
+import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
 
 export function PageEditor({
   handle,
@@ -41,10 +42,17 @@ export function PageEditor({
    * instead of opening an empty picker.
    */
   images = [],
+  seo,
 }: {
   handle: string;
   page: PageDto;
   images?: readonly FileDto[];
+  /**
+   * The page's search listing. Absent only if the read failed — the editor
+   * still opens, because a merchant fixing a typo should not be blocked by the
+   * SEO panel being unavailable.
+   */
+  seo?: PageSeoDto;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(page.title);
@@ -216,6 +224,10 @@ export function PageEditor({
 
         <Layout.Section variant="oneThird">
           <BlockStack gap="400">
+            {/* The search listing sits beside the body, which is where the job
+                actually happens: you write the page, then decide how it reads
+                in a result. */}
+            {seo ? <PageSeoPanel handle={handle} pageId={page.id} seo={seo} /> : null}
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
@@ -234,6 +246,16 @@ export function PageEditor({
                       First published {new Date(page.publishedAt).toLocaleDateString()}
                     </Text>
                   ) : null}
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {/**
+                      * Templates are stored on the page and the storefront does
+                      * not read them yet, so there is no picker here. A dropdown
+                      * that saves a value nothing renders is the dead control
+                      * R5 is about — this says so instead.
+                      */}
+                    Every page uses the theme&rsquo;s default template. Choosing a
+                    different one is not part of this install.
+                  </Text>
                 </BlockStack>
               </Box>
             </Card>

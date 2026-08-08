@@ -344,3 +344,6 @@ export class SqlEntryRepository
     return this.takenHandles(prefix);
   }
 }
+
+export * from './sql-seo.repository';
+export * from './sql-redirect.repository';

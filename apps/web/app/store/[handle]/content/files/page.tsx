@@ -31,12 +31,15 @@ export default async function FilesPage({
   // An unknown value falls back rather than rendering nothing: a stale link
   // should land on the library, not on an empty screen that reads as loss.
   const status = requested === 'archived' ? 'archived' : 'ready';
+  const raw = (await searchParams).query;
+  const query = typeof raw === 'string' ? raw : '';
 
   let files: FileDto[] = [];
   let canManage = false;
 
   try {
-    files = (await apiFetch<FileDto[]>(`/files/files?status=${status}`)).data;
+    const search = query.trim() === '' ? '' : `&query=${encodeURIComponent(query.trim())}`;
+    files = (await apiFetch<FileDto[]>(`/files/files?status=${status}${search}`)).data;
     // What this seat may do, from the session the server issued — never
     // guessed from a role in the browser (§authority-from-session).
     const session = await currentSession();
@@ -52,6 +55,12 @@ export default async function FilesPage({
   }
 
   return (
-    <FilesLibrary handle={handle} files={files} status={status} canManage={canManage} />
+    <FilesLibrary
+      handle={handle}
+      files={files}
+      status={status}
+      query={query}
+      canManage={canManage}
+    />
   );
 }

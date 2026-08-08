@@ -18,6 +18,7 @@ import type {
   MetaobjectEntryDto,
   MetaobjectFieldDto,
   PageDto,
+  PageSeoDto,
 } from '../../lib/types';
 
 export interface ActionResult<T> {
@@ -169,4 +170,35 @@ export async function createBlogPost(
     { ...input, status: 'draft', publishedAt: null },
     ['/content/articles'],
   );
+}
+
+/**
+ * The search listing for a page.
+ *
+ * Its own action, matching its own endpoint: the sidebar saves these without
+ * touching the body, so a body edit cannot quietly rewrite a meta description
+ * somebody tuned.
+ */
+export async function savePageSeo(
+  handle: string,
+  pageId: string,
+  fields: {
+    title: string | null;
+    description: string | null;
+    canonicalUrl: string | null;
+    noIndex: boolean;
+    noFollow: boolean;
+  },
+): Promise<ActionResult<PageSeoDto>> {
+  try {
+    const response = await apiFetch<PageSeoDto>(`/content/pages/${pageId}/seo`, {
+      method: 'PATCH',
+      body: JSON.stringify(fields),
+    });
+    revalidatePath(`/store/${handle}/pages/${pageId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not save the search listing.' };
+  }
 }

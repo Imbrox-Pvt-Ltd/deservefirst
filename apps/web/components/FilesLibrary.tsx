@@ -45,6 +45,8 @@ export interface FilesLibraryProps {
   readonly handle: string;
   readonly files: readonly FileDto[];
   readonly status: 'ready' | 'archived';
+  /** The current search, from the URL — so a filtered library is linkable. */
+  readonly query: string;
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
@@ -85,16 +87,27 @@ function readAsBase64(file: File): Promise<string> {
   });
 }
 
-export function FilesLibrary({ handle, files, status, canManage }: FilesLibraryProps) {
+export function FilesLibrary({ handle, files, status, query, canManage }: FilesLibraryProps) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<FileDto | null>(null);
+  const [search, setSearch] = useState(query);
   const [alt, setAlt] = useState('');
 
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const go = useCallback(
+    (next: 'ready' | 'archived', term: string) => {
+      const params = new URLSearchParams({ status: next });
+      if (term.trim() !== '') params.set('query', term.trim());
+      router.push(`/store/${handle}/content/files?${params.toString()}`);
+    },
+    [handle, router],
+  );
 
   const open = (file: FileDto) => {
     setSelected(file);
@@ -183,9 +196,21 @@ export function FilesLibrary({ handle, files, status, canManage }: FilesLibraryP
         <IndexFilters
           tabs={TABS.map((tab) => ({ id: tab.id, content: tab.label }))}
           selected={Math.max(0, TABS.findIndex((tab) => tab.id === status))}
-          onSelect={(index: number) =>
-            router.push(`/store/${handle}/content/files?status=${TABS[index]!.id}`)
-          }
+          onSelect={(index: number) => go(TABS[index]!.id, search)}
+          queryValue={search}
+          queryPlaceholder="Search files"
+          /**
+           * The search lives in the URL like every other list state, so a
+           * filtered library can be linked to and survives a reload. Typing
+           * updates the box immediately and the address after a beat, because
+           * navigating on every keystroke makes the field feel like it is
+           * fighting you.
+           */
+          onQueryChange={(value: string) => {
+            setSearch(value);
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = setTimeout(() => go(status, value), 350);
+          }}
         />
 
         {busy ? (
@@ -208,9 +233,17 @@ export function FilesLibrary({ handle, files, status, canManage }: FilesLibraryP
           <Card padding="0">
             <EmptyState
               art="layout"
-              heading={status === 'archived' ? 'Nothing archived' : 'No files yet'}
+              heading={
+                query.trim() !== ''
+                  ? 'No files match that search'
+                  : status === 'archived'
+                    ? 'Nothing archived'
+                    : 'No files yet'
+              }
               description={
-                status === 'archived'
+                query.trim() !== ''
+                  ? `Nothing matches “${query}”. Clearing the search brings the library back.`
+                  : status === 'archived'
                   ? 'Archived files are kept and keep working — anything already pointing at one still loads. Nothing here has been archived.'
                   : 'Upload an image or a document and it gets an address you can paste into a page, a product, or a theme.'
               }

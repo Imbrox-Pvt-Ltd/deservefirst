@@ -15,6 +15,12 @@ import { listQueryFrom } from '../../../../lib/stores';
 const COLUMNS = [
   { field: 'title', label: 'Title', defaultVisible: true },
   { field: 'status', label: 'Visibility', defaultVisible: true },
+  /**
+   * The address, which is what a merchant scans for when they are looking for a
+   * page and the one column every SEO decision turns on. Two pages called
+   * "About" are told apart by nothing else on this screen.
+   */
+  { field: 'handle', label: 'URL', defaultVisible: true },
   { field: 'publishedAt', label: 'Published', defaultVisible: true },
 ];
 

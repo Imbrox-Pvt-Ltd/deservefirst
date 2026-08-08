@@ -59,6 +59,28 @@ export interface ProductDto {
   readonly version: number;
 }
 
+/**
+ * A page's search listing, plus the preview the platform builds from it.
+ *
+ * `preview` is computed by core rather than by the screen — the same rules the
+ * storefront will use — so what a merchant is shown is what will actually be
+ * rendered rather than a mock-up that agrees with it by coincidence.
+ */
+export interface PageSeoDto {
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly canonicalUrl: string | null;
+  readonly ogImageUrl: string | null;
+  readonly noIndex: boolean;
+  readonly noFollow: boolean;
+  readonly preview: {
+    readonly title: string;
+    readonly url: string;
+    readonly description: string;
+    readonly warnings: readonly string[];
+  };
+}
+
 /** A catalog a partner organisation offers. */
 export interface CatalogDto {
   readonly id: string;

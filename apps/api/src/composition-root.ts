@@ -178,6 +178,7 @@ import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { catalogsController } from './modules/catalogs/api';
 import { CatalogService } from './modules/catalogs/application';
 import { SqlCatalogRepository } from './modules/catalogs/infrastructure';
+import { SqlRedirectRepository, SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
@@ -1650,7 +1651,22 @@ export async function bootstrap(): Promise<Platform> {
         storeId as never,
       ),
     inventory,
-    pages: new PageService(pageRecords, pageToolkit),
+    pages: new PageService(
+      pageRecords,
+      pageToolkit,
+      /**
+       * The search listing, in the table the entity toolkit provisioned when
+       * `Page` declared `seo: true` — and which nothing had written to until
+       * Batch 10.
+       */
+      new SqlSeoRepository(executor, 'pages_seo', dialect),
+      /**
+       * Redirects for handle changes. The storefront has read this table since
+       * it was built; nothing wrote it, so renaming a page silently broke every
+       * link to it.
+       */
+      new SqlRedirectRepository(executor, dialect),
+    ),
     metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
     purchaseOrders: new PurchaseOrderService(purchaseOrders, locations, inventory, purchaseOrderToolkit),
     transfers: new TransferService(transfers, locations, inventory, transferToolkit),
@@ -1733,7 +1749,22 @@ export async function bootstrap(): Promise<Platform> {
         transfers: new TransferService(transfers, locations, inventory, transferToolkit),
       }),
       contentController({
-        pages: new PageService(pageRecords, pageToolkit),
+        pages: new PageService(
+      pageRecords,
+      pageToolkit,
+      /**
+       * The search listing, in the table the entity toolkit provisioned when
+       * `Page` declared `seo: true` — and which nothing had written to until
+       * Batch 10.
+       */
+      new SqlSeoRepository(executor, 'pages_seo', dialect),
+      /**
+       * Redirects for handle changes. The storefront has read this table since
+       * it was built; nothing wrote it, so renaming a page silently broke every
+       * link to it.
+       */
+      new SqlRedirectRepository(executor, dialect),
+    ),
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
         menus: new MenuService(menuRecords),
         blogPosts: new BlogPostService(blogPostRecords, blogRecords),

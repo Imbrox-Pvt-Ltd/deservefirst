@@ -8,6 +8,7 @@
  * Layer: api.
  */
 
+import { buildSeoPreview } from '../../../core/entity-toolkit';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import type {
   BlogPostService,
@@ -77,6 +78,67 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/pages/:id/detail',
       permission: 'content.read',
       handle: async (request) => toPageDto(await pages.get(request.params.id!)),
+    },
+    {
+      /**
+       * The search listing, read separately from the page.
+       *
+       * Separate because it is edited separately: the editor's sidebar saves
+       * these without touching the body, and the body save must not silently
+       * rewrite a meta description somebody tuned.
+       */
+      method: 'GET',
+      path: '/pages/:id/seo',
+      permission: 'content.read',
+      handle: async (request) => {
+        const page = await pages.get(request.params.id!);
+        const seo = await pages.seoFor(page.id);
+        return {
+          ...seo,
+          // The preview a merchant is actually deciding against, built by
+          // core's own rules — including the warnings that say what a search
+          // engine will do with what they typed.
+          preview: buildSeoPreview({
+            seo,
+            fallbackTitle: page.title,
+            fallbackDescription: page.body,
+            storefrontUrl: `/pages/${page.handle}`,
+          }),
+        };
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/pages/:id/seo',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const { body } = request;
+        const text = (value: unknown): string | null => {
+          if (value === undefined || value === null) return null;
+          const trimmed = String(value).trim();
+          return trimmed === '' ? null : trimmed;
+        };
+
+        const saved = await pages.saveSeo(request.params.id!, {
+          title: text(body.title),
+          description: text(body.description),
+          canonicalUrl: text(body.canonicalUrl),
+          ogImageUrl: text(body.ogImageUrl),
+          noIndex: body.noIndex === true,
+          noFollow: body.noFollow === true,
+        });
+
+        const page = await pages.get(request.params.id!);
+        return {
+          ...saved,
+          preview: buildSeoPreview({
+            seo: saved,
+            fallbackTitle: page.title,
+            fallbackDescription: page.body,
+            storefrontUrl: `/pages/${page.handle}`,
+          }),
+        };
+      },
     },
     // --- menus ---------------------------------------------------------------
     {

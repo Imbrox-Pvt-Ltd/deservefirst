@@ -95,7 +95,6 @@ export function PartnerShell({
       organisations={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
       accountName={accountName}
       onNavigate={(path) => router.push(path)}
-      onSearch={() => {}}
       onSwitchOrganisation={(id) => router.push(partnerPaths.root(id))}
       onSignOut={() => void signOut()}
     >

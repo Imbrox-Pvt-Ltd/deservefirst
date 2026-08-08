@@ -8,7 +8,15 @@
 
 import { type Connection, type ListQuery } from '@deservefirst/contracts';
 
-import type { ToolkitPorts } from '../../../core/entity-toolkit';
+import {
+  EMPTY_SEO,
+  SEO_DESCRIPTION_MAX,
+  SEO_TITLE_MAX,
+  redirectForHandleChange,
+  type SeoFields,
+  type ToolkitPorts,
+  type UrlRedirect,
+} from '../../../core/entity-toolkit';
 import {
   assertDefinitionValid,
   assertEntryValid,
@@ -50,6 +58,48 @@ export interface EntryRepository {
   softDelete(id: string): Promise<void>;
 }
 
+/**
+ * Refuses a search listing the product should not store.
+ *
+ * The limits are core's, and they are advisory to a search engine rather than
+ * structural — so a title over 60 characters is a WARNING on the preview, not a
+ * refusal. What is refused is what would break the record: a canonical URL that
+ * is not a URL, and text long enough to be a paste accident rather than a
+ * description.
+ */
+export function assertSeoValid(fields: SeoFields): void {
+  const tooLong = (value: string | null, limit: number) => (value ?? '').length > limit;
+
+  // Ten times the advisory limit: comfortably past "they went long on purpose"
+  // and into "something pasted a document in here".
+  if (tooLong(fields.title, SEO_TITLE_MAX * 10)) {
+    throw Object.assign(new Error('That page title is too long to store.'), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: 'title',
+    });
+  }
+  if (tooLong(fields.description, SEO_DESCRIPTION_MAX * 10)) {
+    throw Object.assign(new Error('That meta description is too long to store.'), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: 'description',
+    });
+  }
+  if (fields.canonicalUrl) {
+    try {
+      const url = new URL(fields.canonicalUrl);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme');
+    } catch {
+      throw Object.assign(new Error('A canonical URL must be a full http or https address.'), {
+        status: 422,
+        code: 'validation_failed',
+        pointer: 'canonicalUrl',
+      });
+    }
+  }
+}
+
 export class ContentNotFoundError extends Error {
   readonly status = 404;
   constructor(what: string, id: string) {
@@ -58,11 +108,49 @@ export class ContentNotFoundError extends Error {
   }
 }
 
+/** Where a page's search listing is stored, and where its redirects go. */
+export interface SeoPort {
+  get(ownerId: string): Promise<SeoFields>;
+  put(ownerId: string, fields: SeoFields): Promise<void>;
+}
+
+export interface RedirectPort {
+  record(redirect: UrlRedirect): Promise<void>;
+}
+
 export class PageService {
   constructor(
     private readonly repository: PageRepository,
     private readonly toolkit: ToolkitPorts,
+    /**
+     * Optional so the tests that only care about page records can build one
+     * without them — and so this stayed a drop-in change rather than a rewrite
+     * of every construction site.
+     */
+    private readonly seo?: SeoPort,
+    private readonly redirects?: RedirectPort,
+    private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /** The search listing for a page. Empty rather than missing when never set. */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.get(id);
+    return this.seo ? this.seo.get(id) : EMPTY_SEO;
+  }
+
+  /**
+   * Saves the search listing.
+   *
+   * Separate from `update` for the reason publishing is separate from saving:
+   * these are the fields a merchant tunes for search, and a body edit should
+   * not quietly rewrite them because the form happened to post everything.
+   */
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.get(id);
+    assertSeoValid(fields);
+    if (this.seo) await this.seo.put(id, fields);
+    return fields;
+  }
 
   async list(query: ListQuery): Promise<Connection<Page>> {
     return this.repository.list(query);
@@ -127,6 +215,25 @@ export class PageService {
 
     assertPageValid(next);
     const saved = await this.repository.update(next, expectedVersion);
+
+    /**
+     * A handle change leaves a redirect behind.
+     *
+     * Every link to the old address — a share, a menu entry, a search result —
+     * points at nothing the moment the handle moves, and the merchant who
+     * renamed it has no way to know. The storefront has read `url_redirects`
+     * since it was built; this is the write that was missing.
+     */
+    if (this.redirects) {
+      const redirect = redirectForHandleChange(
+        '' as never,
+        'pages',
+        current.handle,
+        saved.handle,
+        this.now(),
+      );
+      if (redirect) await this.redirects.record(redirect);
+    }
 
     const changes = [
       changeOf('title', current.title, saved.title),

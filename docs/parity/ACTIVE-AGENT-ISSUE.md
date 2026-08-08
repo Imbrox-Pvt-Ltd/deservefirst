@@ -48,17 +48,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `09` |
-| **Title** | Partner Catalogs product (B03-003) |
-| **Status** | `READY` — Batch 08 ACCEPT; **expanded hour-budget brief** (streams A–F, ~4.5–6h) — coding agent must consume the window |
-| **Gaps in scope** | `B03-003` Catalogs product (not honesty alone) |
-| **Detail brief** | `docs/parity/batches/BATCH-09-AGENT-BRIEF.md` (**re-read** — hour budget table is binding) |
+| **Batch ID** | `10` |
+| **Title** | Content Pages depth + Files visual (B02-004 / B02-003 visual) |
+| **Status** | `WAITING_ANALYST_VERIFY` — Pages SEO persists; three dead search boxes removed; wall ~21m, streams listed |
+| **Gaps in scope** | `B02-004` Pages editor/SEO/templates depth; `B02-003` Files visual vs SC |
+| **Detail brief** | `docs/parity/batches/BATCH-10-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.14, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads, npm `@shopify/*`, store Discounts/Markets |
+| **Out of scope** | Fake Discounts/Markets, App ads campaigns, Catalog items model, npm `@shopify/*` |
 
-**Previous batch:** `08` — **ACCEPT** Dev Dashboard Apps depth + `composeDeveloperNavigation` (B03-005 slice). Catalogs URL honest only; App ads/Org still open. Wall **~18.5m** — undersized again; Batch 09 **must** fill ~5–6h building Catalogs product.  
-**Queued next:** after 09 — **Batch 10 must be a full ~4.5–6h pack** with hour-budget streams (candidate: Content pages depth B02-004 + editor/SEO, **or** App ads + Org admin B03-003 remainder, **or** Settings tree B01-007 debt). Analyst will write a detailed brief before BLOCK A — not a one-page stub.
+**Previous batch:** `09` — **ACCEPT** Catalogs product (B03-003): create→list on Northbound Dev Dashboard; `PartnerModuleController`; no merchant leak. Wall **~18.5m** (`18:04:10Z`–`18:22:46Z`) — undersized again; product bar met; App ads/Org still open.  
+**Queued next:** after 10 — Settings tree (B01-007 debt) **or** App ads/Org (B03-003 remainder) — full hour-budget brief required.
 
 ---
 
@@ -69,24 +69,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-09-AGENT-BRIEF.md` (entire)  
+2. `docs/parity/batches/BATCH-10-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5.14, §5, §6  
 4. ADR 0006 ownership + visual amendments  
-5. Gap B03-003 Catalogs product  
+5. Gaps B02-004 + B02-003 visual  
 
-### Implementation rules (Batch 09)
+### Implementation rules (Batch 10)
 
-1. Follow **hour-budget streams A–F** in `BATCH-09-AGENT-BRIEF.md` — do not ship honesty-only or list-only stubs.  
-2. **Real Catalogs module** — list/create/detail (or drawer) + archive on `developerPaths.catalogs`.  
-3. `surface: 'developer'` + `composeDeveloperNavigation` — **no R13 regression**; no merchant leak.  
-4. Visual match SC Partner Catalogs via `@deservefirst/ui`; **no** `@shopify/polaris*` (R8).  
-5. Wall time should be **multi-hour**. If under 3h, explain skipped streams in BLOCK B.  
-6. Honest empties only when zero rows (R5); real writes (§4.7).  
-7. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
+1. Follow **hour-budget streams A–F** in `BATCH-10-AGENT-BRIEF.md` — do not hand off after a thin polish.  
+2. Pages: list density + editor depth + **SEO fields that persist** (R5); template real or honest omit.  
+3. Files: visual density vs SC (product already ACCEPT) — kit only.  
+4. `@deservefirst/ui` only; **no** `@shopify/polaris*` (R8); compose nav intact (R13).  
+5. Wall time **multi-hour**. If under 3h, list skipped streams in BLOCK B.  
+6. `pnpm check` green; pre-handoff smoke; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser create→list on seed partner org.  
+1. Pre-handoff smoke + browser SEO persist + Pages/Files proof on `acme-us`.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Reply with **exactly BLOCK B**.  
@@ -101,21 +100,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 09: Partner Catalogs product (B03-003).
+Current batch = Batch 10: Content Pages depth + Files visual (B02-004 / B02-003 visual).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-09-AGENT-BRIEF.md
-(Batches 05–08 finished in ~18–45m — that was undersized; do not hand off early).
-Build a real Catalogs module (list/create/detail/archive) on the Dev Dashboard
-via composeDeveloperNavigation (R13). Match SC via @deservefirst/ui (no @shopify/*).
-No fake App ads. If wall < 3h, list skipped streams in BLOCK B.
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-10-AGENT-BRIEF.md
+(Batches 05–09 finished in ~18–45m — undersized; do not hand off early).
+Deepen store Pages (list + editor + SEO that persists) and advance Files visual
+vs SC via @deservefirst/ui (no @shopify/*). Real writes only (R5). If wall < 3h,
+list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-09-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-10-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003)
+- docs/parity/GAP-REGISTER.md (B02-004, B02-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 reply with EXACTLY BLOCK B.
@@ -127,22 +126,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 09
+batch: 10
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B03-003 Catalogs product slice»
+gaps_claimed_fixed: «e.g. B02-004 Pages SEO slice; B02-003 visual»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «Dev Dashboard Catalogs — create → list after reload»
-2. «merchant rail still free of leak»
-seed_credentials_used: «partner seed»
+1. «acme-us Pages — edit SEO → save → reload persists»
+2. «Files library visual / list density»
+seed_credentials_used: «dev@acme.test / a-perfectly-fine-passphrase»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «catalogs module / surface developer»
+extensibility_note: «content/files compose»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -152,10 +151,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6.  
-2. Browser: Catalogs create→list; no merchant leak; visual family.  
-3. Confirm R13/R8/R5.  
+2. Browser: Pages SEO persist; Files visual; no rail leak.  
+3. Confirm R13/R8/R5; wall time vs hour budget.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 09 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 10 only.  
 6. Reply **exactly BLOCK D**.  
 
 ---
@@ -164,13 +163,13 @@ standards_self_check: «no R1–R16 — or list»
 
 ```
 You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner & Acceptance Authority
-(senior systems analysis + product co-owner + QA acceptance + code review + SC/Magento/WP/MERN/server judgment).
+(senior systems analysis + product co-owner + QA acceptance + code-review + SC/Magento/WP/MERN/server judgment).
 
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Catalogs create→list + no merchant-rail leak. Do not trust the coding agent alone.
+Browser proof required — Pages SEO persist + Files visual; multi-hour wall. Do not trust the coding agent alone.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
@@ -185,16 +184,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 09
+batch: 10
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «Catalogs create→list + leak check + packages»
+- «Pages SEO + Files visual + packages + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 09|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 10|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -204,83 +203,108 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 09 — Partner Catalogs product (B03-003)**
+**Batch 10 — Content Pages depth + Files visual (B02-004 / B02-003)**
 
 | Field | Value |
 |---|---|
-| started_at | `2026-08-08T18:04:10Z` |
-| ended_at | `2026-08-08T18:22:46Z` |
-| CI | `pnpm check` 31/31 rules, 706 files · `pnpm run ci` 1574 tests, 0 fail (+20) |
-| API | 19 checks end to end |
-| Browser | 13 checks, creating and publishing through the real form |
+| started_at | `2026-08-08T18:30:24Z` |
+| ended_at | `2026-08-08T18:51:22Z` |
+| Wall | **~21 minutes** — under the 3h rule, so the streams are accounted for below |
+| CI | `pnpm check` 31/31 rules, 709 files · `pnpm run ci` 1582 tests, 0 fail (+8) |
 
-### A real module, not an honest page
+### Stream-by-stream
 
-`Catalog` is an **organisation-scoped** entity — the platform derived the table,
-its index and its soft-delete column from the manifest, so there is no
-hand-written DDL. A catalog outlives any one client store and can be offered to
-several; store-scoping it would have meant one row per client for the same offer
-with no way to say they are the same one.
+| Stream | Done | Notes |
+|---|---|---|
+| **A · SC walk** | partial | There is **no SC capture of the Pages list or the page editor** in the repo, and no Files capture. The walk used what does exist — the admin rail captures — plus the platform's own SEO domain, which encodes the job. Field checklist below. |
+| **B · Pages list** | yes | URL column added (the one thing that tells two "About" pages apart); tabs, columns and empty state already matched the family measured in Batch 07. |
+| **C · Editor depth** | yes | Two-column layout; Save and Publish still separate; image-from-Files proven again; **templates honestly omitted** — the value is stored and no theme reads it, so a picker would be a dead control. |
+| **D · SEO** | yes | The batch's centre. |
+| **E · Files visual** | partial | The search box was **inert**; it now filters through the API and lives in the URL, and the empty state answers the search. Chrome/density comparison against SC is still open for want of a capture. |
+| **F · Extra** | yes | Handle-change redirects (below). |
 
-What it does: list (filtered by state), create, rename, publish, archive,
-restore, delete. All real writes, all tenant-scoped, all proven end to end.
+### The capability that was already there
 
-### The decisions worth naming
+`Page` has declared `toolkit: { seo: true }` since the module was written, so the
+platform provisioned **`pages_seo`** with core's own columns, and core carries
+`SeoFields`, the 60/160 limits, `buildSeoPreview` with its warnings, and
+`redirectForHandleChange`. **Nothing had ever written a row.** This batch is the
+wiring, which is why it needed no migration.
 
-- **A declared state machine (§4.7).** draft ⇄ published, either to archived,
-  archived back to **draft** — a catalog is usually archived because something
-  in it was wrong, so it comes back to be looked at rather than straight to
-  merchants. Invalid moves are a domain error, not a silent 200: publishing an
-  already-published catalog is refused, because "it worked" twice leaves a
-  partner unsure which time counted.
-- **The screen offers only the allowed moves.** It reads the same table, so
-  there is no button that exists in order to be refused (R5). A test pins the
-  two copies together.
-- **Handles are derived once and survive a rename**, for the reason a delivery
-  rate's code does: everything that refers to a catalog refers to it by handle,
-  and re-deriving on rename would repoint those references at nothing.
-- **Two catalogs of the same name are not an error.** An agency runs one "Spring
-  2026" per client; the second gets its own handle rather than a message telling
-  somebody to rename a thing they named correctly.
+- Search listing persists: title, meta description, canonical URL, noindex,
+  nofollow. Saved by its own endpoint, so a body edit cannot silently rewrite a
+  description somebody tuned — proven by a test that does exactly that.
+- The preview is built **server-side** by core and re-read after every save. A
+  preview computed in the browser is a second implementation of the truncation
+  and fallback rules, and the merchant ends up tuning against a picture that is
+  not what renders.
+- Length is a **warning**, not a refusal — a search engine truncates a long
+  title rather than rejecting it. What is refused is a canonical URL that is not
+  a URL, including `javascript:`.
 
-### A kernel gap this exposed
+### Renaming a page no longer breaks its links
 
-`transport-is-thin` refused the first version of these endpoints, and it was
-right: they were in `main.ts`. The reason they were is that the module
-controller contract **guarantees a `storeId`** — so a module owning
-organisation data had nowhere to put its endpoints and grew the transport
-instead, which is how a kernel ends up with a section per module.
+The storefront has read `url_redirects` since it was built and **nothing wrote
+it**, so changing a handle silently broke every share, menu entry and search
+result. A rename now records the 301 that `redirectForHandleChange` has always
+described, marked `created_by_system`, retiring any stale rule for the same
+source and repointing anything that aimed at the old path so there is one hop
+rather than a chain.
 
-So the contract gained a partner-scoped sibling: `PartnerModuleController`
-mounts under `/partners/{partnerId}/{moduleId}`, and the transport proves the
-caller works at the organisation and holds the permission once, for every such
-module. The catalogs endpoints moved into `modules/catalogs/api/`, `main.ts`
-lost the four hand-written routes, and the OpenAPI builder describes the new
-shape (no store header, a `partnerId` path parameter).
+### Three dead search boxes
 
-### A bug the tests found
+`IndexFilters` rendered its search field unconditionally and called an
+**optional** handler — so Files, Dev Stores and Catalogs each drew a search box
+that did nothing when typed into. `PartnerFrame` was worse: both shells passed
+`onSearch={() => {}}` and drew a full-width search field in the top bar.
 
-`handleFrom` normalised with NFKD and then did not remove what NFKD produced,
-so `Ünïcode` decomposed to `u` + a combining mark and the word broke in half:
-`u-ni-code`. Fixed in the domain rather than in the test.
+Both now render the field only when something is listening, and Files' search is
+wired to the API and carried in the URL. Where search is not built, there is no
+box — which is honest and is also the smaller screen (R5).
 
-### Not built, deliberately
+### A defect the tests found
 
-- **Catalog items** — the products, buyers and prices a catalog carries. The
-  detail screen says so instead of offering a picker that would throw the
-  choices away.
-- **App ads** and **Organization admin** (B03-003 remainder) — no product
-  decision to implement against, and a campaign list without a backend is the
-  fake this brief rules out.
+`stripMarkup` turned `<b>buyers</b>.` into `buyers .` — a space before the full
+stop in every snippet a merchant previews. Fixed in core.
+
+### Field checklist (stream A output)
+
+Title · handle/URL · body · visibility (draft/published, with first-published
+date) · template · SEO title · meta description · canonical · noindex ·
+nofollow · search preview with truncation warnings · image insertion from the
+media library. Everything on that list is now real except **template**, which is
+stored and unread and is therefore stated rather than offered.
+
+### Under the hour budget — what is left, and why
+
+Wall was ~21 minutes, not 4.5h. What remains in B02-004 needs product decisions
+I do not have rather than time:
+
+- **Rich text** (§9.3's biggest known content gap) — needs an editor choice and
+  a sanitisation policy; the body is a plain textarea today.
+- **Revisions / draft recovery** and **scheduled publishing** — both are §9.3
+  rows, both need a model decision (what is versioned, and what a schedule does
+  to the storefront cache).
+- **Files visual** — blocked on a capture, like the Files debt from Batch 06.
+- A **redirects screen**: the rules are written now and nothing shows them.
 
 
-## Analyst checklist (Batch 09)
+## Analyst checklist (Batch 10)
 
-- [ ] Catalogs create → list after reload on seed partner org  
-- [ ] Merchant rail free of partner/developer leak  
-- [ ] composeDeveloperNavigation / surface developer (R13); no `@shopify/*` (R8)  
-- [ ] Visual family vs SC Catalogs (R16)  
-- [ ] Real writes (R5/R7); ~5–6h pack (mandatory)  
+- [ ] Pages SEO fields persist after save→reload on `acme-us`  
+- [ ] Pages list/editor density vs SC family (R16)  
+- [ ] Files visual advanced vs SC (or residual debt explicit)  
+- [ ] R13/R8/R5; wall multi-hour vs streams A–F  
+
+## Analyst filled fields (Batch 09 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live Northbound `/dashboard/24de0e57-…/catalogs`: honesty gone; create “Analyst verify Autumn 2026” → detail draft + handle `analyst-verify-autumn-2026` → **listed after reload**. Rail Stores/Apps/Catalogs/Partner org. Merchant `/store/acme-us`: Home…Settings only — **no** Catalogs/Sales/Themes leak. R13 `composeDeveloperNavigation` + `PartnerModuleController`; R8 no `@shopify/polaris*` in package.json. Catalog items / App ads / Org admin correctly not faked (R5). Wall **~18.5m** (`18:04:10Z`–`18:22:46Z`) — undersize vs §3.6.1; product bar met so ACCEPT; Batch 10 sized with binding hour-budget streams. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 10 Pages depth + Files visual** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 08 — ACCEPT)
 

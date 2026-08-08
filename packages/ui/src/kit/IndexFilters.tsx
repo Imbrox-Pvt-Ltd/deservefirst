@@ -103,17 +103,29 @@ export function IndexFilters({
           </div>
         ) : null}
 
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <TextField
-            label={queryPlaceholder}
-            labelHidden
-            type="search"
-            size="slim"
-            placeholder={queryPlaceholder}
-            value={queryValue}
-            onChange={(value) => onQueryChange?.(value)}
-          />
-        </div>
+        {/**
+          * The search box exists only when something is listening.
+          *
+          * It used to render unconditionally and call an optional handler, so
+          * three screens drew a search field that did nothing when typed into —
+          * a control that looks like the product working and is not (R5). A
+          * caller that wants search passes `onQueryChange`; one that has not
+          * built it yet shows no box, which is honest and is also the smaller
+          * screen.
+          */}
+        {onQueryChange ? (
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <TextField
+              label={queryPlaceholder}
+              labelHidden
+              type="search"
+              size="slim"
+              placeholder={queryPlaceholder}
+              value={queryValue}
+              onChange={(value) => onQueryChange(value)}
+            />
+          </div>
+        ) : null}
       </div>
 
       {appliedFilters.length > 0 ? (

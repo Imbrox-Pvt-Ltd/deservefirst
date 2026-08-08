@@ -70,7 +70,16 @@ export function buildSeoPreview(input: {
 }
 
 function stripMarkup(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return (
+    html
+      // A tag becomes a space rather than nothing, so `a<br>b` does not become
+      // `ab` — but that leaves a space before whatever punctuation followed the
+      // tag, and `buyers .` is what the merchant then sees in their snippet.
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .trim()
+  );
 }
 
 /**

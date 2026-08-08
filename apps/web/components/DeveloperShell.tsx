@@ -85,7 +85,6 @@ export function DeveloperShell({
       organisations={[{ id: orgId, name: orgName }]}
       accountName={accountName}
       onNavigate={(path) => router.push(path)}
-      onSearch={() => {}}
       onSwitchOrganisation={(id) => router.push(developerPaths.stores(id))}
       onSignOut={() => void signOut()}
     >

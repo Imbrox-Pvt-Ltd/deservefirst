@@ -71,3 +71,15 @@ hardcoded list until this batch, which §4.6.2 names as the anti-pattern.
 There is **no SC Catalogs capture** in the repo, so unlike Batch 07 these were
 not measured against a reference. They use the partner chrome the analyst
 accepted in Batch 05; the comparison against SC Catalogs is open.
+
+## Batch 10 — Pages depth + Files search
+
+| File | What it shows |
+|---|---|
+| `batch-10-page-seo.png` | The editor's Search engine listing panel: a server-built preview, the fields that persist, and the honest note about templates |
+| `batch-10-pages-list.png` | The Pages list with the URL column a merchant scans for |
+| `batch-10-files-search.png` | Files filtered by a search that is in the URL — the box used to do nothing |
+
+There is **no SC capture of the Pages list or the page editor** in the repo, so
+these were not measured against a reference. They use the store chrome measured
+in Batch 07; the comparison against SC Online Store → Pages is open.

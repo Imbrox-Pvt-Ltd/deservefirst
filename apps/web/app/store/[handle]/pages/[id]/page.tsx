@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { FileDto, PageDto } from '../../../../../lib/types';
+import type { FileDto, PageDto, PageSeoDto } from '../../../../../lib/types';
 
 export default async function PageDetail({
   params,
@@ -36,7 +36,19 @@ export default async function PageDetail({
       images = [];
     }
 
-    return <PageEditor handle={handle} page={response.data} images={images} />;
+    /**
+     * The search listing. A failure here must not stop the page opening — the
+     * editor works without the panel, and a merchant fixing a typo should not
+     * be blocked by it.
+     */
+    let seo: PageSeoDto | undefined;
+    try {
+      seo = (await apiFetch<PageSeoDto>(`/content/pages/${id}/seo`)).data;
+    } catch {
+      seo = undefined;
+    }
+
+    return <PageEditor handle={handle} page={response.data} images={images} seo={seo} />;
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

@@ -56,7 +56,14 @@ export interface PartnerFrameProps {
   readonly notificationCount?: number;
   readonly searchTerm?: string;
   readonly onNavigate: (path: string) => void;
-  readonly onSearch: (term: string) => void;
+  /**
+   * Optional: the bar draws a search field only when something is listening.
+   *
+   * Both shells passed `() => {}` and rendered a full-width search box that did
+   * nothing when typed into — the most prominent dead control on the screen
+   * (R5). No handler, no box.
+   */
+  readonly onSearch?: (term: string) => void;
   readonly onSwitchOrganisation: (id: string) => void;
   readonly onSignOut: () => void;
   readonly children: ReactNode;
@@ -131,27 +138,29 @@ export function PartnerFrame({
         </div>
 
         <div className="dfp-topbar__center">
-          <form
-            className="dfp-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSearch(term);
-            }}
-          >
-            <span className="dfp-search__icon" aria-hidden="true">
-              <Icon name="search" size={16} />
-            </span>
-            <input
-              ref={searchRef}
-              className="dfp-search__input"
-              type="search"
-              value={term}
-              placeholder="Search"
-              aria-label="Search"
-              onChange={(event) => setTerm(event.target.value)}
-            />
-          </form>
+          {onSearch ? (
+            <form
+              className="dfp-search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSearch(term);
+              }}
+            >
+              <span className="dfp-search__icon" aria-hidden="true">
+                <Icon name="search" size={16} />
+              </span>
+              <input
+                ref={searchRef}
+                className="dfp-search__input"
+                type="search"
+                value={term}
+                placeholder="Search"
+                aria-label="Search"
+                onChange={(event) => setTerm(event.target.value)}
+              />
+            </form>
+          ) : null}
         </div>
 
         <div className="dfp-topbar__account">
