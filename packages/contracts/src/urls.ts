@@ -370,7 +370,21 @@ export type AppLogType = (typeof APP_LOG_TYPES)[number];
 // Partner dashboard.
 // ---------------------------------------------------------------------------
 
-const partner = (partnerId: string) => `/${partnerId}`;
+/**
+ * The partner surface, as this application actually serves it.
+ *
+ * This produced a bare `/{partnerId}` — the shape the reference uses because it
+ * puts partners on their own HOST, where the organisation id is the whole path.
+ * We are single-origin locally (ADR 0005 keeps the host split for later), so
+ * that value named a route nothing serves, and the first link ever built from
+ * it 404ed.
+ *
+ * `developerPaths` already models the local split the same way — `/dashboard/…`
+ * rather than a `dev.` host — so these two now agree about what kind of URL
+ * they describe. When the hosts arrive, both prefixes move together and every
+ * consumer follows.
+ */
+const partner = (partnerId: string) => `/partners/${partnerId}`;
 
 export const partnerPaths = {
   root: partner,

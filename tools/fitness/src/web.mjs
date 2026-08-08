@@ -659,6 +659,54 @@ export const devDashboardOwnsStores = {
     }
 
     /**
+     * Every root the two surfaces link to each other by must be a real route.
+     *
+     * Both `partnerPaths` and `developerPaths` sat in contracts for months
+     * describing URLs nothing served, which is invisible until somebody builds
+     * the first link — and then it is a 404 in the rail. `partnerPaths.root`
+     * produced a bare `/{orgId}` for exactly that reason.
+     */
+    let paths;
+    try {
+      paths = require(join(rootDir, 'packages/contracts/dist/index.js'));
+    } catch {
+      paths = null;
+    }
+
+    if (paths) {
+      const roots = [
+        ['partnerPaths.root', paths.partnerPaths?.root?.('__id__')],
+        ['developerPaths.root', paths.developerPaths?.root?.('__id__')],
+      ];
+
+      for (const [name, path] of roots) {
+        if (typeof path !== 'string') continue;
+
+        // "/partners/__id__" → walk ["partners","__id__"], dynamic segments
+        // matching whatever the route tree calls them.
+        let node = tree;
+        for (const segment of path.split('/').filter(Boolean)) {
+          const next =
+            node?.children.get(segment) ??
+            [...(node?.children ?? [])].find(([key]) => key.startsWith('['))?.[1];
+          node = next;
+          if (!node) break;
+        }
+
+        if (!node?.hasPage) {
+          violations.push(
+            violation(
+              'packages/contracts/src/urls.ts',
+              1,
+              'dev-dashboard-owns-stores',
+              `${name} builds "${path}", which no page serves — a link built from it is a 404`,
+            ),
+          );
+        }
+      }
+    }
+
+    /**
      * The partner path must still resolve — it is a bookmark — but as a
      * redirect. A page that renders its own list there is the second UI.
      */

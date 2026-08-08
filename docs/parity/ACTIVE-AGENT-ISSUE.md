@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `03` |
 | **Title** | Dev Dashboard stores surface + partner stores request UX |
-| **Status** | `WAITING_ANALYST_VERIFY` |
+| **Status** | `READY_FOR_CODING_AGENT` (rework after REJECT) |
 | **Gaps in scope** | `B03-002`, `B03-004` |
 | **Detail brief** | `docs/parity/batches/BATCH-03-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -207,12 +207,22 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 ## Analyst checklist (Batch 03)
 
-- [ ] `developerPaths.stores(orgId)` → Stores screen (200)  
-- [ ] Tabs Dev / Client transfer / Collaborations present (honest if empty)  
-- [ ] Partner nav reaches Dev Dashboard stores  
-- [ ] Request-access / Overview not UUID-only for humans  
-- [ ] Cited tests / `pnpm check` green  
+- [x] `developerPaths.stores(orgId)` → Stores screen (200)  
+- [x] Tabs Dev / Client transfer / Collaborations present (honest if empty)  
+- [x] Partner nav reaches Dev Dashboard stores  
+- [x] Request-access / Overview not UUID-only for humans  
+- [x] Cited tests / `pnpm check` green  
 - [ ] No R1–R12  
+
+## Analyst filled fields (Batch 03 — rejected: Partner org 404)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT** |
+| Evidence | Dev Dashboard `/dashboard/{org}/stores` works with Dev/Client transfer/Collaborations tabs; Partner “Stores” → dashboard; `/partners/{id}/stores` redirects; request-by-handle `acme-us` → “Request sent”; Overview shows “Acme US — asked for limited access” (not UUID); `pnpm check` green incl. `dev-dashboard-owns-stores`. **R5:** Dev Dashboard rail “Partner organization” uses `partnerPaths.root` → `/{orgId}` which **404s** (app serves `/partners/{orgId}`). |
+| Rework | Point “Partner organization” (and any other Dev↔Partner cross-links) at the live Partner URL `/partners/{orgId}` (or fix contracts + all consumers so `partnerPaths.root` matches the app). Prove click lands on Partner Overview 200, not 404. Do not ship dead rail entries. |
+| Next batch prepared in this file? | **no — stay on Batch 03** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 02 — accepted)
 
