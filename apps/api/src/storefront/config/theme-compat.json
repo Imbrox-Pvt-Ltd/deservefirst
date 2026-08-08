@@ -8,11 +8,11 @@
     "kind of artefact as a MIME-type table or a browser compatibility list.",
     "",
     "`{slug}` is substituted from branding.slug at load time, so renaming the",
-    "platform renames the target without editing this file (§33.1).",
+    "platform renames the target without editing this file (\u00a733.1).",
     "",
     "Two ways to use it, both built:",
-    "  platform theme:check <dir>  — report every foreign name with its replacement",
-    "  platform theme:port  <dir>  — rewrite them, once, reviewably",
+    "  platform theme:check <dir>  \u2014 report every foreign name with its replacement",
+    "  platform theme:port  <dir>  \u2014 rewrite them, once, reviewably",
     "and a runtime compatibility mode for themes that cannot be ported.",
     "",
     "Adding an entry should feel like a decision: it is a name we agree to answer",
@@ -32,5 +32,36 @@
   "tags": {},
   "linkSchemes": [
     "shopify"
-  ]
+  ],
+  "globalObject": {
+    "$comment": [
+      "The window global a theme written elsewhere expects to find, and the",
+      "properties we are willing to answer on it.",
+      "",
+      "The NAME lives here rather than in source for the same reason every other",
+      "entry does: it is data about somebody else's platform, not our vocabulary.",
+      "Nothing in our TypeScript spells it.",
+      "",
+      "Only what we can answer HONESTLY is listed. Their proprietary SDK objects",
+      "are deliberately absent \u2014 a stub that exists but does nothing turns a clear",
+      "'not defined' into a silent no-op, which is harder to diagnose, not easier.",
+      "",
+      "`loadFeatures` is answered with a REFUSAL rather than stubbed: its contract is",
+      "`onLoad(error)`, so calling that with an error is a truthful reply in the",
+      "caller's own vocabulary, and the theme skips the feature cleanly.",
+      "`shop` is absent DELIBERATELY and must stay that way: the reference theme",
+      "uses it only to POST the shop domain, theme name and version to a",
+      "third-party endpoint. Supplying it would switch on somebody else's",
+      "telemetry about our merchants."
+    ],
+    "name": "Shopify",
+    "answers": [
+      "designMode",
+      "visualPreviewMode",
+      "routes",
+      "currency",
+      "locale",
+      "loadFeatures"
+    ]
+  }
 }

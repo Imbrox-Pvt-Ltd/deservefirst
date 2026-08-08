@@ -284,13 +284,23 @@ export function ThemeEditor(props: ThemeEditorProps) {
                 background: '#fff',
               }}
               /**
-               * Sandboxed. The preview renders a merchant's theme, which is
-               * third-party code — `allow-same-origin` is omitted so it cannot
-               * reach the editor's own storage or session, and scripts are
-               * allowed because a theme's own JavaScript is most of what a
-               * merchant is previewing.
+               * Sandboxed, and `allow-same-origin` now belongs here.
+               *
+               * It was omitted so the preview could not reach the editor's
+               * storage or session — sound reasoning when this frame pointed at
+               * the ADMIN, which it did until the preview was fixed. It points
+               * at the storefront now, a different host and port from the admin
+               * in development and a different hostname in production, so the
+               * flag grants the frame ITS OWN origin's storage and still no
+               * access whatsoever to ours.
+               *
+               * Without it the frame has an opaque origin, and a theme reading
+               * its own cookies or localStorage — which every real storefront
+               * does — throws on a page that works perfectly when opened
+               * directly. Its own webfonts were being refused by CORS for the
+               * same reason.
                */
-              sandbox="allow-scripts allow-forms"
+              sandbox="allow-scripts allow-forms allow-same-origin"
             />
             )}
           </div>

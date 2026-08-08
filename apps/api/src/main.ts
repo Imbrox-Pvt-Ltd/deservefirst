@@ -550,6 +550,15 @@ async function start(): Promise<void> {
        * request would be told its own stylesheets live on `http`.
        */
       scheme: request.protocol === 'https' ? 'https' : 'http',
+      /**
+       * The theme editor's preview says so in its own URL.
+       *
+       * The editor has been sending `design_mode=1` since the preview started
+       * pointing at a real storefront; nothing read it, so a theme rendering
+       * inside the editor was told it was a live shop and ran its countdown
+       * timers and pop-ups over the merchant's work.
+       */
+      designMode: url.searchParams.get('design_mode') === '1',
       clientIp: request.ip,
       /**
        * Raw, for the draft request a visitor carries.

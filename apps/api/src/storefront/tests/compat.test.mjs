@@ -77,6 +77,9 @@ test('porting a theme that is already ported changes nothing', () => {
 
 test('an unreadable or empty map is an empty map, not a crash', () => {
   assert.deepEqual(resolveCompatMap(null, 'x'), {
+    // Null rather than an empty object: "no global is declared" and "a global
+    // called nothing" are different, and only the first is safe to act on.
+    globalObject: null,
     filters: {},
     objects: {},
     tags: {},
@@ -139,4 +142,23 @@ test('a theme using a foreign name fails loudly without compatibility mode', asy
     /undefined filter/,
     'without compatibility mode this must fail rather than silently pass the value through',
   );
+});
+
+test('a global is read only when its name is a usable identifier', () => {
+  /**
+   * The name comes from a config file and is written into a script tag, so a
+   * blank or malformed one must yield nothing rather than something that lands
+   * on the page as broken JavaScript.
+   */
+  const good = resolveCompatMap({ globalObject: { name: 'Thing', answers: ['a'] } }, 'x');
+  assert.deepEqual(good.globalObject, { name: 'Thing', answers: ['a'] });
+
+  for (const name of ['', '   ', '2bad', 'has space', 'semi;colon']) {
+    assert.equal(resolveCompatMap({ globalObject: { name } }, 'x').globalObject, null, name);
+  }
+});
+
+test('answers that are not strings are dropped rather than published', () => {
+  const map = resolveCompatMap({ globalObject: { name: 'T', answers: ['ok', 3, null] } }, 'x');
+  assert.deepEqual(map.globalObject.answers, ['ok']);
 });

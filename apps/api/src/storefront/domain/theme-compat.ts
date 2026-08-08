@@ -15,6 +15,14 @@
 
 export interface CompatMap {
   /** `foreign filter name -> ours` */
+  /**
+   * The window global a theme written elsewhere expects, and nothing more.
+   *
+   * `null` when the data file names none. The NAME is data — it lives in
+   * `config/theme-compat.json` beside every other foreign name, and no
+   * TypeScript in this repository spells it.
+   */
+  readonly globalObject: { readonly name: string; readonly answers: readonly string[] } | null;
   readonly filters: Readonly<Record<string, string>>;
   readonly objects: Readonly<Record<string, string>>;
   readonly tags: Readonly<Record<string, string>>;
@@ -52,7 +60,14 @@ export interface CompatFinding {
   readonly kind: 'filter' | 'object' | 'tag' | 'property';
 }
 
-const EMPTY: CompatMap = { filters: {}, objects: {}, tags: {}, properties: {}, linkSchemes: [] };
+const EMPTY: CompatMap = {
+  globalObject: null,
+  filters: {},
+  objects: {},
+  tags: {},
+  properties: {},
+  linkSchemes: [],
+};
 
 /**
  * Substitutes `{slug}` in every replacement.
@@ -78,7 +93,27 @@ export function resolveCompatMap(raw: unknown, slug: string): CompatMap {
 
   const schemes = (raw as Record<string, unknown>).linkSchemes;
 
+  /**
+   * Read defensively: a data file with the section missing, or with a blank
+   * name, means "do not define a global" rather than "define one called
+   * nothing".
+   */
+  const declared = (raw as Record<string, unknown>).globalObject as
+    | { name?: unknown; answers?: unknown }
+    | undefined;
+  const globalName = typeof declared?.name === 'string' ? declared.name.trim() : '';
+  const globalObject =
+    globalName === '' || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(globalName)
+      ? null
+      : {
+          name: globalName,
+          answers: Array.isArray(declared?.answers)
+            ? declared.answers.filter((entry): entry is string => typeof entry === 'string')
+            : [],
+        };
+
   return {
+    globalObject,
     filters: section('filters'),
     objects: section('objects'),
     tags: section('tags'),

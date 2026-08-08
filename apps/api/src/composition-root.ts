@@ -1278,6 +1278,10 @@ export async function bootstrap(): Promise<Platform> {
        * and the report-only header already said so, on every load, while the
        * frame kept working and nobody looked.
        */
+      // From `config/theme-compat.json`, like the aliases: the name of the
+      // global a theme written elsewhere expects, and what we answer on it.
+      themeGlobal: compatMap.globalObject,
+
       frameAncestors: [
         `https://${branding.domains.admin}`,
         ...(process.env.DF_ADMIN_ORIGIN ? [process.env.DF_ADMIN_ORIGIN] : []),

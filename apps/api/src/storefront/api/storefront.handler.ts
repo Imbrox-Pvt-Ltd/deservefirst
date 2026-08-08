@@ -243,6 +243,11 @@ export interface StorefrontOptions {
    * wanted already exists under our own name.
    */
   readonly propertyAliases?: Readonly<Record<string, string>>;
+  /**
+   * The window global a theme written elsewhere expects, from the same data
+   * file as the aliases above. Absent means none is emitted.
+   */
+  readonly themeGlobal?: { readonly name: string; readonly answers: readonly string[] } | null;
 }
 
 /**
@@ -1044,6 +1049,20 @@ export class StorefrontHandler {
           shopName: shop.name,
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
+          themeGlobal: {
+            declared: this.options.themeGlobal ?? null,
+            facts: {
+              designMode: input.designMode ?? false,
+              // The path this storefront is served from. One value, shared with
+              // `routes.root_url`, so a theme reading either gets the same answer.
+              root: '/',
+              currency: shop.currency,
+              locale: 'en',
+            },
+            // Carries the render's own nonce, so the tag survives a CSP that
+            // forbids inline script.
+            nonce,
+          },
         }),
       },
     });

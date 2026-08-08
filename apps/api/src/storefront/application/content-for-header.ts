@@ -28,6 +28,7 @@
  */
 
 import { escapeHtml } from '../engine';
+import { renderThemeGlobal, type ThemeGlobalFacts } from '../domain/theme-global';
 
 export interface HeaderInput {
   /** The document title, already decided per page type. */
@@ -43,6 +44,16 @@ export interface HeaderInput {
   readonly locale?: string;
   /** `product`, `article`, or the default `website`. */
   readonly openGraphType?: string;
+  /**
+   * The window global a theme written elsewhere expects, when one is declared.
+   *
+   * Absent means none is emitted — `config/theme-compat.json` is the switch.
+   */
+  readonly themeGlobal?: {
+    readonly declared: { readonly name: string; readonly answers: readonly string[] } | null;
+    readonly facts: ThemeGlobalFacts;
+    readonly nonce?: string | null;
+  };
 }
 
 /**
@@ -60,8 +71,11 @@ export interface HeaderInput {
  * every page, which is worse than none, because a crawler seeing conflicting
  * canonicals ignores both.
  */
-export function renderContentForHeader(_input: HeaderInput): string {
-  return '';
+export function renderContentForHeader(input: HeaderInput): string {
+  const global = input.themeGlobal;
+  if (!global) return '';
+
+  return renderThemeGlobal(global.declared, global.facts, global.nonce);
 }
 
 /**
