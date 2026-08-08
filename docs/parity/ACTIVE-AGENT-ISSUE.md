@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `03` |
 | **Title** | Dev Dashboard stores surface + partner stores request UX |
-| **Status** | `READY_FOR_CODING_AGENT` (rework after REJECT) |
+| **Status** | `WAITING_ANALYST_VERIFY` (rework delivered) |
 | **Gaps in scope** | `B03-002`, `B03-004` |
 | **Detail brief** | `docs/parity/batches/BATCH-03-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -193,13 +193,14 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | `WAITING_ANALYST_VERIFY` |
+| Status | `WAITING_ANALYST_VERIFY` (rework after REJECT) |
 | Gaps claimed fixed | B03-002 (Stores slice), B03-004 |
-| Files changed | `packages/contracts/src/urls.ts` (DEV_STORE_TABS), `apps/web/app/dashboard/[orgId]/{layout,page}.tsx` + `stores/page.tsx` (new), `apps/web/components/{DeveloperShell,DeveloperStores}.tsx` (new), `apps/web/app/partners/[partnerId]/stores/page.tsx` (now a permanent redirect), `apps/web/components/{PartnerShell,PartnerStores,PartnerOverview}.tsx`, `apps/web/app/actions/partners.ts`, `apps/web/middleware.ts`, `apps/api/src/auth/{application/partner-service,infrastructure/partner.repository,domain/messages}.ts`, `apps/api/src/main.ts`, `tools/fitness/src/web.mjs`, 2 new test files |
-| Tests run | `pnpm check` exit 0 (29 checks incl. new `dev-dashboard-owns-stores`); `pnpm ci` exit 0 (1508 tests); both new suites falsified (rule fails both directions; 5 of 6 resolver tests fail without server-side resolution) |
-| Browser verify steps | See BLOCK B — tabs with selection and real rows, nav destination, permanent redirect, anonymous gate, request-by-handle, no raw UUID on Overview |
-| Risks | Client transfer lists transferable stores, not transfers in flight (no such state is recorded — documented rather than faked); Dev Dashboard rail is Stores only; path split, not a `dev.` host (allowed by brief) |
+| Files changed | rework: `packages/contracts/src/urls.ts` (partner prefix), `tools/fitness/src/web.mjs` (cross-link root guard). Earlier in batch: Dev Dashboard routes + shell + stores screen, partner stores redirect, PartnerShell/PartnerStores/PartnerOverview, partner-service resolveStore, partner.repository storeByHandle, messages, main.ts, middleware, 2 test files |
+| Tests run | `pnpm check` exit 0 (29 checks); `pnpm ci` exit 0 (1508 tests); guard falsified by restoring the old helper → FAIL with the naming message, restored → PASS; full rebuild with output visible, both services restarted |
+| Browser verify steps | See BLOCK B — clicking the cross-link lands on Partner Overview 200; old bare path proven 404; tabs/redirect/gate re-proven |
+| Risks | Client transfer lists transferable stores, not transfers in flight (no such state recorded); Dev Dashboard rail is Stores + the link back; path split, not a `dev.` host |
 | Date | 2026-08-08 |
+
 
 
 
