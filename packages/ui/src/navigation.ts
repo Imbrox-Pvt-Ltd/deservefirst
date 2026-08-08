@@ -380,7 +380,10 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
       items: [
         {
           id: 'overview',
-          label: 'Overview',
+          // The reference calls it Home. The id stays `overview` because that
+          // is what a contribution would claim, and renaming ids to match copy
+          // is how a module's override silently stops matching.
+          label: 'Home',
           path: partnerPaths.root(partnerId),
           permission: 'partner.read',
           icon: 'home',
@@ -396,7 +399,10 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
         },
         {
           id: 'apps',
-          label: 'Apps',
+          // "App distribution" in the reference — and the longer name is the
+          // more accurate one: this is what the organisation PUBLISHES, not the
+          // apps installed on a store.
+          label: 'App distribution',
           path: partnerPaths.apps(partnerId),
           permission: 'partner.read',
           icon: 'apps',

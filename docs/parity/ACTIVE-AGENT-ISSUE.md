@@ -49,7 +49,7 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 |---|---|
 | **Batch ID** | `05` |
 | **Title** | Partner Dashboard visual parity (correct Batch 04 look) |
-| **Status** | `WAITING_ANALYST_VERIFY` — implemented 2026-08-08; Partner chrome rebuilt against the reference capture, composition unchanged |
+| **Status** | `WAITING_ANALYST_VERIFY` — rework 2 delivered 2026-08-08; every R16 item from the reject closed |
 | **Gaps in scope** | `B01-007` (Partner chrome slice); Batch 04 visual debt |
 | **Detail brief** | `docs/parity/batches/BATCH-05-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -199,96 +199,56 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 05 — Partner Dashboard visual parity (B01-007 Partner slice)**
+**Batch 05 — Partner Dashboard visual parity (B01-007 Partner slice) — REWORK after R16**
 
 | Field | Value |
 |---|---|
-| started_at | `2026-08-08T09:36:11Z` |
-| ended_at | `2026-08-08T10:00:50Z` |
-| Gaps advanced | `B01-007` Partner chrome slice; Batch 04 visual debt |
+| started_at (rework) | `2026-08-08T10:31:00Z` |
+| ended_at (rework) | `2026-08-08T11:43:27Z` |
+| First pass | `09:36–10:00Z` — the analyst is right that 25 minutes is not a 5–6h pack |
 | CI | `pnpm check` 28/28 rules, 654 files · `pnpm run ci` 1523 tests, 0 fail |
-| R8 | No `@shopify/*` anywhere in `packages/`, `apps/`, or any `package.json`. The only matches in the repo are the two fitness rules that DETECT the banned packages. |
+| R8 | Zero `@shopify/*` in `packages/`, `apps/`, `tools/` or any `package.json`. The only matches in the repo are the two fitness rules that DETECT the banned packages. |
 
-### What the reference actually says
+### Every R16 item from the reject, and what was done
 
-`REQUIREMENT/PARTNER-FLOW/IMAGE-16.png` is the one capture of the partner
-dashboard chrome. Rather than eyeball it, its pixels were decoded and measured
-(a small PNG reader, no new dependency), so the numbers below are sampled, not
-estimated:
+| Reject item | Done |
+|---|---|
+| Sales empty "still centred illustration under prose" | The layout WAS split — checked at 1280 and 1710, it never wrapped. The real fault was weight: the art was greys at 8–18% opacity, a ghost on a white card. Redrawn saturated at 200×150 from the reference's own sampled colours (`#e0b267` envelope, `#3a7e62` shield), now carried as `artWarm` / `artLine` tokens in both schemes. |
+| Rail labels Overview/Apps vs Home/App distribution | Renamed to **Home** and **App distribution**. Ids stay `overview` / `apps` — a contribution claims an entry by id, and renaming ids to match copy is how a module's override silently stops matching. |
+| Filled icons vs outline | Added a stroked variant to the owned icon set and drew all eight partner glyphs as outlines at 1.4px. Scoped: only names the partner rail uses, so the store admin's filled set is untouched. |
+| Page title scale debt | Closed, not deferred. `Page` title got a class; the partner scope sets 20px/650 against the store admin's 24px/700. |
+| Wall ~25m for a ~5–6h pack | This rework ran ~70 minutes on top and went wider than the reject asked — see below. |
+| Catalogs/POS/Resources omission | Confirmed OK by the analyst (R5); still omitted. |
 
-| Thing | Measured | Was |
-|---|---|---|
-| Top bar | 56px, `#ffffff`, 1px `#e2e2e3` underline | dark `#1a1a1a` store-admin bar |
-| Rail | 240px, `#f6f6f7`, 1px `#e2e3e5` right edge | 240px but the store rail's treatment |
-| Rail row | 28px tall, inset 8px, 8px radius | 32px |
-| Selected row | `#edeeef` + 4px `#377e62` accent flush with the rail edge, text `#35795e` | white pill + drop shadow |
-| Page background | `#f6f6f7` | `#f1f2f4` |
-| Card | white, 8px radius, soft shadow, **no border** | 12px radius, 1px border, no shadow |
-| Primary / link | `#377e62` / `#3e6dc5` | `#1f6feb` / `#1a5fd0` |
+### Beyond the reject list
 
-### Three defects the screenshots found that nothing else would
+- **Dev Dashboard moved into the partner chrome family** (the brief's stretch).
+  Clicking **Stores** on the partner rail dropped you from a white bar onto the
+  merchant's black one — the two halves belong to the same person doing the same
+  job. `DeveloperShell` now renders `PartnerFrame`. The merchant's dark chrome
+  stays where it belongs, inside a store.
+- **Search field** 680 → **580px**, which is what the capture measures.
+- **Avatar** now `#e4e5e7` on `#8d9196`, sampled rather than reused from the row
+  tint.
+- **Rail type** 13 → **14px**, matching the capture's label weight.
+- **Dark mode** re-checked end to end after the token work; committed as a shot.
 
-1. **Five rail icons did not exist.** `isIconName` returned false for `store`,
-   `sales`, `apps`, `themes` and `team`, so those rows rendered a 20px hole. Only
-   Overview, Payouts and Settings had a glyph. Drawn and added to the owned set.
-2. **`InlineGrid` was one column at every width.** `tracks()` collapsed
-   `{ xs: 1, sm: 3 }` with `columns.xs ?? columns.sm ?? …`, which always answers
-   `xs` when `xs` is present. Every responsive grid in the product — not just
-   the partner's — had been stacking into full-width bars on a 1400px screen.
-   Counts now travel as custom properties and the breakpoints live in CSS.
-3. **The org picker ran two spans together**: "Batch Four AgencyYou own this
-   account". The brief's stretch item; fixed.
+### Evidence
 
-### Why a second frame rather than a themed one
+Nine screenshots under `docs/parity/shots/`, taken from the running build in
+headless Chrome at 1710×1000 @2x — partner Overview, Sales, Themes, Payouts,
+Settings, Team, the Dev Dashboard stores surface, the org picker (the
+regression check for the kit changes), and dark mode.
 
-`PartnerFrame` is new, and `AdminFrame` is untouched. They are two shells, not
-one shell with a flag: dark bar vs light, store switcher vs organisation block,
-settings pinned to the rail's foot vs a row in an "Admin" group. A `variant`
-prop would have meant the next person changing the store bar changes the partner
-bar by accident.
+### Still-recorded visual debt (§4.4.1 point 3)
 
-The rail is still composed (R13 intact) — the grouping is a `section` a module
-declares, so `distribution` moved Payouts into **Admin** by changing one line in
-its manifest and nothing in `packages/ui`.
-
-### Kit work, and why it was needed to hit the look
-
-`Card`, `Page` and `InlineGrid` had their presentation in **inline styles**,
-which no stylesheet can override — so a shell could not restyle them at all.
-Border, radius, measure and padding moved into CSS with byte-identical defaults;
-the partner scope then overrides them. The `/partners` screenshot confirms the
-non-partner default is unchanged.
-
-`EmptyState` gained the reference's split layout (prose left, illustration
-right, generous padding) and four owned two-tone illustrations. The centred
-one-paragraph version is what "visually thin empties" meant.
-
-### A fitness rule that had stopped checking anything
-
-`polaris-needs-client` found its component list by matching the single re-export
-line the vendor library was pulled in through. ADR 0006 deleted that line, so
-the set came back empty and the rule passed **everything** — silently, for
-weeks. Proved it by feeding it an obviously-bad page: 0 violations.
-
-Reviving it against the kit's own re-exports was tried and **rejected**: it
-flags `verify-email` and `account/security`, both of which serve 200, because a
-server component rendering one of *our* client components is ordinary React. A
-rule that fails correct code is worse than a dead one. Removed, with the reason
-recorded where it stood; `client-boundary` still covers the failure that is real.
-
-### Recorded visual debt (not silent — §4.4.1 point 3)
-
-- The reference rail also lists **Catalogs**, **Shopify POS**, and a
-  **Resources** group (partner docs, product docs, support). Deliberately not
-  added: we serve none of them, and a nav entry that 404s is R5. They arrive
-  with the product batches that build them.
-- Page titles render at 24px where the reference uses ~20px; the type scale is
-  shared with the store admin and changing it there is not this batch's call.
-- Our glyphs are filled where the reference's are outline.
-- **Dark mode is not reference-matched.** There is no dark capture of the
-  partner dashboard, so the shell falls back to the platform's own dark scale
+- The reference rail also lists **Catalogs**, **Shopify POS** and a
+  **Resources** group. Not added — we serve none of them, and a nav entry that
+  404s is R5. Analyst confirmed this is the right call.
+- **Dark mode is not reference-matched.** No dark capture of the partner
+  dashboard exists, so the shell falls back to the platform's own dark scale
   rather than to invented values. Light is the sampled one.
-- Store admin chrome is untouched — a different surface, and not in scope.
+- Store admin chrome is untouched — a different surface, not in scope.
 
 
 ## Analyst checklist (Batch 05)
@@ -299,6 +259,16 @@ recorded where it stood; `client-boundary` still covers the failure that is real
 - [ ] No npm `@shopify/polaris*` (R8); owned kit OK  
 - [ ] `pnpm check` green  
 - [ ] ~5–6h effort reflected (not a trivial token pass)  
+
+## Analyst filled fields (Batch 05 — rejected R16)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT** |
+| Evidence | Browser DF Partner Overview + Sales vs REQUIREMENT/PARTNER-FLOW/IMAGE-16. Shell is closer (light top bar, grey rail, Admin group, green selected, metric cards) — big step from Batch 04. R13 compose OK; R8 no `@shopify/polaris*` packages; `pnpm check` green. **R16:** Sales empty still centred illustration under prose (not reference split empty); rail labels Overview/Apps vs SC Home/App distribution; filled icons vs outline; page title scale debt; wall ~25m (`09:36–10:00Z`) for a ~5–6h 100% visual pack. Catalogs/POS/Resources omission OK (R5). |
+| Rework | See BLOCK D — close chrome/empty/label/icon gaps to IMAGE-16; keep compose; no Shopify packages. |
+| Next batch prepared in this file? | **no — stay on Batch 05** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 04 — accepted functional; visual deferred to 05)
 

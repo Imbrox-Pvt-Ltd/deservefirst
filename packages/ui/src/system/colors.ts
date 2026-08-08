@@ -66,6 +66,18 @@ export interface ColorScale {
 
   /** The ring drawn around whatever the keyboard is on. */
   readonly focusRing: string;
+
+  /**
+   * Illustration colours.
+   *
+   * Two, because an empty-state drawing needs one warm mass to carry it and one
+   * line weight for the paper on top; everything else in the drawings is the
+   * brand or plain white. Named as tokens rather than written into each SVG so
+   * the deferred brand pass moves the illustrations with everything else, and
+   * so dark mode does not need a second set of drawings.
+   */
+  readonly artWarm: string;
+  readonly artLine: string;
 }
 
 const LIGHT: ColorScale = {
@@ -106,6 +118,9 @@ const LIGHT: ColorScale = {
   inverseTextSecondary: '#a5adb6',
 
   focusRing: '#1f6feb',
+
+  artWarm: '#e0b267',
+  artLine: '#d6d9dd',
 };
 
 /**
@@ -166,6 +181,11 @@ const DARK: ColorScale = {
   inverseTextSecondary: '#a5adb6',
 
   focusRing: '#6da3f9',
+
+  // Dimmer than light's, because the same amber on a near-black card is a
+  // headlight. The line weight lifts instead of dropping, for the same reason.
+  artWarm: '#a97f3d',
+  artLine: '#3c434b',
 };
 
 export const SCHEMES = { light: LIGHT, dark: DARK } as const;

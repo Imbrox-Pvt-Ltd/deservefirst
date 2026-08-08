@@ -11,6 +11,12 @@
  * The way back to the partner organisation is explicit, because the split is
  * the point and somebody who lands here needs to know the other half exists —
  * distribution, listings and payouts stayed there.
+ *
+ * It wears the PARTNER chrome, not the merchant admin's. Both halves belong to
+ * the same person doing the same job, and clicking "Stores" on the partner rail
+ * used to drop you from a white bar onto a black one — the reference keeps its
+ * build surface in the partner family, and so does this. The merchant's dark
+ * chrome stays where it belongs, inside a store.
  * Layer: web.
  */
 
@@ -18,7 +24,7 @@ import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { branding } from '@deservefirst/config';
-import { AdminFrame, type NavSection } from '@deservefirst/ui';
+import { PartnerFrame, type NavSection } from '@deservefirst/ui';
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
 import { signOut } from '../app/actions/auth';
@@ -44,6 +50,8 @@ export function DeveloperShell({ orgId, orgName, children }: DeveloperShellProps
             label: 'Stores',
             path: developerPaths.stores(orgId),
             permission: 'partner.read',
+            icon: 'store',
+            position: 10,
           },
           /**
            * The way back to the other half of the split.
@@ -57,6 +65,8 @@ export function DeveloperShell({ orgId, orgName, children }: DeveloperShellProps
             label: 'Partner organization',
             path: partnerPaths.root(orgId),
             permission: 'partner.read',
+            icon: 'home',
+            position: 20,
           },
         ],
       },
@@ -66,23 +76,18 @@ export function DeveloperShell({ orgId, orgName, children }: DeveloperShellProps
   );
 
   return (
-    <AdminFrame
+    <PartnerFrame
       brandName={branding.platformName}
-      release={branding.release}
       sections={sections}
-      // No settings screen here yet; the gear points at the surface that exists
-      // rather than at a route that would 404.
-      settingsPath={developerPaths.stores(orgId)}
-      settingsSelected={false}
       pathname={pathname}
-      store={{ handle: orgId, name: orgName }}
-      stores={[{ handle: orgId, name: orgName }]}
+      organisation={{ id: orgId, name: orgName }}
+      organisations={[{ id: orgId, name: orgName }]}
       onNavigate={(path) => router.push(path)}
       onSearch={() => {}}
-      onSwitchStore={(handle) => router.push(developerPaths.stores(handle))}
+      onSwitchOrganisation={(id) => router.push(developerPaths.stores(id))}
       onSignOut={() => void signOut()}
     >
       {children}
-    </AdminFrame>
+    </PartnerFrame>
   );
 }

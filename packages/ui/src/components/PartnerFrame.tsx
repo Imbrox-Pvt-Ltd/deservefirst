@@ -264,7 +264,7 @@ export function PartnerFrame({
                     onClick={() => onNavigate(item.path)}
                   >
                     <span className="dfp-navrow__icon" aria-hidden="true">
-                      {isIconName(item.icon) ? <Icon name={item.icon} size={18} /> : null}
+                      {isIconName(item.icon) ? <Icon name={item.icon} size={18} outline /> : null}
                     </span>
                     <span className="dfp-navrow__label">{item.label}</span>
                   </button>

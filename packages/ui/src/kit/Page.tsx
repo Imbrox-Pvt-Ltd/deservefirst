@@ -133,11 +133,16 @@ export function Page({
 
           <InlineStack align="space-between" gap="400" blockAlign="start">
             <div style={{ minWidth: 0 }}>
+              {/* The class is what lets a shell set its own title scale: the
+                  store admin's 24px is right for a merchant's workspace and too
+                  large for the reference's partner pages, which sit at 20px. */}
               {title ? (
                 <InlineStack gap="200">
-                  <Text as="h1" variant="headingXl">
-                    {title}
-                  </Text>
+                  <span className="df-page__title">
+                    <Text as="h1" variant="headingXl">
+                      {title}
+                    </Text>
+                  </span>
                   {titleMetadata}
                 </InlineStack>
               ) : null}

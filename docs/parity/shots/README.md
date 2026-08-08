@@ -14,3 +14,7 @@ in this batch.
 | `batch-05-partner-themes.png` | `/partners/{id}/themes` |
 | `batch-05-partner-payouts.png` | `/partners/{id}/payouts` |
 | `batch-05-partner-settings.png` | `/partners/{id}/settings` |
+| `batch-05-partner-team.png` | `/partners/{id}/team` |
+| `batch-05-dev-stores.png` | `/dashboard/{id}/stores` — now the same chrome family |
+| `batch-05-org-picker.png` | `/partners` — outside the shell; the regression check |
+| `batch-05-partner-sales-dark.png` | dark scheme; no reference capture exists, so it uses the platform's own dark scale |

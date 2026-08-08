@@ -112,7 +112,64 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
 };
 
-export function Icon({ name, size = 20 }: { name: IconName; size?: number }): ReactElement {
+/**
+ * The partner rail's glyphs, drawn as strokes rather than solids.
+ *
+ * The reference's admin rail is filled and its PARTNER rail is outline, and
+ * the two do not read the same: eight solid shapes at 20px carry far more
+ * weight than the reference's hairlines, which is what made our rail look
+ * heavier and blockier beside it even once every row finally had an icon.
+ *
+ * Only the names the partner rail uses are here. Anything else falls back to
+ * the filled set, so this cannot quietly change the store admin.
+ */
+const OUTLINE: Partial<Record<IconName, ReactElement>> = {
+  home: <path d="M3.5 8.2 10 3.1l6.5 5.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-3v-4.6h-4v4.6H5a1.5 1.5 0 0 1-1.5-1.5V8.2Z" />,
+  store: <path d="M3.7 3.5h12.6l1.4 3.9H2.3l1.4-3.9ZM3.6 7.4v8.2a1.5 1.5 0 0 0 1.5 1.5h9.8a1.5 1.5 0 0 0 1.5-1.5V7.4M8 17.1v-4.2h4v4.2" />,
+  sales: <path d="M17 10a7 7 0 1 1-3.6-6.1M11.6 7.3 15 7.6l.3-3.4" />,
+  apps: <path d="M3.6 3.6h4.6v4.6H3.6V3.6Zm8.2 0h4.6v4.6h-4.6V3.6ZM3.6 11.8h4.6v4.6H3.6v-4.6Zm10.5 0v4.6m-2.3-2.3h4.6" />,
+  themes: <path d="M3.6 4.1a.5.5 0 0 1 .5-.5h11.8a.5.5 0 0 1 .5.5v11.8a.5.5 0 0 1-.5.5H4.1a.5.5 0 0 1-.5-.5V4.1Zm0 3.2h12.8M8 7.3v9.1" />,
+  finance: <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM10 6v8m-2-5.8a1.8 1.8 0 0 1 1.8-1.6h1.4a1.6 1.6 0 0 1 0 3.2H9.6a1.6 1.6 0 0 0 0 3.2h1.6A1.8 1.8 0 0 0 13 11.4" />,
+  team: <path d="M12.1 6.6a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0Zm2.5 9.8v-1.3c0-2.2-2.3-3.9-5.1-3.9s-5.1 1.7-5.1 3.9v1.3m10.8-9.9a2 2 0 1 0 0-3.4m1.4 8.9h1.3v-1c0-1.3-1-2.4-2.5-2.8" />,
+  settings: <path d="M10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2Zm6.1-1.2.1-1.4-.1-1.4-1.6-.4a4.9 4.9 0 0 0-.6-1.4l.9-1.4-2-2-1.4.9a4.9 4.9 0 0 0-1.4-.6L9.6 2.5 8.2 2.6l-.4 1.6a4.9 4.9 0 0 0-1.4.6l-1.4-.9-2 2 .9 1.4c-.3.4-.5.9-.6 1.4l-1.6.4v2.8l1.6.4c.1.5.3 1 .6 1.4l-.9 1.4 2 2 1.4-.9c.4.3.9.5 1.4.6l.4 1.6h2.8l.4-1.6c.5-.1 1-.3 1.4-.6l1.4.9 2-2-.9-1.4c.3-.4.5-.9.6-1.4l1.6-.4Z" />,
+};
+
+export function Icon({
+  name,
+  size = 20,
+  outline = false,
+}: {
+  name: IconName;
+  size?: number;
+  /** Draws the stroked variant, which the partner rail uses. */
+  outline?: boolean;
+}): ReactElement {
+  const stroked = outline ? OUTLINE[name] : undefined;
+
+  if (stroked) {
+    return (
+      <svg
+        className="df-icon"
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        {stroked}
+      </svg>
+    );
+  }
+
+  return _FilledIcon({ name, size });
+}
+
+function _FilledIcon({ name, size }: { name: IconName; size: number }): ReactElement {
   return (
     <svg
       className="df-icon"

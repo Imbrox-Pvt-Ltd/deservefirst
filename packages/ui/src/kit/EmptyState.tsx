@@ -18,9 +18,8 @@
  * 1000px page is the "sparse" look, and the split layout is what stops a page
  * with nothing on it from reading as a page that failed to load.
  *
- * The illustrations are ours, drawn here as flat shapes on a 160×120 grid.
- * They are deliberately generic — an envelope, a page, a coin — because an
- * illustration that depicts a feature we have not built is a promise.
+ * The illustrations are ours, drawn here as flat shapes on a 200×150 grid and
+ * coloured from tokens so they follow the scheme and the eventual brand pass.
  *
  * The action is a link, not a callback: extension code renders through this
  * (§22.2) and a serialisable prop is the only kind that survives the sandbox.
@@ -48,50 +47,56 @@ export interface EmptyStateProps {
 }
 
 /**
- * Flat two-tone shapes rather than line art.
+ * Illustrations with real colour, at the weight the reference draws them.
  *
- * `currentColor` at a low opacity for the body and the brand for the accent, so
- * one drawing works on both colour schemes without a second asset — a white
- * line-art illustration disappears on a white card, which is how illustration
- * sets end up duplicated per theme.
+ * The first version was greys at 8–18% opacity, which rendered as a ghost on a
+ * white card — technically a split layout, visually an empty card with a smudge
+ * in the corner, and the analyst read it as no illustration at all. The
+ * reference's are saturated: its envelope samples `#e0b267` and its shield
+ * `#3a7e62`. Those two are used here as `--df-art-warm` and the brand, so a
+ * later brand pass moves them with everything else.
+ *
+ * Deliberately generic — an envelope, a coin, a layout, two people. An
+ * illustration depicting a feature we have not built is a promise.
  */
 const ART: Record<EmptyStateArt, ReactElement> = {
   inbox: (
     <>
-      <rect x="16" y="30" width="128" height="66" rx="8" fill="currentColor" opacity="0.08" />
-      <path d="M16 44 76 82a8 8 0 0 0 8 0l60-38" stroke="currentColor" strokeOpacity="0.28" strokeWidth="3" fill="none" />
-      <rect x="44" y="14" width="72" height="46" rx="6" fill="var(--df-surface)" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
-      <rect x="56" y="28" width="34" height="4" rx="2" fill="currentColor" opacity="0.25" />
-      <rect x="56" y="40" width="48" height="4" rx="2" fill="currentColor" opacity="0.15" />
-      <circle cx="120" cy="76" r="16" fill="var(--df-brand)" opacity="0.16" />
+      <rect x="22" y="52" width="156" height="86" rx="10" fill="var(--df-art-warm)" />
+      <path d="M22 60 88 112a12 12 0 0 0 24 0l66-52" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="4" />
+      <rect x="52" y="14" width="96" height="74" rx="8" fill="#ffffff" stroke="var(--df-art-line)" strokeWidth="2" />
+      <rect x="68" y="34" width="48" height="6" rx="3" fill="var(--df-art-line)" />
+      <rect x="68" y="50" width="64" height="6" rx="3" fill="var(--df-art-line)" opacity="0.6" />
+      <path d="M148 66a26 26 0 1 1 0 52 26 26 0 0 1 0-52Z" fill="var(--df-brand)" />
+      <path d="M138 92l7 7 14-14" fill="none" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   money: (
     <>
-      <rect x="20" y="34" width="120" height="58" rx="8" fill="currentColor" opacity="0.08" />
-      <rect x="32" y="22" width="96" height="58" rx="8" fill="var(--df-surface)" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
-      <circle cx="80" cy="51" r="16" fill="var(--df-brand)" opacity="0.18" />
-      <path d="M80 43v16M74 47h9a3 3 0 0 1 0 6h-6a3 3 0 0 0 0 6h9" stroke="var(--df-brand)" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <rect x="44" y="88" width="72" height="4" rx="2" fill="currentColor" opacity="0.15" />
+      <rect x="26" y="58" width="148" height="72" rx="10" fill="var(--df-art-warm)" />
+      <rect x="40" y="26" width="120" height="76" rx="10" fill="#ffffff" stroke="var(--df-art-line)" strokeWidth="2" />
+      <circle cx="100" cy="64" r="26" fill="var(--df-brand)" />
+      <path d="M100 50v28M92 57a6 6 0 0 1 6-5h6a5 5 0 0 1 0 10h-8a5 5 0 0 0 0 10h7a6 6 0 0 0 6-5" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+      <rect x="56" y="112" width="88" height="7" rx="3.5" fill="#ffffff" opacity="0.7" />
     </>
   ),
   layout: (
     <>
-      <rect x="24" y="18" width="112" height="84" rx="8" fill="var(--df-surface)" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
-      <rect x="24" y="18" width="112" height="18" rx="8" fill="var(--df-brand)" opacity="0.16" />
-      <rect x="34" y="46" width="34" height="46" rx="4" fill="currentColor" opacity="0.1" />
-      <rect x="78" y="46" width="48" height="6" rx="3" fill="currentColor" opacity="0.18" />
-      <rect x="78" y="60" width="48" height="6" rx="3" fill="currentColor" opacity="0.12" />
-      <rect x="78" y="74" width="30" height="6" rx="3" fill="currentColor" opacity="0.12" />
+      <rect x="26" y="22" width="148" height="112" rx="10" fill="#ffffff" stroke="var(--df-art-line)" strokeWidth="2" />
+      <path d="M26 32a10 10 0 0 1 10-10h128a10 10 0 0 1 10 10v18H26V32Z" fill="var(--df-brand)" />
+      <rect x="40" y="64" width="46" height="58" rx="6" fill="var(--df-art-warm)" />
+      <rect x="100" y="64" width="60" height="8" rx="4" fill="var(--df-art-line)" />
+      <rect x="100" y="82" width="60" height="8" rx="4" fill="var(--df-art-line)" opacity="0.7" />
+      <rect x="100" y="100" width="38" height="8" rx="4" fill="var(--df-art-line)" opacity="0.5" />
     </>
   ),
   people: (
     <>
-      <rect x="16" y="34" width="128" height="58" rx="8" fill="currentColor" opacity="0.06" />
-      <circle cx="62" cy="46" r="16" fill="var(--df-brand)" opacity="0.18" />
-      <path d="M38 86c0-12 11-20 24-20s24 8 24 20" fill="currentColor" opacity="0.16" />
-      <circle cx="104" cy="52" r="12" fill="currentColor" opacity="0.14" />
-      <path d="M86 86c0-9 8-15 18-15s18 6 18 15" fill="currentColor" opacity="0.1" />
+      <rect x="20" y="60" width="160" height="74" rx="12" fill="var(--df-art-warm)" opacity="0.45" />
+      <circle cx="76" cy="56" r="24" fill="var(--df-brand)" />
+      <path d="M40 122c0-18 16-30 36-30s36 12 36 30" fill="var(--df-brand)" opacity="0.75" />
+      <circle cx="132" cy="66" r="17" fill="#ffffff" stroke="var(--df-art-line)" strokeWidth="2" />
+      <path d="M108 122c0-13 11-22 24-22s24 9 24 22" fill="#ffffff" stroke="var(--df-art-line)" strokeWidth="2" />
     </>
   ),
 };
@@ -99,12 +104,10 @@ const ART: Record<EmptyStateArt, ReactElement> = {
 function Illustration({ art }: { art: EmptyStateArt }) {
   return (
     <svg
-      width="160"
-      height="120"
-      viewBox="0 0 160 120"
-      // The body shapes are drawn in the text colour at low opacity, so the
-      // drawing follows the scheme instead of needing a dark-mode twin.
-      style={{ flex: '0 0 auto', color: color('text') }}
+      width="200"
+      height="150"
+      viewBox="0 0 200 150"
+      style={{ flex: '0 0 auto' }}
       aria-hidden="true"
       focusable="false"
     >

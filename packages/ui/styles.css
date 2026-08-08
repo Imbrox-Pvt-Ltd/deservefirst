@@ -629,6 +629,8 @@ textarea {
   --dfp-accent: var(--df-brand);
   --dfp-accent-ink: var(--df-brand);
   --dfp-row-selected: var(--df-surface-selected);
+  --dfp-avatar: var(--df-surface-selected);
+  --dfp-avatar-ink: var(--df-text-secondary);
 
   display: flex;
   flex-direction: column;
@@ -649,6 +651,8 @@ html.df-scheme-light .dfp-shell {
   --dfp-accent: #377e62;
   --dfp-accent-ink: #35795e;
   --dfp-row-selected: #edeeef;
+  --dfp-avatar: #e4e5e7;
+  --dfp-avatar-ink: #8d9196;
 
   /* Kit components inside the pane read these, so Card, Button, Link and Text
      adopt the partner palette without a single screen asking for it. */
@@ -762,7 +766,8 @@ html.df-scheme-light .dfp-shell {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 680px;
+  /* 578px in the capture, measured edge to edge. */
+  max-width: 580px;
   height: 36px;
   padding: 0 12px;
   border: 1px solid transparent;
@@ -870,8 +875,8 @@ html.df-scheme-light .dfp-shell {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  background: var(--dfp-row-selected);
-  color: var(--dfp-ink-muted);
+  background: var(--dfp-avatar);
+  color: var(--dfp-avatar-ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1013,7 +1018,7 @@ html.df-scheme-light .dfp-shell {
   color: var(--dfp-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-align: left;
 }
@@ -1192,4 +1197,13 @@ html.df-scheme-dark .dfp-main .df-card {
 
 .dfp-main .df-page--narrow {
   max-width: 640px;
+}
+
+/* The reference's partner page titles are 20px semibold, not the store admin's
+   24px bold. Scoped, so the merchant's workspace keeps its own scale. */
+.dfp-main .df-page__title h1 {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
