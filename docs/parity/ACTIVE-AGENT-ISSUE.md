@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `02` |
 | **Title** | Content URL canonicalisation (articles, menus) + Files honesty |
-| **Status** | `READY_FOR_CODING_AGENT` |
+| **Status** | `WAITING_ANALYST_VERIFY` |
 | **Gaps in scope** | `B02-001`, `B02-002`, `B02-005` |
 | **Detail brief** | `docs/parity/batches/BATCH-02-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -192,13 +192,14 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | |
-| Gaps claimed fixed | |
-| Files changed | |
-| Tests run | |
-| Browser verify steps | |
-| Risks | |
-| Date | |
+| Status | `WAITING_ANALYST_VERIFY` |
+| Gaps claimed fixed | B02-001, B02-002, B02-005 (honesty slice) |
+| Files changed | `packages/contracts/src/urls.ts`, `packages/ui/src/navigation.ts`, `apps/api/src/modules/content/content.manifest.ts`, `apps/web/lib/legacy-paths.ts` (new), `apps/web/middleware.ts`, `tools/fitness/src/web.mjs`, routes moved `app/store/[handle]/blogs/**` → `content/articles/**` and `navigation/**` → `content/menus/**` (6 files) |
+| Tests run | `pnpm check` exit 0 (28 fitness checks incl. new `canonical-content-urls`); `pnpm ci` exit 0 (1491 tests); rule falsified by regressing a canonical helper → FAIL, restored → PASS |
+| Browser verify steps | See BLOCK B — canonical lists, 308 redirects with suffix, nav destinations, new/detail routes, Files honesty |
+| Risks | Storefront public `/blogs/{blog}/{post}` unchanged (out of scope per brief); Files remains a placeholder by design |
+| Date | 2026-08-08 |
+
 
 ---
 
