@@ -13,11 +13,12 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { OperatorShell } from '../../components/OperatorShell';
+import { signInUrl } from '../../lib/auth-entry';
 import { currentSession } from '../../lib/stores';
 
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
-  if (!session) redirect(`/login?returnPath=${encodeURIComponent('/platform/apps')}`);
+  if (!session) redirect(signInUrl('/platform/apps'));
 
   // Holding any platform permission IS being an operator — the API derives
   // `accessType` the same way, from holding a platform-category role.

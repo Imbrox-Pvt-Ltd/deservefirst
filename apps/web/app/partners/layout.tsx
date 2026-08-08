@@ -12,10 +12,11 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { signInUrl } from '../../lib/auth-entry';
 import { currentSession } from '../../lib/stores';
 
 export default async function PartnersLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
-  if (!session) redirect(`/login?returnPath=${encodeURIComponent('/partners')}`);
+  if (!session) redirect(signInUrl('/partners'));
   return <>{children}</>;
 }

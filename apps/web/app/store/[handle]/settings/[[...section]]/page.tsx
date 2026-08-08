@@ -8,6 +8,8 @@
 
 import { redirect } from 'next/navigation';
 
+import { signInUrl } from '../../../../../lib/auth-entry';
+
 import { apiFetch } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 import { StoreSettings } from '../../../../../components/StoreSettings';
@@ -35,7 +37,7 @@ export default async function SettingsPage({
   const active = section?.[0] ?? 'general';
 
   const session = await currentSession();
-  if (!session) redirect('/login');
+  if (!session) redirect(signInUrl());
 
   const store = session.stores.find((entry) => entry.handle === handle);
   // A handle this operator has no membership for is a 404 to them, not a

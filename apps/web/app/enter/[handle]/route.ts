@@ -21,17 +21,19 @@
 
 import { redirect } from 'next/navigation';
 
+import { safeReturnPath, signInUrl, storeHandleOf } from '../../../lib/auth-entry';
+
 import { currentSession } from '../../../lib/stores';
 import { scopeSessionToStore } from '../../actions/auth';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ handle: string }> },
 ) {
   const { handle } = await params;
   const session = await currentSession();
 
-  if (!session) redirect(`/lookup?returnPath=${encodeURIComponent(`/store/${handle}`)}`);
+  if (!session) redirect(signInUrl(`/store/${handle}`));
 
   /**
    * The store is resolved from the SESSION's own list, never from the URL.
@@ -43,5 +45,14 @@ export async function GET(
   if (!store) redirect('/');
 
   await scopeSessionToStore(store.id);
-  redirect(`/store/${handle}`);
+
+  /**
+   * On to where they were actually going.
+   *
+   * Only when the path belongs to THIS store: scoping the session to one store
+   * and then following a path into another would land somebody in a store the
+   * session is not scoped to. Anything else falls back to the store home.
+   */
+  const wanted = safeReturnPath(new URL(request.url).searchParams.get('returnPath'));
+  redirect(wanted && storeHandleOf(wanted) === handle ? wanted : `/store/${handle}`);
 }

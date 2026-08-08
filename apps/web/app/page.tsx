@@ -12,11 +12,32 @@ import { redirect } from 'next/navigation';
 
 import { NoStores } from '../components/stores/NoStores';
 import { StorePicker } from '../components/StorePicker';
+import { safeReturnPath, signInUrl, storeHandleOf } from '../lib/auth-entry';
 import { currentSession } from '../lib/stores';
 
-export default async function StoreEntry() {
+export default async function StoreEntry({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await currentSession();
-  if (!session) redirect('/login');
+  const raw = (await searchParams).returnPath;
+  const returnPath = safeReturnPath(typeof raw === 'string' ? raw : null);
+
+  if (!session) redirect(signInUrl(returnPath));
+
+  /**
+   * Somebody on their way somewhere specific does not need to be asked.
+   *
+   * The handle is READ from the path and then looked up in this person's own
+   * memberships — a path naming a store they do not belong to falls through to
+   * the picker rather than being followed. That is the whole reason this is not
+   * a redirect straight to `returnPath`.
+   */
+  const wanted = storeHandleOf(returnPath);
+  if (wanted && session.stores.some((store) => store.handle === wanted)) {
+    redirect(`/enter/${wanted}?returnPath=${encodeURIComponent(returnPath!)}`);
+  }
 
   /**
    * No stores is a DESIGNED screen, not an error. Somebody who has just created
@@ -27,7 +48,13 @@ export default async function StoreEntry() {
 
   // One store means no choice worth making. Through /enter, so the session is
   // scoped on the way — going straight to /store/{handle} arrives unscoped.
-  if (session.stores.length === 1) redirect(`/enter/${session.stores[0]!.handle}`);
+  if (session.stores.length === 1) {
+    const only = session.stores[0]!.handle;
+    // The return path rides along when it belongs to this store; a path for a
+    // different one is dropped rather than followed into the wrong place.
+    const carry = storeHandleOf(returnPath) === only ? returnPath : null;
+    redirect(carry ? `/enter/${only}?returnPath=${encodeURIComponent(carry)}` : `/enter/${only}`);
+  }
 
   return (
     <StorePicker

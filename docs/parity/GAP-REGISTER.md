@@ -1,0 +1,38 @@
+# Parity gap register
+
+Protocol: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md`  
+**Current work for coding agents:** [`ACTIVE-AGENT-ISSUE.md`](./ACTIVE-AGENT-ISSUE.md)  
+Verdicts: `PARITY` · `PARTIAL` · `MISSING` · `BETTER` · `WRONG` · `LICENCE-RISK`
+
+Append-only. One row per finding. Fix in batches; re-verify before the next batch.
+
+| ID | Batch | Date | Surface | SC URL | DF URL | Verdict | Summary | Evidence | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| B01-001 | 01 | 2026-08-08 | Auth / deep link | admin…/store/…/products (deep link after login) | `/lookup?returnPath=/store/acme-us` when opening `/store/acme-us/products` logged out | **WRONG** | Store layout **truncates** return path to `/store/{handle}` only — comment claims full path is preserved. Root cause: `apps/web/app/store/[handle]/layout.tsx` hardcodes returnPath. App Router layouts do not receive the child segment; **middleware** (or equivalent request URL) must own the gate. | Browser: logged-out visit to `/store/acme-us/products` → returnPath lost `/products`. Code contradicts its own file header. | open |
+| B01-002 | 01 | 2026-08-08 | Auth / return after login | SC resumes intended admin URL when possible | Login with `returnPath=/store/acme-us` lands `/` store picker | **WRONG** | `PasswordStep` forces `router.push('/')` on `store-select` and **drops** `returnPath`. Multi-store accounts can never deep-link past the picker even when returnPath names a store they own. Proper fix: store-select page must accept `returnPath`; if it matches a membership, enter that store (or preselect); never discard silently. | Browser login from `/store/acme-us` unauth → picker at `/`. `PasswordStep.tsx` L55–58. | open |
+| B01-003 | 01 | 2026-08-08 | Auth / entry URL | accounts.shopify.com style lookup | Unauth store gate redirects to `/login?…` but live flow is `/lookup?…` | **PARTIAL** | Dual entry (`/login` vs `/lookup`). Gate uses `/login`; successful logout lands `/lookup`. Confusing for bookmarks and SC-shaped mental model. Unify on one canonical identity entry (ADR 0005) and make the other a permanent redirect. | `store/[handle]/layout.tsx` → `/login`; logout → `/lookup`. | open |
+| B01-004 | 01 | 2026-08-08 | Auth / SSO | SC social / shop login | Passkey, Google, Apple, Facebook, WhatsApp buttons | **PARTIAL** | Buttons visible; copy says “coming soon”. Fake affordance risk (R5) if they look clickable as real. Either hide until real providers exist, or disable with clear non-button treatment — do not ship dead OAuth. | Lookup snapshot + banner text. | open |
+| B01-005 | 01 | 2026-08-08 | Auth / gate | — | Unauth → lookup/login with returnPath; logout clears session | **PARITY** (partial chain) | Core email/password gate + logout works. Keep. | Browser exercised. | observed |
+| B01-006 | 01 | 2026-08-08 | Host model | `accounts.` / `admin.` / `partners.` hosts | Single `localhost:5200` path split | **PARTIAL** | Spec/ADR 0005 host map not implemented locally; path-based only. Track for deploy; not a Batch-01 code patch with hardcoded hosts. | ADR 0005 vs local `.env` `DF_ADMIN_ORIGIN`. | deferred-deploy |
+| B01-007 | 01 | 2026-08-08 | Trade dress | SC admin chrome | DF admin Home | **LICENCE-RISK** | Admin IA/chrome is visually very close to SC. Engineering continues on functional/URL parity; counsel must own visual twin risk (ADR 0006). Not an agent “fix pixels” task. | Screenshot Home Acme US. | counsel |
+| B01-008 | 01 | 2026-08-08 | SC access | admin / partners / dev | — | **PARITY** (access) | Store admin + Partners org picker + Partner home + Dev Dashboard Stores all reachable. Earlier “captcha” was **account/org picker** (false alarm). | `partners.shopify.com/organizations` → `/5085509/`; `dev.shopify.com/dashboard/…/stores` | observed |
+| B01-009 | 01 | 2026-08-08 | Auth / security gate | `accounts…/confirm_security_settings?rid=` | no equivalent gate | **MISSING** | SC shows passkeys, 2FA methods On/Off, recovery options before admin. DF has `/account/security` but no post-login review step. | Screenshot SC security review. | open |
+| B02-001 | 02 | 2026-08-08 | Content / blogs URL | `/store/{h}/content/articles` | `/store/{h}/blogs` | **WRONG** | Blog posts path must match SC for theme/app developer muscle memory. Canonical = `content/articles`; keep redirect from `/blogs`. Update `packages/contracts` urls + pages + nav. | Both browsed live. | open |
+| B02-002 | 02 | 2026-08-08 | Content / menus URL | `/store/{h}/content/menus` | `/store/{h}/navigation` | **WRONG** | Menus labelled “Menus” but path is `navigation`. Canonical = `content/menus` + redirect from `/navigation`. | Both browsed live. | open |
+| B02-003 | 02 | 2026-08-08 | Content / Files | `/store/{h}/content/files` | same path | **MISSING** | Path matches; product is placeholder (“not part of this install”). **WP media library blocker.** Needs Storage adapter + real Files module — not a nav hide. | DF Files page screenshot/text. | open |
+| B02-004 | 02 | 2026-08-08 | Content / Pages | `/store/{h}/pages` | `/store/{h}/pages` | **PARITY** (path) | Path OK; depth (editor, templates, SEO) not yet compared. | Both lists open. | observed |
+| B02-005 | 02 | 2026-08-08 | Nav / placeholders | Discounts, Markets, Finance, Agentic, Files | same labels in DF nav | **PARTIAL** | Showing SC nav labels that 404 or placeholder violates R5 if they look fully enabled. Prefer hide-until-ready OR honest disabled state — Files is the worst because Content children look real. | DF Files placeholder copy. | open |
+| B03-001 | 03 | 2026-08-08 | Partner / org picker | `partners…/organizations` | `/partners` | **PARTIAL** | Same idea (pick org / create). SC branded org picker; DF list + create form. OK for v1; host split later. | Both browsed. | observed |
+| B03-002 | 03 | 2026-08-08 | Partner / IA split | Partner Dashboard **+** `dev.shopify.com` Dev Dashboard | Single `/partners/{id}` shell | **MISSING** | SC: Stores/Catalogs/app **build** live on Dev Dashboard; Partner keeps distribution/listing, sales, themes, payouts. DF has no `dev.` surface (ADR 0001 D9 not started). Apps/stores mixed under partner only. | SC Stores href → `dev.shopify.com/…/stores`; App distribution banner “moved to Dev Dashboard”. | open |
+| B03-003 | 03 | 2026-08-08 | Partner / nav coverage | Home, Stores, Sales, App distribution, Catalogs, Themes, Payouts, Partner settings, Organization, Dev dashboard | Overview, Client stores, Apps, Team, Settings | **MISSING** | No Sales/leads, Payouts, Themes marketplace submit, Catalogs, App ads, Organization admin. Team exists on DF (good). | Nav lists compared live. | open |
+| B03-004 | 03 | 2026-08-08 | Partner / stores UX | Dev Dashboard stores: tabs Dev / Client transfer / Collaborations; list + actions | `/partners/{id}/stores`: create form + request-by-**Store ID** | **PARTIAL** | DF has the right verbs (dev store + access request) but: request needs UUID (not email/handle); pending requests on Overview show raw UUID for one store; no transfer/collaboration tabs. | DF Overview “8b786cb5-… — asked for limited access”. | open |
+| B03-005 | 03 | 2026-08-08 | Partner / apps | `/5085509/apps` + Dev Dashboard apps | `/partners/{id}/apps` | **PARTIAL** | SC listing vs build split. DF apps page exists — depth (versions, monitoring) TBD next walk. | SC App distribution page + DF Apps nav. | open |
+
+## Live URL map
+
+- [`URL-MAP-LIVE.md`](./URL-MAP-LIVE.md)
+
+## Batch briefs
+
+- [`batches/BATCH-01-auth-redirects.md`](./batches/BATCH-01-auth-redirects.md)
+- [`batches/BATCH-01-AGENT-BRIEF.md`](./batches/BATCH-01-AGENT-BRIEF.md) — implement B01-001…004 only (do not start B02/B03 until Batch 01 accepted)

@@ -16,6 +16,8 @@
  */
 
 import { useRouter } from 'next/navigation';
+
+import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
 import {
@@ -47,7 +49,15 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
       return;
     }
     setError(null);
-    router.push(result.step === 'store-select' ? '/' : returnPath);
+    // Same rule as the password step: the picker is told where they were
+    // going rather than being handed a bare `/`.
+    router.push(
+      result.step === 'store-select'
+        ? returnPath && returnPath !== '/'
+          ? storePickerUrl(returnPath)
+          : '/'
+        : returnPath,
+    );
     router.refresh();
   });
 

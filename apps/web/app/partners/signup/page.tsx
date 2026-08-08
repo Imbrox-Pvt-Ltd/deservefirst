@@ -11,6 +11,8 @@
 
 import { redirect } from 'next/navigation';
 
+import { signInUrl } from '../../../lib/auth-entry';
+
 import { PartnerStart } from '../../../components/partners/PartnerStart';
 import { currentSession } from '../../../lib/stores';
 
@@ -18,7 +20,7 @@ export default async function PartnerSignupPage() {
   const session = await currentSession();
 
   // Back here afterwards, so the round trip through sign-in is invisible.
-  if (!session) redirect(`/lookup?intent=partner&returnPath=${encodeURIComponent('/partners/signup')}`);
+  if (!session) redirect(signInUrl('/partners/signup', 'partner'));
 
   /**
    * The session summary carries no email today. Rather than widen it for one

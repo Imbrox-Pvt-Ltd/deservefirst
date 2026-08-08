@@ -15,11 +15,12 @@ import { Page } from '@deservefirst/ui';
 
 import { TwoStepSettings } from '../../../components/account/TwoStepSettings';
 import { apiFetch } from '../../../lib/api';
+import { signInUrl } from '../../../lib/auth-entry';
 import { currentSession } from '../../../lib/stores';
 
 export default async function AccountSecurityPage() {
   const session = await currentSession();
-  if (!session) redirect(`/lookup?returnPath=${encodeURIComponent('/account/security')}`);
+  if (!session) redirect(signInUrl('/account/security'));
 
   /**
    * Read fresh rather than from the session summary. Whether two-step is on is

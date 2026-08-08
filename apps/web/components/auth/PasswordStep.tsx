@@ -11,6 +11,8 @@
  */
 
 import { useRouter } from 'next/navigation';
+
+import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
 import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction } from '@deservefirst/ui';
@@ -53,7 +55,15 @@ export function PasswordStep({
     }
 
     if (result.step === 'store-select') {
-      router.push('/');
+      /**
+       * The picker, TOLD where this person was going.
+       *
+       * It used to push a bare `/` and drop `returnPath` on the floor, so a
+       * multi-store account could never deep-link past the picker even when the
+       * path named a store they own (gap B01-002). The picker decides what to
+       * do with it — it is the only place that knows the memberships.
+       */
+      router.push(returnPath && returnPath !== '/' ? storePickerUrl(returnPath) : '/');
       router.refresh();
       return;
     }

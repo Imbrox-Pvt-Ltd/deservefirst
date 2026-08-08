@@ -17,7 +17,10 @@
     "test": "node tools/platform-cli/bin/platform.mjs test",
     "ci": "node tools/platform-cli/bin/platform.mjs ci",
     "typecheck": "pnpm -r exec tsc --noEmit",
-    "smoke:browser": "node tools/smoke/browser-sweep.mjs"
+    "smoke:browser": "node tools/smoke/browser-sweep.mjs",
+    "parity:paste": "node tools/parity/paste.mjs",
+    "parity:a": "node tools/parity/paste.mjs a --copy",
+    "parity:c": "node tools/parity/paste.mjs c --copy"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

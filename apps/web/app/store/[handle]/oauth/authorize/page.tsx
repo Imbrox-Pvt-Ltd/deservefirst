@@ -11,6 +11,8 @@
 
 import { redirect } from 'next/navigation';
 
+import { signInUrl } from '../../../../../lib/auth-entry';
+
 import { apiFetch } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 import { AppConsent } from '../../../../../components/AppConsent';
@@ -41,7 +43,7 @@ export default async function AuthorizePage({
       ),
     );
     redirect(
-      `/login?returnPath=${encodeURIComponent(`/store/${handle}/oauth/authorize?${query.toString()}`)}`,
+      signInUrl(`/store/${handle}/oauth/authorize?${query.toString()}`),
     );
   }
 

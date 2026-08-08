@@ -9,6 +9,8 @@
  */
 
 import { redirect } from 'next/navigation';
+
+import { signInUrl } from '../../../lib/auth-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
@@ -27,9 +29,16 @@ export default async function StoreLayout({
   const { handle } = await params;
   const session = await currentSession();
 
-  if (!session) {
-    redirect(`/login?returnPath=${encodeURIComponent(`/store/${handle}`)}`);
-  }
+  /**
+   * The middleware owns the return path, because it is the only layer that can
+   * see one. A layout is not given the segments below it, so anything built
+   * here would be `/store/{handle}` — which is what this file used to send,
+   * while its header claimed otherwise (gap B01-001).
+   *
+   * Still checked, and deliberately: middleware sees a cookie, not a session.
+   * This is where an expired or forged one is actually caught.
+   */
+  if (!session) redirect(signInUrl());
 
   const store = session.stores.find((entry) => entry.handle === handle);
   if (!store) {

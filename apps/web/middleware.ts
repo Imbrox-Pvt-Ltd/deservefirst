@@ -1,0 +1,84 @@
+/**
+ * Web · middleware.ts
+ * The auth gate, at the only layer that can see the whole URL.
+ *
+ * THIS IS WHY IT EXISTS. The gate used to live in
+ * `app/store/[handle]/layout.tsx`, and an App Router layout is not given the
+ * segments below it — it knows `/store/{handle}` and nothing more. So a
+ * logged-out visit to `/store/{handle}/products/{id}` was sent to sign in with
+ * `returnPath=/store/{handle}`, and after signing in somebody landed on the
+ * store home wondering where the product had gone. The file header claimed the
+ * full path was preserved; the code could not have done it (gap B01-001).
+ *
+ * Middleware runs on the request, so it has the path, the query and nothing
+ * guessed.
+ *
+ * WHAT THIS IS NOT: it is not the authorisation check. It looks for a session
+ * COOKIE and no further — it has no signing secret and no database, and a gate
+ * that judged validity here would be a second opinion able to disagree with the
+ * real one. Pages and layouts still resolve the session properly and still
+ * check membership; this only decides whether it is worth asking. A forged
+ * cookie buys nothing but a page that redirects a moment later.
+ * Layer: web.
+ */
+
+import { NextResponse, type NextRequest } from 'next/server';
+
+import { SESSION_COOKIE, signInUrl } from './lib/auth-entry';
+
+/**
+ * Prefixes that require somebody signed in.
+ *
+ * Listed once, here, rather than repeated as a redirect in each layout — which
+ * is how the two entry points drifted apart in the first place. `/enter` is
+ * absent deliberately: it resolves a store from the session's own list and
+ * already redirects properly when there is none.
+ */
+const PROTECTED = ['/store', '/partners', '/platform', '/create-store', '/account'];
+
+/**
+ * No exceptions, and `/partners/signup` is the one worth explaining.
+ *
+ * It looks like it should be public — it is where somebody with no account goes
+ * to make one. It is not, and cannot be while it sits under
+ * `app/partners/layout.tsx`: that layout gates the whole subtree and, like the
+ * store layout, cannot see which child it is rendering. An exception here would
+ * be overruled one layer down, and a list that claims an exemption it does not
+ * get is the same kind of lie this batch exists to remove.
+ *
+ * Gating it is also the better behaviour today: this sees the real path, so
+ * somebody sent to sign in comes back to `/partners/signup` rather than to
+ * `/partners`, which is where the layout used to send them. Making it genuinely
+ * public means restructuring the partner routes — Batch 03, not this one.
+ */
+function isProtected(pathname: string): boolean {
+  return PROTECTED.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+export function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (!isProtected(pathname)) return NextResponse.next();
+  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+
+  /**
+   * The FULL path, query included.
+   *
+   * Taken from the request rather than rebuilt, so there is nothing to
+   * truncate. A filtered product list is a different destination from the list,
+   * and dropping the query would land somebody somewhere they did not ask for.
+   */
+  const returnPath = `${pathname}${search}`;
+
+  return NextResponse.redirect(new URL(signInUrl(returnPath), request.url));
+}
+
+export const config = {
+  /**
+   * Everything except Next's own assets and the public files.
+   *
+   * Matching broadly and deciding in code keeps the list of protected prefixes
+   * in one readable place; a matcher clever enough to encode them would be a
+   * second source of truth written in a pattern language.
+   */
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|brand/|assets/).*)'],
+};

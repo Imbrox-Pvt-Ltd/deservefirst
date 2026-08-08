@@ -9,6 +9,8 @@
 
 import { redirect } from 'next/navigation';
 
+import { signInUrl } from '../../../../lib/auth-entry';
+
 import { CreateOrganization } from '../../../../components/partners/CreateOrganization';
 import { currentSession } from '../../../../lib/stores';
 
@@ -16,7 +18,7 @@ export default async function CreateOrganizationPage() {
   const session = await currentSession();
   if (!session) {
     redirect(
-      `/lookup?intent=partner&returnPath=${encodeURIComponent('/partners/signup/create-organization')}`,
+      signInUrl('/partners/signup/create-organization', 'partner'),
     );
   }
 

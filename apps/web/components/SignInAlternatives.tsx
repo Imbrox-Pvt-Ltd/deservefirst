@@ -11,13 +11,17 @@
  * That is the point: the reference shows four providers on its login and two on
  * its signup, and a screen that spells them out cannot express that.
  *
- * Methods that are registered but not built render as UNAVAILABLE rather than
- * being dropped. A live-looking button that does nothing reads as a broken site;
- * an absent one makes the screen quietly disagree with the reference. Worth
- * knowing what the design system does with `disabled`: it sets `aria-disabled`
- * and `tabindex="-1"`, NOT the `disabled` attribute, deliberately, so a screen
- * reader can still reach the control. A mouse click therefore still fires an
- * event — inert here only because an unavailable method gets no handler.
+ * A method that is registered but not built IS NOT RENDERED AS A CONTROL
+ * (gap B01-004). It used to draw a disabled Button, which still looks like a
+ * button and still receives a click — the design system sets `aria-disabled`
+ * and `tabindex="-1"` rather than the `disabled` attribute, so the element is
+ * reachable and clickable and simply has no handler. That is the definition of
+ * a dead control, and the standards reject it outright (R5).
+ *
+ * They are named in one sentence instead. The registry still decides what
+ * exists, so the day a provider is built it appears as a real button here with
+ * no edit to this file — which is the behaviour the sentence would otherwise
+ * have to be deleted to reach.
  *
  * Providers are named in text rather than drawn as their logos. We have no
  * licence to those marks and no assets for them.
@@ -39,9 +43,14 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
    * off `kind` rather than a hand-written list so a new provider lands in the
    * right shape without being named here.
    */
-  const stacked = alternatives.filter((method) => method.kind !== 'federated');
-  const tiled = alternatives.filter((method) => method.kind === 'federated');
-  const anyUnavailable = alternatives.some((method) => !method.available);
+  const usable = alternatives.filter((method) => method.available);
+  const stacked = usable.filter((method) => method.kind !== 'federated');
+  const tiled = usable.filter((method) => method.kind === 'federated');
+  const pending = alternatives.filter((method) => !method.available);
+
+  // Nothing to show at all: no rule, no caption, no empty space where a choice
+  // used to be.
+  if (usable.length === 0 && pending.length === 0) return null;
 
   return (
     <BlockStack gap="400">
@@ -65,7 +74,7 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
       </div>
 
       {stacked.map((method) => (
-        <Button key={method.id} size="large" fullWidth disabled={!method.available}>
+        <Button key={method.id} size="large" fullWidth>
           {method.label}
         </Button>
       ))}
@@ -74,23 +83,25 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
         <InlineStack gap="200" wrap={false}>
           {tiled.map((method) => (
             <div key={method.id} style={{ flex: 1, minWidth: 0 }}>
-              <Button fullWidth disabled={!method.available}>
-                {method.label}
-              </Button>
+              <Button fullWidth>{method.label}</Button>
             </div>
           ))}
         </InlineStack>
       ) : null}
 
       {/**
-       * One caption for the whole group. Repeating "coming soon" on six
-       * controls says it six times and explains it none. Absent entirely once
-       * every method works, rather than becoming a line that is no longer true.
+       * The ones that do not exist yet, as a sentence rather than as controls.
+       *
+       * Named, so the screen still says what is coming, and one line rather
+       * than six — repeating "coming soon" on six buttons says it six times and
+       * explains it none. The whole paragraph disappears once every registered
+       * method works, rather than becoming a line that is no longer true.
        */}
-      {anyUnavailable ? (
+      {pending.length > 0 ? (
         <Box>
           <Text as="p" variant="bodySm" tone="subdued" alignment="center">
-            These are coming soon. Use your email and password for now.
+            {pending.map((method) => method.label).join(', ')} are coming soon. Use your email and
+            password for now.
           </Text>
         </Box>
       ) : null}
