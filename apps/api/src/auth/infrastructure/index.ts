@@ -10,4 +10,5 @@
 export * from './identity.repository';
 export * from './session.repository';
 export * from './auth-ports';
+export * from './system-role-sync';
 export * from './verification.repository';

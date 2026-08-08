@@ -69,6 +69,7 @@ import {
   SqlVerificationTokenRepository,
   createAuthPorts,
   sealSessionId,
+  syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
@@ -350,6 +351,30 @@ export async function bootstrap(): Promise<Platform> {
   const storageProvider = createStorageProvider(storageConfig);
   const storageUrlFor = (storeId: StoreId, key: string): string =>
     localStorage.publicUrl(storeId, key);
+
+  /**
+   * Every platform-managed role gains whatever the installed modules declare.
+   *
+   * Here, immediately after sealing, because this is the first moment the
+   * platform knows the full permission catalogue. A role's permissions are a
+   * stored list written when the role was created, so without this a store that
+   * existed before a module was installed can never open it — which is exactly
+   * how a seeded store's owner ended up unable to read the media library the
+   * day the files module landed.
+   *
+   * Additive, and system roles only: a merchant who edited a role meant it.
+   */
+  const roleSync = await syncSystemRoles(
+    executor,
+    registry.permissions().map((entry) => entry.item),
+    dialect,
+  );
+  if (roleSync.rolesUpdated > 0) {
+    console.info(
+      `[Auth] granted ${roleSync.permissionsGranted.join(', ')} to ` +
+        `${roleSync.rolesUpdated} platform-managed role(s)`,
+    );
+  }
 
   // 4. Core services.
   const cache = new CacheService(new MemoryCacheStore());

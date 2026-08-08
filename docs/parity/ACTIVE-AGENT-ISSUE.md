@@ -49,7 +49,7 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 |---|---|
 | **Batch ID** | `06` |
 | **Title** | Files / media library (WordPress wedge) |
-| **Status** | `WAITING_ANALYST_VERIFY` — Files module delivered 2026-08-08; upload proven through the browser's own file input |
+| **Status** | `WAITING_ANALYST_VERIFY` — rework 2026-08-08; proven on the seed store `acme-us` as `dev@acme.test`, plus upload → use |
 | **Gaps in scope** | `B02-003` (Files product — not honesty alone) |
 | **Detail brief** | `docs/parity/batches/BATCH-06-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -199,84 +199,101 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-**Batch 06 — Files / media library (B02-003)**
+**Batch 06 — Files / media library (B02-003) — REWORK after REJECT**
 
 | Field | Value |
 |---|---|
-| started_at | `2026-08-08T14:12:41Z` |
-| ended_at | `2026-08-08T14:45:14Z` |
-| CI | `pnpm check` 28/28 rules, 671 files · `pnpm run ci` 1546 tests, 0 fail (+23 new) |
-| API proof | 24 checks end to end, incl. cross-store isolation |
-| Browser proof | 9 checks driving the real `<input type="file">` over CDP |
+| started_at (rework) | `2026-08-08T14:52:00Z` |
+| ended_at (rework) | `2026-08-08T15:03:06Z` |
+| First pass | `14:12:41Z`–`14:45:14Z` (32.5m — the analyst is right that it was undersized) |
+| CI | `pnpm check` 28/28 rules, 673 files · `pnpm run ci` 1553 tests, 0 fail |
 
-### §9.3 row: Files / media library
+### The reject was a platform bug, not a seed one
 
-**Fixed.** Real upload, real storage adapter path, no fake upload (R5). The
-placeholder that stood at this path is gone.
+`dev@acme.test` could not read the media library on `acme-us`. The cause was not
+that the seed was stale — it was that **a role's permissions are a stored list,
+written once when the role was created, and nothing ever goes back for it**. So
+every role that existed before a module was installed is missing that module's
+permissions permanently. Files made it visible; it was never about Files.
 
-### What is actually built
+The proof is what the fix printed on its first boot:
 
-- **`StorageProvider` was an interface nothing implemented.** It now has a
-  local disk provider, a registry keyed by name, and S3-shaped configuration
-  (`STORAGE_PROVIDER`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`,
-  `STORAGE_PREFIX`, `STORAGE_PUBLIC_URL`). An unregistered name fails at boot,
-  not on a merchant's first upload.
-- **First-party `files` module** (tier A): `File` entity → the platform derived
-  the table from the manifest, so no hand-written DDL. Routes, navigation,
-  permissions and events all declared. 16 modules where there were 15.
-- **The nav placeholder is claimed, not duplicated.** `id: 'files'` with
-  `parentId: 'content'` turns the core rail's "not in this install" row into a
-  real destination — which is what merge-by-id is for.
-- **Admin**: a dense thumbnail grid at full pane width, a sticky side panel with
-  the file's address, alt text, Archive and Delete, an Archived tab in the URL,
-  and honest empty states.
+> `[Auth] granted catalog.publish, catalog.read, catalog.write, checkout.read,
+> checkout.write, content.manage, content.publish, content.read, delivery.read,
+> delivery.write, files.read, files.write, inventory.manage, inventory.read,
+> orders.manage, orders.quote, payments.read, payments.write, store.apps.manage,
+> store.billing.approve, store.billing.read, store.domains.manage,
+> store.messages.read, store.partners.manage, store.redirects.manage,
+> store.themes.manage, store.themes.read, store.webhooks.manage to **135
+> platform-managed role(s)**`
 
-### Things that were decided rather than defaulted
+Twenty-eight permissions, across every store on the install. Store
+administrators could not read the catalogue.
 
-- **Archive ≠ delete (§4.7).** Archiving keeps the bytes and the address
-  working; deleting removes the bytes and keeps the row so the library can still
-  explain the gap. The screen says so in as many words.
-- **Half-uploads are undone.** Bytes first, row second, and the bytes are
-  removed if the row fails — two systems with no shared transaction, so the undo
-  IS the transaction.
-- **SVG is refused**, with the reason in the code: an image everywhere else, a
-  script host when served from our own origin.
-- **Unknown extensions serve as `application/octet-stream`** with `nosniff`, so
-  the safe direction to be wrong in is "downloads" rather than "executes".
-- **The generic read surface is off for this resource.** A file row without its
-  address is unusable and the address is not a column — it comes from whichever
-  provider is configured. Two handlers on one path also refuse to boot, which is
-  how this was found.
+**Fixed as reconciliation, not as data.** `reconcileSystemRoles` (domain, pure)
+computes what each system role is missing; `syncSystemRoles` applies it at boot,
+right after the registry is sealed — the first moment the platform knows the
+full catalogue. It is:
 
-### A store-admin bug this uncovered
+- **additive** — nothing is ever revoked, because revoking is a decision that
+  has to be made somewhere a person reads, not as a side effect of booting;
+- **system roles only** — a merchant who edited "Staff" to remove refunds meant
+  it;
+- **scope-respecting** — a store role never gains `partner.*` or `platform.*`;
+- **quiet when correct** — a steady-state boot writes nothing.
 
-`.df-main > *` applied `min-height: 100%` to **every** child of the content
-pane. The layout renders notices above the page, so the confirm-your-email
-banner was given a viewport of its own and pushed the actual screen ~1000px
-down. Every newly created store saw an apparently blank admin on every screen.
-Now `:last-child`. Found because the Files grid rendered perfectly in the HTML
-and was nowhere on the screenshot.
+A migration was rejected: it runs once, and modules are installed continuously.
 
-### Recorded debt
+### The seed was also wrong, separately
 
-- **No SC Files capture exists in `REQUIREMENT/`**, so §4.4.1's side-by-side
-  could not be done for this screen. It matches the store admin chrome that was
-  accepted in Batch 05's family, and the visual comparison against SC Files is
-  left open in the register rather than claimed.
-- No image transforms, variants or CDN pipeline — the grid uses the original and
-  the browser scales it. Honest at this size, wrong at a hundred thousand files.
-- No file picker on pages/products yet (brief listed it as stretch); the
-  contracts export exists for it.
+It gave the user an organization role loaded with every module permission and
+created **no store-scoped role**, which is not what `StoreProvisioningService`
+does. Now it seeds the real shape — a `Store administrator` per store — so the
+seed exercises the same path a real merchant does, and the reconciler keeps it
+current from here.
+
+### Depth added (the pack was undersized)
+
+**Upload → use**, the brief's stretch and the actual point of a media library:
+the page editor offers **Insert image**, opens a picker of the store's images,
+and inserts an `<img>` carrying the file's address *and its alt text* — so a
+picture described once is described everywhere it is used. Proven end to end:
+inserted, saved, still there after a reload.
+
+### Proof, on the analyst's own path
+
+- `dev@acme.test` → `acme-us` → `/content/files`: **200**, real library.
+- 9 browser checks driving the real `<input type="file">` on the **seed** store.
+- 7 upload → use checks on a seeded page.
+- 24 API checks including cross-store isolation.
+- 7 new domain tests for the reconciliation, including that a customised role is
+  left alone and that nothing is revoked.
+
+### Recorded debt (unchanged)
+
+- **No SC Files capture in `REQUIREMENT/`**, so §4.4.1's side-by-side cannot be
+  run for this screen; open in the register rather than claimed.
+- No image transforms/CDN variants; the grid uses originals.
 
 
 ## Analyst checklist (Batch 06)
 
-- [ ] `/store/{h}/content/files` is real product UI (not placeholder)  
-- [ ] Upload → appears in list after reload  
-- [ ] Cross-store isolation  
-- [ ] StorageProvider / injectability (R13); no `@shopify/*` (R8)  
-- [ ] Visual density vs SC Files (R16)  
-- [ ] `pnpm check` green; ~5–6h pack  
+- [ ] `/store/{h}/content/files` is real product UI (not placeholder) — **seed path fails permission**  
+- [ ] Upload → appears in list after reload — agent shot only; seed not proven  
+- [ ] Cross-store isolation — agent API claim; not re-proven here  
+- [x] StorageProvider / injectability (R13); no `@shopify/*` (R8)  
+- [ ] Visual density vs SC Files (R16) — no SC capture; debt recorded; deferred until seed path works  
+- [ ] `pnpm check` green; ~5–6h pack — **wall 32.5m (`14:12:41Z`–`14:45:14Z`)** undersized §3.6.1  
+
+## Analyst filled fields (Batch 06 — REJECT)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT** |
+| Evidence | Wall clock **32.5 minutes** (`2026-08-08T14:12:41Z` → `14:45:14Z`) vs ~5–6h pack (§3.6.1). Live browser as `dev@acme.test` → `/store/acme-us/content/files`: **"No assigned role grants files.read."** — seed owner role not updated when `files` module landed. Agent shots prove UI+upload on a fresh `files-ui-*` store, not the seed path. R13 LocalStorageProvider + registry present; R8 clean. Visual vs SC Files: no REQUIREMENT capture (debt OK if product ACCEPT). |
+| Rework | See BLOCK D — grant `files.*` to existing system/owner roles (or re-seed + prove on `acme-us`); upload→list on seed store; keep StorageProvider. Enlarge remaining Files depth if still under ~5–6h. |
+| Next batch prepared in this file? | **no — stay on Batch 06** |
+| Date | 2026-08-08 |
 
 ## Analyst filled fields (Batch 05 — ACCEPT after rework 3)
 

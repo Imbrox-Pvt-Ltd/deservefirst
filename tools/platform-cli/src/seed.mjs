@@ -159,6 +159,37 @@ export async function seed(root, options = {}) {
     await identity.createRole({ id: SEED.role, organizationId: SEED.org, storeId: null, category: 'organization', name: owner.name, description: '', permissions, system: true, grantsApproval: true });
     await identity.assignRole({ id: 'seed-ra', organizationId: SEED.org, userId: SEED.user, roleId: SEED.role, storeId: null });
 
+    /**
+     * A STORE role per store, the way `StoreProvisioningService` makes one.
+     *
+     * The seed used to hand the organization role every module permission and
+     * stop there, which is not how a store created through the product works —
+     * that gets a store-scoped "Store administrator". The difference is
+     * invisible until a module declares a store permission after the seed ran:
+     * the organization role holds organization-category permissions, so it
+     * never gains it, and the seeded owner is the one merchant on the platform
+     * who cannot open the new feature. That is exactly how the media library
+     * looked broken on `acme-us` while working everywhere else.
+     *
+     * Seeding the real shape means the boot-time reconciliation keeps these
+     * current from now on, for the same reason it keeps every other store's.
+     */
+    const storeAdmin = SYSTEM_ROLES.find((role) => role.key === 'store-admin');
+    const storePermissions = [...new Set([...storeAdmin.permissions, ...tenantPermissions])]
+      .filter((key) => !isPlatformPermission(key) && !key.startsWith('partner.'));
+
+    for (const storeId of [SEED.storeA, SEED.storeB]) {
+      await identity.createRole({
+        id: `seed-role-store-${storeId}`, organizationId: SEED.org, storeId,
+        category: 'store', name: storeAdmin.name, description: '',
+        permissions: storePermissions, system: true, grantsApproval: true,
+      });
+      await identity.assignRole({
+        id: `seed-ra-store-${storeId}`, organizationId: SEED.org,
+        userId: SEED.user, roleId: `seed-role-store-${storeId}`, storeId,
+      });
+    }
+
     // The operator: holds the platform permissions and nothing else, so the
     // seed demonstrates the separation rather than merely permitting it.
     await identity.createUser(

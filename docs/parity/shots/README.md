@@ -26,6 +26,8 @@ in this batch.
 | `batch-06-files-library.png` | `/store/{handle}/content/files` — real thumbnails served from storage, sizes and pixel dimensions read from each file's own header |
 | `batch-06-files-detail.png` | A file open: its address, alt text, Archive and Delete, taken straight after a real browser upload |
 | `batch-06-files-archived.png` | The Archived tab, with an honest empty state |
+| `batch-06-files-seed-store.png` | The same library on the **seed** store `acme-us` as `dev@acme.test` — the path the first attempt failed on |
+| `batch-06-page-image-picker.png` | Upload → use: a library image inserted into a page body, saved, and still there after a reload |
 
 There is **no SC Files capture in `REQUIREMENT/`**, so unlike Batch 05 these
 were not measured against a reference. They match the store admin chrome the

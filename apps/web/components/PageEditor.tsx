@@ -28,9 +28,24 @@ import {
 } from '@deservefirst/ui';
 
 import { savePage, setPageStatus } from '../app/actions/content';
-import type { PageDto } from '../lib/types';
+import type { FileDto, PageDto } from '../lib/types';
 
-export function PageEditor({ handle, page }: { handle: string; page: PageDto }) {
+export function PageEditor({
+  handle,
+  page,
+  /**
+   * The store's images, for inserting into the body.
+   *
+   * Passed in rather than fetched here so this stays a form. Empty when the
+   * media library is not installed or holds nothing, and the control says so
+   * instead of opening an empty picker.
+   */
+  images = [],
+}: {
+  handle: string;
+  page: PageDto;
+  images?: readonly FileDto[];
+}) {
   const router = useRouter();
   const [title, setTitle] = useState(page.title);
   const [body, setBody] = useState(page.body);
@@ -38,6 +53,7 @@ export function PageEditor({ handle, page }: { handle: string; page: PageDto }) 
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [picking, setPicking] = useState(false);
 
   const dirty = title !== page.title || body !== page.body || slug !== page.handle;
 
@@ -105,15 +121,93 @@ export function PageEditor({ handle, page }: { handle: string; page: PageDto }) 
                     onChange={setTitle}
                     disabled={pending}
                   />
-                  <TextField
-                    label="Content"
-                    value={body}
-                    multiline={12}
-                    autoComplete="off"
-                    onChange={setBody}
-                    disabled={pending}
-                    helpText="A published page cannot be empty."
-                  />
+                  <BlockStack gap="200">
+                    <TextField
+                      label="Content"
+                      value={body}
+                      multiline={12}
+                      autoComplete="off"
+                      onChange={setBody}
+                      disabled={pending}
+                      helpText="A published page cannot be empty."
+                    />
+
+                    {/**
+                      * Upload once, use anywhere: the point of a media library
+                      * is that a picture reaches a page without anyone copying
+                      * a URL by hand. The button says how many are available,
+                      * because opening a picker to find it empty is worse than
+                      * being told.
+                      */}
+                    <InlineStack gap="200" blockAlign="center">
+                      <Button
+                        size="slim"
+                        disabled={pending || images.length === 0}
+                        onClick={() => setPicking((open) => !open)}
+                      >
+                        {picking ? 'Close image picker' : 'Insert image'}
+                      </Button>
+                      <Text as="span" tone="subdued" variant="bodySm">
+                        {images.length === 0
+                          ? 'Upload an image in Content → Files to insert one here.'
+                          : `${images.length} image${images.length === 1 ? '' : 's'} in this store's files`}
+                      </Text>
+                    </InlineStack>
+
+                    {picking ? (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                          gap: 8,
+                          maxHeight: 280,
+                          overflowY: 'auto',
+                          padding: 8,
+                          border: '1px solid var(--df-border)',
+                          borderRadius: 8,
+                        }}
+                      >
+                        {images.map((image) => (
+                          <button
+                            key={image.id}
+                            type="button"
+                            data-picker-file={image.id}
+                            title={image.name}
+                            style={{
+                              padding: 0,
+                              border: '1px solid var(--df-border)',
+                              borderRadius: 6,
+                              background: 'var(--df-surface)',
+                              cursor: 'pointer',
+                              overflow: 'hidden',
+                              aspectRatio: '1 / 1',
+                            }}
+                            onClick={() => {
+                              /**
+                               * Alt text comes from the file, so a picture
+                               * described once is described everywhere it is
+                               * used — which is the difference between a media
+                               * library and a folder.
+                               */
+                              const alt = (image.alt || image.name).replace(/"/g, '&quot;');
+                              setBody(
+                                `${body}${body.endsWith('\n') || body === '' ? '' : '\n'}<img src="${image.url}" alt="${alt}">\n`,
+                              );
+                              setPicking(false);
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={image.url}
+                              alt={image.alt || image.name}
+                              loading="lazy"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </BlockStack>
                 </BlockStack>
               </Box>
             </Card>
