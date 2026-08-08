@@ -33,6 +33,19 @@ import { escapeHtml } from '../engine';
 export interface PlatformPageOptions {
   /** The hostname that was asked for, shown back so the typo is visible. */
   readonly host?: string;
+  /**
+   * Why there is nothing here, when the platform can tell.
+   *
+   * `unknown` is the default and the safe one: an address nobody owns. A store
+   * that EXISTS but has no theme is a different situation with a different
+   * audience — it is almost always the merchant who has just made it, clicking
+   * "View store" — and telling them there is no store at their own address is
+   * both wrong and alarming.
+   *
+   * Never says which stores exist: `no-theme` is only ever reached for a host
+   * that resolved, so it discloses nothing a visitor could not already infer.
+   */
+  readonly reason?: 'unknown' | 'no-theme';
 }
 
 /**
@@ -88,7 +101,18 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
 </head>
 <body>
 <main>
-  <h1>There's no store at this address</h1>
+  ${
+    options.reason === 'no-theme'
+      ? `<h1>This store has no theme yet</h1>
+  ${host ? `<p>Nothing is published at <code>${host}</code> until a theme is installed.</p>` : ''}
+  <p>
+    If this is your store, choose a theme in your admin under Online Store and it
+    will start answering here. Nothing else is wrong with it.
+  </p>
+  <div class="actions">
+    <a class="button" href="${marketing}">About ${platform}</a>
+  </div>`
+      : `<h1>There's no store at this address</h1>
   ${host ? `<p>Nothing is published at <code>${host}</code>.</p>` : ''}
   <p>
     The address may be mistyped, or the store may have moved or closed.
@@ -97,7 +121,8 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
   <div class="actions">
     <a class="button" href="${marketing}">About ${platform}</a>
     <a class="quiet" href="${marketing}/start">Open your own store</a>
-  </div>
+  </div>`
+  }
   <footer>
     Hosted on ${platform}. Need a hand? <a href="mailto:${support}">${support}</a>
   </footer>

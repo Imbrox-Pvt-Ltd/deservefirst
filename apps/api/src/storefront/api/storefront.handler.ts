@@ -437,7 +437,11 @@ export class StorefrontHandler {
           'x-robots-tag': 'noindex, nofollow',
           'cache-control': 'no-store',
         },
-        body: renderStoreNotFoundPage({ host: normaliseHost(input.host) }),
+        body: renderStoreNotFoundPage({
+          host: normaliseHost(input.host),
+          // Only asked on the way to a 404, and only when the resolver can say.
+          reason: (await this.resolver.explain?.(normaliseHost(input.host))) ?? 'unknown',
+        }),
         cacheKey: null,
       };
     }

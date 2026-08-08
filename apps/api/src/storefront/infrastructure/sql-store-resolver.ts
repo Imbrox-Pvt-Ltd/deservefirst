@@ -230,6 +230,30 @@ export class SqlStoreResolver implements StoreResolver {
    * there resolves to nothing rather than to a half-rendered page — an empty
    * storefront is a clearer failure than one missing every section.
    */
+  /**
+   * Why a host resolved to nothing.
+   *
+   * Deliberately a SECOND query on the 404 path rather than a richer return
+   * from `resolve`: the hot path is a request that finds a store, and it should
+   * not carry the cost of explaining a case it is not in.
+   */
+  async explain(host: string): Promise<'unknown' | 'no-theme'> {
+    const normalised = host.trim().toLowerCase().replace(/:\d+$/, '');
+    const handle = this.handleFor(normalised);
+    const rows =
+      handle !== null
+        ? await this.storeByHandle(handle)
+        : await this.storeByConnectedDomain(normalised);
+
+    const row = rows[0];
+    if (!row) return 'unknown';
+    // A closed store is not "here but unfinished" — it is gone, as far as a
+    // visitor is concerned, and saying otherwise would announce it still exists.
+    if (String(row.status ?? 'active') === 'closed') return 'unknown';
+
+    return (await this.themeFor(String(row.id))) ? 'unknown' : 'no-theme';
+  }
+
   private async themeFor(storeId: string): Promise<{
     source: ThemeSource & { manifest(): Promise<ReadonlySet<string>> };
     /** The version reference, which becomes part of every asset URL. */

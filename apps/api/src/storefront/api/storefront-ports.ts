@@ -286,6 +286,20 @@ export interface ResolvedStore {
  */
 export interface StoreResolver {
   resolve(host: string): Promise<ResolvedStore | null>;
+  /**
+   * Why `resolve` answered nothing, when that can be told apart cheaply.
+   *
+   * OPTIONAL, and called only on the way to a 404 — never on a request that
+   * found a store. `resolve` returns null for three different situations and a
+   * visitor deserves the right one: a host nobody owns, and a store that exists
+   * but has no theme, are the same answer to the transport and completely
+   * different answers to a person. The second is almost always the merchant who
+   * just made it, clicking "View store".
+   *
+   * Optional so an implementation that cannot tell — a test double, a fixture —
+   * simply does not have it, and the honest default is used.
+   */
+  explain?(host: string): Promise<'unknown' | 'no-theme'>;
 }
 
 /**
