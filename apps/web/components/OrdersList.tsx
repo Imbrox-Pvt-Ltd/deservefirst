@@ -152,7 +152,6 @@ export function OrdersList({
       columns={columns}
       views={views}
       state={state}
-      secondaryActions={[{ label: 'Export', onAction: () => state.openDialog('export') }]}
       onRowClick={(row) => router.push(`/store/${handle}/orders/${row.id}`)}
     />
   );

@@ -113,6 +113,15 @@ export function ListScreen<T extends { id: string }>({
 
           <IndexTable
             resourceName={resourceName}
+            /**
+             * Selection only where something can act on it.
+             *
+             * `IndexTable` says it plainly: a selection column on a table with
+             * no bulk actions is a column of dead controls. This screen never
+             * asked, so every list drew one whether or not anything could be
+             * done with what you picked.
+             */
+            selectable={bulkActions.length > 0}
             itemCount={rows.length}
             selectedItemsCount={allResourcesSelected ? 'All' : selectedResources.length}
             onSelectionChange={handleSelectionChange}

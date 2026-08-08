@@ -125,20 +125,20 @@ export function EntityList<T extends { id: string }>({
       primaryAction={
         createLabel ? { label: createLabel, onAction: () => router.push(`${base}/new`) } : undefined
       }
-      secondaryActions={[{ label: 'Export', onAction: () => state.openDialog('export') }]}
-      bulkActions={[
-        {
-          id: 'edit',
-          label: 'Bulk edit',
-          onAction: (ids) =>
-            router.push(
-              `/store/${handle}/bulk/${resourceName.singular}?resource_name=${resourceName.singular}` +
-                `&return_to=${encodeURIComponent(`${pathname}?${searchParams.toString()}`)}` +
-                `&ids=${ids.join(',')}`,
-            ),
-        },
-        { id: 'delete', label: 'Delete', destructive: true, onAction: () => state.openDialog('delete') },
-      ]}
+      /**
+       * No bulk actions, because none of them existed.
+       *
+       * Export, Bulk edit and Delete each wrote a value into the URL that
+       * nothing read, so all three changed the address bar and did nothing
+       * else. Nor is there anything to wire them to: no route serves CSV,
+       * `/store/{handle}/bulk/{entity}` has no screen, and NOT ONE of the
+       * twelve collections this component serves has a DELETE handler — the
+       * composed route table declares them, but modules mount their own
+       * controllers and none implements it.
+       *
+       * Removed rather than disabled: a button that does nothing is a worse
+       * promise than no button. Each comes back the day its backend does.
+       */
       onRowClick={(row) => router.push(`${base}/${row.id}`)}
       emptyState={
         <Text as="p" tone="subdued">

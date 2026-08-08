@@ -124,23 +124,12 @@ export function ProductsList({
         label: 'Add product',
         onAction: () => router.push(`/store/${handle}/products/new`),
       }}
-      secondaryActions={[
-        { label: 'Export', onAction: () => state.openDialog('export') },
-        { label: 'Import', onAction: () => state.openDialog('import') },
-      ]}
+      /**
+       * Export and Import are GONE rather than disabled: both wrote a value
+       * into the URL that nothing read. No route serves CSV. They can come back
+       * the day one does.
+       */
       bulkActions={[
-        {
-          id: 'edit',
-          label: 'Bulk edit',
-          // The generic bulk editor: one route serves every entity, parameterised
-          // by which fields are editable.
-          onAction: (ids) =>
-            router.push(
-              `/store/${handle}/bulk/product?resource_name=Product&edit=title,status,vendor&return_to=${encodeURIComponent(
-                `${pathname}?${searchParams.toString()}`,
-              )}&ids=${ids.join(',')}`,
-            ),
-        },
         {
           id: 'archive',
           label: 'Archive',
