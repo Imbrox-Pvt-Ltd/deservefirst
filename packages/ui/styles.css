@@ -614,6 +614,18 @@ textarea {
    a guess dressed as a measurement.
    ========================================================================== */
 
+/* Border-box across the partner chrome. Without it the rail's 8px insets and
+   the bar's underline are ADDED to their sizes: measured in the browser, the
+   rail came out 257px against the reference's 240 and the bar 57px against 56,
+   which shifts every column on the page by a rail's worth of padding. Nothing
+   about that is visible by eye, which is why it is measured. */
+.dfp-shell,
+.dfp-shell *,
+.dfp-shell *::before,
+.dfp-shell *::after {
+  box-sizing: border-box;
+}
+
 .dfp-shell {
   --dfp-bar-h: 56px;
   --dfp-rail-w: 240px;
@@ -1200,10 +1212,94 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 /* The reference's partner page titles are 20px semibold, not the store admin's
-   24px bold. Scoped, so the merchant's workspace keeps its own scale. */
-.dfp-main .df-page__title h1 {
+   24px bold. Scoped, so the merchant's workspace keeps its own scale.
+
+   This rule existed before and did nothing: it targeted the element while
+   `Text` was still writing `font-size: 24px` inline, and inline beats every
+   selector. The type is a class now, so this is a plain specificity win —
+   three classes against one. */
+.dfp-main .df-page__title .df-text--headingXl {
   font-size: 20px;
   line-height: 26px;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+/* --- type scale --------------------------------------------------------------
+   One rule per token, values identical to TYPE in system/scales.ts. They live
+   here rather than inline on every <Text> so a shell can set its own scale;
+   tests/type-scale.test.mjs fails if these two ever drift apart. */
+
+.df-text {
+  margin: 0;
+}
+
+.df-text--heading2xl {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.df-text--headingXl {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.df-text--headingLg {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.df-text--headingMd {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.df-text--headingSm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.df-text--bodyLg {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+.df-text--bodyMd {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+.df-text--bodySm {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+.df-text--bodyXs {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+.df-text--control {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
 }

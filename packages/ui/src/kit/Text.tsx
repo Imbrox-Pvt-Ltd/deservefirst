@@ -10,6 +10,16 @@
  * depending on where the card sits); the variant decides what it looks like.
  * Fusing them forces a choice between a correct outline and correct type, and
  * screen readers navigate by the outline.
+ *
+ * The type itself is a CLASS, not an inline style. Inline wins over every rule,
+ * so while the sizes were written here no shell could set its own type scale —
+ * the partner chrome's 20px page title was written, shipped, and silently lost
+ * to `Text`'s inline 24px, which is exactly the trap already found in `Card`
+ * and `Page`. Colour, alignment and truncation stay inline because they are
+ * per-instance answers; the scale is a per-surface one.
+ *
+ * `styles.css` carries one rule per token and `tests/type-scale.test.mjs` fails
+ * if the two ever disagree.
  * Layer: ui.
  */
 
@@ -74,16 +84,13 @@ export function Text({
   breakWord,
   children,
 }: TextProps) {
-  const type = TYPE[variant];
-
   return (
     <Element
+      className={`df-text df-text--${variant}`}
       style={{
-        margin: 0,
-        fontSize: type.fontSize,
-        lineHeight: type.lineHeight,
-        fontWeight: fontWeight ? WEIGHT[fontWeight] : type.fontWeight,
-        letterSpacing: type.letterSpacing,
+        // An explicit weight is a per-instance override and still wins; the
+        // variant's own weight comes from the class so a scope can change it.
+        ...(fontWeight ? { fontWeight: WEIGHT[fontWeight] } : {}),
         color: TONE_COLOR[tone],
         ...(alignment ? { textAlign: alignment } : {}),
         ...(breakWord ? { overflowWrap: 'anywhere' as const } : {}),

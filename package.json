@@ -20,7 +20,8 @@
     "smoke:browser": "node tools/smoke/browser-sweep.mjs",
     "parity:paste": "node tools/parity/paste.mjs",
     "parity:a": "node tools/parity/paste.mjs a --copy",
-    "parity:c": "node tools/parity/paste.mjs c --copy"
+    "parity:c": "node tools/parity/paste.mjs c --copy",
+    "parity:visual": "node tools/parity/visual-check.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
