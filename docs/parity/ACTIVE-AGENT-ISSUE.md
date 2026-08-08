@@ -24,7 +24,7 @@ Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
 |---|---|
 | **Batch ID** | `02` |
 | **Title** | Content URL canonicalisation (articles, menus) + Files honesty |
-| **Status** | `READY_FOR_CODING_AGENT` (rework after REJECT) |
+| **Status** | `WAITING_ANALYST_VERIFY` (rework delivered) |
 | **Gaps in scope** | `B02-001`, `B02-002`, `B02-005` |
 | **Detail brief** | `docs/parity/batches/BATCH-02-AGENT-BRIEF.md` |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -192,13 +192,14 @@ If REJECT or START next batch: human pastes BLOCK D to the coding agent, then pa
 
 | Field | Value |
 |---|---|
-| Status | `WAITING_ANALYST_VERIFY` |
+| Status | `WAITING_ANALYST_VERIFY` (rework after REJECT) |
 | Gaps claimed fixed | B02-001, B02-002, B02-005 (honesty slice) |
-| Files changed | `apps/web/lib/create-forms.ts`, `apps/web/components/BlogPostEditor.tsx`, `apps/web/components/MenuEditor.tsx`, `apps/web/app/actions/content-editing.ts`, `apps/web/app/actions/content.ts`, `apps/web/app/store/[handle]/content/articles/[id]/page.tsx`, `apps/web/app/store/[handle]/content/menus/[id]/page.tsx`, `apps/web/app/store/[handle]/content/{articles,menus}/**` header comments, `packages/ui/src/components/AdminFrame.tsx`, `tools/fitness/src/web.mjs` (literal scan) |
-| Tests run | `pnpm check` exit 0 (28 fitness incl. `canonical-content-urls`); rule falsified by restoring `/blogs` in create-forms → FAIL; restored → PASS; `pnpm --filter @deservefirst/ui build` ok |
-| Browser verify steps | See BLOCK B — leftover path migration + Content children open on canonical URLs |
-| Risks | Storefront public `/blogs/{blog}/{post}` unchanged (out of scope); Files remains honest placeholder (B02-003 out of scope) |
+| Files changed | rework: `packages/ui/src/navigation.ts` (canonicalNavPath guard), `packages/ui/tests/navigation-canonical.test.mjs` (new). Earlier in batch: `packages/contracts/src/urls.ts`, `apps/api/src/modules/content/content.manifest.ts`, `apps/web/lib/legacy-paths.ts`, `apps/web/middleware.ts`, `tools/fitness/src/web.mjs`, 6 route files moved |
+| Tests run | `pnpm check` exit 0 (28 checks); `pnpm ci` exit 0 (1496 tests); guard falsified (2 fail without it); full rebuild of contracts/ui/api/web with output visible; BOTH services restarted |
+| Browser verify steps | See BLOCK B — rail hrefs/selection with zero redirects, running-API nav payload, 308s, Files honesty |
+| Risks | Nav items are buttons not anchors (pre-existing, outside batch); storefront public `/blogs/{blog}/{post}` unchanged by design |
 | Date | 2026-08-08 |
+
 
 
 ---
