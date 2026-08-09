@@ -320,14 +320,21 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
-        return toPageDto(
-          await pages.update(request.params.id!, expectedVersion(request), {
-            title: body.title === undefined ? undefined : String(body.title),
-            body: body.body === undefined ? undefined : String(body.body),
-            handle: body.handle === undefined ? undefined : String(body.handle),
-            templateSuffix: body.templateSuffix as string | null | undefined,
-          }),
-        );
+        const saved = await pages.update(request.params.id!, expectedVersion(request), {
+          title: body.title === undefined ? undefined : String(body.title),
+          body: body.body === undefined ? undefined : String(body.body),
+          handle: body.handle === undefined ? undefined : String(body.handle),
+          templateSuffix: body.templateSuffix as string | null | undefined,
+        });
+
+        /**
+         * What the sanitiser took out of the body, if anything.
+         *
+         * Carried on the response rather than raised as an error: the save
+         * succeeded and the page is safe. What the merchant needs is to know
+         * their embed is gone, not to have the edit refused.
+         */
+        return { ...toPageDto(saved), removedFromBody: saved.removedFromBody ?? [] };
       },
     },
     {

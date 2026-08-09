@@ -59,6 +59,7 @@ export function PageEditor({
   const [body, setBody] = useState(page.body);
   const [slug, setSlug] = useState(page.handle);
   const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<readonly string[]>([]);
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
   const [picking, setPicking] = useState(false);
@@ -78,7 +79,16 @@ export function PageEditor({
 
   const save = () =>
     startTransition(async () => {
-      report(await savePage(handle, page.id, page.version, { title, body, handle: slug }));
+      const result = await savePage(handle, page.id, page.version, { title, body, handle: slug });
+      /**
+       * What the platform took out of the body, said out loud.
+       *
+       * The theme renders this content unescaped, so a script or an embed
+       * cannot be kept — but a merchant whose paste came back shorter will
+       * assume the save failed unless somebody tells them.
+       */
+      setRemoved(result.ok ? ((result.data as { removedFromBody?: readonly string[] })?.removedFromBody ?? []) : []);
+      report(result);
     });
 
   /**
@@ -135,6 +145,19 @@ export function PageEditor({
       <Layout>
         <Layout.Section>
           <BlockStack gap="400">
+            {removed.length > 0 ? (
+              <Banner
+                tone="warning"
+                title="Some markup was removed"
+                onDismiss={() => setRemoved([])}
+              >
+                <Text as="p">
+                  Saved, without {removed.join(', ')}. A page body is rendered on your
+                  storefront as-is, so scripts, embeds and event handlers cannot be stored.
+                </Text>
+              </Banner>
+            ) : null}
+
             {error ? (
               <Banner
                 tone={conflict ? 'warning' : 'critical'}

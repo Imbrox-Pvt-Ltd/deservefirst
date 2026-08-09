@@ -11,3 +11,4 @@ export * from './auth-service';
 export * from './store-provisioning';
 export * from './verification-service';
 export * from './mfa-service';
+export * from './partner-search';

@@ -8,6 +8,7 @@
  * Layer: application.
  */
 
+import { sanitiseRichText } from '../../../core/entity-toolkit';
 import { randomUUID } from 'node:crypto';
 
 import type { Connection, ListQuery } from '@deservefirst/contracts';
@@ -170,7 +171,9 @@ export class BlogPostService {
       blogId,
       title: input.title.trim(),
       handle: (input.handle ?? slug(input.title)).trim().toLowerCase(),
-      body: input.body ?? '',
+      // Sanitised on the way in: a post body is rendered by the theme the same
+      // way a page body is — unescaped. See `core/entity-toolkit/rich-text`.
+      body: sanitiseRichText(input.body ?? '').html,
       excerpt: null,
       author: null,
       // Always a draft. A post that went live the moment it was created is the
@@ -191,7 +194,12 @@ export class BlogPostService {
     const current = await this.get(id);
     // `version + 1` for the same reason as the menu above: the repository
     // writes what it is given and matches on what it is told to expect.
-    const next: BlogPost = { ...current, ...defined(patch), version: version + 1 };
+    const supplied = defined(patch);
+    const cleaned =
+      typeof supplied.body === 'string'
+        ? { ...supplied, body: sanitiseRichText(supplied.body).html }
+        : supplied;
+    const next: BlogPost = { ...current, ...cleaned, version: version + 1 };
 
     // Publishing with no date means "now". Leaving it null would make the post
     // published and permanently invisible, since `isVisible` needs a date.

@@ -1,0 +1,56 @@
+/**
+ * Web · app/organization/[orgId]/settings/organization-details/page.tsx
+ * The reference's own organisation URL (gap B03-003), which had no route.
+ * Layer: web.
+ */
+
+import { notFound, redirect } from 'next/navigation';
+
+import { signInUrl } from '../../../../../lib/auth-entry';
+import {
+  OrganizationDetails,
+  type OrganizationProfileDto,
+} from '../../../../../components/OrganizationDetails';
+import { ErrorState } from '../../../../../components/ErrorState';
+import { apiFetch } from '../../../../../lib/api';
+import { currentSession } from '../../../../../lib/stores';
+
+export default async function OrganizationDetailsPage({
+  params,
+}: {
+  params: Promise<{ orgId: string }>;
+}) {
+  const { orgId } = await params;
+
+  const session = await currentSession();
+  if (!session) redirect(signInUrl());
+
+  let profile: OrganizationProfileDto;
+  try {
+    profile = (await apiFetch<OrganizationProfileDto>('/auth/organization')).data;
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="Organization"
+        title="Could not load this organisation"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+      />
+    );
+  }
+
+  /**
+   * The id in the URL must be the one the session belongs to.
+   *
+   * The endpoint serves the caller's own organisation whatever the path says,
+   * so without this a link carrying somebody else's id would render THIS
+   * organisation under THAT heading — which reads as a leak even though no data
+   * crossed.
+   *
+   * Outside the try on purpose: `notFound()` works by throwing, and a `catch`
+   * around it swallows the 404 and renders an error page with a 200 — which is
+   * exactly what happened the first time.
+   */
+  if (profile.id !== orgId) notFound();
+
+  return <OrganizationDetails profile={profile} />;
+}

@@ -13,6 +13,7 @@ import {
   SEO_DESCRIPTION_MAX,
   SEO_TITLE_MAX,
   redirectForHandleChange,
+  sanitiseRichText,
   type SeoFields,
   type ToolkitPorts,
   type UrlRedirect,
@@ -179,7 +180,15 @@ export class PageService {
       id: this.toolkit.newId(),
       handle: this.toolkit.disambiguate(base, await this.repository.takenHandles(base)),
       title: input.title,
-      body: input.body ?? '',
+      /**
+       * Sanitised on the way in, because the theme renders this unescaped.
+       *
+       * `{{ page.content }}` is emitted raw — matching the reference — so a
+       * `<script>` stored here runs in every shopper's browser. Cleaning on
+       * write means every reader (theme, API, export) is safe without having to
+       * remember; cleaning on read would make the one that forgot the hole.
+       */
+      body: sanitiseRichText(input.body ?? '').html,
       // New pages start as drafts. Publishing on create would put a half-written
       // page live the moment someone names it.
       status: 'draft',
@@ -254,8 +263,17 @@ export class PageService {
     id: string,
     expectedVersion: number,
     patch: { title?: string; body?: string; handle?: string; templateSuffix?: string | null },
-  ): Promise<Page> {
+  ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
+
+    /**
+     * Cleaned once, and what it took out is carried back to the caller.
+     *
+     * A merchant who pastes an embed and gets a page without it will assume the
+     * save failed. Saying "we removed an iframe" is the difference between a
+     * platform that edited their work and one that hid the edit.
+     */
+    const cleaned = sanitiseRichText(patch.body ?? '');
 
     let handle = current.handle;
     if (patch.handle !== undefined && patch.handle !== current.handle) {
@@ -268,7 +286,8 @@ export class PageService {
       ...current,
       handle,
       title: patch.title ?? current.title,
-      body: patch.body ?? current.body,
+      // Same rule as create — see there for why it is on the way in.
+      body: patch.body === undefined ? current.body : cleaned.html,
       templateSuffix:
         patch.templateSuffix === undefined ? current.templateSuffix : patch.templateSuffix,
       version: current.version + 1,
@@ -296,6 +315,8 @@ export class PageService {
       if (redirect) await this.redirects.record(redirect);
     }
 
+    const removedFromBody = patch.body === undefined ? [] : cleaned.removed;
+
     const changes = [
       changeOf('title', current.title, saved.title),
       changeOf('handle', current.handle, saved.handle),
@@ -308,7 +329,7 @@ export class PageService {
         changes,
       });
     }
-    return saved;
+    return { ...saved, removedFromBody };
   }
 
   /**
@@ -397,7 +418,8 @@ export class PolicyService {
     const next: Policy = {
       ...base,
       title: input.title === undefined ? base.title : input.title.trim(),
-      body: input.body === undefined ? base.body : input.body,
+      // A policy is rendered by the theme the same way a page is.
+      body: input.body === undefined ? base.body : sanitiseRichText(input.body).html,
     };
 
     assertPolicyValid(next);

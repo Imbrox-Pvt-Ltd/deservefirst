@@ -117,7 +117,10 @@ import { StoreProvisioningService } from './auth/application/store-provisioning'
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
+import { PartnerSearchService } from './auth/application/partner-search';
+import { developerPaths } from '@deservefirst/contracts';
 import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
+import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
   AppRequestLogger,
@@ -228,6 +231,10 @@ export interface Platform {
   readonly catalogsFor: (organizationId: string) => CatalogServiceType;
   /** Module controllers that own an ORGANISATION's data rather than a store's. */
   readonly partnerControllers: readonly PartnerModuleController[];
+  /** What the partner top bar finds — stores, apps and catalogs this seat sees. */
+  readonly partnerSearch: PartnerSearchService;
+  /** The organisation as its own settings screen reads it. */
+  readonly organizations: SqlOrganizationRepository;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -1584,6 +1591,40 @@ export async function bootstrap(): Promise<Platform> {
      */
     catalogsFor: (organizationId: string) =>
       new CatalogService(new SqlCatalogRepository(executor, organizationId, dialect)),
+    /**
+     * Reads the same lists the three screens already read, filtered in memory.
+     *
+     * No index: at this size a partner's stores, apps and catalogs are a few
+     * rows each, and an index would be a second copy of the truth to keep
+     * synchronised. The day one of these is too big to hold is the day a search
+     * provider earns its keep.
+     */
+    organizations: new SqlOrganizationRepository(executor, dialect),
+    partnerSearch: new PartnerSearchService({
+      stores: async (partnerId) =>
+        (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
+          id: entry.link.storeId as string,
+          handle: entry.storeHandle ?? '',
+          name: entry.storeName ?? '',
+        })),
+      apps: async (partnerId) =>
+        (await appService.appsForPartner(partnerId)).map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          handle: (entry as { handle?: string }).handle,
+        })),
+      catalogs: async (partnerId) => {
+        const page = await new CatalogService(
+          new SqlCatalogRepository(executor, partnerId, dialect),
+        ).list({});
+        return page.map((entry) => ({ id: entry.id, name: entry.name, handle: entry.handle }));
+      },
+      urls: {
+        store: (partnerId) => developerPaths.stores(partnerId),
+        app: (partnerId, appId) => developerPaths.app(partnerId, appId),
+        catalog: (partnerId, catalogId) => developerPaths.catalog(partnerId, catalogId),
+      },
+    }),
     partnerControllers: [
       catalogsController({
         catalogServiceFor: (organizationId) =>

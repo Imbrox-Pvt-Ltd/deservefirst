@@ -429,6 +429,13 @@ export const partnerPaths = {
    * does not sell placements yet.
    */
   ads: (p: string) => `${partner(p)}/ads`,
+  /**
+   * What the top-bar search opens.
+   *
+   * A destination rather than a dropdown, so a result set can be linked to and
+   * survives a reload — the same rule every list on the platform follows.
+   */
+  search: (p: string) => `${partner(p)}/search`,
   leads: (p: string) => `${partner(p)}/partner_leads`,
   leadNew: (p: string, kind: PartnerLeadKind) => `${partner(p)}/partner_leads/${kind}`,
   referralHistory: (p: string) => `${partner(p)}/referral_history`,

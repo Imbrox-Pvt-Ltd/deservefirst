@@ -1565,6 +1565,65 @@ async function start(): Promise<void> {
     return success(platform.scopeCatalog(), { requestId: context.requestId });
   });
 
+  /**
+   * What the partner top bar finds.
+   *
+   * The rules and the reading live in `PartnerSearchService`; this is the five
+   * lines of transport around them. No module id appears in the path because no
+   * single module owns the question — a partner searching asks about their
+   * stores, their apps and their catalogs at once.
+   */
+  /**
+   * The organisation, as its own settings screen reads it.
+   *
+   * `organizationPaths` has contracted these URLs since the reference map was
+   * written with nothing behind them — the scope the reference calls
+   * first-class had no screen at all.
+   *
+   * It serves the CALLER'S organisation, taken from the session, rather than an
+   * id in the path. An organisation is not a tenant a caller may name: there is
+   * exactly one they belong to, the session already knows which, and accepting
+   * an id here would be a lookup somebody could walk.
+   */
+  app.get(`/${API_VERSION}/auth/organization`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure(
+          [apiError('not_found', 'Not found', 'This session does not belong to an organisation.')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    const profile = await platform.organizations.profile(context.organizationId);
+    if (!profile) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No such organisation.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    return success(profile, { requestId: context.requestId });
+  });
+
+  app.get(`/${API_VERSION}/partners/:partnerId/search`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId } = request.params as { partnerId: string };
+    // Proves the caller works at this partner before anything is returned.
+    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+
+    const term = String((request.query as { q?: string }).q ?? '');
+    const result = await platform.partnerSearch.search(partnerId, term);
+
+    return success(result, { requestId: context.requestId });
+  });
+
   app.get(`/${API_VERSION}/partners/:partnerId/apps`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;

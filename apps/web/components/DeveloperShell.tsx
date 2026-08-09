@@ -27,7 +27,7 @@ import { usePathname, useRouter } from 'next/navigation';
 
 import { branding } from '@deservefirst/config';
 import { PartnerFrame, composeDeveloperNavigation, type ContributedNavItem } from '@deservefirst/ui';
-import { developerPaths } from '@deservefirst/contracts';
+import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
 import { signOut } from '../app/actions/auth';
 import type { NavigationDto } from '../lib/types';
@@ -85,6 +85,22 @@ export function DeveloperShell({
       organisations={[{ id: orgId, name: orgName }]}
       accountName={accountName}
       onNavigate={(path) => router.push(path)}
+      /**
+       * The box asks a real question now.
+       *
+       * It was wired to `() => {}` for several batches — the most prominent
+       * dead control on the screen — and then removed rather than left lying
+       * (R5). It comes back because there is finally something to search: the
+       * stores, apps and catalogs this seat can already reach.
+       */
+      onSearch={(term) => {
+        const trimmed = term.trim();
+        router.push(
+          trimmed
+            ? `${partnerPaths.search(orgId)}?q=${encodeURIComponent(trimmed)}`
+            : partnerPaths.search(orgId),
+        );
+      }}
       onSwitchOrganisation={(id) => router.push(developerPaths.stores(id))}
       onSignOut={() => void signOut()}
     >

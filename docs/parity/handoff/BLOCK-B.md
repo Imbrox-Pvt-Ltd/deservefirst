@@ -1,38 +1,41 @@
 ### PARITY_HANDOFF
-batch: 13
+batch: 14
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: B03-005 Apps logs + webhook monitoring (B13-001, B13-002); B03-003 App ads honesty (B13-003)
-gaps_not_fixed: B03-003 Organization admin — untouched, a batch of its own; a real ads product; `webhook`/`app_event` and four other log types are never emitted, so the filter labels them rather than showing zero; a finer-grained `apps.build.read` partner permission; B10-004 partner top-bar search (still the only parity:visual mismatch)
+gaps_claimed_fixed: B14-001 page body was a stored XSS hole, now sanitised on write; B10-004 partner top-bar search (B14-002) — parity:visual is clean for the first time; B03-003 Organization details read slice (B14-003); B02-004 body depth advanced
+gaps_not_fixed: organisation writes — renaming, legal entities, org users, roles, security policy; no rich-text editing surface (the body is a textarea that now accepts safe HTML); the sanitiser is stricter than the reference and drops `style`; partner search has no index and does not search contents; org users/roles remain a batch of their own
 files_changed:
-- apps/api/src/apps/api/monitoring.controller.ts (new — logs + webhook monitoring, PartnerModuleController)
-- apps/api/src/apps/api/index.ts, apps/api/src/describe.ts (registered under partnerControllers)
-- apps/api/src/apps/domain/monitoring.ts (filterLogs, countByType)
-- apps/api/src/apps/infrastructure/app.repository.ts (storesWithApp)
-- apps/api/src/core/webhooks/webhook.repository.ts (subscriptionsForAppAcrossStores, recentForSubscriptions — both store-constrained)
-- apps/api/src/composition-root.ts (wiring; installs resolved before the store-scoped reads)
-- apps/web/components/AppLogs.tsx (new), apps/web/components/AppWebhookMonitoring.tsx (new), apps/web/components/PartnerAds.tsx (new)
-- apps/web/app/dashboard/[orgId]/apps/[appId]/logs/page.tsx (new), .../monitoring/webhooks/page.tsx (new), apps/web/app/partners/[partnerId]/ads/page.tsx (new)
-- apps/web/components/AppOverview.tsx (Logs and Webhooks join the hub now that they open something)
-- packages/contracts/src/urls.ts (partnerPaths.ads), packages/ui/src/navigation.ts (comment recording why the ads row is NOT in the partner rail)
-- apps/api/src/apps/tests/log-filter.test.mjs (new)
+- apps/api/src/core/entity-toolkit/rich-text.ts (new — allow-list sanitiser), core/entity-toolkit/index.ts
+- apps/api/src/modules/content/application/index.ts (pages + policies sanitised on write; `removedFromBody` carried back)
+- apps/api/src/modules/content/application/menu-blog-service.ts (blog posts sanitised on write)
+- apps/api/src/modules/content/api/content.controller.ts (reports what was removed)
+- apps/api/src/auth/application/partner-search.ts (new), auth/application/index.ts
+- apps/api/src/auth/infrastructure/organization.repository.ts (new), auth/infrastructure/index.ts
+- apps/api/src/main.ts (GET /partners/:id/search, GET /auth/organization — both thin)
+- apps/api/src/composition-root.ts (partnerSearch + organizations wiring)
+- packages/contracts/src/urls.ts (partnerPaths.search)
+- apps/web/components/{PartnerSearchResults,OrganizationDetails}.tsx (new)
+- apps/web/app/partners/[partnerId]/search/page.tsx (new), apps/web/app/organization/[orgId]/settings/organization-details/page.tsx (new)
+- apps/web/components/{PartnerShell,DeveloperShell}.tsx (the search box asks a real question), apps/web/components/PageEditor.tsx (says what was removed)
+- apps/api/src/core/tests/rich-text.test.mjs (new), apps/api/src/auth/tests/partner-search.test.mjs (new)
 - docs/api/openapi.json, docs/parity/{GAP-REGISTER,ACTIVE-AGENT-ISSUE}.md
 tests_run:
-- pnpm check → 34/34 fitness rules, 736 files
-- pnpm run ci → 1647 tests, 0 fail, 0 skipped
-- ADMIN_SESSION=… pnpm parity:visual → 32 PASS, 1 mismatch (B10-004, untouched)
-- node --test log-filter → 7 pass; falsified: accepting an unrecognised filter and dropping zero counts fails 3
+- pnpm check → 34/34 fitness rules, 743 files
+- pnpm run ci → 1672 tests, 0 fail, 0 skipped
+- ADMIN_SESSION=… pnpm parity:visual → **every measured value matches the capture** (B10-004 was the last mismatch)
+- node --test rich-text → 16 pass over an adversarial corpus; partner-search → 9 pass, falsified: removing the minimum length, the per-source catch and the per-kind cap fails 4
 browser_verify_steps:
-1. GET /partners/{org}/apps/{app}/logs → counts {rest_request:3, graphql_request:1}; ?outcome=server_error → the single 500; ?type=graphql_request → the row carrying the deprecation
-2. Logs screen renders those rows with status tones, the deprecation note under the request, and "1 of 4 calls" when filtered
-3. An app with no traffic gets "No calls in this window" and says calls appear once a store installs it — not a bare empty table
-4. GET /partners/{org}/apps/{app}/monitoring/webhooks → "Hooked Two": 2 active endpoints across 1 install, "All delivering", "nothing delivered yet"
-5. An app with no installs gets "not installed on any store yet" rather than the same empty list
-6. /partners/{id}/ads → 200, "Ads are not sold on this platform yet", "nothing is being spent", link to App distribution; no campaign, impression or spend figure anywhere
-7. The partner rail still lists five rows and does not advertise ads
-seed_credentials_used: dev@acme.test (/tmp/df-seed-session.json, org 24de0e57 "Northbound Studio"), partner session /tmp/df-session.json
-started_at: 2026-08-09T04:23:03Z
-ended_at: 2026-08-09T05:52:41Z
-risks_or_followups: **`docs/parity/batches/BATCH-13-AGENT-BRIEF.md` does not exist.** There was no hour-budget table to follow, so scope came from BLOCK A and the Current batch table and the streams in the filled fields are my own derivation — worth checking first. The log rows used in the proof were a DB fixture, deleted afterwards: minting an app token needs the full OAuth flow, and the writer is exercised on every real app request and was not touched. Both endpoints use `partner.read` because `apps.read` is declared store/organisation-only and no partner seat can hold it — the first version 403'd for the org owner. The cross-store webhook read is constrained to the stores the app is installed on; the tenant guard refused the unconstrained version, correctly.
-extensibility_note: Both surfaces are a PartnerModuleController under `/partners/{id}/apps`, so they sit with the module rather than growing the transport — the same contract Batch 09 introduced for catalogs. The log's filter and counts are pure functions in the domain, so the screen and the health page cannot disagree about the same window, and a new log type appears in the filter by being declared. `storesWithApp` gives any future app-wide read a legitimate store predicate instead of a table scan.
-standards_self_check: no R1–R16. R5 — every card on the app hub now opens something real, and App ads shows nothing rather than an invented dashboard; the log names the types it cannot produce. R7 — the cross-store reads name the app's installs, which is what the tenant guard demands. R8 — no @shopify/*. R13 — monitoring is a module controller, and the partner rail was left alone once its own tests explained why. R16 — parity:visual unchanged.
+1. BEFORE — PATCH a page body with `<script>window.__XSS_MARKER__=1</script><img src=x onerror=alert(1)>`; `demo.localhost/pages/about` served both intact
+2. AFTER — same request stores `<p>Our story</p><img src="x"><a>tap</a>`; the storefront serves no script, no handler, no `javascript:` href, and the legitimate paragraph survives
+3. The page editor shows "Saved, without script, onerror" rather than silently shortening the merchant's paste
+4. Partner search `?q=hook` → Hooked Two + Hooked App; `?q=autumn` → the Batch 09 catalog; `?q=h` → "keep typing"; `?q=zzz` → "nothing matches"
+5. The top-bar search box is back in both partner shells and measures 580px
+6. `/organization/seed-org/settings/organization-details` → Acme Group, entities Acme Inc. (US, Corporation) and Acme India Pvt. Ltd. (IN), 2 stores with the entity each trades as
+7. Another organisation's id in that URL → **404**, not this org rendered under that heading
+8. `/store/acme-us` rail unchanged — no org or partner leak
+seed_credentials_used: dev@acme.test (/tmp/df-seed-session.json; org seed-org "Acme Group", partner org 24de0e57 "Northbound Studio"), partner session /tmp/df-session.json
+started_at: 2026-08-09T05:33:00Z
+ended_at: 2026-08-09T05:55:39Z
+risks_or_followups: The sanitiser is the risk worth reviewing closely — it is hand-written rather than a dependency, and it now decides what every page, post and policy may contain. It is allow-list (tokenise, re-emit only what is recognised) and covered by an adversarial corpus, but a second pair of eyes on `core/entity-toolkit/rich-text.ts` is the highest-value review in this batch. It is also stricter than the reference: `style` and any tag outside the list are dropped, which a merchant pasting from a word processor will notice — hence reporting removals rather than applying them silently. **Existing page bodies are not retro-sanitised**; they are cleaned the next time each is saved, so any body already holding a script keeps serving it until then. A migration pass over stored bodies is the obvious follow-up and was out of scope here.
+extensibility_note: The sanitiser is in `core/entity-toolkit` beside the SEO helpers, so any entity with a body gets it by calling one function — pages, posts and policies already do, and the next one is a line. Partner search takes its sources and its URL builders as ports, so a new searchable kind is a port and a mapping rather than a change to the service, and the day a list is too big to filter in memory it becomes a search provider without the callers moving. The organisation read is its own repository, so the write half lands beside it.
+standards_self_check: no R1–R16. R5 — the search box asks a real question and the org screen states which writes are absent; no fake hits and no dead toolbar. R7 — the org endpoint serves the session's own organisation and the page 404s a mismatched id. R8 — no @shopify/*. R13 — the merchant rail is untouched and the partner rail was not given a row it cannot serve. R16 — parity:visual is fully clean for the first time.
 ### END_PARITY_HANDOFF

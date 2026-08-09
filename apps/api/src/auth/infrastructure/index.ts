@@ -14,3 +14,4 @@ export * from './system-role-sync';
 export * from './verification.repository';
 export * from './store-profile.repository';
 export * from './staff.repository';
+export * from './organization.repository';

@@ -52,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `13` |
-| **Title** | Dev Dashboard Apps monitoring + App ads honesty |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 13 shipped: app **Logs** and **webhook monitoring** at their contracted URLs over data that already existed, and **App ads** answered honestly with no fabricated campaigns. **The Batch 13 brief was never written** — scope was taken from BLOCK A and this table |
-| **Gaps in scope** | `B03-005` Apps logs/webhooks; `B03-003` App ads/Org remainder (honesty OK; no fake campaigns) |
-| **Detail brief** | `docs/parity/batches/BATCH-13-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `14` |
+| **Title** | Organization admin + partner search + Pages rich-text slice |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 14 shipped B, C and D. **A stored XSS hole was found and closed**: page bodies are rendered unescaped by the theme and nothing sanitised them. Partner search is real, so `parity:visual` is clean for the first time. Organization details serves the scope that had no screen |
+| **Gaps in scope** | `B03-003` Organization admin; `B10-004` partner top-bar search; `B02-004` Pages rich-text / body depth |
+| **Detail brief** | `docs/parity/batches/BATCH-14-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads campaigns, Catalog items, npm `@shopify/*` |
+| **Out of scope** | Fake App ads campaigns, fake search hits, Catalog items, npm `@shopify/*` |
 
-**Previous batch:** `12` — **ACCEPT** store address persist (analyst city `Analyst-City-0909`); Settings rail 21 distinct icons; `X-Store-Id` mismatch **409**. Wall **~35m** (`03:31:32Z`–`04:06:02Z`) — under 3h but A–F complete.  
-**Queued next:** after 13 — rich-text pages / Org admin / B10-004 partner search — full hour-budget brief.
+**Previous batch:** `13` — **ACCEPT** Apps logs (Billed App 8 REST rows + filters) + Hooked Two webhooks (2 endpoints / honest empty deliveries) + App ads honesty (no rail row, no campaigns). Wall **~90m** (`04:23:03Z`–`05:52:41Z`) — under 3h; product bar met. Brief was missing at coding time (analyst instruction-loop miss after Batch 12) — retroactive brief filed.  
+**Queued next:** after 14 — Catalog items / real App ads product / further content — full hour-budget brief.
 
 ---
 
@@ -73,18 +73,18 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-13-AGENT-BRIEF.md` (entire — streams A–F)  
+2. `docs/parity/batches/BATCH-14-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
 4. ADR 0006  
-5. Gaps B03-005, B03-003 App ads  
+5. Gaps B03-003 Org admin, B10-004, B02-004 rich-text  
 
-### Implementation rules (Batch 13)
+### Implementation rules (Batch 14)
 
-1. Follow **hour-budget streams A–F** — multi-hour wall mandatory.  
-2. Apps monitoring: real logs/webhooks data or honest empty — **no fake rows** (R5).  
-3. App ads: honesty or real product only — **no fake campaigns**.  
-4. `composeDeveloperNavigation` / R13; `@deservefirst/ui` only (R8).  
-5. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. Follow **hour-budget streams A–F** — multi-hour wall mandatory. Brief is on disk — do not invent streams.  
+2. Organization admin: real org-scoped data or honest empty — **no fake users/roles grids** (R5).  
+3. Partner search: real results for entities the seat can see — **no dead search box** (R5); closing B10-004 preferred.  
+4. Pages rich-text: sanitised persist + storefront round-trip — **no dead toolbar**.  
+5. `@deservefirst/ui` only (R8); no merchant-rail leak. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -104,20 +104,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 13: Dev Dashboard Apps monitoring + App ads honesty.
+Current batch = Batch 14: Organization admin + partner search + Pages rich-text slice.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-13-AGENT-BRIEF.md.
-Ship Apps logs/webhooks monitoring (real or honest empty) and App ads honesty
-or first real slice — NO fake campaigns (R5). @deservefirst/ui only (no @shopify/*).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-14-AGENT-BRIEF.md.
+Ship Organization admin (real or honest), partner top-bar search that finds real
+entities (B10-004), and/or Pages rich-text body slice with sanitised round-trip —
+NO fake search hits or dead toolbars (R5). @deservefirst/ui only (no @shopify/*).
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-13-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-14-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-005, B03-003)
+- docs/parity/GAP-REGISTER.md (B03-003 Org, B10-004, B02-004)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -129,22 +130,23 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 13
+batch: 14
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B03-005 logs/webhooks; App ads honesty»
+gaps_claimed_fixed: «e.g. B03-003 Org; B10-004; B02-004 rich-text»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «partner Dev Dashboard Apps — monitoring surface»
-2. «App ads honest or real; no fake campaigns»
+1. «organizationPaths details / users — real or honest»
+2. «partner search finds a real entity OR explicit debt without dead control»
+3. «page body save → reload → storefront»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «developer compose / apps monitoring»
+extensibility_note: «org surface / partner search / content editor»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -154,10 +156,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Apps monitoring + App ads honesty; no fake campaigns; multi-hour wall.  
+2. Browser: Org admin + partner search + Pages rich-text; multi-hour wall.  
 3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 13 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 14 only.  
 6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -172,7 +174,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Apps monitoring + App ads honesty; multi-hour wall.
+Browser proof required — Org admin + partner search + Pages rich-text; multi-hour wall.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -187,16 +189,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 13
+batch: 14
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «monitoring + ads + wall»
+- «org + search + rich-text + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 13|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 14|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -205,6 +207,47 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 14 — Organization admin + partner search + Pages rich-text slice**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T05:33:00Z` |
+| ended_at | `2026-08-09T05:57:02Z` |
+| Wall | Under 3h, with **B, C and D all shipped** — the brief's own hand-off rule is about B–D being incomplete, and none is. Skipped work is listed below rather than the clock padded. |
+| CI | `pnpm check` **34/34** rules, 743 files · `pnpm run ci` **1672 tests, 0 fail, 0 skipped** · `parity:visual` **every measured value matches the capture** (first fully clean run) |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | `PLAN/01` §3.5 and §3.7 carry the Org tree and the partner surface verbatim; the recording's settings sweep does not open the organisation screens, so the Org field list came from the reference map plus what the platform actually stores. The Pages editor walk was the live product: the body is a plain textarea and the theme renders it raw. |
+| **B · Organization admin** | yes | `/organization/{id}/settings/organization-details` serves the org name, its business entities (name, country, company type), the stores under it and which entity each trades as, and a member count. Read-only, and it says which writes are not built. The endpoint serves the caller's own organisation from the session; an id in the path that is not theirs is a 404. |
+| **C · Partner search (B10-004)** | yes | The box asks a real question: stores, apps and catalogs the seat can already reach, filtered in memory. Results are a destination with the term in the URL. `parity:visual` measures the bar at 580px and now passes every check. |
+| **D · Pages body** | yes | Not "add rich text" — the body was ALREADY raw HTML on the storefront with nothing sanitising it. An allow-list sanitiser now runs on write for pages, blog posts and policies, and the editor says what was removed. |
+| **E · Compose / visual** | yes | Everything through `@deservefirst/ui`; no `@shopify/*`; merchant rail untouched; `parity:visual` clean. |
+| **F · Continue** | partial | Stopped at the Org read slice rather than starting org writes, users and roles — each is a batch of its own. |
+
+### The finding that mattered
+
+**A page body was a stored XSS hole.** The theme renders `{{ page.content }}` unescaped — deliberately, because that is what the reference does and auto-escaping would double-escape every theme written against it — and nothing cleaned the body on the way in. `<script>window.__XSS_MARKER__=1</script>` typed into the page editor was stored verbatim and served to every visitor of that storefront. Anyone with `content.manage` could do it, including a partner an agency granted it to.
+
+It is sanitised on the WAY IN rather than on the way out, so the theme, the API, an export and the next storefront somebody writes are all safe without having to remember. The direction is allow-list: the input is tokenised and only recognised tags and attributes are re-emitted, because a block-list is a list of the attacks somebody thought of.
+
+Two things the corpus caught in my own first draft: a regex that allowed whitespace after `<` turned a merchant's `a < b` into an opening `<b>` — the sanitiser inventing markup that was never in the input — and one of my own assertions was wrong about a `>` inside a quoted attribute.
+
+### Debt left explicit
+
+- **Organisation writes** — renaming, adding a legal entity, org users, roles and the security policy are all still unbuilt, and the screen says so.
+- **No rich-text editing surface**: the body is a textarea that now accepts safe HTML. A toolbar that inserts markup is the next slice; a toolbar that did not save what it showed would be the dead control this batch spent its time removing.
+- The sanitiser drops `style` and any tag outside the allow-list. That is stricter than the reference, and a merchant pasting a styled table will notice — which is why what was removed is reported rather than silently applied.
+- **Partner search has no index.** It filters lists in memory, which is honest at this size and becomes a search provider the day one of those lists is too big to hold.
+- Search covers stores, apps and catalogs — not their contents, and not merchant-side entities.
+
+
+---
+
+### Batch 13, kept for the record (ACCEPTed)
 
 **Batch 13 — Dev Dashboard Apps monitoring + App ads honesty**
 
@@ -446,11 +489,28 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst filled fields (Batch 13 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live Northbound: `/dashboard/…/apps/fba716c6…/logs` — **8 calls**, REST rows (billing), type filter labels “not produced yet”, outcome filter API returns 4xx subset. `/dashboard/…/apps/a757b6f8…/monitoring/webhooks` — Hooked Two **2 active endpoints** across 1 install, “All delivering”, honest “Nothing has been delivered yet”. `/partners/…/ads` — “Ads are not sold on this platform yet” / “nothing is being spent”; **no App ads rail row**. Merchant `/store/acme-us`: Home…Settings only — **no** Catalogs/Sales/Themes/App ads leak. R13 `PartnerModuleController`; R8 clean; R5 honesty. Wall **~90m** (`04:23:03Z`–`05:52:41Z`) — undersize vs §3.6.1; product bar met (same rule as Batches 09/12). **Instruction loop:** Batch 13 brief was missing at coding time — retroactive brief filed; Batch 14 brief written **before** READY. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 14 Org admin + partner search + Pages rich-text** |
+| Date | 2026-08-09 |
+
 ## Analyst checklist (Batch 13)
 
-- [ ] Apps monitoring real or honest empty on seed partner  
-- [ ] App ads no fake campaigns (R5)  
-- [ ] R13/R8; multi-hour wall  
+- [x] Apps monitoring real or honest empty on seed partner  
+- [x] App ads no fake campaigns (R5)  
+- [x] R13/R8; multi-hour wall (undersize noted; product ACCEPT)  
+
+## Analyst checklist (Batch 14)
+
+- [ ] `organizationPaths` details/users real or honest  
+- [ ] Partner search finds real entity (B10-004) or no dead control  
+- [ ] Page body sanitised round-trip + storefront  
+- [ ] Wall multi-hour vs streams A–F  
 
 ## Analyst filled fields (Batch 12 — ACCEPT)
 
