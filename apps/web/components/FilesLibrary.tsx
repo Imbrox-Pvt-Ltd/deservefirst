@@ -35,6 +35,7 @@ import {
   Spinner,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState, useTransition } from 'react';
@@ -55,9 +56,16 @@ export interface FilesLibraryProps {
   readonly canManage: boolean;
 }
 
+/**
+ * Ids and KEYS, not labels.
+ *
+ * These sit outside the component, where no translator exists — so holding
+ * finished English here is what would keep the screen English no matter how
+ * many `t()` calls the markup grew.
+ */
 const TABS = [
-  { id: 'ready', label: 'All' },
-  { id: 'archived', label: 'Archived' },
+  { id: 'ready', key: 'files.tab.all' },
+  { id: 'archived', key: 'files.tab.archived' },
 ] as const;
 
 /** Bytes as a person reads them. */
@@ -92,16 +100,16 @@ function readAsBase64(file: File): Promise<string> {
 }
 
 const KINDS = [
-  { label: 'All types', value: 'all' },
-  { label: 'Images', value: 'image' },
-  { label: 'Documents', value: 'document' },
+  { key: 'files.kind.all', value: 'all' },
+  { key: 'files.kind.image', value: 'image' },
+  { key: 'files.kind.document', value: 'document' },
 ] as const;
 
 const SORTS = [
-  { label: 'Newest first', value: 'newest' },
-  { label: 'Oldest first', value: 'oldest' },
-  { label: 'Name A–Z', value: 'name' },
-  { label: 'Largest first', value: 'largest' },
+  { key: 'files.sort.newest', value: 'newest' },
+  { key: 'files.sort.oldest', value: 'oldest' },
+  { key: 'files.sort.name', value: 'name' },
+  { key: 'files.sort.largest', value: 'largest' },
 ] as const;
 
 export function FilesLibrary({
@@ -113,6 +121,7 @@ export function FilesLibrary({
   sort,
   canManage,
 }: FilesLibraryProps) {
+  const t = useTranslate();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -195,7 +204,7 @@ export function FilesLibrary({
     const result = await run();
     setBusy(null);
     if (!result.ok) {
-      setError(result.error ?? 'That did not work.');
+      setError(result.error ?? t('files.failed'));
       return;
     }
     setError(null);
@@ -205,8 +214,8 @@ export function FilesLibrary({
 
   return (
     <Page
-      title="Files"
-      subtitle="Images and documents you have uploaded, and the addresses they answer on"
+      title={t('files.title')}
+      subtitle={t('files.subtitle')}
       // The grid wants the pane. A media library centred in a 1000px column
       // shows two rows of thumbnails where the screen had room for four, and
       // scanning for the right picture is the entire task.
@@ -214,7 +223,7 @@ export function FilesLibrary({
       primaryAction={
         canManage
           ? {
-              content: busy ? 'Uploading…' : 'Upload files',
+              content: busy ? t('files.uploading') : t('files.upload'),
               onAction: () => input.current?.click(),
               disabled: busy !== null,
             }
@@ -233,17 +242,17 @@ export function FilesLibrary({
         />
 
         {error ? (
-          <Banner tone="critical" title="That upload did not work">
+          <Banner tone="critical" title={t('files.upload.failed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         <IndexFilters
-          tabs={TABS.map((tab) => ({ id: tab.id, content: tab.label }))}
+          tabs={TABS.map((tab) => ({ id: tab.id, content: t(tab.key) }))}
           selected={Math.max(0, TABS.findIndex((tab) => tab.id === status))}
           onSelect={(index: number) => go({ status: TABS[index]!.id })}
           queryValue={search}
-          queryPlaceholder="Search files"
+          queryPlaceholder={t('files.search')}
           /**
            * The search lives in the URL like every other list state, so a
            * filtered library can be linked to and survives a reload. Typing
@@ -268,25 +277,27 @@ export function FilesLibrary({
         <InlineStack gap="300" blockAlign="center" align="space-between">
           <InlineStack gap="200" blockAlign="center">
             <Select
-              label="Type"
+              label={t('files.filter.type')}
               labelHidden
               size="slim"
-              options={KINDS as unknown as { label: string; value: string }[]}
+              options={KINDS.map((entry) => ({ label: t(entry.key), value: entry.value }))}
               value={kind}
               onChange={(value: string) => go({ kind: value as 'all' | 'image' | 'document' })}
             />
             <Select
-              label="Sort by"
+              label={t('files.filter.sort')}
               labelHidden
               size="slim"
-              options={SORTS as unknown as { label: string; value: string }[]}
+              options={SORTS.map((entry) => ({ label: t(entry.key), value: entry.value }))}
               value={sort}
               onChange={(value: string) => go({ sort: value as typeof sort })}
             />
           </InlineStack>
 
           <Text as="p" tone="subdued" variant="bodySm">
-            {files.length === 1 ? '1 file' : `${files.length} files`}
+            {t(files.length === 1 ? 'files.count.one' : 'files.count.many', {
+              count: files.length,
+            })}
           </Text>
         </InlineStack>
 
@@ -312,22 +323,20 @@ export function FilesLibrary({
               art="layout"
               heading={
                 query.trim() !== ''
-                  ? 'No files match that search'
+                  ? t('files.empty.search.title')
                   : status === 'archived'
-                    ? 'Nothing archived'
-                    : 'No files yet'
+                    ? t('files.empty.archived.title')
+                    : t('files.empty.title')
               }
               description={
                 query.trim() !== ''
-                  ? `Nothing matches “${query}”. Clearing the search brings the library back.`
+                  ? t('files.empty.search.body', { query })
                   : status === 'archived'
-                  ? 'Archived files are kept and keep working — anything already pointing at one still loads. Nothing here has been archived.'
-                  : 'Upload an image or a document and it gets an address you can paste into a page, a product, or a theme.'
+                    ? t('files.empty.archived.body')
+                    : t('files.empty.body')
               }
               detail={
-                canManage || status === 'archived'
-                  ? undefined
-                  : 'Your seat can look at the library but not add to it.'
+                canManage || status === 'archived' ? undefined : t('files.empty.readOnly')
               }
             />
           </Card>
@@ -442,10 +451,12 @@ export function FilesLibrary({
                         ? ` · ${selected.width}×${selected.height}`
                         : ''}
                     </Text>
-                    {selected.status === 'archived' ? <Badge>Archived</Badge> : null}
+                    {selected.status === 'archived' ? (
+                      <Badge>{t('files.tab.archived')}</Badge>
+                    ) : null}
                   </InlineStack>
                 </BlockStack>
-                <Button onClick={() => setSelected(null)}>Close</Button>
+                <Button onClick={() => setSelected(null)}>{t('files.close')}</Button>
               </InlineStack>
 
               {/**
@@ -455,19 +466,19 @@ export function FilesLibrary({
                * here, so it stays right when the bytes move behind a CDN.
                */}
               <TextField
-                label="File address"
+                label={t('files.address')}
                 value={selected.url}
                 readOnly
-                helpText="Paste this into a page, a product description, or a theme."
+                helpText={t('files.address.help')}
                 onChange={() => {}}
               />
 
               {canManage ? (
                 <>
                   <TextField
-                    label="Alt text"
+                    label={t('files.alt')}
                     value={alt}
-                    helpText="What the file shows. Read aloud by screen readers and used when an image cannot load."
+                    helpText={t('files.alt.help')}
                     onChange={(value: string) => setAlt(value)}
                   />
 
@@ -476,10 +487,10 @@ export function FilesLibrary({
                       variant="primary"
                       disabled={busy !== null || alt === selected.alt}
                       onClick={() =>
-                        void act(() => setFileAlt(handle, selected.id, alt), 'Saving…')
+                        void act(() => setFileAlt(handle, selected.id, alt), t('files.busy.saving'))
                       }
                     >
-                      Save alt text
+                      {t('files.alt.save')}
                     </Button>
 
                     <Button
@@ -492,27 +503,28 @@ export function FilesLibrary({
                               selected.id,
                               selected.status === 'archived' ? 'ready' : 'archived',
                             ),
-                          selected.status === 'archived' ? 'Restoring…' : 'Archiving…',
+                          selected.status === 'archived'
+                            ? t('files.busy.restoring')
+                            : t('files.busy.archiving'),
                         )
                       }
                     >
-                      {selected.status === 'archived' ? 'Restore' : 'Archive'}
+                      {t(selected.status === 'archived' ? 'files.restore' : 'files.archive')}
                     </Button>
 
                     <Button
                       tone="critical"
                       disabled={busy !== null}
                       onClick={() =>
-                        void act(() => deleteFile(handle, selected.id), 'Deleting…')
+                        void act(() => deleteFile(handle, selected.id), t('files.busy.deleting'))
                       }
                     >
-                      Delete
+                      {t('files.delete')}
                     </Button>
                   </InlineStack>
 
                   <Text as="p" tone="subdued" variant="bodySm">
-                    Archiving keeps the file and its address working. Deleting removes the
-                    file itself, and anything already pointing at it will stop loading.
+                    {t('files.archive.note')}
                   </Text>
                 </>
               ) : null}

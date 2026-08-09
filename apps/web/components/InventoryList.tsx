@@ -29,6 +29,7 @@ import {
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { adjustStock, recountStock } from '../app/actions/inventory';
@@ -42,6 +43,7 @@ export interface InventoryListProps {
 }
 
 export function InventoryList({ handle, locations, levels, locationId }: InventoryListProps) {
+  const t = useTranslate();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -62,12 +64,8 @@ export function InventoryList({ handle, locations, levels, locationId }: Invento
 
   return (
     <Page
-      title="Inventory"
-      subtitle={
-        locations.length === 0
-          ? 'No locations yet — add one in Settings before counting stock.'
-          : undefined
-      }
+      title={t('inventory.title')}
+      subtitle={locations.length === 0 ? t('inventory.noLocations') : undefined}
     >
       <BlockStack gap="400">
         <Card>
@@ -75,9 +73,9 @@ export function InventoryList({ handle, locations, levels, locationId }: Invento
             <InlineStack gap="300" blockAlign="end">
               <Box minWidth="260px">
                 <Select
-                  label="Location"
+                  label={t('inventory.location')}
                   options={[
-                    { label: 'All locations', value: '' },
+                    { label: t('inventory.location.all'), value: '' },
                     ...locations.map((location) => ({ label: location.name, value: location.id })),
                   ]}
                   value={locationId ?? ''}
@@ -85,7 +83,9 @@ export function InventoryList({ handle, locations, levels, locationId }: Invento
                 />
               </Box>
               <Text as="p" tone="subdued">
-                {shown.length} {shown.length === 1 ? 'item' : 'items'}
+                {t(shown.length === 1 ? 'inventory.count.one' : 'inventory.count.many', {
+                  count: shown.length,
+                })}
               </Text>
             </InlineStack>
           </Box>
@@ -94,21 +94,18 @@ export function InventoryList({ handle, locations, levels, locationId }: Invento
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <div style={ROW_GRID}>
-              <Text as="span" variant="headingSm">Product</Text>
-              <Text as="span" variant="headingSm">SKU</Text>
-              <Text as="span" variant="headingSm">Incoming</Text>
-              <Text as="span" variant="headingSm">Committed</Text>
-              <Text as="span" variant="headingSm">Available</Text>
-              <Text as="span" variant="headingSm">On hand</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.product')}</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.sku')}</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.incoming')}</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.committed')}</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.available')}</Text>
+              <Text as="span" variant="headingSm">{t('inventory.column.onHand')}</Text>
             </div>
           </Box>
 
           {shown.length === 0 ? (
             <Box padding="500">
-              <Text as="p" tone="subdued">
-                No stock recorded here yet. Receiving a purchase order or a transfer creates the
-                first count.
-              </Text>
+              <Text as="p" tone="subdued">{t('inventory.empty')}</Text>
             </Box>
           ) : (
             shown.map((level) => (
@@ -138,6 +135,7 @@ function LevelRow({
   locationName: string;
   showLocation: boolean;
 }) {
+  const t = useTranslate();
   const [count, setCount] = useState(String(level.onHand));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -147,7 +145,7 @@ function LevelRow({
   const save = () => {
     const onHand = Number(count);
     if (!Number.isInteger(onHand)) {
-      setError('Whole units only');
+      setError(t('inventory.error.wholeUnits'));
       return;
     }
 
@@ -160,7 +158,7 @@ function LevelRow({
         onHand,
       });
       if (!result.ok) {
-        setError(result.error ?? 'Could not save');
+        setError(result.error ?? t('inventory.error.save'));
         setCount(String(level.onHand));
       }
     });
@@ -179,7 +177,7 @@ function LevelRow({
         reason: 'correction',
         title: level.title,
       });
-      if (!result.ok) setError(result.error ?? 'Could not adjust');
+      if (!result.ok) setError(result.error ?? t('inventory.error.adjust'));
       else setCount(String(result.data?.onHand ?? level.onHand));
     });
   };
@@ -201,18 +199,18 @@ function LevelRow({
 
         {/* Negative on hand is kept as evidence, but nothing is sellable. */}
         {level.onHand < 0 ? (
-          <Badge tone="critical">{`0 · owes ${Math.abs(level.onHand)}`}</Badge>
+          <Badge tone="critical">{t('inventory.owes', { count: Math.abs(level.onHand) })}</Badge>
         ) : (
           <Text as="span">{level.available}</Text>
         )}
 
         <InlineStack gap="150" blockAlign="center" wrap={false}>
-          <Button size="slim" disabled={pending} onClick={() => move(-1)} accessibilityLabel="Remove one">
+          <Button size="slim" disabled={pending} onClick={() => move(-1)} accessibilityLabel={t('inventory.removeOne')}>
             −
           </Button>
           <Box minWidth="72px">
             <TextField
-              label="On hand"
+              label={t('inventory.column.onHand')}
               labelHidden
               type="number"
               value={count}
@@ -222,7 +220,7 @@ function LevelRow({
               onBlur={() => dirty && save()}
             />
           </Box>
-          <Button size="slim" disabled={pending} onClick={() => move(1)} accessibilityLabel="Add one">
+          <Button size="slim" disabled={pending} onClick={() => move(1)} accessibilityLabel={t('inventory.addOne')}>
             +
           </Button>
         </InlineStack>

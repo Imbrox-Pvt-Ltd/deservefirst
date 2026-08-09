@@ -32,10 +32,12 @@ import {
   Button,
   Card,
   InlineStack,
+  Link,
   Page,
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { createCampaign, submitCampaign, withdrawCampaign } from '../app/actions/ads';
@@ -54,13 +56,6 @@ export interface AdCampaignDto {
   /** Whose turn it is, decided by the server rather than re-derived here. */
   readonly awaiting: 'you' | 'the platform' | null;
 }
-
-/** The merchant-facing name of each placement the platform offers. */
-const PLACEMENT_LABEL: Record<string, string> = {
-  'app-directory': 'App directory',
-  'app-detail-related': 'Related apps, on an app’s page',
-  'partner-newsletter': 'Partner newsletter',
-};
 
 const STATUS_TONE: Record<string, 'success' | 'critical' | 'attention' | undefined> = {
   accepted: 'success',
@@ -84,6 +79,7 @@ export function PartnerAds({
   readonly placements: readonly string[];
   readonly canManage: boolean;
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const [name, setName] = useState('');
   const [appId, setAppId] = useState(apps[0]?.id ?? '');
@@ -99,7 +95,7 @@ export function PartnerAds({
       setError(null);
       const result = await run();
       if (!result.ok) {
-        setError(result.error ?? 'That did not work.');
+        setError(result.error ?? t('ads.failed'));
         return;
       }
       after?.();
@@ -126,10 +122,10 @@ export function PartnerAds({
     );
 
   return (
-    <Page title="App ads" subtitle="Ask the platform to promote one of your apps">
+    <Page title={t('ads.title')} subtitle={t('ads.subtitle')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="That did not work" onDismiss={() => setError(null)}>
+          <Banner tone="critical" title={t('ads.failed')} onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
@@ -137,16 +133,14 @@ export function PartnerAds({
         <Card>
           <Box padding="400">
             <BlockStack gap="200">
-              <Text as="h2" variant="headingSm">How this works today</Text>
+              <Text as="h2" variant="headingSm">{t('ads.how.title')}</Text>
               <Text as="p" tone="subdued">
                 {/*
                   * The Batch 13 honesty, kept and made specific. Saying what is
                   * absent beside a working form is what stops the form implying
                   * a marketplace that does not exist.
                   */}
-                Placements are not sold or charged for yet, and nothing is being delivered — there
-                are no impressions or spend to show you, and this page will not invent any. A
-                request tells the platform what you want; somebody answers it here.
+                {t('ads.how.body')}
               </Text>
             </BlockStack>
           </Box>
@@ -155,39 +149,49 @@ export function PartnerAds({
         <Card>
           <Box padding="400">
             <BlockStack gap="300">
-              <Text as="h2" variant="headingSm">Your requests</Text>
+              <Text as="h2" variant="headingSm">{t('ads.list.title')}</Text>
 
               {campaigns.length === 0 ? (
-                <Text as="p" tone="subdued">
-                  You have not asked for a placement yet.
-                </Text>
+                <Text as="p" tone="subdued">{t('ads.list.empty')}</Text>
               ) : (
                 <BlockStack gap="300">
                   {campaigns.map((campaign) => (
                     <BlockStack gap="100" key={campaign.id}>
                       <InlineStack gap="200" blockAlign="center">
-                        <Text as="span" fontWeight="medium">{campaign.name}</Text>
-                        <Badge tone={STATUS_TONE[campaign.status]}>{campaign.status}</Badge>
+                        <Link url={`/partners/${partnerId}/ads/${campaign.id}`}>
+                          {campaign.name}
+                        </Link>
+                        <Badge tone={STATUS_TONE[campaign.status]}>
+                          {t(`ads.status.${campaign.status}`)}
+                        </Badge>
                         <Text as="span" tone="subdued" variant="bodySm">
-                          {PLACEMENT_LABEL[campaign.placement] ?? campaign.placement}
+                          {t(`ads.placement.${campaign.placement}`)}
                           {campaign.startsOn
-                            ? ` · from ${new Date(campaign.startsOn).toLocaleDateString()}`
+                            ? ` · ${t('ads.from', {
+                                date: new Date(campaign.startsOn).toLocaleDateString(),
+                              })}`
                             : ''}
                           {campaign.endsOn
-                            ? ` to ${new Date(campaign.endsOn).toLocaleDateString()}`
+                            ? ` ${t('ads.to', {
+                                date: new Date(campaign.endsOn).toLocaleDateString(),
+                              })}`
                             : ''}
                         </Text>
                       </InlineStack>
 
                       {campaign.awaiting ? (
                         <Text as="span" tone="subdued" variant="bodySm">
-                          {`Waiting on ${campaign.awaiting}.`}
+                          {t(
+                            campaign.awaiting === 'you'
+                              ? 'ads.awaiting.you'
+                              : 'ads.awaiting.platform',
+                          )}
                         </Text>
                       ) : null}
 
                       {campaign.decisionReason ? (
                         <Text as="span" tone="subdued" variant="bodySm">
-                          {`The platform said: ${campaign.decisionReason}`}
+                          {t('ads.said', { reason: campaign.decisionReason })}
                         </Text>
                       ) : null}
 
@@ -199,7 +203,7 @@ export function PartnerAds({
                               loading={pending}
                               onClick={() => act(() => submitCampaign(partnerId, campaign.id))}
                             >
-                              Send to the platform
+                              {t('ads.send')}
                             </Button>
                           ) : null}
                           <Button
@@ -207,7 +211,7 @@ export function PartnerAds({
                             loading={pending}
                             onClick={() => act(() => withdrawCampaign(partnerId, campaign.id))}
                           >
-                            Withdraw
+                            {t('ads.withdraw')}
                           </Button>
                         </InlineStack>
                       ) : null}
@@ -223,7 +227,7 @@ export function PartnerAds({
           <Card>
             <Box padding="400">
               <BlockStack gap="300">
-                <Text as="h2" variant="headingSm">Ask for a placement</Text>
+                <Text as="h2" variant="headingSm">{t('ads.create.title')}</Text>
 
                 {apps.length === 0 ? (
                   <Text as="p" tone="subdued">
@@ -232,29 +236,29 @@ export function PartnerAds({
                       * a request the server would refuse — the dead control R5 is
                       * about, one step earlier.
                       */}
-                    You have no apps to promote yet. Publish one first.
+                    {t('ads.create.noApps')}
                   </Text>
                 ) : (
                   <>
                     <TextField
-                      label="What is this for?"
+                      label={t('ads.field.name')}
                       value={name}
                       autoComplete="off"
                       disabled={pending}
                       onChange={setName}
-                      helpText="A name you will recognise in this list."
+                      helpText={t('ads.field.name.help')}
                     />
                     <Select
-                      label="App"
+                      label={t('ads.field.app')}
                       options={apps.map((app) => ({ label: app.name, value: app.id }))}
                       value={appId}
                       disabled={pending}
                       onChange={setAppId}
                     />
                     <Select
-                      label="Placement"
+                      label={t('ads.field.placement')}
                       options={placements.map((entry) => ({
-                        label: PLACEMENT_LABEL[entry] ?? entry,
+                        label: t(`ads.placement.${entry}`),
                         value: entry,
                       }))}
                       value={placement}
@@ -263,7 +267,7 @@ export function PartnerAds({
                     />
                     <InlineStack gap="200">
                       <TextField
-                        label="From"
+                        label={t('ads.field.from')}
                         type="date"
                         value={startsOn}
                         autoComplete="off"
@@ -271,7 +275,7 @@ export function PartnerAds({
                         onChange={setStartsOn}
                       />
                       <TextField
-                        label="To"
+                        label={t('ads.field.to')}
                         type="date"
                         value={endsOn}
                         autoComplete="off"
@@ -280,7 +284,7 @@ export function PartnerAds({
                       />
                     </InlineStack>
                     <TextField
-                      label="Anything the platform should know"
+                      label={t('ads.field.note')}
                       value={note}
                       autoComplete="off"
                       multiline={3}
@@ -293,7 +297,7 @@ export function PartnerAds({
                         disabled={name.trim() === '' || appId === ''}
                         onClick={create}
                       >
-                        Save as draft
+                        {t('ads.create.action')}
                       </Button>
                     </div>
                   </>

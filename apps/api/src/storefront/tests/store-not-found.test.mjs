@@ -43,3 +43,56 @@ test('neither page invites a crawler', () => {
     assert.match(renderStoreNotFoundPage({ reason }), /noindex, nofollow/);
   }
 });
+
+// ------------------------------------------- and how a visitor actually gets there
+
+/**
+ * Every test above renders the page directly. None of them walk the route that
+ * reaches it, and that is exactly where it was broken: `resolve` ran inside a
+ * platform context and the `explain` call in the 404 branch did not, so the
+ * query guard refused it and this carefully-built page became a JSON 500 — for
+ * every hostname that is not a platform subdomain, which is every mistyped or
+ * parked custom domain pointed at the platform.
+ *
+ * A renderer test cannot fail on that. Only asking the handler can.
+ */
+
+import { StorefrontHandler } from '../../../dist/storefront/api/index.js';
+import { getRequestContext } from '../../../dist/core/tenant-context/index.js';
+
+test('a visitor at an unknown address is SERVED the page, not a 500', async () => {
+  /**
+   * The double asks the REAL context, not a flag this test sets.
+   *
+   * That is the whole difference between a test that would have caught this and
+   * one that would not: the query guard exempts a statement when the caller has
+   * established a platform-scoped context, so the only honest assertion is that
+   * one is in force by the time `explain` runs.
+   */
+  let seenContext;
+  const handler = new StorefrontHandler(
+    {
+      resolve: async () => null,
+      explain: async () => {
+        seenContext = getRequestContext();
+        return 'unknown';
+      },
+    },
+    {},
+  );
+
+  const response = await handler.handle({
+    host: 'nobody.example.test',
+    path: '/',
+    query: '',
+    method: 'GET',
+  });
+
+  assert.ok(seenContext, 'the 404 branch must ask inside a context, not outside every context');
+  assert.equal(seenContext.accessType, 'platform', '"which store owns this host" is a cross-store question');
+  assert.equal(seenContext.storeId, null, 'and it cannot be scoped to a store nobody has identified yet');
+
+  assert.equal(response.status, 404, 'an unknown host is a 404, never a 500');
+  assert.match(response.body, /no store at this address/i);
+  assert.equal(response.headers['x-robots-tag'], 'noindex, nofollow');
+});

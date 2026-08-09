@@ -7310,6 +7310,32 @@
         ]
       }
     },
+    "/2026-01/partners/{partnerId}/ads/{id}": {
+      "get": {
+        "tags": [
+          "ads"
+        ],
+        "summary": "GET /:id",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "ads.read"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/partners/{partnerId}/ads/{id}/submit": {
       "post": {
         "tags": [

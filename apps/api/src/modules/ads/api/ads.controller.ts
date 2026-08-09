@@ -73,6 +73,21 @@ export function adsController(services: AdsServices): PartnerModuleController {
       }),
     },
     {
+      /**
+       * One request, at its own address.
+       *
+       * The list already holds every field, so this is not about data — it is
+       * about a request being a THING a partner can link to, reload and send to
+       * a colleague while an operator is deciding it. `get` refuses another
+       * organisation's id, so the URL is safe to hand out.
+       */
+      method: 'GET',
+      path: '/:id',
+      permission: 'ads.read',
+      handle: async (request: PartnerRouteRequest) =>
+        toDto(await services.campaigns.get(request.organizationId, request.params.id!)),
+    },
+    {
       method: 'POST',
       path: '',
       permission: 'ads.manage',

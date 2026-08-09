@@ -23,8 +23,13 @@ export interface DiscountPorts {
   findByCode(code: string): Promise<Discount | null>;
   insert(discount: Discount): Promise<void>;
   update(discount: Discount): Promise<void>;
-  /** Counts one redemption. Separate from `update` so it cannot be lost in a save. */
-  countRedemption(id: string): Promise<void>;
+  /**
+   * Counts one redemption, reporting whether there was one left to count.
+   * Separate from `update` so it cannot be lost in a save.
+   */
+  countRedemption(id: string): Promise<boolean>;
+  /** Gives a counted redemption back. */
+  releaseRedemption(id: string): Promise<void>;
 }
 
 export class DiscountService {
@@ -128,8 +133,18 @@ export class DiscountService {
     return result.ok ? { ...result, discountId: discount.id } : result;
   }
 
-  /** Called when an order is PLACED — never when a code is typed. */
-  async countRedemption(id: string): Promise<void> {
-    await this.ports.countRedemption(id);
+  /**
+   * Called when an order is PLACED — never when a code is typed.
+   *
+   * `false` means the code was used up between the shopper being quoted and the
+   * order being placed. The caller must not proceed at the discounted total.
+   */
+  async countRedemption(id: string): Promise<boolean> {
+    return this.ports.countRedemption(id);
+  }
+
+  /** Gives back a redemption claimed for an order that was never written. */
+  async releaseRedemption(id: string): Promise<void> {
+    await this.ports.releaseRedemption(id);
   }
 }

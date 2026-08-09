@@ -56,7 +56,13 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
         code: string;
         subtotalMinor: number;
         currency: string;
-      }): Promise<{ ok: true; amountMinor: number } | { ok: false; reason: string }>;
+      }): Promise<
+        | { ok: true; amountMinor: number; discountId?: string }
+        | { ok: false; reason: string }
+      >;
+      /** Takes one use, or reports that there was none left to take. */
+      countRedemption(id: string): Promise<boolean>;
+      releaseRedemption(id: string): Promise<void>;
     },
   ) {}
 
@@ -235,7 +241,16 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
           totalMinor: rate.totalMinor,
         })),
         provider: chosen ? asProvider(chosen) : null,
+        // The same question the shopper's code was answered with, asked again
+        // against the world as it is now rather than as it was.
+        discount: await this.liveDiscountFor(checkout),
       },
+      claimDiscount: this.discounts
+        ? ({ discountId }) => (this.discounts as NonNullable<typeof this.discounts>).countRedemption(discountId)
+        : undefined,
+      releaseDiscount: this.discounts
+        ? ({ discountId }) => (this.discounts as NonNullable<typeof this.discounts>).releaseRedemption(discountId)
+        : undefined,
       createOrder: ({ checkout: current, totals }) =>
         this.orders.createOrder({
           draft: {
@@ -294,6 +309,37 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
         ? instructionsFor(chosen, { formatted: formatMoney(order.totalMinor, order.currency) })
         : null,
       paid: order.paymentStatus === 'paid',
+    };
+  }
+
+  /**
+   * The code on this checkout, re-evaluated against the world right now.
+   *
+   * Null when there is no code, when the store has no discounts module, or when
+   * the code no longer applies — and the domain treats the last of those as a
+   * stale quote rather than quietly dropping the discount, because the shopper
+   * was shown a number that is no longer true.
+   */
+  private async liveDiscountFor(checkout: Checkout) {
+    if (!checkout.discount || !this.discounts) return null;
+
+    const subtotal = checkout.lines.reduce(
+      (total, line) => total + line.unitPriceMinor * line.quantity,
+      0,
+    );
+    const result = await this.discounts.evaluateCode({
+      code: checkout.discount.code,
+      subtotalMinor: subtotal,
+      currency: checkout.currency,
+    });
+
+    // Without an id there is nothing to claim a redemption against, so this is
+    // treated as "no longer applies" rather than as an unclaimed discount.
+    if (!result.ok || !result.discountId) return null;
+    return {
+      id: result.discountId,
+      code: checkout.discount.code,
+      amountMinor: result.amountMinor,
     };
   }
 

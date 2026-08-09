@@ -205,8 +205,22 @@ export class SqlCheckoutRepository {
       sets.push(
         `${this.q('discount_total_amount_minor')} = ${bind.add(patch.discount?.amountMinor ?? null)}`,
       );
+      /**
+       * The checkout's own currency, read from the row being updated.
+       *
+       * This used to write the literal string `'store'` — meant as "whatever
+       * the store trades in", and never once executed, because the column is
+       * `char(3)` and MySQL refused all five characters. Applying a code on a
+       * real storefront returned a 500 every time.
+       *
+       * Taken from the column rather than passed in, so the amount and its
+       * currency cannot drift apart: they are, by definition, the same money
+       * as the rest of this checkout.
+       */
       sets.push(
-        `${this.q('discount_total_currency')} = ${bind.add(patch.discount ? 'store' : null)}`,
+        patch.discount
+          ? `${this.q('discount_total_currency')} = ${this.q('currency')}`
+          : `${this.q('discount_total_currency')} = ${bind.add(null)}`,
       );
     }
 

@@ -2,11 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-09 (analyst — Batch 24 **ACCEPT**) |
-| **Batch** | `25` — ≥~20h: i18n sweep + Discounts first real + schedule/content + exact-clone depth |
-| **Phase** | **READY** — coding agent; read `BATCH-25-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 24 **ACCEPT** (Pages i18n soft residuals; Inventory location filter; B20-005 sentinel; Discounts/Gift cards product-missing) |
-| **Queued** | Batch 25 first pack under **≥~20h** floor (§3.6.1 / §9.20) |
+| **Updated** | 2026-08-09 (analyst — Batch 25 **REJECT R9**) |
+| **Batch** | `25` — ≥~20h pack (REWORK) |
+| **Phase** | **REWORK** — coding agent; read BLOCK-D + `BATCH-25-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 25 **REJECT R9** (wall ~28m; E incomplete; F+G not started — Discounts/i18n/LIVE_ARTICLE quality kept) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 25.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to continue Batch 25 rework.

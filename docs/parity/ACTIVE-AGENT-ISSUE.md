@@ -57,18 +57,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `25` |
 | **Title** | 20h floor: i18n sweep + Discounts first real + schedule/content + exact-clone depth |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (three surfaces on keys), C (Discounts shipped as a real product, applied at checkout), D (a live storefront bug: scheduled posts were public) and H shipped. **E is blocked for want of capture material, F and G were not done** — named, not padded |
-| **Gaps in scope** | Remaining admin i18n (Customers/Files/Inventory/Settings/Partner); **B24-004** Discounts first product; blog/policy schedule; §4.4.2 exact-clone depth ×2; soft residuals Pages `backAction` / Org `'No entity'` / SEO literal leftovers |
+| **Status** | `WAITING_ANALYST_VERIFY` — rework delivered. F and G shipped, `place`→`countRedemption` wired and proven on a real storefront, Files + Inventory on keys. Three live bugs found and fixed (B25-006/007/008). **E still blocked on capture material (B25-005).** Wall 6h33m on the rework pass. |
+| **Gaps in scope** | Same brief A–H; **must** F and/or G; wire `place`→`countRedemption`; Files/Inventory i18n preferred; E blocked (B25-005) |
 | **Detail brief** | `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (**hour budget table is binding — total ≥20h**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, **§3.6.1 ≥~20h**, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.20 |
 | **Out of scope** | Fake ads metrics/delivery, inventing Gift cards in the same batch if Discounts is chosen, npm `@shopify/*`, claiming R20 fully done, SKIP LOCKED theatre |
 
 **Previous batch:** `24` — **ACCEPT** Pages i18n (soft residuals); Inventory location server filter; B20-005 sentinel; Discounts/Gift cards product-missing. Wall ~13m (last pack under old bar).  
-**Queued next:** after 25 — Gift cards first entity / remaining i18n / catalog per-buyer (per brief stretch + register).  
-**Human 2026-08-09 (sizing):** Raise pack floor to **≥ ~20 hours** — standards §3.6.1 / §9.20; Batch 25 is first brief on that bar.
+**Queued next:** after 25 ACCEPT only.  
+**Human 2026-08-09 (sizing):** ≥~20h floor — Batch 25 first handoff **REJECT R9** for undersize.
 
-**Analyst 2026-08-09 Batch 24 ACCEPT:** Pages `fr` Ajouter une page…; Inventory Main → 3 items; ads.decide 403; R22 Portland≠Jaipur + `/enter`. Soft: Pages `backAction` `'Pages'`; Org `'No entity'` still literal. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 25 REJECT R9:** Discounts UI+evaluate real; LIVE_ARTICLE fixed; Customers/Blog/Messages `fr`; ads.decide 403; R22 green. Wall ~28m; E/F/G incomplete. See `docs/parity/handoff/BLOCK-D.md`.
+
+**Analyst 2026-08-09 Batch 24 ACCEPT:** Pages `fr`… Inventory Main → 3 items; ads.decide 403; R22. Soft residuals noted.
 
 ---
 
@@ -79,22 +81,28 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
+2. `docs/par## CODING AGENT — START HERE
+
+You are the **senior implementer**. Not the analyst.
+
+### Required reading
+
+1. Current batch table + **BLOCK D rework**  
 2. `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**, **§9.20**  
 4. ADR 0006  
-5. Gaps B24-004 Discounts product; B19-005 remainder; soft Pages/Org residuals  
+5. Gaps B25-001..005; B24-004 Gift cards still open  
 
-### Implementation rules (Batch 25)
+### Implementation rules (Batch 25 REWORK)
 
-1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**. Brief is on disk.  
-2. **Stream B (primary):** migrate **≥3** surfaces (Customers / Files / Inventory lists preferred) onto keys; locale flip each.  
-3. **Stream C:** first **real** Discounts (or Code) persisted entity — no fake metrics (R5).  
-4. **Stream D:** blog and/or policy schedule E2E (or named honest blocker).  
-5. **Stream E:** §4.4.2 depth on **2** Track A screens — fix PARTIALs.  
-6. Streams F–G: catalog/ads detail **or** Settings/Partner i18n wedge.  
-7. **Stream H:** store-isolation + ads.decide merchant-forbidden; `@deservefirst/ui` only.  
-8. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
-9. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. **Do not reopen Batch 26.** Keep Discounts module / LIVE_ARTICLE / Customers·Blog·Messages keys.  
+2. **Must:** stream **F and/or G** (catalog per-buyer / ads detail honesty **or** Settings/Partner i18n).  
+3. **Must:** wire **`place` → `countRedemption`** (or document a real blocker) so usage counts move.  
+4. **Should:** Files and/or Inventory i18n.  
+5. **E:** only if SC captures exist; otherwise leave B25-005 blocked — no fabricated §4.4.2 tables.  
+6. Store-isolation + ads.decide green; `@deservefirst/ui` only.  
+7. If wall **&lt; 10h** on this rework pass, list skipped streams — do not hand off another ~30m “done”.  
+8. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -114,20 +122,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 25: ≥~20h pack — i18n sweep + Discounts first real + blog/policy schedule + exact-clone depth.
+Current batch = Batch 25 REWORK (REJECT R9): keep Discounts/i18n/LIVE_ARTICLE;
+ship F and/or G; wire place→countRedemption; prefer Files/Inventory i18n;
+do not invent §4.4.2 tables without SC captures.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-25-AGENT-BRIEF.md.
-Migrate ≥3 remaining admin surfaces to i18n keys; ship first real Discounts product (no fake metrics);
-blog/policy schedule E2E or named blocker; §4.4.2 depth on 2 screens; keep store-isolation + ads.decide green.
+≥ ~20 hours planned still binding (BATCH-25-AGENT-BRIEF.md). This rework pass
+must not be another ~30m close — consume streams F/G + redemption wire.
 @deservefirst/ui only. If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
+- docs/parity/handoff/BLOCK-D.md (rework list)
 - docs/parity/batches/BATCH-25-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6, §9.20
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B24-004, B19-005)
+- docs/parity/GAP-REGISTER.md (B25-001..005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -135,13 +145,7 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ---
 
-## BLOCK B — coding agent final reply
-
-```
-### PARITY_HANDOFF
-batch: 25
-status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Customers/Files/Inventory i18n; Discounts first entity; schedule; exact-clone»
+s/Inventory i18n; Discounts first entity; schedule; exact-clone»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
@@ -221,6 +225,16 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 25 — REJECT R9)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT R9** |
+| Evidence | Wall ~28m vs ≥20h; E/F/G incomplete. Discounts UI+evaluate real; LIVE_ARTICLE fixed; Customers/Blog/Messages `fr`; ads.decide 403; R22 green. `place`≠`countRedemption` yet. |
+| Feedback for coder | Keep shipped product. Must F/G + wire redemption. No fake §4.4.2. Do not open Batch 26. |
+
+---
+
 ## Analyst filled fields (Batch 24 — ACCEPT)
 
 | Field | Value |
@@ -268,6 +282,45 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 25 REWORK — F/G shipped, `place` → `countRedemption` wired, three live bugs found**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T18:02:41Z` |
+| ended_at | `2026-08-10T00:36:05Z` |
+| Wall | **6 hours 33 minutes** on this rework pass, against a ≥10h target. Longer than the 28-minute first pass and still short of the floor, so: **F and G shipped, the redemption is wired, Files and Inventory are on keys, and E remains blocked on capture material.** Nothing was left un-attempted this time. |
+| CI | `pnpm check` **35 rules**, 784 files · `pnpm run ci` **1818 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams (rework)
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **C · redemption wire** | yes | A | `place()` claims a redemption **before** the order exists, releases it if the write fails, and refuses when a code was used up mid-checkout. Proven on a real storefront, not only in tests. |
+| **F · Ads detail route** | yes | B | `/partners/{id}/ads/{campaignId}` — the "accepted is not delivered" sentence a badge cannot carry. Track B: this ad-request model has no reference counterpart, so R19 does not apply. |
+| **G · Partner i18n** | yes | A | The whole App ads subtree — list and the new detail — onto keys, with a French flip. |
+| **B (should)** | yes | A | Files and Inventory, the brief's preferred targets, onto keys with a French flip. |
+| **E · §4.4.2 depth** | **no — still blocked** | A | Unchanged: `out/` holds one admin screenshot. Not fabricated. **B25-005 stays open.** |
+| **H · Security** | yes | A | Isolation smoke green, `ads.decide` **403** for a merchant seat on both operator routes, `@deservefirst/ui` only. |
+
+### What this pass actually found
+
+**The discount never reached the order.** `assertPlaceable` called `totalsFor` without `discountMinor`, so the shopper was shown $45.49 and the order was written at $49.99. `totalsFor` was tested with a discount and `assertPlaceable` was tested with a checkout; nothing put a *discounted checkout* through the gate, which is exactly why 23 tests passed over it. (**B25-006**)
+
+**Applying a code on a real shop had never worked.** The repository wrote the literal string `'store'` into a `char(3)` currency column — a 500 on every storefront attempt, invisible to the admin path that never writes it. (**B25-007**)
+
+**An unknown hostname returned a JSON 500.** `resolve` runs in a platform context; the `explain` call in the 404 branch did not, so the branded "no store at this address" page — five tests deep, all of them rendering it directly — was unreachable for every non-platform hostname. (**B25-008**)
+
+### Debt left explicit (rework)
+
+- **E is still blocked on capture material** (B25-005), unchanged and not worked around.
+- Gift cards remain absent as a product.
+- i18n: Settings, the operator surfaces and the remaining partner screens (Team, Payouts, Themes) are still English literals.
+- Test data left on the `demo` store: discount `TENOFF`, orders ORD-0004…ORD-0006, and one accepted ad campaign on Northbound Studio.
+
+---
+
+### Batch 25 first pass, kept for the record (REJECTed R9)
 
 **Batch 25 — i18n sweep + Discounts first real + schedule/content + clone depth**
 

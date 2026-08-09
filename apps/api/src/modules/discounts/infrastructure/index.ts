@@ -101,8 +101,13 @@ export class SqlDiscountRepository extends SqlAggregateRepository<Discount, Disc
    * read the same count and both write it back — the last-of-ten code being
    * used eleven times. Incrementing in the database, guarded by the limit,
    * means the eleventh affects no row.
+   *
+   * **Returns whether it counted**, and the caller must act on it. A guard that
+   * nobody reads the answer of is not a guard: the eleventh order would simply
+   * proceed at the discounted total with the count sitting still at ten, which
+   * looks tidier in the admin than the over-redemption it is hiding.
    */
-  async countRedemption(id: string): Promise<void> {
+  async countRedemption(id: string): Promise<boolean> {
     const q = (name: string) => this.dialect.quoteIdentifier(name);
     const bind = new Binder(this.dialect);
     const sql = `UPDATE ${q('discounts')}
@@ -112,7 +117,32 @@ export class SqlDiscountRepository extends SqlAggregateRepository<Discount, Disc
           AND ${q('id')} = ${bind.add(id)}
           AND (${q('usage_limit')} IS NULL OR ${q('usage_count')} < ${q('usage_limit')})`;
     const statement = bind.finish(sql);
-    await writerFor(this.executor, 'discounts.countRedemption').execute(
+    const result = await writerFor(this.executor, 'discounts.countRedemption').execute(
+      statement.sql,
+      statement.parameters,
+    );
+    return result.affectedRows > 0;
+  }
+
+  /**
+   * Gives back a use that was claimed for an order which never came to exist.
+   *
+   * Floored at zero rather than trusted: a decrement that could run below zero
+   * would turn a bug in a caller into a code that can be used more times than
+   * the merchant ever allowed, which is the exact failure `countRedemption`
+   * exists to prevent.
+   */
+  async releaseRedemption(id: string): Promise<void> {
+    const q = (name: string) => this.dialect.quoteIdentifier(name);
+    const bind = new Binder(this.dialect);
+    const sql = `UPDATE ${q('discounts')}
+        SET ${q('usage_count')} = ${q('usage_count')} - 1,
+            ${q('updated_at')} = CURRENT_TIMESTAMP(3)
+        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('discounts.release').storeId as string)}
+          AND ${q('id')} = ${bind.add(id)}
+          AND ${q('usage_count')} > 0`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'discounts.releaseRedemption').execute(
       statement.sql,
       statement.parameters,
     );

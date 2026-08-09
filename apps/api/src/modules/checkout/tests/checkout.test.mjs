@@ -56,12 +56,14 @@ const checkout = (overrides = {}) => ({
   chosenRate: { code: 'standard', name: 'Standard', totalMinor: 499, phoneRequired: false },
   paymentProviderId: 'pp_cod',
   tax: { determined: true, amountMinor: 600, source: 'manual' },
+  discount: null,
   ...overrides,
 });
 
 const context = (overrides = {}) => ({
   availableRates: [{ code: 'standard', totalMinor: 499 }],
   provider: provider(),
+  discount: null,
   ...overrides,
 });
 
@@ -334,4 +336,77 @@ test('no discount leaves the total exactly as it was', () => {
 
   assert.equal(totals.discountMinor, 0);
   assert.equal(totals.totalMinor, 800);
+});
+
+// ------------------------------------------- the discount, at the last gate
+
+/**
+ * These exist because the ones above did not.
+ *
+ * `totalsFor` was tested with a discount and `assertPlaceable` was tested with
+ * a checkout, but nothing ever put a DISCOUNTED checkout through the gate — so
+ * `assertPlaceable` called `totalsFor` without the discount and every test
+ * still passed. The shopper saw a reduced total on the page and would have been
+ * charged the full one. A test that crosses the two layers is the only kind
+ * that could have failed.
+ */
+
+test('a discount on the checkout reaches the total that will be charged', () => {
+  const totals = assertPlaceable(
+    checkout({ discount: { code: 'SAVE10', amountMinor: 300 } }),
+    context({ discount: { id: 'd1', code: 'SAVE10', amountMinor: 300 } }),
+  );
+
+  assert.equal(totals.discountMinor, 300);
+  // 3000 goods − 300 discount + 499 delivery + 600 tax.
+  assert.equal(totals.totalMinor, 3799, 'the amount charged must be the amount displayed');
+});
+
+test('a code that no longer applies refuses instead of quietly charging full price', () => {
+  /**
+   * The tempting alternative is to drop the discount and place the order at the
+   * higher total. That is the same failure as the bug, arrived at deliberately:
+   * the customer pressed pay on a number they were shown.
+   */
+  const error = thrown(() =>
+    assertPlaceable(
+      checkout({ discount: { code: 'SAVE10', amountMinor: 300 } }),
+      context({ discount: null }),
+    ),
+  );
+
+  assert.ok(error instanceof StaleQuoteError);
+  assert.equal(error.what, 'discount');
+  assert.equal(error.status, 409);
+});
+
+test('a discount whose amount has changed since it was quoted is refused', () => {
+  const error = thrown(() =>
+    assertPlaceable(
+      checkout({ discount: { code: 'SAVE10', amountMinor: 300 } }),
+      context({ discount: { id: 'd1', code: 'SAVE10', amountMinor: 250 } }),
+    ),
+  );
+
+  assert.ok(error instanceof StaleQuoteError);
+  assert.equal(error.what, 'discount');
+});
+
+test('a bigger discount than was quoted is refused too, not silently granted', () => {
+  // Generosity is still a total nobody agreed to, and the same rule the
+  // delivery price follows.
+  const error = thrown(() =>
+    assertPlaceable(
+      checkout({ discount: { code: 'SAVE10', amountMinor: 300 } }),
+      context({ discount: { id: 'd1', code: 'SAVE10', amountMinor: 900 } }),
+    ),
+  );
+
+  assert.ok(error instanceof StaleQuoteError);
+});
+
+test('a checkout with no code is unaffected by any of this', () => {
+  const totals = assertPlaceable(checkout(), context());
+  assert.equal(totals.discountMinor, 0);
+  assert.equal(totals.totalMinor, 4099);
 });

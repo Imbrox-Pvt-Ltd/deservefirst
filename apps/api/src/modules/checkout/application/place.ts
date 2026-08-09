@@ -25,6 +25,7 @@
 
 import {
   assertPlaceable,
+  StaleQuoteError,
   type Checkout,
   type PlacementContext,
 } from '../domain/checkout';
@@ -54,6 +55,18 @@ export interface PlacePorts {
     readonly checkoutId: string;
     readonly orderId: string;
   }) => Promise<void>;
+  /**
+   * Takes one use of the discount code, or reports that there was none left.
+   *
+   * Absent when the store has no discounts module — a store without one simply
+   * never has a live discount to claim.
+   */
+  readonly claimDiscount?: (input: {
+    readonly discountId: string;
+    readonly code: string;
+  }) => Promise<boolean>;
+  /** Gives a claim back when the order it was taken for never came to exist. */
+  readonly releaseDiscount?: (input: { readonly discountId: string }) => Promise<void>;
   readonly log?: (message: string, detail: Record<string, unknown>) => void;
 }
 
@@ -75,7 +88,63 @@ export async function place(checkout: Checkout, ports: PlacePorts): Promise<Plac
   // Everything that can refuse, refuses here — before a row exists.
   const totals = assertPlaceable(checkout, ports.context);
 
-  const order = await ports.createOrder({ checkout, totals });
+  /**
+   * The discount is claimed BEFORE the order, and that ordering is the opposite
+   * of the payment's for a reason worth stating.
+   *
+   * A limit is the merchant's instruction about how much they are willing to
+   * give away. Counting after the order would make it advisory: two customers
+   * placing at once both pass the check, both get the discount, and the
+   * last-of-ten code has been used eleven times — money given away that nobody
+   * authorised. Claiming first makes the database the arbiter, and the worst
+   * case flips to the harmless direction: a claim taken for an order that then
+   * fails to write leaves the code one use short, which the release below gives
+   * back and which a merchant can fix by raising the limit.
+   *
+   * Under-available by one is a support question. Over-redeemed is a cost.
+   */
+  const live = ports.context.discount;
+  const claimed = Boolean(live && ports.claimDiscount);
+
+  if (live && ports.claimDiscount) {
+    const ok = await ports.claimDiscount({ discountId: live.id, code: live.code });
+    if (!ok) {
+      /**
+       * Somebody else took the last use between the page being rendered and
+       * this button being pressed. The shopper is sent back to a fresh quote
+       * rather than charged a total the code no longer supports.
+       */
+      throw new StaleQuoteError(
+        'discount',
+        'That discount code has just been used up. Please review your order before paying.',
+      );
+    }
+  }
+
+  let order: { readonly id: string; readonly reference: string };
+  try {
+    order = await ports.createOrder({ checkout, totals });
+  } catch (error) {
+    /**
+     * The order never existed, so neither should the redemption.
+     *
+     * Best-effort and guarded in the database at zero: the release is a
+     * decrement matching this claim's increment, so concurrent claims and
+     * releases still net out. A release that itself fails is logged rather than
+     * masking the error the customer is actually waiting on.
+     */
+    if (claimed && live && ports.releaseDiscount) {
+      try {
+        await ports.releaseDiscount({ discountId: live.id });
+      } catch (releaseError) {
+        ports.log?.('a discount claim could not be given back after the order failed', {
+          code: live.code,
+          reason: releaseError instanceof Error ? releaseError.message : String(releaseError),
+        });
+      }
+    }
+    throw error;
+  }
 
   /**
    * The checkout is closed as soon as the order exists.

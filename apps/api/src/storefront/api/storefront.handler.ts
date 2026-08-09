@@ -444,8 +444,24 @@ export class StorefrontHandler {
         },
         body: renderStoreNotFoundPage({
           host: normaliseHost(input.host),
-          // Only asked on the way to a 404, and only when the resolver can say.
-          reason: (await this.resolver.explain?.(normaliseHost(input.host))) ?? 'unknown',
+          /**
+           * Only asked on the way to a 404, and only when the resolver can say
+           * — and in the SAME platform context `resolve` runs in, for the same
+           * reason.
+           *
+           * This was missing, and the comment above describes precisely why it
+           * had to be there. `explain` asks the identical cross-store question
+           * ("does any store own this hostname"), so without the context the
+           * query guard refused it and this branded page became a JSON 500 —
+           * on every hostname that is not a platform subdomain, which is every
+           * mistyped or parked custom domain pointed at the platform. The 404
+           * path is the one page guaranteed to be reached by strangers, and it
+           * was the one that crashed.
+           */
+          reason:
+            (await withRequestContext(platformContext(), () =>
+              this.resolver.explain?.(normaliseHost(input.host)),
+            )) ?? 'unknown',
         }),
         cacheKey: null,
       };

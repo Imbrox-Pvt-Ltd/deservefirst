@@ -870,6 +870,7 @@ export async function bootstrap(): Promise<Platform> {
     insert: (discount) => discountRepository.insert(discount).then(() => undefined),
     update: (discount) => discountRepository.update(discount, discount.version - 1).then(() => undefined),
     countRedemption: (id) => discountRepository.countRedemption(id),
+    releaseRedemption: (id) => discountRepository.releaseRedemption(id),
   });
 
   /**

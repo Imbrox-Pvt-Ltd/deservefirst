@@ -138,7 +138,7 @@ export class CheckoutNotPlaceableError extends Error {
 export class StaleQuoteError extends Error {
   readonly status = 409;
   constructor(
-    readonly what: 'shipping_rate' | 'payment_method',
+    readonly what: 'shipping_rate' | 'payment_method' | 'discount',
     detail: string,
   ) {
     super(detail);
@@ -157,6 +157,24 @@ export interface PlacementContext {
   readonly availableRates: readonly { code: string; totalMinor: number }[];
   /** The provider the customer chose, as it exists right now. */
   readonly provider: ProviderRegistration | null;
+  /**
+   * The code the customer applied, re-asked right now — or null if it no longer
+   * applies (paused, expired, used up) or there was never one.
+   *
+   * Required rather than optional, and that is the point. When this was absent
+   * the discount on the checkout was simply not passed to `totalsFor`, so a
+   * shopper saw a reduced total on the page and was charged the full one. An
+   * optional field would let the next caller make the same mistake silently;
+   * a required one makes the compiler ask the question.
+   */
+  readonly discount: LiveDiscount | null;
+}
+
+/** A discount as it stands at the moment of placing, not as it was quoted. */
+export interface LiveDiscount {
+  readonly id: string;
+  readonly code: string;
+  readonly amountMinor: number;
 }
 
 /**
@@ -229,10 +247,50 @@ export function assertPlaceable(
     );
   }
 
+  /**
+   * The discount is re-asked too, for the reason the rate is.
+   *
+   * A code the shopper applied twenty minutes ago may since have been paused,
+   * expired, or used up by somebody else — and a percentage is a rule against a
+   * basket, so it moves when the basket does. Honouring the amount that was
+   * quoted would let an order be discounted by a code that no longer allows it.
+   */
+  if (checkout.discount) {
+    // Named apart from the delivery `live` above rather than shadowing it —
+    // two different things being re-asked, and a reader should not have to
+    // work out which one a bare `live` means.
+    const liveDiscount = context.discount;
+
+    if (!liveDiscount || liveDiscount.code !== checkout.discount.code) {
+      throw new StaleQuoteError(
+        'discount',
+        'That discount code no longer applies to this order. Please review it before paying.',
+      );
+    }
+
+    /**
+     * Refused on ANY change, in either direction — the same rule as the
+     * delivery price. A customer must be charged the number they were shown,
+     * and being quietly given a bigger discount than the page displayed is
+     * still a total nobody agreed to.
+     */
+    if (liveDiscount.amountMinor !== checkout.discount.amountMinor) {
+      throw new StaleQuoteError(
+        'discount',
+        'The discount on this order has changed. Please review it before paying.',
+      );
+    }
+  }
+
   return totalsFor({
     lines: checkout.lines,
     shippingMinor: chosen.totalMinor,
     tax: checkout.tax,
     currency: checkout.currency,
+    /**
+     * The whole point of the check above. Omitting this is what made the
+     * shopper see one number and be charged another.
+     */
+    discountMinor: checkout.discount?.amountMinor ?? 0,
   });
 }
