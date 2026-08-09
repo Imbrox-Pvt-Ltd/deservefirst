@@ -32,7 +32,7 @@ import {
 import { useState, useTransition, type ReactNode } from 'react';
 
 import { saveStoreProfile } from '../app/actions/store-profile';
-import type { StoreProfileDto } from '../lib/types';
+import type { StoreAddressDto, StoreProfileDto } from '../lib/types';
 
 export interface StoreProfileSettingsProps {
   readonly handle: string;
@@ -58,6 +58,7 @@ export function StoreProfileSettings({
 }: StoreProfileSettingsProps) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial);
+  const [address, setAddress] = useState<StoreAddressDto>(initial.address);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -92,6 +93,37 @@ export function StoreProfileSettings({
     });
 
   const value = (key: keyof StoreProfileDto) => (draft[key] ?? '') as string;
+
+  const addressValue = (key: keyof StoreAddressDto) => address[key] ?? '';
+  const setAddressPart = (key: keyof StoreAddressDto, next: string) =>
+    setAddress((current) => ({ ...current, [key]: next }));
+  const addressDirty = (Object.keys(address) as (keyof StoreAddressDto)[]).some(
+    (key) => (address[key] ?? '') !== (saved.address[key] ?? ''),
+  );
+
+  const saveAddress = () =>
+    startTransition(async () => {
+      setError(null);
+      setNote(null);
+
+      // Sent whole: an address is one thing, and the parts a merchant cleared
+      // must reach the API as nulls rather than as absences.
+      const patch: Record<string, string | null> = {};
+      for (const key of Object.keys(address) as (keyof StoreAddressDto)[]) {
+        const part = address[key];
+        patch[key] = part === null || part.trim() === '' ? null : part.trim();
+      }
+
+      const result = await saveStoreProfile(handle, { address: patch });
+      if (!result.ok || !result.data) {
+        setError(result.error ?? 'That address did not save.');
+        return;
+      }
+      setSaved(result.data);
+      setDraft(result.data);
+      setAddress(result.data.address);
+      setNote('Saved.');
+    });
 
   const DETAILS = ['name', 'contactEmail', 'contactPhone'] as const;
   const DEFAULTS = ['timeZone', 'defaultLocale', 'baseCurrency'] as const;
@@ -197,6 +229,87 @@ export function StoreProfileSettings({
               change through the settings endpoint, so they sit below the
               store's own fields rather than under this card's Save. */}
           {defaultsExtra}
+        </BlockStack>
+      </SettingsCard>
+
+      {/**
+        * Where the business is.
+        *
+        * Its own card and its own save, like the two above. The reference
+        * reaches this through a chevron row into a sub-screen; here it is
+        * inline, which is the same fields in one fewer click and is noted as a
+        * navigation difference rather than dressed up as one.
+        */}
+      <SettingsCard title="Store address">
+        <BlockStack gap="300">
+          <Text as="p" tone="subdued" variant="bodySm">
+            Used on invoices and receipts, and by tax and shipping rules that ask where you
+            trade from.
+          </Text>
+
+          <TextField
+            label="Address"
+            value={addressValue('line1')}
+            autoComplete="off"
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('line1', next)}
+          />
+          <TextField
+            label="Apartment, suite, etc."
+            value={addressValue('line2')}
+            autoComplete="off"
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('line2', next)}
+          />
+          <TextField
+            label="City"
+            value={addressValue('city')}
+            autoComplete="off"
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('city', next)}
+          />
+          <TextField
+            label="State or region"
+            value={addressValue('province')}
+            autoComplete="off"
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('province', next)}
+          />
+          <TextField
+            label="Postal code"
+            value={addressValue('postalCode')}
+            autoComplete="off"
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('postalCode', next)}
+          />
+          <Select
+            label="Country"
+            options={[
+              // The empty choice is real: a store may not have said yet, and
+              // defaulting to whichever country sorts first would put an
+              // answer in their mouth.
+              { label: 'Not set', value: '' },
+              ...(initial.choices.countries as { label: string; value: string }[]),
+            ]}
+            value={addressValue('countryCode')}
+            disabled={!canManage || pending}
+            onChange={(next: string) => setAddressPart('countryCode', next)}
+            helpText="Needed once any other part of the address is filled in."
+          />
+
+          {canManage ? (
+            <InlineStack gap="200" blockAlign="center">
+              <Button
+                variant="primary"
+                loading={pending}
+                disabled={!addressDirty}
+                onClick={saveAddress}
+              >
+                Save
+              </Button>
+              {note && !addressDirty ? <Badge tone="success">{note}</Badge> : null}
+            </InlineStack>
+          ) : null}
         </BlockStack>
       </SettingsCard>
     </>

@@ -21,7 +21,20 @@ export type IconName =
   // false and Stores, Sales, Apps, Themes and Team each rendered a 20px hole
   // where the reference draws an icon — which is most of what made that rail
   // read as sparse beside the reference's.
-  | 'store' | 'sales' | 'apps' | 'themes' | 'team';
+  | 'store' | 'sales' | 'apps' | 'themes' | 'team'
+  /**
+   * The settings rail's own glyphs.
+   *
+   * Nineteen rows, and the reference draws an icon on every one. Five reuse a
+   * glyph this set already had because the CONCEPT is identical — Markets is
+   * markets, Apps is apps, Sales channels is sales, Users is team,
+   * Notifications is the bell. The rest are drawn here rather than borrowed:
+   * lending Payments the finance coin would say those two rows are the same
+   * thing, and a rail where two icons match is a rail people misread.
+   */
+  | 'general' | 'plan' | 'billing' | 'payments' | 'checkout' | 'customer-accounts'
+  | 'shipping' | 'taxes' | 'locations' | 'domains' | 'customer-events'
+  | 'metafields' | 'languages' | 'privacy' | 'policies' | 'organization';
 
 const PATHS: Record<IconName, ReactElement> = {
   home: (
@@ -106,6 +119,70 @@ const PATHS: Record<IconName, ReactElement> = {
   /** Two people, one behind the other. Team. */
   team: (
     <path d="M7.5 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2 15.25C2 13.06 4.46 11.5 7.5 11.5s5.5 1.56 5.5 3.75v.25a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 2 15.5v-.25ZM13.75 4a2.5 2.5 0 0 0-1.03.22.75.75 0 0 0-.1 1.32 3.9 3.9 0 0 1 0 6.42.75.75 0 0 0 .1 1.32A2.5 2.5 0 0 0 13.75 4Zm1.06 8.9a.75.75 0 0 0-.5 1.34c.72.5 1.19 1.16 1.19 1.76v.5h1a1.5 1.5 0 0 0 1.5-1.5c0-1.02-1.32-1.85-3.19-2.1Z" />
+  ),
+  /** A shop awning over a door. General — the store itself. */
+  general: (
+    <path d="M3.4 3.5h13.2a1 1 0 0 1 .95.68l.9 2.7a.75.75 0 0 1-.71.99H2.26a.75.75 0 0 1-.71-.99l.9-2.7a1 1 0 0 1 .95-.68Zm.35 5.87h12.5v6.13a1.5 1.5 0 0 1-1.5 1.5h-2.4v-3.6a1.5 1.5 0 0 0-1.5-1.5H8.55a1.5 1.5 0 0 0-1.5 1.5V17h-2.4a1.5 1.5 0 0 1-1.5-1.5V9.37h.6Z" />
+  ),
+  /** A card with a torn edge — a plan, billed on a cycle. */
+  plan: (
+    <path d="M4 3.5h12A1.5 1.5 0 0 1 17.5 5v8.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 4 3.5Zm1.25 3a.75.75 0 0 0 0 1.5h6a.75.75 0 0 0 0-1.5h-6Zm0 3.25a.75.75 0 0 0 0 1.5h3.5a.75.75 0 0 0 0-1.5h-3.5Zm-2 6.75a.75.75 0 0 1 .75-.75h12a.75.75 0 0 1 0 1.5H4a.75.75 0 0 1-.75-.75Z" />
+  ),
+  /** A banknote. Billing — what you are charged. */
+  billing: (
+    <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h12a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9ZM10 7.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5ZM4.75 6.5a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Zm10 5.5a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Z" />
+  ),
+  /** A card with a magnetic stripe. Payments — how money arrives. */
+  payments: (
+    <path d="M2.5 6A1.5 1.5 0 0 1 4 4.5h12A1.5 1.5 0 0 1 17.5 6v.75h-15V6Zm0 2.75h15V14a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 14V8.75Zm2 3a.75.75 0 0 0 0 1.5h3a.75.75 0 0 0 0-1.5h-3Z" />
+  ),
+  /** A trolley. Checkout — the last step a customer takes. */
+  checkout: (
+    <path d="M2.25 3.5a.75.75 0 0 0 0 1.5h1.1l1.9 7.16A1.5 1.5 0 0 0 6.7 13.3h7.2a1.5 1.5 0 0 0 1.45-1.11l1.4-5.2A.75.75 0 0 0 16.02 6H5.6l-.42-1.6a1.5 1.5 0 0 0-1.45-1.1h-1.5ZM7 14.5a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm6.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" />
+  ),
+  /** A person on a card. Customer accounts — a login, not a person. */
+  'customer-accounts': (
+    <path d="M3 4.5h14A1.5 1.5 0 0 1 18.5 6v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 14V6A1.5 1.5 0 0 1 3 4.5Zm4.25 2.75a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM3.6 14c0-1.4 1.63-2.5 3.65-2.5s3.65 1.1 3.65 2.5H3.6Zm9.65-6a.75.75 0 0 0 0 1.5h2.5a.75.75 0 0 0 0-1.5h-2.5Zm0 3a.75.75 0 0 0 0 1.5h2.5a.75.75 0 0 0 0-1.5h-2.5Z" />
+  ),
+  /** A box van. Shipping and delivery. */
+  shipping: (
+    <path d="M1.5 5.5A1.5 1.5 0 0 1 3 4h7a1.5 1.5 0 0 1 1.5 1.5v1.25h2.4a1.5 1.5 0 0 1 1.28.71l1.6 2.6a1.5 1.5 0 0 1 .22.79v2.4a1.5 1.5 0 0 1-1.5 1.5h-.6a2.25 2.25 0 0 0-4.4 0h-1.7a2.25 2.25 0 0 0-4.4 0H3A1.5 1.5 0 0 1 1.5 13.5v-8Zm10 2.75v2.25h4.1l-1.38-2.25H11.5ZM5.5 13.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm8.1 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" />
+  ),
+  /** A percentage. Taxes and duties. */
+  taxes: (
+    <path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM7.25 5.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Zm5.5 5.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Zm.78-5.28a.75.75 0 0 0-1.06 0l-7 7a.75.75 0 1 0 1.06 1.06l7-7a.75.75 0 0 0 0-1.06Z" />
+  ),
+  /** A map pin. Locations — where stock physically is. */
+  locations: (
+    <path d="M10 2a6 6 0 0 0-6 6c0 4.2 5.2 9.4 5.42 9.62a.82.82 0 0 0 1.16 0C10.8 17.4 16 12.2 16 8a6 6 0 0 0-6-6Zm0 3.75A2.25 2.25 0 1 1 10 10.25a2.25 2.25 0 0 1 0-4.5Z" />
+  ),
+  /** Two links of a chain. Domains — an address that points somewhere. */
+  domains: (
+    <path d="M8.4 11.6a.75.75 0 0 1 0-1.06l2.14-2.14a.75.75 0 0 1 1.06 1.06L9.46 11.6a.75.75 0 0 1-1.06 0Zm-1.68 4.3a3.4 3.4 0 0 1-2.4-5.8l2.05-2.06a.75.75 0 1 1 1.06 1.06L5.38 11.2a1.9 1.9 0 0 0 2.68 2.68l2.06-2.05a.75.75 0 1 1 1.06 1.06L9.12 14.9a3.4 3.4 0 0 1-2.4 1Zm8.96-6.7-2.05 2.06a.75.75 0 1 1-1.06-1.06l2.05-2.06a1.9 1.9 0 0 0-2.68-2.68L9.88 7.5a.75.75 0 0 1-1.06-1.06l2.06-2.05a3.4 3.4 0 1 1 4.8 4.8Z" />
+  ),
+  /** A pulse in a frame. Customer events — what happens on the storefront. */
+  'customer-events': (
+    <path d="M4 3.5h12A1.5 1.5 0 0 1 17.5 5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15V5A1.5 1.5 0 0 1 4 3.5Zm1.25 7a.75.75 0 0 0 0 1.5h1.6l1.1 2.2a.75.75 0 0 0 1.36-.05l2.05-5.13 1.03 2.57a.75.75 0 0 0 .7.47h1.76a.75.75 0 0 0 0-1.5h-1.25l-1.55-3.9a.75.75 0 0 0-1.4.02l-2.05 5.14-.63-1.27a.75.75 0 0 0-.67-.42H5.25Z" />
+  ),
+  /** Stacked discs. Metafields and metaobjects — structure you define. */
+  metafields: (
+    <path d="M10 2.5c-3.6 0-6.5 1.12-6.5 2.5S6.4 7.5 10 7.5s6.5-1.12 6.5-2.5S13.6 2.5 10 2.5ZM3.5 7.6V10c0 1.38 2.9 2.5 6.5 2.5s6.5-1.12 6.5-2.5V7.6c-1.4.96-3.9 1.4-6.5 1.4s-5.1-.44-6.5-1.4Zm0 5V15c0 1.38 2.9 2.5 6.5 2.5s6.5-1.12 6.5-2.5v-2.4c-1.4.96-3.9 1.4-6.5 1.4s-5.1-.44-6.5-1.4Z" />
+  ),
+  /** Two speech bubbles. Languages — the same thing said twice. */
+  languages: (
+    <path d="M3 3.5h8A1.5 1.5 0 0 1 12.5 5v4A1.5 1.5 0 0 1 11 10.5H7.9l-2.65 2.2A.6.6 0 0 1 4.3 12.2V10.5H3A1.5 1.5 0 0 1 1.5 9V5A1.5 1.5 0 0 1 3 3.5Zm11 3h3A1.5 1.5 0 0 1 18.5 8v4a1.5 1.5 0 0 1-1.5 1.5h-.8v1.7a.6.6 0 0 1-.98.47l-2.62-2.17H10.5A1.5 1.5 0 0 1 9 12v-.06h2A3 3 0 0 0 14 9V6.5Z" />
+  ),
+  /** A padlock. Customer privacy. */
+  privacy: (
+    <path d="M10 2a3.75 3.75 0 0 0-3.75 3.75V8H6A1.5 1.5 0 0 0 4.5 9.5v6A1.5 1.5 0 0 0 6 17h8a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 14 8h-.25V5.75A3.75 3.75 0 0 0 10 2Zm2.25 6h-4.5V5.75a2.25 2.25 0 0 1 4.5 0V8ZM10 11a1.25 1.25 0 0 1 .75 2.25v1a.75.75 0 0 1-1.5 0v-1A1.25 1.25 0 0 1 10 11Z" />
+  ),
+  /** A page with a seal. Policies — the legal ones. */
+  policies: (
+    <path d="M5 2.5h6.1a1.5 1.5 0 0 1 1.06.44l3.4 3.4a1.5 1.5 0 0 1 .44 1.06V15a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15V4A1.5 1.5 0 0 1 5 2.5Zm6.25 1.9V7h2.6l-2.6-2.6ZM6.25 8.5a.75.75 0 0 0 0 1.5h4.5a.75.75 0 0 0 0-1.5h-4.5Zm0 3a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5Z" />
+  ),
+  /** An office block. Organization — above the store. */
+  organization: (
+    <path d="M3.5 4A1.5 1.5 0 0 1 5 2.5h5A1.5 1.5 0 0 1 11.5 4v3.5H15A1.5 1.5 0 0 1 16.5 9v6.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V4Zm2.25 1a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm0 3a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm0 3a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm3 0a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm0-3a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm4.75 2.5a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm0 3a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Z" />
   ),
   'chevron-right': (
     <path d="M7.72 4.72a.75.75 0 0 1 1.06 0l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06L11.69 10 7.72 6.03a.75.75 0 0 1 0-1.06Z" />

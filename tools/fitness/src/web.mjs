@@ -1172,6 +1172,77 @@ export const developerNavDestinations = {
  * The scope covers every module's manifest, so the next module to invent a
  * group name fails the build instead of losing a screen.
  */
+/**
+ * Every settings row names a glyph the kit can draw.
+ *
+ * The rail carries nineteen rows plus two organisation ones, and the reference
+ * draws an icon on each. A name the kit does not know renders NOTHING — the
+ * label shifts left and the row stops matching its neighbours, which is the
+ * same failure `navigation-icons-drawable` catches on the main rail and which
+ * is invisible to every other test.
+ *
+ * Distinctness is checked too. Lending one row another's glyph says the two are
+ * the same thing: Payments wearing the finance coin reads as Billing, and a
+ * merchant looking for where money arrives opens the wrong screen. Five rows do
+ * legitimately share a glyph with the MAIN rail — Markets, Apps, Sales
+ * channels, Users, Notifications — because the concept is identical; what must
+ * not happen is two rows *within* this rail drawing the same shape.
+ */
+export const settingsIconsAreDrawable = {
+  name: 'settings-icons-drawable',
+  description: 'Every settings rail row draws a distinct glyph the kit knows (§4.4.1)',
+  run(_sources, rootDir) {
+    const violations = [];
+    const source = 'packages/ui/src/navigation.ts';
+
+    let icons;
+    let nav;
+    try {
+      icons = require(join(rootDir, 'packages/ui/dist/components/icons.js'));
+      nav = require(join(rootDir, 'packages/ui/dist/navigation.js'));
+    } catch {
+      return violations;
+    }
+
+    const rows = [...(nav.SETTINGS_ORG_NAV ?? []), ...(nav.SETTINGS_NAV ?? [])];
+    if (rows.length === 0) return violations;
+
+    const seen = new Map();
+    for (const row of rows) {
+      if (!row.icon) {
+        violations.push(
+          violation(source, 1, 'settings-icons-drawable',
+            `settings row "${row.id}" declares no icon — its label starts where every other ` +
+              `row's glyph does, so the row reads as broken beside its neighbours`),
+        );
+        continue;
+      }
+
+      if (!icons.isIconName(row.icon)) {
+        violations.push(
+          violation(source, 1, 'settings-icons-drawable',
+            `settings row "${row.id}" asks for icon "${row.icon}", which the kit cannot draw — ` +
+              `the row renders with no glyph at all`),
+        );
+        continue;
+      }
+
+      const owner = seen.get(row.icon);
+      if (owner) {
+        violations.push(
+          violation(source, 1, 'settings-icons-drawable',
+            `settings rows "${owner}" and "${row.id}" both draw "${row.icon}" — two rows with ` +
+              `one glyph say they are the same thing, and a merchant opens the wrong screen`),
+        );
+      } else {
+        seen.set(row.icon, row.id);
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const settingsGroupsResolve = {
   name: 'settings-groups-resolve',
   description: 'Every declared setting names a settings section that exists (§31.9)',
@@ -1254,4 +1325,5 @@ export const webRules = [
   navigationIconsAreDrawable,
   developerNavDestinations,
   settingsGroupsResolve,
+  settingsIconsAreDrawable,
 ];

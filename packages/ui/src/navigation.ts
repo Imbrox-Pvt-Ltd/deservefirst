@@ -632,24 +632,32 @@ export function composeDeveloperNavigation(
 }
 
 /** The settings rail, in the order the reference product renders it. */
-export const SETTINGS_NAV: readonly { id: string; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'plan', label: 'Plan' },
-  { id: 'billing', label: 'Billing' },
-  { id: 'payments', label: 'Payments' },
-  { id: 'checkout', label: 'Checkout' },
-  { id: 'customer_accounts', label: 'Customer accounts' },
-  { id: 'shipping', label: 'Shipping and delivery' },
-  { id: 'taxes', label: 'Taxes and duties' },
-  { id: 'locations', label: 'Locations' },
-  { id: 'markets', label: 'Markets' },
-  { id: 'apps', label: 'Apps' },
-  { id: 'sales_channels', label: 'Sales channels' },
-  { id: 'domains', label: 'Domains' },
-  { id: 'customer_events', label: 'Customer events' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'custom_data', label: 'Metafields and metaobjects' },
-  { id: 'languages', label: 'Languages' },
-  { id: 'privacy', label: 'Customer privacy' },
-  { id: 'policies', label: 'Policies' },
+export const SETTINGS_NAV: readonly { id: string; label: string; icon: string }[] = [
+  { id: 'general', label: 'General', icon: 'general' },
+  { id: 'plan', label: 'Plan', icon: 'plan' },
+  { id: 'billing', label: 'Billing', icon: 'billing' },
+  { id: 'payments', label: 'Payments', icon: 'payments' },
+  { id: 'checkout', label: 'Checkout', icon: 'checkout' },
+  { id: 'customer_accounts', label: 'Customer accounts', icon: 'customer-accounts' },
+  { id: 'shipping', label: 'Shipping and delivery', icon: 'shipping' },
+  { id: 'taxes', label: 'Taxes and duties', icon: 'taxes' },
+  { id: 'locations', label: 'Locations', icon: 'locations' },
+  // Five rows reuse a glyph this set already had, because the concept is the
+  // same one — not because a shape was close enough.
+  { id: 'markets', label: 'Markets', icon: 'markets' },
+  { id: 'apps', label: 'Apps', icon: 'apps' },
+  { id: 'sales_channels', label: 'Sales channels', icon: 'sales' },
+  { id: 'domains', label: 'Domains', icon: 'domains' },
+  { id: 'customer_events', label: 'Customer events', icon: 'customer-events' },
+  { id: 'notifications', label: 'Notifications', icon: 'bell' },
+  { id: 'custom_data', label: 'Metafields and metaobjects', icon: 'metafields' },
+  { id: 'languages', label: 'Languages', icon: 'languages' },
+  { id: 'privacy', label: 'Customer privacy', icon: 'privacy' },
+  { id: 'policies', label: 'Policies', icon: 'policies' },
+];
+
+/** The two organisation-scoped rows the overlay draws above the store's. */
+export const SETTINGS_ORG_NAV: readonly { id: string; label: string; icon: string }[] = [
+  { id: 'organization-details', label: 'Organization', icon: 'organization' },
+  { id: 'organization-account', label: 'Users', icon: 'team' },
 ];

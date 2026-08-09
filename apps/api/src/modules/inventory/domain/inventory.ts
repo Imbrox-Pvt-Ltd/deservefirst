@@ -9,6 +9,8 @@
  * Layer: domain (pure).
  */
 
+import { isCountryCode } from '../../../core/reference/countries';
+
 export interface Location {
   readonly id: string;
   readonly name: string;
@@ -17,6 +19,46 @@ export interface Location {
   /** Whether stock here can be sold. A warehouse may hold stock but not fulfil. */
   readonly fulfilsOrders: boolean;
   readonly archivedAt: Date | null;
+}
+
+/**
+ * Why a location cannot be archived, or null when it can.
+ *
+ * Two refusals, and both are about what archiving SILENTLY does. `active()`
+ * stops returning an archived location, so:
+ *
+ *   Stock left behind becomes unreachable. The rows stay, the totals stop
+ *   counting, and a merchant sees stock vanish with no adjustment explaining
+ *   it — the one thing an inventory system must never do.
+ *
+ *   Archiving the last location that fulfils orders leaves a store that can
+ *   sell and cannot ship. Nothing else on the platform would report that until
+ *   an order failed at fulfilment.
+ */
+export function archiveLocationRefusal(input: {
+  readonly location: Location;
+  readonly unitsOnHand: number;
+  /** Every other location that is not archived and fulfils orders. */
+  readonly otherFulfillingCount: number;
+}): string | null {
+  if (input.location.archivedAt !== null) return null;
+
+  if (input.unitsOnHand > 0) {
+    return (
+      `${input.location.name} still holds ${input.unitsOnHand} ` +
+      `${input.unitsOnHand === 1 ? 'unit' : 'units'}. Move or write the stock off first — ` +
+      'archiving would hide it rather than count it.'
+    );
+  }
+
+  if (input.location.fulfilsOrders && input.otherFulfillingCount === 0) {
+    return (
+      `${input.location.name} is the only location that fulfils orders. ` +
+      'Archiving it would leave the store able to sell and unable to ship.'
+    );
+  }
+
+  return null;
 }
 
 export type AdjustmentReason =
@@ -89,8 +131,16 @@ export function assertLocationValid(location: Location): void {
   if (location.name.trim().length === 0) {
     throw new InventoryInvariantError('name', 'is required');
   }
-  if (!/^[A-Z]{2}$/.test(location.countryCode)) {
-    throw new InventoryInvariantError('countryCode', 'needs a two-letter ISO country code');
+  /**
+   * The closed list, not just the SHAPE.
+   *
+   * `ZZ` is two letters and no country; it would store, and then no tax rule,
+   * shipping zone or provider would ever match it while the field looked filled
+   * in. Core owns the list so a store and its own warehouses cannot disagree
+   * about which countries exist.
+   */
+  if (!isCountryCode(location.countryCode)) {
+    throw new InventoryInvariantError('countryCode', 'is not a country this install offers');
   }
 }
 

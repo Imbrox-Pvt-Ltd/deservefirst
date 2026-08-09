@@ -13,7 +13,7 @@
 import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
-import type { StoreProfile } from '../domain/store-profile';
+import type { StoreAddress, StoreProfile } from '../domain/store-profile';
 
 interface Row extends Record<string, unknown> {}
 
@@ -43,6 +43,12 @@ export class SqlStoreProfileRepository {
             s.${this.q('time_zone')} AS ${this.q('time_zone')},
             s.${this.q('default_locale')} AS ${this.q('default_locale')},
             s.${this.q('base_currency')} AS ${this.q('base_currency')},
+            s.${this.q('address_line1')} AS ${this.q('address_line1')},
+            s.${this.q('address_line2')} AS ${this.q('address_line2')},
+            s.${this.q('address_city')} AS ${this.q('address_city')},
+            s.${this.q('address_province')} AS ${this.q('address_province')},
+            s.${this.q('address_postal_code')} AS ${this.q('address_postal_code')},
+            s.${this.q('address_country_code')} AS ${this.q('address_country_code')},
             o.${this.q('name')} AS ${this.q('organization_name')}
         FROM ${this.q('stores')} s
         LEFT JOIN ${this.q('organizations')} o ON o.${this.q('id')} = s.${this.q('organization_id')}
@@ -73,6 +79,14 @@ export class SqlStoreProfileRepository {
       defaultLocale: String(row.default_locale ?? 'en-US'),
       baseCurrency: String(row.base_currency ?? 'USD'),
       organizationName: String(row.organization_name ?? ''),
+      address: {
+        line1: text(row.address_line1),
+        line2: text(row.address_line2),
+        city: text(row.address_city),
+        province: text(row.address_province),
+        postalCode: text(row.address_postal_code),
+        countryCode: text(row.address_country_code),
+      } satisfies StoreAddress,
     };
   }
 
@@ -87,6 +101,12 @@ export class SqlStoreProfileRepository {
             ${this.q('time_zone')} = ${bind.add(profile.timeZone)},
             ${this.q('default_locale')} = ${bind.add(profile.defaultLocale)},
             ${this.q('base_currency')} = ${bind.add(profile.baseCurrency)},
+            ${this.q('address_line1')} = ${bind.add(profile.address.line1)},
+            ${this.q('address_line2')} = ${bind.add(profile.address.line2)},
+            ${this.q('address_city')} = ${bind.add(profile.address.city)},
+            ${this.q('address_province')} = ${bind.add(profile.address.province)},
+            ${this.q('address_postal_code')} = ${bind.add(profile.address.postalCode)},
+            ${this.q('address_country_code')} = ${bind.add(profile.address.countryCode)},
             ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
             ${this.q('version')} = ${this.q('version')} + 1
         WHERE ${this.q('id')} = ${bind.add(storeId)}

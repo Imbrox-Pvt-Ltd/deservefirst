@@ -15,10 +15,12 @@ import { controller, type ModuleController, type RouteRequest } from '../../core
 import {
   applyStoreProfile,
   assertStoreProfileValid,
+  COUNTRIES,
   CURRENCIES,
   LOCALES,
   StoreProfileInvalid,
   TIME_ZONES,
+  type StoreAddress,
   type StoreProfile,
 } from '../domain/store-profile';
 
@@ -42,7 +44,12 @@ const notFound = () =>
  * dropdown offering a zone the API refuses is a form that fails on save for a
  * reason the merchant cannot see.
  */
-const CHOICES = { timeZones: TIME_ZONES, locales: LOCALES, currencies: CURRENCIES };
+const CHOICES = {
+  timeZones: TIME_ZONES,
+  locales: LOCALES,
+  currencies: CURRENCIES,
+  countries: COUNTRIES,
+};
 
 export function storeProfileController(
   services: StoreProfileServices,
@@ -88,6 +95,22 @@ export function storeProfileController(
           return value === null ? null : String(value);
         };
 
+        /**
+         * The address arrives as its own object, and its keys follow the same
+         * rule as the profile's: a key that is not present is left alone, and
+         * an explicit null clears it. Saving the "Store details" card must not
+         * blank an address nobody touched.
+         */
+        const addressBody =
+          typeof request.body.address === 'object' && request.body.address !== null
+            ? (request.body.address as Record<string, unknown>)
+            : null;
+        const addressField = (key: keyof StoreAddress): string | null | undefined => {
+          if (!addressBody || !(key in addressBody)) return undefined;
+          const value = addressBody[key];
+          return value === null ? null : String(value);
+        };
+
         const next = applyStoreProfile(current, {
           name: field('name'),
           contactEmail: field('contactEmail'),
@@ -95,6 +118,16 @@ export function storeProfileController(
           timeZone: field('timeZone'),
           defaultLocale: field('defaultLocale'),
           baseCurrency: field('baseCurrency'),
+          address: addressBody
+            ? {
+                line1: addressField('line1'),
+                line2: addressField('line2'),
+                city: addressField('city'),
+                province: addressField('province'),
+                postalCode: addressField('postalCode'),
+                countryCode: addressField('countryCode'),
+              }
+            : undefined,
         });
 
         try {

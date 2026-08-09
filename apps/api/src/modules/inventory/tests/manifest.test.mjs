@@ -83,11 +83,18 @@ test('a zero or fractional adjustment is refused', () => {
   assert.throws(() => applyAdjustment(level(), adjustment({ delta: 1.5 })), /whole number of units/);
 });
 
-test('a location needs a name and an ISO country', () => {
+test('a location needs a name and a country this install offers', () => {
   const location = { id: 'l1', name: 'Warehouse', address: null, countryCode: 'US', fulfilsOrders: true, archivedAt: null };
   assert.doesNotThrow(() => assertLocationValid(location));
   assert.throws(() => assertLocationValid({ ...location, name: ' ' }), InventoryInvariantError);
-  assert.throws(() => assertLocationValid({ ...location, countryCode: 'USA' }), /two-letter ISO/);
+  assert.throws(() => assertLocationValid({ ...location, countryCode: 'USA' }), InventoryInvariantError);
+  /**
+   * `ZZ` is the case a shape check let through: two letters, not a country.
+   * It stored happily and then no tax rule, shipping zone or provider ever
+   * matched it, while the field looked filled in — so the check now asks core's
+   * list rather than the shape.
+   */
+  assert.throws(() => assertLocationValid({ ...location, countryCode: 'ZZ' }), InventoryInvariantError);
 });
 
 // --- purchase orders --------------------------------------------------------

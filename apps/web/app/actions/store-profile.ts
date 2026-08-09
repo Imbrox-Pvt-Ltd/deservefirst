@@ -23,7 +23,12 @@ export interface StoreProfileResult {
 
 export async function saveStoreProfile(
   handle: string,
-  patch: Record<string, string | null>,
+  /**
+   * `address` is nested, matching the endpoint: its keys follow the same
+   * absent-means-untouched rule one level down, so saving the details card
+   * cannot blank an address nobody edited.
+   */
+  patch: Record<string, string | null | Record<string, string | null>>,
 ): Promise<StoreProfileResult> {
   try {
     const response = await apiFetch<StoreProfileDto>('/auth/store-profile', {

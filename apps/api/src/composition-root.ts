@@ -737,7 +737,14 @@ export async function bootstrap(): Promise<Platform> {
     dialect,
     ownerEntity: 'InventoryLevel',
   });
-  const inventory = new InventoryService(levels, adjustments, locations, inventoryToolkit);
+  const inventory = new InventoryService(
+    levels,
+    adjustments,
+    locations,
+    inventoryToolkit,
+    // A location's history goes to `locations_timeline`, not the levels one.
+    createToolkitPorts({ executor, events, dialect, ownerEntity: 'Location' }),
+  );
 
   const purchaseOrderToolkit = createToolkitPorts({
     executor,

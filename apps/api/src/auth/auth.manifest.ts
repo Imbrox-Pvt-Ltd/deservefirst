@@ -59,6 +59,19 @@ const storeResource: ResourceDefinition = {
      */
     { name: 'contactEmail', type: 'string' },
     { name: 'contactPhone', type: 'string' },
+    /**
+     * Where the business is.
+     *
+     * Flat columns rather than a JSON blob: the country is what a tax rule, a
+     * shipping zone and a payment provider each branch on, and a value that has
+     * to be dug out of JSON is one no query can filter by.
+     */
+    { name: 'addressLine1', type: 'string' },
+    { name: 'addressLine2', type: 'string' },
+    { name: 'addressCity', type: 'string' },
+    { name: 'addressProvince', type: 'string' },
+    { name: 'addressPostalCode', type: 'string' },
+    { name: 'addressCountryCode', type: 'string', filterable: true },
     { name: 'defaultLocale', type: 'string' },
     { name: 'timeZone', type: 'string' },
     { name: 'baseCurrency', type: 'string', filterable: true },

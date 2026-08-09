@@ -37,6 +37,14 @@ export interface LocationRepository {
 
 export interface LevelRepository {
   findById(id: string): Promise<StoredLevel | null>;
+  /**
+   * Total units held at a location.
+   *
+   * Asked before archiving one: `active()` stops returning an archived
+   * location, so stock left behind stops being counted with no adjustment
+   * explaining where it went.
+   */
+  unitsAtLocation(locationId: string): Promise<number>;
   find(locationId: string, productId: string, variantId: string | null): Promise<StoredLevel | null>;
   list(query: ListQuery): Promise<Connection<StoredLevel>>;
   insert(level: StoredLevel): Promise<StoredLevel>;

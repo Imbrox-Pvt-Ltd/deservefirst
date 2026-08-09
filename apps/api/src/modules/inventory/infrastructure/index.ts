@@ -117,6 +117,19 @@ export class SqlLevelRepository
   implements LevelRepository
 {
   protected readonly tableName = 'inventory_levels';
+
+  async unitsAtLocation(locationId: string): Promise<number> {
+    const [p1, p2] = this.args(2);
+    const rows = await this.executor.query<{ total: number | string | null }>(
+      `SELECT SUM(${this.q('on_hand')}) AS total FROM ${this.q('inventory_levels')}
+        WHERE ${this.q('store_id')} = ${p1}
+          AND ${this.q('location_id')} = ${p2}
+          AND ${this.q('deleted_at')} IS NULL`,
+      [this.storeId(), locationId],
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
   protected readonly resource: ResourceDefinition = inventoryLevelResource;
   protected readonly operation = 'inventory.levels';
 

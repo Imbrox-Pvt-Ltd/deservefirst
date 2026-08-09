@@ -88,6 +88,72 @@ export function inventoryController(services: InventoryServices): ModuleControll
 
   return controller('inventory', [
     {
+      /**
+       * Every location, archived included — the settings screen lists both, and
+       * `/locations/active` deliberately does not (a picker must not offer a
+       * place stock cannot go).
+       */
+      method: 'GET',
+      path: '/locations/all',
+      permission: 'inventory.read',
+      handle: async () => (await inventory.allLocations()).map(toLocationDto),
+    },
+    {
+      method: 'POST',
+      path: '/locations',
+      permission: 'inventory.manage',
+      status: 201,
+      handle: async (request: RouteRequest) => {
+        const { body } = request;
+        return toLocationDto(
+          await inventory.createLocation({
+            name: String(body.name ?? ''),
+            address: body.address === undefined || body.address === null ? null : String(body.address),
+            countryCode: String(body.countryCode ?? '').toUpperCase(),
+            fulfilsOrders: body.fulfilsOrders !== false,
+          }),
+        );
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/locations/:id',
+      permission: 'inventory.manage',
+      handle: async (request: RouteRequest) => {
+        const { body } = request;
+        return toLocationDto(
+          await inventory.updateLocation(String(request.params.id), Number(body.version ?? -1), {
+            name: body.name === undefined ? undefined : String(body.name),
+            address:
+              body.address === undefined ? undefined : body.address === null ? null : String(body.address),
+            countryCode:
+              body.countryCode === undefined ? undefined : String(body.countryCode).toUpperCase(),
+            fulfilsOrders: body.fulfilsOrders === undefined ? undefined : body.fulfilsOrders === true,
+          }),
+        );
+      },
+    },
+    {
+      /**
+       * Archiving is its own endpoint, not a field on the patch.
+       *
+       * It is the one change with an effect beyond the record — stock stops
+       * being counted and the store may lose its ability to ship — so a form
+       * save must not be able to trigger it by posting a stale object.
+       */
+      method: 'POST',
+      path: '/locations/:id/archive',
+      permission: 'inventory.manage',
+      handle: async (request: RouteRequest) =>
+        toLocationDto(
+          await inventory.setLocationArchived(
+            String(request.params.id),
+            Number(request.body.version ?? -1),
+            request.body.archived !== false,
+          ),
+        ),
+    },
+    {
       method: 'GET',
       path: '/locations/active',
       permission: 'inventory.read',

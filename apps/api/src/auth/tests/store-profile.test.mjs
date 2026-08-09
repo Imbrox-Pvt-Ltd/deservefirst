@@ -18,8 +18,11 @@ import test from 'node:test';
 
 import {
   applyStoreProfile,
+  assertStoreAddressValid,
   assertStoreProfileValid,
+  COUNTRIES,
   CURRENCIES,
+  EMPTY_ADDRESS,
   LOCALES,
   StoreProfileInvalid,
   TIME_ZONES,
@@ -32,6 +35,7 @@ const PROFILE = {
   timeZone: 'UTC',
   defaultLocale: 'en-US',
   baseCurrency: 'USD',
+  address: EMPTY_ADDRESS,
 };
 
 test('an ordinary profile is accepted', () => {
@@ -99,4 +103,90 @@ test('an emptied text box clears rather than storing blank', () => {
 
 test('surrounding whitespace does not become part of the name', () => {
   assert.equal(applyStoreProfile(PROFILE, { name: '  Acme  ' }).name, 'Acme');
+});
+
+// --- the store address ---------------------------------------------------------
+
+const ADDRESS = {
+  line1: '14 Wharf Road',
+  line2: null,
+  city: 'Bristol',
+  province: 'Somerset',
+  postalCode: 'BS1 4RN',
+  countryCode: 'GB',
+};
+
+test('a store with no address at all is valid', () => {
+  // Most stores have not filled this in, and refusing to save anything else
+  // until they do would be a worse screen than an empty card.
+  assert.doesNotThrow(() => assertStoreAddressValid(EMPTY_ADDRESS));
+});
+
+test('a country on its own is valid', () => {
+  /**
+   * The reference shows a store address as just "United States" until the rest
+   * is filled in, so this is the normal state of a new store rather than a
+   * half-finished one.
+   */
+  assert.doesNotThrow(() =>
+    assertStoreAddressValid({ ...EMPTY_ADDRESS, countryCode: 'US' }),
+  );
+});
+
+test('a street with no country is refused', () => {
+  /**
+   * Everything is optional on its own, but a line1 and a postcode with no
+   * country cannot be posted to, taxed, or matched to a shipping zone — and it
+   * LOOKS complete, which is what makes it worth refusing.
+   */
+  for (const part of ['line1', 'city', 'province', 'postalCode']) {
+    assert.throws(
+      () => assertStoreAddressValid({ ...EMPTY_ADDRESS, [part]: 'something' }),
+      StoreProfileInvalid,
+      `${part} with no country should be refused`,
+    );
+  }
+});
+
+test('the country comes from the closed list', () => {
+  assert.throws(
+    () => assertStoreAddressValid({ ...ADDRESS, countryCode: 'XX' }),
+    StoreProfileInvalid,
+  );
+  for (const country of COUNTRIES) {
+    assert.doesNotThrow(() =>
+      assertStoreAddressValid({ ...ADDRESS, countryCode: country.value }),
+    );
+  }
+});
+
+test('saving the details card leaves the address alone', () => {
+  /**
+   * The three cards on General save separately. If an absent `address` meant an
+   * empty one, renaming the store would silently erase where the business is.
+   */
+  const next = applyStoreProfile({ ...PROFILE, address: ADDRESS }, { name: 'Acme US Wholesale' });
+  assert.equal(next.name, 'Acme US Wholesale');
+  assert.deepEqual(next.address, ADDRESS);
+});
+
+test('an address part the form did not send is left alone', () => {
+  const next = applyStoreProfile({ ...PROFILE, address: ADDRESS }, { address: { city: 'Bath' } });
+  assert.equal(next.address.city, 'Bath');
+  assert.equal(next.address.line1, ADDRESS.line1, 'the street survived a city edit');
+  assert.equal(next.address.countryCode, 'GB');
+});
+
+test('an emptied address box clears that part', () => {
+  const next = applyStoreProfile({ ...PROFILE, address: ADDRESS }, { address: { province: '  ' } });
+  assert.equal(next.address.province, null);
+});
+
+test('the profile check covers the address it carries', () => {
+  // Otherwise a bad address would only be caught when somebody happened to
+  // validate the address on its own.
+  assert.throws(
+    () => assertStoreProfileValid({ ...PROFILE, address: { ...EMPTY_ADDRESS, line1: '9 Mill Lane' } }),
+    StoreProfileInvalid,
+  );
 });

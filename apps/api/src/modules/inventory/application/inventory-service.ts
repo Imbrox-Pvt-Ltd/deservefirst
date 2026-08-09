@@ -13,6 +13,8 @@ import { type Connection, type ListQuery } from '@deservefirst/contracts';
 import type { ToolkitPorts } from '../../../core/entity-toolkit';
 import {
   applyAdjustment,
+  archiveLocationRefusal,
+  assertLocationValid,
   available,
   type AdjustmentReason,
   type InventoryAdjustment,
@@ -45,7 +47,27 @@ export class InventoryService {
     private readonly adjustments: AdjustmentRepository,
     private readonly locations: LocationRepository,
     private readonly toolkit: ToolkitPorts,
+    /**
+     * A toolkit scoped to LOCATIONS, not levels.
+     *
+     * The one above writes to `inventory_levels_timeline`; a location's history
+     * belongs in `locations_timeline`, and recording it through the wrong one
+     * fails at the moment somebody creates a location — which is exactly how
+     * this was found. Optional so every existing construction kept working, and
+     * because a location's history is worth having but not worth refusing the
+     * write over.
+     */
+    private readonly locationToolkit?: ToolkitPorts,
   ) {}
+
+  /** Records against the location's own timeline, or not at all. */
+  private async recordLocationEvent(
+    ownerId: string,
+    message: string,
+    changes: readonly { field: string; from: unknown; to: unknown }[] = [],
+  ): Promise<void> {
+    await this.locationToolkit?.recordTimeline({ ownerId, message, changes });
+  }
 
   async list(query: ListQuery): Promise<Connection<StoredLevel>> {
     return this.levels.list(query);
@@ -53,6 +75,134 @@ export class InventoryService {
 
   async locationsForPicker(): Promise<readonly StoredLocation[]> {
     return this.locations.active();
+  }
+
+  // --- managing the places stock lives -----------------------------------------
+
+  /** Every location, archived ones included — the settings screen lists both. */
+  async allLocations(): Promise<readonly StoredLocation[]> {
+    const page = await this.locations.list({
+      text: '',
+      filters: [],
+      sort: { field: 'name', direction: 'asc' },
+      columns: [],
+      cursor: null,
+      before: null,
+      limit: 250,
+      savedViewId: null,
+      selectedId: null,
+      dialog: null,
+    });
+    return page.nodes;
+  }
+
+  async createLocation(input: {
+    name: string;
+    address: string | null;
+    countryCode: string;
+    fulfilsOrders: boolean;
+  }): Promise<StoredLocation> {
+    const location: StoredLocation = {
+      id: this.toolkit.newId(),
+      name: input.name.trim(),
+      address: input.address,
+      countryCode: input.countryCode,
+      fulfilsOrders: input.fulfilsOrders,
+      archivedAt: null,
+      version: 1,
+    };
+
+    assertLocationValid(location);
+    const saved = await this.locations.insert(location);
+    await this.recordLocationEvent(saved.id, `location "${saved.name}" created`);
+    return saved;
+  }
+
+  async updateLocation(
+    id: string,
+    expectedVersion: number,
+    patch: {
+      name?: string;
+      address?: string | null;
+      countryCode?: string;
+      fulfilsOrders?: boolean;
+    },
+  ): Promise<StoredLocation> {
+    const current = await this.locations.findById(id);
+    if (!current) throw new InventoryNotFoundError('location', id);
+
+    const next: StoredLocation = {
+      ...current,
+      name: patch.name === undefined ? current.name : patch.name.trim(),
+      address: patch.address === undefined ? current.address : patch.address,
+      countryCode: patch.countryCode ?? current.countryCode,
+      fulfilsOrders: patch.fulfilsOrders ?? current.fulfilsOrders,
+      version: current.version + 1,
+    };
+
+    assertLocationValid(next);
+
+    /**
+     * Turning fulfilment OFF is the same decision as archiving, for the store.
+     *
+     * Either way the store is left unable to ship, and only one of the two was
+     * ever going to be checked if this were left to the archive path alone.
+     */
+    if (current.fulfilsOrders && !next.fulfilsOrders) {
+      const others = (await this.locations.active()).filter(
+        (location) => location.id !== id && location.fulfilsOrders,
+      );
+      if (others.length === 0) {
+        throw new InventoryInvariantError(
+          'fulfilsOrders',
+          'is the only location that fulfils orders — the store could sell and not ship',
+        );
+      }
+    }
+
+    const saved = await this.locations.update(next, expectedVersion);
+    await this.recordLocationEvent(saved.id, `location "${saved.name}" edited`);
+    return saved;
+  }
+
+  /**
+   * Archives or restores a location.
+   *
+   * The refusals live in the domain — see `archiveLocationRefusal` — because
+   * both of them are about what archiving silently DOES: stranding stock that
+   * stops being counted, and leaving a store that can sell and cannot ship.
+   */
+  async setLocationArchived(
+    id: string,
+    expectedVersion: number,
+    archived: boolean,
+  ): Promise<StoredLocation> {
+    const current = await this.locations.findById(id);
+    if (!current) throw new InventoryNotFoundError('location', id);
+
+    if (archived) {
+      const [unitsOnHand, active] = await Promise.all([
+        this.levels.unitsAtLocation(id),
+        this.locations.active(),
+      ]);
+      const refusal = archiveLocationRefusal({
+        location: current,
+        unitsOnHand,
+        otherFulfillingCount: active.filter((l) => l.id !== id && l.fulfilsOrders).length,
+      });
+      if (refusal) throw new InventoryInvariantError('archivedAt', refusal);
+    }
+
+    const saved = await this.locations.update(
+      { ...current, archivedAt: archived ? this.toolkit.now() : null, version: current.version + 1 },
+      expectedVersion,
+    );
+    await this.recordLocationEvent(
+      saved.id,
+      `location "${saved.name}" ${archived ? 'archived' : 'restored'}`,
+      [{ field: 'archivedAt', from: current.archivedAt, to: saved.archivedAt }],
+    );
+    return saved;
   }
 
   async get(id: string): Promise<StoredLevel> {

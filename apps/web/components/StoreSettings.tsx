@@ -80,6 +80,8 @@ export interface StoreSettingsProps {
   readonly policies: readonly PolicyDto[];
   readonly staff: readonly StaffMemberDto[];
   readonly locations: readonly LocationSettingsDto[];
+  /** From the store profile's own list, so both screens offer the same set. */
+  readonly countries: readonly { value: string; label: string }[];
   readonly definitionCount: number;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
@@ -91,6 +93,8 @@ export interface StoreSettingsProps {
   readonly canManageSettings: boolean;
   /** Policies are content, so they follow the content permission, not settings. */
   readonly canManageContent: boolean;
+  /** Locations belong to inventory, and follow its permission. */
+  readonly canManageInventory: boolean;
 }
 
 /**
@@ -182,6 +186,7 @@ export function StoreSettings({
   policies,
   staff,
   locations,
+  countries,
   definitionCount,
   domains,
   platformHost,
@@ -189,6 +194,7 @@ export function StoreSettings({
   profile,
   canManageSettings,
   canManageContent,
+  canManageInventory,
 }: StoreSettingsProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -295,7 +301,14 @@ export function StoreSettings({
         />
       ) : null}
 
-      {section === 'locations' ? <LocationSettings locations={locations} /> : null}
+      {section === 'locations' ? (
+        <LocationSettings
+          handle={handle}
+          locations={locations}
+          countries={countries}
+          canManage={canManageInventory}
+        />
+      ) : null}
 
       {section === 'custom_data' ? (
         <CustomDataSettings handle={handle} definitionCount={definitionCount} />

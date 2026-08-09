@@ -52,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `11` |
-| **Title** | Store Settings tree depth (B01-007 debt) |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 11 streams **A–F all shipped**. General saved nothing before this; Checkout hid a real setting behind a capital letter; Policies was declared and never built; three sections claimed "not part of this install" over features that ship |
-| **Gaps in scope** | `B01-007` Settings tree + section depth / real persists |
-| **Detail brief** | `docs/parity/batches/BATCH-11-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `12` |
+| **Title** | Store address + Settings icons + X-Store-Id trap |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 12 streams **A–F all shipped**. Store address persists; the settings rail draws 21 distinct glyphs; the `X-Store-Id` trap is refused rather than silently obeyed; Locations gained a write path with two refusals that matter |
+| **Gaps in scope** | Store address (Batch 11 debt); `B11-006` Settings rail icons; `B10-005` X-Store-Id trap |
+| **Detail brief** | `docs/parity/batches/BATCH-12-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.14, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake Discounts/Markets, App ads, Catalog items, npm `@shopify/*`, rich-text pages |
+| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
+| **Out of scope** | Fake App ads, full Payments/Shipping, npm `@shopify/*`, rich-text pages |
 
-**Previous batch:** `10` — **ACCEPT** after rework: SEO persist; redirects admin (Automatic + Added by you); page Duplicate + View on your store; Pages under Content; Files type/sort + thumbnails. First pass REJECT ~21m; rework wall **~1h25m** (`19:00:09Z`–`19:57:40Z`). SC Files side-by-side + rich text still open debt.  
-**Queued next:** after 11 — App ads/Org (B03-003) **or** B10-005 store-header trap — full hour-budget brief required.
+**Previous batch:** `11` — **ACCEPT** Settings tree: General email/phone persist (analyst proved); Checkout tax setting; Domains in overlay; Policies Write CTAs. Wall **~44m** (`02:29:18Z`–`03:13:37Z`) — under 3h but A–F complete. Debt → Batch 12.  
+**Queued next:** after 12 — App ads/Org (B03-003) **or** Apps logs/webhooks — full hour-budget brief.
 
 ---
 
@@ -73,27 +73,26 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-11-AGENT-BRIEF.md` (entire — streams A–F)  
-3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5.14, §5, §6  
-4. ADR 0006 ownership + visual amendments  
-5. Gap B01-007 Settings debt  
+2. `docs/parity/batches/BATCH-12-AGENT-BRIEF.md` (entire — streams A–F)  
+3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
+4. ADR 0006  
+5. Gaps B11-006, B10-005, store address  
 
-### Implementation rules (Batch 11)
+### Implementation rules (Batch 12)
 
-1. Follow **hour-budget streams A–F** — multi-hour wall mandatory; do not hand off after one section polish.  
-2. Settings IA deep links + **General (or equivalent) save→reload persist** on `acme-us`.  
-3. Checkout/customer slice real or honest; Domains path real or honest (R5).  
-4. Ask human for SC Settings walk if no capture — do not early-exit.  
-5. `@deservefirst/ui` only; **no** `@shopify/polaris*` (R8); R13 intact.  
-6. `pnpm check` green; `started_at` / `ended_at` / extensibility_note.  
+1. Follow **hour-budget streams A–F** — multi-hour wall mandatory.  
+2. Store address persist on General; Settings rail **distinct** icons (no Polarism npm).  
+3. Mismatched `X-Store-Id` must be refused (B10-005) — not silent session store.  
+4. `@deservefirst/ui` only; R13 intact.  
+5. `pnpm check` green; write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser Settings persist proof on `acme-us`.  
+1. Pre-handoff smoke + browser address persist + API header proof.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
-5. Reply with **exactly BLOCK B** (same text).  
+5. Reply with **exactly BLOCK B**.  
 
 ---
 
@@ -105,25 +104,23 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 11: Store Settings tree depth (B01-007).
+Current batch = Batch 12: Store address + Settings icons + X-Store-Id trap.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-11-AGENT-BRIEF.md
-(Prior packs undersized; do not hand off early). Deepen store Settings: SC walk,
-IA/deep links, General save→reload persist, checkout slice, domains — via
-@deservefirst/ui (no @shopify/*). Real writes only (R5). If wall < 3h, list
-skipped streams in BLOCK B.
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-12-AGENT-BRIEF.md.
+Ship store address persist, Settings rail icons (B11-006), and refuse mismatched
+X-Store-Id (B10-005). @deservefirst/ui only (no @shopify/*). Real writes (R5).
+If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-11-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-12-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B01-007)
+- docs/parity/GAP-REGISTER.md (B11-006, B10-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
-write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md,
-and reply with EXACTLY BLOCK B.
+write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 ```
 
 ---
@@ -132,22 +129,22 @@ and reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 11
+batch: 12
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B01-007 Settings General persist + IA»
+gaps_claimed_fixed: «e.g. store address; B11-006; B10-005»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «acme-us Settings — change General → save → reload persists»
-2. «deep link /settings/{section} selection»
+1. «acme-us Settings General — address save → reload»
+2. «mismatched X-Store-Id refused»
 seed_credentials_used: «dev@acme.test / a-perfectly-fine-passphrase»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «settings compose / module sections»
+extensibility_note: «store profile / settings icons / store header»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -156,14 +153,12 @@ standards_self_check: «no R1–R16 — or list»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + §4.4.1 / R16 + §4.6.  
-2. Read coding handoff from `docs/parity/handoff/BLOCK-B.md` (or BLOCK C paste).  
-3. Browser: Settings persist + deep links; multi-hour wall.  
-4. Confirm R13/R8/R5.  
-5. Update gap register + this file.  
-6. ACCEPT → next gap batch; REJECT → rework Batch 11 only.  
-7. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md`.  
-8. Reply **exactly BLOCK D**.  
+1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Browser: address persist; Settings icons; API header trap closed.  
+3. Confirm R13/R8/R5; multi-hour wall.  
+4. Update gap register + this file.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 12 only.  
+6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
 
@@ -177,12 +172,9 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Settings General persist + deep links; multi-hour wall. Do not trust the coding agent alone.
-
+Browser proof required — store address persist + Settings icons + X-Store-Id refuse; multi-hour wall.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
-
-Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ---BEGIN_CODING_AGENT_HANDOFF---
 «paste the coding agent’s full BLOCK B here — or leave and read docs/parity/handoff/BLOCK-B.md»
@@ -195,16 +187,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 11
+batch: 12
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «Settings persist + deep links + wall»
+- «address + icons + header trap + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 11|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 12|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -213,6 +205,45 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 12 — Store address + Settings icons + X-Store-Id trap**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T03:31:32Z` |
+| ended_at | `2026-08-09T04:06:02Z` |
+| Wall | Under 3h with **A–F complete**. Nothing implementable in the brief remains; skipped work is listed below rather than the clock padded. The tail went on stream F's Locations write path — the screen said "not part of this install yet" over a feature whose repository already supported writes. |
+| CI | `pnpm check` **34/34** rules (one new), 729 files · `pnpm run ci` **1640 tests, 0 fail, 0 skipped** · `parity:visual` 32 PASS, 1 known mismatch (B10-004 partner search, untouched) |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · SC walk** | yes | The recording's settings sweep passes General without opening the sub-screen, so what it gives is the ROW pattern rather than the form: "Store contact details" holds three chevron rows — contact, **Store address / United States**, development store — each with a leading icon. The address form's own fields are therefore **not** captured, and the shape used here follows the customers module's `Address`. Stated as an assumption, not a citation. |
+| **B · Store address** | yes | Six flat columns derived from the entity declaration (`db:sync` added them), a closed country list moved into `core/reference/countries` so a store and its own warehouses cannot disagree, and its own card and Save on General. Partial addresses are allowed on purpose; a street with no country is refused because it looks complete and cannot be posted to, taxed or matched to a shipping zone. |
+| **C · Rail icons (B11-006)** | yes | 16 glyphs drawn into the kit, 5 rows reusing an existing one only where the concept is identical (Markets, Apps, Sales channels, Users, Notifications). Measured in the browser: 21 rows, 21 icons, **21 distinct shapes**. |
+| **D · X-Store-Id (B10-005)** | yes | The header had stopped choosing the store and started being ignored — the worst of the three states, because a write to the wrong store returns a cheerful 201. Now a 409 naming both stores and the way out, from one `onRequest` hook, with the decision extracted to a pure function so a test can ask it. |
+| **E · Visual / fitness** | yes | `parity:visual` re-run: no regression; the one mismatch is the known partner-search debt. New rule **`settings-icons-drawable`** (unknown / missing / duplicate glyph), falsified three ways. |
+| **F · Mandatory continue** | yes | Locations write path: create, edit, archive/restore, with two domain refusals — stock stranded by archiving, and the last location that fulfils orders. Locations also got their own timeline. |
+
+### Found while building
+
+- **`errors[].pointer` was dropped by the generic error path** (B12-005). The envelope has documented it since it was written, so every handler throwing a status/code/pointer error — including the SEO validator from Batch 10 — sent a message no form could attach to a field.
+- **The location timeline wrote to a table that does not exist.** The inventory service holds one toolkit, scoped to levels, so recording a location's history went to `inventory_levels_timeline` and failed the moment somebody created a location. Locations now have their own.
+- **`assertLocationValid` checked the SHAPE of a country code, not the list.** `ZZ` stored happily and matched no tax rule, shipping zone or provider. The existing test asserted the old wording; it now asserts the stronger behaviour.
+
+### Debt left explicit
+
+- **SC's General uses chevron rows into sub-screens** (`/settings/general/store-contact-details` is already in `storePaths`); this renders contact and address inline. A navigation difference, not a data one.
+- The **address sub-screen's own fields are not captured** — the recording never opens it.
+- **Staff invitations** are still read-only (an invitation needs an email and an acceptance); the Metafields hub is still a signpost.
+- **B10-004** partner top-bar search remains not built, and is still the single `parity:visual` mismatch.
+- The country list is deliberately short (11) and grows when a merchant needs one; `CompanyDetail` still uses a free-text country box and was left alone.
+
+
+---
+
+### Batch 11, kept for the record (ACCEPTed)
 
 **Batch 11 — Store Settings tree depth (B01-007)**
 
@@ -375,6 +406,23 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst checklist (Batch 12)
+
+- [ ] Store address save → reload on General  
+- [ ] Settings rail distinct icons (R8/R16)  
+- [ ] Mismatched X-Store-Id refused (B10-005)  
+- [ ] Wall multi-hour vs streams A–F  
+
+## Analyst filled fields (Batch 11 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live General: `analyst-settings@acme.test` + `+91 98765 43210` persist after reload. Checkout Tax calculation; Domains in overlay with rail; Policies Write CTAs. Wall ~44m — A–F complete. Debt → Batch 12 (address, icons, B10-005). |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 12** |
+| Date | 2026-08-09 |
+
 ## Analyst checklist (Batch 11)
 
 - [ ] Settings General (or equiv) save → reload persists on `acme-us`  
@@ -507,13 +555,15 @@ I do not have rather than time:
 ### Preferred — unattended (watch only)
 
 ```bash
-export CURSOR_API_KEY=cursor_...   # https://cursor.com/dashboard/integrations
-pnpm parity:loop --dry-run         # validate prompts/handoff (no agents)
-pnpm parity:loop --max-loops 2     # default: 2 coder↔analyst sessions
-pnpm parity:status                 # live board → docs/parity/STATUS.md
+# ONE terminal — auto: Claude coder → Claude analyst → next/rework
+pnpm parity:loop --max-loops 2
+pnpm parity:status
+
+# Only if YOU will Analyst in Cursor chat (loop will wait on BLOCK-D.md):
+pnpm parity:loop --analyst wait
 ```
 
-Raise later: `pnpm parity:loop --max-loops 4`. Handoffs land in `docs/parity/handoff/`.
+Cursor chat does **not** auto-listen. Raise later: `--max-loops 4`.
 
 ### Manual fallback
 

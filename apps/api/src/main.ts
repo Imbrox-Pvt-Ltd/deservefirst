@@ -20,6 +20,7 @@ import {
   GenericReader,
   paginated,
   serializeRow,
+  storeHeaderRefusal,
   success,
   withRequestContext,
 } from './core';
@@ -446,6 +447,49 @@ async function start(): Promise<void> {
    * runs after the handler and re-resolving it would mean a second session or
    * token lookup per request purely to write a log line.
    */
+  /**
+   * `X-Store-Id` must agree with the session, or the request is refused.
+   *
+   * The header used to CHOOSE the store, until §5.6 moved authority into the
+   * session and every `x-*` authority header was deleted — a caller could
+   * otherwise name any store and be believed. What was left behind is worse
+   * than either: the header is accepted, ignored, and the request runs against
+   * whatever store the session happens to be scoped to. A caller who writes to
+   * store B gets a 201 describing a row that landed in store A, and nothing
+   * anywhere says so. That cost a batch a false negative before it was noticed.
+   *
+   * A hook rather than a check in each route loop, for the reason the audit log
+   * is a hook: there are four places routes get registered and the one nobody
+   * remembers to instrument is the one that matters.
+   *
+   * Not a tenant leak — the fallback store is always one the caller is a member
+   * of — which is exactly why it is a trap rather than a breach, and why it has
+   * to fail loudly rather than be quietly corrected.
+   */
+  app.addHook('onRequest', async (request, reply) => {
+    const claimed = request.headers['x-store-id'];
+    if (typeof claimed !== 'string' || claimed.length === 0) return;
+
+    const isStorefront = isStorefrontHost(String(request.headers.host ?? ''));
+    if (isStorefront) return;
+
+    const context = await contextFor(request as never);
+    const refusal = storeHeaderRefusal({
+      claimed,
+      sessionStoreId: context.storeId,
+      isStorefront,
+    });
+    if (!refusal) return;
+
+    return reply
+      .status(409)
+      .send(
+        failure([apiError('conflict', 'Wrong store', refusal.detail, 'x-store-id')], {
+          requestId: context.requestId,
+        }),
+      );
+  });
+
   app.addHook('onResponse', async (request, reply) => {
     const context = (request as { deserveContext?: RequestContext }).deserveContext;
     if (!context || context.actorType !== 'app' || !context.appId || !context.storeId) return;
@@ -2438,9 +2482,19 @@ async function start(): Promise<void> {
     const context = await contextFor(request);
     if (context.storeId === null) {
       return reply.status(400).send(
-        failure([apiError('validation_failed', 'Missing store', 'Set the X-Store-Id header.')], {
-          requestId: context.requestId,
-        }),
+        failure(
+          [
+            apiError(
+              'validation_failed',
+              'No store selected',
+              // It said "Set the X-Store-Id header", which has not chosen the
+              // store since authority moved into the session — so the one
+              // instruction the platform gave here could not work.
+              'This session is not scoped to a store. Choose one, or call POST /auth/switch-store.',
+            ),
+          ],
+          { requestId: context.requestId },
+        ),
       );
     }
 
@@ -3017,8 +3071,26 @@ async function start(): Promise<void> {
           )
       : [];
 
+    /**
+     * The field the error is about, when it named one.
+     *
+     * The envelope has carried `pointer` "for validation failures" since it was
+     * written and this path dropped it, so every handler that threw
+     * `{ status, code, pointer }` — the SEO validator, the store profile — sent
+     * a message with nothing to attach it to, and a form could only show it as
+     * a banner. The named branches above pass `error.field`; this is the same
+     * thing for the generic ones.
+     */
+    const pointer = (error as { pointer?: unknown }).pointer;
+
     return reply.status(status).send(
-      failure([apiError(code, name, detail), ...detailed], { requestId }),
+      failure(
+        [
+          apiError(code, name, detail, typeof pointer === 'string' ? pointer : undefined),
+          ...detailed,
+        ],
+        { requestId },
+      ),
     );
   });
 

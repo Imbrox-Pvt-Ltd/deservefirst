@@ -13,7 +13,8 @@ import { TextField } from '../kit/TextField';
 import { useState, type ReactNode } from 'react';
 
 
-import { SETTINGS_NAV } from '../navigation';
+import { SETTINGS_NAV, SETTINGS_ORG_NAV } from '../navigation';
+import { Icon, isIconName } from '../components/icons';
 
 export interface SettingsScreenProps {
   readonly activeSection: string;
@@ -84,20 +85,15 @@ export function SettingsScreen({
                 />
               </Box>
 
-              {matches('Organization') ? (
+              {SETTINGS_ORG_NAV.filter((entry) => matches(entry.label)).map((entry) => (
                 <SettingsNavItem
-                  label="Organization"
-                  active={activeSection === 'organization-details'}
-                  onClick={() => onNavigate('organization-details')}
+                  key={entry.id}
+                  label={entry.label}
+                  icon={entry.icon}
+                  active={activeSection === entry.id}
+                  onClick={() => onNavigate(entry.id)}
                 />
-              ) : null}
-              {matches('Users') ? (
-                <SettingsNavItem
-                  label="Users"
-                  active={activeSection === 'organization-account'}
-                  onClick={() => onNavigate('organization-account')}
-                />
-              ) : null}
+              ))}
 
               <Box paddingBlockStart="300" paddingBlockEnd="200">
                 <Text as="p" variant="headingSm">
@@ -114,6 +110,7 @@ export function SettingsScreen({
                 <SettingsNavItem
                   key={section.id}
                   label={section.label}
+                  icon={section.icon}
                   active={activeSection === section.id}
                   onClick={() => onNavigate(section.id)}
                 />
@@ -140,10 +137,13 @@ export function SettingsScreen({
 
 function SettingsNavItem({
   label,
+  icon,
   active,
   onClick,
 }: {
   label: string;
+  /** Named from the kit's own set; an unknown name draws nothing. */
+  icon?: string;
   active: boolean;
   onClick(): void;
 }) {
@@ -166,9 +166,18 @@ function SettingsNavItem({
           aria-current={active ? 'page' : undefined}
           style={{ all: 'unset', cursor: 'pointer', width: '100%' }}
         >
-          <Text as="span" variant="bodyMd" fontWeight={active ? 'semibold' : 'regular'}>
-            {label}
-          </Text>
+          <InlineStack gap="200" blockAlign="center" wrap={false}>
+            {/**
+              * The glyph is decorative — `Icon` marks it `aria-hidden`, and the
+              * label beside it is what a screen reader reads. An unknown name
+              * renders nothing rather than a broken box, so a row can be added
+              * before its icon is drawn.
+              */}
+            {icon && isIconName(icon) ? <Icon name={icon} size={18} /> : null}
+            <Text as="span" variant="bodyMd" fontWeight={active ? 'semibold' : 'regular'}>
+              {label}
+            </Text>
+          </InlineStack>
         </button>
       </InlineStack>
     </Box>

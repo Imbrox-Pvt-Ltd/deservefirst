@@ -165,7 +165,9 @@ export default async function SettingsPage({
   let locations: LocationSettingsDto[] = [];
   if (active === 'locations') {
     try {
-      locations = (await apiFetch<LocationSettingsDto[]>('/inventory/locations')).data;
+      // Every location, archived included — this screen manages them, and a
+      // picker's "active only" list would hide the ones you came here to restore.
+      locations = (await apiFetch<LocationSettingsDto[]>('/inventory/locations/all')).data;
     } catch {
       locations = [];
     }
@@ -248,6 +250,7 @@ export default async function SettingsPage({
       policies={policies}
       staff={staff}
       locations={locations}
+      countries={profile?.choices.countries ?? []}
       definitionCount={definitionCount}
       domains={domains}
       platformHost={`${handle}.${branding.domains.storefront}`}
@@ -255,6 +258,7 @@ export default async function SettingsPage({
       profile={profile}
       canManageSettings={session.permissions.includes('store.settings.manage')}
       canManageContent={session.permissions.includes('content.manage')}
+      canManageInventory={session.permissions.includes('inventory.manage')}
     />
   );
 }

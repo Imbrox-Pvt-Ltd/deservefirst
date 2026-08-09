@@ -16,6 +16,43 @@
  * Layer: domain (pure).
  */
 
+// Core's list, not a second copy — a store and its own warehouses must agree
+// about which countries exist. Re-exported because the settings controller
+// ships the choices with the values.
+import { COUNTRIES } from '../../core/reference/countries';
+
+export { COUNTRIES };
+
+/**
+ * Where the business is.
+ *
+ * Field names follow the customers module's `Address` rather than inventing a
+ * fourth spelling of the same thing — this platform already has three (customer,
+ * shipping, order) and a `region` here beside a `province` there is how two
+ * screens end up disagreeing about what to call the same box.
+ *
+ * Every part is optional. The reference shows a store address as just "United
+ * States" until somebody fills the rest in, and refusing to save a partial one
+ * would stop a merchant recording what they know today.
+ */
+export interface StoreAddress {
+  readonly line1: string | null;
+  readonly line2: string | null;
+  readonly city: string | null;
+  readonly province: string | null;
+  readonly postalCode: string | null;
+  readonly countryCode: string | null;
+}
+
+export const EMPTY_ADDRESS: StoreAddress = {
+  line1: null,
+  line2: null,
+  city: null,
+  province: null,
+  postalCode: null,
+  countryCode: null,
+};
+
 export interface StoreProfile {
   readonly name: string;
   readonly contactEmail: string | null;
@@ -24,11 +61,14 @@ export interface StoreProfile {
   readonly timeZone: string;
   readonly defaultLocale: string;
   readonly baseCurrency: string;
+  /** Where the business is. Empty rather than absent when never filled in. */
+  readonly address: StoreAddress;
 }
 
 export class StoreProfileInvalid extends Error {
   constructor(
-    readonly field: keyof StoreProfile,
+    /** The field the message is about, so the form can point at it. */
+    readonly field: keyof StoreProfile | keyof StoreAddress,
     message: string,
   ) {
     super(message);
@@ -119,6 +159,32 @@ export function assertStoreProfileValid(profile: StoreProfile): void {
   if (!has(CURRENCIES, profile.baseCurrency)) {
     throw new StoreProfileInvalid('baseCurrency', `"${profile.baseCurrency}" is not a currency this install offers.`);
   }
+
+  assertStoreAddressValid(profile.address);
+}
+
+export function assertStoreAddressValid(address: StoreAddress): void {
+  if (address.countryCode !== null && !has(COUNTRIES, address.countryCode)) {
+    throw new StoreProfileInvalid(
+      'countryCode',
+      `"${address.countryCode}" is not a country this install offers.`,
+    );
+  }
+
+  /**
+   * A street with no country is not an address.
+   *
+   * Everything is optional on its own — the reference shows a store address as
+   * just "United States" until the rest is filled in — but a line1 and a postal
+   * code with no country cannot be posted to, taxed, or matched to a shipping
+   * zone. Refusing here is what stops a half-address looking complete.
+   */
+  const located = [address.line1, address.city, address.province, address.postalCode].some(
+    (part) => part !== null && part.trim() !== '',
+  );
+  if (located && address.countryCode === null) {
+    throw new StoreProfileInvalid('countryCode', 'Choose the country this address is in.');
+  }
 }
 
 /**
@@ -129,9 +195,36 @@ export function assertStoreProfileValid(profile: StoreProfile): void {
  * merchant did not touch the phone number" and "the merchant deleted the phone
  * number" arrive as different requests and must not be confused.
  */
+export function applyStoreAddress(
+  current: StoreAddress,
+  patch: Partial<Record<keyof StoreAddress, string | null | undefined>>,
+): StoreAddress {
+  const part = (value: string | null | undefined, fallback: string | null) => {
+    if (value === undefined) return fallback;
+    const trimmed = (value ?? '').trim();
+    return trimmed === '' ? null : trimmed;
+  };
+
+  return {
+    line1: part(patch.line1, current.line1),
+    line2: part(patch.line2, current.line2),
+    city: part(patch.city, current.city),
+    province: part(patch.province, current.province),
+    postalCode: part(patch.postalCode, current.postalCode),
+    countryCode: part(patch.countryCode, current.countryCode),
+  };
+}
+
 export function applyStoreProfile(
   current: StoreProfile,
-  patch: Partial<Record<keyof StoreProfile, string | null | undefined>>,
+  /**
+   * `address` is excluded from the string record and given its own shape —
+   * without the exclusion the intersection demands a value that is both a
+   * string and an object, which nothing can satisfy.
+   */
+  patch: Partial<Record<Exclude<keyof StoreProfile, 'address'>, string | null | undefined>> & {
+    readonly address?: Partial<Record<keyof StoreAddress, string | null | undefined>>;
+  },
 ): StoreProfile {
   const text = (value: string | null | undefined, fallback: string) =>
     value === undefined ? fallback : (value ?? '').trim();
@@ -148,5 +241,8 @@ export function applyStoreProfile(
     timeZone: text(patch.timeZone, current.timeZone),
     defaultLocale: text(patch.defaultLocale, current.defaultLocale),
     baseCurrency: text(patch.baseCurrency, current.baseCurrency),
+    // Same rule one level down: an address key the form did not send leaves
+    // that part of the address exactly as it was.
+    address: patch.address ? applyStoreAddress(current.address, patch.address) : current.address,
   };
 }

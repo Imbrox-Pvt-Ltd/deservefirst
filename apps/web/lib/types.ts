@@ -752,6 +752,15 @@ export interface OrderDto {
  * languages and currencies this install offers, and a select built from a
  * second list in the browser would offer options the API refuses.
  */
+export interface StoreAddressDto {
+  readonly line1: string | null;
+  readonly line2: string | null;
+  readonly city: string | null;
+  readonly province: string | null;
+  readonly postalCode: string | null;
+  readonly countryCode: string | null;
+}
+
 export interface StoreProfileDto {
   readonly name: string;
   readonly contactEmail: string | null;
@@ -760,9 +769,11 @@ export interface StoreProfileDto {
   readonly defaultLocale: string;
   readonly baseCurrency: string;
   readonly organizationName: string;
+  readonly address: StoreAddressDto;
   readonly choices: {
     readonly timeZones: readonly { value: string; label: string }[];
     readonly locales: readonly { value: string; label: string }[];
     readonly currencies: readonly { value: string; label: string }[];
+    readonly countries: readonly { value: string; label: string }[];
   };
 }
