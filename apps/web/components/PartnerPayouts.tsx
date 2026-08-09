@@ -17,38 +17,32 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, EmptyState, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, EmptyState, Page, Text, useTranslate } from '@deservefirst/ui';
 
 export interface PartnerPayoutsProps {
   readonly partnerId: string;
 }
 
 export function PartnerPayouts(_props: PartnerPayoutsProps) {
+  const t = useTranslate();
+
   return (
-    <Page title="Payouts" subtitle="Earnings from referrals, and how they are paid out">
+    <Page title={t('payouts.title')} subtitle={t('payouts.subtitle')}>
       <BlockStack gap="400">
         <Card padding="0">
           <EmptyState
             art="money"
-            heading="No payouts yet"
-            description="Payouts appear here when referral earnings are recorded. Nothing has been earned by this organisation, so there is nothing owed."
+            heading={t('payouts.empty.title')}
+            description={t('payouts.empty.body')}
           />
         </Card>
 
         <Card>
           <Box padding="200">
             <BlockStack gap="200" inlineAlign="start">
-              <Text as="h3" variant="headingSm">
-                Payout method
-              </Text>
-              <Text as="p" tone="subdued">
-                Not configured. This install has no settlement provider, so there is
-                no account for money to arrive in and no schedule to show you.
-              </Text>
-              <Text as="p" tone="subdued">
-                Adding one is an administrator&rsquo;s job, not something this page can
-                do on your behalf — which is why it does not offer to.
-              </Text>
+              <Text as="h3" variant="headingSm">{t('payouts.method.title')}</Text>
+              <Text as="p" tone="subdued">{t('payouts.method.body')}</Text>
+              <Text as="p" tone="subdued">{t('payouts.method.who')}</Text>
             </BlockStack>
           </Box>
         </Card>

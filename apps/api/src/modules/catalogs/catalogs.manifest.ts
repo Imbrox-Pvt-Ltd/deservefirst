@@ -55,6 +55,39 @@ const catalogItemResource: ResourceDefinition = {
   permissions: { read: 'catalogs.read', write: 'catalogs.manage', delete: 'catalogs.manage' },
 };
 
+/**
+ * One acceptance of an offer, kept on the partner's side.
+ *
+ * No screens and no generic API: the partner reads these through their own
+ * catalog detail, and the generic reader resolves a store this organisation
+ * -scoped row does not have.
+ */
+const catalogAdoptionResource: ResourceDefinition = {
+  name: 'CatalogAdoption',
+  entity: 'CatalogAdoption',
+  pluralName: 'CatalogAdoptions',
+  urlSegment: 'catalog-adoptions',
+  fields: [
+    { name: 'catalogId', type: 'reference', references: 'Catalog', required: true, indexed: true, filterable: true },
+    /**
+     * WHICH buyer. A plain id rather than a reference, because the store lives
+     * in a different scope entirely and a foreign key across that boundary is
+     * exactly the coupling the organisation/store split exists to prevent.
+     */
+    { name: 'storeId', type: 'string', required: true, indexed: true, filterable: true },
+    /** Their name as it was on the day, so a later rename does not rewrite history. */
+    { name: 'storeName', type: 'string' },
+    { name: 'createdCount', type: 'integer' },
+    { name: 'skippedCount', type: 'integer' },
+    /** Arrived without a price because the quote was in another currency. */
+    { name: 'repricedCount', type: 'integer' },
+    { name: 'createdAt', type: 'datetime', sortable: true, filterable: true },
+  ],
+  api: { graphql: false, rest: false, visibility: 'public' },
+  screens: [],
+  permissions: { read: 'catalogs.read', write: 'catalogs.manage', delete: 'catalogs.manage' },
+};
+
 const catalogResource: ResourceDefinition = {
   name: 'Catalog',
   entity: 'Catalog',
@@ -129,6 +162,39 @@ export const catalogsManifest: ModuleManifest = {
       translatableFields: ['name', 'description'],
     },
     {
+      /**
+       * A merchant took this catalog into their store, on this day.
+       *
+       * The gap this closes: adoption created products and recorded WHERE they
+       * came from only as a sentence in each product's description. So a
+       * partner could publish a catalog to a dozen clients and have no way to
+       * answer "who has taken it" — the question the whole feature exists to
+       * make answerable.
+       *
+       * Organisation-scoped, because it is the PARTNER's record of their own
+       * offer being accepted. The merchant already has the products; this is
+       * the other half of the same event, and putting it in the merchant's
+       * store would leave the partner unable to read it at all.
+       *
+       * Counts are stored rather than derived. A derived count would change
+       * when a merchant later deletes an imported product, which would quietly
+       * rewrite what happened on the day.
+       */
+      name: 'CatalogAdoption',
+      tableName: 'catalog_adoptions',
+      scope: 'organization',
+      toolkit: {
+        softDelete: false,
+        metafields: false,
+        metaobjects: false,
+        tags: false,
+        savedViews: false,
+        importExport: false,
+        seo: false,
+        timeline: false,
+      },
+    },
+    {
       name: 'CatalogItem',
       tableName: 'catalog_items',
       // Same scope as its catalog: an item without its catalog is meaningless,
@@ -147,7 +213,7 @@ export const catalogsManifest: ModuleManifest = {
     },
   ],
 
-  resources: [catalogResource, catalogItemResource],
+  resources: [catalogResource, catalogItemResource, catalogAdoptionResource],
 
   routes: [
     { path: developerPaths.catalogs(ORG), screen: 'ListScreen', entity: 'Catalog', permission: 'catalogs.read' },

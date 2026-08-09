@@ -21,6 +21,23 @@ import type { CatalogStatus } from '../domain';
 export interface CatalogsServices {
   /** Per organisation: one built outside a scope would edit whichever made it. */
   catalogServiceFor(organizationId: string): CatalogService;
+  /**
+   * Who has taken this catalog. Optional so an install without the adoption
+   * table still serves catalogs rather than failing to boot.
+   */
+  adoptionsFor?(
+    organizationId: string,
+    catalogId: string,
+  ): Promise<
+    readonly {
+      storeId: string;
+      storeName: string | null;
+      createdCount: number;
+      skippedCount: number;
+      repricedCount: number;
+      adoptedAt: string;
+    }[]
+  >;
 }
 
 const isStatus = (value: unknown): value is CatalogStatus =>
@@ -45,6 +62,25 @@ export function catalogsController(services: CatalogsServices): PartnerModuleCon
           status: isStatus(requested) ? requested : undefined,
         });
       },
+    },
+
+    {
+      /**
+       * Who has taken this catalog, per buyer.
+       *
+       * The question the whole feature is for, and until now unanswerable: a
+       * partner could publish to a dozen clients and the only trace of an
+       * acceptance was a sentence in each imported product's description, in a
+       * store the partner cannot read.
+       *
+       * Counts, dates and names — no rate, no funnel, no "conversion". Those
+       * would be invented from three rows.
+       */
+      method: 'GET',
+      path: '/:id/adoptions',
+      permission: 'catalogs.read',
+      handle: async (request: PartnerRouteRequest) =>
+        (await services.adoptionsFor?.(request.organizationId, request.params.id!)) ?? [],
     },
 
     {

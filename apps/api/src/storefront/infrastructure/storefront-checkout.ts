@@ -260,7 +260,16 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
             lines: current.lines,
             taxSource: current.tax.determined ? current.tax.source : '',
           },
-          totals,
+          /**
+           * The totals already carry `discountMinor`; the CODE travels with
+           * them here.
+           *
+           * It is on the checkout rather than in the totals because a total is
+           * arithmetic and a code is a fact about which promotion this was —
+           * and the order needs both, or it records a reduction nobody can
+           * attribute.
+           */
+          totals: { ...totals, discountCode: current.discount?.code ?? null },
           email: current.email ?? '',
           customerId: null,
           lineDetails: details,

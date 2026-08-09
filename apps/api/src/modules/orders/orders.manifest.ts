@@ -59,6 +59,28 @@ export const ordersManifest: ModuleManifest = {
         { name: 'shippingCode', type: 'string', filterable: true },
         { name: 'shippingName', type: 'string' },
         { name: 'subtotal', type: 'money' },
+        /**
+         * What a discount code took off, and WHICH code.
+         *
+         * Both, because either alone is useless. Without the amount an order's
+         * own numbers do not add up — subtotal plus delivery plus tax was 4999
+         * against a total of 4549, and the missing 450 was recorded nowhere.
+         * Without the code, "who used TENOFF" is a question nobody can answer,
+         * which is the whole point of running a promotion.
+         *
+         * The code is stored as text rather than a reference to the discount
+         * row: an order is a record of what happened, and a merchant who later
+         * deletes or renames a code must not thereby change what an order says
+         * it charged.
+         */
+        { name: 'discountTotal', type: 'money' },
+        {
+          name: 'discountCode',
+          type: 'string',
+          indexed: true,
+          filterable: true,
+          searchable: true,
+        },
         { name: 'shippingTotal', type: 'money' },
         { name: 'taxTotal', type: 'money' },
         { name: 'total', type: 'money', sortable: true },

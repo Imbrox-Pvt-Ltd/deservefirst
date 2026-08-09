@@ -210,12 +210,20 @@ import { discountsController } from './modules/discounts/api/discounts.controlle
 import { DiscountService } from './modules/discounts/application';
 import { parseListQuery } from '@deservefirst/contracts';
 import { SqlDiscountRepository } from './modules/discounts/infrastructure';
+import { giftCardsManifest } from './modules/gift-cards/gift-cards.manifest';
+import { giftCardsController } from './modules/gift-cards/api/gift-cards.controller';
+import { GiftCardService } from './modules/gift-cards/application';
+import { SqlGiftCardRepository } from './modules/gift-cards/infrastructure';
 import { adsController } from './modules/ads/api/ads.controller';
 import { AdCampaignService } from './modules/ads/application';
 import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
-import { SqlCatalogItemRepository, SqlCatalogRepository } from './modules/catalogs/infrastructure';
+import {
+  SqlCatalogAdoptionRepository,
+  SqlCatalogItemRepository,
+  SqlCatalogRepository,
+} from './modules/catalogs/infrastructure';
 import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
@@ -411,6 +419,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(catalogsManifest);
   registry.register(adsManifest);
   registry.register(discountsManifest);
+  registry.register(giftCardsManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -854,6 +863,29 @@ export async function bootstrap(): Promise<Platform> {
     dialect,
     discountsManifest.resources![0]!,
   );
+
+  const giftCardRepository = new SqlGiftCardRepository(
+    executor,
+    dialect,
+    giftCardsManifest.resources![0]!,
+  );
+
+  /**
+   * One service for the admin and, when the checkout learns to spend a card,
+   * for that too. Two would be two answers to "what is this card worth", and
+   * the one the shopper got would be the one that mattered.
+   */
+  const giftCardService = new GiftCardService({
+    newId: () => randomUUID(),
+    now: () => new Date(),
+    list: () => giftCardRepository.list(parseListQuery(new URLSearchParams())).then((page) => page.nodes),
+    find: (id) => giftCardRepository.findById(id),
+    findByHash: (hash) => giftCardRepository.findByHash(hash),
+    insert: (card) => giftCardRepository.insert(card).then(() => undefined),
+    update: (card) => giftCardRepository.update(card, card.version - 1).then(() => undefined),
+    deduct: (id, amount) => giftCardRepository.deduct(id, amount),
+    refund: (id, amount) => giftCardRepository.refund(id, amount),
+  });
 
   /**
    * One service for the admin and the checkout.
@@ -1944,6 +1976,12 @@ export async function bootstrap(): Promise<Platform> {
             // that holds them.
             new SqlCatalogItemRepository(executor, organizationId, dialect),
           ),
+        /**
+         * Who took it. Organisation-scoped like the catalog itself, so a
+         * partner reads their own acceptances and nobody else's.
+         */
+        adoptionsFor: (organizationId, catalogId) =>
+          new SqlCatalogAdoptionRepository(executor, organizationId, dialect).forCatalog(catalogId),
       }),
       /**
        * An app's logs and its webhook endpoints.
@@ -2152,6 +2190,12 @@ export async function bootstrap(): Promise<Platform> {
        * same declaration the list engine and the API reference use.
        */
       discountsController({ discounts: discountService }),
+      /**
+       * Gift cards. Same reason the resource travels with the repository: the
+       * shared aggregate repository builds its statements from the declared
+       * fields rather than from a second copy of the schema.
+       */
+      giftCardsController({ giftCards: giftCardService }),
       catalogController({
         productServiceFor: (storeId) => new ProductService(products, toolkitPorts, storeId as never),
         collectionServiceFor: (storeId) =>
@@ -2326,6 +2370,28 @@ export async function bootstrap(): Promise<Platform> {
                     : moneyFromDecimalString('0', await currencyOf(input.storeId)),
               });
               return { id: created.id, handle: created.handle };
+            },
+            /**
+             * The partner's copy of the news.
+             *
+             * Scoped to the PARTNER's organisation, not the merchant's store:
+             * it is the partner's record of their own offer being accepted, and
+             * the only reader is their catalog screen.
+             */
+            recordAdoption: (input) =>
+              new SqlCatalogAdoptionRepository(executor, input.partnerId, dialect).record({
+                catalogId: input.catalogId,
+                storeId: input.storeId,
+                storeName: input.storeName,
+                createdCount: input.createdCount,
+                skippedCount: input.skippedCount,
+                repricedCount: input.repricedCount,
+              }),
+            storeName: async (storeId) => {
+              const profile = await new SqlStoreProfileRepository(executor, dialect)
+                .get(storeId as never)
+                .catch(() => null);
+              return profile?.name ?? null;
             },
           }),
       }),

@@ -461,7 +461,7 @@ export function OrganizationDetails({
                     {/* Which company invoices for this store — blank is a real
                         state, and one worth showing rather than hiding. */}
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {entity ? entity.name : 'No entity'}
+                      {entity ? entity.name : t('organization.noEntity')}
                     </Text>
                   </InlineStack>
                 );

@@ -30,6 +30,16 @@ export interface OrderDraft {
 
 export interface OrderTotals {
   readonly subtotalMinor: number;
+  /**
+   * What a discount took off. Zero when none applied.
+   *
+   * Recorded on the order rather than inferred, because an order is a record of
+   * what happened: without it, subtotal + delivery + tax simply does not equal
+   * the total, and the difference is money nobody can account for.
+   */
+  readonly discountMinor?: number;
+  /** WHICH code did it, so "who used TENOFF" is a question with an answer. */
+  readonly discountCode?: string | null;
   readonly shippingMinor: number;
   readonly taxMinor: number;
   readonly totalMinor: number;
@@ -84,6 +94,8 @@ export class SqlOrderRepository {
          ${this.q('currency')}, ${this.q('shipping_address')},
          ${this.q('shipping_code')}, ${this.q('shipping_name')},
          ${this.q('subtotal_amount_minor')}, ${this.q('subtotal_currency')},
+         ${this.q('discount_total_amount_minor')}, ${this.q('discount_total_currency')},
+         ${this.q('discount_code')},
          ${this.q('shipping_total_amount_minor')}, ${this.q('shipping_total_currency')},
          ${this.q('tax_total_amount_minor')}, ${this.q('tax_total_currency')},
          ${this.q('total_amount_minor')}, ${this.q('total_currency')},
@@ -96,6 +108,8 @@ export class SqlOrderRepository {
               ${bind.add(JSON.stringify(input.draft.shippingAddress))},
               ${bind.add(input.draft.shippingCode)}, ${bind.add(input.draft.shippingName)},
               ${bind.add(input.totals.subtotalMinor)}, ${bind.add(input.totals.currency)},
+              ${bind.add(input.totals.discountMinor ?? 0)}, ${bind.add(input.totals.currency)},
+              ${bind.add(input.totals.discountCode ?? null)},
               ${bind.add(input.totals.shippingMinor)}, ${bind.add(input.totals.currency)},
               ${bind.add(input.totals.taxMinor)}, ${bind.add(input.totals.currency)},
               ${bind.add(input.totals.totalMinor)}, ${bind.add(input.totals.currency)},

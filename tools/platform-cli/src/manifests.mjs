@@ -31,6 +31,21 @@ export function syntheticResource(entity) {
   };
 }
 
+/**
+ * The export names a directory called `gift-cards` might use.
+ *
+ * A hyphenated module exports `giftCardsManifest`, not `gift-cardsManifest`,
+ * which is not a legal identifier. Looking only for the literal name meant a
+ * hyphenated module was found by the runtime and invisible here — `db:sync`
+ * created none of its tables and the first insert failed with "unknown table",
+ * a long way from the declaration. That is precisely the quiet failure the
+ * convention above was introduced to end, so it is closed the same way.
+ */
+function exportNamesFor(directory) {
+  const camel = directory.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  return [...new Set([`${directory}Manifest`, `${camel}Manifest`])];
+}
+
 export function manifestsOf(root) {
   const manifests = [];
   const load = (path, names) => {
@@ -61,14 +76,14 @@ export function manifestsOf(root) {
   if (existsSync(distDir)) {
     for (const name of readdirSync(distDir)) {
       if (name === 'core' || name === 'modules') continue;
-      load(join(distDir, name, `${name}.manifest.js`), [`${name}Manifest`]);
+      load(join(distDir, name, `${name}.manifest.js`), exportNamesFor(name));
     }
   }
 
   const modulesDir = join(root, 'apps/api/dist/modules');
   if (existsSync(modulesDir)) {
     for (const name of readdirSync(modulesDir)) {
-      load(join(modulesDir, name, `${name}.manifest.js`), [`${name}Manifest`]);
+      load(join(modulesDir, name, `${name}.manifest.js`), exportNamesFor(name));
     }
   }
 

@@ -182,6 +182,27 @@ export function OrderDetail({
                   </InlineGrid>
                 ) : null}
 
+                {/*
+                  * The discount, between the goods and the delivery, and only
+                  * when there was one.
+                  *
+                  * Without this row the screen showed $45.00 of goods plus
+                  * $4.99 of delivery against a $45.49 total and left the
+                  * merchant to work out where $4.50 went. The code is named
+                  * beside the amount because "a discount" and "TENOFF" answer
+                  * different questions.
+                  */}
+                {order.discountTotal && Number(order.discountTotal.amount) > 0 ? (
+                  <InlineGrid columns="1fr auto" gap="200">
+                    <Text as="span" variant="bodyMd" tone="subdued">
+                      {order.discountCode ? `Discount · ${order.discountCode}` : 'Discount'}
+                    </Text>
+                    <Text as="span" variant="bodyMd">
+                      {`\u2212${formatMoney(order.discountTotal)}`}
+                    </Text>
+                  </InlineGrid>
+                ) : null}
+
                 {order.shippingTotal ? (
                   <InlineGrid columns="1fr auto" gap="200">
                     <Text as="span" variant="bodyMd" tone="subdued">

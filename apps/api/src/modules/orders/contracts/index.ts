@@ -64,6 +64,18 @@ export const orderResource: ResourceDefinition = {
      */
     { name: 'currency', type: 'string' },
     { name: 'subtotal', type: 'money' },
+    /**
+     * What a discount took off, and which code did it.
+     *
+     * The same argument as the breakdown above, one step further. Without these
+     * the parts do not add up at all: an order read $45.00 of goods plus $4.99
+     * of delivery against a $45.49 total, and the missing $4.50 appeared
+     * nowhere on the screen or in the API. `discountCode` is filterable and
+     * searchable because the question a merchant running a promotion actually
+     * asks is "which orders used TENOFF", and until now nothing could answer it.
+     */
+    { name: 'discountTotal', type: 'money' },
+    { name: 'discountCode', type: 'string', filterable: true, searchable: true },
     { name: 'shippingTotal', type: 'money' },
     { name: 'taxTotal', type: 'money' },
     { name: 'total', type: 'money', sortable: true },

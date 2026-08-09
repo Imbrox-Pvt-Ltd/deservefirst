@@ -26,6 +26,7 @@ import {
   SettingsCard,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
@@ -52,6 +53,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   const [open, setOpen] = useState<string | null>(null);
   const [bodies, setBodies] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const bodyOf = (policy: PolicyDto) => bodies[policy.policyType] ?? policy.body;
@@ -61,7 +63,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       setError(null);
       const result = await savePolicy(handle, policy.policyType, { body: bodyOf(policy) });
       if (!result.ok) {
-        setError(result.error ?? 'That policy did not save.');
+        setError(result.error ?? t('settings.policies.saveFailed'));
         return;
       }
       setOpen(null);
@@ -75,16 +77,15 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   return (
     <>
       {error ? (
-        <Banner tone="critical" title="That did not save">
+        <Banner tone="critical" title={t('settings.policies.saveFailed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
-      <SettingsCard title="Store policies">
+      <SettingsCard title={t('settings.policies.title')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued" variant="bodySm">
-            Your theme links to these from the footer and at checkout. A policy you have not
-            written is left out rather than linked to an empty page.
+            {t('settings.policies.help')}
           </Text>
 
           {policies.map((policy) => {
@@ -100,9 +101,9 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                         {policy.title}
                       </Text>
                       {policy.published ? (
-                        <Badge tone="success">On your storefront</Badge>
+                        <Badge tone="success">{t('settings.policies.published')}</Badge>
                       ) : (
-                        <Badge>Not written</Badge>
+                        <Badge>{t('settings.policies.unwritten')}</Badge>
                       )}
                     </InlineStack>
                     <Text as="p" tone="subdued" variant="bodySm">
@@ -119,14 +120,18 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                     disabled={pending}
                     onClick={() => setOpen(editing ? null : policy.policyType)}
                   >
-                    {editing ? 'Close' : canManage ? (policy.published ? 'Edit' : 'Write') : 'Read'}
+                    {editing
+                      ? t('settings.policies.close')
+                      : canManage
+                        ? t(policy.published ? 'settings.policies.edit' : 'settings.policies.write')
+                        : t('settings.policies.read')}
                   </Button>
                 </InlineStack>
 
                 {editing ? (
                   <BlockStack gap="200">
                     <TextField
-                      label={`${policy.title} text`}
+                      label={t('settings.policies.bodyLabel', { policy: policy.title })}
                       labelHidden
                       value={bodyOf(policy)}
                       multiline={10}
@@ -135,7 +140,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       onChange={(value: string) =>
                         setBodies((current) => ({ ...current, [policy.policyType]: value }))
                       }
-                      helpText="Plain text or simple HTML. Emptying this removes the link from your storefront."
+                      helpText={t('settings.policies.body.help')}
                     />
                     {canManage ? (
                       <InlineStack gap="200">
@@ -145,12 +150,12 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                           disabled={!changed}
                           onClick={() => save(policy)}
                         >
-                          Save
+                          {t('settings.policies.save')}
                         </Button>
                       </InlineStack>
                     ) : (
                       <Text as="p" tone="subdued" variant="bodySm">
-                        Your seat can read policies but not change them.
+                        {t('settings.policies.readOnly')}
                       </Text>
                     )}
                   </BlockStack>

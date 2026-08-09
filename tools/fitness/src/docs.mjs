@@ -134,11 +134,22 @@ export const manifestsAreRegistered = {
     const declared = sources
       .filter((source) => /\.manifest\.ts$/.test(source.relativePath))
       .map((source) => {
-        // `catalog.manifest.ts` exports `catalogManifest`; core's file is named
-        // `platform.manifest.ts` and exports `platformManifest`, so the export
-        // name follows the FILE rather than the directory.
+        /**
+         * `catalog.manifest.ts` exports `catalogManifest`; core's file is named
+         * `platform.manifest.ts` and exports `platformManifest`, so the export
+         * name follows the FILE rather than the directory.
+         *
+         * A hyphenated file exports a CAMEL-CASED symbol, because
+         * `gift-cardsManifest` is not a legal identifier. Without this the rule
+         * reported every hyphenated module as unregistered — a violation nobody
+         * could fix, on a module that was registered correctly, which is the
+         * fastest way to teach a reader to distrust a rule. The platform CLI
+         * carried the same assumption and simply could not see those manifests
+         * at all, so `db:sync` created none of their tables.
+         */
         const base = source.relativePath.split('/').pop().replace('.manifest.ts', '');
-        return { path: source.relativePath, symbol: `${base}Manifest` };
+        const camel = base.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+        return { path: source.relativePath, symbol: `${camel}Manifest` };
       });
 
     const violations = [];

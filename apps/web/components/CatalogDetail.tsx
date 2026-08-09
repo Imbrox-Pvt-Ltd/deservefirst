@@ -77,14 +77,31 @@ export interface CatalogItemDto {
   readonly note: string | null;
 }
 
+/** One buyer's acceptance of this catalog, as the partner sees it. */
+export interface CatalogAdoptionDto {
+  readonly storeId: string;
+  readonly storeName: string | null;
+  readonly createdCount: number;
+  readonly skippedCount: number;
+  readonly repricedCount: number;
+  readonly adoptedAt: string;
+}
+
 export interface CatalogDetailProps {
   readonly orgId: string;
   readonly catalog: CatalogDto;
   readonly items: readonly CatalogItemDto[];
+  readonly adoptions: readonly CatalogAdoptionDto[];
   readonly canManage: boolean;
 }
 
-export function CatalogDetail({ orgId, catalog, items, canManage }: CatalogDetailProps) {
+export function CatalogDetail({
+  orgId,
+  catalog,
+  items,
+  adoptions,
+  canManage,
+}: CatalogDetailProps) {
   const router = useRouter();
   const [itemTitle, setItemTitle] = useState('');
   const [itemSku, setItemSku] = useState('');
@@ -350,6 +367,53 @@ export function CatalogDetail({ orgId, catalog, items, canManage }: CatalogDetai
                   </Button>
                 </Box>
               ) : null}
+            </BlockStack>
+          </Box>
+        </Card>
+
+        {/**
+          * Who has taken this catalog.
+          *
+          * The question the whole feature is for, and it had no answer: a
+          * partner could publish to a dozen stockists and the only trace of an
+          * acceptance was a sentence in each imported product's description,
+          * inside a store the partner cannot read.
+          *
+          * Counts and dates, nothing else. A "conversion rate" or a chart drawn
+          * from three rows would be a number a partner makes decisions on and
+          * that means nothing (R5).
+          */}
+        <Card>
+          <Box padding="400">
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingSm">Who has taken this</Text>
+
+              {adoptions.length === 0 ? (
+                <Text as="p" tone="subdued">
+                  {catalog.status === 'published'
+                    ? 'No stockist has taken this catalog yet. It is published, so any store you are linked to can.'
+                    : 'Nobody can take this until it is published.'}
+                </Text>
+              ) : (
+                <BlockStack gap="200">
+                  {adoptions.map((adoption) => (
+                    <BlockStack gap="50" key={`${adoption.storeId}-${adoption.adoptedAt}`}>
+                      <Text as="span" fontWeight="medium">
+                        {adoption.storeName ?? adoption.storeId}
+                      </Text>
+                      <Text as="span" tone="subdued" variant="bodySm">
+                        {`${adoption.createdCount} product${
+                          adoption.createdCount === 1 ? '' : 's'
+                        } on ${new Date(adoption.adoptedAt).toLocaleDateString()}`}
+                        {adoption.repricedCount > 0
+                          ? ` · ${adoption.repricedCount} arrived without a price, quoted in another currency`
+                          : ''}
+                        {adoption.skippedCount > 0 ? ` · ${adoption.skippedCount} skipped` : ''}
+                      </Text>
+                    </BlockStack>
+                  ))}
+                </BlockStack>
+              )}
             </BlockStack>
           </Box>
         </Card>

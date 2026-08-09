@@ -288,4 +288,127 @@ export const FR: Catalogue = {
   'files.busy.archiving': 'Archivage…',
   'files.busy.restoring': 'Restauration…',
   'files.busy.deleting': 'Suppression…',
+
+  // Cartes-cadeaux
+  'giftCards.title': 'Cartes-cadeaux',
+  'giftCards.subtitle': 'Des soldes que votre boutique a déjà encaissés',
+  'giftCards.failed': 'Cela n’a pas fonctionné',
+  'giftCards.how.title': 'Comment cela fonctionne aujourd’hui',
+  'giftCards.how.body':
+    'Vous pouvez émettre des cartes et suivre leurs soldes ici, et le code d’une carte s’affiche une seule fois à sa création. Le paiement ne peut pas encore dépenser une carte — lorsqu’il le pourra, les utilisations apparaîtront sur chaque carte. Rien sur cette page n’est une estimation.',
+  'giftCards.list.title': 'Cartes',
+  'giftCards.list.empty': 'Aucune carte-cadeau pour l’instant.',
+  'giftCards.status.active': 'Active',
+  'giftCards.status.disabled': 'Désactivée',
+  'giftCards.status.used': 'Épuisée',
+  'giftCards.balanceOf': 'Il reste {balance} sur {initial}',
+  'giftCards.expiresOn': 'Expire le {date}',
+  'giftCards.issued.title': 'Carte créée — copiez le code maintenant',
+  'giftCards.issued.once':
+    'C’est la seule fois où ce code peut être affiché. Il est stocké sous forme hachée : personne — pas même cette plateforme — ne peut le retrouver. S’il est perdu, émettez une autre carte.',
+  'giftCards.issue.title': 'Émettre une carte',
+  'giftCards.issue.action': 'Émettre la carte',
+  'giftCards.issue.note':
+    'Le code est généré ici plutôt que choisi, car une carte est dépensable par quiconque la détient.',
+  'giftCards.field.amount': 'Montant ({currency})',
+  'giftCards.field.amount.help': 'La valeur de la carte. La boutique a déjà reçu cette somme.',
+  'giftCards.field.expiresAt': 'Expire le',
+  'giftCards.field.optional': 'Facultatif',
+  'giftCards.field.note': 'Note',
+  'giftCards.field.note.help': 'Pour vos archives — pour qui elle était, ou quelle commande l’a payée.',
+  'giftCards.field.balance': 'Solde',
+  'giftCards.balance.save': 'Enregistrer le solde',
+  'giftCards.disable': 'Désactiver',
+  'giftCards.enable': 'Activer',
+  'giftCards.column.code': 'Code',
+  'giftCards.column.balance': 'Solde',
+  'giftCards.column.status': 'Statut',
+  'giftCards.column.expires': 'Expire le',
+
+  // Paramètres — général et politiques
+  'settings.general.saveFailed': 'Cela n’a pas été enregistré',
+  'settings.general.addressSaveFailed': 'Cette adresse n’a pas été enregistrée.',
+  'settings.general.details': 'Détails de la boutique',
+  'settings.general.name': 'Nom de la boutique',
+  'settings.general.name.help':
+    'Affiché au personnel dans l’administration et aux clients partout où la boutique est nommée.',
+  'settings.general.email': 'Courriel de contact de la boutique',
+  'settings.general.email.help':
+    'Là où les clients vous joignent. Laissez vide si vous préférez ne pas en publier.',
+  'settings.general.phone': 'Téléphone de la boutique',
+  'settings.general.defaults': 'Valeurs par défaut',
+  'settings.general.timezone': 'Fuseau horaire',
+  'settings.general.timezone.help':
+    'Définit l’heure à laquelle les commandes et les analyses sont enregistrées.',
+  'settings.general.language': 'Langue par défaut',
+  'settings.general.currency': 'Devise de la boutique',
+  'settings.general.currency.help':
+    'Les prix sont stockés dans cette devise. La changer ne convertit pas les prix existants.',
+  'settings.general.address': 'Adresse de la boutique',
+  'settings.general.address.help':
+    'Utilisée sur les factures et les reçus, et par les règles de taxe et de livraison qui demandent d’où vous opérez.',
+  'settings.general.address.line1': 'Adresse',
+  'settings.general.address.line2': 'Appartement, bureau, etc.',
+  'settings.general.address.city': 'Ville',
+  'settings.general.address.region': 'État ou région',
+  'settings.general.address.postalCode': 'Code postal',
+  'settings.general.address.country': 'Pays',
+  'settings.general.address.country.help':
+    'Nécessaire dès qu’une autre partie de l’adresse est remplie.',
+  'settings.general.notSet': 'Non défini',
+  'settings.general.save': 'Enregistrer',
+
+  'settings.policies.title': 'Politiques de la boutique',
+  'settings.policies.help':
+    'Votre thème y renvoie depuis le pied de page et au moment du paiement. Une politique que vous n’avez pas rédigée est omise plutôt que liée à une page vide.',
+  'settings.policies.saveFailed': 'Cela n’a pas été enregistré',
+  'settings.policies.published': 'Sur votre boutique en ligne',
+  'settings.policies.unwritten': 'Non rédigée',
+  'settings.policies.close': 'Fermer',
+  'settings.policies.edit': 'Modifier',
+  'settings.policies.write': 'Rédiger',
+  'settings.policies.read': 'Lire',
+  'settings.policies.bodyLabel': 'Texte : {policy}',
+  'settings.policies.body.help':
+    'Texte simple ou HTML basique. Vider ce champ retire le lien de votre boutique en ligne.',
+  'settings.policies.save': 'Enregistrer',
+  'settings.policies.readOnly':
+    'Votre accès permet de lire les politiques mais pas de les modifier.',
+
+  'organization.noEntity': 'Aucune entité',
+
+  // Partenaire — Versements
+  'payouts.title': 'Versements',
+  'payouts.subtitle': 'Revenus des recommandations, et comment ils sont versés',
+  'payouts.empty.title': 'Aucun versement',
+  'payouts.empty.body':
+    'Les versements apparaîtront ici lorsque des revenus de recommandation seront enregistrés. Cette organisation n’a rien gagné, il n’y a donc rien dû.',
+  'payouts.method.title': 'Mode de versement',
+  'payouts.method.body':
+    'Non configuré. Cette installation n’a pas de prestataire de règlement : il n’y a donc aucun compte où l’argent pourrait arriver, ni calendrier à vous montrer.',
+  'payouts.method.who':
+    'En ajouter un relève d’un administrateur, et non de cette page — c’est pourquoi elle ne le propose pas.',
+
+  // Partenaire — Équipe
+  'team.title': 'Équipe',
+  'team.failed': 'Impossible de réaliser cette action',
+  'team.column.person': 'Personne',
+  'team.column.role': 'Rôle',
+  'team.column.reach': 'Peut accéder à',
+  'team.invited': 'Invitée',
+  'team.role.owner': 'Propriétaire',
+  'team.role.admin': 'Administrateur',
+  'team.role.member': 'Membre',
+  'team.role.owner.means': 'Tout, y compris qui travaille ici',
+  'team.role.admin.means': 'Le travail client, et les demandes d’accès aux marchands',
+  'team.role.member.means': 'Lecture seule dans chaque boutique cliente',
+  'team.owner.transfer': 'Transférez la propriété pour changer',
+  'team.remove': 'Retirer',
+  'team.add.title': 'Ajouter quelqu’un',
+  'team.add.help':
+    'Leur rôle ici s’applique dans chaque boutique cliente, dans la limite de ce que chaque marchand a accordé à l’agence — jamais au-delà.',
+  'team.add.action': 'Ajouter',
+  'team.field.userId': 'Identifiant utilisateur',
+  'team.field.userId.help': 'Ils doivent déjà avoir un compte.',
+  'team.field.role': 'Rôle',
 };

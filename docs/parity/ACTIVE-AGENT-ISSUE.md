@@ -55,22 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `25` |
-| **Title** | 20h floor: i18n sweep + Discounts first real + schedule/content + exact-clone depth |
-| **Status** | `WAITING_ANALYST_VERIFY` — rework delivered. F and G shipped, `place`→`countRedemption` wired and proven on a real storefront, Files + Inventory on keys. Three live bugs found and fixed (B25-006/007/008). **E still blocked on capture material (B25-005).** Wall 6h33m on the rework pass. |
-| **Gaps in scope** | Same brief A–H; **must** F and/or G; wire `place`→`countRedemption`; Files/Inventory i18n preferred; E blocked (B25-005) |
-| **Detail brief** | `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (**hour budget table is binding — total ≥20h**) |
+| **Batch ID** | `26` |
+| **Title** | ≥20h: Gift cards first real + Settings/partner i18n + discount↔order + catalog per-buyer |
+| **Status** | `WAITING_ANALYST_VERIFY` — Gift cards shipped as a real product (B26-001); discount↔order join closed (B26-003); Settings + Partner Team/Payouts on keys (B26-006); catalog per-buyer shipped (B26-004). Three live bugs found by exercising it: B26-002 MySQL `SET` order, B26-003 orders that did not add up, B26-005 hyphenated modules invisible to tooling. **G stays blocked (B25-005).** Wall 7h04m. |
+| **Gaps in scope** | Gift cards product (B24-004 remainder); discount↔order join; Settings + Partner Team/Payouts i18n; catalog per-buyer; B25-005 blocked until SC captures; soft Pages `backAction` / Org `'No entity'` |
+| **Detail brief** | `docs/parity/batches/BATCH-26-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, **§3.6.1 ≥~20h**, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.20 |
-| **Out of scope** | Fake ads metrics/delivery, inventing Gift cards in the same batch if Discounts is chosen, npm `@shopify/*`, claiming R20 fully done, SKIP LOCKED theatre |
+| **Out of scope** | Fake ads metrics, inventing §4.4.2 without captures, npm `@shopify/*`, claiming R20 fully done, SKIP LOCKED theatre |
 
-**Previous batch:** `24` — **ACCEPT** Pages i18n (soft residuals); Inventory location server filter; B20-005 sentinel; Discounts/Gift cards product-missing. Wall ~13m (last pack under old bar).  
-**Queued next:** after 25 ACCEPT only.  
-**Human 2026-08-09 (sizing):** ≥~20h floor — Batch 25 first handoff **REJECT R9** for undersize.
+**Previous batch:** `25` — **ACCEPT** Discounts purchase-proven + place→claim; Files/Inventory/App-ads i18n; LIVE_ARTICLE; ads detail honesty; B25-006/007/008 money/host bugs. Rework wall ~6h33m (E still blocked).  
+**Queued next:** after 26 — SEO/migration or Gift-cards checkout depth / operator i18n.  
+**Human 2026-08-09 (sizing):** ≥~20h floor binding from Batch 25 onward.
 
-**Analyst 2026-08-09 Batch 25 REJECT R9:** Discounts UI+evaluate real; LIVE_ARTICLE fixed; Customers/Blog/Messages `fr`; ads.decide 403; R22 green. Wall ~28m; E/F/G incomplete. See `docs/parity/handoff/BLOCK-D.md`.
-
-**Analyst 2026-08-09 Batch 24 ACCEPT:** Pages `fr`… Inventory Main → 3 items; ads.decide 403; R22. Soft residuals noted.
+**Analyst 2026-08-10 Batch 25 ACCEPT:** demo ORD-0004/5 **4549** vs ORD-0006 **4999**; TENOFF used 2/5; Files/Inventory `fr`; ads detail honesty + Nightshift **422**; ads.decide 403; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -81,28 +79,22 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/par## CODING AGENT — START HERE
-
-You are the **senior implementer**. Not the analyst.
-
-### Required reading
-
-1. Current batch table + **BLOCK D rework**  
-2. `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-26-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**, **§9.20**  
 4. ADR 0006  
-5. Gaps B25-001..005; B24-004 Gift cards still open  
+5. Gaps B24-004 Gift cards; Batch 25 follow-ups (discount↔order; Settings/partner i18n)  
 
-### Implementation rules (Batch 25 REWORK)
+### Implementation rules (Batch 26)
 
-1. **Do not reopen Batch 26.** Keep Discounts module / LIVE_ARTICLE / Customers·Blog·Messages keys.  
-2. **Must:** stream **F and/or G** (catalog per-buyer / ads detail honesty **or** Settings/Partner i18n).  
-3. **Must:** wire **`place` → `countRedemption`** (or document a real blocker) so usage counts move.  
-4. **Should:** Files and/or Inventory i18n.  
-5. **E:** only if SC captures exist; otherwise leave B25-005 blocked — no fabricated §4.4.2 tables.  
-6. Store-isolation + ads.decide green; `@deservefirst/ui` only.  
-7. If wall **&lt; 10h** on this rework pass, list skipped streams — do not hand off another ~30m “done”.  
-8. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
+2. **Stream B (primary):** first **real** Gift cards product — no fake metrics (R5).  
+3. **Stream C:** persist which discount code landed on the order.  
+4. **Streams D–E:** Settings subtree + Partner Team/Payouts onto keys.  
+5. **Stream F:** catalog per-buyer slice or named honest gap.  
+6. **Stream G:** §4.4.2 only if SC captures exist; else leave B25-005 blocked.  
+7. **Stream H:** store-isolation + ads.decide; `@deservefirst/ui` only.  
+8. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
+9. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -122,22 +114,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 25 REWORK (REJECT R9): keep Discounts/i18n/LIVE_ARTICLE;
-ship F and/or G; wire place→countRedemption; prefer Files/Inventory i18n;
-do not invent §4.4.2 tables without SC captures.
+Current batch = Batch 26: ≥~20h — Gift cards first real + Settings/partner i18n +
+discount↔order join + catalog per-buyer.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned still binding (BATCH-25-AGENT-BRIEF.md). This rework pass
-must not be another ~30m close — consume streams F/G + redemption wire.
-@deservefirst/ui only. If wall < 10h, list skipped streams in BLOCK B.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-26-AGENT-BRIEF.md.
+Ship first real Gift cards product (no fake metrics); record which discount code on the order;
+Settings + Partner Team/Payouts i18n; catalog per-buyer or named gap; keep store-isolation + ads.decide green.
+Do not invent §4.4.2 tables without SC captures. @deservefirst/ui only.
+If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/handoff/BLOCK-D.md (rework list)
-- docs/parity/batches/BATCH-25-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-26-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6, §9.20
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B25-001..005)
+- docs/parity/GAP-REGISTER.md (B24-004, B25-005, Batch 25 follow-ups)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -145,23 +137,29 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ---
 
-s/Inventory i18n; Discounts first entity; schedule; exact-clone»
+## BLOCK B — coding agent final reply
+
+```
+### PARITY_HANDOFF
+batch: 26
+status: WAITING_ANALYST_VERIFY
+gaps_claimed_fixed: «e.g. Gift cards; discount on order; Settings/partner i18n; catalog per-buyer»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «≥3 screens locale flip»
-2. «Discounts create/list — no fake metrics»
-3. «blog/policy schedule E2E or blocker»
-4. «§4.4.2 rows for 2 screens»
+1. «Gift cards create/list — no fake metrics»
+2. «order shows which discount code»
+3. «Settings + Partner locale flip»
+4. «catalog per-buyer or named gap»
 5. «store-isolation + ads.decide gated»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «R20 remaining; or none»
-extensibility_note: «i18n / discounts / schedule»
+extensibility_note: «gift cards / discount join / i18n»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch + ≥20h wall honesty noted»
 ### END_PARITY_HANDOFF
 ```
@@ -171,13 +169,13 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: ≥3 i18n surfaces + Discounts first real + schedule/content + exact-clone depth; **≥~20h** wall honesty.  
+2. Browser: Gift cards + discount↔order + Settings/partner i18n + catalog; **≥~20h** wall honesty.  
 3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
 4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
 5. **Security (mandatory):** switch stores — REJECT **R22** if foreign data visible. Confirm `ads.decide` still merchant-forbidden.  
 6. Confirm R13/R8/R5. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 25 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 26 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -192,7 +190,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §3.6.1 ≥20h, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13, §9.20).
-Browser proof required — i18n sweep + Discounts first real + schedule + exact-clone; wall honesty vs ≥20h brief.
+Browser proof required — Gift cards + discount↔order + Settings/partner i18n; wall honesty vs ≥20h brief.
 Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -208,20 +206,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 25
+batch: 26
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «i18n + Discounts product + schedule + exact-clone + smoke + wall vs ≥20h»
+- «Gift cards + discount join + i18n + smoke + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 25|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 26|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 25 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Rework ~6h33m; ORD-0004/5 **4549** vs ORD-0006 **4999**; TENOFF 2/5; Files/Inventory `fr`; ads detail honesty + Nightshift **422**; ads.decide 403; R22 green. E still blocked. |
+| Feedback for coder | Batch 26 ≥20h: Gift cards + discount↔order join + Settings/partner i18n. Keep claim-before-order. Do not invent §4.4.2 without captures. |
 
 ---
 
@@ -282,6 +290,48 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 26 — Gift cards first real + discount↔order + Settings/partner i18n + catalog per-buyer**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T00:47:12Z` |
+| ended_at | `2026-08-10T07:51:38Z` |
+| Wall | **7 hours 4 minutes**, against a ≥20h pack. Short of the floor and reported as measured. **B, C, D, E, F and H all shipped**; G stays blocked on the same capture material the analyst already agreed on. Nothing was left un-attempted. |
+| CI | `pnpm check` **35 rules**, 795 files · `pnpm run ci` **1842 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green (walks `/store/acme-us/gift_cards`) |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Walk** | partial | A | Same finding as Batch 25: the capture holds one admin screen, so the SC-side walk is pinned to what DF declares. Recorded, not worked around. |
+| **B · Gift cards** | yes | A | The primary wedge. Module, table, admin screen, hashed bearer codes, database-guarded balances. Checkout apply named as the follow-up, and the screen says so itself. |
+| **C · Discount↔order** | yes, and the order did not add up | A | The order stored no discount at all. Now recorded, filterable, and shown on the detail screen. |
+| **D · Settings i18n** | yes | A | General and Policies subtrees, plus both named residuals. |
+| **E · Partner i18n** | yes | A | Team and Payouts, honesty copy preserved through the keys. |
+| **F · Catalog per-buyer** | yes | B | A partner can finally answer "who has taken this". |
+| **G · §4.4.2 depth** | **no — still blocked** | A | Unchanged. **B25-005 stays open.** No fabricated tables. |
+| **H · Security** | yes | A | Isolation green, `ads.decide` **403**, cross-org adoption read → 0 rows, `@deservefirst/ui` only, Money through the platform formatter. |
+
+### Three things worth your time
+
+**A gift card is not a discount, and the module is arranged around the difference.** A discount is a rule that produces an amount; a card is a balance spent down. So the code is a bearer instrument stored hashed and shown once, and the balance is guarded by a conditional `UPDATE` rather than by application code — two checkouts spending the last $20 cannot both win, and nothing in the domain could have prevented that.
+
+**Two of the three bugs were only findable by using it.** The MySQL `SET`-order bug (B26-002) destroyed a customer's remaining balance on any partial spend and is invisible to every unit test, because it is a difference between two dialects. The orders bug (B26-003) had been live since discounts shipped: every order screen showed numbers that did not add up.
+
+**The tooling could not see the module at all** (B26-005). `db:sync` created no tables for a hyphenated module and said nothing, and the fitness rule reported it as unregistered when it was registered. Both fixed at the source rather than by renaming the module.
+
+### Debt left explicit
+
+- **The checkout cannot spend a gift card.** `quote` and `redeem` are real and tested; the storefront does not call them. The screen says so in its own copy rather than implying otherwise.
+- Orders placed before B26-003 carry no code — ORD-0004 and ORD-0005 used TENOFF and show NULL. **Not backfilled:** inventing history is worse than a gap.
+- **G/B25-005 still blocked** on capture material.
+- i18n: Settings has two subtrees on keys; the other ≈17 sections, the operator surfaces and partner Themes are still English literals. Policy titles are server data, not chrome.
+- Test artefacts named in BLOCK B.
+
+---
+
+### Batch 25 REWORK, kept for the record (ACCEPTed)
 
 **Batch 25 REWORK — F/G shipped, `place` → `countRedemption` wired, three live bugs found**
 

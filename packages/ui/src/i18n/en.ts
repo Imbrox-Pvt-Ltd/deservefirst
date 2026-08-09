@@ -510,4 +510,127 @@ export const EN: Catalogue = {
   'files.busy.archiving': 'Archiving…',
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
+
+  // Gift cards — a balance the shop was already paid for. The screen says
+  // what it cannot do yet rather than letting a merchant find out at a checkout.
+  'giftCards.title': 'Gift cards',
+  'giftCards.subtitle': 'Balances your shop has already been paid for',
+  'giftCards.failed': 'That did not work',
+  'giftCards.how.title': 'How this works today',
+  'giftCards.how.body':
+    'You can issue cards and keep their balances here, and a card’s code is shown once when you create it. The checkout cannot spend a card yet — when it can, redemptions will appear against each card. Nothing on this page is an estimate.',
+  'giftCards.list.title': 'Cards',
+  'giftCards.list.empty': 'No gift cards yet.',
+  'giftCards.status.active': 'Active',
+  'giftCards.status.disabled': 'Turned off',
+  'giftCards.status.used': 'Used up',
+  'giftCards.balanceOf': '{balance} left of {initial}',
+  'giftCards.expiresOn': 'Expires {date}',
+  'giftCards.issued.title': 'Card created — copy the code now',
+  'giftCards.issued.once':
+    'This is the only time this code can be shown. It is stored hashed, so nobody — including this platform — can look it up again. If it is lost, issue another card.',
+  'giftCards.issue.title': 'Issue a card',
+  'giftCards.issue.action': 'Issue card',
+  'giftCards.issue.note':
+    'The code is generated here rather than chosen, because a card is spendable by whoever holds it.',
+  'giftCards.field.amount': 'Amount ({currency})',
+  'giftCards.field.amount.help': 'What the card is worth. The shop has already been paid this.',
+  'giftCards.field.expiresAt': 'Expires',
+  'giftCards.field.optional': 'Optional',
+  'giftCards.field.note': 'Note',
+  'giftCards.field.note.help': 'For your own records — who it was for, or which order paid for it.',
+  'giftCards.field.balance': 'Balance',
+  'giftCards.balance.save': 'Save balance',
+  'giftCards.disable': 'Turn off',
+  'giftCards.enable': 'Turn on',
+  'giftCards.column.code': 'Code',
+  'giftCards.column.balance': 'Balance',
+  'giftCards.column.status': 'Status',
+  'giftCards.column.expires': 'Expires',
+
+  // Settings — General and Policies. The two subtrees a merchant opens most.
+  'settings.general.saveFailed': 'That did not save',
+  'settings.general.addressSaveFailed': 'That address did not save.',
+  'settings.general.details': 'Store details',
+  'settings.general.name': 'Store name',
+  'settings.general.name.help':
+    'Shown to staff in the admin and to customers wherever the store is named.',
+  'settings.general.email': 'Store contact email',
+  'settings.general.email.help':
+    'Where customers reach you. Leave blank if you would rather not publish one.',
+  'settings.general.phone': 'Store phone',
+  'settings.general.defaults': 'Store defaults',
+  'settings.general.timezone': 'Time zone',
+  'settings.general.timezone.help': 'Sets the time for when orders and analytics are recorded.',
+  'settings.general.language': 'Default language',
+  'settings.general.currency': 'Store currency',
+  'settings.general.currency.help':
+    'Prices are stored in this currency. Changing it does not convert existing prices.',
+  'settings.general.address': 'Store address',
+  'settings.general.address.help':
+    'Used on invoices and receipts, and by tax and shipping rules that ask where you trade from.',
+  'settings.general.address.line1': 'Address',
+  'settings.general.address.line2': 'Apartment, suite, etc.',
+  'settings.general.address.city': 'City',
+  'settings.general.address.region': 'State or region',
+  'settings.general.address.postalCode': 'Postal code',
+  'settings.general.address.country': 'Country',
+  'settings.general.address.country.help': 'Needed once any other part of the address is filled in.',
+  'settings.general.notSet': 'Not set',
+  'settings.general.save': 'Save',
+
+  'settings.policies.title': 'Store policies',
+  'settings.policies.help':
+    'Your theme links to these from the footer and at checkout. A policy you have not written is left out rather than linked to an empty page.',
+  'settings.policies.saveFailed': 'That did not save',
+  'settings.policies.published': 'On your storefront',
+  'settings.policies.unwritten': 'Not written',
+  'settings.policies.close': 'Close',
+  'settings.policies.edit': 'Edit',
+  'settings.policies.write': 'Write',
+  'settings.policies.read': 'Read',
+  'settings.policies.bodyLabel': '{policy} text',
+  'settings.policies.body.help':
+    'Plain text or simple HTML. Emptying this removes the link from your storefront.',
+  'settings.policies.save': 'Save',
+  'settings.policies.readOnly': 'Your seat can read policies but not change them.',
+
+  // The two residuals the analyst named.
+  'organization.noEntity': 'No entity',
+
+  // Partner — Payouts. A shell, and the copy is the product: no money moves
+  // in this install, so the screen says so rather than offering a button.
+  'payouts.title': 'Payouts',
+  'payouts.subtitle': 'Earnings from referrals, and how they are paid out',
+  'payouts.empty.title': 'No payouts yet',
+  'payouts.empty.body':
+    'Payouts appear here when referral earnings are recorded. Nothing has been earned by this organisation, so there is nothing owed.',
+  'payouts.method.title': 'Payout method',
+  'payouts.method.body':
+    'Not configured. This install has no settlement provider, so there is no account for money to arrive in and no schedule to show you.',
+  'payouts.method.who':
+    'Adding one is an administrator’s job, not something this page can do on your behalf — which is why it does not offer to.',
+
+  // Partner — Team.
+  'team.title': 'Team',
+  'team.failed': 'Could not complete that',
+  'team.column.person': 'Person',
+  'team.column.role': 'Role',
+  'team.column.reach': 'Can reach',
+  'team.invited': 'Invited',
+  'team.role.owner': 'Owner',
+  'team.role.admin': 'Admin',
+  'team.role.member': 'Member',
+  'team.role.owner.means': 'Everything, including who works here',
+  'team.role.admin.means': 'Client work, and asking merchants for access',
+  'team.role.member.means': 'Read-only in every client store',
+  'team.owner.transfer': 'Transfer ownership to change',
+  'team.remove': 'Remove',
+  'team.add.title': 'Add someone',
+  'team.add.help':
+    'Their role here applies in every client store, up to whatever each merchant granted the agency — never beyond it.',
+  'team.add.action': 'Add',
+  'team.field.userId': 'User ID',
+  'team.field.userId.help': 'They need an account already.',
+  'team.field.role': 'Role',
 };

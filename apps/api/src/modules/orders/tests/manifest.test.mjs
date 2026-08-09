@@ -129,8 +129,31 @@ test('the manifest declares nothing that belongs to Phase 3', () => {
    * management inside a phase that only needed orders to exist.
    */
   const declared = JSON.stringify(ordersManifest).toLowerCase();
-  for (const forbidden of ['refund', 'discount', 'promotion', 'return', 'restock']) {
+  for (const forbidden of ['refund', 'promotion', 'return', 'restock']) {
     assert.ok(!declared.includes(forbidden), `manifest mentions "${forbidden}"`);
+  }
+
+  /**
+   * `discount` is the one that needed splitting, and only just.
+   *
+   * It has two senses and this guard was catching both. Managing promotions
+   * from inside an order is Phase 3 and still forbidden. But what a placed
+   * order WAS CHARGED is the record of it, in exactly the way `subtotal`,
+   * `taxTotal` and `taxSource` already are — and while it was banned outright
+   * the order stored no discount at all, so subtotal plus delivery plus tax did
+   * not equal the total and the difference was money recorded nowhere.
+   *
+   * So the two placement fields are allowed by name and nothing else is. A
+   * `discountRules` or a `discounts` relation on this manifest still fails,
+   * which is what the guard was for.
+   */
+  const ALLOWED = ['discounttotal', 'discountcode'];
+  const mentions = declared.match(/discount[a-z]*/g) ?? [];
+  for (const mention of mentions) {
+    assert.ok(
+      ALLOWED.includes(mention),
+      `manifest mentions "${mention}" — a placement RECORD is allowed, a discount workflow is not`,
+    );
   }
 });
 

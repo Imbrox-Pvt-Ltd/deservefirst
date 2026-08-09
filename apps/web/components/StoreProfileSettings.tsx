@@ -28,6 +28,7 @@ import {
   SettingsCard,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useState, useTransition, type ReactNode } from 'react';
 
@@ -61,6 +62,7 @@ export function StoreProfileSettings({
   const [address, setAddress] = useState<StoreAddressDto>(initial.address);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const set = (key: keyof StoreProfileDto, value: string) =>
@@ -84,7 +86,7 @@ export function StoreProfileSettings({
 
       const result = await saveStoreProfile(handle, patch);
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'That did not save.');
+        setError(result.error ?? t('settings.general.saveFailed'));
         return;
       }
       setSaved(result.data);
@@ -116,7 +118,7 @@ export function StoreProfileSettings({
 
       const result = await saveStoreProfile(handle, { address: patch });
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'That address did not save.');
+        setError(result.error ?? t('settings.general.addressSaveFailed'));
         return;
       }
       setSaved(result.data);
@@ -131,31 +133,31 @@ export function StoreProfileSettings({
   return (
     <>
       {error ? (
-        <Banner tone="critical" title="That did not save">
+        <Banner tone="critical" title={t('settings.general.saveFailed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
-      <SettingsCard title="Store details">
+      <SettingsCard title={t('settings.general.details')}>
         <BlockStack gap="300">
           <TextField
-            label="Store name"
+            label={t('settings.general.name')}
             value={value('name')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => set('name', next)}
-            helpText="Shown to staff in the admin and to customers wherever the store is named."
+            helpText={t('settings.general.name.help')}
           />
           <TextField
-            label="Store contact email"
+            label={t('settings.general.email')}
             value={value('contactEmail')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => set('contactEmail', next)}
-            helpText="Where customers reach you. Leave blank if you would rather not publish one."
+            helpText={t('settings.general.email.help')}
           />
           <TextField
-            label="Store phone"
+            label={t('settings.general.phone')}
             value={value('contactPhone')}
             autoComplete="off"
             disabled={!canManage || pending}
@@ -169,7 +171,7 @@ export function StoreProfileSettings({
                 disabled={!dirty(DETAILS)}
                 onClick={() => save(DETAILS)}
               >
-                Save
+                {t('settings.general.save')}
               </Button>
               {note && !dirty(DETAILS) ? <Badge tone="success">{note}</Badge> : null}
             </InlineStack>
@@ -181,25 +183,25 @@ export function StoreProfileSettings({
         </BlockStack>
       </SettingsCard>
 
-      <SettingsCard title="Store defaults">
+      <SettingsCard title={t('settings.general.defaults')}>
         <BlockStack gap="300">
           <Select
-            label="Time zone"
+            label={t('settings.general.timezone')}
             options={initial.choices.timeZones as { label: string; value: string }[]}
             value={value('timeZone')}
             disabled={!canManage || pending}
             onChange={(next: string) => set('timeZone', next)}
-            helpText="Sets the time for when orders and analytics are recorded."
+            helpText={t('settings.general.timezone.help')}
           />
           <Select
-            label="Default language"
+            label={t('settings.general.language')}
             options={initial.choices.locales as { label: string; value: string }[]}
             value={value('defaultLocale')}
             disabled={!canManage || pending}
             onChange={(next: string) => set('defaultLocale', next)}
           />
           <Select
-            label="Store currency"
+            label={t('settings.general.currency')}
             options={initial.choices.currencies as { label: string; value: string }[]}
             value={value('baseCurrency')}
             disabled={!canManage || pending}
@@ -209,7 +211,7 @@ export function StoreProfileSettings({
              * Changing the base currency does not convert anything — it changes
              * what every stored amount MEANS.
              */
-            helpText="Prices are stored in this currency. Changing it does not convert existing prices."
+            helpText={t('settings.general.currency.help')}
           />
           {canManage ? (
             <InlineStack gap="200" blockAlign="center">
@@ -219,7 +221,7 @@ export function StoreProfileSettings({
                 disabled={!dirty(DEFAULTS)}
                 onClick={() => save(DEFAULTS)}
               >
-                Save
+                {t('settings.general.save')}
               </Button>
               {note && !dirty(DEFAULTS) ? <Badge tone="success">{note}</Badge> : null}
             </InlineStack>
@@ -240,61 +242,60 @@ export function StoreProfileSettings({
         * inline, which is the same fields in one fewer click and is noted as a
         * navigation difference rather than dressed up as one.
         */}
-      <SettingsCard title="Store address">
+      <SettingsCard title={t('settings.general.address')}>
         <BlockStack gap="300">
           <Text as="p" tone="subdued" variant="bodySm">
-            Used on invoices and receipts, and by tax and shipping rules that ask where you
-            trade from.
+            {t('settings.general.address.help')}
           </Text>
 
           <TextField
-            label="Address"
+            label={t('settings.general.address.line1')}
             value={addressValue('line1')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('line1', next)}
           />
           <TextField
-            label="Apartment, suite, etc."
+            label={t('settings.general.address.line2')}
             value={addressValue('line2')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('line2', next)}
           />
           <TextField
-            label="City"
+            label={t('settings.general.address.city')}
             value={addressValue('city')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('city', next)}
           />
           <TextField
-            label="State or region"
+            label={t('settings.general.address.region')}
             value={addressValue('province')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('province', next)}
           />
           <TextField
-            label="Postal code"
+            label={t('settings.general.address.postalCode')}
             value={addressValue('postalCode')}
             autoComplete="off"
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('postalCode', next)}
           />
           <Select
-            label="Country"
+            label={t('settings.general.address.country')}
             options={[
               // The empty choice is real: a store may not have said yet, and
               // defaulting to whichever country sorts first would put an
               // answer in their mouth.
-              { label: 'Not set', value: '' },
+              { label: t('settings.general.notSet'), value: '' },
               ...(initial.choices.countries as { label: string; value: string }[]),
             ]}
             value={addressValue('countryCode')}
             disabled={!canManage || pending}
             onChange={(next: string) => setAddressPart('countryCode', next)}
-            helpText="Needed once any other part of the address is filled in."
+            helpText={t('settings.general.address.country.help')}
           />
 
           {canManage ? (
@@ -305,7 +306,7 @@ export function StoreProfileSettings({
                 disabled={!addressDirty}
                 onClick={saveAddress}
               >
-                Save
+                {t('settings.general.save')}
               </Button>
               {note && !addressDirty ? <Badge tone="success">{note}</Badge> : null}
             </InlineStack>

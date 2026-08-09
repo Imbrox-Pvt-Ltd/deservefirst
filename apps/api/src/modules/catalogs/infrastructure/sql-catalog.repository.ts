@@ -226,3 +226,90 @@ export class SqlCatalogItemRepository {
     return affectedRows > 0;
   }
 }
+
+/**
+ * Who took a catalog, and when.
+ *
+ * Its own repository rather than a method on the items one, because it answers
+ * a different question for a different reader: the partner asking which of
+ * their clients accepted an offer. Organisation-scoped like everything else
+ * here — a partner reads their own acceptances and nobody else's.
+ */
+export class SqlCatalogAdoptionRepository {
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly organizationId: string,
+    private readonly dialect: SqlDialect = postgresDialect,
+  ) {}
+
+  private q(name: string): string {
+    return this.dialect.quoteIdentifier(name);
+  }
+
+  /**
+   * Records one acceptance.
+   *
+   * Written after the products exist, deliberately: this row says "a merchant
+   * took this and got these", and writing it first would leave a record of an
+   * import that may not have happened. A failure here loses the partner's
+   * notification, not the merchant's products — the right way round, since the
+   * products are the thing somebody paid attention to.
+   */
+  async record(input: {
+    catalogId: string;
+    storeId: string;
+    storeName: string | null;
+    createdCount: number;
+    skippedCount: number;
+    repricedCount: number;
+  }): Promise<void> {
+    const writer = writerFor(this.executor, 'recording a catalog adoption');
+    const bind = new Binder(this.dialect);
+
+    const sql = `INSERT INTO ${this.q('catalog_adoptions')}
+        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
+         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
+         ${this.q('catalog_id')}, ${this.q('store_id')}, ${this.q('store_name')},
+         ${this.q('created_count')}, ${this.q('skipped_count')}, ${this.q('repriced_count')})
+      VALUES (${bind.add(`adopt_${randomUUID().replace(/-/g, '')}`)},
+              ${bind.add(this.organizationId)}, ${bind.add(randomUUID())},
+              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
+              ${bind.add(input.catalogId)}, ${bind.add(input.storeId)},
+              ${bind.add(input.storeName)},
+              ${bind.add(input.createdCount)}, ${bind.add(input.skippedCount)},
+              ${bind.add(input.repricedCount)})`;
+
+    const statement = bind.finish(sql);
+    await writer.execute(statement.sql, statement.parameters);
+  }
+
+  /** Every acceptance of one catalog, newest first. */
+  async forCatalog(catalogId: string): Promise<
+    readonly {
+      storeId: string;
+      storeName: string | null;
+      createdCount: number;
+      skippedCount: number;
+      repricedCount: number;
+      adoptedAt: string;
+    }[]
+  > {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT * FROM ${this.q('catalog_adoptions')}
+        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
+          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
+        ORDER BY ${this.q('created_at')} DESC`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+
+    return rows.map((row) => ({
+      storeId: String(row.store_id),
+      storeName:
+        row.store_name === null || row.store_name === undefined ? null : String(row.store_name),
+      createdCount: Number(row.created_count ?? 0),
+      skippedCount: Number(row.skipped_count ?? 0),
+      repricedCount: Number(row.repriced_count ?? 0),
+      adoptedAt: new Date(String(row.created_at ?? new Date().toISOString())).toISOString(),
+    }));
+  }
+}

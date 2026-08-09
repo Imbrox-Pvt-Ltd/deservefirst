@@ -746,6 +746,10 @@ export interface OrderDto {
   readonly reference: string;
   readonly email: string;
   readonly subtotal?: MoneyDto | null;
+  /** What a code took off, and which code. Null on orders placed before both
+   *  were recorded — a gap rather than a zero, and not backfilled. */
+  readonly discountTotal?: MoneyDto | null;
+  readonly discountCode?: string | null;
   readonly shippingTotal?: MoneyDto | null;
   readonly taxTotal?: MoneyDto | null;
   readonly total: MoneyDto;

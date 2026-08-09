@@ -7,7 +7,11 @@
 import { notFound } from 'next/navigation';
 
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import { CatalogDetail, type CatalogItemDto } from '../../../../../components/CatalogDetail';
+import {
+  CatalogDetail,
+  type CatalogAdoptionDto,
+  type CatalogItemDto,
+} from '../../../../../components/CatalogDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
 import type { CatalogDto, PartnerSummaryDto } from '../../../../../lib/types';
 
@@ -34,12 +38,29 @@ export default async function CatalogDetailPage({
       .then((response) => response.data)
       .catch(() => []);
 
+    /**
+     * Who has taken it. Same treatment as the lines: a failure here must not
+     * stop the catalog opening, and an empty list reads correctly as "nobody
+     * yet" rather than as an error.
+     */
+    const adoptions = await apiFetch<CatalogAdoptionDto[]>(
+      `/partners/${orgId}/catalogs/${id}/adoptions`,
+    )
+      .then((response) => response.data)
+      .catch(() => []);
+
     const partners = await apiFetch<PartnerSummaryDto[]>('/partners');
     const mine = partners.data.find((partner) => partner.id === orgId);
     const canManage = (mine?.permissions ?? []).includes('catalogs.manage');
 
     return (
-      <CatalogDetail orgId={orgId} catalog={catalog} items={items} canManage={canManage} />
+      <CatalogDetail
+        orgId={orgId}
+        catalog={catalog}
+        items={items}
+        adoptions={adoptions}
+        canManage={canManage}
+      />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();

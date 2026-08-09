@@ -26,15 +26,23 @@ import {
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { inviteStaff, removeStaff } from '../app/actions/partners';
 import type { PartnerStaffDto } from '../lib/types';
 
+/**
+ * Keys, not sentences.
+ *
+ * This table sits outside the component where no translator exists, so holding
+ * finished English here is exactly what would keep the screen English however
+ * many `t()` calls the markup grew — the same trap the files library had.
+ */
 const ROLE_MEANS: Record<PartnerStaffDto['role'], string> = {
-  owner: 'Everything, including who works here',
-  admin: 'Client work, and asking merchants for access',
-  member: 'Read-only in every client store',
+  owner: 'team.role.owner.means',
+  admin: 'team.role.admin.means',
+  member: 'team.role.member.means',
 };
 
 export interface PartnerTeamProps {
@@ -43,6 +51,7 @@ export interface PartnerTeamProps {
 }
 
 export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
+  const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [userId, setUserId] = useState('');
@@ -54,7 +63,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
       setError(null);
       const result = await action();
       if (!result.ok) {
-        setError(result.error ?? 'The request failed');
+        setError(result.error ?? t('team.failed'));
         return;
       }
       setUserId('');
@@ -64,10 +73,10 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
   const listed = staff.filter((member) => member.status !== 'removed');
 
   return (
-    <Page title="Team">
+    <Page title={t('team.title')}>
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not complete that">
+        <Banner tone="critical" title={t('team.failed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
@@ -77,7 +86,12 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
           resourceName={{ singular: 'person', plural: 'people' }}
           itemCount={listed.length}
           selectable={false}
-          headings={[{ title: 'Person' }, { title: 'Role' }, { title: 'Can reach' }, { title: '' }]}
+          headings={[
+            { title: t('team.column.person') },
+            { title: t('team.column.role') },
+            { title: t('team.column.reach') },
+            { title: '' },
+          ]}
         >
           {listed.map((member, index) => (
             <IndexTable.Row id={member.id} key={member.id} position={index}>
@@ -90,7 +104,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                     <Text as="span" fontWeight="medium">
                       {member.name ?? member.email ?? member.userId}
                     </Text>
-                    {member.status === 'invited' ? <Badge tone="warning">Invited</Badge> : null}
+                    {member.status === 'invited' ? <Badge tone="warning">{t('team.invited')}</Badge> : null}
                   </InlineStack>
                   {member.name && member.email ? (
                     <Text as="span" variant="bodySm" tone="subdued">
@@ -100,11 +114,11 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                 </BlockStack>
               </IndexTable.Cell>
               <IndexTable.Cell>
-                <Text as="span">{member.role}</Text>
+                <Text as="span">{t(`team.role.${member.role}`)}</Text>
               </IndexTable.Cell>
               <IndexTable.Cell>
                 <Text as="span" tone="subdued">
-                  {ROLE_MEANS[member.role]}
+                  {t(ROLE_MEANS[member.role])}
                 </Text>
               </IndexTable.Cell>
               <IndexTable.Cell>
@@ -112,7 +126,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                   // Not a missing button: the owner is transferred, never
                   // removed, and saying so beats a button that always fails.
                   <Text as="span" tone="subdued" variant="bodySm">
-                    Transfer ownership to change
+                    {t('team.owner.transfer')}
                   </Text>
                 ) : (
                   <Button
@@ -121,7 +135,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                     disabled={pending}
                     onClick={() => run(() => removeStaff(partnerId, member.id))}
                   >
-                    Remove
+                    {t('team.remove')}
                   </Button>
                 )}
               </IndexTable.Cell>
@@ -133,26 +147,31 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
       <Card>
         <BlockStack gap="300">
           <Text as="h2" variant="headingMd">
-            Add someone
+            {t('team.add.title')}
           </Text>
           <Text as="p" tone="subdued">
-            Their role here applies in every client store, up to whatever each merchant granted the
-            agency — never beyond it.
+            {t('team.add.help')}
           </Text>
           <TextField
-            label="User ID"
+            label={t('team.field.userId')}
             value={userId}
             onChange={setUserId}
             autoComplete="off"
-            helpText="They need an account already."
+            helpText={t('team.field.userId.help')}
           />
           <Select
-            label="Role"
+            label={t('team.field.role')}
             value={role}
             onChange={(value) => setRole(value as 'admin' | 'member')}
             options={[
-              { value: 'member', label: `Member — ${ROLE_MEANS.member.toLowerCase()}` },
-              { value: 'admin', label: `Admin — ${ROLE_MEANS.admin.toLowerCase()}` },
+              {
+                value: 'member',
+                label: `${t('team.role.member')} — ${t(ROLE_MEANS.member).toLowerCase()}`,
+              },
+              {
+                value: 'admin',
+                label: `${t('team.role.admin')} — ${t(ROLE_MEANS.admin).toLowerCase()}`,
+              },
             ]}
           />
           <InlineStack>
@@ -161,7 +180,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
               disabled={pending || !userId.trim()}
               onClick={() => run(() => inviteStaff(partnerId, { userId: userId.trim(), role }))}
             >
-              Add
+              {t('team.add.action')}
             </Button>
           </InlineStack>
         </BlockStack>

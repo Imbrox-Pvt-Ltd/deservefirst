@@ -46,6 +46,25 @@ export interface AdoptionPorts {
     priceCurrency: string | null;
     description: string | null;
   }): Promise<{ id: string; handle: string }>;
+  /**
+   * Tells the partner their offer was accepted.
+   *
+   * Optional so a caller that does not care — a test, a future importer — is
+   * not obliged to grow one. Absent means the adoption still happens and the
+   * partner simply learns nothing, which is exactly the state this port exists
+   * to end and is worth being able to see in a test.
+   */
+  recordAdoption?(input: {
+    partnerId: string;
+    catalogId: string;
+    storeId: string;
+    storeName: string | null;
+    createdCount: number;
+    skippedCount: number;
+    repricedCount: number;
+  }): Promise<void>;
+  /** The buyer's name as it stands today, kept on the record as it was. */
+  storeName?(storeId: string): Promise<string | null>;
 }
 
 export interface AvailableCatalog {
@@ -186,6 +205,36 @@ export class CatalogAdoptionService {
           }`,
         }),
       );
+    }
+
+    /**
+     * The other half of the same event.
+     *
+     * Until now adoption wrote products into the merchant's store and left the
+     * partner with nothing: "who has taken my catalog" was unanswerable, which
+     * is a strange thing for a feature about offering catalogs to clients. The
+     * record is written AFTER the products, so it can never claim an import
+     * that did not happen.
+     *
+     * A failure here does not fail the adoption. The merchant asked for the
+     * products and has them; losing the partner's copy of the news is the
+     * lesser harm, and throwing would undo nothing since the products are
+     * already written.
+     */
+    if (this.ports.recordAdoption) {
+      try {
+        await this.ports.recordAdoption({
+          partnerId: input.partnerId,
+          catalogId: input.catalogId,
+          storeId: input.storeId,
+          storeName: (await this.ports.storeName?.(input.storeId)) ?? null,
+          createdCount: products.length,
+          skippedCount: skipped,
+          repricedCount: repriced,
+        });
+      } catch {
+        // Deliberately swallowed — see above. The merchant's import stands.
+      }
     }
 
     return { created: products.length, skipped, repriced, products };
