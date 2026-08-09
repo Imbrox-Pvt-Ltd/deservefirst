@@ -28,6 +28,7 @@ import {
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -36,6 +37,7 @@ import {
   addBusinessEntity,
   inviteUser,
   renameOrganization,
+  removeMember,
   revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
@@ -97,6 +99,7 @@ export function OrganizationDetails({
   invitations = [],
   roles = [],
   canManageUsers = false,
+  currentUserId = null,
 }: {
   readonly profile: OrganizationProfileDto;
   readonly members: readonly OrganizationMemberDto[];
@@ -110,7 +113,10 @@ export function OrganizationDetails({
   /** What this organisation can offer an invitee — its own roles only. */
   readonly roles?: readonly { id: string; name: string }[];
   readonly canManageUsers?: boolean;
+  /** Whose session this is — the one row that never offers a Remove button. */
+  readonly currentUserId?: string | null;
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const [name, setName] = useState(profile.name);
   const [adding, setAdding] = useState(false);
@@ -123,6 +129,7 @@ export function OrganizationDetails({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState(roles[0]?.id ?? '');
   const [invited, setInvited] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
 
   const invite = () =>
     startTransition(async () => {
@@ -137,6 +144,21 @@ export function OrganizationDetails({
       // thing a merchant can mistype and would otherwise wait on for days.
       setInvited(inviteEmail);
       setInviteEmail('');
+      router.refresh();
+    });
+
+  const remove = (member: OrganizationMemberDto) =>
+    startTransition(async () => {
+      setError(null);
+      setRemoved(null);
+      const result = await removeMember(profile.id, member.userId);
+      if (!result.ok) {
+        setError(result.error ?? t('organization.users.remove.failed'));
+        return;
+      }
+      // Named, because "removed" without a name is the one confirmation a
+      // merchant cannot check against what they meant to do.
+      setRemoved(member.name ?? member.email);
       router.refresh();
     });
 
@@ -398,6 +420,16 @@ export function OrganizationDetails({
               </Text>
             </BlockStack>
 
+            {removed ? (
+              <Banner
+                tone="success"
+                title={t('organization.users.removed.title')}
+                onDismiss={() => setRemoved(null)}
+              >
+                <Text as="p">{t('organization.users.removed.body', { name: removed })}</Text>
+              </Banner>
+            ) : null}
+
             {!canSeeUsers ? (
               <Text as="p" tone="subdued">
                 Your seat cannot see who else has access.
@@ -421,6 +453,16 @@ export function OrganizationDetails({
                       {member.roles.length > 0 ? member.roles.join(' · ') : 'No role'} ·{' '}
                       {member.storeCount === 1 ? '1 store' : `${member.storeCount} stores`}
                     </Text>
+                    {canManageUsers && member.userId !== currentUserId ? (
+                      /*
+                       * Absent on your own row rather than shown and refused.
+                       * The server refuses it too — this is a screen not
+                       * offering an act nobody should take, not the check.
+                       */
+                      <Button size="slim" loading={pending} onClick={() => remove(member)}>
+                        {t('organization.users.remove')}
+                      </Button>
+                    ) : null}
                   </InlineStack>
                 ))}
               </BlockStack>

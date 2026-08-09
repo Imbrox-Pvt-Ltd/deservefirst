@@ -88,6 +88,21 @@ export interface InvitationPorts {
   displayName(userId: UserId): Promise<string | null>;
   /** Whether this account can already sign in. An invited one cannot. */
   hasPassword(userId: string): Promise<boolean>;
+  /** Everyone holding a seat right now, with the roles they hold it under. */
+  activeMembers(
+    organizationId: OrganizationId,
+  ): Promise<readonly { membershipId: string; userId: string; email: string; roleIds: readonly string[] }[]>;
+  /** Which of these roles can administer the organisation's people. */
+  rolesThatManageUsers(organizationId: OrganizationId): Promise<readonly string[]>;
+  removeRoleAssignments(organizationId: OrganizationId, userId: string): Promise<void>;
+  /**
+   * Ends every session this person holds.
+   *
+   * Removal without this is removal in name only: their cookie keeps working
+   * until it expires, which for somebody who was just walked out of the
+   * building is precisely the window that matters.
+   */
+  revokeSessions(userId: string): Promise<number>;
   setPassword(userId: string, passwordHash: string): Promise<void>;
   emailOf(userId: string): Promise<string | null>;
 }
@@ -255,6 +270,69 @@ export class InvitationService {
       );
     }
     await this.ports.setMembershipStatus(membershipId, 'revoked');
+  }
+
+  /**
+   * Takes a colleague's seat away.
+   *
+   * Three refusals, and each is a different way this goes wrong.
+   *
+   * Not yourself: a person who removes their own seat is locked out by the next
+   * request, mid-action, with no way back in — and it reads as a bug, not a
+   * choice they made.
+   *
+   * Not the last person who can manage users: an organisation whose only
+   * administrator removes the other one still has an administrator; an
+   * organisation that removes its LAST one has nobody who can invite anybody,
+   * and no screen anywhere can undo that.
+   *
+   * And their sessions end. Revoking membership while leaving a live cookie is
+   * removal in name only.
+   */
+  async removeMember(
+    organizationId: OrganizationId,
+    userId: string,
+    actingUserId: string | null,
+  ): Promise<{ email: string; seatsRemoved: number; sessionsEnded: number }> {
+    const members = await this.ports.activeMembers(organizationId);
+
+    /**
+     * By PERSON, not by membership row.
+     *
+     * Somebody with access to three stores holds three rows; revoking one would
+     * report a colleague removed while they still had two seats and a working
+     * session. The Users screen already folds them into one person, and this
+     * has to remove the person the screen shows.
+     */
+    const seats = members.filter((entry) => entry.userId === userId);
+    if (seats.length === 0) {
+      throw new InvitationError('userId', 'That person does not hold a seat in this organization.');
+    }
+    if (actingUserId && userId === actingUserId) {
+      throw new InvitationError(
+        'userId',
+        'You cannot remove your own seat. Ask another administrator to do it.',
+      );
+    }
+
+    const managing = new Set(await this.ports.rolesThatManageUsers(organizationId));
+    const administrators = new Set(
+      members
+        .filter((entry) => entry.roleIds.some((roleId) => managing.has(roleId)))
+        .map((entry) => entry.userId),
+    );
+    if (administrators.size <= 1 && administrators.has(userId)) {
+      throw new InvitationError(
+        'userId',
+        'That is the only person who can manage this organization. Give somebody else that role first.',
+      );
+    }
+
+    await this.ports.removeRoleAssignments(organizationId, userId);
+    for (const seat of seats) await this.ports.setMembershipStatus(seat.membershipId, 'revoked');
+    const sessionsEnded = await this.ports.revokeSessions(userId);
+
+    return { email: seats[0]!.email, seatsRemoved: seats.length, sessionsEnded };
   }
 
   /**

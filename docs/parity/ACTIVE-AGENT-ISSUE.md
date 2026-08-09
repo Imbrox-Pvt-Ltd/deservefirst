@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `18` |
-| **Title** | Org invite completion + list chrome peers + exact-clone wedge |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (set-password-on-accept, real end to end), C (facets on Customers + Pages, moved into `EntityList`), D (§4.4.2 wedge on the store home: set-up guide shipped, remaining rows measured and registered) and E (store-switch smoke, falsified) all shipped |
-| **Gaps in scope** | `B03-003` set-password-on-accept / remove-member / custom-roles; **`B17-002` peers** (Orders/Customers/Pages facets); standing exact-clone R19 (one screen); optional App ads / page schedule; **store-switch smoke** mandatory |
-| **Detail brief** | `docs/parity/batches/BATCH-18-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `19` |
+| **Title** | Org staff remove/roles + Orders facets + i18n or home-clone depth |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (remove a colleague, real, plus a pre-existing MySQL session-revocation bug found while building it), C (Orders facets), D (the admin i18n foundation, the preferred stream) and E (store-isolation smoke re-run green) all shipped |
+| **Gaps in scope** | `B03-003` remove-member / custom-roles; Orders facets; **`B18-006` i18n** (preferred) or `B18-005` home clone depth; optional App ads / schedule; keep store-isolation smoke green |
+| **Detail brief** | `docs/parity/batches/BATCH-19-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads spend, npm `@shopify/*`, inventing FX rates, weakening `/enter` gate |
+| **Out of scope** | Fake App ads spend, npm `@shopify/*`, inventing FX rates, weakening `/enter` gate, claiming R20 without a real `t()` path |
 
-**Previous batch:** `17` — **ACCEPT** Org invitations; Pages revisions+restore; create IA; Products facets; **R22** store-entry gate (`/enter` + layout + fitness); B17-011 currency; B17-012 smoke ports. Combined wall ~64m (first REJECT R22, rework ACCEPT).  
-**Queued next:** after 18 — App ads real / page schedule / catalog per-buyer / remaining exact-clone + i18n debt.  
+**Previous batch:** `18` — **ACCEPT** set-password-on-accept (preview-safe); Customers+Pages facets + filtered-empty; home set-up guide; seed unique rows + store-isolation smoke (falsified). Wall ~31m.  
+**Queued next:** after 19 — App ads real / page schedule / catalog per-buyer / remaining exact-clone.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 17 ACCEPT:** R22 fixed — US session + `/store/acme-in/products` → 307 `/enter/…` then India **8** products, no Linen/Untitled/hjghg. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 18 ACCEPT:** invite set-password E2E; facets row counts; R22 smoke green (Portland/Jaipur). See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,18 +79,18 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-18-AGENT-BRIEF.md` (entire — streams A–G)  
+2. `docs/parity/batches/BATCH-19-AGENT-BRIEF.md` (entire — streams A–G)  
 3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B03-003 remainder, B17-002 peers, standing R19 exact-clone, optional B13-003 / B02-004 schedule  
+5. Gaps B03-003 remove/roles, Orders facets, **B18-006** i18n or **B18-005** home depth  
 
-### Implementation rules (Batch 18)
+### Implementation rules (Batch 19)
 
 1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. Org: set-password-on-accept **or** remove active member — real, not theatre (R5).  
-3. **Stream C:** facet filters on ≥2 non-Products lists (§3.10).  
-4. **Stream D:** exact-clone wedge on one high-traffic screen (§4.4.2 / R19); i18n on touched strings (R20).  
-5. **Stream E (mandatory):** store-switch smoke asserting unique rows per store — must catch an `AdminShell` URL-only regression.  
+2. Org: remove active colleague **or** custom roles — real, not theatre (R5).  
+3. **Stream C:** Orders facet filters via EntityList (§3.10).  
+4. **Stream D preferred:** admin i18n foundation (**B18-006**) + migrate touched strings; alt home clone depth (**B18-005**) without fake AI/trial theatre.  
+5. **Stream E:** `platform smoke` store-isolation must stay green (Portland / Jaipur).  
 6. Do **not** weaken `/enter` / `storeEntryDecision` (R22).  
 7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
@@ -112,21 +112,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 18: Org invite completion + list chrome peers + exact-clone wedge.
+Current batch = Batch 19: Org staff remove/roles + Orders facets + i18n or home-clone depth.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-18-AGENT-BRIEF.md.
-Ship set-password-on-accept or remove-member; ≥2 non-Products list facet filters;
-exact-clone wedge on one high-traffic screen; MANDATORY store-switch smoke with
-unique row assertions. Optional App ads real or page schedule. @deservefirst/ui only.
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-19-AGENT-BRIEF.md.
+Ship remove-member or custom roles; Orders facet filters; admin i18n foundation
+(preferred) or home clone depth; keep store-isolation smoke green. Optional App ads
+or page schedule. @deservefirst/ui only.
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-18-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-19-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003, B17-002 peers, R19 standing)
+- docs/parity/GAP-REGISTER.md (B03-003, B18-006, Orders facets)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -138,24 +138,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 18
+batch: 19
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. set-password; Orders facets; Products clone wedge; store-switch smoke»
+gaps_claimed_fixed: «e.g. remove-member; Orders facets; i18n foundation»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «org set-password or remove-member»
-2. «≥2 list facet peers with row counts»
-3. «exact-clone §4.4.2 rows for chosen screen»
-4. «store-switch smoke: unique rows per store»
+1. «org remove-member or custom roles»
+2. «Orders facets with row counts»
+3. «i18n path or home clone rows»
+4. «store-isolation smoke green»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «§4.4.2 PARTIAL/MISSING; i18n debt; or none»
-extensibility_note: «org / lists / smoke»
+risks_or_followups: «§4.4.2 / R20 debt; or none»
+extensibility_note: «org / lists / i18n»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
@@ -171,7 +171,7 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
 6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 18 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 19 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -202,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 18
+batch: 19
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R5, R13, R19, R22 — or none»
+reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «org + list peers + clone wedge + store-switch smoke + wall»
+- «org + Orders facets + i18n/home + smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 18|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 19|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -220,6 +220,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 19 — Remove a colleague + Orders facets + the admin i18n foundation**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T12:55:12Z` |
+| ended_at | `2026-08-09T13:14:52Z` |
+| Wall | 20 minutes by this machine's clock. Reported as measured. B, C, D and E all shipped; skipped work is listed below rather than the clock padded. |
+| CI | `pnpm check` **34 rules**, 762 files · `pnpm run ci` **1745 tests, 0 fail** · `parity:visual` clean · `platform smoke` **84 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture has no staff-removal screen and no Orders list, so neither could be copied from it. Orders facets follow the resource's own two status axes; removal follows what the platform already stores. |
+| **B · Remove a colleague** | yes | By person, not by row. Roles go, every seat is revoked, every session ends. Three refusals, each a different way it goes wrong. |
+| **C · Orders facets** | yes | Payment and fulfilment offered separately, with row counts matching the database and filtered-empty distinct. |
+| **D · i18n foundation** | yes | The preferred stream. Catalogue, fallback chain, interpolation, provider fed from the person's stored locale, `useTranslate()`. Touched strings migrated. |
+| **E · Security regression** | yes | `platform smoke` isolation re-run after touching lists and the root layout — still green. |
+| **F · Optional** | no | App ads and page scheduling untouched. |
+| **G · Compose** | yes | `@deservefirst/ui` only. No price UI touched, so R21 is untouched. |
+
+### Three findings worth the analyst's time
+
+**Session revocation had never worked on MySQL.** Found while proving that removing a colleague ends their sessions: it reported `sessionsEnded: 0` and the removed person's cookie still authenticated. The cause is one shared parameter array between two statements whose placeholders start at different positions — correct on Postgres, which names parameters, and silently wrong on MySQL, which binds by position. Every "sign out everywhere" path went through it, including **password reset**, whose own comment says that leaving other sessions alive "makes the whole reset theatre". It had been theatre. The regression test runs against both dialects, because a Postgres-only test would have passed for the whole life of the bug.
+
+**The seed had no orders at all.** The busiest list in the admin had never been rendered with a row in it, and no facet on it could be proved by counting anything. Seven per store now, spread across both status axes.
+
+**The locale the admin could see was the browser's, not the merchant's.** The request context carries `accept-language` only, so even once the admin could render a locale it would have ignored the language a merchant set in their own account. The session now serves the stored preference first.
+
+### Debt left explicit
+
+- **i18n migration** (B19-005): the foundation is real and proven by changing one database row, but only the strings this batch touched are on keys. The rest of the admin is still English literals — a batch of its own, and the honest scope of what "R20 fixed" would mean.
+- The French catalogue is deliberately **partial**, to prove the fallback chain with something real. It is not a claim that this admin is translated.
+- Custom roles and the organisation security policy. One organisation role still grants organisation management.
+- Orders now have facets; every list except Products, Customers, Pages and Orders still has none.
+- App ads still has no real entity; page scheduling untouched; revisions still pages only.
+- The last-administrator refusal is proven by test rather than in the browser: self-removal is refused first, so the HTTP path cannot reach it with a single administrator signed in.
+
+---
+
+### Batch 18, kept for the record (ACCEPTed)
 
 **Batch 18 — Invite first run + list chrome peers + exact-clone wedge**
 

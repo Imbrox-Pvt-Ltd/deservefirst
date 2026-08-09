@@ -16,7 +16,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
-import { ListScreen, useListState, type ListColumn } from '@deservefirst/ui';
+import { ListScreen, useListState, useTranslate, type ListColumn } from '@deservefirst/ui';
 
 import { formatMoney, type MoneyDto } from '../lib/types';
 
@@ -118,6 +118,7 @@ export function EntityList<T extends { id: string }>({
   renderers = {},
   filters = [],
 }: EntityListProps<T>) {
+  const t = useTranslate();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -208,17 +209,17 @@ export function EntityList<T extends { id: string }>({
         filtered ? (
           <BlockStack gap="200">
             <Text as="p" tone="subdued">
-              No {resourceName.plural} match these filters.
+              {t('list.empty.filtered', { plural: resourceName.plural })}
             </Text>
             <div>
               <Button size="slim" onClick={() => state.clearFilters()}>
-                Clear filters
+                {t('list.filters.clear')}
               </Button>
             </div>
           </BlockStack>
         ) : (
           <Text as="p" tone="subdued">
-            No {resourceName.plural} yet.
+            {t('list.empty', { plural: resourceName.plural })}
           </Text>
         )
       }

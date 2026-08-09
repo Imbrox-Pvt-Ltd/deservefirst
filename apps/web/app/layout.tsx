@@ -15,15 +15,26 @@ import { colorSchemeBootScript } from '@deservefirst/ui';
 import '@deservefirst/ui/styles.css';
 
 import { Providers } from './providers';
+import { currentSession } from '../lib/stores';
 
 export const metadata: Metadata = {
   title: branding.platformName,
   description: 'Commerce platform admin',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  /**
+   * The signed-in person's locale, read once at the root.
+   *
+   * Read here rather than per screen so a component never has to know how to
+   * find it — and `en` when nobody is signed in, which is the sign-in screen's
+   * only sensible answer.
+   */
+  const session = await currentSession().catch(() => null);
+  const locale = session?.locale ?? 'en';
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         {/**
          * Runs before the first paint, so a dark-mode session never flashes
@@ -38,7 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: colorSchemeBootScript() }} />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers locale={locale}>{children}</Providers>
       </body>
     </html>
   );

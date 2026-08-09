@@ -86,6 +86,24 @@ export async function revokeInvitation(
   }
 }
 
+/**
+ * Removes a colleague. The API ends their sessions too — this action does not
+ * pretend that revoking a row is the whole act.
+ */
+export async function removeMember(orgId: string, userId: string): Promise<OrganizationResult> {
+  try {
+    await apiFetch(`/auth/organization/members/${userId}/remove`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not remove that person.' };
+  }
+}
+
 export async function addBusinessEntity(
   orgId: string,
   input: { name: string; countryCode: string; companyType?: string; taxRegistrationId?: string },

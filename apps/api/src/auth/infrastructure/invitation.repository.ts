@@ -395,6 +395,84 @@ export class SqlInvitationRepository {
     return rows[0]?.email ? String(rows[0].email) : null;
   }
 
+  /** Everyone holding a seat right now, with the roles they hold it under. */
+  async activeMembers(
+    organizationId: OrganizationId,
+  ): Promise<readonly { membershipId: string; userId: string; email: string; roleIds: readonly string[] }[]> {
+    const bind = new Binder(this.dialect);
+    const forRoles = bind.add(organizationId);
+    const sql = `SELECT m.${this.q('id')} AS ${this.q('membership_id')},
+            m.${this.q('user_id')} AS ${this.q('user_id')},
+            u.${this.q('email')} AS ${this.q('email')},
+            ra.${this.q('role_id')} AS ${this.q('role_id')}
+        FROM ${this.q('memberships')} m
+        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
+        LEFT JOIN ${this.q('role_assignments')} ra
+          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
+         AND ra.${this.q('organization_id')} = ${forRoles}
+        WHERE m.${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND m.${this.q('status')} = ${bind.add('active')}
+          AND m.${this.q('deleted_at')} IS NULL`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+
+    // One row per role; folded so a person with three roles is one colleague.
+    const byMembership = new Map<
+      string,
+      { membershipId: string; userId: string; email: string; roleIds: string[] }
+    >();
+    for (const row of rows) {
+      const membershipId = String(row.membership_id);
+      const entry = byMembership.get(membershipId) ?? {
+        membershipId,
+        userId: String(row.user_id),
+        email: String(row.email ?? ''),
+        roleIds: [],
+      };
+      if (row.role_id) entry.roleIds.push(String(row.role_id));
+      byMembership.set(membershipId, entry);
+    }
+    return [...byMembership.values()];
+  }
+
+  /**
+   * Which of this organisation's roles can administer its people.
+   *
+   * Read from the role's own permission list rather than from its name: a role
+   * called "Staff" that was given `organization.users.manage` is an
+   * administrator whatever it is called, and counting by name would let the
+   * last administrator be removed by renaming somebody.
+   */
+  async rolesThatManageUsers(organizationId: OrganizationId): Promise<readonly string[]> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('id')}, ${this.q('permissions')}
+        FROM ${this.q('roles')}
+        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('deleted_at')} IS NULL`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+
+    return rows
+      .filter((row) => {
+        const raw = row.permissions;
+        const list = typeof raw === 'string' ? (JSON.parse(raw || '[]') as unknown) : raw;
+        return Array.isArray(list) && list.includes('organization.users.manage');
+      })
+      .map((row) => String(row.id));
+  }
+
+  async removeRoleAssignments(organizationId: OrganizationId, userId: string): Promise<void> {
+    const bind = new Binder(this.dialect);
+    const sql = `DELETE FROM ${this.q('role_assignments')}
+        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('user_id')} = ${bind.add(userId)}`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'auth.invitations.removeRoleAssignments').execute(
+      statement.sql,
+      statement.parameters,
+    );
+  }
+
   async organizationName(organizationId: OrganizationId): Promise<string> {
     const bind = new Binder(this.dialect);
     const sql = `SELECT ${this.q('name')} FROM ${this.q('organizations')}

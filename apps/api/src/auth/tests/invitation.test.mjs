@@ -37,6 +37,7 @@ const build = (over = {}) => {
     sent: [],
     /** Who can already sign in. An invited account cannot until they accept. */
     passwords: new Map(over.passwords ?? []),
+    sessions: (over.sessions ?? []).map((entry) => ({ ...entry })),
   };
   let ids = 0;
 
@@ -105,6 +106,24 @@ const build = (over = {}) => {
     },
     displayName: async () => 'Dev User',
     hasPassword: async (userId) => state.passwords.has(userId),
+    activeMembers: async () =>
+      state.memberships
+        .filter((m) => m.status === 'active')
+        .map((m) => ({
+          membershipId: m.id,
+          userId: m.userId,
+          email: state.users.find((u) => u.id === m.userId)?.email ?? '',
+          roleIds: state.assignments.filter((a) => a.userId === m.userId).map((a) => a.roleId),
+        })),
+    rolesThatManageUsers: async () => ['role-owner'],
+    removeRoleAssignments: async (_organizationId, userId) => {
+      state.assignments = state.assignments.filter((a) => a.userId !== userId);
+    },
+    revokeSessions: async (userId) => {
+      const ended = state.sessions.filter((s) => s.userId === userId && !s.revoked);
+      for (const session of ended) session.revoked = true;
+      return ended.length;
+    },
     setPassword: async (userId, hash) => state.passwords.set(userId, hash),
     emailOf: async (userId) => state.users.find((user) => user.id === userId)?.email ?? null,
     ...over.ports,
@@ -284,6 +303,99 @@ test('a withdrawn invitation cannot be accepted, even with the emailed link', as
   await assert.rejects(
     () => service.accept(token, 'a-perfectly-fine-passphrase'),
     (error) => error instanceof InvitationError && /withdrawn/.test(error.message),
+  );
+});
+
+// ------------------------------------------------ removing an active colleague
+
+test('removing a colleague revokes every seat they hold, not just one', async () => {
+  /**
+   * Somebody with access to three stores holds three membership rows. Revoking
+   * one would report a colleague removed while they still had two seats and a
+   * working session — and the Users screen, which folds them into one person,
+   * would go on showing them.
+   */
+  const { service, state } = build();
+  state.users.push({ id: 'u-many', email: 'many@acme.test', name: null });
+  state.memberships.push(
+    { id: 'm-a', organizationId: 'org-1', userId: 'u-many', status: 'active' },
+    { id: 'm-b', organizationId: 'org-1', userId: 'u-many', status: 'active' },
+  );
+  state.assignments.push({ organizationId: 'org-1', userId: 'u-many', roleId: 'role-staff' });
+  state.assignments.push({ organizationId: 'org-1', userId: 'u-existing', roleId: 'role-owner' });
+
+  const result = await service.removeMember('org-1', 'u-many', 'u-existing');
+
+  assert.equal(result.seatsRemoved, 2);
+  assert.equal(
+    state.memberships.filter((m) => m.userId === 'u-many' && m.status === 'active').length,
+    0,
+  );
+  assert.equal(state.assignments.filter((a) => a.userId === 'u-many').length, 0);
+});
+
+test('removing a colleague ends their sessions — otherwise it is removal in name only', async () => {
+  const { service, state } = build({
+    sessions: [
+      { userId: 'u-many', revoked: false },
+      { userId: 'u-many', revoked: false },
+      { userId: 'u-existing', revoked: false },
+    ],
+  });
+  state.users.push({ id: 'u-many', email: 'many@acme.test', name: null });
+  state.memberships.push({ id: 'm-a', organizationId: 'org-1', userId: 'u-many', status: 'active' });
+  state.assignments.push({ organizationId: 'org-1', userId: 'u-existing', roleId: 'role-owner' });
+
+  const result = await service.removeMember('org-1', 'u-many', 'u-existing');
+
+  assert.equal(result.sessionsEnded, 2);
+  assert.equal(state.sessions.filter((s) => s.userId === 'u-existing' && s.revoked).length, 0);
+});
+
+test('you cannot remove your own seat', async () => {
+  const { service, state } = build();
+  state.assignments.push({ organizationId: 'org-1', userId: 'u-existing', roleId: 'role-owner' });
+
+  await assert.rejects(
+    () => service.removeMember('org-1', 'u-existing', 'u-existing'),
+    (error) => error instanceof InvitationError && /your own seat/.test(error.message),
+  );
+});
+
+test('the last person who can manage the organization cannot be removed', async () => {
+  /**
+   * An organisation that loses its last administrator has nobody who can
+   * invite one, and no screen anywhere can undo it.
+   */
+  const { service, state } = build();
+  state.users.push({ id: 'u-other', email: 'other@acme.test', name: null });
+  state.memberships.push({ id: 'm-o', organizationId: 'org-1', userId: 'u-other', status: 'active' });
+  state.assignments.push({ organizationId: 'org-1', userId: 'u-existing', roleId: 'role-owner' });
+
+  await assert.rejects(
+    () => service.removeMember('org-1', 'u-existing', 'u-other'),
+    (error) => error instanceof InvitationError && /only person who can manage/.test(error.message),
+  );
+});
+
+test('a second administrator makes the first removable', async () => {
+  const { service, state } = build();
+  state.users.push({ id: 'u-other', email: 'other@acme.test', name: null });
+  state.memberships.push({ id: 'm-o', organizationId: 'org-1', userId: 'u-other', status: 'active' });
+  state.assignments.push(
+    { organizationId: 'org-1', userId: 'u-existing', roleId: 'role-owner' },
+    { organizationId: 'org-1', userId: 'u-other', roleId: 'role-owner' },
+  );
+
+  const result = await service.removeMember('org-1', 'u-existing', 'u-other');
+  assert.equal(result.email, 'ada@acme.test');
+});
+
+test('somebody who holds no seat here cannot be "removed" from it', async () => {
+  const { service } = build();
+  await assert.rejects(
+    () => service.removeMember('org-1', 'u-stranger', 'u-existing'),
+    (error) => error instanceof InvitationError && /does not hold a seat/.test(error.message),
   );
 });
 

@@ -13,6 +13,7 @@ import {
   ColorSchemeProvider,
   PendingProvider,
   TopProgress,
+  TranslationProvider,
   cssVarsFor,
   useColorScheme,
 } from '@deservefirst/ui';
@@ -42,12 +43,27 @@ function ThemedRoot({ children }: { children: ReactNode }) {
   );
 }
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({
+  children,
+  locale = 'en',
+}: {
+  children: ReactNode;
+  /**
+   * The signed-in person's locale, passed from the server.
+   *
+   * Context rather than a module singleton: two requests in one process can be
+   * for two merchants in two locales, and a singleton would serve whichever
+   * rendered last.
+   */
+  locale?: string;
+}) {
   return (
     <ColorSchemeProvider>
-      <PendingProvider>
-        <ThemedRoot>{children}</ThemedRoot>
-      </PendingProvider>
+      <TranslationProvider locale={locale}>
+        <PendingProvider>
+          <ThemedRoot>{children}</ThemedRoot>
+        </PendingProvider>
+      </TranslationProvider>
     </ColorSchemeProvider>
   );
 }

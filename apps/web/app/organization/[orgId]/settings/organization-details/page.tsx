@@ -107,6 +107,7 @@ export default async function OrganizationDetailsPage({
       invitations={invitations}
       roles={roles}
       canManageUsers={session.permissions.includes('organization.users.manage')}
+      currentUserId={session.userId}
       profile={profile}
       members={members}
       canManage={session.permissions.includes('organization.manage')}

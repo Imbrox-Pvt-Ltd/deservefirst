@@ -68,6 +68,29 @@ const STORE_ONLY_PRODUCTS = {
   [SEED.storeB]: ['Jaipur Block Print Scarf', 'jaipur-block-print-scarf', 189000, 'Hydrogen Vendor', 'Apparel', 'active', 30],
 };
 
+/**
+ * Orders across the payment and fulfilment paths, so the queue views are not
+ * empty and the list's filters have something to filter.
+ *
+ * The seed had none at all, which meant the Orders screen — the one a merchant
+ * opens most — had never been seen with a row in it, and no facet on it could
+ * be proved by counting anything. Deliberately spread across both axes,
+ * including the combinations that look wrong and are not: paid-but-unfulfilled
+ * is the normal state of a shop that has just taken money, and
+ * fulfilled-but-unpaid is an invoice waiting to be settled.
+ *
+ * [reference, email, paymentStatus, fulfilmentStatus, totalMinor, daysAgo]
+ */
+const ORDERS = [
+  ['1001', 'ada@example.test', 'paid', 'fulfilled', 13999, 9],
+  ['1002', 'grace@example.test', 'paid', 'unfulfilled', 4999, 6],
+  ['1003', 'grace@example.test', 'paid', 'partial', 24999, 5],
+  ['1004', 'alan@example.test', 'pending', 'unfulfilled', 8500, 3],
+  ['1005', 'katherine@example.test', 'unpaid', 'unfulfilled', 2500, 2],
+  ['1006', 'ada@example.test', 'failed', 'unfulfilled', 10000, 1],
+  ['1007', 'ada@example.test', 'paid', 'cancelled', 999, 1],
+];
+
 const COLLECTIONS = [
   ['Snowboards', 'snowboards', 'automated', 'all', [{ field: 'type', operator: 'equals', value: 'Snowboard' }], []],
   // The captured case that only works because exclusions are a first-class rule
@@ -276,6 +299,42 @@ export async function seed(root, options = {}) {
       }
     }
 
+    // Orders, so the busiest list in the admin is not empty on a fresh install.
+    let orders = 0;
+    for (const [storeId, currency] of [[SEED.storeA, 'USD'], [SEED.storeB, 'INR']]) {
+      await executor.query('DELETE FROM orders WHERE store_id = ?', [storeId]);
+
+      for (const [reference, email, paymentStatus, fulfilmentStatus, total, daysAgo] of ORDERS) {
+        const id = `seed-${storeId}-order-${reference}`;
+        const placedAt = new Date(Date.now() - daysAgo * 864e5);
+        // The parts add up to the total, because a merchant reading the detail
+        // screen will check: shipping is flat, tax is zero and says why.
+        const shipping = 499;
+        const subtotal = total - shipping;
+
+        await executor.query(
+          `INSERT INTO orders (id, store_id, handle, reference, customer_id, email, currency,
+             shipping_address, shipping_code, shipping_name,
+             subtotal_amount_minor, subtotal_currency,
+             shipping_total_amount_minor, shipping_total_currency,
+             tax_total_amount_minor, tax_total_currency,
+             total_amount_minor, total_currency, tax_source,
+             payment_status, fulfilment_status, placed_at, published_channels, version)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+          [
+            id, storeId, id, `ORD-${reference}`, null, email, currency,
+            null, null, null,
+            String(subtotal), currency,
+            String(shipping), currency,
+            '0', currency,
+            String(total), currency, 'not-calculated',
+            paymentStatus, fulfilmentStatus, placedAt, '[]',
+          ],
+        );
+        orders += 1;
+      }
+    }
+
     // Requests across the whole status path, so the queue views are not empty.
     let requests = 0;
     for (const [storeId, currency] of [[SEED.storeA, 'USD'], [SEED.storeB, 'INR']]) {
@@ -323,7 +382,7 @@ export async function seed(root, options = {}) {
       }
     }
 
-    return { organizations: 1, businessEntities: 2, stores: 2, users: 1, products: count, collections, customers, requests };
+    return { organizations: 1, businessEntities: 2, stores: 2, users: 1, products: count, collections, customers, orders, requests };
   } finally {
     await pool.end();
   }

@@ -1696,6 +1696,13 @@ export async function bootstrap(): Promise<Platform> {
           hasPassword: (userId) => repository.hasPassword(userId),
           setPassword: (userId, hash) => repository.setPassword(userId, hash),
           emailOf: (userId) => repository.emailOf(userId),
+          activeMembers: (organizationId) => repository.activeMembers(organizationId),
+          rolesThatManageUsers: (organizationId) => repository.rolesThatManageUsers(organizationId),
+          removeRoleAssignments: (organizationId, userId) =>
+            repository.removeRoleAssignments(organizationId, userId),
+          // The same revocation the password reset uses — one way to end
+          // somebody's sessions, not two that can disagree.
+          revokeSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
         },
         mailer,
       );

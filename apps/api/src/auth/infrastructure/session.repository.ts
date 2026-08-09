@@ -151,24 +151,43 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async revokeAllForUser(userId: UserId, at: Date, exceptSessionId?: string): Promise<number> {
-    const parameters: unknown[] = [at, userId];
-    if (exceptSessionId) parameters.push(exceptSessionId);
+    /**
+     * Each statement gets its OWN parameter list, in the order its placeholders
+     * appear.
+     *
+     * This read used to share one array with the update below — `[at, userId]`
+     * — while its own first placeholder was `p(2)`. On Postgres that is fine,
+     * because `$2` names the parameter. On MySQL every placeholder renders as
+     * `?` and binds positionally, so the query became
+     * `WHERE user_id = <timestamp>`, matched nothing, returned 0 and skipped
+     * the update entirely.
+     *
+     * The effect was that revoking a person's sessions never revoked anything
+     * on MySQL — the database this platform runs on. Password reset says in its
+     * own comment that leaving other sessions alive "makes the whole reset
+     * theatre"; it had been theatre. Removing a colleague would have been too.
+     */
+    const findParameters: unknown[] = [userId];
+    if (exceptSessionId) findParameters.push(exceptSessionId);
 
     const rows = await this.executor.query<{ id: string }>(
       `SELECT ${this.q('id')} FROM ${this.q('sessions')}
-        WHERE ${this.q('user_id')} = ${this.p(2)}
+        WHERE ${this.q('user_id')} = ${this.p(1)}
           AND ${this.q('revoked_at')} IS NULL
-          ${exceptSessionId ? `AND ${this.q('id')} <> ${this.p(3)}` : ''}`,
-      parameters,
+          ${exceptSessionId ? `AND ${this.q('id')} <> ${this.p(2)}` : ''}`,
+      findParameters,
     );
 
     if (rows.length > 0) {
+      const updateParameters: unknown[] = [at, userId];
+      if (exceptSessionId) updateParameters.push(exceptSessionId);
+
       await this.executor.query(
         `UPDATE ${this.q('sessions')} SET ${this.q('revoked_at')} = ${this.p(1)}
           WHERE ${this.q('user_id')} = ${this.p(2)}
             AND ${this.q('revoked_at')} IS NULL
             ${exceptSessionId ? `AND ${this.q('id')} <> ${this.p(3)}` : ''}`,
-        parameters,
+        updateParameters,
       );
     }
     return rows.length;

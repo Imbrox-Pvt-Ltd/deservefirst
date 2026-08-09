@@ -21,7 +21,16 @@ import { useMemo } from 'react';
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { formatMoney, type OrderDto } from '../lib/types';
-import { Badge, ListScreen, Text, type ListColumn, useListState } from '@deservefirst/ui';
+import {
+  Badge,
+  BlockStack,
+  Button,
+  ListScreen,
+  Text,
+  type ListColumn,
+  useListState,
+  useTranslate,
+} from '@deservefirst/ui';
 
 /**
  * Tones chosen for what a merchant should DO, not for how the word sounds.
@@ -79,6 +88,7 @@ export function OrdersList({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const t = useTranslate();
   const state = useListState({
     searchParams: new URLSearchParams(searchParams.toString()),
     pathname,
@@ -144,6 +154,46 @@ export function OrdersList({
     [],
   );
 
+  /**
+   * The two axes an order actually moves along, declared filterable on the
+   * resource and offered separately for the reason the resource keeps them
+   * apart: "paid but not shipped" and "shipped but not paid" are both normal,
+   * and one combined status column would hide whichever the merchant is
+   * looking for. §3.10.
+   */
+  const filterChoices = useMemo(
+    () => [
+      {
+        key: 'paymentStatus',
+        label: t('orders.filters.payment'),
+        options: [
+          { label: t('orders.filters.payment.paid'), value: 'paid' },
+          { label: t('orders.filters.payment.pending'), value: 'pending' },
+          { label: t('orders.filters.payment.unpaid'), value: 'unpaid' },
+          { label: t('orders.filters.payment.failed'), value: 'failed' },
+        ],
+        onSelect: (value: string) =>
+          state.setFilter({ field: 'paymentStatus', operator: ':', value }),
+      },
+      {
+        key: 'fulfilmentStatus',
+        label: t('orders.filters.fulfilment'),
+        options: [
+          { label: t('orders.filters.fulfilment.unfulfilled'), value: 'unfulfilled' },
+          { label: t('orders.filters.fulfilment.partial'), value: 'partial' },
+          { label: t('orders.filters.fulfilment.fulfilled'), value: 'fulfilled' },
+          { label: t('orders.filters.fulfilment.cancelled'), value: 'cancelled' },
+        ],
+        onSelect: (value: string) =>
+          state.setFilter({ field: 'fulfilmentStatus', operator: ':', value }),
+      },
+    ],
+    [state, t],
+  );
+
+  /** Same rule as every other list: "none yet" and "none match" differ (§3.3.1). */
+  const filtered = state.query.filters.length > 0 || state.query.text.trim() !== '';
+
   return (
     <ListScreen<OrderDto>
       title="Orders"
@@ -152,6 +202,23 @@ export function OrdersList({
       columns={columns}
       views={views}
       state={state}
+      filterChoices={filterChoices}
+      emptyState={
+        filtered ? (
+          <BlockStack gap="200">
+            <Text as="p" tone="subdued">
+              {t('list.empty.filtered', { plural: 'orders' })}
+            </Text>
+            <div>
+              <Button size="slim" onClick={() => state.clearFilters()}>
+                {t('list.filters.clear')}
+              </Button>
+            </div>
+          </BlockStack>
+        ) : (
+          <Text as="p" tone="subdued">{t('list.empty', { plural: 'orders' })}</Text>
+        )
+      }
       onRowClick={(row) => router.push(`/store/${handle}/orders/${row.id}`)}
     />
   );

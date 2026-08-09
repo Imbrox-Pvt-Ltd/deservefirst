@@ -955,6 +955,18 @@ async function start(): Promise<void> {
         organizationId: context.organizationId,
         permissions: context.permissions,
         roleKeys: context.roleKeys,
+        /**
+         * The admin's language for this person.
+         *
+         * Their stored preference first, the request's `accept-language`
+         * second. The context carries only the header, which is the browser's
+         * opinion — fine for a shopper who has never told us anything, wrong
+         * for a merchant who set their language in their own account and would
+         * otherwise see it ignored on every machine they borrow.
+         */
+        locale:
+          (await platform.identity.findUserById(context.userId as UserId))?.locale ??
+          context.locale,
         stores: await platform.storesFor(context.userId),
       },
       { requestId: context.requestId },
@@ -1774,6 +1786,43 @@ async function start(): Promise<void> {
         { invitations: await platform.invitations.list(context.organizationId) },
         { requestId: context.requestId },
       );
+    },
+  );
+
+  /**
+   * Taking a colleague's seat away.
+   *
+   * A POST to its own path rather than a DELETE on the membership: what happens
+   * here is larger than deleting a row — role assignments go and every session
+   * that person holds is ended — and the URL says which act it is.
+   */
+  app.post(
+    `/${API_VERSION}/auth/organization/members/:userId/remove`,
+    async (request, reply) => {
+      const context = await requireUser(request, reply);
+      if (!context) return reply;
+      if (context.organizationId === null) {
+        return reply.status(404).send(
+          failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+            requestId: context.requestId,
+          }),
+        );
+      }
+
+      await platform.access.assert({
+        context,
+        permission: 'organization.users.manage',
+        moduleId: 'auth',
+      });
+
+      const { userId } = request.params as { userId: string };
+      const removed = await platform.invitations.removeMember(
+        context.organizationId,
+        userId,
+        context.userId,
+      );
+
+      return success(removed, { requestId: context.requestId });
     },
   );
 

@@ -28,6 +28,8 @@ export interface SessionSummary {
   readonly userId: string;
   readonly storeId: string | null;
   readonly permissions: readonly string[];
+  /** The admin's language for this person — drives the translation chain. */
+  readonly locale?: string;
   readonly stores: readonly StoreSummary[];
 }
 
