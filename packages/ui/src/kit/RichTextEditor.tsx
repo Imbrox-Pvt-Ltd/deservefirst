@@ -22,6 +22,7 @@ import { useMemo, useRef, useState } from 'react';
 import { sanitiseRichText } from '@deservefirst/contracts';
 
 import { BlockStack, Box, InlineStack, Text } from '../primitives';
+import { useTranslate } from '../i18n/provider';
 import { Button } from './Button';
 
 export interface RichTextEditorProps {
@@ -51,13 +52,20 @@ interface Wrap {
  * that one rather than a parallel idea of what formatting exists.
  */
 const WRAPS: readonly Wrap[] = [
-  { label: 'Bold', title: 'Bold', before: '<strong>', after: '</strong>', placeholder: 'bold text' },
-  { label: 'Italic', title: 'Italic', before: '<em>', after: '</em>', placeholder: 'italic text' },
-  { label: 'Heading', title: 'Heading', before: '<h2>', after: '</h2>', placeholder: 'Heading' },
-  { label: 'Paragraph', title: 'Paragraph', before: '<p>', after: '</p>', placeholder: 'Text' },
-  { label: 'Quote', title: 'Quote', before: '<blockquote>', after: '</blockquote>', placeholder: 'Quoted' },
-  { label: 'List', title: 'Bulleted list', before: '<ul>\n  <li>', after: '</li>\n</ul>', placeholder: 'First item' },
-  { label: 'Link', title: 'Link', before: '<a href="https://example.com">', after: '</a>', placeholder: 'link text' },
+  /**
+   * Labels are KEYS; the markup and the placeholder are not.
+   *
+   * `<strong>` is the same tag in every language, and the placeholder is sample
+   * text the merchant immediately overwrites — translating those would be
+   * translating the document, not the chrome.
+   */
+  { label: 'richtext.bold', title: 'richtext.bold', before: '<strong>', after: '</strong>', placeholder: 'bold text' },
+  { label: 'richtext.italic', title: 'richtext.italic', before: '<em>', after: '</em>', placeholder: 'italic text' },
+  { label: 'richtext.heading', title: 'richtext.heading', before: '<h2>', after: '</h2>', placeholder: 'Heading' },
+  { label: 'richtext.paragraph', title: 'richtext.paragraph', before: '<p>', after: '</p>', placeholder: 'Text' },
+  { label: 'richtext.quote', title: 'richtext.quote', before: '<blockquote>', after: '</blockquote>', placeholder: 'Quoted' },
+  { label: 'richtext.list', title: 'richtext.list.title', before: '<ul>\n  <li>', after: '</li>\n</ul>', placeholder: 'First item' },
+  { label: 'richtext.link', title: 'richtext.link', before: '<a href="https://example.com">', after: '</a>', placeholder: 'link text' },
 ];
 
 export function RichTextEditor({
@@ -68,6 +76,7 @@ export function RichTextEditor({
   helpText,
   rows = 14,
 }: RichTextEditorProps) {
+  const t = useTranslate();
   const area = useRef<HTMLTextAreaElement>(null);
   const [showPreview, setShowPreview] = useState(true);
 
@@ -115,14 +124,14 @@ export function RichTextEditor({
             key={wrap.label}
             size="slim"
             disabled={disabled}
-            accessibilityLabel={wrap.title}
+            accessibilityLabel={t(wrap.title)}
             onClick={() => apply(wrap)}
           >
-            {wrap.label}
+            {t(wrap.label)}
           </Button>
         ))}
         <Button size="slim" disabled={disabled} onClick={() => setShowPreview((open) => !open)}>
-          {showPreview ? 'Hide preview' : 'Show preview'}
+          {showPreview ? t('richtext.preview.hide') : t('richtext.preview.show')}
         </Button>
       </InlineStack>
 
@@ -146,7 +155,7 @@ export function RichTextEditor({
       {showPreview ? (
         <BlockStack gap="100">
           <Text as="span" tone="subdued" variant="bodySm">
-            Preview — this is what your storefront will show
+            {t('richtext.preview.note')}
           </Text>
           <Box padding="300" background="surfaceSecondary" borderRadius="200">
             {/**

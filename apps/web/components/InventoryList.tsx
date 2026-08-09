@@ -53,7 +53,12 @@ export function InventoryList({ handle, locations, levels, locationId }: Invento
     router.push(query.toString() ? `${pathname}?${query}` : pathname);
   };
 
-  const shown = locationId ? levels.filter((level) => level.locationId === locationId) : levels;
+  /**
+   * Whatever the API returned. The location narrowing happens there now — see
+   * the route — so filtering again here would only be able to remove rows the
+   * server already decided belong, and would hide the bug rather than fix it.
+   */
+  const shown = levels;
 
   return (
     <Page

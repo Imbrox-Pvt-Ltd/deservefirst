@@ -27,8 +27,22 @@ export default async function InventoryPage({
 
   const query = listQueryFrom(search);
   const locationId = query.get('location_id');
-  // The location is a screen concern, not a list filter the API knows about.
   query.delete('location_id');
+
+  /**
+   * The location is a REAL filter, applied by the API.
+   *
+   * It used to be described here as "a screen concern, not a list filter the
+   * API knows about", and the component filtered the rows it had already been
+   * given. `locationId` is declared filterable on the resource, so that was
+   * never true — and it meant the picker narrowed only what happened to be on
+   * this page. With more stock than one page holds, choosing a location would
+   * have shown "nothing here" for a location that has plenty (§3.10).
+   */
+  if (locationId) {
+    const existing = query.get('query');
+    query.set('query', existing ? `${existing} locationId:${locationId}` : `locationId:${locationId}`);
+  }
 
   try {
     const [locations, levels] = await Promise.all([

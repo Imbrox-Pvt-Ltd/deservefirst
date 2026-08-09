@@ -23,6 +23,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
 import { color } from '../system/colors';
+import { useTranslate } from '../i18n/provider';
 import { SPACE, TYPE } from '../system/scales';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
@@ -44,7 +45,17 @@ export interface IndexTableBulkAction {
 export interface IndexTableProps {
   readonly resourceName: { readonly singular: string; readonly plural: string };
   readonly itemCount: number;
-  readonly selectedItemsCount?: number | 'All';
+  /**
+   * How many rows are ticked. A NUMBER, always.
+   *
+   * This used to accept the literal `'All'` as a sentinel meaning "everything",
+   * which read as copy and was not: translating it would have changed a value
+   * the component switches on, and the type refused it — which is how B20-005
+   * was found. "Everything is selected" is a boolean fact, so it is a boolean.
+   */
+  readonly selectedItemsCount?: number;
+  /** True when the selection covers every row, including ones not on this page. */
+  readonly allSelected?: boolean;
   readonly onSelectionChange?: (mode: 'page' | 'all' | 'single', selected: boolean, id?: string) => void;
   readonly headings: readonly IndexTableHeading[];
   readonly promotedBulkActions?: readonly IndexTableBulkAction[];
@@ -89,6 +100,7 @@ export function IndexTable({
   resourceName,
   itemCount,
   selectedItemsCount = 0,
+  allSelected: allSelectedProp = false,
   onSelectionChange,
   headings,
   promotedBulkActions = [],
@@ -97,9 +109,10 @@ export function IndexTable({
   selectable: selectableProp,
   children,
 }: IndexTableProps) {
-  const selectedCount = selectedItemsCount === 'All' ? itemCount : selectedItemsCount;
+  const t = useTranslate();
+  const selectedCount = allSelectedProp ? itemCount : selectedItemsCount;
   const hasSelection = selectedCount > 0;
-  const allSelected = selectedItemsCount === 'All' || (itemCount > 0 && selectedCount === itemCount);
+  const allSelected = allSelectedProp || (itemCount > 0 && selectedCount === itemCount);
   const selectable = selectableProp ?? Boolean(onSelectionChange);
 
   if (itemCount === 0 && emptyState) {
@@ -124,9 +137,9 @@ export function IndexTable({
           }}
         >
           <Text as="span" variant="bodyMd" fontWeight="medium">
-            {selectedItemsCount === 'All'
-              ? `All ${itemCount} ${resourceName.plural} selected`
-              : `${selectedCount} selected`}
+            {allSelectedProp
+              ? t('list.selected.all', { count: itemCount, plural: resourceName.plural })
+              : t('list.selected.some', { count: selectedCount })}
           </Text>
           <InlineStack gap="200">
             {[...promotedBulkActions, ...bulkActions].map((action) => (

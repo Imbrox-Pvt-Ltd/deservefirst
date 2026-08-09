@@ -13,15 +13,15 @@ import { apiFetch, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'title', label: 'Title', defaultVisible: true },
-  { field: 'status', label: 'Visibility', defaultVisible: true },
+  { field: 'title', label: 'pages.column.title', defaultVisible: true },
+  { field: 'status', label: 'pages.column.status', defaultVisible: true },
   /**
    * The address, which is what a merchant scans for when they are looking for a
    * page and the one column every SEO decision turns on. Two pages called
    * "About" are told apart by nothing else on this screen.
    */
-  { field: 'handle', label: 'URL', defaultVisible: true },
-  { field: 'publishedAt', label: 'Published', defaultVisible: true },
+  { field: 'handle', label: 'pages.column.url', defaultVisible: true },
+  { field: 'publishedAt', label: 'pages.column.published', defaultVisible: true },
 ];
 
 /**
@@ -34,18 +34,18 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Visibility',
+    label: 'pages.filters.status',
     options: [
-      { label: 'Published', value: 'published' },
-      { label: 'Draft', value: 'draft' },
+      { label: 'pages.status.published', value: 'published' },
+      { label: 'pages.status.draft', value: 'draft' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Page', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'published', entity: 'Page', name: 'Published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'draft', entity: 'Page', name: 'Drafts', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'all', entity: 'Page', name: 'pages.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'published', entity: 'Page', name: 'pages.views.published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'draft', entity: 'Page', name: 'pages.views.draft', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function PagesPage({
@@ -75,15 +75,15 @@ export default async function PagesPage({
 
     return (
       <EntityList
-        title="Pages"
+        title="pages.title"
         handle={handle}
         urlSegment="pages"
-        resourceName={{ singular: 'page', plural: 'pages' }}
+        resourceName={{ singular: 'pages.singular', plural: 'pages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         connection={connection}
         views={VIEWS}
-        createLabel="Add page"
+        createLabel="pages.add"
       />
     );
   } catch (error) {

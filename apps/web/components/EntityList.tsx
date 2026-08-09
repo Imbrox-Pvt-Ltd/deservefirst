@@ -134,14 +134,22 @@ export function EntityList<T extends { id: string }>({
     () =>
       columns.map((column) => ({
         id: column.field,
-        title: column.label,
+        /**
+         * Run through the translator, like the view tabs in `ListScreen`.
+         *
+         * `t()` returns anything it does not recognise unchanged, so a list
+         * whose route still passes English keeps working exactly as it did —
+         * and migrating one becomes swapping its strings for keys in the route,
+         * with no change here.
+         */
+        title: t(column.label),
         render: (row) => {
           const custom = renderers[column.field];
           if (custom) return custom(row);
           return renderValue((row as Record<string, unknown>)[column.field]);
         },
       })),
-    [columns, renderers],
+    [columns, renderers, t],
   );
 
   /**
@@ -156,12 +164,12 @@ export function EntityList<T extends { id: string }>({
     () =>
       filters.map((filter) => ({
         key: filter.field,
-        label: filter.label,
-        options: filter.options,
+        label: t(filter.label),
+        options: filter.options.map((option) => ({ ...option, label: t(option.label) })),
         onSelect: (value: string) =>
           state.setFilter({ field: filter.field, operator: ':', value }),
       })),
-    [filters, state],
+    [filters, state, t],
   );
 
   /** Whether the merchant narrowed the list themselves — a search counts. */
@@ -171,15 +179,18 @@ export function EntityList<T extends { id: string }>({
 
   return (
     <ListScreen<T>
-      title={title}
-      resourceName={resourceName}
+      title={t(title)}
+      resourceName={{
+        singular: t(resourceName.singular),
+        plural: t(resourceName.plural),
+      }}
       connection={connection}
       columns={listColumns}
       views={views}
       state={state}
       filterChoices={filterChoices}
       primaryAction={
-        createLabel ? { label: createLabel, onAction: () => router.push(`${base}/new`) } : undefined
+        createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
       }
       /**
        * No bulk actions, because none of them existed.

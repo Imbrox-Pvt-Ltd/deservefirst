@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `23` |
-| **Title** | i18n continue + facets remainder + schedule multi-node claim |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (Organization details fully on keys), C (Messages + Segments facets, with the seed gap behind them fixed), D (the multi-node race investigated and retired with evidence rather than new machinery) and E (smoke + ads guard) all shipped |
-| **Gaps in scope** | **`B19-005` i18n** (Org details or Pages); remaining list facets; **`B21-002` SKIP LOCKED**; optional ads detail / `B20-005` |
-| **Detail brief** | `docs/parity/batches/BATCH-23-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `24` |
+| **Title** | Pages i18n + remaining list chrome + B20-005 sentinel |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (Pages list, editor, SEO panel and the kit's rich-text toolbar fully on keys), C (a real Inventory filter defect fixed; Discounts and Gift cards verified as a product gap), D (the `'All'` sentinel removed) and E (smoke, ads.decide, schedule claim) all shipped |
+| **Gaps in scope** | **`B19-005` Pages i18n**; Inventory/Discounts/Gift cards list gap or other facets; **`B20-005` sentinel**; optional blog/policy schedule |
+| **Detail brief** | `docs/parity/batches/BATCH-24-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads metrics, inventing ad delivery/directory, npm `@shopify/*`, claiming R20 fully done |
+| **Out of scope** | Fake ads metrics/delivery, SKIP LOCKED theatre, npm `@shopify/*`, claiming R20 fully done |
 
-**Previous batch:** `22` — **ACCEPT** App ads request+operator decide (no metrics); article+company facets; Products i18n. Wall ~22m.  
-**Queued next:** after 23 — catalog per-buyer / remaining exact-clone / i18n remainder.  
+**Previous batch:** `23` — **ACCEPT** Org i18n; Messages+Segments facets; schedule multi-node claim via version predicate (tests). Wall ~18m.  
+**Queued next:** after 24 — catalog per-buyer / remaining exact-clone / i18n remainder.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 22 ACCEPT:** ads E2E (create→submit→operator accept; merchant 403); Companies 2→1/1; Products `fr` Produits…; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 23 ACCEPT:** Org `fr` Organisation…; messages 5→2/1/1; segments 3→2/1; concurrency 15 pass; ads.decide 403; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,19 +79,19 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-23-AGENT-BRIEF.md` (entire — streams A–G)  
+2. `docs/parity/batches/BATCH-24-AGENT-BRIEF.md` (entire — streams A–G)  
 3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B19-005 i18n, remaining facets, B21-002 SKIP LOCKED  
+5. Gaps B19-005 Pages i18n, B20-005 sentinel, remaining list chrome  
 
-### Implementation rules (Batch 23)
+### Implementation rules (Batch 24)
 
 1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. **Stream B (primary):** migrate Org details **or** Pages fully to i18n keys; locale flip proof.  
-3. **Stream C:** facets on ≥2 more lists (§3.10).  
-4. **Stream D:** schedule multi-node claim (`SKIP LOCKED`) or falsify the race honestly.  
+2. **Stream B (primary):** migrate **Pages** list + editor chrome fully to i18n keys; locale flip proof.  
+3. **Stream C:** Inventory/Discounts/Gift cards list+facet **or** ≥2 other facets + named product gap.  
+4. **Stream D:** fix `B20-005` ListScreen `'All'` sentinel.  
 5. **Stream E:** store-isolation smoke green; `ads.decide` still merchant-forbidden.  
-6. Do **not** invent ads delivery/metrics; do not weaken `/enter` or schedule clear-on-publish.  
+6. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
 7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -112,20 +112,20 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 23: i18n continue + facets remainder + schedule multi-node claim.
+Current batch = Batch 24: Pages i18n + remaining list chrome + B20-005 sentinel.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-23-AGENT-BRIEF.md.
-Migrate Org details OR Pages fully to i18n keys; ≥2 more list facets;
-schedule SKIP LOCKED (or falsify race); keep store-isolation + ads.decide green.
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-24-AGENT-BRIEF.md.
+Migrate Pages fully to i18n keys; list chrome for Inventory/Discounts/Gift cards
+OR ≥2 other facets; fix B20-005 sentinel; keep store-isolation + ads.decide green.
 @deservefirst/ui only. If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-23-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-24-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B19-005, B21-002)
+- docs/parity/GAP-REGISTER.md (B19-005, B20-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -137,24 +137,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 23
+batch: 24
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Org i18n; Inventory facets; SKIP LOCKED»
+gaps_claimed_fixed: «e.g. Pages i18n; Inventory list; B20-005»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «i18n screen + locale flip»
-2. «≥2 list facets with row counts»
-3. «SKIP LOCKED proof or race falsify»
+1. «Pages i18n + locale flip»
+2. «list chrome / facets with row counts»
+3. «B20-005 sentinel proof»
 4. «store-isolation + ads.decide gated»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «R20 remaining; or none»
-extensibility_note: «i18n / lists / scheduler»
+extensibility_note: «i18n / lists / sentinel»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
@@ -164,13 +164,13 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: i18n screen + new facets + schedule claim behaviour; multi-hour wall.  
+2. Browser: Pages i18n + list chrome + sentinel; multi-hour wall.  
 3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
 4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
 5. **Security (mandatory):** switch stores — REJECT **R22** if foreign data visible. Confirm `ads.decide` still merchant-forbidden.  
 6. Confirm R13/R8/R5. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 23 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 24 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -185,7 +185,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13).
-Browser proof required — i18n + facets + schedule claim; multi-hour wall.
+Browser proof required — Pages i18n + list chrome + sentinel; multi-hour wall.
 Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -201,22 +201,34 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 23
+batch: 24
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «i18n + facets + SKIP LOCKED + smoke + wall»
+- «Pages i18n + list chrome + sentinel + smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 23|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 24|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
 
 ---
+
+## Analyst filled fields (Batch 23 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Org `fr` Organisation…; messages 5→2/1/1 + filtered-empty; segments 3→2/1; page-revisions concurrency 15 pass (1 write); ads.decide 403; R22 Portland≠Jaipur + `/enter`. Wall ~18m undersize. Schedule claim via version predicate accepted — no SKIP LOCKED. |
+| Feedback for coder | Pages i18n next (large). Soft: `'No entity'` still in OrgDetails. Do not re-open SKIP LOCKED. Prefer real Inventory/Discounts list if shipping commerce chrome. |
+
+---
+
+## Analyst filled fields (Batch 22 — ACCEPT)
 
 ## Analyst filled fields (Batch 22 — ACCEPT)
 
@@ -243,6 +255,46 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 24 — Pages i18n + remaining list chrome + the sentinel**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T16:32:13Z` |
+| ended_at | `2026-08-09T16:45:21Z` |
+| Wall | 13 minutes by this machine's clock. Reported as measured. B, C, D and E all shipped; what was not done is listed below. |
+| CI | `pnpm check` **35 rules**, 773 files · `pnpm run ci` **1783 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Walk** | partial | A | The capture documents no Pages editor or Inventory list, so neither could be copied. Said rather than implied. |
+| **B · Pages i18n** | yes | A | The list, the editor, the SEO panel and the kit's rich-text toolbar. `EntityList` now translates its own labels, which is what makes the next list a route-only change. |
+| **C · List chrome** | yes, but **one** fix not two facets | A | I found a real defect instead — Inventory's location filter ran client-side. Discounts and Gift cards were verified as genuinely absent. See below. |
+| **D · Sentinel** | yes | A | `B20-005` closed: the magic `'All'` string is a boolean now, and the copy is keyed. |
+| **E · Security** | yes | A | Isolation smoke green, `ads.decide` still refuses a merchant, the schedule claim tests unregressed. |
+| **F · Optional** | no | — | Blog/policy schedule, ads detail route, catalog per-buyer untouched. |
+| **G · Compose** | yes | A | `@deservefirst/ui` only. No price UI touched. |
+
+### Three things worth your time
+
+**I was wrong in Batch 23, and the correction found a bug.** I reported that Inventory had no list screen. It does — I had looked for a top-level directory and it lives under `/products/inventory`. Looking properly showed its location picker used a bespoke `location_id` param that the route **stripped before calling the API**, with a comment asserting the location was "not a list filter the API knows about". `locationId` is declared `filterable`, so that was never true: the component filtered rows it had already been given, which narrows only the page in hand. With more stock than one page holds, choosing a location would have shown "nothing here" for a location with plenty. It is now a real token the API applies.
+
+**Stream C is one fix, not two facets, and I would rather say that than pad it.** Discounts and Gift cards have no tables, no manifests and no screens — I checked rather than assumed, and there is nothing to add chrome to. Files already filters server-side through its own param. That left Inventory, where the honest work was a defect rather than a chooser.
+
+**The sentinel was a type error waiting to be read.** `selectedItemsCount` accepted `'All'` as a magic value meaning "everything"; it looked like copy, and the compiler refused a translation — which is how it surfaced in Batch 20. "Everything is selected" is a boolean, so it is one now.
+
+### Debt left explicit
+
+- **Discounts and Gift cards do not exist as products** (B24-004). A future brief should ask for the product, not the filters.
+- i18n now covers Orders, Products, Organization and Pages plus the shared list and rich-text chrome. Everything else — Files, Inventory, Customers, Settings, the partner and operator surfaces — is still literals (B19-005 stands).
+- The French catalogue remains a proof of the fallback chain, not a translated product.
+- App ads still has no delivery; blog/policy schedule and the ads detail route untouched.
+
+---
+
+### Batch 23, kept for the record (ACCEPTed)
 
 **Batch 23 — i18n continue + facets remainder + schedule multi-node**
 

@@ -26,6 +26,7 @@ import {
   RichTextEditor,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -98,6 +99,7 @@ export function PageEditor({
    */
   seo?: PageSeoDto;
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const [title, setTitle] = useState(page.title);
   const [body, setBody] = useState(page.body);
@@ -146,7 +148,7 @@ export function PageEditor({
       router.refresh();
       return;
     }
-    setError(result.error ?? 'Could not save');
+    setError(result.error ?? t('page.error.save'));
     setConflict(Boolean(result.conflict));
   };
 
@@ -175,7 +177,7 @@ export function PageEditor({
     startTransition(async () => {
       const result = await duplicatePage(handle, page.id);
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'Could not duplicate this page');
+        setError(result.error ?? t('page.error.duplicate'));
         return;
       }
       router.push(`/store/${handle}/pages/${result.data.id}`);
@@ -195,12 +197,12 @@ export function PageEditor({
 
   return (
     <Page
-      title={page.title || 'Untitled page'}
+      title={page.title || t('page.untitled')}
       titleMetadata={
         <Badge tone={page.status === 'published' ? 'success' : 'info'}>{page.status}</Badge>
       }
       backAction={{ content: 'Pages', onAction: () => router.push(`/store/${handle}/pages`) }}
-      primaryAction={{ content: 'Save', disabled: !dirty, loading: pending, onAction: save }}
+      primaryAction={{ content: t('page.save'), disabled: !dirty, loading: pending, onAction: save }}
       secondaryActions={[
         /**
          * Only for a page that is actually live.
@@ -210,9 +212,9 @@ export function PageEditor({
          * — an unpublished page is not there.
          */
         ...(page.previewUrl
-          ? [{ content: 'View on your store', url: page.previewUrl, external: true } as const]
+          ? [{ content: t('page.viewOnStore'), url: page.previewUrl, external: true } as const]
           : []),
-        { content: 'Duplicate', loading: pending, onAction: duplicate } as const,
+        { content: t('page.duplicate'), loading: pending, onAction: duplicate } as const,
       ]}
     >
       <Layout>
@@ -221,12 +223,11 @@ export function PageEditor({
             {removed.length > 0 ? (
               <Banner
                 tone="warning"
-                title="Some markup was removed"
+                title={t('page.sanitised.title')}
                 onDismiss={() => setRemoved([])}
               >
                 <Text as="p">
-                  Saved, without {removed.join(', ')}. A page body is rendered on your
-                  storefront as-is, so scripts, embeds and event handlers cannot be stored.
+                  {t('page.sanitised.body', { removed: removed.join(', ') })}
                 </Text>
               </Banner>
             ) : null}
@@ -234,12 +235,12 @@ export function PageEditor({
             {error ? (
               <Banner
                 tone={conflict ? 'warning' : 'critical'}
-                title={conflict ? 'Someone else changed this page' : 'Could not save'}
+                title={conflict ? t('page.error.conflict') : t('page.error.save')}
               >
                 <Text as="p">{error}</Text>
                 {conflict ? (
                   <Box paddingBlockStart="200">
-                    <Button onClick={() => router.refresh()}>Reload</Button>
+                    <Button onClick={() => router.refresh()}>{t('page.reload')}</Button>
                   </Box>
                 ) : null}
               </Banner>
@@ -249,7 +250,7 @@ export function PageEditor({
               <Box padding="400">
                 <BlockStack gap="400">
                   <TextField
-                    label="Title"
+                    label={t('page.field.title')}
                     value={title}
                     autoComplete="off"
                     onChange={setTitle}
@@ -262,11 +263,11 @@ export function PageEditor({
                       * contentEditable surface.
                       */}
                     <RichTextEditor
-                      label="Content"
+                      label={t('page.field.content')}
                       value={body}
                       onChange={setBody}
                       disabled={pending}
-                      helpText="A published page cannot be empty. Formatting is stored as HTML."
+                      helpText={t('page.field.content.help')}
                     />
 
                     {/**
@@ -282,11 +283,11 @@ export function PageEditor({
                         disabled={pending || images.length === 0}
                         onClick={() => setPicking((open) => !open)}
                       >
-                        {picking ? 'Close image picker' : 'Insert image'}
+                        {picking ? t('page.images.close') : t('page.images.insert')}
                       </Button>
                       <Text as="span" tone="subdued" variant="bodySm">
                         {images.length === 0
-                          ? 'Upload an image in Content → Files to insert one here.'
+                          ? t('page.images.empty')
                           : `${images.length} image${images.length === 1 ? '' : 's'} in this store's files`}
                       </Text>
                     </InlineStack>
@@ -360,19 +361,19 @@ export function PageEditor({
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">Visibility</Text>
+                  <Text as="h2" variant="headingSm">{t('page.visibility.title')}</Text>
                   <InlineStack gap="200" blockAlign="center">
                     <Badge tone={page.status === 'published' ? 'success' : 'info'}>
-                      {page.status === 'published' ? 'Visible' : 'Hidden'}
+                      {page.status === 'published' ? t('page.visibility.visible') : t('page.visibility.hidden')}
                     </Badge>
                     <Button size="slim" loading={pending} onClick={toggleVisibility}>
-                      {page.status === 'published' ? 'Unpublish' : 'Publish'}
+                      {page.status === 'published' ? t('page.visibility.unpublish') : t('page.visibility.publish')}
                     </Button>
                   </InlineStack>
                   {page.publishedAt ? (
                     <Text as="p" tone="subdued" variant="bodySm">
                       {/* The first publication date, kept across republishes. */}
-                      First published {new Date(page.publishedAt).toLocaleDateString()}
+                      {t('page.visibility.firstPublished', { date: new Date(page.publishedAt).toLocaleDateString() })}
                     </Text>
                   ) : null}
                   {page.status === 'published' ? null : (
@@ -387,7 +388,7 @@ export function PageEditor({
                         * minute and publishes what is due.
                         */}
                       <TextField
-                        label="Schedule publication"
+                        label={t('page.schedule.label')}
                         type="datetime-local"
                         value={schedule}
                         autoComplete="off"
@@ -395,8 +396,8 @@ export function PageEditor({
                         onChange={setSchedule}
                         helpText={
                           page.scheduledAt
-                            ? `Goes live ${new Date(page.scheduledAt).toLocaleString()}. Times are your browser's.`
-                            : 'Leave empty to publish by hand. Times are your browser’s.'
+                            ? t('page.schedule.set', { date: new Date(page.scheduledAt).toLocaleString() })
+                            : t('page.schedule.empty')
                         }
                       />
                       <InlineStack gap="200">
@@ -406,12 +407,12 @@ export function PageEditor({
                           disabled={schedule === ''}
                           onClick={() => saveSchedule(new Date(schedule).toISOString())}
                         >
-                          Schedule
-                        </Button>
+                          {t('page.schedule.action')}
+                          </Button>
                         {page.scheduledAt ? (
                           <Button size="slim" loading={pending} onClick={() => saveSchedule(null)}>
-                            Cancel schedule
-                          </Button>
+                            {t('page.schedule.cancel')}
+                            </Button>
                         ) : null}
                       </InlineStack>
                     </BlockStack>
@@ -423,8 +424,7 @@ export function PageEditor({
                       * that saves a value nothing renders is the dead control
                       * R5 is about — this says so instead.
                       */}
-                    Every page uses the theme&rsquo;s default template. Choosing a
-                    different one is not part of this install.
+                    {t('page.template.note')}
                   </Text>
                 </BlockStack>
               </Box>
@@ -433,11 +433,10 @@ export function PageEditor({
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">Versions</Text>
+                  <Text as="h2" variant="headingSm">{t('page.versions.title')}</Text>
                   {revisions.length === 0 ? (
                     <Text as="p" tone="subdued" variant="bodySm">
-                      No saved versions yet. Every save from now on keeps a copy of the
-                      title and body that you can come back to.
+                      {t('page.versions.empty')}
                     </Text>
                   ) : (
                     <BlockStack gap="300">
@@ -445,13 +444,13 @@ export function PageEditor({
                         <BlockStack gap="100" key={revision.id}>
                           <InlineStack gap="200" blockAlign="center">
                             <Text as="span" variant="bodySm">
-                              Version {revision.pageVersion}
+                              {t('page.versions.version', { number: revision.pageVersion })}
                             </Text>
                             {revision.pageVersion === page.version ? (
-                              <Badge tone="success">Current</Badge>
+                              <Badge tone="success">{t('page.versions.current')}</Badge>
                             ) : null}
                             {revision.reason === 'restored' ? (
-                              <Badge tone="info">{`Restored from ${revision.restoredFromVersion ?? '?'}`}</Badge>
+                              <Badge tone="info">{t('page.versions.restoredFrom', { version: revision.restoredFromVersion ?? '?' })}</Badge>
                             ) : null}
                           </InlineStack>
                           <Text as="p" tone="subdued" variant="bodySm">
@@ -465,12 +464,12 @@ export function PageEditor({
                                 setPreviewing(previewing === revision.id ? null : revision.id)
                               }
                             >
-                              {previewing === revision.id ? 'Hide' : 'Preview'}
+                              {previewing === revision.id ? t('page.versions.hide') : t('page.versions.preview')}
                             </Button>
                             {revision.pageVersion === page.version ? null : (
                               <Button size="slim" loading={pending} onClick={() => restore(revision.id)}>
-                                Restore
-                              </Button>
+                                {t('page.versions.restore')}
+                                </Button>
                             )}
                           </InlineStack>
                           {previewing === revision.id ? (
@@ -493,7 +492,7 @@ export function PageEditor({
                                   margin: 0,
                                 }}
                               >
-                                {revision.body === '' ? '(empty)' : revision.body}
+                                {revision.body === '' ? t('page.versions.empty.body') : revision.body}
                               </pre>
                             </Box>
                           ) : null}
@@ -518,10 +517,10 @@ export function PageEditor({
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">History</Text>
+                  <Text as="h2" variant="headingSm">{t('page.history.title')}</Text>
                   {history.length === 0 ? (
                     <Text as="p" tone="subdued" variant="bodySm">
-                      Nothing recorded yet. Edits made from now on are listed here.
+                      {t('page.history.empty')}
                     </Text>
                   ) : (
                     <BlockStack gap="200">
@@ -546,9 +545,7 @@ export function PageEditor({
                       * restore to, and a "Restore" button beside these rows
                       * would be the dead control R5 exists to catch.
                       */}
-                    A record of what changed, and when. The wording itself lives in
-                    Versions above — edits made before versions were kept have a row
-                    here and nothing to restore to.
+                    {t('page.history.note')}
                   </Text>
                 </BlockStack>
               </Box>
@@ -557,9 +554,9 @@ export function PageEditor({
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">Search engine listing</Text>
+                  <Text as="h2" variant="headingSm">{t('page.seo.title')}</Text>
                   <TextField
-                    label="URL handle"
+                    label={t('page.field.handle')}
                     prefix="/pages/"
                     value={slug}
                     autoComplete="off"
@@ -571,7 +568,7 @@ export function PageEditor({
                      * warning that is no longer true is worse than none: it
                      * stops merchants doing something safe.
                      */
-                    helpText="Old links keep working: renaming adds a redirect, listed under Online Store → URL redirects."
+                    helpText={t('page.field.handle.help')}
                   />
                 </BlockStack>
               </Box>

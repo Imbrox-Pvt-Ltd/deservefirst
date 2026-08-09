@@ -19,6 +19,8 @@ export const EN: Catalogue = {
   'list.search': 'Search {plural}',
   'list.filters.add': 'Add filter…',
   'list.filters.clearAll': 'Clear all',
+  'list.selected.all': 'All {count} {plural} selected',
+  'list.selected.some': '{count} selected',
 
   // Orders — the built-in views. Named as keys so the tabs translate; a saved
   // view a merchant names themselves passes through `t()` unchanged.
@@ -101,6 +103,104 @@ export const EN: Catalogue = {
   'products.archive.partial': 'Archived {done} of {total}. {detail}',
   'products.archive.rest': 'The rest were not archived.',
 
+  // Pages — the list
+  'pages.title': 'Pages',
+  'pages.singular': 'page',
+  'pages.plural': 'pages',
+  'pages.add': 'Add page',
+  'pages.column.title': 'Title',
+  'pages.column.status': 'Visibility',
+  'pages.column.url': 'URL',
+  'pages.column.published': 'Published',
+  'pages.views.all': 'All',
+  'pages.views.published': 'Published',
+  'pages.views.draft': 'Drafts',
+  'pages.filters.status': 'Visibility',
+  'pages.status.published': 'Published',
+  'pages.status.draft': 'Draft',
+
+  // Pages — the editor
+  'page.untitled': 'Untitled page',
+  'page.save': 'Save',
+  'page.duplicate': 'Duplicate',
+  'page.viewOnStore': 'View on your store',
+  'page.reload': 'Reload',
+  'page.field.title': 'Title',
+  'page.field.content': 'Content',
+  'page.field.content.help': 'A published page cannot be empty. Formatting is stored as HTML.',
+  'page.field.handle': 'URL handle',
+  'page.field.handle.help':
+    'Old links keep working: renaming adds a redirect, listed under Online Store → URL redirects.',
+  'page.images.insert': 'Insert image',
+  'page.images.close': 'Close image picker',
+  'page.images.empty': 'Upload an image in Content → Files to insert one here.',
+  'page.error.save': 'Could not save',
+  'page.error.duplicate': 'Could not duplicate this page',
+  'page.error.conflict': 'Someone else changed this page',
+  'page.sanitised.title': 'Some markup was removed',
+  'page.sanitised.body':
+    'Saved, without {removed}. A page body is rendered on your storefront as-is, so scripts, embeds and event handlers cannot be stored.',
+
+  'page.visibility.title': 'Visibility',
+  'page.visibility.visible': 'Visible',
+  'page.visibility.hidden': 'Hidden',
+  'page.visibility.publish': 'Publish',
+  'page.visibility.unpublish': 'Unpublish',
+  'page.visibility.firstPublished': 'First published {date}',
+  'page.schedule.label': 'Schedule publication',
+  'page.schedule.action': 'Schedule',
+  'page.schedule.cancel': 'Cancel schedule',
+  'page.schedule.set': 'Goes live {date}. Times are your browser’s.',
+  'page.schedule.empty': 'Leave empty to publish by hand. Times are your browser’s.',
+  'page.template.note':
+    'Every page uses the theme’s default template. Choosing a different one is not part of this install.',
+
+  'page.versions.title': 'Versions',
+  'page.versions.empty':
+    'No saved versions yet. Every save from now on keeps a copy of the title and body that you can come back to.',
+  'page.versions.version': 'Version {number}',
+  'page.versions.current': 'Current',
+  'page.versions.restoredFrom': 'Restored from {version}',
+  'page.versions.preview': 'Preview',
+  'page.versions.hide': 'Hide',
+  'page.versions.restore': 'Restore',
+  'page.versions.empty.body': '(empty)',
+  'page.versions.note':
+    'Restoring brings back the title and body only — the page keeps its web address and stays {visibility}. The version you leave is kept, so you can go back again.',
+
+  // Rich text — the kit's own toolbar, on the same screen as Pages
+  'richtext.bold': 'Bold',
+  'richtext.italic': 'Italic',
+  'richtext.heading': 'Heading',
+  'richtext.paragraph': 'Paragraph',
+  'richtext.quote': 'Quote',
+  'richtext.list': 'List',
+  'richtext.list.title': 'Bulleted list',
+  'richtext.link': 'Link',
+  'richtext.preview.show': 'Show preview',
+  'richtext.preview.hide': 'Hide preview',
+  'richtext.preview.note': 'Preview — this is what your storefront will show',
+
+  'page.seo.title': 'Search engine listing',
+  'page.seo.description':
+    'How this page appears in search results. Leave a field blank and the page’s own title and content are used.',
+  'page.seo.pageTitle': 'Page title',
+  'page.seo.metaDescription': 'Meta description',
+  'page.seo.canonical': 'Canonical URL',
+  'page.seo.canonical.help':
+    'Optional. Point search engines at the original when this page duplicates one.',
+  'page.seo.noIndex': 'Hide from search engines',
+  'page.seo.noIndex.help': 'Adds noindex. The page stays reachable by anyone with the address.',
+  'page.seo.noFollow': 'Do not follow links on this page',
+  'page.seo.hidden': 'Hidden from search',
+  'page.seo.save': 'Save search listing',
+  'page.seo.error': 'That did not save',
+
+  'page.history.title': 'History',
+  'page.history.empty': 'Nothing recorded yet. Edits made from now on are listed here.',
+  'page.history.note':
+    'A record of what changed, and when. The wording itself lives in Versions above — edits made before versions were kept have a row here and nothing to restore to.',
+
   // Organization — the whole screen
   'organization.title': 'Organization',
   'organization.subtitle': 'The business these stores trade under',
@@ -145,6 +245,7 @@ export const EN: Catalogue = {
   'organization.users.empty': 'Nobody holds a seat in this organisation yet.',
   'organization.users.hidden': 'Your seat cannot see who else has access.',
   'organization.users.noRole': 'No role',
+  'organization.entities.none': 'No entity',
   'organization.users.stores.one': '1 store',
   'organization.users.stores.many': '{count} stores',
 

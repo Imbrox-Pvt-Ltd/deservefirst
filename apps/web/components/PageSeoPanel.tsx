@@ -31,6 +31,7 @@ import {
   InlineStack,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
@@ -48,6 +49,7 @@ export interface PageSeoPanelProps {
 }
 
 export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps) {
+  const t = useTranslate();
   const [seo, setSeo] = useState(initial);
   const [title, setTitle] = useState(initial.title ?? '');
   const [description, setDescription] = useState(initial.description ?? '');
@@ -94,16 +96,15 @@ export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps
         <BlockStack gap="400">
           <BlockStack gap="100">
             <Text as="h2" variant="headingSm">
-              Search engine listing
+              {t('page.seo.title')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              How this page appears in search results. Leave a field blank and the page&rsquo;s
-              own title and content are used.
+              {t('page.seo.description')}
             </Text>
           </BlockStack>
 
           {error ? (
-            <Banner tone="critical" title="That did not save">
+            <Banner tone="critical" title={t('page.seo.error')}>
               <Text as="p">{error}</Text>
             </Banner>
           ) : null}
@@ -138,7 +139,7 @@ export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps
           ) : null}
 
           <TextField
-            label="Page title"
+            label={t('page.seo.pageTitle')}
             value={title}
             autoComplete="off"
             disabled={pending}
@@ -147,7 +148,7 @@ export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps
           />
 
           <TextField
-            label="Meta description"
+            label={t('page.seo.metaDescription')}
             value={description}
             multiline={3}
             autoComplete="off"
@@ -157,24 +158,24 @@ export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps
           />
 
           <TextField
-            label="Canonical URL"
+            label={t('page.seo.canonical')}
             value={canonicalUrl}
             autoComplete="off"
             disabled={pending}
             onChange={setCanonicalUrl}
-            helpText="Optional. Point search engines at the original when this page duplicates one."
+            helpText={t('page.seo.canonical.help')}
           />
 
           <BlockStack gap="200">
             <Checkbox
-              label="Hide from search engines"
+              label={t('page.seo.noIndex')}
               checked={noIndex}
               disabled={pending}
               onChange={setNoIndex}
-              helpText="Adds noindex. The page stays reachable by anyone with the address."
+              helpText={t('page.seo.noIndex.help')}
             />
             <Checkbox
-              label="Do not follow links on this page"
+              label={t('page.seo.noFollow')}
               checked={noFollow}
               disabled={pending}
               onChange={setNoFollow}
@@ -183,9 +184,9 @@ export function PageSeoPanel({ handle, pageId, seo: initial }: PageSeoPanelProps
 
           <InlineStack gap="200" blockAlign="center">
             <Button variant="primary" loading={pending} disabled={!dirty} onClick={save}>
-              Save search listing
+              {t('page.seo.save')}
             </Button>
-            {seo.noIndex ? <Badge>Hidden from search</Badge> : null}
+            {seo.noIndex ? <Badge>{t('page.seo.hidden')}</Badge> : null}
           </InlineStack>
         </BlockStack>
       </Box>

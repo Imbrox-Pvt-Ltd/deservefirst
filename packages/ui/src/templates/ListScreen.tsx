@@ -140,13 +140,8 @@ export function ListScreen<T extends { id: string }>({
              */
             selectable={bulkActions.length > 0}
             itemCount={rows.length}
-            /**
-             * `'All'` is the primitive's SENTINEL, not copy — it renders its own
-             * "All selected" from it. Translating it here would change a value
-             * the component switches on. The string a merchant reads lives one
-             * layer down and is recorded as remaining i18n debt.
-             */
-            selectedItemsCount={allResourcesSelected ? 'All' : selectedResources.length}
+            selectedItemsCount={selectedResources.length}
+            allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}
             headings={
               visibleColumns.map((column) => ({ title: column.title })) as [
