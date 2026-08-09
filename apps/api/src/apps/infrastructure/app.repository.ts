@@ -276,6 +276,24 @@ export class SqlAppRepository {
     return rows[0] ? toInstallation(rows[0]) : null;
   }
 
+  /**
+   * The stores one app is installed on.
+   *
+   * Needed because a partner-facing screen asks about an app ACROSS installs,
+   * and every other table it then reads is store-scoped — the platform refuses
+   * a query with no store predicate, which is exactly right. Naming the stores
+   * first turns "everything for this app" into "these stores, for this app".
+   */
+  async storesWithApp(appId: string): Promise<readonly string[]> {
+    const rows = await this.executor.query<{ store_id: string }>(
+      `SELECT DISTINCT ${this.q('store_id')} FROM ${this.q('app_installations')}
+        WHERE ${this.q('app_id')} = ${this.p(1)}
+          AND ${this.q('deleted_at')} IS NULL`,
+      [appId],
+    );
+    return rows.map((row) => String(row.store_id));
+  }
+
   /** Everything installed on one store, with each app's name for the screen. */
   async installationsForStore(
     storeId: StoreId,

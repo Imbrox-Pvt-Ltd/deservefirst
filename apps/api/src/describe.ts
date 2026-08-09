@@ -41,6 +41,7 @@ import { webhooksController } from './core/webhooks/webhooks.controller';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
 import { appsController } from './apps/api/apps.controller';
+import { appMonitoringController } from './apps/api/monitoring.controller';
 import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
 import {
@@ -106,7 +107,7 @@ export function describePlatform(): {
     registry,
     // Organisation-scoped: these mount under /partners/{partnerId}/… and are
     // described separately because they carry no store header.
-    partnerControllers: [catalogsController(unused)],
+    partnerControllers: [catalogsController(unused), appMonitoringController(unused)],
     controllers: [
       catalogController(unused),
       customersController(unused),

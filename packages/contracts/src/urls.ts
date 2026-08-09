@@ -423,6 +423,12 @@ export const partnerPaths = {
   store: (p: string, handle: string) => `${partner(p)}/stores/${handle}`,
   apps: (p: string) => `${partner(p)}/apps`,
   app: (p: string, appId: string) => `${partner(p)}/apps/${appId}`,
+  /**
+   * App advertising. The reference's own path, kept so the row is where an
+   * author expects it — the screen behind it says plainly that this platform
+   * does not sell placements yet.
+   */
+  ads: (p: string) => `${partner(p)}/ads`,
   leads: (p: string) => `${partner(p)}/partner_leads`,
   leadNew: (p: string, kind: PartnerLeadKind) => `${partner(p)}/partner_leads/${kind}`,
   referralHistory: (p: string) => `${partner(p)}/referral_history`,

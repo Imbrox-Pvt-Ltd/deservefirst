@@ -80,6 +80,54 @@ export interface HealthSummary {
  * number that looks authoritative and means nothing. When the volume justifies
  * percentiles, the aggregation belongs in the database rather than here.
  */
+/**
+ * The Logs screen's filter, applied to what was read.
+ *
+ * In the domain rather than in SQL because the health page already reads the
+ * same window and a second, differently-filtered query would let the two
+ * screens disagree about what happened — the classic "the log says one thing
+ * and the graph says another" support conversation.
+ *
+ * An unrecognised filter value narrows nothing rather than returning an empty
+ * list: a stale link should show the log, not a blank screen that reads as
+ * "your app did nothing".
+ */
+export function filterLogs(
+  logs: readonly AppRequestLog[],
+  filter: { type?: string | null; outcome?: string | null },
+): readonly AppRequestLog[] {
+  const type = (LOG_TYPES as readonly string[]).includes(filter.type ?? '')
+    ? (filter.type as LogType)
+    : null;
+
+  const outcome =
+    filter.outcome === 'ok' || filter.outcome === 'client_error' || filter.outcome === 'server_error'
+      ? filter.outcome
+      : null;
+
+  return logs.filter((log) => {
+    if (type && log.type !== type) return false;
+    if (outcome === 'ok' && log.status >= 400) return false;
+    if (outcome === 'client_error' && !isClientError(log.status)) return false;
+    if (outcome === 'server_error' && !isServerError(log.status)) return false;
+    return true;
+  });
+}
+
+/**
+ * How many of each type are in the window.
+ *
+ * Every type is counted, including the ones at zero, so the filter can show a
+ * count beside each option. A filter that hides its empty options makes an app
+ * author think the platform has stopped recording a kind of call, when in fact
+ * nothing of that kind happened.
+ */
+export function countByType(logs: readonly AppRequestLog[]): Record<LogType, number> {
+  const counts = Object.fromEntries(LOG_TYPES.map((type) => [type, 0])) as Record<LogType, number>;
+  for (const log of logs) counts[log.type] += 1;
+  return counts;
+}
+
 export function summarise(logs: readonly AppRequestLog[]): HealthSummary {
   const byPath = new Map<string, { total: number; calls: number }>();
   const byDeprecation = new Map<string, number>();

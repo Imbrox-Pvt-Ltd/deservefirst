@@ -75,6 +75,44 @@ export class SqlWebhookSubscriptionRepository implements WebhookSubscriptionRepo
     return rows.map((row) => this.toDomain(row));
   }
 
+  /**
+   * Every endpoint this app has registered, across every store it is installed on.
+   *
+   * Deliberately NOT store-scoped: an app author on the Dev Dashboard is asking
+   * about their app, which spans installs, and `forApp` above answers the other
+   * question — what this ONE store has for that app. Both are needed and they
+   * are not the same query, which is why this is not a default argument.
+   *
+   * The store id comes back with each row because "which install is failing" is
+   * the first thing an author asks when one of them is.
+   */
+  async subscriptionsForAppAcrossStores(
+    appId: string,
+    /**
+     * The stores to look in — the ones this app is installed on.
+     *
+     * Required, not optional. `webhook_subscriptions` is store-scoped and the
+     * platform refuses a query with no store predicate, because without
+     * row-level security it would read every tenant's endpoints. Naming the
+     * stores keeps this a legitimate question — "this app, on the stores it is
+     * installed on" — rather than a table scan wearing an app id.
+     */
+    storeIds: readonly string[],
+  ): Promise<readonly (WebhookSubscription & { storeId: string })[]> {
+    if (storeIds.length === 0) return [];
+
+    const placeholders = storeIds.map((_, index) => this.p(index + 2)).join(', ');
+    const rows = await this.executor.query<SubscriptionRow & { store_id: string }>(
+      `SELECT * FROM ${this.q('webhook_subscriptions')}
+        WHERE ${this.q('app_id')} = ${this.p(1)}
+          AND ${this.q('store_id')} IN (${placeholders})
+          AND ${this.q('deleted_at')} IS NULL
+        ORDER BY ${this.q('created_at')} DESC`,
+      [appId, ...storeIds],
+    );
+    return rows.map((row) => ({ ...this.toDomain(row), storeId: String(row.store_id) }));
+  }
+
   async listening(storeId: StoreId, eventType: string): Promise<readonly WebhookSubscription[]> {
     const rows = await this.executor.query<SubscriptionRow>(
       `SELECT * FROM ${this.q('webhook_subscriptions')}
@@ -284,6 +322,35 @@ export class SqlWebhookDeliveryRepository implements WebhookDeliveryRepository {
       [now, limit],
     );
     return rows.map((row) => this.toDomain(row));
+  }
+
+  /**
+   * Recent deliveries for a set of subscriptions, across stores.
+   *
+   * Takes the ids rather than an app id so the caller decides which
+   * subscriptions it is asking about — the app's own screen has already read
+   * them, and a second join here would be a second definition of "this app's
+   * endpoints".
+   */
+  async recentForSubscriptions(
+    subscriptionIds: readonly string[],
+    storeIds: readonly string[],
+    limit = 50,
+  ) {
+    if (subscriptionIds.length === 0 || storeIds.length === 0) return [];
+
+    const placeholders = subscriptionIds.map((_, index) => this.p(index + 1)).join(', ');
+    const stores = storeIds.map((_, index) => this.p(subscriptionIds.length + index + 1)).join(', ');
+    const rows = await this.executor.query<DeliveryRow>(
+      // Store predicate for the same reason as the subscriptions read above.
+      `SELECT * FROM ${this.q('webhook_deliveries')}
+        WHERE ${this.q('store_id')} IN (${stores})
+          AND ${this.q('subscription_id')} IN (${placeholders})
+        ORDER BY ${this.q('created_at')} DESC
+        LIMIT ${this.p(subscriptionIds.length + storeIds.length + 1)}`,
+      [...subscriptionIds, ...storeIds, limit],
+    );
+    return rows.map((row) => this.toDomain(row).delivery);
   }
 
   /** This store's recent deliveries, newest first, for the settings screen. */

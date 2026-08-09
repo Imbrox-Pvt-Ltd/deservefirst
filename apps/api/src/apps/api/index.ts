@@ -5,3 +5,4 @@
  */
 
 export * from './apps.controller';
+export * from './monitoring.controller';

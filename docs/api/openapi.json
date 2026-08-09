@@ -7355,6 +7355,58 @@
         ]
       }
     },
+    "/2026-01/partners/{partnerId}/apps/{appId}/logs": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId/logs",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/monitoring/webhooks": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId/monitoring/webhooks",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/catalog/products/{id}/detail": {
       "get": {
         "tags": [

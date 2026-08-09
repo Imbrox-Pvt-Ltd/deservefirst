@@ -130,7 +130,7 @@ import {
 } from './apps/application';
 import { SqlAppRepository } from './apps/infrastructure';
 import { currentVersion } from './apps/domain';
-import { appsController } from './apps/api';
+import { appMonitoringController, appsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
@@ -1588,6 +1588,45 @@ export async function bootstrap(): Promise<Platform> {
       catalogsController({
         catalogServiceFor: (organizationId) =>
           new CatalogService(new SqlCatalogRepository(executor, organizationId, dialect)),
+      }),
+      /**
+       * An app's logs and its webhook endpoints.
+       *
+       * Every one of these reads has existed since the apps module was built —
+       * requests are logged on the way out, and an install registers the app's
+       * own endpoints — with nothing serving them at the URLs the reference
+       * contracts.
+       */
+      appMonitoringController({
+        appsForPartner: (partnerId) => appService.appsForPartner(partnerId),
+        flushLogs: () => appRequestLogger.flush(),
+        logsFor: (appId, since) => appRecords.logsFor(appId, since),
+        /**
+         * The stores first, then the app's endpoints on them.
+         *
+         * Both reads are store-scoped tables, and the platform refuses a query
+         * with no store predicate — correctly, since without row-level security
+         * it would read every tenant's webhooks. The installs answer "which
+         * stores may this app's author ask about".
+         */
+        subscriptionsForApp: async (appId) => {
+          const storeIds = await appRecords.storesWithApp(appId);
+          const subscriptions = await webhookSubscriptions.subscriptionsForAppAcrossStores(
+            appId,
+            storeIds,
+          );
+          return subscriptions.map((entry) => ({
+            id: entry.id,
+            storeId: entry.storeId,
+            eventType: entry.eventType,
+            url: entry.url,
+            status: entry.status,
+            consecutiveFailures: entry.consecutiveFailures,
+            disabledReason: entry.disabledReason,
+          }));
+        },
+        deliveriesFor: async (ids, storeIds) =>
+          webhookDeliveries.recentForSubscriptions(ids, storeIds),
       }),
     ],
     mailer,

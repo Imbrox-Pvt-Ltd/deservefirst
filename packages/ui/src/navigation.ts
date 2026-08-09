@@ -448,6 +448,20 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           icon: 'apps',
           position: 40,
         },
+        /**
+         * App ads is deliberately NOT drawn here.
+         *
+         * The store rail shows reference sections no module provides, because
+         * that rail IS the reference's information architecture. This one is
+         * not: `partner-navigation` pins the skeleton to what core auth serves,
+         * on the reasoning that a partner rail listing selling, listing and
+         * getting paid with no module installed is a promise core cannot keep.
+         *
+         * The reference's `/{partnerId}/ads` path still resolves — to a screen
+         * that says placements are not sold here — so a bookmark explains
+         * itself instead of 404ing. What it does not do is advertise a section
+         * from the rail.
+         */
       ],
     },
     {

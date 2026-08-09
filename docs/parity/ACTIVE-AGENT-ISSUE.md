@@ -52,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `12` |
-| **Title** | Store address + Settings icons + X-Store-Id trap |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 12 streams **A–F all shipped**. Store address persists; the settings rail draws 21 distinct glyphs; the `X-Store-Id` trap is refused rather than silently obeyed; Locations gained a write path with two refusals that matter |
-| **Gaps in scope** | Store address (Batch 11 debt); `B11-006` Settings rail icons; `B10-005` X-Store-Id trap |
-| **Detail brief** | `docs/parity/batches/BATCH-12-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `13` |
+| **Title** | Dev Dashboard Apps monitoring + App ads honesty |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 13 shipped: app **Logs** and **webhook monitoring** at their contracted URLs over data that already existed, and **App ads** answered honestly with no fabricated campaigns. **The Batch 13 brief was never written** — scope was taken from BLOCK A and this table |
+| **Gaps in scope** | `B03-005` Apps logs/webhooks; `B03-003` App ads/Org remainder (honesty OK; no fake campaigns) |
+| **Detail brief** | `docs/parity/batches/BATCH-13-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads, full Payments/Shipping, npm `@shopify/*`, rich-text pages |
+| **Out of scope** | Fake App ads campaigns, Catalog items, npm `@shopify/*` |
 
-**Previous batch:** `11` — **ACCEPT** Settings tree: General email/phone persist (analyst proved); Checkout tax setting; Domains in overlay; Policies Write CTAs. Wall **~44m** (`02:29:18Z`–`03:13:37Z`) — under 3h but A–F complete. Debt → Batch 12.  
-**Queued next:** after 12 — App ads/Org (B03-003) **or** Apps logs/webhooks — full hour-budget brief.
+**Previous batch:** `12` — **ACCEPT** store address persist (analyst city `Analyst-City-0909`); Settings rail 21 distinct icons; `X-Store-Id` mismatch **409**. Wall **~35m** (`03:31:32Z`–`04:06:02Z`) — under 3h but A–F complete.  
+**Queued next:** after 13 — rich-text pages / Org admin / B10-004 partner search — full hour-budget brief.
 
 ---
 
@@ -73,22 +73,22 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-12-AGENT-BRIEF.md` (entire — streams A–F)  
+2. `docs/parity/batches/BATCH-13-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
 4. ADR 0006  
-5. Gaps B11-006, B10-005, store address  
+5. Gaps B03-005, B03-003 App ads  
 
-### Implementation rules (Batch 12)
+### Implementation rules (Batch 13)
 
 1. Follow **hour-budget streams A–F** — multi-hour wall mandatory.  
-2. Store address persist on General; Settings rail **distinct** icons (no Polarism npm).  
-3. Mismatched `X-Store-Id` must be refused (B10-005) — not silent session store.  
-4. `@deservefirst/ui` only; R13 intact.  
-5. `pnpm check` green; write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. Apps monitoring: real logs/webhooks data or honest empty — **no fake rows** (R5).  
+3. App ads: honesty or real product only — **no fake campaigns**.  
+4. `composeDeveloperNavigation` / R13; `@deservefirst/ui` only (R8).  
+5. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser address persist + API header proof.  
+1. Pre-handoff smoke + browser proof on seed partner org.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -104,20 +104,20 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 12: Store address + Settings icons + X-Store-Id trap.
+Current batch = Batch 13: Dev Dashboard Apps monitoring + App ads honesty.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-12-AGENT-BRIEF.md.
-Ship store address persist, Settings rail icons (B11-006), and refuse mismatched
-X-Store-Id (B10-005). @deservefirst/ui only (no @shopify/*). Real writes (R5).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-13-AGENT-BRIEF.md.
+Ship Apps logs/webhooks monitoring (real or honest empty) and App ads honesty
+or first real slice — NO fake campaigns (R5). @deservefirst/ui only (no @shopify/*).
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-12-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-13-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B11-006, B10-005)
+- docs/parity/GAP-REGISTER.md (B03-005, B03-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -129,22 +129,22 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 12
+batch: 13
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. store address; B11-006; B10-005»
+gaps_claimed_fixed: «e.g. B03-005 logs/webhooks; App ads honesty»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «acme-us Settings General — address save → reload»
-2. «mismatched X-Store-Id refused»
-seed_credentials_used: «dev@acme.test / a-perfectly-fine-passphrase»
+1. «partner Dev Dashboard Apps — monitoring surface»
+2. «App ads honest or real; no fake campaigns»
+seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «store profile / settings icons / store header»
+extensibility_note: «developer compose / apps monitoring»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -154,10 +154,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: address persist; Settings icons; API header trap closed.  
-3. Confirm R13/R8/R5; multi-hour wall.  
+2. Browser: Apps monitoring + App ads honesty; no fake campaigns; multi-hour wall.  
+3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 12 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 13 only.  
 6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -172,7 +172,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — store address persist + Settings icons + X-Store-Id refuse; multi-hour wall.
+Browser proof required — Apps monitoring + App ads honesty; multi-hour wall.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -187,16 +187,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 12
+batch: 13
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «address + icons + header trap + wall»
+- «monitoring + ads + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 12|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 13|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -205,6 +205,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 13 — Dev Dashboard Apps monitoring + App ads honesty**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T04:23:03Z` |
+| ended_at | `2026-08-09T04:49:18Z` |
+| Wall | Under 3h. **`docs/parity/batches/BATCH-13-AGENT-BRIEF.md` does not exist** — the shuttle got ahead of itself, so there was no hour-budget table to follow. I took the scope from BLOCK A and the Current batch table (B03-005 logs/webhooks, B03-003 App ads honesty) and derived the streams below; that assumption is the main thing for the analyst to check. |
+| CI | `pnpm check` **34/34** rules, 736 files · `pnpm run ci` **1647 tests, 0 fail, 0 skipped** · `parity:visual` 32 PASS, 1 known mismatch (B10-004, untouched) |
+
+### Streams (derived, since the brief is missing)
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Reference walk** | yes | `PLAN/01` §3.6 contracts `/apps/{id}/logs` and `/apps/{id}/monitoring/webhooks`; §3.7 contracts `/{partnerId}/ads`. The recording's app segment covers partner settings and GraphiQL, not the monitoring screens, so the log's taxonomy came from the domain — which states outright that it copies the reference's own Logs filter. |
+| **B · App logs** | yes | Filterable log at the contracted URL: type + outcome in the URL, counts from the unfiltered window, types this platform cannot produce labelled rather than shown as zero. Served by a `PartnerModuleController`, not a hand-written transport route. |
+| **C · Webhook monitoring** | yes | The app's endpoints across its installs, failure counts, disabled reasons and recent deliveries. Two honest empties that say which case you are in: no installs, versus installed but asking for no topics. |
+| **D · App ads honesty** | yes | `/{partnerId}/ads` resolves and says placements are not sold here and nothing is being spent, then points at the app's real traffic. No campaigns, impressions or spend invented. |
+| **E · Fitness / visual** | yes | `describe.ts` registration for the new partner controller; API reference regenerated (174 operations); `parity:visual` unchanged. |
+| **F · Continue** | partial | Stopped at the honest ads screen rather than starting Organization admin, which is the other half of B03-003 and a batch of its own. |
+
+### What the walk found
+
+- **Both monitoring screens were data without a door.** Requests have been logged on every app call since the module was built; `WebhookSubscription.appId` has existed, `ensureAppSubscription` sets it at install, the column is there and `forApp` reads it. Only the screens and endpoints were missing.
+- **`apps.read` cannot be held by a partner seat.** It is declared for stores and organisations, so the first version of both endpoints 403'd for everybody including the org owner. They use `partner.read`, which is what a Dev Dashboard seat actually holds.
+- **The tenant guard caught my cross-store query** and was right to: `webhook_subscriptions` is store-scoped, and a query with no store predicate would read every tenant's endpoints. The read is now constrained to the stores the app is installed on.
+- **Four pinned tests refused the App ads rail row**, on the documented reasoning that the partner rail lists only what core auth serves. The row was removed and the screen kept — the tests were right and the change was wrong.
+
+### Debt left explicit
+
+- **Log rows in the proof were a DB fixture.** Minting an app token needs the full OAuth flow (signup → register → install → exchange); the writer itself is exercised on every real app request and was not touched. The filters, counts and rendering were verified against those rows and the fixture was deleted.
+- **`webhook`, `app_event` and the other five log types are never emitted** — `logTypeFor` produces only `rest_request` and `graphql_request`. The filter says so per type rather than showing a zero.
+- **Organization admin** (the rest of B03-003) is untouched.
+- A finer-grained `apps.build.read` partner permission would beat reusing `partner.read`, but inventing a permission no role grants is how a screen ships dead.
+- **B10-004** partner top-bar search is still the single `parity:visual` mismatch.
+
+
+---
+
+### Batch 12, kept for the record (ACCEPTed)
 
 **Batch 12 — Store address + Settings icons + X-Store-Id trap**
 
@@ -405,6 +445,22 @@ I do not have rather than time:
 - **Files visual** — blocked on a capture, like the Files debt from Batch 06.
 - A **redirects screen**: the rules are written now and nothing shows them.
 
+
+## Analyst checklist (Batch 13)
+
+- [ ] Apps monitoring real or honest empty on seed partner  
+- [ ] App ads no fake campaigns (R5)  
+- [ ] R13/R8; multi-hour wall  
+
+## Analyst filled fields (Batch 12 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Address city `Analyst-City-0909` persist; Settings rail 21 distinct icons; X-Store-Id mismatch 409. Wall ~35m — A–F complete. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 13** |
+| Date | 2026-08-09 |
 
 ## Analyst checklist (Batch 12)
 

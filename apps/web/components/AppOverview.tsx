@@ -4,10 +4,10 @@
  * Web · components/AppOverview.tsx
  * One app on the Dev Dashboard, and the three surfaces this platform has for it.
  *
- * A hub rather than a fourth list. Versions, Functions and API health are what
- * exist; there is no fabricated "analytics" tile beside them, because a card
- * that opens nothing is the dead control R5 is about. When a fourth surface is
- * built it lands here beside the others.
+ * A hub rather than another list. Every card here opens something real; there
+ * is no fabricated "analytics" tile beside them, because a card that opens
+ * nothing is the dead control R5 is about. Logs and Webhooks joined Versions,
+ * Functions and API health once their screens existed — not before.
  * Layer: web.
  */
 
@@ -37,6 +37,16 @@ export function AppOverview({ orgId, app }: AppOverviewProps) {
       label: 'API health',
       href: developerPaths.appApiHealth(orgId, app.id),
       hint: 'What this app called, and what came back.',
+    },
+    {
+      label: 'Logs',
+      href: developerPaths.appLogs(orgId, app.id),
+      hint: 'Every call, filterable by type and outcome.',
+    },
+    {
+      label: 'Webhooks',
+      href: developerPaths.appWebhookMonitoring(orgId, app.id),
+      hint: 'The topics this app asked for, and whether we reached it.',
     },
   ];
 
