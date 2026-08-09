@@ -1,0 +1,40 @@
+/**
+ * Web · app/store/[handle]/products/partner-catalogs/page.tsx
+ * The merchant's side of a partner catalog.
+ * Layer: web.
+ */
+
+import { PartnerCatalogs, type AvailableCatalogDto } from '../../../../../components/PartnerCatalogs';
+import { ErrorState } from '../../../../../components/ErrorState';
+import { apiFetch } from '../../../../../lib/api';
+import { currentSession } from '../../../../../lib/stores';
+
+export default async function PartnerCatalogsPage({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle } = await params;
+
+  try {
+    const available = await apiFetch<AvailableCatalogDto[]>('/catalogs/available');
+    const session = await currentSession();
+
+    return (
+      <PartnerCatalogs
+        handle={handle}
+        catalogs={available.data}
+        // Importing writes products, so it takes the permission that writes them.
+        canImport={(session?.permissions ?? []).includes('catalog.write')}
+      />
+    );
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="Partner catalogs"
+        title="Could not load partner catalogs"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+      />
+    );
+  }
+}

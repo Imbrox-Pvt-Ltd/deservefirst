@@ -165,6 +165,13 @@ export const storePaths = {
     `${store(h)}/content/metaobjects/${definitionId}/entries`,
   metaobjectEntry: (h: string, definitionId: string, entryId: string) =>
     `${store(h)}/content/metaobjects/${definitionId}/entries/${entryId}`,
+  /**
+   * Catalogs a partner has published to this store.
+   *
+   * Under Products because what lands is products — a merchant looking for
+   * "where did these come from" is already in their catalogue.
+   */
+  partnerCatalogs: (h: string) => `${store(h)}/products/partner-catalogs`,
   pages: (h: string) => `${store(h)}/pages`,
   pageNew: (h: string) => `${store(h)}/pages/new`,
   page: (h: string, id: string) => `${store(h)}/pages/${id}`,

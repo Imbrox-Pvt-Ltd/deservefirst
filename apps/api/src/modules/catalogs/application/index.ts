@@ -6,3 +6,4 @@
  */
 
 export * from './catalog-service';
+export * from './adoption-service';

@@ -41,6 +41,20 @@ const SENTENCES: Readonly<Record<string, string>> = {
     'No store found at that address. Check it with the merchant and try again.',
   'storeHandle:a store handle or id is required':
     'Enter the store address the merchant gave you.',
+
+  /**
+   * Business entities — the legal companies an organisation trades as.
+   *
+   * Written as sentences here rather than shown raw, like every rule above:
+   * the fallback deliberately refuses to leak the fragment, so a rule with no
+   * entry reads as "that value is not accepted" until somebody writes one.
+   */
+  'name:is required — it is the company that invoices customers':
+    'Give the company a name — it is what appears on invoices.',
+  'name:is too long for the field it is stored in':
+    'That company name is too long. Shorten it and try again.',
+  'countryCode:is not a country this install offers':
+    'Choose the country the company is registered in.',
 };
 
 /**

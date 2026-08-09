@@ -30,6 +30,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { headline, pathIsAutomatable, summarise } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
+import { assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -1686,6 +1687,116 @@ async function start(): Promise<void> {
    * stores exist and knowing who can get into them are different questions, and
    * the second is the one an operator is careful about.
    */
+  /**
+   * Adding a legal entity.
+   *
+   * `organization.entities.manage` — its own permission, and a restricted one,
+   * because the company that invoices a customer is not something a member who
+   * can rename the organisation should also be able to invent.
+   */
+  app.post(`/${API_VERSION}/auth/organization/entities`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.entities.manage',
+      moduleId: 'auth',
+    });
+
+    const body = request.body as Record<string, unknown>;
+    const text = (value: unknown) => {
+      if (value === undefined || value === null) return null;
+      const trimmed = String(value).trim();
+      return trimmed === '' ? null : trimmed;
+    };
+
+    const draft = {
+      id: randomUUID(),
+      name: String(body.name ?? '').trim(),
+      countryCode: String(body.countryCode ?? '').trim().toUpperCase(),
+      companyType: text(body.companyType),
+      taxRegistrationId: text(body.taxRegistrationId),
+    };
+
+    assertBusinessEntityValid(draft);
+    await platform.organizations.addEntity(context.organizationId, draft);
+
+    const profile = await platform.organizations.profile(context.organizationId);
+    return reply.status(201).send(success(profile, { requestId: context.requestId }));
+  });
+
+  /**
+   * Archiving or restoring one.
+   *
+   * Refused while a store still trades as it: the assignment would be left
+   * pointing at a company the organisation says it no longer uses, and the
+   * store would keep invoicing under it regardless. Naming the count is what
+   * lets the operator go and fix the stores first.
+   */
+  app.post(`/${API_VERSION}/auth/organization/entities/:entityId/archive`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.entities.manage',
+      moduleId: 'auth',
+    });
+
+    const { entityId } = request.params as { entityId: string };
+    const archived = (request.body as Record<string, unknown>).archived !== false;
+
+    if (archived) {
+      const inUse = await platform.organizations.storesUsingEntity(context.organizationId, entityId);
+      if (inUse > 0) {
+        return reply.status(422).send(
+          failure(
+            [
+              apiError(
+                'validation_failed',
+                'Refused',
+                `${inUse} ${inUse === 1 ? 'store trades' : 'stores trade'} as this entity. ` +
+                  'Move them to another one first.',
+              ),
+            ],
+            { requestId: context.requestId },
+          ),
+        );
+      }
+    }
+
+    const changed = await platform.organizations.setEntityArchived(
+      context.organizationId,
+      entityId,
+      archived,
+    );
+    if (!changed) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No such business entity.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    const profile = await platform.organizations.profile(context.organizationId);
+    return success(profile, { requestId: context.requestId });
+  });
+
   app.get(`/${API_VERSION}/auth/organization/users`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;

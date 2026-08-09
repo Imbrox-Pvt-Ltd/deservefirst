@@ -42,6 +42,10 @@ export interface ContentServices {
    * test does not need a store host to edit a page.
    */
   readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
+  /** A page's recorded edits. Optional so existing constructions kept working. */
+  readonly pageHistory?: (
+    pageId: string,
+  ) => Promise<readonly { id: string; message: string; at: string; changes: readonly { field: string }[] }[]>;
 }
 
 const toPageDto = (page: Page) => ({
@@ -182,6 +186,24 @@ export function contentController(services: ContentServices): ModuleController {
         };
       },
     },
+    {
+      /**
+       * A page's history — what changed and when.
+       *
+       * Explicitly not revisions: the timeline records that a page was edited
+       * and which fields moved, and does not keep the body as it was. There is
+       * nothing to restore to, and the screen says so rather than implying a
+       * capability the data cannot support.
+       */
+      method: 'GET',
+      path: '/pages/:id/history',
+      permission: 'content.read',
+      handle: async (request) => {
+        await pages.get(request.params.id!);
+        return services.pageHistory ? services.pageHistory(request.params.id!) : [];
+      },
+    },
+
     // --- policies --------------------------------------------------------------
     {
       /**

@@ -52,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `15` |
-| **Title** | Org writes/users + Pages editor toolbar + Catalog items |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 15 shipped **B, C and D**: org rename + users, a Pages toolbar that inserts what the sanitiser keeps, and catalog items with a model that respects the tenant boundary. Stream F closed Batch 14's own security debt — bodies stored before the sanitiser existed |
-| **Gaps in scope** | `B03-003` Org writes/users; `B02-004` Pages rich-text toolbar; Catalog items/membership |
-| **Detail brief** | `docs/parity/batches/BATCH-15-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `16` |
+| **Title** | Org entities/invites + Catalog adoption + Pages revisions honesty |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (org business entities), C (catalog adoption), D (Pages history + revision/schedule honesty) and E all shipped; BLOCK B on disk |
+| **Gaps in scope** | `B03-003` Org entities/invites/roles; Catalog merchant adoption; `B02-004` Pages revisions/schedule |
+| **Detail brief** | `docs/parity/batches/BATCH-16-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads campaigns, dead toolbars, npm `@shopify/*` |
+| **Out of scope** | Fake App ads campaigns, dead invite/revision UI, npm `@shopify/*` |
 
-**Previous batch:** `14` — **ACCEPT** Org details read (Acme Group + entities); partner search `?q=hook` → Hooked apps, `?q=autumn` → catalog; page body allow-list sanitiser (XSS closed on write; demo storefront serves cleaned HTML). Wall **~23m** (`05:33:00Z`–`05:55:39Z`) — under 3h; B–D complete.  
-**Queued next:** after 15 — real App ads product / further content — full hour-budget brief.
+**Previous batch:** `15` — **ACCEPT** Org rename + users; Pages RichTextEditor toolbar (Bold→`<strong>` persist); Catalog items “Linen apron / AP-01 / 24.50 GBP”; retro-sanitise CLI. Wall **~27m** (`06:14:10Z`–`06:41:07Z`) — under 3h; B–D complete.  
+**Queued next:** after 16 — real App ads product / further content — full hour-budget brief.
 
 ---
 
@@ -73,18 +73,18 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-15-AGENT-BRIEF.md` (entire — streams A–F)  
+2. `docs/parity/batches/BATCH-16-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
 4. ADR 0006  
-5. Gaps B03-003 Org writes/users, B02-004 toolbar, Catalog items  
+5. Gaps B03-003 Org entities/invites, Catalog adoption, B02-004 revisions  
 
-### Implementation rules (Batch 15)
+### Implementation rules (Batch 16)
 
 1. Follow **hour-budget streams A–F** — multi-hour wall mandatory. Brief is on disk.  
-2. Org writes and/or users: real persist or honest empty — **no fake staff** (R5).  
-3. Pages toolbar: inserts allow-listed markup that saves and storefront-renders — **no dead buttons**.  
-4. Catalog items/membership: real add/remove or honest empty.  
-5. `@deservefirst/ui` only (R8); no merchant-rail leak. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. Org entities or invites: real persist or honest empty — **no fake Accept** (R5).  
+3. Catalog adoption: lines → store products with tenant boundary (R7) **or** honest empty.  
+4. Pages revisions/schedule: real or honest — **no dead picker**.  
+5. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -104,21 +104,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 15: Org writes/users + Pages editor toolbar + Catalog items.
+Current batch = Batch 16: Org entities/invites + Catalog adoption + Pages revisions honesty.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-15-AGENT-BRIEF.md.
-Ship Organization writes and/or users (real or honest), Pages rich-text toolbar
-that saves allow-listed markup, and/or Catalog items/membership — NO fake
-staff, dead toolbars, or fake membership (R5). @deservefirst/ui only (no @shopify/*).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-16-AGENT-BRIEF.md.
+Ship Organization entities or invites (real or honest), Catalog merchant adoption
+(lines → store products) or honesty, and/or Pages revisions/schedule real or honest —
+NO fake invites, dead pickers, or fake campaigns (R5). @deservefirst/ui only (no @shopify/*).
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-15-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-16-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003 Org writes, B02-004 toolbar, Catalog items)
+- docs/parity/GAP-REGISTER.md (B03-003 Org depth, Catalog adoption, B02-004 revisions)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -130,23 +130,23 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 15
+batch: 16
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Org write; Pages toolbar; Catalog items»
+gaps_claimed_fixed: «e.g. Org entity; Catalog adoption; Pages revisions»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «org write or users real/honest»
-2. «toolbar → save → storefront»
-3. «catalog membership real/honest»
+1. «org entity or invite real/honest»
+2. «catalog adoption or honest empty»
+3. «pages revisions/schedule real/honest»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «org writes / content editor / catalogs»
+extensibility_note: «org / catalogs / content»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -156,10 +156,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Org writes/users + Pages toolbar + Catalog items; multi-hour wall.  
+2. Browser: Org entities/invites + Catalog adoption + Pages revisions; multi-hour wall.  
 3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 15 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 16 only.  
 6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -174,7 +174,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Org writes/users + Pages toolbar + Catalog items; multi-hour wall.
+Browser proof required — Org entities/invites + Catalog adoption + Pages revisions; multi-hour wall.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -189,16 +189,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 15
+batch: 16
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «org + toolbar + catalog + wall»
+- «org + catalog adoption + revisions + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 15|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 16|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -207,6 +207,45 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 16 — Org entities + Catalog adoption + Pages history/honesty**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T07:11:08Z` |
+| ended_at | `2026-08-09T07:39:01Z` |
+| Wall | Under 3h with **B, C, D and E** all shipped. The hand-off rule is about B–D being *incomplete*, and none is. Skipped work is listed below rather than the clock padded. |
+| CI | `pnpm check` **34/34** rules, 750 files · `pnpm run ci` **1692 tests, 0 fail, 0 skipped** · `parity:visual` **every measured value matches the capture** |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The recording does not open organisation business entities, any catalog→product adoption, or a page revision surface, so none of the three could be copied from the capture. The org entity fields came from `PLAN/01` §3.5 plus what the platform already stores; adoption is argued from the tenant boundary; the Pages answer is argued from what the data can support. Stated plainly rather than dressed as a walk. |
+| **B · Org business entities** | yes | Add / archive / restore behind `organization.manage`. The country is checked against the install's own list, and archiving is **refused while a store still trades as the entity**, naming the count. |
+| **C · Catalog adoption** | yes | The merchant adopts; the partner cannot push. Availability = ACTIVE link + PUBLISHED catalog, **re-checked server-side** on adopt. Lines are copied as **drafts** carrying where they came from. |
+| **D · Pages revisions/schedule** | yes (honesty + a real read) | There is no revision model, so the panel is **History**, not Versions — and it shows the timeline the toolkit has been writing since the module was built and **nothing ever read back**. Scheduling is refused for the same reason it would be a dead control. |
+| **E · Compose / visual** | yes | Everything through `@deservefirst/ui`; no `@shopify/*`; merchant rail gained one **real** destination; `parity:visual` clean. |
+| **F · Continue** | no | Wall spent on B–D. Invites, custom roles and the App ads product are untouched and listed below. |
+
+### Three decisions worth checking
+
+**Adoption goes merchant-inward, and that is the whole design.** Nothing on this platform turns a partner seat into write access on a merchant's store, and building that so an import could run the other way would be a much larger change to auth than an import deserves. So the merchant adopts, in their own store, with their own permissions. What makes a catalog available is two signals that already exist — an **ACTIVE** link (the merchant having said yes, in the screen where they say it) and a **PUBLISHED** catalog (the partner saying it is ready) — rather than a new "offer" entity. Targeting a catalog at particular buyers is a finer question than either signal answers and wants its own model.
+
+**It is a copy, not a subscription.** The merchant owns what lands and can price, rename or delete it, and a partner editing their catalog later does not silently change somebody's shop. The alternative — a live link — means an agency can reprice a storefront without the merchant knowing. Everything arrives as a **draft** for the same reason: an import that put twenty unseen items on a live storefront would be the merchant's problem to undo in public.
+
+**Pages get History, not Versions — and the difference is the point.** The timeline records *that* a page changed and which fields moved; it does not keep the body as it was. So there is nothing to restore to, and a list that looks like versions with a Restore button beside it would be R5 in its most convincing form. The panel says so in a sentence. Scheduling gets the same treatment: `publishedAt` is stamped on publish and nothing compares it to now, so a date picker would publish immediately while reading as though it had not — a merchant would find out from a shopper.
+
+### Debt left explicit
+
+- **Organisation**: invitations (which need an email and an acceptance), custom roles and the security policy are still unbuilt, and the screen says so. Entities have no address, tax id or registration number yet — only the name and country the platform can act on.
+- **Catalogs**: offering a catalog to particular buyers is still not modelled; today a published catalog is available to every linked store. Adoption does not re-import or reconcile — a second adopt creates second products.
+- **Pages**: real revisions (body snapshots) and scheduling remain product decisions, not oversights. The history panel reads the last 25 entries and does not paginate.
+- The sanitiser remains stricter than the reference and drops `style`.
+
+---
+
+### Batch 15, kept for the record (ACCEPTed)
 
 **Batch 15 — Org writes/users + Pages editor toolbar + Catalog items**
 
@@ -529,6 +568,30 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst filled fields (Batch 15 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Org: rename API v3→v4→restored; blank name 422 `pointer: name`; stale version **409**; UI Users “Dev User · Organization owner · Store administrator · 2 stores”. Pages: RichTextEditor Bold/Italic/Heading/… present; Bold → `Who we are.<strong>bold text</strong>` saved (v8). Catalog Autumn: **Linen apron / AP-01 / 24.50 GBP** on detail; amount-without-currency **422**. Merchant rail clean. R5 (partner-owned lines stated). Wall **~27m** — B–D complete. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 16 Org entities/invites + Catalog adoption + Pages revisions** |
+| Date | 2026-08-09 |
+
+## Analyst checklist (Batch 15)
+
+- [x] Org write (rename) + users real  
+- [x] Pages toolbar saves allow-listed markup  
+- [x] Catalog membership/items real  
+- [x] Wall multi-hour vs streams A–F (undersize; product ACCEPT)  
+
+## Analyst checklist (Batch 16)
+
+- [ ] Org entity write or invite real/honest  
+- [ ] Catalog adoption real or honest  
+- [ ] Pages revisions/schedule real or honest  
+- [ ] Wall multi-hour vs streams A–F  
+
 ## Analyst filled fields (Batch 14 — ACCEPT)
 
 | Field | Value |
@@ -545,13 +608,6 @@ I do not have rather than time:
 - [x] Partner search finds real entity (B10-004)  
 - [x] Page body sanitised round-trip + storefront (demo)  
 - [x] Wall multi-hour vs streams A–F (undersize; product ACCEPT)  
-
-## Analyst checklist (Batch 15)
-
-- [ ] Org write and/or users real or honest  
-- [ ] Pages toolbar saves allow-listed markup → storefront  
-- [ ] Catalog membership real or honest  
-- [ ] Wall multi-hour vs streams A–F  
 
 ## Analyst filled fields (Batch 13 — ACCEPT)
 

@@ -32,6 +32,13 @@ import { duplicatePage, savePage, setPageStatus } from '../app/actions/content';
 import { PageSeoPanel } from './PageSeoPanel';
 import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
 
+export interface PageHistoryEntry {
+  readonly id: string;
+  readonly message: string;
+  readonly at: string;
+  readonly changes: readonly { field: string }[];
+}
+
 export function PageEditor({
   handle,
   page,
@@ -44,10 +51,16 @@ export function PageEditor({
    */
   images = [],
   seo,
+  /**
+   * What the toolkit recorded about this page. Empty for a page created before
+   * anything read the timeline back, which the panel states plainly.
+   */
+  history = [],
 }: {
   handle: string;
   page: PageDto;
   images?: readonly FileDto[];
+  history?: readonly PageHistoryEntry[];
   /**
    * The page's search listing. Absent only if the read failed — the editor
    * still opens, because a merchant fixing a typo should not be blocked by the
@@ -304,6 +317,18 @@ export function PageEditor({
                     </Text>
                   ) : null}
                   <Text as="p" tone="subdued" variant="bodySm">
+                    {/*
+                      * Publishing is a status, not a date the storefront waits
+                      * for: the theme asks whether a page is published and
+                      * nothing compares the date to now. A date picker here
+                      * would publish immediately and read as if it had not —
+                      * the worst kind of dead control, because a merchant would
+                      * only find out from a shopper.
+                      */}
+                    Publishing happens the moment you press Publish. Choosing a future
+                    date is not part of this install.
+                  </Text>
+                  <Text as="p" tone="subdued" variant="bodySm">
                     {/**
                       * Templates are stored on the page and the storefront does
                       * not read them yet, so there is no picker here. A dropdown
@@ -312,6 +337,44 @@ export function PageEditor({
                       */}
                     Every page uses the theme&rsquo;s default template. Choosing a
                     different one is not part of this install.
+                  </Text>
+                </BlockStack>
+              </Box>
+            </Card>
+
+            <Card>
+              <Box padding="400">
+                <BlockStack gap="300">
+                  <Text as="h2" variant="headingSm">History</Text>
+                  {history.length === 0 ? (
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      Nothing recorded yet. Edits made from now on are listed here.
+                    </Text>
+                  ) : (
+                    <BlockStack gap="200">
+                      {history.map((entry) => (
+                        <BlockStack gap="50" key={entry.id}>
+                          <Text as="p" variant="bodySm">{entry.message}</Text>
+                          <Text as="p" tone="subdued" variant="bodySm">
+                            {new Date(entry.at).toLocaleString()}
+                            {entry.changes.length > 0
+                              ? ` · ${entry.changes.map((change) => change.field).join(', ')}`
+                              : ''}
+                          </Text>
+                        </BlockStack>
+                      ))}
+                    </BlockStack>
+                  )}
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {/*
+                      * The distinction this whole panel turns on. The timeline
+                      * records THAT a page changed and which fields moved; it
+                      * does not keep the body as it was. So there is nothing to
+                      * restore to, and a "Restore" button beside these rows
+                      * would be the dead control R5 exists to catch.
+                      */}
+                    This is a record of edits, not saved versions — earlier wording
+                    is not kept, so a past state cannot be restored.
                   </Text>
                 </BlockStack>
               </Box>

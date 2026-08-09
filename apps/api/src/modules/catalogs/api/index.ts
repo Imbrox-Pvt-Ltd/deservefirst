@@ -6,3 +6,4 @@
  */
 
 export * from './catalogs.controller';
+export * from './adoption.controller';

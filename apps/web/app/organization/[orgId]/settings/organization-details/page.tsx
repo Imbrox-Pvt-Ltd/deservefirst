@@ -60,6 +60,17 @@ export default async function OrganizationDetailsPage({
    * people gets the rest of the screen rather than an error — the 403 is an
    * answer, not a failure.
    */
+  /**
+   * The country list comes from the store profile endpoint, which already ships
+   * it — one list, so a company and the stores under it cannot disagree about
+   * which countries exist.
+   */
+  const countries = await apiFetch<{ choices: { countries: { value: string; label: string }[] } }>(
+    '/auth/store-profile',
+  )
+    .then((response) => response.data.choices.countries)
+    .catch(() => []);
+
   const canSeeUsers = session.permissions.includes('organization.users.read');
   let members: OrganizationMemberDto[] = [];
   if (canSeeUsers) {
@@ -76,6 +87,8 @@ export default async function OrganizationDetailsPage({
       members={members}
       canManage={session.permissions.includes('organization.manage')}
       canSeeUsers={canSeeUsers}
+      canManageEntities={session.permissions.includes('organization.entities.manage')}
+      countries={countries}
     />
   );
 }

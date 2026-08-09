@@ -7,7 +7,7 @@
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
-import { PageEditor } from '../../../../../components/PageEditor';
+import { PageEditor, type PageHistoryEntry } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
 import type { FileDto, PageDto, PageSeoDto } from '../../../../../lib/types';
 
@@ -48,7 +48,20 @@ export default async function PageDetail({
       seo = undefined;
     }
 
-    return <PageEditor handle={handle} page={response.data} images={images} seo={seo} />;
+    /**
+     * The page's recorded edits. Same rule as the two reads above: history is
+     * worth showing and never worth blocking an edit for.
+     */
+    let history: PageHistoryEntry[] = [];
+    try {
+      history = [...(await apiFetch<PageHistoryEntry[]>(`/content/pages/${id}/history`)).data];
+    } catch {
+      history = [];
+    }
+
+    return (
+      <PageEditor handle={handle} page={response.data} images={images} seo={seo} history={history} />
+    );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

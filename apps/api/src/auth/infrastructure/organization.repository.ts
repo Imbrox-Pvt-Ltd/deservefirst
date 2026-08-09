@@ -176,6 +176,85 @@ export class SqlOrganizationRepository {
   }
 
   /**
+   * Records a legal entity.
+   *
+   * Written here rather than through the identity repository's own creator
+   * because that one takes a fully-formed domain object with an organisation
+   * already resolved; this screen has an organisation from the session and four
+   * fields from a form.
+   */
+  async addEntity(
+    organizationId: string,
+    entity: {
+      id: string;
+      name: string;
+      countryCode: string;
+      companyType: string | null;
+      taxRegistrationId: string | null;
+    },
+  ): Promise<void> {
+    const writer = writerFor(this.executor, 'adding a business entity');
+    const bind = new Binder(this.dialect);
+
+    const sql = `INSERT INTO ${this.q('business_entities')}
+        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
+         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
+         ${this.q('name')}, ${this.q('country_code')}, ${this.q('company_type')},
+         ${this.q('tax_registration_id')}, ${this.q('archived_at')})
+      VALUES (${bind.add(entity.id)}, ${bind.add(organizationId)}, ${bind.add(null)},
+              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
+              ${bind.add(entity.name)}, ${bind.add(entity.countryCode)},
+              ${bind.add(entity.companyType)}, ${bind.add(entity.taxRegistrationId)}, ${bind.add(null)})`;
+
+    const statement = bind.finish(sql);
+    await writer.execute(statement.sql, statement.parameters);
+  }
+
+  /**
+   * Archives or restores an entity.
+   *
+   * Archived rather than deleted, and the difference matters here more than
+   * most: an entity that invoiced a customer last year has to keep existing for
+   * that invoice to mean anything. Archiving takes it out of the list of
+   * companies a new store can be assigned to and leaves the history alone.
+   */
+  async setEntityArchived(
+    organizationId: string,
+    entityId: string,
+    archived: boolean,
+  ): Promise<boolean> {
+    const writer = writerFor(this.executor, 'archiving a business entity');
+    const bind = new Binder(this.dialect);
+
+    const sql = `UPDATE ${this.q('business_entities')}
+        SET ${this.q('archived_at')} = ${archived ? 'CURRENT_TIMESTAMP(3)' : 'NULL'},
+            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
+            ${this.q('version')} = ${this.q('version')} + 1
+        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('id')} = ${bind.add(entityId)}
+          AND ${this.q('deleted_at')} IS NULL`;
+
+    const statement = bind.finish(sql);
+    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
+    return affectedRows > 0;
+  }
+
+  /** How many live stores trade as this entity — asked before archiving one. */
+  async storesUsingEntity(organizationId: string, entityId: string): Promise<number> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT COUNT(*) AS total FROM ${this.q('stores')}
+        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('business_entity_id')} = ${bind.add(entityId)}
+          AND ${this.q('deleted_at')} IS NULL`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<{ total: number | string }>(
+      statement.sql,
+      statement.parameters,
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  /**
    * Who holds a seat in this organisation.
    *
    * Grouped per person rather than per membership: somebody with access to

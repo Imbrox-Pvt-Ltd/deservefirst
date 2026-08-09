@@ -116,6 +116,37 @@ export class IdentityRuleError extends Error {
  */
 export { normalizeEmail } from '@deservefirst/contracts';
 
+// Core's list, so a company, a store and a warehouse agree about countries.
+import { isCountryCode } from '../../core/reference/countries';
+
+/**
+ * What a legal entity must have before it can be trusted with anything.
+ *
+ * A business entity is what invoices a customer and what a tax registration
+ * hangs off, so the country is not decoration: a rule that asks "where is this
+ * company registered" gets a wrong answer rather than no answer if it is left
+ * free text. Core owns the list so a store, a warehouse and the company that
+ * bills for them cannot disagree about which countries exist.
+ *
+ * The tax registration is optional because a company that has not registered
+ * yet is a real state, and refusing to record the company until it has is how a
+ * merchant ends up keeping it in a spreadsheet instead.
+ */
+export function assertBusinessEntityValid(entity: {
+  name: string;
+  countryCode: string;
+}): void {
+  if (entity.name.trim() === '') {
+    throw new IdentityRuleError('name', 'is required — it is the company that invoices customers');
+  }
+  if (entity.name.trim().length > 255) {
+    throw new IdentityRuleError('name', 'is too long for the field it is stored in');
+  }
+  if (!isCountryCode(entity.countryCode)) {
+    throw new IdentityRuleError('countryCode', 'is not a country this install offers');
+  }
+}
+
 export function assertValidEmail(email: string): void {
   if (!isValidEmail(email)) {
     throw new IdentityRuleError('email', 'is not a valid address');

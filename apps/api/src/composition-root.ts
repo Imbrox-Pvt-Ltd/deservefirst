@@ -118,7 +118,7 @@ import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
 import { PartnerSearchService } from './auth/application/partner-search';
-import { developerPaths } from '@deservefirst/contracts';
+import { developerPaths, moneyFromDecimalString } from '@deservefirst/contracts';
 import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
 import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
@@ -172,6 +172,7 @@ import {
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
+  SqlPageHistoryRepository,
   SqlPageRepository,
   SqlPolicyRepository,
 } from './modules/content/infrastructure';
@@ -196,8 +197,8 @@ import type { StorageProvider } from './core/adapters';
 import type { PartnerModuleController } from './core/http/controller';
 import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
-import { catalogsController } from './modules/catalogs/api';
-import { CatalogService } from './modules/catalogs/application';
+import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
+import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
 import { SqlCatalogItemRepository, SqlCatalogRepository } from './modules/catalogs/infrastructure';
 import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
@@ -1913,6 +1914,9 @@ export async function bootstrap(): Promise<Platform> {
       }),
       contentController({
         pages: pageService,
+        // The toolkit has recorded every page edit since the module was built
+        // and nothing read it back.
+        pageHistory: (pageId) => new SqlPageHistoryRepository(executor, dialect).forPage(pageId),
         /**
          * Where a page can be looked at on the live storefront.
          *
@@ -1951,6 +1955,56 @@ export async function bootstrap(): Promise<Platform> {
       // The merchant's half of the partner gate: store-scoped, so it mounts with
       // the modules. The partner's own half is not store-scoped and does not.
       appsController({ apps: appService }),
+      /**
+       * The merchant's side of a partner catalog.
+       *
+       * Store-scoped, because the merchant adopts into their own store — a
+       * partner seat cannot write here, and building that to make an import
+       * work would be a far larger change to auth than an import deserves.
+       */
+      catalogAdoptionController({
+        adoption: () =>
+          new CatalogAdoptionService({
+            linkedPartners: async (storeId) =>
+              (await partnerService.partnersForStore(storeId as never))
+                // The merchant's own grant is what makes a catalog visible, so
+                // a request they have not accepted yet offers nothing.
+                .filter((entry) => entry.link.status === 'active')
+                .map((entry) => ({ partnerId: entry.partnerId, partnerName: entry.partnerName })),
+            publishedCatalogs: async (partnerId) =>
+              new CatalogService(
+                new SqlCatalogRepository(executor, partnerId, dialect),
+              ).list({ status: 'published' }),
+            itemsFor: async (partnerId, catalogId) =>
+              new SqlCatalogItemRepository(executor, partnerId, dialect).forCatalog(catalogId),
+            createProduct: async (input) => {
+              const created = await new ProductService(
+                products,
+                toolkitPorts,
+                input.storeId as never,
+              ).create({
+                title: input.title,
+                description: input.description ?? '',
+                // Drafts on purpose — see `adopt` for why an import must not
+                // put unseen items on a live storefront.
+                status: 'draft',
+                /**
+                 * Converted through the platform's own decimal parser, not by
+                 * multiplying by 100 here — `moneyFromDecimalString` knows that
+                 * JPY has no minor unit and that "24.50" is 2450 and not 24.5.
+                 *
+                 * A line quoted on request arrives as zero in the store's base
+                 * currency, as a draft, for the merchant to price.
+                 */
+                price:
+                  input.priceAmount && input.priceCurrency
+                    ? moneyFromDecimalString(input.priceAmount, input.priceCurrency)
+                    : moneyFromDecimalString('0', 'USD'),
+              });
+              return { id: created.id, handle: created.handle };
+            },
+          }),
+      }),
       messagesController(new SqlMessageStatus(executor, dialect) as never),
       /**
        * Where old links lead. The route, the permission and the event have been

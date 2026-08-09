@@ -97,6 +97,19 @@ export function coreNavigation(handle: string): NavSection[] {
               permission: 'inventory.read',
             },
             { id: 'transfers', label: 'Transfers', path: storePaths.transfers(handle), permission: 'inventory.read' },
+            /**
+             * Where an agency's catalogue arrives.
+             *
+             * Under Products because what lands IS products — a merchant asking
+             * "where did these come from" is already in their catalogue. Not a
+             * reference row: this one resolves to a real screen.
+             */
+            {
+              id: 'partner-catalogs',
+              label: 'Partner catalogs',
+              path: storePaths.partnerCatalogs(handle),
+              permission: 'catalog.read',
+            },
             soon({ id: 'gift-cards', label: 'Gift cards', path: storePaths.giftCards(handle), permission: 'catalog.read' }),
           ],
         },

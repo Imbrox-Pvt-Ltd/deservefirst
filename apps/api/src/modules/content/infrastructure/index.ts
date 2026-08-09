@@ -14,6 +14,10 @@
 import { type Connection, type ListQuery, type ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
+import { Binder } from '../../../core/database/bind';
+import { requireStoreContext } from '../../../core/tenant-context';
+import type { QueryExecutor } from '../../../core/list-engine';
+import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import {
   blogPostResource,
   policyResource,
@@ -79,6 +83,48 @@ export class SqlPageRepository
       template_suffix: entity.templateSuffix,
       published_at: entity.publishedAt,
     };
+  }
+}
+
+/**
+ * A page's edit history, as the toolkit recorded it.
+ *
+ * NOT revisions. The timeline records that a page was edited and which fields
+ * moved; it does not keep the body as it was, so there is nothing to restore
+ * to. That distinction is the whole reason this is called history on the screen
+ * — a list that looks like versions and cannot restore one is worse than no
+ * list at all.
+ */
+export class SqlPageHistoryRepository {
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly dialect: SqlDialect = postgresDialect,
+  ) {}
+
+  private q(name: string): string {
+    return this.dialect.quoteIdentifier(name);
+  }
+
+  async forPage(
+    pageId: string,
+    limit = 25,
+  ): Promise<readonly { id: string; message: string; at: string; changes: readonly { field: string }[] }[]> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('id')}, ${this.q('message')}, ${this.q('changes')}, ${this.q('created_at')}
+        FROM ${this.q('pages_timeline')}
+        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.history').storeId as string)}
+          AND ${this.q('owner_id')} = ${bind.add(pageId)}
+        ORDER BY ${this.q('created_at')} DESC
+        LIMIT ${bind.add(limit)}`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+
+    return rows.map((row) => ({
+      id: String(row.id),
+      message: String(row.message ?? ''),
+      at: new Date(String(row.created_at)).toISOString(),
+      changes: parseJsonArray<{ field: string }>(row.changes),
+    }));
   }
 }
 

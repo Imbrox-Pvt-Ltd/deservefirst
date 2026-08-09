@@ -39,3 +39,44 @@ export async function renameOrganization(
     return { ok: false, error: 'Could not rename this organisation.' };
   }
 }
+
+/**
+ * The legal companies an organisation trades as.
+ *
+ * Archiving rather than deleting, because an entity that invoiced a customer
+ * last year has to keep existing for that invoice to mean anything.
+ */
+export async function addBusinessEntity(
+  orgId: string,
+  input: { name: string; countryCode: string; companyType?: string; taxRegistrationId?: string },
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch('/auth/organization/entities', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not add that company.' };
+  }
+}
+
+export async function setBusinessEntityArchived(
+  orgId: string,
+  entityId: string,
+  archived: boolean,
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch(`/auth/organization/entities/${entityId}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({ archived }),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not change that company.' };
+  }
+}

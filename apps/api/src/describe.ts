@@ -24,7 +24,7 @@ import { ordersManifest } from './modules/orders/orders.manifest';
 import { paymentsManifest } from './modules/payments/payments.manifest';
 import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
-import { catalogsController } from './modules/catalogs/api';
+import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
@@ -122,6 +122,7 @@ export function describePlatform(): {
       webhooksController(unused),
       partnerController(unused),
       storeProfileController(unused),
+      catalogAdoptionController(unused),
       appsController(unused),
       billingController(unused),
       messagesController(unused),

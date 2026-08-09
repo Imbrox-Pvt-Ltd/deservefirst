@@ -68,23 +68,25 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 ### 2.1 How we work (shuttle protocol) — binding
 
-We do **not** rely on two agents talking to each other. The human copies fixed blocks from `docs/parity/ACTIVE-AGENT-ISSUE.md`.
+Agents still do **not** talk to each other directly. Preferred path is **file handoff + orchestrator**; manual paste remains valid.
+
+**Unattended:** `pnpm parity:loop --max-loops 2` (raise later). Track `docs/parity/STATUS.md` and `docs/parity/handoff/BLOCK-{B,D}.md`. Requires `CURSOR_API_KEY`.
 
 | Step | Who | What |
 |---|---|---|
-| 1 | Human → Coding agent | Paste **BLOCK A** |
-| 2 | Coding agent | Implements current batch only; updates issue file; replies **BLOCK B** only |
-| 3 | Human → Analyst | Paste **BLOCK C** with the agent’s **BLOCK B** in the middle |
-| 4 | Analyst | Browser-verifies; ACCEPT/REJECT; updates gap register + issue file; replies **BLOCK D** only |
-| 5 | Human → Coding agent | Paste **BLOCK D**; if rework or next batch, also paste **BLOCK A** again |
+| 1 | Human / loop → Coding agent | **BLOCK A** (paste or `parity:loop`) |
+| 2 | Coding agent | Implements current batch; writes **BLOCK B** to `docs/parity/handoff/BLOCK-B.md` + chat |
+| 3 | Human / loop → Analyst | **BLOCK C** with BLOCK B, or analyst reads `handoff/BLOCK-B.md` |
+| 4 | Analyst | Browser-verifies; ACCEPT/REJECT; updates gap register + issue file; writes **BLOCK D** to `handoff/BLOCK-D.md` + chat |
+| 5 | Human / loop → Coding agent | **BLOCK D** on REJECT; next **BLOCK A** on ACCEPT |
 
 **Rules for every agent reading the issue file:**
 
 1. Open `ACTIVE-AGENT-ISSUE.md` and follow **only your role section** (`CODING AGENT — START HERE` or `ANALYST — START HERE`).  
-2. Coding agents **ignore BLOCK C and BLOCK D** (analyst/human).  
+2. Coding agents **ignore BLOCK C and BLOCK D** (analyst/human) unless the loop injects a REJECT **BLOCK D** for rework.  
 3. Analysts **do not re-implement the batch** unless verifying; they accept/reject and advance the issue.  
 4. One batch at a time. No next batch until analyst ACCEPT.  
-5. Final chat replies must be the BLOCK B / BLOCK D templates — so the human can copy-paste without editing.  
+5. Final replies must be BLOCK B / BLOCK D **and** written to `docs/parity/handoff/`.  
 6. “Done” means browser proof + standards §5, not green CI alone (§6 R9).
 
 North star: **same URLs, flows, and visual chrome as SC** from login onward (matched with `@deservefirst/ui`, never Shopify kits), WordPress-grade content through APIs, no Shopify-licensed packages, no patch fixes.
