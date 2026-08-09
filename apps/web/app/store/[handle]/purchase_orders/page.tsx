@@ -20,6 +20,24 @@ const COLUMNS = [
   { field: 'lineCount', label: 'Items', defaultVisible: true },
 ];
 
+/**
+ * How far along an order is. `ordered` and `partial` are the two a buyer
+ * chases; the rest are history, which is exactly why a facet beats a tab.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Status',
+    options: [
+      { label: 'Draft', value: 'draft' },
+      { label: 'Ordered', value: 'ordered' },
+      { label: 'Partially received', value: 'partial' },
+      { label: 'Received', value: 'received' },
+      { label: 'Cancelled', value: 'cancelled' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'PurchaseOrder', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'open', entity: 'PurchaseOrder', name: 'Open', query: 'status:ordered', sort: null, columns: [], shared: true, position: 1 },
@@ -59,6 +77,7 @@ export default async function PurchaseOrdersPage({
         urlSegment="purchase_orders"
         resourceName={{ singular: 'purchase order', plural: 'purchase orders' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Create purchase order"

@@ -98,6 +98,23 @@ export function platformContext(): RequestContext {
  * a check that treated them as one would be a single mistake away from handing
  * a customer a merchant's admin surface.
  */
+/**
+ * What a scheduled job runs as, inside one store.
+ *
+ * Not `platformContext()`, which has no store and would make every read here
+ * unscoped. Not `storefrontContext()`, which says a shopper is asking — a job
+ * publishing a page is the platform acting on the merchant's instruction, and
+ * labelling it as a customer would put the wrong actor on every audit line it
+ * produces.
+ */
+export function jobContext(storeId: string): RequestContext {
+  return {
+    ...platformContext(),
+    storeId: storeId as RequestContext['storeId'],
+    actorType: 'system',
+  };
+}
+
 export function storefrontContext(storeId: string): RequestContext {
   return {
     ...platformContext(),

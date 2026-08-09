@@ -83,7 +83,7 @@ import {
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
 import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
-import { getRequestContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
+import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
   DashboardService,
@@ -124,6 +124,8 @@ import { SqlOrganizationRepository } from './auth/infrastructure/organization.re
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
 import { InvitationService } from './auth/application/invitation-service';
 import { RoleService } from './auth/application/role-service';
+import { JobRunner } from './core/jobs';
+import type { QueryExecutor } from './core/list-engine';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
   AppRequestLogger,
@@ -223,6 +225,43 @@ import { SqlRequestRepository } from './modules/orders/infrastructure';
 import { CollectionService, ProductService } from './modules/catalog/application';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
+/**
+ * What each declared job actually does.
+ *
+ * A lookup rather than a field on the declaration, because a manifest is data
+ * — it must stay serialisable and free of imports — while the work needs the
+ * services. Keyed by the declared key, so the two cannot drift without the
+ * boot check above noticing.
+ */
+const JOB_WORK: Readonly<
+  Record<string, (deps: { executor: QueryExecutor; pageService: PageService }) => Promise<void>>
+> = {
+  'content.publish-scheduled': async ({ executor, pageService }) => {
+    /**
+     * Which stores have something due, asked once across the platform.
+     *
+     * The alternative — walking every store on every tick — is a query per
+     * store per minute for a platform where almost no store has anything
+     * scheduled. This read is deliberately outside a store scope and says so;
+     * everything it leads to happens inside one.
+     */
+    const due = await withRequestContext(platformContext(), () =>
+      executor.query<{ store_id: string }>(
+        'SELECT DISTINCT `store_id` FROM `pages` ' +
+          "WHERE `deleted_at` IS NULL AND `status` = 'draft' " +
+          'AND `scheduled_at` IS NOT NULL AND `scheduled_at` <= ?',
+        [new Date()],
+      ),
+    );
+
+    for (const row of due) {
+      // Each store's publishing happens in that store's own context, so the
+      // tenant guard is satisfied by the same rule as a request.
+      await withRequestContext(jobContext(String(row.store_id)), () => pageService.publishDue());
+    }
+  },
+};
+
 export interface Platform {
   readonly registry: ModuleRegistry;
   /**
@@ -243,6 +282,8 @@ export interface Platform {
   readonly organizations: SqlOrganizationRepository;
   readonly invitations: InvitationService;
   readonly roles: RoleService;
+  /** The scheduler. Registered at build, started by the transport. */
+  readonly jobs: JobRunner;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -775,6 +816,22 @@ export async function bootstrap(): Promise<Platform> {
     );
     return rows[0]?.base_currency ?? 'USD';
   };
+
+  /**
+   * The central scheduler the manifest contract has always referred to.
+   *
+   * Built here so a job is wired the way everything else is — from ports — and
+   * NOT started here: `start()` is the transport's call, so a test, a CLI
+   * command or a script that constructs the platform does not begin publishing
+   * things as a side effect of existing.
+   */
+  const jobs = new JobRunner({
+    now: () => new Date(),
+    // eslint-disable-next-line no-console
+    warn: (message, error) => console.warn(message, error ?? ''),
+    // eslint-disable-next-line no-console
+    info: (message) => console.log(message),
+  });
 
   const locations = new SqlLocationRepository(executor, dialect);
   const levels = new SqlLevelRepository(executor, dialect);
@@ -1648,7 +1705,27 @@ export async function bootstrap(): Promise<Platform> {
     },
   );
 
+  /**
+   * The declared jobs, wired to the services that do the work.
+   *
+   * Registered from the REGISTRY rather than listed here, so a module that
+   * declares a job gets it run — and a module that declares one nothing
+   * answers is refused loudly at boot rather than silently never running.
+   */
+  for (const { moduleId, item } of registry.jobs()) {
+    const work = JOB_WORK[item.key];
+    if (!work) {
+      throw new Error(
+        `The ${moduleId} module declares job "${item.key}" and nothing implements it. ` +
+          'A declared job that never runs is the "installed but invisible" failure the ' +
+          'manifest contract exists to prevent.',
+      );
+    }
+    jobs.register({ ...item, run: () => work({ executor, pageService }) });
+  }
+
   return {
+    jobs,
     storage: { provider: storageProvider, config: storageConfig },
     /**
      * Built per organisation, like every other scoped service here: a catalog

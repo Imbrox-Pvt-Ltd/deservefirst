@@ -1858,6 +1858,42 @@ async function start(): Promise<void> {
     return reply.status(201).send(success(created, { requestId: context.requestId }));
   });
 
+  app.post(`/${API_VERSION}/auth/organization/roles/:roleId`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.manage',
+      moduleId: 'auth',
+    });
+
+    const { roleId } = request.params as { roleId: string };
+    const body = request.body as Record<string, unknown>;
+    await platform.roles.update({
+      organizationId: context.organizationId,
+      roleId,
+      name: String(body.name ?? ''),
+      description: body.description === undefined ? null : String(body.description),
+      permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
+      // The same ceiling as creating one: you cannot raise a role above yourself
+      // by editing it either, which is the door left open when only create is
+      // guarded.
+      actingPermissions: context.permissions,
+    });
+
+    return success({ roles: await platform.roles.list(context.organizationId) }, {
+      requestId: context.requestId,
+    });
+  });
+
   app.post(`/${API_VERSION}/auth/organization/roles/:roleId/delete`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;
@@ -3699,6 +3735,15 @@ async function start(): Promise<void> {
    * writing that down here because "it worked on one box" is exactly how
    * duplicate deliveries reach production.
    */
+  /**
+   * The scheduler starts here and nowhere else.
+   *
+   * Building the platform must not begin publishing things — a CLI command or
+   * a test constructs the same object. Starting is the transport's decision,
+   * and this is the only place that makes it.
+   */
+  platform.jobs.start();
+
   const drainTimer = setInterval(() => {
     void platform.appRequestLogger.flush().catch(() => {
       // Already reported by the logger's own error hook.
@@ -3716,6 +3761,7 @@ async function start(): Promise<void> {
     // just a gap in the record at exactly the times somebody looks.
     await platform.appRequestLogger.flush().catch(() => {});
     clearInterval(drainTimer);
+    platform.jobs.stop();
     await app.close();
     await platform.shutdown();
     process.exit(0);

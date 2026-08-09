@@ -17,6 +17,23 @@ const COLUMNS = [
   { field: 'lineCount', label: 'Items', defaultVisible: true },
 ];
 
+/**
+ * Where a transfer has got to, as the resource declares it. The one question
+ * somebody opens this list to answer.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Status',
+    options: [
+      { label: 'Draft', value: 'draft' },
+      { label: 'In transit', value: 'in-transit' },
+      { label: 'Received', value: 'received' },
+      { label: 'Cancelled', value: 'cancelled' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Transfer', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'transit', entity: 'Transfer', name: 'In transit', query: 'status:in-transit', sort: null, columns: [], shared: true, position: 1 },
@@ -55,6 +72,7 @@ export default async function TransfersPage({
         urlSegment="transfers"
         resourceName={{ singular: 'transfer', plural: 'transfers' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Create transfer"

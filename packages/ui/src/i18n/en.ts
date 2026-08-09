@@ -80,5 +80,9 @@ export const EN: Catalogue = {
   'organization.roles.notYours': 'you do not have this yourself',
   'organization.roles.create': 'Create role',
   'organization.roles.delete': 'Delete',
+  'organization.roles.edit': 'Edit',
+  'organization.roles.cancelEdit': 'Cancel',
+  'organization.roles.save': 'Save role',
+  'organization.roles.editing': 'Editing an existing role. Saving replaces what it can do.',
   'organization.roles.failed': 'Could not save that role.',
 };

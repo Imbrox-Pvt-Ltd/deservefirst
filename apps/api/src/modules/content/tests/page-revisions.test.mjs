@@ -34,6 +34,7 @@ const build = () => {
     status: 'published',
     templateSuffix: null,
     publishedAt: new Date('2026-01-01'),
+    scheduledAt: null,
     version: 4,
   };
   const rows = [];
@@ -56,6 +57,8 @@ const build = () => {
       return { ...page };
     },
     list: async () => ({ nodes: [], pageInfo: {} }),
+    dueForPublish: async (at) =>
+      page.status === 'draft' && page.scheduledAt && page.scheduledAt <= at ? [{ ...page }] : [],
   };
 
   const toolkit = {
@@ -63,6 +66,9 @@ const build = () => {
     slugify: (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     disambiguate: (base) => base,
     recordTimeline: async () => {},
+    // `setStatus` announces publication for the sitemap to hear.
+    emit: async () => {},
+    now: () => new Date('2026-08-09T00:00:00Z'),
   };
 
   const revisions = {
@@ -168,6 +174,7 @@ test('a page whose versions cannot be written still saves', async () => {
       update: async (next) => ({ ...next }),
       insert: async (record) => record,
       list: async () => ({ nodes: [], pageInfo: {} }),
+      dueForPublish: async () => [],
     },
     { newId: () => 'x', slugify: (v) => v, disambiguate: (v) => v, recordTimeline: async () => {} },
     undefined,
@@ -186,4 +193,81 @@ test('a page whose versions cannot be written still saves', async () => {
   // the merchant's work, which is the larger harm by a distance.
   const saved = await broken.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
   assert.equal(saved.body, '<p>Second</p>');
+});
+
+// ------------------------------------------------------- publishing on a promise
+
+test('a page can be promised to a future moment', async () => {
+  const { service, page } = build();
+  page.status = 'draft';
+
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+  assert.equal(page.scheduledAt.toISOString(), '2027-01-01T09:00:00.000Z');
+  assert.equal(page.status, 'draft', 'promising must not publish it now');
+});
+
+test('a moment that has already passed is refused', async () => {
+  /**
+   * Either a typo or an intent to publish now — and the second is a button
+   * that already exists. Accepting it would publish on the next tick, seconds
+   * later, which reads as the platform ignoring the date.
+   */
+  const { service, page } = build();
+  // A draft, so the refusal under test is the one about the moment rather than
+  // the one about being published already.
+  page.status = 'draft';
+
+  await assert.rejects(
+    () => service.schedule('p1', 4, new Date('2020-01-01T00:00:00Z')),
+    (error) => /already passed/.test(error.message),
+  );
+});
+
+test('a published page cannot also be waiting to publish', async () => {
+  /**
+   * Defended twice on purpose, and this asserts the OUTER one. The service
+   * refuses with an explanation a merchant can act on; the domain invariant
+   * refuses the combination outright, so removing the service check still
+   * refuses — with a message written for a developer. Asserting the service's
+   * own sentence is what keeps the merchant-facing half honest.
+   */
+  const { service } = build();
+  await assert.rejects(
+    () => service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z')),
+    (error) => /nothing left to schedule/.test(error.message),
+  );
+});
+
+test('publishing clears the promise in the same write', async () => {
+  /**
+   * Two writes would leave a window where a page is published and still due,
+   * and a scheduler running in that window publishes it again.
+   */
+  const { service, page } = build();
+  page.status = 'draft';
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+
+  await service.setStatus('p1', page.version, 'published');
+  assert.equal(page.status, 'published');
+  assert.equal(page.scheduledAt, null);
+});
+
+test('publishDue publishes what is due and nothing else', async () => {
+  const { service, page } = build();
+  page.status = 'draft';
+  page.scheduledAt = new Date('2026-08-01T09:00:00Z');
+
+  const published = await service.publishDue();
+  assert.equal(published.length, 1);
+  assert.equal(page.status, 'published');
+  assert.equal(page.scheduledAt, null, 'a published page carries no stale promise');
+});
+
+test('null cancels the promise', async () => {
+  const { service, page } = build();
+  page.status = 'draft';
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+
+  await service.schedule('p1', page.version, null);
+  assert.equal(page.scheduledAt, null);
 });

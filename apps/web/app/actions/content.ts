@@ -92,6 +92,24 @@ export async function restorePageRevision(handle: string, id: string, revisionId
   );
 }
 
+/**
+ * Promises to publish a page at a moment, or withdraws the promise.
+ *
+ * One action for both, because clearing the date IS un-scheduling — two paths
+ * for one decision is how they drift.
+ */
+export async function schedulePage(
+  handle: string,
+  id: string,
+  version: number,
+  scheduledAt: string | null,
+) {
+  return call<PageDto>(handle, `/content/pages/${id}/schedule`, 'POST', { version, scheduledAt }, [
+    '/pages',
+    `/pages/${id}`,
+  ]);
+}
+
 export async function duplicatePage(handle: string, id: string) {
   return call<PageDto>(handle, `/content/pages/${id}/duplicate`, 'POST', {}, ['/pages']);
 }

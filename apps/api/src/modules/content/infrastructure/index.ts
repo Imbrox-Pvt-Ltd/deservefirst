@@ -52,6 +52,7 @@ interface PageRow extends Record<string, unknown> {
   status: string;
   template_suffix: string | null;
   published_at: Date | string | null;
+  scheduled_at: Date | string | null;
   version: number;
 }
 
@@ -72,6 +73,7 @@ export class SqlPageRepository
       status: row.status as Page['status'],
       templateSuffix: row.template_suffix,
       publishedAt: row.published_at ? new Date(row.published_at as string) : null,
+      scheduledAt: row.scheduled_at ? new Date(row.scheduled_at as string) : null,
       version: Number(row.version),
     };
   }
@@ -84,7 +86,36 @@ export class SqlPageRepository
       status: entity.status,
       template_suffix: entity.templateSuffix,
       published_at: entity.publishedAt,
+      scheduled_at: entity.scheduledAt,
     };
+  }
+
+  /**
+   * Drafts whose moment has arrived.
+   *
+   * Store-scoped like every other read here, which is what makes the scheduler
+   * run per store rather than across the platform: the job asks each tenant
+   * this question inside that tenant's context, and the guard refuses it
+   * otherwise.
+   *
+   * Bounded, because a scheduler must not read an unbounded set into memory if
+   * a store schedules a thousand pages for one minute — the rest arrive on the
+   * next tick, a minute later.
+   */
+  async dueForPublish(at: Date, limit = 100): Promise<readonly Page[]> {
+    const bind = new Binder(this.dialect);
+    const q = (name: string) => this.dialect.quoteIdentifier(name);
+    const sql = `SELECT * FROM ${q('pages')}
+        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('content.pages.due').storeId as string)}
+          AND ${q('deleted_at')} IS NULL
+          AND ${q('status')} = ${bind.add('draft')}
+          AND ${q('scheduled_at')} IS NOT NULL
+          AND ${q('scheduled_at')} <= ${bind.add(at)}
+        ORDER BY ${q('scheduled_at')} ASC
+        LIMIT ${bind.add(limit)}`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<PageRow>(statement.sql, statement.parameters);
+    return rows.map((row) => this.toDomain(row));
   }
 }
 

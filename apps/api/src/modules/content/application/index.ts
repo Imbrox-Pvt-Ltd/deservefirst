@@ -46,6 +46,8 @@ export interface PageRepository {
   insert(page: Page): Promise<Page>;
   update(page: Page, expectedVersion: number): Promise<Page>;
   softDelete(id: string): Promise<void>;
+  /** Drafts whose scheduled moment has arrived, for the store in context. */
+  dueForPublish(at: Date): Promise<readonly Page[]>;
 }
 
 export interface DefinitionRepository {
@@ -261,6 +263,7 @@ export class PageService {
       status: 'draft',
       templateSuffix: null,
       publishedAt: null,
+      scheduledAt: null,
       version: 1,
     };
 
@@ -502,6 +505,15 @@ export class PageService {
       status,
       publishedAt:
         status === 'published' ? (current.publishedAt ?? this.toolkit.now()) : current.publishedAt,
+      /**
+       * Publishing clears any promise to publish, in the SAME write.
+       *
+       * Two writes would leave a window where a page is published and still
+       * due, and the scheduler running in that window would publish it again.
+       * The domain refuses the combination outright, so this is also what keeps
+       * `assertPageValid` satisfied.
+       */
+      scheduledAt: status === 'published' ? null : current.scheduledAt,
       version: current.version + 1,
     };
 
@@ -518,6 +530,79 @@ export class PageService {
       handle: saved.handle,
     });
     return saved;
+  }
+
+  /**
+   * Promises to publish a page at a moment.
+   *
+   * Refused in the past, because a schedule that has already gone by is either
+   * a typo or an intent to publish now — and the second is a button that
+   * already exists. Refused on a published page for the same reason the domain
+   * refuses it: there is nothing left to promise.
+   *
+   * `null` cancels, which is the same call rather than a second endpoint: a
+   * merchant clearing the date is un-scheduling, and two paths for one act is
+   * how they drift.
+   */
+  async schedule(id: string, expectedVersion: number, at: Date | null): Promise<Page> {
+    const current = await this.get(id);
+
+    if (at !== null) {
+      if (current.status === 'published') {
+        throw new ContentInvariantError(
+          'scheduledAt',
+          'that page is already published — there is nothing left to schedule',
+        );
+      }
+      if (at.getTime() <= this.now().getTime()) {
+        throw new ContentInvariantError(
+          'scheduledAt',
+          'that moment has already passed — pick a future one, or publish it now',
+        );
+      }
+    }
+
+    const next: Page = { ...current, scheduledAt: at, version: current.version + 1 };
+    assertPageValid(next);
+    const saved = await this.repository.update(next, expectedVersion);
+
+    await this.toolkit.recordTimeline({
+      ownerId: saved.id,
+      message:
+        at === null
+          ? `page "${saved.title}" is no longer scheduled`
+          : `page "${saved.title}" scheduled to publish ${at.toISOString()}`,
+      changes: [{ field: 'scheduledAt', from: current.scheduledAt, to: at }],
+    });
+    return saved;
+  }
+
+  /**
+   * Publishes everything whose moment has come, for the store in context.
+   *
+   * The scheduler calls this. It reads through the repository rather than
+   * writing statuses directly so a scheduled publish and a merchant pressing
+   * Publish do exactly the same thing — the same invariants, the same timeline
+   * entry, the same event for the sitemap to hear.
+   */
+  async publishDue(): Promise<readonly Page[]> {
+    const due = await this.repository.dueForPublish(this.now());
+    const published: Page[] = [];
+
+    for (const page of due) {
+      try {
+        // Cleared FIRST in the same write as the status, via setStatus below —
+        // see `clearSchedule`. A page that published but kept its promise would
+        // be found due again on the next tick.
+        published.push(await this.setStatus(page.id, page.version, 'published'));
+      } catch (error) {
+        // One page's failure must not stop the others: a stale version means
+        // somebody edited it a moment ago, and the next tick will find it.
+        console.warn(`[content] could not publish scheduled page ${page.id}:`, error);
+      }
+    }
+
+    return published;
   }
 
   async delete(id: string): Promise<void> {

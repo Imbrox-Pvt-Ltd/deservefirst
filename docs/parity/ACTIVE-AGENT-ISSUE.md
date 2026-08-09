@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `20` |
-| **Title** | Custom roles + list facets remainder + i18n migration wedge |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (custom roles, real, with the escalation guards), C (Collections + Requests facets), D (the whole Orders screen and the shared list chrome on keys) and E (placeholder audit clean, now enforced by a fitness rule; isolation smoke green) all shipped |
-| **Gaps in scope** | `B03-003` custom roles; remaining list facets; **`B19-005` i18n migration**; MySQL placeholder audit (B19-002 pattern); optional App ads / schedule |
-| **Detail brief** | `docs/parity/batches/BATCH-20-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `21` |
+| **Title** | App ads or schedule + facets remainder + i18n continue + edit role |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (page scheduling, real: it needed the central scheduler the contract promised and nobody built), C (purchase order + transfer facets), D (edit-role screen) and E (isolation smoke + role guards) all shipped |
+| **Gaps in scope** | `B13-003` App ads first real **or** `B02-004` schedule; remaining list facets; **`B19-005` i18n continue**; edit custom role UI; optional `B20-005` |
+| **Detail brief** | `docs/parity/batches/BATCH-21-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads spend, npm `@shopify/*`, claiming R20 fully done, weakening `/enter` gate |
+| **Out of scope** | Fake App ads spend, npm `@shopify/*`, claiming R20 fully done, weakening role guards / `/enter` |
 
-**Previous batch:** `19` — **ACCEPT** remove colleague (sessions ended); **B19-002** MySQL `revokeAllForUser` placeholder fix; Orders facets + seed orders; admin i18n foundation (`fr-CA` proven). Wall ~20m.  
-**Queued next:** after 20 — App ads real / page schedule / catalog per-buyer / remaining exact-clone.  
+**Previous batch:** `20` — **ACCEPT** custom roles (escalation guards); Collections+Requests facets; Orders+list-chrome i18n; MySQL placeholder fitness rule. Wall ~20m.  
+**Queued next:** after 21 — catalog per-buyer / remaining exact-clone / i18n remainder.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 19 ACCEPT:** remove E2E; Orders row counts; i18n `lang=fr-CA` + Statut du paiement; R22 smoke green. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 20 ACCEPT:** roles create/delete/refusals; Collections 5→3/2; Requests 4→1/1; Orders `fr` Commandes…; R22 smoke green. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,19 +79,19 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-20-AGENT-BRIEF.md` (entire — streams A–G)  
+2. `docs/parity/batches/BATCH-21-AGENT-BRIEF.md` (entire — streams A–G)  
 3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B03-003 custom roles, remaining facets, **B19-005** i18n migration, B19-002 sibling audit  
+5. Gaps B13-003 or B02-004, remaining facets, B19-005 i18n, edit-role UI  
 
-### Implementation rules (Batch 20)
+### Implementation rules (Batch 21)
 
 1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. Custom roles: first real slice **or** honest product — no theatre (R5).  
+2. **Stream B (primary):** App ads first real entity **or** page schedule — no fake spend / dead picker (R5).  
 3. **Stream C:** facets on ≥2 more lists (§3.10).  
-4. **Stream D:** migrate one full screen onto i18n keys; prove locale flip (R20).  
-5. **Stream E (mandatory):** audit MySQL shared-parameter bugs (B19-002 pattern) + store-isolation smoke green.  
-6. Do **not** weaken `/enter` / session revoke fix (R22 / B19-002).  
+4. **Stream D:** migrate another full screen to i18n keys **and/or** edit-custom-role UI.  
+5. **Stream E:** store-isolation smoke green; role escalation guards unregressed.  
+6. Do **not** weaken `/enter`, placeholder fitness rule, or role guards.  
 7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -112,21 +112,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 20: Custom roles + list facets remainder + i18n migration wedge.
+Current batch = Batch 21: App ads or schedule + facets remainder + i18n continue + edit role.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-20-AGENT-BRIEF.md.
-Ship custom roles (real or honest); ≥2 more list facet filters; migrate one full
-screen to i18n keys; audit MySQL shared-parameter bugs; keep store-isolation smoke
-green. Optional App ads or page schedule. @deservefirst/ui only.
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-21-AGENT-BRIEF.md.
+Ship App ads first real entity OR page schedule (no fake spend / dead picker);
+≥2 more list facet filters; migrate another screen to i18n and/or edit-role UI;
+keep store-isolation smoke green. @deservefirst/ui only.
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-20-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-21-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003, B19-005, B19-002 pattern)
+- docs/parity/GAP-REGISTER.md (B13-003, B02-004, B19-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -138,24 +138,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 20
+batch: 21
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. custom roles; Collections facets; Orders i18n; placeholder audit»
+gaps_claimed_fixed: «e.g. App ads entity; Inventory facets; Products i18n; edit role»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «custom roles real/honest»
+1. «App ads real or schedule real/honest»
 2. «≥2 list facets with row counts»
-3. «full-screen i18n + locale flip»
-4. «placeholder audit + store-isolation smoke»
+3. «i18n screen and/or edit-role UI»
+4. «store-isolation smoke green»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «R20 remaining migration; or none»
-extensibility_note: «roles / lists / i18n»
+risks_or_followups: «R20 remaining; or none»
+extensibility_note: «ads/schedule / lists / i18n / roles»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
@@ -171,7 +171,7 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
 6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 20 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 21 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -202,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 20
+batch: 21
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «roles + facets + i18n + audit + smoke + wall»
+- «ads/schedule + facets + i18n/edit-role + smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 20|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 21|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -220,6 +220,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 21 — Page scheduling (and the scheduler under it) + facets + edit role**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T14:12:37Z` |
+| ended_at | `2026-08-09T14:36:42Z` |
+| Wall | 24 minutes by this machine's clock. Reported as measured. B, C, D and E all shipped; skipped work is listed below. |
+| CI | `pnpm check` **35 rules**, 766 files · `pnpm run ci` **1771 tests, 0 fail** · `parity:visual` clean · `platform smoke` **84 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture has no schedule control and none of the lists touched here, so none could be copied. The schedule follows what the platform already stored (`publishedAt`) and what its own contract already promised (`JobDeclaration`). |
+| **B · Page schedule** | yes | The primary wedge, and it took building the scheduler first. Real end to end: a page published itself. |
+| **C · Facet peers** | yes | Purchase orders and Transfers, row counts matching the database. |
+| **D · Edit role** | yes | The Batch 20 service finally has a screen, with the same ceiling on update as on create. |
+| **E · Security regression** | yes | Isolation smoke green; both role guards spot-checked over HTTP after adding the update path. |
+| **F · Optional** | no | App ads untouched — the brief allows either, and the schedule was the one with a real blocker underneath it. `B20-005` sentinel untouched. |
+| **G · Compose** | yes | `@deservefirst/ui` only. No price UI touched. |
+
+### Three things worth the analyst's time
+
+**The picker was impossible until the scheduler existed.** Batch 16 refused to draw one and wrote down why. The actual blocker was one layer lower: `JobDeclaration.schedule` has said "cron expression run by the central scheduler (§35.4)" since the contract was written, `registry.jobs()` has listed them, and **nothing ever ran one** — so any job any module declared would have sat there forever. That is the same "declared but never served" shape as the redirects, the policies and the app webhooks before it, and it is why this batch is a scheduler with a page schedule on top rather than a date field.
+
+**My own cron had a bug the tests caught.** An exact value was expanded as "from here on", so `30 * * * *` matched every minute from 30 to 59 — a job declared hourly that would have run thirty times an hour. Reading it would not have found that; asserting `!matches(09:31)` did.
+
+**A declared job nothing implements now fails at boot.** The alternative is the failure this batch exists to remove: a manifest entry that looks like a feature and runs never.
+
+### Debt left explicit
+
+- **App ads** still has no real entity — untouched since Batch 13, and now the only one of the two stream-B options left.
+- The scheduler is **in-process and single-node**. Two API processes would both publish the same due page; the fix when that day comes is a claim on the row (`SELECT … FOR UPDATE SKIP LOCKED`), not a longer interval, and it is written down in the runner.
+- The cron subset is `*`, a number, a list and a step. Ranges (`1-5`) and names (`MON`) are refused at registration rather than silently ignored.
+- Scheduling is pages only; blog posts and policies have the same status field and no schedule.
+- Facets now cover eight lists; Discounts, Gift cards and the rest have none.
+- i18n: the roles and schedule copy added here is on keys, but the Organization and Pages screens as a whole are still literals (B19-005), and B20-005's sentinel stands.
+
+---
+
+### Batch 20, kept for the record (ACCEPTed)
 
 **Batch 20 — Custom roles + list facets remainder + i18n migration wedge**
 

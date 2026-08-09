@@ -39,6 +39,7 @@ import {
   renameOrganization,
   createRole,
   deleteRole,
+  updateRole,
   removeMember,
   revokeInvitation,
   setBusinessEntityArchived,
@@ -153,17 +154,29 @@ export function OrganizationDetails({
   const [roleName, setRoleName] = useState('');
   const [rolePermissions, setRolePermissions] = useState<readonly string[]>([]);
 
+  /** Which role the one form is currently editing, or null when creating. */
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const startEdit = (role: RoleDto) => {
+    setEditing(role.id);
+    setRoleName(role.name);
+    setRolePermissions(role.permissions);
+  };
+
   const saveRole = () =>
     startTransition(async () => {
       setError(null);
-      const result = await createRole(profile.id, {
-        name: roleName,
-        permissions: rolePermissions,
-      });
+      const result = editing
+        ? await updateRole(profile.id, editing, {
+            name: roleName,
+            permissions: rolePermissions,
+          })
+        : await createRole(profile.id, { name: roleName, permissions: rolePermissions });
       if (!result.ok) {
         setError(result.error ?? t('organization.roles.failed'));
         return;
       }
+      setEditing(null);
       setRoleName('');
       setRolePermissions([]);
       router.refresh();
@@ -644,9 +657,20 @@ export function OrganizationDetails({
                     })}
                   </Text>
                   {canManageUsers && !role.system ? (
-                    <Button size="slim" loading={pending} onClick={() => discardRole(role.id)}>
-                      {t('organization.roles.delete')}
-                    </Button>
+                    <>
+                      <Button
+                        size="slim"
+                        loading={pending}
+                        onClick={() => (editing === role.id ? setEditing(null) : startEdit(role))}
+                      >
+                        {editing === role.id
+                          ? t('organization.roles.cancelEdit')
+                          : t('organization.roles.edit')}
+                      </Button>
+                      <Button size="slim" loading={pending} onClick={() => discardRole(role.id)}>
+                        {t('organization.roles.delete')}
+                      </Button>
+                    </>
                   ) : null}
                 </InlineStack>
               ))}
@@ -654,6 +678,16 @@ export function OrganizationDetails({
 
             {canManageUsers && grantable.length > 0 ? (
               <BlockStack gap="200">
+                {editing ? (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {/*
+                      * One form for both, because they collect the same thing.
+                      * A second create form that happened to be pre-filled is
+                      * how the two drift into disagreeing about what a role is.
+                      */}
+                    {t('organization.roles.editing')}
+                  </Text>
+                ) : null}
                 <TextField
                   label={t('organization.roles.name')}
                   value={roleName}
@@ -694,7 +728,7 @@ export function OrganizationDetails({
                     disabled={roleName.trim() === '' || rolePermissions.length === 0}
                     onClick={saveRole}
                   >
-                    {t('organization.roles.create')}
+                    {editing ? t('organization.roles.save') : t('organization.roles.create')}
                   </Button>
                 </div>
               </BlockStack>

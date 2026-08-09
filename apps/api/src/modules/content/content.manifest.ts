@@ -35,7 +35,25 @@ export const contentManifest: ModuleManifest = {
     { module: 'auth', type: 'required' },
   ],
 
-  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo'],
+  /**
+   * Publishing pages whose moment has come.
+   *
+   * Every minute, because the smallest unit a merchant can choose is a minute
+   * and a page promised for 09:00 should not appear at 09:15. The job is
+   * tenant-scoped: it walks the stores that actually have something due rather
+   * than every store on the platform.
+   */
+  jobs: [
+    {
+      key: 'content.publish-scheduled',
+      label: 'Publish scheduled pages',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
+  ],
+
+  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo', 'jobs'],
 
   entities: [
     {

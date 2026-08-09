@@ -28,7 +28,19 @@ import {
   TextField,
 } from '@deservefirst/ui';
 
-import { duplicatePage, restorePageRevision, savePage, setPageStatus } from '../app/actions/content';
+import {
+  duplicatePage,
+  restorePageRevision,
+  savePage,
+  schedulePage,
+  setPageStatus,
+} from '../app/actions/content';
+
+/** What `datetime-local` expects: local wall-clock, no zone, to the minute. */
+function toLocalInput(at: Date): string {
+  const local = new Date(at.getTime() - at.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
 import { PageSeoPanel } from './PageSeoPanel';
 import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
 
@@ -97,6 +109,21 @@ export function PageEditor({
   const [picking, setPicking] = useState(false);
   /** Which version is expanded for a look before anybody restores it. */
   const [previewing, setPreviewing] = useState<string | null>(null);
+  /**
+   * The picker's own value, in the browser's zone — `datetime-local` has no
+   * offset, so it is converted to an instant on the way out and never stored
+   * half-converted.
+   */
+  const [schedule, setSchedule] = useState(
+    page.scheduledAt ? toLocalInput(new Date(page.scheduledAt)) : '',
+  );
+
+  const saveSchedule = (at: string | null) =>
+    startTransition(async () => {
+      const result = await schedulePage(handle, page.id, page.version, at);
+      if (result.ok) setSchedule(at ? toLocalInput(new Date(at)) : '');
+      report(result);
+    });
 
   const restore = (revisionId: string) =>
     startTransition(async () => {
@@ -348,18 +375,47 @@ export function PageEditor({
                       First published {new Date(page.publishedAt).toLocaleDateString()}
                     </Text>
                   ) : null}
-                  <Text as="p" tone="subdued" variant="bodySm">
-                    {/*
-                      * Publishing is a status, not a date the storefront waits
-                      * for: the theme asks whether a page is published and
-                      * nothing compares the date to now. A date picker here
-                      * would publish immediately and read as if it had not —
-                      * the worst kind of dead control, because a merchant would
-                      * only find out from a shopper.
-                      */}
-                    Publishing happens the moment you press Publish. Choosing a future
-                    date is not part of this install.
-                  </Text>
+                  {page.status === 'published' ? null : (
+                    <BlockStack gap="200">
+                      {/*
+                        * A real picker now, because something acts on it. Batch 16
+                        * refused to draw one and said so: `publishedAt` was stamped
+                        * on publish and nothing compared a date to now, so a picker
+                        * would have published immediately while reading as though it
+                        * had not. The platform's scheduler — declared in the manifest
+                        * contract from the beginning and never built — now runs every
+                        * minute and publishes what is due.
+                        */}
+                      <TextField
+                        label="Schedule publication"
+                        type="datetime-local"
+                        value={schedule}
+                        autoComplete="off"
+                        disabled={pending}
+                        onChange={setSchedule}
+                        helpText={
+                          page.scheduledAt
+                            ? `Goes live ${new Date(page.scheduledAt).toLocaleString()}. Times are your browser's.`
+                            : 'Leave empty to publish by hand. Times are your browser’s.'
+                        }
+                      />
+                      <InlineStack gap="200">
+                        <Button
+                          size="slim"
+                          loading={pending}
+                          disabled={schedule === ''}
+                          onClick={() => saveSchedule(new Date(schedule).toISOString())}
+                        >
+                          Schedule
+                        </Button>
+                        {page.scheduledAt ? (
+                          <Button size="slim" loading={pending} onClick={() => saveSchedule(null)}>
+                            Cancel schedule
+                          </Button>
+                        ) : null}
+                      </InlineStack>
+                    </BlockStack>
+                  )}
                   <Text as="p" tone="subdued" variant="bodySm">
                     {/**
                       * Templates are stored on the page and the storefront does

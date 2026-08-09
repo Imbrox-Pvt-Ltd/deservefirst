@@ -17,6 +17,8 @@ export interface Page {
   readonly status: PageStatus;
   readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
+  /** When it should publish itself. Null once honoured, or never set. */
+  readonly scheduledAt: Date | null;
   readonly version: number;
 }
 
@@ -50,6 +52,21 @@ export function assertPageValid(page: Page): void {
   }
   if (page.status === 'published' && page.publishedAt === null) {
     throw new ContentInvariantError('publishedAt', 'a published page needs a publication date');
+  }
+
+  /**
+   * A published page holds no promise to publish.
+   *
+   * Leaving one would mean a merchant who published early still sees "goes live
+   * Friday" on the screen, and the scheduler would find it due and publish an
+   * already-published page — writing a version and a timeline entry for
+   * nothing.
+   */
+  if (page.status === 'published' && page.scheduledAt !== null) {
+    throw new ContentInvariantError(
+      'scheduledAt',
+      'a page that is already published cannot also be waiting to publish',
+    );
   }
 }
 

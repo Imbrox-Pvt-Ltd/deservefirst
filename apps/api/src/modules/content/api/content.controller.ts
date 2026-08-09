@@ -18,6 +18,7 @@ import type {
   PolicyService,
 } from '../application';
 import {
+  ContentInvariantError,
   isPolicyKind,
   entryDisplayName,
   type MetaobjectDefinition,
@@ -56,6 +57,8 @@ const toPageDto = (page: Page) => ({
   status: page.status,
   templateSuffix: page.templateSuffix,
   publishedAt: page.publishedAt?.toISOString() ?? null,
+  /** When it will publish itself. Null once honoured, or never promised. */
+  scheduledAt: page.scheduledAt?.toISOString() ?? null,
   version: page.version,
 });
 
@@ -204,6 +207,27 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
 
+    {
+      /**
+       * Promising to publish at a moment, or withdrawing the promise.
+       *
+       * Its own route rather than a field on PATCH: scheduling is a decision
+       * about visibility, like publishing, and folding it into the save that
+       * carries the body would let a typo in an editor move a launch.
+       */
+      method: 'POST',
+      path: '/pages/:id/schedule',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const { body } = request;
+        const raw = body.scheduledAt;
+        const at = raw === null || raw === undefined || raw === '' ? null : new Date(String(raw));
+        if (at !== null && Number.isNaN(at.getTime())) {
+          throw new ContentInvariantError('scheduledAt', 'is not a date this platform can read');
+        }
+        return toPageDto(await pages.schedule(request.params.id!, expectedVersion(request), at));
+      },
+    },
     {
       /**
        * A page's saved versions — the content as it stood at each save.

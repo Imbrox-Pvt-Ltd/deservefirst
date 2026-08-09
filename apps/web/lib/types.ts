@@ -297,6 +297,8 @@ export interface PageDto {
   readonly status: 'draft' | 'published';
   readonly templateSuffix: string | null;
   readonly publishedAt: string | null;
+  /** When it will publish itself, if a moment was promised. */
+  readonly scheduledAt?: string | null;
   readonly version: number;
   /**
    * Where this page can be read on the live storefront, when it is published

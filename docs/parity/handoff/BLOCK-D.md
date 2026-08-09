@@ -1,19 +1,20 @@
 ### PARITY_VERDICT
-batch: 19
+batch: 20
 verdict: ACCEPT
-gaps_accepted: B19-001 remove active colleague (by person, seats+roles+sessions); B19-002 MySQL session-revocation placeholder bug; B19-003 Orders payment+fulfilment facets; B19-004 seed orders fixture; B19-005 admin i18n foundation (catalogue + fallback + provider; touched strings migrated); B03-003 remove-member advanced; B18-006 superseded/partially closed by B19-005
+gaps_accepted: B20-001 custom roles (create/delete/invite chooser + escalation guards); B20-002 MySQL placeholder audit + fitness `bound-parameters-are-ordered`; B20-003 Collections + Requests facets; B20-004 Orders screen + shared list chrome i18n keys; B03-003 custom roles closed; B19-005 advanced (Orders wedge done)
 gaps_rejected: none
 reject_codes: none
 evidence:
-- Wall `2026-08-09T12:55:12Z`–`13:14:52Z` (~20m) — under 3h; B+C+D+E shipped so ACCEPT (same undersize rule as prior packs). Custom roles / App ads / schedule named debt.
-- **B19-001 (analyst):** org page shows **Remove** on colleague (`analyst-b19-remove@…`); self-remove `POST …/members/seed-user/remove` → **422** "You cannot remove your own seat…"; remove colleague → **200** `{seatsRemoved:1, sessionsEnded:1}`.
-- **B19-002:** `session.repository.ts` documents and fixes per-statement parameter lists; coder falsify story accepted (critical security find).
-- **B19-003/004:** Orders caption **7**; `paymentStatus:paid` **4**, `unpaid` **1**, `fulfilmentStatus:fulfilled` **1**, `unfulfilled` **4**; `paymentStatus:voided` → "No orders match these filters" + Clear filters; ORD-1001…1007 present.
-- **B19-005 (analyst):** set `users.locale=fr-CA` → session locale `fr-CA`; Orders HTML `<html lang="fr-CA">`, **Statut du paiement**, English fallback **Fulfilment status** (partial FR catalogue as claimed). Restored `en-US`.
-- **R22:** US Portland / not Jaipur; IN reverse; `/store/acme-in/products` under US → **307** `/enter/…`; `platform smoke` 84 + **6 store-isolation green**.
+- Wall `2026-08-09T13:32:07Z`–`13:52:14Z` (~20m) — under 3h; B+C+D+E shipped so ACCEPT. Remaining lists / edit-role UI / full FR product / App ads named debt.
+- **B20-001 (analyst):** Roles API lists built-in + custom; create `Analyst Verify Role` → **201**; appears on org page + invite `roles` list; platform perm → **422** "That includes something this organization cannot grant."; empty perms → **422**; delete → **200**. Artefact note: coder left **Warehouse staff** (not soft-deleted as claimed); **Content editor** absent — create/delete path still proven independently.
+- **B20-003:** Collections **5** → `type:automated` **3**, `type:manual` **2**; Requests **4** → `status:quoted` **1**, `status:accepted` **1**.
+- **B20-004 (analyst):** `users.locale=fr` → `<html lang="fr">`, Orders shows Commandes / Toutes / Non traitées / Impayées / Rechercher des commandes / Statut du paiement / Ajouter un filtre… / Payée / Commande / Traitement. Restored `en-US`.
+- **B20-002:** fitness rule present in `tools/fitness/src/rules.mjs`; coder falsify claim accepted.
+- **R22:** US Portland not Jaipur; `/store/acme-in/products` → **307** `/enter/…`; `platform smoke` 84 + **6 store-isolation green**.
+- **B20-005** sentinel left open honestly — not claimed fixed.
 rework_required:
 - none
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch 20: custom roles honesty/first real + remaining list facets + i18n migration wedge; optional App ads/schedule; audit other MySQL shared-parameter queries; read BATCH-20-AGENT-BRIEF.md; ~4.5–6h mandatory)
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch 21: App ads first real **or** page schedule + remaining list facets + i18n migration continue + edit custom role UI; read BATCH-21-AGENT-BRIEF.md; ~4.5–6h mandatory)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT

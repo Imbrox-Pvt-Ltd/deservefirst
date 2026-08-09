@@ -119,6 +119,24 @@ export async function createRole(
   }
 }
 
+export async function updateRole(
+  orgId: string,
+  roleId: string,
+  input: { name: string; description?: string; permissions: readonly string[] },
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch(`/auth/organization/roles/${roleId}`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not save that role.' };
+  }
+}
+
 export async function deleteRole(orgId: string, roleId: string): Promise<OrganizationResult> {
   try {
     await apiFetch(`/auth/organization/roles/${roleId}/delete`, {
