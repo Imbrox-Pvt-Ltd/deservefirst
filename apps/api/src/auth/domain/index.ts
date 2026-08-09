@@ -15,3 +15,4 @@ export * from './partner';
 export * from './messages';
 export * from './verification';
 export * from './system-roles';
+export * from './store-profile';

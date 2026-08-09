@@ -744,3 +744,25 @@ export interface OrderDto {
   readonly fulfilmentStatus: 'unfulfilled' | 'partial' | 'fulfilled' | 'cancelled';
   readonly placedAt: string | null;
 }
+
+/**
+ * The store's own identity — the General settings screen's fields.
+ *
+ * `choices` travels with the values because the domain decides which zones,
+ * languages and currencies this install offers, and a select built from a
+ * second list in the browser would offer options the API refuses.
+ */
+export interface StoreProfileDto {
+  readonly name: string;
+  readonly contactEmail: string | null;
+  readonly contactPhone: string | null;
+  readonly timeZone: string;
+  readonly defaultLocale: string;
+  readonly baseCurrency: string;
+  readonly organizationName: string;
+  readonly choices: {
+    readonly timeZones: readonly { value: string; label: string }[];
+    readonly locales: readonly { value: string; label: string }[];
+    readonly currencies: readonly { value: string; label: string }[];
+  };
+}

@@ -15,8 +15,10 @@ import type {
   MenuService,
   MetaobjectService,
   PageService,
+  PolicyService,
 } from '../application';
 import {
+  isPolicyKind,
   entryDisplayName,
   type MetaobjectDefinition,
   type MetaobjectEntry,
@@ -26,6 +28,7 @@ import { parseListQuery } from '@deservefirst/contracts';
 
 export interface ContentServices {
   readonly pages: PageService;
+  readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
   readonly blogPosts: BlogPostService;
@@ -179,6 +182,41 @@ export function contentController(services: ContentServices): ModuleController {
         };
       },
     },
+    // --- policies --------------------------------------------------------------
+    {
+      /**
+       * All six kinds, written or not.
+       *
+       * The set is closed and a theme asks for each by name, so a store that
+       * has written none still has six answers — which is what lets the screen
+       * say "not written yet" instead of showing an empty list that reads like
+       * a feature nobody built.
+       */
+      method: 'GET',
+      path: '/policies',
+      permission: 'content.read',
+      handle: async () => services.policies.list(),
+    },
+    {
+      method: 'PATCH',
+      path: '/policies/:kind',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const kind = request.params.kind!;
+        if (!isPolicyKind(kind)) {
+          throw Object.assign(new Error(`"${kind}" is not a policy this platform knows.`), {
+            status: 404,
+            code: 'not_found',
+          });
+        }
+        const { body } = request;
+        return services.policies.save(kind, {
+          title: body.title === undefined ? undefined : String(body.title),
+          body: body.body === undefined ? undefined : String(body.body),
+        });
+      },
+    },
+
     // --- menus ---------------------------------------------------------------
     {
       method: 'GET',

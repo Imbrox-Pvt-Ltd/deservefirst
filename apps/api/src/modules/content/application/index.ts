@@ -18,6 +18,15 @@ import {
   type UrlRedirect,
 } from '../../../core/entity-toolkit';
 import {
+  assertPolicyValid,
+  blankPolicy,
+  isPolicyKind,
+  isPolicyPublished,
+  POLICY_KINDS,
+  POLICY_SHAPES,
+  PolicyInvalidError,
+  type Policy,
+  type PolicyKind,
   assertDefinitionValid,
   assertEntryValid,
   assertPageHandleAvailable,
@@ -339,6 +348,82 @@ export class PageService {
   async delete(id: string): Promise<void> {
     await this.get(id);
     await this.repository.softDelete(id);
+  }
+}
+
+/**
+ * The store's legal pages.
+ *
+ * Every kind is always answered, written or not — the set is closed and a theme
+ * asks for each by name, so "you have not written a refund policy" is a real
+ * answer and an absent row is not. Saving one is an upsert for the same reason:
+ * there is exactly one refund policy per store, and asking a merchant to
+ * "create" it before editing it would be ceremony over a row that must exist.
+ */
+export class PolicyService {
+  constructor(
+    private readonly repository: {
+      all(): Promise<readonly Policy[]>;
+      findByKind(kind: PolicyKind): Promise<Policy | null>;
+      insert(policy: Policy): Promise<Policy>;
+      update(policy: Policy, expectedVersion: number): Promise<Policy>;
+    },
+    private readonly toolkit: ToolkitPorts,
+  ) {}
+
+  /** All six kinds, each with whatever the merchant has written. */
+  async list(): Promise<readonly (Policy & { published: boolean; purpose: string })[]> {
+    const written = new Map((await this.repository.all()).map((policy) => [policy.policyType, policy]));
+
+    return POLICY_KINDS.map((kind) => {
+      const existing = written.get(kind);
+      const policy: Policy = existing ?? { ...blankPolicy(kind), id: '', version: 0 };
+      return {
+        ...policy,
+        published: isPolicyPublished(policy),
+        purpose: POLICY_SHAPES[kind].purpose,
+      };
+    });
+  }
+
+  async save(kind: PolicyKind, input: { title?: string; body?: string }): Promise<Policy> {
+    if (!isPolicyKind(kind)) {
+      throw new PolicyInvalidError(`"${kind}" is not a policy this platform knows.`);
+    }
+
+    const existing = await this.repository.findByKind(kind);
+    const base = existing ?? { ...blankPolicy(kind), id: this.toolkit.newId(), version: 0 };
+
+    const next: Policy = {
+      ...base,
+      title: input.title === undefined ? base.title : input.title.trim(),
+      body: input.body === undefined ? base.body : input.body,
+    };
+
+    assertPolicyValid(next);
+
+    const saved = existing
+      ? await this.repository.update({ ...next, version: existing.version + 1 }, existing.version)
+      : await this.repository.insert({ ...next, version: 1 });
+
+    /**
+     * The timeline records the transition a merchant will ask about later:
+     * "when did our refund policy go live on the site".
+     */
+    const was = isPolicyPublished(base);
+    const now = isPolicyPublished(saved);
+    await this.toolkit.recordTimeline({
+      ownerId: saved.id,
+      message:
+        was === now
+          ? `${POLICY_SHAPES[kind].label} edited`
+          : now
+            ? `${POLICY_SHAPES[kind].label} published to the storefront`
+            : `${POLICY_SHAPES[kind].label} emptied — the storefront stops linking to it`,
+      changes: [],
+    });
+
+    return saved;
   }
 }
 

@@ -39,6 +39,7 @@ import { filesController } from './modules/files/api';
 import { paymentsController } from './modules/payments/api';
 import { webhooksController } from './core/webhooks/webhooks.controller';
 import { partnerController } from './auth/api/partner.controller';
+import { storeProfileController } from './auth/api/store-profile.controller';
 import { appsController } from './apps/api/apps.controller';
 import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
@@ -119,6 +120,7 @@ export function describePlatform(): {
       // most — they are how a partner receives anything at all.
       webhooksController(unused),
       partnerController(unused),
+      storeProfileController(unused),
       appsController(unused),
       billingController(unused),
       messagesController(unused),

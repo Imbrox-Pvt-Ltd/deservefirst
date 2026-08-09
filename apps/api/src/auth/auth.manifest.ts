@@ -49,6 +49,16 @@ const storeResource: ResourceDefinition = {
     { name: 'businessEntityId', type: 'reference', references: 'BusinessEntity', filterable: true },
     { name: 'type', type: 'enum', values: ['live', 'development', 'client_transfer', 'password_protected'], filterable: true, sortable: true },
     { name: 'status', type: 'enum', values: ['active', 'paused', 'closed'], filterable: true, sortable: true },
+    /**
+     * Who a customer replies to.
+     *
+     * On the store rather than in the settings table because it is part of what
+     * the store IS: the storefront's contact form, every transactional email and
+     * the General screen all need the same answer, and a layered setting would
+     * offer a platform-wide default for something no two stores share.
+     */
+    { name: 'contactEmail', type: 'string' },
+    { name: 'contactPhone', type: 'string' },
     { name: 'defaultLocale', type: 'string' },
     { name: 'timeZone', type: 'string' },
     { name: 'baseCurrency', type: 'string', filterable: true },

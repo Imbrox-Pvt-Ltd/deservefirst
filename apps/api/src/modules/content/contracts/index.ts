@@ -90,7 +90,20 @@ export const policyResource: ResourceDefinition = {
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
-  api: { graphql: true, rest: true, visibility: 'public' },
+  /**
+   * No generic REST list, deliberately — the controller owns reading these.
+   *
+   * The generic reader returns ROWS, and rows are the wrong answer here. The
+   * six kinds are a closed set that themes address by name, so a store which
+   * has written none still has six answers, and "you have not written a refund
+   * policy" is the single most useful thing this screen can say. A row list
+   * would show nothing and read as a feature that does not exist — which is
+   * what the Policies section did before this.
+   *
+   * Same reasoning as `storeDomainResource` next door: the declaration still
+   * earns its place by defining the entity, its columns and its screens.
+   */
+  api: { graphql: true, rest: false, visibility: 'public' },
   screens: ['list', 'detail'],
   columns: [
     { field: 'title', label: 'Title', defaultVisible: true, position: 0 },

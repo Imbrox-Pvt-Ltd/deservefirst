@@ -78,7 +78,11 @@ export const checkoutManifest: ModuleManifest = {
       key: 'taxMode',
       label: 'Tax calculation',
       description: 'How this store works out tax. "Not applicable" is a decision, not a default.',
-      group: 'Checkout',
+      // The settings SECTION id, which is lowercase — this said `Checkout`, so
+      // the field never rendered and the Checkout screen looked empty while a
+      // real, savable setting sat behind it. `settings-groups-resolve` now
+      // fails the build on a group no section can show.
+      group: 'checkout',
       section: 'Tax',
       kind: 'select',
       scope: 'store',

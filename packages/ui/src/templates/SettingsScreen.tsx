@@ -8,8 +8,9 @@
  */
 
 import { BlockStack, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
+import { TextField } from '../kit/TextField';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 
 import { SETTINGS_NAV } from '../navigation';
@@ -20,6 +21,14 @@ export interface SettingsScreenProps {
   readonly storeName: string;
   readonly storeCount: number;
   readonly organizationName: string;
+  /**
+   * The address this store answers on, under the store's name in the rail.
+   *
+   * The reference shows it because an operator with four stores open in four
+   * tabs identifies them by domain, not by a name they may have given two of
+   * them.
+   */
+  readonly storeDomain?: string;
   readonly children: ReactNode;
   onNavigate(sectionId: string): void;
   onClose(): void;
@@ -31,10 +40,23 @@ export function SettingsScreen({
   storeName,
   storeCount,
   organizationName,
+  storeDomain,
   children,
   onNavigate,
   onClose,
 }: SettingsScreenProps) {
+  /**
+   * Filtering the rail, which the reference offers and nineteen rows need.
+   *
+   * Local state rather than the URL: this is a way of finding a row, not a view
+   * worth linking to, and putting it in the address would make every settings
+   * link somebody shares carry somebody else's half-typed search.
+   */
+  const [filter, setFilter] = useState('');
+  const term = filter.trim().toLowerCase();
+  const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
+  const sections = SETTINGS_NAV.filter((section) => matches(section.label));
+
   return (
     <Page fullWidth title={title} backAction={{ content: 'Close', onAction: onClose }}>
       <Layout>
@@ -51,24 +73,44 @@ export function SettingsScreen({
                 </Text>
               </Box>
 
-              <SettingsNavItem
-                label="Organization"
-                active={activeSection === 'organization-details'}
-                onClick={() => onNavigate('organization-details')}
-              />
-              <SettingsNavItem
-                label="Users"
-                active={activeSection === 'organization-account'}
-                onClick={() => onNavigate('organization-account')}
-              />
+              <Box paddingBlockEnd="100">
+                <TextField
+                  label="Search settings"
+                  labelHidden
+                  placeholder="Search"
+                  autoComplete="off"
+                  value={filter}
+                  onChange={setFilter}
+                />
+              </Box>
+
+              {matches('Organization') ? (
+                <SettingsNavItem
+                  label="Organization"
+                  active={activeSection === 'organization-details'}
+                  onClick={() => onNavigate('organization-details')}
+                />
+              ) : null}
+              {matches('Users') ? (
+                <SettingsNavItem
+                  label="Users"
+                  active={activeSection === 'organization-account'}
+                  onClick={() => onNavigate('organization-account')}
+                />
+              ) : null}
 
               <Box paddingBlockStart="300" paddingBlockEnd="200">
                 <Text as="p" variant="headingSm">
                   {storeName}
                 </Text>
+                {storeDomain ? (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {storeDomain}
+                  </Text>
+                ) : null}
               </Box>
 
-              {SETTINGS_NAV.map((section) => (
+              {sections.map((section) => (
                 <SettingsNavItem
                   key={section.id}
                   label={section.label}
@@ -76,6 +118,14 @@ export function SettingsScreen({
                   onClick={() => onNavigate(section.id)}
                 />
               ))}
+
+              {term !== '' && sections.length === 0 && !matches('Organization') ? (
+                <Box padding="200">
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    No settings match &ldquo;{filter}&rdquo;.
+                  </Text>
+                </Box>
+              ) : null}
             </BlockStack>
           </Card>
         </Layout.Section>
@@ -108,6 +158,12 @@ function SettingsNavItem({
         <button
           type="button"
           onClick={onClick}
+          /**
+           * The selected row said so with a background and a font weight and
+           * nothing else — so a screen reader announced nineteen identical
+           * buttons, and no test could ask which section was open.
+           */
+          aria-current={active ? 'page' : undefined}
           style={{ all: 'unset', cursor: 'pointer', width: '100%' }}
         >
           <Text as="span" variant="bodyMd" fontWeight={active ? 'semibold' : 'regular'}>

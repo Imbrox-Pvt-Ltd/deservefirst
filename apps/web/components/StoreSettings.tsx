@@ -17,6 +17,7 @@ import type {
   ResolvedSettingDto,
   SettingDto,
   SettingSource,
+  StoreProfileDto,
   AppChargeDto,
   InstalledAppDto,
   PartnerAccessDto,
@@ -30,6 +31,12 @@ import {
   type ShippingRateDto,
 } from './CommerceSettings';
 import { WebhookSettings } from './WebhookSettings';
+import { StoreProfileSettings } from './StoreProfileSettings';
+import { DomainSettings, type DomainDto } from './DomainSettings';
+import { PolicySettings, type PolicyDto } from './PolicySettings';
+import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
+import { CustomDataSettings } from './CustomDataSettings';
+import { StaffSettings, type StaffMemberDto } from './StaffSettings';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
 import { InstalledApps } from './InstalledApps';
 import { AppCharges } from './AppCharges';
@@ -70,37 +77,85 @@ export interface StoreSettingsProps {
   readonly shippingRates: readonly ShippingRateDto[] | null;
   readonly paymentMethods: readonly PaymentMethodDto[] | null;
   readonly canApproveCharges: boolean;
+  readonly policies: readonly PolicyDto[];
+  readonly staff: readonly StaffMemberDto[];
+  readonly locations: readonly LocationSettingsDto[];
+  readonly definitionCount: number;
+  readonly domains: readonly DomainDto[];
+  /** The hostname this store always answers on, whatever else is connected. */
+  readonly platformHost: string;
+  /** Shown under the store name in the rail, as the reference does. */
+  readonly storeDomain?: string;
+  /** The store record's own fields. Null when the read failed. */
+  readonly profile: StoreProfileDto | null;
+  readonly canManageSettings: boolean;
+  /** Policies are content, so they follow the content permission, not settings. */
+  readonly canManageContent: boolean;
 }
 
-/** Core settings that exist regardless of which modules are installed. */
-const CORE_FIELDS: Record<string, readonly SettingDto[]> = {
-  general: [
-    { moduleId: 'core', key: 'storeName', label: 'Store name', group: 'general', section: 'Store details', kind: 'text', scope: 'store' },
-    { moduleId: 'core', key: 'contactEmail', label: 'Store contact email', group: 'general', section: 'Store details', kind: 'text', scope: 'store' },
-    {
-      moduleId: 'core', key: 'unitSystem', label: 'Unit system', group: 'general',
-      section: 'Store defaults', kind: 'select', scope: 'store', defaultValue: 'metric',
-      options: [
-        { value: 'metric', label: 'Metric system' },
-        { value: 'imperial', label: 'Imperial system' },
-      ],
-    },
-    {
-      moduleId: 'core', key: 'timeZone', label: 'Time zone', group: 'general',
-      section: 'Store defaults', kind: 'select', scope: 'store', defaultValue: 'UTC',
-      description: 'Sets the time for when orders and analytics are recorded.',
-      options: [
-        { value: 'UTC', label: '(GMT+00:00) UTC' },
-        { value: 'America/New_York', label: '(GMT-05:00) Eastern Time' },
-        { value: 'Asia/Kolkata', label: '(GMT+05:30) India Standard Time' },
-      ],
-    },
-    { moduleId: 'core', key: 'orderIdPrefix', label: 'Order ID prefix', group: 'general', section: 'Order ID format', kind: 'text', scope: 'store', defaultValue: '#' },
-    { moduleId: 'core', key: 'orderIdSuffix', label: 'Order ID suffix', group: 'general', section: 'Order ID format', kind: 'text', scope: 'store' },
-  ],
-  languages: [
-    { moduleId: 'core', key: 'defaultLocale', label: 'Default language', group: 'languages', section: 'Languages', kind: 'select', scope: 'store', defaultValue: 'en-US', options: [{ value: 'en-US', label: 'English (US)' }, { value: 'fr-CA', label: 'French (Canada)' }, { value: 'hi', label: 'Hindi' }] },
-  ],
+/**
+ * There is deliberately no list of "core fields" here any more.
+ *
+ * There was one: six General fields and a language, declared in this file and
+ * posted to the layered-settings endpoint, which refused every one of them —
+ * "No module declares a setting called …" — because nothing did. The screen
+ * never showed the 422, so the fields looked editable and silently did nothing.
+ *
+ * A field now comes from exactly one of two places: a module's manifest, which
+ * the platform serves and stores, or the store record itself through
+ * `StoreProfileSettings`. Anything invented in a component is a field with
+ * nowhere to save.
+ */
+
+/**
+ * Sections that render their own component rather than generated fields.
+ *
+ * Listed once instead of repeated as a chain of `!==` comparisons, which is how
+ * the previous version worked and how a new section quietly ends up showing an
+ * empty-state card underneath a screen that is already there.
+ */
+const SECTIONS_WITH_THEIR_OWN_SCREEN = new Set([
+  'general',
+  'locations',
+  'custom_data',
+  'shipping',
+  'payments',
+  'notifications',
+  'organization-account',
+  'apps',
+  'billing',
+  'domains',
+  'policies',
+]);
+
+/**
+ * What each unbuilt section is for.
+ *
+ * Written for a merchant, not a developer: somebody who opens "Taxes and
+ * duties" wants to know whether this platform can charge tax, and the answer is
+ * "not yet" — which is worth saying plainly rather than describing manifests.
+ */
+/**
+ * The one card heading the store's own fields and a module's share.
+ *
+ * Matched by title because that is what a module declares — there is no id for
+ * a settings card, and inventing one would be a contract change for a single
+ * screen.
+ */
+const SHARED_DEFAULTS_GROUP = 'Store defaults';
+
+const SECTION_PURPOSE: Record<string, string> = {
+  'organization-details':
+    'Your organisation\u2019s name, business entities and the stores under it.',
+  plan: 'Which plan this store is on, and what it includes.',
+  checkout: 'How the checkout behaves \u2014 what a customer is asked for, and when.',
+  taxes: 'Where you are registered to collect tax, and the rates that apply.',
+  markets: 'The countries you sell to, and the currency and language each one sees.',
+  sales_channels: 'The places your products are listed beyond your own storefront.',
+  customer_events: 'Tracking and analytics that run on your storefront.',
+  privacy: 'Cookie consent and how customer data is handled.',
+  languages:
+    'Publishing your storefront in more than one language. The language it uses today is set under General \u2014 Store defaults.',
 };
 
 export function StoreSettings({
@@ -124,6 +179,16 @@ export function StoreSettings({
   paymentMethods,
   contributed,
   effective,
+  policies,
+  staff,
+  locations,
+  definitionCount,
+  domains,
+  platformHost,
+  storeDomain,
+  profile,
+  canManageSettings,
+  canManageContent,
 }: StoreSettingsProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -132,10 +197,12 @@ export function StoreSettings({
 
   // Core fields first, then whatever modules contributed into the same group —
   // a module extends an existing group rather than adding a page of its own.
-  const fields = [
-    ...(CORE_FIELDS[section] ?? []),
-    ...contributed.filter((setting) => setting.group === section),
-  ];
+  // Only what modules declared for this section. `group` is matched
+  // case-insensitively because it is hand-written in a manifest and a capital
+  // letter used to make a real setting invisible — see `settings-groups-resolve`.
+  const fields = contributed.filter(
+    (setting) => setting.group.toLowerCase() === section.toLowerCase(),
+  );
 
   const bySection = new Map<string, SettingDto[]>();
   for (const field of fields) {
@@ -197,6 +264,7 @@ export function StoreSettings({
       storeName={storeName}
       storeCount={storeCount}
       organizationName={organizationName}
+      storeDomain={storeDomain}
       // Closing returns to the admin behind the overlay, not to a blank page.
       onClose={() => router.push(`/store/${handle}`)}
       onNavigate={(next) => router.push(`/store/${handle}/settings/${next}`)}
@@ -205,6 +273,59 @@ export function StoreSettings({
         <Banner tone="critical" title="Could not save">
           <Text as="p">{error}</Text>
         </Banner>
+      ) : null}
+
+      {section === 'general' && profile ? (
+        <StoreProfileSettings
+          handle={handle}
+          profile={profile}
+          canManage={canManageSettings}
+          defaultsExtra={(bySection.get(SHARED_DEFAULTS_GROUP) ?? []).map((field) => (
+            <SettingField
+              key={`${field.moduleId}.${field.key}`}
+              field={field}
+              value={valueOf(field)}
+              resolved={resolved.get(field.key)}
+              pending={pending}
+              onChange={(value) => set(field.key, value)}
+              onCommit={(value) => commit(field, value)}
+              onReset={() => reset(field)}
+            />
+          ))}
+        />
+      ) : null}
+
+      {section === 'locations' ? <LocationSettings locations={locations} /> : null}
+
+      {section === 'custom_data' ? (
+        <CustomDataSettings handle={handle} definitionCount={definitionCount} />
+      ) : null}
+
+      {section === 'policies' ? (
+        <PolicySettings handle={handle} policies={policies} canManage={canManageContent} />
+      ) : null}
+
+      {section === 'domains' ? (
+        <DomainSettings handle={handle} domains={domains} platformHost={platformHost} />
+      ) : null}
+
+      {section === 'notifications' ? (
+        <SettingsCard title="Notifications">
+          {/**
+            * What a merchant came here for, and what is actually here.
+            *
+            * The reference's Notifications is customer email — order
+            * confirmations, shipping updates. This install has none of that and
+            * has webhooks instead, which is a developer's surface wearing a
+            * merchant's label. Saying so costs a sentence; not saying so costs
+            * somebody twenty minutes looking for a template that is not there.
+            */}
+          <Text as="p" tone="subdued">
+            Customer emails — order confirmations, shipping updates — are not part of this
+            install yet. What is here is webhooks: the platform telling another system when
+            something happens in this store.
+          </Text>
+        </SettingsCard>
       ) : null}
 
       {section === 'notifications' ? (
@@ -233,6 +354,8 @@ export function StoreSettings({
         <InstalledApps handle={handle} installed={installedApps} canManage={canManageApps} />
       ) : null}
 
+      {section === 'organization-account' ? <StaffSettings staff={staff} /> : null}
+
       {section === 'organization-account' ? (
         <PartnerAccessSettings
           handle={handle}
@@ -242,21 +365,31 @@ export function StoreSettings({
         />
       ) : null}
 
-      {bySection.size === 0 &&
-      section !== 'shipping' &&
-      section !== 'payments' &&
-      section !== 'notifications' &&
-      section !== 'organization-account' &&
-      section !== 'apps' &&
-      section !== 'billing' ? (
+      {bySection.size === 0 && !SECTIONS_WITH_THEIR_OWN_SCREEN.has(section) ? (
         <SettingsCard title={sectionTitle(section)}>
-          <Text as="p" tone="subdued">
-            No settings are contributed to this section yet. Modules declare a settings schema
-            in their manifest and the platform generates the fields, storage and API from it.
-          </Text>
+          <BlockStack gap="200">
+            {/**
+              * What this section is FOR, and that it is not built.
+              *
+              * Ten sections used to share one sentence about modules declaring
+              * schemas — a developer's explanation of the architecture, shown to
+              * a merchant who wanted to know whether they could charge tax. The
+              * information architecture is the reference product's on purpose
+              * (§8.2), so the honest thing is to say what will live here and
+              * that it does not yet, per section.
+              */}
+            <Text as="p">{SECTION_PURPOSE[section] ?? 'This section is not part of this install yet.'}</Text>
+            <Text as="p" tone="subdued" variant="bodySm">
+              Not part of this install yet. Nothing on this screen is switched off — there is
+              nothing behind it to switch.
+            </Text>
+          </BlockStack>
         </SettingsCard>
       ) : (
-        [...bySection.entries()].map(([group, groupFields]) => (
+        [...bySection.entries()]
+          // Already rendered inside the store's own defaults card above.
+          .filter(([group]) => !(section === 'general' && profile && group === SHARED_DEFAULTS_GROUP))
+          .map(([group, groupFields]) => (
           <SettingsCard key={group} title={group}>
             <BlockStack gap="300">
               {groupFields.map((field) => (

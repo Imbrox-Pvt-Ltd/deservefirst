@@ -6,3 +6,4 @@
  */
 
 export * from './auth.controller';
+export * from './store-profile.controller';

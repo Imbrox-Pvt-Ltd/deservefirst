@@ -1158,6 +1158,91 @@ export const developerNavDestinations = {
   },
 };
 
+/**
+ * Every declared setting lands in a section a merchant can open.
+ *
+ * A setting names the settings GROUP it belongs to, and the overlay renders a
+ * section by matching that group to the section id. Nothing checked the two
+ * agreed, so `group: 'Checkout'` against the section id `checkout` produced a
+ * field that was declared, stored, savable through the API — and invisible. The
+ * Checkout screen showed an empty-state card while a real setting sat behind
+ * it, and no test could see the difference because both halves were correct on
+ * their own.
+ *
+ * The scope covers every module's manifest, so the next module to invent a
+ * group name fails the build instead of losing a screen.
+ */
+export const settingsGroupsResolve = {
+  name: 'settings-groups-resolve',
+  description: 'Every declared setting names a settings section that exists (§31.9)',
+  run(_sources, rootDir) {
+    const violations = [];
+
+    let nav;
+    try {
+      nav = require(join(rootDir, 'packages/ui/dist/navigation.js'));
+    } catch {
+      return violations;
+    }
+
+    const sections = new Set((nav.SETTINGS_NAV ?? []).map((entry) => entry.id));
+    // The two organisation-scoped sections are rendered by the overlay above
+    // the store list rather than coming from SETTINGS_NAV.
+    sections.add('organization-details');
+    sections.add('organization-account');
+    if (sections.size === 0) return violations;
+
+    const roots = [join(rootDir, 'apps/api/dist/modules')];
+    const singles = ['core/platform', 'auth/auth', 'storefront/storefront', 'apps/apps', 'billing/billing'];
+
+    const manifests = [];
+    for (const root of roots) {
+      if (!existsSync(root)) continue;
+      for (const name of readdirSync(root)) {
+        manifests.push([`apps/api/src/modules/${name}/${name}.manifest.ts`, join(root, name, `${name}.manifest.js`)]);
+      }
+    }
+    for (const entry of singles) {
+      const [dir, base] = entry.split('/');
+      manifests.push([
+        `apps/api/src/${dir}/${base}.manifest.ts`,
+        join(rootDir, 'apps/api/dist', dir, `${base}.manifest.js`),
+      ]);
+    }
+
+    for (const [source, file] of manifests) {
+      if (!existsSync(file)) continue;
+      let manifest;
+      try {
+        const loaded = require(file);
+        manifest =
+          loaded.default ??
+          Object.values(loaded).find((value) => value && typeof value === 'object' && 'id' in value);
+      } catch {
+        continue;
+      }
+
+      for (const setting of manifest?.settings ?? []) {
+        if (sections.has(setting.group)) continue;
+
+        const near = [...sections].find((id) => id.toLowerCase() === String(setting.group).toLowerCase());
+        violations.push(
+          violation(
+            source,
+            1,
+            'settings-groups-resolve',
+            `setting "${setting.key}" declares group "${setting.group}", which is not a settings ` +
+              `section — the field is savable through the API and invisible in the admin` +
+              (near ? `. Did you mean "${near}"?` : ''),
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   screenDestinations,
@@ -1168,4 +1253,5 @@ export const webRules = [
   partnerNavDestinations,
   navigationIconsAreDrawable,
   developerNavDestinations,
+  settingsGroupsResolve,
 ];

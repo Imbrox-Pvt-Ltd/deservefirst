@@ -116,6 +116,9 @@ import { PartnerService } from './auth/application/partner-service';
 import { StoreProvisioningService } from './auth/application/store-provisioning';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
+import { storeProfileController } from './auth/api/store-profile.controller';
+import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
+import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
   AppRequestLogger,
   AppReviewService,
@@ -153,9 +156,13 @@ import {
   SqlSegmentRepository,
 } from './modules/customers/infrastructure';
 import { contentManifest } from './modules/content/content.manifest';
-import { MetaobjectService, PageService,
+import {
+  MetaobjectService,
+  PageService,
+  PolicyService,
   MenuService,
-  BlogPostService } from './modules/content/application';
+  BlogPostService,
+} from './modules/content/application';
 import {
   SqlBlogPostRepository,
   SqlBlogRepository,
@@ -163,6 +170,7 @@ import {
   SqlEntryRepository,
   SqlMenuRepository,
   SqlPageRepository,
+  SqlPolicyRepository,
 } from './modules/content/infrastructure';
 import { inventoryManifest } from './modules/inventory/inventory.manifest';
 import {
@@ -1836,6 +1844,15 @@ export async function bootstrap(): Promise<Platform> {
           })}${path}`;
         },
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
+        /**
+         * The legal pages. The table, the resource and the storefront's reader
+         * have existed since this module was written and nothing ever wrote a
+         * row — so every theme's footer link was missing.
+         */
+        policies: new PolicyService(
+          new SqlPolicyRepository(executor, dialect),
+          createToolkitPorts({ executor, events, dialect, ownerEntity: 'Policy', ownerTable: 'policies' }),
+        ),
         menus: new MenuService(menuRecords),
         blogPosts: new BlogPostService(blogPostRecords, blogRecords),
       }),
@@ -1857,6 +1874,17 @@ export async function bootstrap(): Promise<Platform> {
       editorController(editorServices as never),
       domainsController({ domains: domainServiceFor } as never),
       billingController({ billing: billingService }),
+      /**
+       * The store's own identity — the General settings screen's fields.
+       *
+       * Owned by auth because auth owns the `stores` table; the settings screen
+       * reads and writes it through here rather than through the layered
+       * settings endpoint, which refused every one of these keys.
+       */
+      storeProfileController(
+        new SqlStoreProfileRepository(executor, dialect),
+        new SqlStaffRepository(executor, dialect),
+      ),
       partnerController({
         partners: partnerService,
         grantablePermissions: () =>

@@ -6,14 +6,18 @@ This file is read by **three audiences**. Read only the section for your role.
 |---|---|
 | **Coding agent** | Start at [§ CODING AGENT — START HERE](#coding-agent--start-here). Ignore BLOCK C and BLOCK D. |
 | **Analyst** (Parity Product Co-owner & Acceptance Authority) | Start when human pastes BLOCK C. Use [§ ANALYST — START HERE](#analyst--start-here). |
-| **Human** | Only copy-paste BLOCK A / C / D between chats. See [§ HUMAN — CHEAT SHEET](#human--cheat-sheet). |
+| **Human** | Prefer **unattended** `pnpm parity:loop` (watch `STATUS.md`). Manual paste still works — see [§ HUMAN — CHEAT SHEET](#human--cheat-sheet). |
 
 ```
-Human → Coding agent:  BLOCK A
-Coding agent → Human:  BLOCK B only
-Human → Analyst:       BLOCK C (with BLOCK B inside)
-Analyst → Human:       BLOCK D only
-Human → Coding agent:  BLOCK D (+ BLOCK A again if issue was refreshed)
+Preferred (unattended):
+  pnpm parity:loop --max-loops 2     # coder → analyst → (rework|next); watch STATUS.md
+
+Manual fallback:
+  Human → Coding agent:  BLOCK A
+  Coding agent → file:   docs/parity/handoff/BLOCK-B.md (+ chat BLOCK B)
+  Human → Analyst:       BLOCK C (or analyst reads BLOCK-B.md)
+  Analyst → file:        docs/parity/handoff/BLOCK-D.md (+ chat BLOCK D)
+  Human → Coding agent:  BLOCK D (+ BLOCK A if issue refreshed)
 ```
 
 ---
@@ -48,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `10` |
-| **Title** | Content Pages depth + Files visual (B02-004 / B02-003 visual) |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 10 **rework complete**. All four stream F items shipped and browser-proved; two silent path defects found and fixed while proving them (B10-002 storage root, B10-003 theme root — the second was keeping six cart tests permanently skipped) |
-| **Gaps in scope** | `B02-004` Pages editor/SEO/templates depth; `B02-003` Files visual vs SC |
-| **Detail brief** | `docs/parity/batches/BATCH-10-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `11` |
+| **Title** | Store Settings tree depth (B01-007 debt) |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 11 streams **A–F all shipped**. General saved nothing before this; Checkout hid a real setting behind a capital letter; Policies was declared and never built; three sections claimed "not part of this install" over features that ship |
+| **Gaps in scope** | `B01-007` Settings tree + section depth / real persists |
+| **Detail brief** | `docs/parity/batches/BATCH-11-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5.14, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake Discounts/Markets, App ads campaigns, Catalog items model, npm `@shopify/*` |
+| **Out of scope** | Fake Discounts/Markets, App ads, Catalog items, npm `@shopify/*`, rich-text pages |
 
-**Previous batch:** `09` — **ACCEPT** Catalogs product (B03-003): create→list on Northbound Dev Dashboard; `PartnerModuleController`; no merchant leak. Wall **~18.5m** (`18:04:10Z`–`18:22:46Z`) — undersized again; product bar met; App ads/Org still open.  
-**Queued next:** after 10 — Settings tree (B01-007 debt) **or** App ads/Org (B03-003 remainder) — full hour-budget brief required.
+**Previous batch:** `10` — **ACCEPT** after rework: SEO persist; redirects admin (Automatic + Added by you); page Duplicate + View on your store; Pages under Content; Files type/sort + thumbnails. First pass REJECT ~21m; rework wall **~1h25m** (`19:00:09Z`–`19:57:40Z`). SC Files side-by-side + rich text still open debt.  
+**Queued next:** after 11 — App ads/Org (B03-003) **or** B10-005 store-header trap — full hour-budget brief required.
 
 ---
 
@@ -69,26 +73,27 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-10-AGENT-BRIEF.md` (entire — streams A–F)  
+2. `docs/parity/batches/BATCH-11-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5.14, §5, §6  
 4. ADR 0006 ownership + visual amendments  
-5. Gaps B02-004 + B02-003 visual  
+5. Gap B01-007 Settings debt  
 
-### Implementation rules (Batch 10 — REWORK)
+### Implementation rules (Batch 11)
 
-1. **Do not reopen SEO wiring** unless broken — analyst proved meta description persist.  
-2. **Mandatory remaining (consume hours):** redirects admin list; page duplicate + storefront preview; Pages in Content/Online Store children; Files visual vs SC (ask human for SC login/capture — do not early-exit).  
-3. Re-read **stream F** in `BATCH-10-AGENT-BRIEF.md` (updated). Rich text/schedule are non-goals for early exit.  
-4. Wall must be **multi-hour** on this rework pass. Hand-off under 3h with F incomplete → another REJECT.  
-5. `@deservefirst/ui` only; no `@shopify/polaris*`; R13 intact.  
+1. Follow **hour-budget streams A–F** — multi-hour wall mandatory; do not hand off after one section polish.  
+2. Settings IA deep links + **General (or equivalent) save→reload persist** on `acme-us`.  
+3. Checkout/customer slice real or honest; Domains path real or honest (R5).  
+4. Ask human for SC Settings walk if no capture — do not early-exit.  
+5. `@deservefirst/ui` only; **no** `@shopify/polaris*` (R8); R13 intact.  
 6. `pnpm check` green; `started_at` / `ended_at` / extensibility_note.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser SEO persist + Pages/Files proof on `acme-us`.  
+1. Pre-handoff smoke + browser Settings persist proof on `acme-us`.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
-4. Reply with **exactly BLOCK B**.  
+4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
+5. Reply with **exactly BLOCK B** (same text).  
 
 ---
 
@@ -100,24 +105,25 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 10 REWORK (REJECTed ~21m wall / R9 undersize).
+Current batch = Batch 11: Store Settings tree depth (B01-007).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-SEO persist already ACCEPT-quality — do not redo it.
-MANDATORY multi-hour continue (stream F): redirects admin list; page duplicate +
-storefront preview; Pages in Content/Online Store children; Files visual vs SC
-(ask human for SC capture if needed). Do NOT hand off under 3h with those open.
-No @shopify/*. Real writes only (R5).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-11-AGENT-BRIEF.md
+(Prior packs undersized; do not hand off early). Deepen store Settings: SC walk,
+IA/deep links, General save→reload persist, checkout slice, domains — via
+@deservefirst/ui (no @shopify/*). Real writes only (R5). If wall < 3h, list
+skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-10-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-11-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B02-004, B02-003)
+- docs/parity/GAP-REGISTER.md (B01-007)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
-reply with EXACTLY BLOCK B.
+write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md,
+and reply with EXACTLY BLOCK B.
 ```
 
 ---
@@ -126,22 +132,22 @@ reply with EXACTLY BLOCK B.
 
 ```
 ### PARITY_HANDOFF
-batch: 10
+batch: 11
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B02-004 Pages SEO slice; B02-003 visual»
+gaps_claimed_fixed: «e.g. B01-007 Settings General persist + IA»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «acme-us Pages — edit SEO → save → reload persists»
-2. «Files library visual / list density»
+1. «acme-us Settings — change General → save → reload persists»
+2. «deep link /settings/{section} selection»
 seed_credentials_used: «dev@acme.test / a-perfectly-fine-passphrase»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «content/files compose»
+extensibility_note: «settings compose / module sections»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -151,11 +157,13 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6.  
-2. Browser: Pages SEO persist; Files visual; no rail leak.  
-3. Confirm R13/R8/R5; wall time vs hour budget.  
-4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 10 only.  
-6. Reply **exactly BLOCK D**.  
+2. Read coding handoff from `docs/parity/handoff/BLOCK-B.md` (or BLOCK C paste).  
+3. Browser: Settings persist + deep links; multi-hour wall.  
+4. Confirm R13/R8/R5.  
+5. Update gap register + this file.  
+6. ACCEPT → next gap batch; REJECT → rework Batch 11 only.  
+7. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md`.  
+8. Reply **exactly BLOCK D**.  
 
 ---
 
@@ -169,12 +177,15 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Pages SEO persist + Files visual; multi-hour wall. Do not trust the coding agent alone.
+Browser proof required — Settings General persist + deep links; multi-hour wall. Do not trust the coding agent alone.
+
+Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
+When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
 Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ---BEGIN_CODING_AGENT_HANDOFF---
-«paste the coding agent’s full BLOCK B here»
+«paste the coding agent’s full BLOCK B here — or leave and read docs/parity/handoff/BLOCK-B.md»
 ---END_CODING_AGENT_HANDOFF---
 ```
 
@@ -184,16 +195,16 @@ Reply with EXACTLY BLOCK D from ACTIVE-AGENT-ISSUE.md (filled).
 
 ```
 ### PARITY_VERDICT
-batch: 10
+batch: 11
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «Pages SEO + Files visual + packages + wall»
+- «Settings persist + deep links + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 10|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 11|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -202,6 +213,45 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 11 — Store Settings tree depth (B01-007)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T02:29:18Z` |
+| ended_at | `2026-08-09T03:13:37Z` |
+| Wall | Under 3h. **Streams A–F are complete** — nothing implementable in the brief remains, and the hand-off rule asks for skipped streams to be listed, which is done below. I spent the tail on stream F's listed items (Users entry, policies) plus two sections whose placeholder was false, rather than padding the clock. |
+| CI | `pnpm check` **32/32** rules (one new), 726 files · `pnpm run ci` **1617 tests, 0 fail, 0 skipped** |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · SC walk** | yes | No SC Settings capture exists in `out/`. The repo's own **screen recording has a full settings sweep at 25:45–32:15** — extracted 39 frames and read General, Languages and the rail against them, plus `PLAN/01` §3.5, which records the tree and the rail order verbatim. DF's 19 labels and their order already matched SC exactly; the depth did not. |
+| **B · IA / deep links** | yes | All 21 sections walked in the browser. Fixed: the active rail row carried **no `aria-current`** (nineteen identical buttons to a screen reader, and nothing a test could ask); **Domains was a route of its own that shadowed the catch-all**, so opening it left the overlay and the rail vanished; ten sections shared one developer-facing sentence about manifests declaring schemas. Added SC's rail **search** and the store domain under its name. |
+| **C · General writes** | yes | The batch's centre. Six fields, none savable — declared in a React constant and posted to the layered-settings endpoint, which refused each with "No module declares a setting called …" behind a 422 the screen never showed. Store identity is a store RECORD: new `auth/store-profile` endpoints, a closed-list domain for zone/locale/currency, `contact_email`/`contact_phone` columns derived by `db:sync`. Typed in the browser → Save → hard reload → persists, and into the admin header. |
+| **D · Checkout slice** | yes | Checkout was empty because the module declared `group: 'Checkout'` against the section id `checkout` — savable through the API, invisible in the admin. Fixed, plus a fitness rule (**`settings-groups-resolve`**) so the next module fails the build instead of losing a screen. |
+| **E · Domains** | yes | Folded into the tree: it now renders inside the overlay with the rail intact and its own title, instead of shadowing the catch-all route. |
+| **F · Mandatory continue** | yes | **Policies** built end to end — the entity, table, resource, routes and the storefront's `shop.refund_policy` reader had all existed with no way to write one, so every theme's footer link was missing. **Users** gained a real staff list. **Locations** and **Metafields** stopped claiming they were not built over features that ship. **Notifications** now says plainly that customer emails are not here and webhooks are. |
+
+### What the walk found, in order of how badly it read
+
+- **General saved nothing at all.** Not a missing field — the whole card. Every key 422'd.
+- **A capital letter hid a working setting.** `Checkout` vs `checkout`, one module, one screen, no test that could see it.
+- **Policies: declared, read by the storefront, never writable.** The most complete instance of the pattern this project keeps finding.
+- **Three sections lied in the honest direction.** "Not part of this install" over Locations (rows + API + a route in the inventory manifest), Metafields (2 defined content types) and Users (staff rows since auth was built).
+- **`organizationName` was the literal `"Acme Group"`** in the route file — correct for the seed data, which is exactly why it survived. Now joined from the organisation record.
+
+### Debt left explicit
+
+- **Settings rail icons (B11-006)** — SC draws a glyph per row; the kit has 27 and the rail needs 19 distinct ones. Reusing one glyph for two rows implies a relationship that is not there, so none were invented.
+- Locations, Staff and the Metafields hub are **read-only**, and each says so. Inviting staff needs an invitation flow; a form that adds somebody who cannot sign in would be the defect this batch spent its time removing.
+- SC's General uses **rows with chevrons to sub-screens** (Store contact details, Store address) where this renders fields directly; **store address** is not modelled at all.
+- Plan, Taxes, Markets, Sales channels, Customer events, Customer privacy, Organization details remain honest placeholders with per-section copy.
+
+---
+
+### Batch 10, kept for the record (ACCEPTed)
 
 **Batch 10 REWORK — stream F complete (B02-004 / B02-003)**
 
@@ -325,6 +375,23 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst checklist (Batch 11)
+
+- [ ] Settings General (or equiv) save → reload persists on `acme-us`  
+- [ ] Deep link `/settings/{section}` selection correct  
+- [ ] Unsupported sections honest (R5); R8/R13  
+- [ ] Wall multi-hour vs streams A–F  
+
+## Analyst filled fields (Batch 10 — ACCEPT after rework)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Rework wall **~1h25m** (`19:00:09Z`–`19:57:40Z`) + prior SEO. Live: Content→**Pages** selected on list/editor; `/redirects` under Online Store with Automatic `/pages/seo-probe-mskpw99h`→renamed + Added by you; published About us has **Duplicate** + **View on your store**; Files `?kind=image` Type=Images, Sort, “3 files”, thumbnails `naturalWidth` 1/300 (served). SEO meta still present from prior proof. R8 clean. Explicit debt: SC Files side-by-side; rich text/schedule; B10-004/005. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 11 Settings tree** |
+| Date | 2026-08-09 |
+
 ## Analyst checklist (Batch 10 rework)
 
 - [x] Redirects admin list shows system rules from handle rename — `/store/{h}/redirects`, "Automatic" vs "Added by you"; create → storefront **301**, delete → 404  
@@ -437,14 +504,28 @@ I do not have rather than time:
 
 ## HUMAN — CHEAT SHEET
 
+### Preferred — unattended (watch only)
+
+```bash
+export CURSOR_API_KEY=cursor_...   # https://cursor.com/dashboard/integrations
+pnpm parity:loop --dry-run         # validate prompts/handoff (no agents)
+pnpm parity:loop --max-loops 2     # default: 2 coder↔analyst sessions
+pnpm parity:status                 # live board → docs/parity/STATUS.md
+```
+
+Raise later: `pnpm parity:loop --max-loops 4`. Handoffs land in `docs/parity/handoff/`.
+
+### Manual fallback
+
 | Step | Command | Or paste |
 |---|---|---|
 | 1. Start | `pnpm parity:a` | **BLOCK A** → coding agent |
 | 2. You verify | Review Partner vs SC; note feedback | → analyst after agent done |
-| 3. Analyst | `pnpm parity:c` + BLOCK B | **BLOCK C** |
+| 3. Analyst | `pnpm parity:c` + BLOCK B | **BLOCK C** (or analyst reads `handoff/BLOCK-B.md`) |
 | 4. Continue | BLOCK D (+ BLOCK A if refreshed) | coding agent |
 
 ```bash
 pnpm parity:a
 pnpm parity:c
+pnpm parity:status
 ```

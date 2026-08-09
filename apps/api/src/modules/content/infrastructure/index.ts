@@ -16,6 +16,7 @@ import { type Connection, type ListQuery, type ResourceDefinition } from '@deser
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
 import {
   blogPostResource,
+  policyResource,
   blogResource,
   menuResource,
   metaobjectDefinitionResource,
@@ -25,6 +26,8 @@ import {
 import type {
   Blog,
   BlogPost,
+  Policy,
+  PolicyKind,
   Menu,
   MetaobjectDefinition,
   MetaobjectEntry,
@@ -76,6 +79,76 @@ export class SqlPageRepository
       template_suffix: entity.templateSuffix,
       published_at: entity.publishedAt,
     };
+  }
+}
+
+// --- policies ------------------------------------------------------------------
+
+interface PolicyRow extends Record<string, unknown> {
+  id: string;
+  policy_type: string;
+  title: string;
+  handle: string;
+  body: string | null;
+  version: number;
+}
+
+/**
+ * The store's legal pages.
+ *
+ * The table, the resource and the storefront's reader have existed since the
+ * content module was written; nothing ever wrote a row, so `shop.refund_policy`
+ * was empty in every theme and the footer link never appeared.
+ */
+export class SqlPolicyRepository extends SqlAggregateRepository<Policy, PolicyRow> {
+  protected readonly tableName = 'policies';
+  protected readonly resource: ResourceDefinition = policyResource;
+  protected readonly operation = 'content.policies';
+
+  protected toDomain(row: PolicyRow): Policy {
+    return {
+      id: row.id,
+      policyType: row.policy_type as PolicyKind,
+      title: row.title,
+      handle: row.handle,
+      body: row.body ?? '',
+      version: Number(row.version),
+    };
+  }
+
+  protected toColumns(entity: Policy): Record<string, unknown> {
+    return {
+      handle: entity.handle,
+      policy_type: entity.policyType,
+      title: entity.title,
+      body: entity.body,
+    };
+  }
+
+  /** Every written policy, keyed by kind by the caller. */
+  async all(): Promise<readonly Policy[]> {
+    const [p1] = this.args(1);
+    const rows = await this.executor.query<PolicyRow>(
+      `SELECT * FROM ${this.q(this.tableName)}
+        WHERE ${this.q('store_id')} = ${p1}
+          AND ${this.q('deleted_at')} IS NULL`,
+      [this.storeId()],
+    );
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async findByKind(kind: PolicyKind): Promise<Policy | null> {
+    const [p1, p2] = this.args(2);
+    const rows = await this.executor.query<PolicyRow>(
+      `SELECT * FROM ${this.q(this.tableName)}
+        WHERE ${this.q('store_id')} = ${p1}
+          AND ${this.q('policy_type')} = ${p2}
+          AND ${this.q('deleted_at')} IS NULL
+        LIMIT 1`,
+      [this.storeId(), kind],
+    );
+    const row = rows[0];
+    return row ? this.toDomain(row) : null;
   }
 }
 

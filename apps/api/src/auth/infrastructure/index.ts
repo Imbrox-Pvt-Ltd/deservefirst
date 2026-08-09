@@ -12,3 +12,5 @@ export * from './session.repository';
 export * from './auth-ports';
 export * from './system-role-sync';
 export * from './verification.repository';
+export * from './store-profile.repository';
+export * from './staff.repository';

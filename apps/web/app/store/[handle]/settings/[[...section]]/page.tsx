@@ -6,6 +6,7 @@
  * Layer: web.
  */
 
+import { branding } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
@@ -17,6 +18,11 @@ import type {
   PaymentMethodDto,
   ShippingRateDto,
 } from '../../../../../components/CommerceSettings';
+import type { StoreProfileDto } from '../../../../../lib/types';
+import type { DomainDto } from '../../../../../components/DomainSettings';
+import type { PolicyDto } from '../../../../../components/PolicySettings';
+import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
+import type { StaffMemberDto } from '../../../../../components/StaffSettings';
 import type {
   ResolvedSettingDto,
   SettingDto,
@@ -43,6 +49,20 @@ export default async function SettingsPage({
   // A handle this operator has no membership for is a 404 to them, not a
   // silent fallback to whichever store happens to be first.
   if (!store) redirect('/');
+
+  /**
+   * The store record's own fields.
+   *
+   * Read for every section rather than only for General, because the rail shows
+   * the organisation and the store name at the top of the overlay whichever
+   * section is open — and those were HARDCODED before this.
+   */
+  let profile: StoreProfileDto | null = null;
+  try {
+    profile = (await apiFetch<StoreProfileDto>('/auth/store-profile')).data;
+  } catch {
+    profile = null;
+  }
 
   let contributed: SettingDto[] = [];
   let effective: ResolvedSettingDto[] = [];
@@ -89,6 +109,15 @@ export default async function SettingsPage({
   // shows them, so eighteen other sections do not pay for it.
   let partnerAccess: PartnerAccessDto[] = [];
   let grantable: { key: string; label: string }[] = [];
+  let staff: StaffMemberDto[] = [];
+  if (active === 'organization-account') {
+    try {
+      staff = (await apiFetch<StaffMemberDto[]>('/auth/staff')).data;
+    } catch {
+      staff = [];
+    }
+  }
+
   if (active === 'organization-account') {
     // Read separately rather than together: one Promise.all around both means
     // a failure fetching the checkbox list also erases the list of partners
@@ -102,6 +131,52 @@ export default async function SettingsPage({
       grantable = (await apiFetch<{ key: string; label: string }[]>('/auth/grantable-permissions')).data;
     } catch {
       grantable = [];
+    }
+  }
+
+  /**
+   * Domains, read only for its own section.
+   *
+   * This section used to be a route of its own at `/settings/domains`, which
+   * SHADOWED the catch-all: opening it left the settings overlay entirely, so
+   * the rail vanished, nothing was selected, and the only way back was the
+   * browser's back button. The tree is the product here — a section that
+   * escapes it is a section a merchant loses their place in.
+   */
+  let domains: DomainDto[] = [];
+  if (active === 'domains') {
+    try {
+      domains = (await apiFetch<{ domains: DomainDto[] }>('/storefront/domains')).data.domains;
+    } catch {
+      domains = [];
+    }
+  }
+
+  let policies: PolicyDto[] = [];
+  if (active === 'policies') {
+    try {
+      policies = (await apiFetch<PolicyDto[]>('/content/policies')).data;
+    } catch {
+      policies = [];
+    }
+  }
+
+  /** Real rows behind two sections that used to claim they were not built. */
+  let locations: LocationSettingsDto[] = [];
+  if (active === 'locations') {
+    try {
+      locations = (await apiFetch<LocationSettingsDto[]>('/inventory/locations')).data;
+    } catch {
+      locations = [];
+    }
+  }
+
+  let definitionCount = 0;
+  if (active === 'custom_data') {
+    try {
+      definitionCount = (await apiFetch<unknown[]>('/content/metaobject-definitions')).data.length;
+    } catch {
+      definitionCount = 0;
     }
   }
 
@@ -149,8 +224,10 @@ export default async function SettingsPage({
   return (
     <StoreSettings
       handle={handle}
-      storeName={store.name}
-      organizationName="Acme Group"
+      storeName={profile?.name ?? store.name}
+      // From the organisation record, not a literal. The hardcoded value
+      // happened to match the seed data, which is exactly why it survived.
+      organizationName={profile?.organizationName ?? ''}
       storeCount={session.stores.length}
       section={active}
       contributed={contributed}
@@ -168,6 +245,16 @@ export default async function SettingsPage({
       shippingRates={shippingRates}
       paymentMethods={paymentMethods}
       canApproveCharges={session.permissions.includes('store.billing.approve')}
+      policies={policies}
+      staff={staff}
+      locations={locations}
+      definitionCount={definitionCount}
+      domains={domains}
+      platformHost={`${handle}.${branding.domains.storefront}`}
+      storeDomain={`${handle}.${branding.domains.storefront}`}
+      profile={profile}
+      canManageSettings={session.permissions.includes('store.settings.manage')}
+      canManageContent={session.permissions.includes('content.manage')}
     />
   );
 }
