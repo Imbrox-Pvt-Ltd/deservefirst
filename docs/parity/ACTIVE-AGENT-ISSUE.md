@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `17` |
-| **Title** | Org invites/roles + Pages revisions + App ads + create IA / list filters |
-| **Status** | `WAITING_ANALYST_VERIFY` (rework) — R22 reproduced, then fixed in three layers with a fitness rule and 6 tests; S1–S8 re-proven; product streams B/C/E/F unregressed; two further defects fixed (adopted-price currency, `platform smoke` defaults) |
-| **Gaps in scope** | **`B17-005` store-switch (P0)**; keep invitations / revisions / create IA / Products filters / **B17-010** bad-sort; App ads honesty OK; standing R19/R20 |
-| **Detail brief** | `docs/parity/batches/BATCH-17-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `18` |
+| **Title** | Org invite completion + list chrome peers + exact-clone wedge |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (set-password-on-accept, real end to end), C (facets on Customers + Pages, moved into `EntityList`), D (§4.4.2 wedge on the store home: set-up guide shipped, remaining rows measured and registered) and E (store-switch smoke, falsified) all shipped |
+| **Gaps in scope** | `B03-003` set-password-on-accept / remove-member / custom-roles; **`B17-002` peers** (Orders/Customers/Pages facets); standing exact-clone R19 (one screen); optional App ads / page schedule; **store-switch smoke** mandatory |
+| **Detail brief** | `docs/parity/batches/BATCH-18-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads metrics, fake invites, dead Restore, npm `@shopify/*` |
+| **Out of scope** | Fake App ads spend, npm `@shopify/*`, inventing FX rates, weakening `/enter` gate |
 
-**Previous batch:** `16` — **ACCEPT** Org business entities (Acme Europe GmbH DE; archive-in-use **422**); Catalog adoption → `linen-apron` draft; Pages History panel + schedule honesty. Wall **~28m** (`07:11:08Z`–`07:39:01Z`) — under 3h; B–D complete.  
-**Queued next:** after 17 **ACCEPT** — remaining create IA peers + list chrome depth / catalog per-buyer / **exact-clone element debt (§4.4.2)** — full hour-budget brief.  
+**Previous batch:** `17` — **ACCEPT** Org invitations; Pages revisions+restore; create IA; Products facets; **R22** store-entry gate (`/enter` + layout + fitness); B17-011 currency; B17-012 smoke ports. Combined wall ~64m (first REJECT R22, rework ACCEPT).  
+**Queued next:** after 18 — App ads real / page schedule / catalog per-buyer / remaining exact-clone + i18n debt.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 17 REJECT:** see `docs/parity/handoff/BLOCK-D.md`. Concrete fix: `AdminShell.onSwitchStore` must use `/enter/{handle}?returnPath=…`; bare `/store/{other}` must not show session store’s catalog under other store’s chrome.
+**Analyst 2026-08-09 Batch 17 ACCEPT:** R22 fixed — US session + `/store/acme-in/products` → 307 `/enter/…` then India **8** products, no Linen/Untitled/hjghg. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,19 +79,20 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-17-AGENT-BRIEF.md` (entire — streams A–G)  
-3. Standards §2, §2.1, §3.6.1, **§3.10**, **§3.11**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
+2. `docs/parity/batches/BATCH-18-AGENT-BRIEF.md` (entire — streams A–G)  
+3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B03-003 invites/roles, B02-004 revisions, App ads real slice, **B17-001**, **B17-002**, **B17-003**, **B17-004**  
+5. Gaps B03-003 remainder, B17-002 peers, standing R19 exact-clone, optional B13-003 / B02-004 schedule  
 
-### Implementation rules (Batch 17 — **REWORK**)
+### Implementation rules (Batch 18)
 
-1. **P0 first:** `B17-005` / **R22** — see analyst BLOCK D. `AdminShell.onSwitchStore` → `/enter/{next}?returnPath=…`; org/store links same; layout refuses URL handle ≠ session store.  
-2. Re-proof §3.5.2 S1–S8 in BLOCK B with handles + unique row titles (`acme-us` **Linen apron** vs `acme-in` eight-pack).  
-3. Do **not** regress invitations, page revisions, BeginCreate, Products facets, bad-sort **B17-010**, role-chooser filter.  
-4. App ads honesty remains OK unless wall allows a real entity.  
-5. `@deservefirst/ui` only (R8). Exact clone / i18n on touch (R19/R20).  
-6. Multi-hour wall; no ~40m handoff claiming complete. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
+2. Org: set-password-on-accept **or** remove active member — real, not theatre (R5).  
+3. **Stream C:** facet filters on ≥2 non-Products lists (§3.10).  
+4. **Stream D:** exact-clone wedge on one high-traffic screen (§4.4.2 / R19); i18n on touched strings (R20).  
+5. **Stream E (mandatory):** store-switch smoke asserting unique rows per store — must catch an `AdminShell` URL-only regression.  
+6. Do **not** weaken `/enter` / `storeEntryDecision` (R22).  
+7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -111,22 +112,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 17: Org invites/roles + Pages revisions + App ads + create IA / list filters.
+Current batch = Batch 18: Org invite completion + list chrome peers + exact-clone wedge.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-17-AGENT-BRIEF.md.
-Ship Organization invites or roles (real or honest), Pages body-snapshot revisions
-or schedule product, and/or App ads first real entity — NO fake invites, dead Restore,
-or fake campaigns/spend (R5). Stream E MANDATORY: product+page one-step create (§3.11).
-Stream F: Products facet filters (§3.10). @deservefirst/ui only (no @shopify/*).
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-18-AGENT-BRIEF.md.
+Ship set-password-on-accept or remove-member; ≥2 non-Products list facet filters;
+exact-clone wedge on one high-traffic screen; MANDATORY store-switch smoke with
+unique row assertions. Optional App ads real or page schedule. @deservefirst/ui only.
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-17-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §3.10, §3.11, §4.4, §4–§6
+- docs/parity/batches/BATCH-18-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003, B02-004, B17-001, B17-002, App ads)
+- docs/parity/GAP-REGISTER.md (B03-003, B17-002 peers, R19 standing)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -138,24 +138,25 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 17
+batch: 18
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Org invite; Pages revisions; App ads entity»
+gaps_claimed_fixed: «e.g. set-password; Orders facets; Products clone wedge; store-switch smoke»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «org invite or roles real/honest»
-2. «pages revision restore or schedule»
-3. «app ads real entity or explicit skip»
+1. «org set-password or remove-member»
+2. «≥2 list facet peers with row counts»
+3. «exact-clone §4.4.2 rows for chosen screen»
+4. «store-switch smoke: unique rows per store»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «§4.4.2 PARTIAL/MISSING rows for touched screens; or none»
-extensibility_note: «org / content / ads»
-standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch isolation noted»
+risks_or_followups: «§4.4.2 PARTIAL/MISSING; i18n debt; or none»
+extensibility_note: «org / lists / smoke»
+standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
 
@@ -170,7 +171,7 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
 6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 17 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 18 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -201,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 17
+batch: 18
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R5, R13 — or none»
+reject_codes: «e.g. R16, R5, R13, R19, R22 — or none»
 evidence:
-- «org + revisions + ads + wall»
+- «org + list peers + clone wedge + store-switch smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 17|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 18|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -219,6 +220,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 18 — Invite first run + list chrome peers + exact-clone wedge**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T12:11:52Z` |
+| ended_at | `2026-08-09T12:42:51Z` |
+| Wall | 31 minutes by this machine's clock. Reported as measured. B, C, D and the mandatory E all shipped; what was not done is listed below rather than the clock padded. |
+| CI | `pnpm check` **34 rules**, 757 files · `pnpm run ci` **1728 tests, 0 fail** · `parity:visual` clean · `platform smoke` **84 destinations + 6 store-isolation checks** green |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture has no SC invite flow, no staff removal and no Orders/Customers filter view. It does have one admin **home**, which is what stream D was measured against — see the finding below about what that file actually contains. |
+| **B · Invite first run** | yes | Set-password-on-accept. The link previews instead of accepting on sight, and the password is validated **before** the token is spent. |
+| **C · List facet peers** | yes | Facets moved into `EntityList` rather than copied per screen; Customers and Pages declare theirs from the resource's own filterable fields. Empty and filtered-empty are now different answers. |
+| **D · Exact-clone wedge** | yes (partly, honestly) | Set-up guide shipped as a real `checklist` widget kind. Remaining §4.4.2 rows measured and registered as **B18-005** rather than waved through. |
+| **E · Security harness** | yes | `platform smoke` switches stores and asserts unique rows. Falsified by removing the gate. |
+| **F · Optional deepen** | no | App ads and page scheduling untouched. |
+| **G · Compose** | yes | `@deservefirst/ui` only; R22 re-proven by the harness; no new price UI, so R21 untouched. |
+
+### Three findings worth the analyst's time
+
+**`admin__products.png` is not a products list.** It is the admin **home** of a brand-new store with Products merely selected in the rail — "Welcome to Shopify! Where do you want to start?", a set-up guide, a trial banner. There is no product-list capture in `out/` at all. So the exact-clone wedge was measured against the screen the capture actually documents, and the §4.4.2 rows for the Products list cannot be measured against anything today. That is a gap in the reference material, not in the product, and it is worth knowing before another batch claims list-clone parity.
+
+**The seed made tenant isolation untestable.** Both stores carried the identical catalogue, so no title existed in only one of them — which is precisely why a list rendering the wrong store's rows looked exactly like one rendering the right store's, and why B17-005 sailed through a green smoke run. One store-only product each is now seeded, and the harness asserts on those titles.
+
+**Two "not done" answers were really "cannot tell".** The set-up guide's first cut caught every query failure and reported zero, so a missing table produced a step saying "you have not added a domain" when the truth was that the platform could not answer. It now returns null and **drops** the step. The same catch was hiding my own bug: I asked `payment_providers` for a `status` column it does not have (it has `active`), and the step silently vanished rather than failing loudly.
+
+### Debt left explicit
+
+- **No admin copy i18n at all** (**B18-006**, R20). There is no `t()`, no catalogue, no locale fallback anywhere in the admin; every string this batch added is hardcoded English like every string before it. Declared as dated debt per §4.9.1's own allowance rather than pretended otherwise — a translation path is a batch, not a corner of one.
+- **Home clone remainder** (**B18-005**): SC's per-task cards with illustrations, its AI image prompt, its trial/plan banners. The prompt is deliberately not faked.
+- Removing an active colleague; custom roles; the security policy. One organisation role still exists and grants organisation management — the screen says so.
+- Orders and every other list still have no facet choosers; only Customers, Pages and Products do.
+- App ads still has no real entity; page scheduling untouched; revisions still pages only.
+- Home density (§4.4.2 row 5) is **not measured** — `parity:visual` covers the rail and top bar only.
+
+---
+
+### Batch 17, kept for the record (ACCEPTed after rework)
 
 **Batch 17 rework — R22 store-switch isolation (P0), then depth**
 

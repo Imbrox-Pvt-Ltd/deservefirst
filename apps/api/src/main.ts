@@ -1787,8 +1787,25 @@ async function start(): Promise<void> {
    */
   app.post(`/${API_VERSION}/auth/invitations/accept`, async (request, reply) => {
     const body = request.body as Record<string, unknown>;
-    const accepted = await platform.invitations.accept(String(body.token ?? ''));
+    const accepted = await platform.invitations.accept(
+      String(body.token ?? ''),
+      body.password === undefined ? undefined : String(body.password),
+    );
     return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
+  });
+
+  /**
+   * What an invitation link is, without spending it.
+   *
+   * The landing page needs to know whether to ask for a password before it
+   * consumes anything — accepting on sight would burn the token to render a
+   * form, and somebody who closed the tab would come back to "already used"
+   * holding an account they cannot sign into.
+   */
+  app.get(`/${API_VERSION}/auth/invitations/preview`, async (request, reply) => {
+    const token = String((request.query as Record<string, unknown>).token ?? '');
+    const preview = await platform.invitations.preview(token);
+    return reply.status(200).send(success(preview, { requestId: 'req-invite' }));
   });
 
   /**

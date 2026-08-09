@@ -19,11 +19,29 @@ import type { DashboardWidgetDeclaration, StoreId } from '@deservefirst/contract
 
 import type { ModuleRegistry } from '../module-registry/registry';
 
+/** One thing a merchant has or has not done yet, and where they would do it. */
+export interface SetupStep {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string | null;
+  /**
+   * Answered from real state, never remembered.
+   *
+   * A stored "dismissed the setup guide" flag is how these end up claiming a
+   * shop has products because somebody clicked a box in 2024. Each step asks
+   * the question again on every render, so a deleted product un-ticks itself.
+   */
+  readonly done: boolean;
+  readonly href: string | null;
+}
+
 /** What a module supplies to answer its own widgets. */
 export interface MetricProvider {
   readonly moduleId: string;
   /** Metric key → the value, for the store in the active request context. */
   readonly metrics: Readonly<Record<string, () => Promise<number>>>;
+  /** Checklist key → its steps, for widgets declared as `kind: 'checklist'`. */
+  readonly checklists?: Readonly<Record<string, () => Promise<readonly SetupStep[]>>>;
 }
 
 export interface ResolvedWidget {
@@ -38,6 +56,9 @@ export interface ResolvedWidget {
   readonly value: number | null;
   /** Set when the value is null, so the card can say why rather than show a gap. */
   readonly unavailable: string | null;
+  readonly kind: 'metric' | 'checklist';
+  /** Present only on a checklist widget. */
+  readonly steps: readonly SetupStep[] | null;
 }
 
 export interface DashboardOptions {
@@ -94,7 +115,30 @@ export class DashboardService {
       size: widget.size,
       format: widget.format ?? ('number' as const),
       href: widget.href ?? null,
+      kind: widget.kind ?? ('metric' as const),
+      steps: null,
     };
+
+    if (base.kind === 'checklist') {
+      const steps = widget.steps ? provider?.checklists?.[widget.steps] : undefined;
+      if (!steps) {
+        return {
+          ...base,
+          value: null,
+          unavailable: `The ${moduleId} module declares this checklist but supplies no "${widget.steps}" steps.`,
+        };
+      }
+      try {
+        return { ...base, value: null, unavailable: null, steps: await steps() };
+      } catch (error) {
+        // Same rule as a metric: one failing card must not take the home down.
+        return {
+          ...base,
+          value: null,
+          unavailable: error instanceof Error ? error.message : 'Could not be calculated.',
+        };
+      }
+    }
 
     const metric = widget.metric ? provider?.metrics[widget.metric] : undefined;
     if (!metric) {

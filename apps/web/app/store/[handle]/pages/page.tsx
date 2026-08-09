@@ -24,6 +24,24 @@ const COLUMNS = [
   { field: 'publishedAt', label: 'Published', defaultVisible: true },
 ];
 
+/**
+ * Pages have one facet worth having and the resource declares it filterable.
+ *
+ * `templateSuffix` is filterable too and is deliberately not offered: the
+ * storefront does not read it yet, so filtering by it would sort pages by a
+ * value nothing acts on.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Visibility',
+    options: [
+      { label: 'Published', value: 'published' },
+      { label: 'Draft', value: 'draft' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Page', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'published', entity: 'Page', name: 'Published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
@@ -62,6 +80,7 @@ export default async function PagesPage({
         urlSegment="pages"
         resourceName={{ singular: 'page', plural: 'pages' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Add page"

@@ -37,6 +37,14 @@ export interface DashboardProps {
 export function Dashboard({ handle, storeName, widgets, heading }: DashboardProps) {
   const router = useRouter();
 
+  /**
+   * Split by kind rather than rendered in one grid: a checklist is full width
+   * and a metric is a tile, and putting a five-row card into a four-column grid
+   * makes both look wrong.
+   */
+  const checklists = widgets.filter((widget) => widget.kind === 'checklist');
+  const metrics = widgets.filter((widget) => widget.kind !== 'checklist');
+
   return (
     <Page title={heading ?? `Welcome to ${storeName}`} subtitle={heading ? storeName : undefined}>
       <BlockStack gap="400">
@@ -53,8 +61,17 @@ export function Dashboard({ handle, storeName, widgets, heading }: DashboardProp
             </Box>
           </Card>
         ) : (
-          <InlineGrid columns={{ xs: 1, sm: 2, md: 3, lg: 4 }} gap="400">
-            {widgets.map((widget) => (
+          <BlockStack gap="400">
+            {checklists.map((widget) => (
+              <SetupGuide
+                key={widget.id}
+                widget={widget}
+                onOpen={(href) => router.push(href.replace(':handle', handle))}
+              />
+            ))}
+
+            <InlineGrid columns={{ xs: 1, sm: 2, md: 3, lg: 4 }} gap="400">
+            {metrics.map((widget) => (
               <Widget
                 key={widget.id}
                 widget={widget}
@@ -65,10 +82,78 @@ export function Dashboard({ handle, storeName, widgets, heading }: DashboardProp
                 }
               />
             ))}
-          </InlineGrid>
+            </InlineGrid>
+          </BlockStack>
         )}
       </BlockStack>
     </Page>
+  );
+}
+
+/**
+ * The set-up guide.
+ *
+ * Full width and first, because that is the job it does: a merchant on day one
+ * is asking what to do next, not how many drafts they have. Every step is
+ * answered by the server from real state on every render — there is no
+ * dismissed flag and no stored progress, so a step un-ticks itself if the thing
+ * it counted goes away.
+ */
+function SetupGuide({
+  widget,
+  onOpen,
+}: {
+  widget: DashboardWidgetDto;
+  onOpen: (href: string) => void;
+}) {
+  const steps = widget.steps ?? [];
+  const done = steps.filter((step) => step.done).length;
+
+  // Nothing left to do is not a card worth keeping on the home screen forever.
+  if (steps.length > 0 && done === steps.length) return null;
+
+  return (
+    <Card>
+      <Box padding="400">
+        <BlockStack gap="300">
+          <BlockStack gap="100">
+            <Text as="h2" variant="headingMd">{widget.label}</Text>
+            <Text as="p" tone="subdued" variant="bodySm">
+              {widget.unavailable ?? `${done} of ${steps.length} done. ${widget.description ?? ''}`}
+            </Text>
+          </BlockStack>
+
+          <BlockStack gap="200">
+            {steps.map((step) => (
+              <InlineStack key={step.id} gap="300" blockAlign="start">
+                {/*
+                  * A drawn mark rather than an emoji or an icon font: this has
+                  * to read the same on every platform, and it is the only thing
+                  * on the card carrying the answer.
+                  */}
+                <span aria-hidden className={step.done ? 'df-step df-step--done' : 'df-step'}>
+                  {step.done ? '✓' : ''}
+                </span>
+                <BlockStack gap="50">
+                  <Text as="span" variant="bodyMd" tone={step.done ? 'subdued' : undefined}>
+                    {step.href && !step.done ? (
+                      <button type="button" className="df-widget-link" onClick={() => onOpen(step.href!)}>
+                        {step.label}
+                      </button>
+                    ) : (
+                      step.label
+                    )}
+                  </Text>
+                  {step.description ? (
+                    <Text as="span" tone="subdued" variant="bodySm">{step.description}</Text>
+                  ) : null}
+                </BlockStack>
+              </InlineStack>
+            ))}
+          </BlockStack>
+        </BlockStack>
+      </Box>
+    </Card>
   );
 }
 

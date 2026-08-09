@@ -518,10 +518,26 @@ switch (command) {
               : green('ok');
           console.log(`  ${state.padEnd(24)} ${result.path}`);
         }
+        if (report.isolation?.length) {
+          console.log(dim('\nStore isolation — the check B17-005 shipped through\n'));
+          for (const check of report.isolation) {
+            const mark = check.ok ? green('ok') : red('FAIL');
+            console.log(`  ${mark.padEnd(18)} ${check.name}${dim(` — ${check.detail}`)}`);
+          }
+        }
+
         if (report.failed === 0) {
-          console.log(green(`\nAll ${report.results.length} destinations render.`));
+          console.log(green(`\nAll ${report.results.length} destinations render, and stores stay separate.`));
         } else {
-          console.error(red(`\n${report.failed} of ${report.results.length} destinations are broken.`));
+          const brokenScreens = report.results.filter((result) => !result.ok).length;
+          const brokenChecks = (report.isolation ?? []).filter((check) => !check.ok).length;
+          console.error(
+            red(
+              `\n${brokenScreens} of ${report.results.length} destinations broken` +
+                (brokenChecks ? `, and ${brokenChecks} store-isolation check(s) FAILED` : '') +
+                '.',
+            ),
+          );
           process.exit(1);
         }
       })

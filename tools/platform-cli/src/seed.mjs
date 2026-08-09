@@ -52,6 +52,22 @@ const PRODUCTS = [
   ['Short Sleeve Tshirt', 'short-sleeve-tshirt', 10000, 'Hydrogen Vendor', 'Apparel', 'active', 25],
 ];
 
+/**
+ * One product per store that exists in NO other store.
+ *
+ * Both stores otherwise carry the identical catalogue, which is fine for
+ * walking screens and useless for the thing that actually went wrong: when
+ * every title exists in both shops, a list rendering the WRONG store's rows
+ * looks exactly like one rendering the right store's rows. B17-005 shipped
+ * through a green smoke run for that reason. These two titles are what let a
+ * check say "this is the other shop's data" instead of counting rows and
+ * hoping.
+ */
+const STORE_ONLY_PRODUCTS = {
+  [SEED.storeA]: ['Portland Rain Shell', 'portland-rain-shell', 12900, 'Hydrogen Vendor', 'Apparel', 'active', 12],
+  [SEED.storeB]: ['Jaipur Block Print Scarf', 'jaipur-block-print-scarf', 189000, 'Hydrogen Vendor', 'Apparel', 'active', 30],
+};
+
 const COLLECTIONS = [
   ['Snowboards', 'snowboards', 'automated', 'all', [{ field: 'type', operator: 'equals', value: 'Snowboard' }], []],
   // The captured case that only works because exclusions are a first-class rule
@@ -210,7 +226,10 @@ export async function seed(root, options = {}) {
         { requestId: 'seed', correlationId: 'seed', actorType: 'system', userId: null, organizationId: SEED.org, businessEntityId: null, storeId, partnerId: null, appId: null, accessType: 'platform', roleKeys: [], permissions: [], supportSessionId: null, entitlementsHash: null, locale: 'en-US', timeZone: 'UTC', shardKey: null },
         async () => {
           const products = new ProductRepositoryImpl(executor, mysqlDialect);
-          for (const [title, handle, price, vendor, type, status, inventory] of PRODUCTS) {
+          for (const [title, handle, price, vendor, type, status, inventory] of [
+            ...PRODUCTS,
+            STORE_ONLY_PRODUCTS[storeId],
+          ]) {
             await products.insert({
               id: `seed-${storeId}-${handle}`, handle, title,
               description: `<p>${title} — seeded for development.</p>`,

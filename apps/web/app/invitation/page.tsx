@@ -8,17 +8,19 @@
  * "looks shipped, does nothing" failure R5 is about — and it is invisible from
  * the admin, because the person who sees it is not the person who sent it.
  *
- * Redeemed during this render rather than behind a button, for the same reason
- * `verify-email` is: the click in the mail client IS the consent, and a second
- * confirm step exists only to be abandoned. The cost is that a link-prefetching
- * mail client burns the token — acceptable here, because the worst outcome is
- * arriving already accepted, which is what they wanted.
+ * It PREVIEWS rather than accepts. Batch 17 redeemed the token during this
+ * render, mirroring email confirmation, and that stopped being right the moment
+ * accepting could also set a password: consuming a token to draw a form means
+ * anybody who closes the tab — or whose mail client prefetches links — returns
+ * to "already used" holding an account they cannot sign into. Nothing is spent
+ * until the form is submitted.
  * Layer: web.
  */
 
-import { AuthShell, BlockStack, Button, Link, Text } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Link, Text } from '@deservefirst/ui';
 
-import { acceptInvitation } from '../actions/auth';
+import { AcceptInvitation } from '../../components/AcceptInvitation';
+import { previewInvitation } from '../actions/auth';
 import { platformName } from '../../lib/brand';
 
 export default async function InvitationPage({
@@ -29,37 +31,19 @@ export default async function InvitationPage({
   const params = await searchParams;
   const token = typeof params.token === 'string' ? params.token : '';
 
-  const result = token
-    ? await acceptInvitation(token)
-    : { ok: false, error: 'That link is incomplete. Open it from your email again.' };
+  const preview = token
+    ? await previewInvitation(token)
+    : { ok: false as const, error: 'That link is incomplete. Open it from your email again.' };
 
-  if (result.ok) {
+  if (preview.ok) {
     return (
-      <AuthShell
+      <AcceptInvitation
+        token={token}
+        organizationName={preview.organizationName ?? 'your organization'}
+        email={preview.email ?? null}
+        needsPassword={preview.needsPassword ?? false}
         brandName={platformName}
-        title="You’re in"
-        subtitle={
-          result.organizationName
-            ? `You now have a seat in ${result.organizationName}.`
-            : 'Your invitation has been accepted.'
-        }
-        pageNote="Need help? Contact whoever invited you."
-      >
-        <BlockStack gap="400">
-          <Text as="p" variant="bodyMd" tone="subdued">
-            {/*
-              * Said plainly because it is the next thing they will hit. An
-              * invited account has no password yet — sending them to a sign-in
-              * form without this reads as the invitation not having worked.
-              */}
-            Sign in with this email address. If you have never set a password, use “Forgot
-            password” once to choose one.
-          </Text>
-          <Button variant="primary" size="large" fullWidth url="/lookup">
-            Go to sign in
-          </Button>
-        </BlockStack>
-      </AuthShell>
+      />
     );
   }
 
@@ -67,7 +51,7 @@ export default async function InvitationPage({
     <AuthShell
       brandName={platformName}
       title="That invitation did not work"
-      subtitle={result.error}
+      subtitle={preview.error}
       pageNote="Need help? Contact whoever invited you."
     >
       <BlockStack gap="400">

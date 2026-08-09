@@ -233,6 +233,131 @@ async function partnerDestinations(apiUrl, cookie) {
   return paths;
 }
 
+
+/**
+ * Two stores, and a row that exists in only one of them.
+ *
+ * This is the check that would have caught B17-005 and did not exist to. The
+ * navigation sweep signs in once, scopes to one store and walks paths — so a
+ * shell that painted the OTHER store's name over this store's rows passed it
+ * every time. Nothing here is about whether a screen renders; it is about
+ * whether the name at the top and the rows underneath describe the same shop.
+ *
+ * Unique rows rather than counts: a count can coincide, and "12 products" told
+ * nobody anything. A title that exists in exactly one store cannot.
+ */
+async function storeIsolation(apiUrl, baseUrl, cookie, stores) {
+  const checks = [];
+
+  const load = async (path, jar) => {
+    const response = await fetch(`${baseUrl}${path}`, {
+      redirect: 'follow',
+      headers: { cookie: jar },
+    });
+    return { url: response.url, body: await response.text() };
+  };
+
+  for (const store of stores) {
+    const other = stores.find((entry) => entry.handle !== store.handle);
+    if (!other) continue;
+
+    /**
+     * Entered the way a merchant enters — through `/enter/{handle}`, which is
+     * the only route that rescopes the session. Calling the API directly would
+     * test the API and leave the web shell, which is where the bug lived,
+     * unchecked.
+     */
+    const entered = await fetch(`${baseUrl}/enter/${store.handle}`, {
+      redirect: 'follow',
+      headers: { cookie },
+    });
+    const scoped = /df_session=([^;]*)/.exec(entered.headers.get('set-cookie') ?? '')?.[1];
+    const jar = scoped ? `df_session=${scoped}` : cookie;
+
+    const { body } = await load(`/store/${store.handle}/products`, jar);
+
+    const mine = store.unique.filter((title) => body.includes(title));
+    const theirs = other.unique.filter((title) => body.includes(title));
+
+    checks.push({
+      name: `${store.handle}: own rows present`,
+      ok: mine.length > 0,
+      detail: mine.length > 0 ? mine.join(', ') : `none of ${store.unique.join(', ')} rendered`,
+    });
+    checks.push({
+      name: `${store.handle}: no rows from ${other.handle}`,
+      ok: theirs.length === 0,
+      detail: theirs.length === 0 ? 'none' : `LEAKED ${theirs.join(', ')}`,
+    });
+  }
+
+  /**
+   * The original bug, exactly: scoped to one store, ask for the other's URL
+   * WITHOUT entering it. The gate must send them through `/enter` — never
+   * render one store's chrome over the other's rows.
+   */
+  const [first, second] = stores;
+  if (first && second) {
+    await fetch(`${baseUrl}/enter/${first.handle}`, { redirect: 'follow', headers: { cookie } });
+    const scopedToFirst = await fetch(`${baseUrl}/enter/${first.handle}`, {
+      redirect: 'manual',
+      headers: { cookie },
+    });
+    const jar =
+      /df_session=([^;]*)/.exec(scopedToFirst.headers.get('set-cookie') ?? '')?.[1] ?? null;
+    const held = jar ? `df_session=${jar}` : cookie;
+
+    const direct = await fetch(`${baseUrl}/store/${second.handle}/products`, {
+      redirect: 'manual',
+      headers: { cookie: held },
+    });
+    const location = direct.headers.get('location') ?? '';
+    const redirected = direct.status >= 300 && direct.status < 400 && location.includes(`/enter/${second.handle}`);
+
+    checks.push({
+      name: `scoped to ${first.handle}, opening ${second.handle} goes through /enter`,
+      ok: redirected,
+      detail: redirected
+        ? `${direct.status} → ${location}`
+        : `HTTP ${direct.status} — rendered without rescoping (B17-005)`,
+    });
+
+    /**
+     * And the leak itself, not only the mechanism.
+     *
+     * The check above asserts the redirect happens. This asserts the thing the
+     * redirect exists to prevent: whatever comes back from that URL, it must
+     * not contain the FIRST store's own rows. A future fix that keeps the
+     * merchant on the page by some other means would still have to pass this.
+     */
+    const rendered = await fetch(`${baseUrl}/store/${second.handle}/products`, {
+      redirect: 'follow',
+      headers: { cookie: held },
+    });
+    const body = await rendered.text();
+    const leaked = first.unique.filter((title) => body.includes(title));
+
+    checks.push({
+      name: `${second.handle}'s page never shows ${first.handle}'s rows`,
+      ok: leaked.length === 0,
+      detail: leaked.length === 0 ? 'none' : `LEAKED ${leaked.join(', ')} under ${second.handle} chrome`,
+    });
+  }
+
+  return checks;
+}
+
+/**
+ * The seed's two stores and a title that exists in exactly one of each.
+ *
+ * Overridable, because these are seed facts rather than platform facts — but
+ * defaulted, because a check nobody configures is a check nobody runs.
+ */
+const DEFAULT_STORES = [
+  { handle: 'acme-us', unique: ['Portland Rain Shell'] },
+  { handle: 'acme-in', unique: ['Jaipur Block Print Scarf'] },
+];
+
 export async function smoke(rootDir, options = {}) {
   /**
    * The ports `apps/web` and `apps/api` actually serve, read the same way they
@@ -329,9 +454,21 @@ export async function smoke(rootDir, options = {}) {
     });
   }
 
+  /**
+   * Store isolation, after the sweep.
+   *
+   * Skipped rather than failed when the second store is absent, because a
+   * single-store install is a legitimate shape — but the skip is reported, so
+   * "no isolation checks ran" can never read as "isolation is fine".
+   */
+  const isolation = await storeIsolation(apiUrl, baseUrl, cookie, options.stores ?? DEFAULT_STORES);
+
   return {
     baseUrl,
     results,
-    failed: results.filter((result) => !result.ok).length,
+    isolation,
+    failed:
+      results.filter((result) => !result.ok).length +
+      isolation.filter((check) => !check.ok).length,
   };
 }

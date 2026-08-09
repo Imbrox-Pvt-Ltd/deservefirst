@@ -354,6 +354,47 @@ export class SqlInvitationRepository {
     return name === '' ? String(row.email ?? '') : name;
   }
 
+  /**
+   * Whether this account can already sign in.
+   *
+   * An invited row has an address and nothing else, which is what makes
+   * set-password-on-accept necessary; a colleague joining a second organisation
+   * already has one and must not be asked to choose again.
+   */
+  async hasPassword(userId: string): Promise<boolean> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('password_hash')} FROM ${this.q('users')}
+        WHERE ${this.q('id')} = ${bind.add(userId)} LIMIT 1`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const hash = rows[0]?.password_hash;
+    return typeof hash === 'string' && hash.trim() !== '';
+  }
+
+  async setPassword(userId: string, passwordHash: string): Promise<void> {
+    const bind = new Binder(this.dialect);
+    const sql = `UPDATE ${this.q('users')}
+        SET ${this.q('password_hash')} = ${bind.add(passwordHash)},
+            ${this.q('status')} = ${bind.add('active')},
+            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
+            ${this.q('version')} = ${this.q('version')} + 1
+        WHERE ${this.q('id')} = ${bind.add(userId)}`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'auth.invitations.setPassword').execute(
+      statement.sql,
+      statement.parameters,
+    );
+  }
+
+  async emailOf(userId: string): Promise<string | null> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT ${this.q('email')} FROM ${this.q('users')}
+        WHERE ${this.q('id')} = ${bind.add(userId)} LIMIT 1`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    return rows[0]?.email ? String(rows[0].email) : null;
+  }
+
   async organizationName(organizationId: OrganizationId): Promise<string> {
     const bind = new Binder(this.dialect);
     const sql = `SELECT ${this.q('name')} FROM ${this.q('organizations')}

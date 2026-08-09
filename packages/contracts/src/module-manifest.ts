@@ -302,6 +302,21 @@ export interface DashboardWidgetDeclaration {
    * module in charge of what its own numbers mean.
    */
   readonly metric?: string;
+  /**
+   * What kind of card this is.
+   *
+   * `metric` is a number and is the default, because every widget was one until
+   * the reference's own home turned out to lead with something else: a set-up
+   * checklist. A checklist is not a metric with extra fields — its steps are
+   * separate questions with separate answers and separate destinations — so it
+   * is named rather than inferred from which optional fields happen to be set.
+   */
+  readonly kind?: 'metric' | 'checklist';
+  /**
+   * For a checklist: the key the declaring module answers with its steps, the
+   * same way `metric` names a number. Keeps the declaration free of queries.
+   */
+  readonly steps?: string;
   readonly format?: 'number' | 'money' | 'percent' | 'duration';
   /** Where clicking through goes, usually the list this counts. */
   readonly href?: string;

@@ -139,6 +139,7 @@ import { appMonitoringController, appsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
+import { setupSteps } from './core/platform/setup-guide';
 import { customersMetrics } from './modules/customers/api/customers.metrics';
 import { inventoryMetrics } from './modules/inventory/api/inventory.metrics';
 import { ordersMetrics } from './modules/orders/api/orders.metrics';
@@ -822,6 +823,25 @@ export async function bootstrap(): Promise<Platform> {
       customersMetrics(executor, dialect),
       inventoryMetrics(executor, dialect),
       contentMetrics(executor, dialect),
+      /**
+       * The set-up guide's steps. A provider like any other, so the checklist
+       * arrives through the same slot as every metric rather than being special
+       * cased into the home screen.
+       */
+      {
+        moduleId: 'platform',
+        metrics: {},
+        checklists: {
+          setup: async () => {
+            const storeId = requireStoreContext('platform.setup').storeId as string;
+            const rows = await executor.query<{ handle: string }>(
+              'SELECT `handle` FROM `stores` WHERE `id` = ? LIMIT 1',
+              [storeId],
+            );
+            return setupSteps(executor, dialect, String(rows[0]?.handle ?? ''));
+          },
+        },
+      },
     ],
     // A disabled module's card disappears with it — the same toggle, one place.
     isModuleAvailable: (storeId, moduleId) => moduleState.isEnabledForStore(storeId, moduleId),
@@ -1673,6 +1693,9 @@ export async function bootstrap(): Promise<Platform> {
           findToken: (hash) => repository.findToken(hash),
           markTokenUsed: (id, at) => repository.markTokenUsed(id, at),
           displayName: (userId) => repository.displayName(userId),
+          hasPassword: (userId) => repository.hasPassword(userId),
+          setPassword: (userId, hash) => repository.setPassword(userId, hash),
+          emailOf: (userId) => repository.emailOf(userId),
         },
         mailer,
       );

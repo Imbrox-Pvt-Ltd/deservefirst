@@ -28,7 +28,12 @@
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
 
 import { invitationTemplate, type Mailer } from '../../core/mail';
-import { generateToken, hashToken } from '../domain/credentials';
+import {
+  checkPasswordPolicy,
+  generateToken,
+  hashPassword,
+  hashToken,
+} from '../domain/credentials';
 import {
   expiryFor,
   TOKEN_TTL_SECONDS,
@@ -81,6 +86,10 @@ export interface InvitationPorts {
     userId: string,
   ): Promise<{ id: string; organizationId: OrganizationId; status: string } | null>;
   displayName(userId: UserId): Promise<string | null>;
+  /** Whether this account can already sign in. An invited one cannot. */
+  hasPassword(userId: string): Promise<boolean>;
+  setPassword(userId: string, passwordHash: string): Promise<void>;
+  emailOf(userId: string): Promise<string | null>;
 }
 
 /** A refusal a merchant can act on, in the shape the transport already maps. */
@@ -249,13 +258,39 @@ export class InvitationService {
   }
 
   /**
-   * Turns a link into membership.
+   * What the link is, without spending it.
    *
-   * The token is burned first. A double-click on the button in a mail client
-   * must not produce two acceptances, and burning after the write is the window
-   * where it would.
+   * The landing page used to accept on sight, mirroring email confirmation.
+   * That stopped being right the moment accepting could also set a password:
+   * consuming the token to render a form means a person who closes the tab —
+   * or whose mail client prefetched the link — comes back to "already used"
+   * holding an account they cannot sign into. So the page asks first, and
+   * nothing is spent until they answer.
    */
-  async accept(token: string): Promise<{ organizationName: string }> {
+  async preview(token: string): Promise<{
+    organizationName: string;
+    invitedByName: string | null;
+    email: string | null;
+    needsPassword: boolean;
+  }> {
+    const found = await this.tokenFor(token);
+    const membership = await this.ports.findMembershipByUser(found.userId);
+    if (!membership || membership.status !== 'pending') {
+      throw new InvitationError('token', 'That invitation is no longer open.');
+    }
+
+    return {
+      organizationName: await this.ports.organizationName(membership.organizationId),
+      invitedByName: null,
+      email: await this.ports.emailOf(found.userId),
+      // An invited account has no password yet. Somebody who already had one —
+      // a colleague joining a second organisation — is not asked to pick again.
+      needsPassword: !(await this.ports.hasPassword(found.userId)),
+    };
+  }
+
+  /** Reads and validates a token without marking it used. */
+  private async tokenFor(token: string) {
     const found = await this.ports.findToken(hashToken(token));
     if (!found || found.purpose !== 'invitation') {
       throw new InvitationError('token', 'That invitation link is not valid.');
@@ -266,8 +301,41 @@ export class InvitationService {
     if (found.expiresAt.getTime() <= this.ports.now().getTime()) {
       throw new InvitationError('token', 'That invitation has expired. Ask for a new one.');
     }
+    return found;
+  }
+
+  /**
+   * Turns a link into membership, and into an account that can sign in.
+   *
+   * The token is burned first. A double-click on the button in a mail client
+   * must not produce two acceptances, and burning after the write is the window
+   * where it would.
+   */
+  async accept(token: string, password?: string): Promise<{ organizationName: string }> {
+    const found = await this.tokenFor(token);
+
+    /**
+     * The password is checked BEFORE the token is spent.
+     *
+     * Burning it first and then refusing a weak password would leave somebody
+     * with a dead link and no account — the one outcome an invitation must
+     * never produce.
+     */
+    const needsPassword = !(await this.ports.hasPassword(found.userId));
+    if (needsPassword) {
+      if (!password) {
+        throw new InvitationError('password', 'Choose a password so you can sign in.');
+      }
+      const email = (await this.ports.emailOf(found.userId)) ?? '';
+      const policy = checkPasswordPolicy(password, { email });
+      if (!policy.ok) throw new InvitationError('password', policy.problems.join('; '));
+    }
 
     await this.ports.markTokenUsed(found.id, this.ports.now());
+
+    if (needsPassword && password) {
+      await this.ports.setPassword(found.userId, await hashPassword(password));
+    }
 
     const membership = await this.ports.findMembershipByUser(found.userId);
     if (!membership) throw new InvitationError('token', 'That invitation is no longer open.');

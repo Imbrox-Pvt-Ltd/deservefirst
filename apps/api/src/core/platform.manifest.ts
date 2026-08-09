@@ -37,13 +37,40 @@ export const platformManifest: ModuleManifest = {
   version: '1.0.0',
   label: 'Platform',
   description: 'Module availability and layered settings — the controls an operator uses.',
-  capabilities: ['entities'],
+  capabilities: ['entities', 'dashboards'],
   // Core is never itself gated by a plan: the switch cannot live behind the
   // thing it switches, and a plan that "does not include" module availability
   // would make the platform unadministrable. The key exists because the
   // manifest contract requires one; nothing bills against it.
   entitlementKey: 'platform',
   dependsOn: [],
+
+  /**
+   * The set-up guide, on the store home.
+   *
+   * Declared by the platform rather than by a module because no single module
+   * owns the question: the steps span catalog, content, payments and domains,
+   * and giving it to any one of them would make that module the place every
+   * future step has to be added.
+   *
+   * `full` width and position 0 — the reference's own home leads with this, and
+   * a merchant on day one is not looking for a count of drafts.
+   */
+  dashboards: [
+    {
+      id: 'platform.setup',
+      label: 'Set up your store',
+      slot: 'home',
+      // The same permission the home itself needs; every step links somewhere
+      // that enforces its own.
+      permission: 'store.read',
+      size: 'full',
+      kind: 'checklist',
+      steps: 'setup',
+      position: 0,
+      description: 'What is left before you can sell.',
+    },
+  ],
 
   entities: [
     {

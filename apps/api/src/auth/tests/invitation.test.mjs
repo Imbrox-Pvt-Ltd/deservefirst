@@ -35,6 +35,8 @@ const build = (over = {}) => {
     assignments: [],
     tokens: [],
     sent: [],
+    /** Who can already sign in. An invited account cannot until they accept. */
+    passwords: new Map(over.passwords ?? []),
   };
   let ids = 0;
 
@@ -60,7 +62,11 @@ const build = (over = {}) => {
     findMembership: async (organizationId, userId) =>
       state.memberships.find((m) => m.organizationId === organizationId && m.userId === userId) ?? null,
     findMembershipByUser: async (userId) =>
-      state.memberships.find((m) => m.userId === userId) ?? null,
+      // Pending first, exactly as the SQL orders it — somebody re-invited after
+      // a revoked membership must resolve to the invitation that is open.
+      state.memberships.find((m) => m.userId === userId && m.status === 'pending') ??
+      state.memberships.find((m) => m.userId === userId) ??
+      null,
     createMembership: async (input) => {
       state.memberships.push({ ...input });
     },
@@ -98,6 +104,9 @@ const build = (over = {}) => {
       token.status = 'used';
     },
     displayName: async () => 'Dev User',
+    hasPassword: async (userId) => state.passwords.has(userId),
+    setPassword: async (userId, hash) => state.passwords.set(userId, hash),
+    emailOf: async (userId) => state.users.find((user) => user.id === userId)?.email ?? null,
     ...over.ports,
   };
 
@@ -195,7 +204,9 @@ test('accepting the emailed link turns the invitation into a real membership', a
     invitedBy: 'u-existing',
   });
 
-  await service.accept(emailedToken(state));
+  // A password now, because an invited account has none and accepting is what
+  // creates one — see the first-run tests below.
+  await service.accept(emailedToken(state), 'a-perfectly-fine-passphrase');
   assert.equal(state.memberships.find((m) => m.id === invited.membershipId).status, 'active');
 });
 
@@ -209,9 +220,9 @@ test('the link works once — a second use is refused', async () => {
   });
   const token = emailedToken(state);
 
-  await service.accept(token);
+  await service.accept(token, 'a-perfectly-fine-passphrase');
   await assert.rejects(
-    () => service.accept(token),
+    () => service.accept(token, 'a-perfectly-fine-passphrase'),
     (error) => error instanceof InvitationError,
   );
 });
@@ -271,9 +282,117 @@ test('a withdrawn invitation cannot be accepted, even with the emailed link', as
 
   await service.revoke('org-1', invited.membershipId);
   await assert.rejects(
-    () => service.accept(token),
+    () => service.accept(token, 'a-perfectly-fine-passphrase'),
     (error) => error instanceof InvitationError && /withdrawn/.test(error.message),
   );
+});
+
+// ---------------------------------------------------- first run: the password
+
+test('opening the link does NOT spend it — preview reads without consuming', async () => {
+  /**
+   * The rule that makes set-password-on-accept safe. Redeeming on render, the
+   * way email confirmation does, means a person who closes the tab — or whose
+   * mail client prefetches links — comes back to "already used" holding an
+   * account they cannot sign into.
+   */
+  const { service, state } = build();
+  await service.invite({
+    organizationId: 'org-1',
+    email: 'new@acme.test',
+    roleId: 'role-staff',
+    invitedBy: 'u-existing',
+  });
+  const token = emailedToken(state);
+
+  const first = await service.preview(token);
+  const second = await service.preview(token);
+
+  assert.equal(first.needsPassword, true);
+  assert.equal(first.organizationName, 'Acme Group');
+  assert.equal(second.needsPassword, true, 'a second look must still work');
+  assert.equal(state.tokens[0].status, 'pending', 'previewing must not burn the token');
+});
+
+test('an invited account must choose a password to accept', async () => {
+  const { service, state } = build();
+  await service.invite({
+    organizationId: 'org-1',
+    email: 'new@acme.test',
+    roleId: 'role-staff',
+    invitedBy: 'u-existing',
+  });
+  const token = emailedToken(state);
+
+  await assert.rejects(
+    () => service.accept(token),
+    (error) => error instanceof InvitationError && error.field === 'password',
+  );
+  assert.equal(state.tokens[0].status, 'pending', 'a refusal must leave the link usable');
+});
+
+test('a weak password is refused WITHOUT spending the link', async () => {
+  /**
+   * The order matters more than the rule. Burning the token first and refusing
+   * afterwards leaves somebody with a dead link and no account — the one
+   * outcome an invitation must never produce.
+   */
+  const { service, state } = build();
+  await service.invite({
+    organizationId: 'org-1',
+    email: 'new@acme.test',
+    roleId: 'role-staff',
+    invitedBy: 'u-existing',
+  });
+  const token = emailedToken(state);
+
+  await assert.rejects(
+    () => service.accept(token, 'short'),
+    (error) => error instanceof InvitationError && error.field === 'password',
+  );
+  assert.equal(state.tokens[0].status, 'pending');
+  assert.equal(state.passwords.size, 0);
+});
+
+test('accepting with a good password makes an account that can sign in', async () => {
+  const { service, state } = build();
+  const invited = await service.invite({
+    organizationId: 'org-1',
+    email: 'new@acme.test',
+    roleId: 'role-staff',
+    invitedBy: 'u-existing',
+  });
+
+  await service.accept(emailedToken(state), 'a-perfectly-fine-passphrase');
+
+  assert.equal(state.memberships.find((m) => m.id === invited.membershipId).status, 'active');
+  assert.ok(state.passwords.has(invited.userId), 'the account must end up with a password');
+  assert.notEqual(
+    state.passwords.get(invited.userId),
+    'a-perfectly-fine-passphrase',
+    'the password must be stored hashed, never as typed',
+  );
+});
+
+test('somebody who already has an account is not asked to pick a new password', async () => {
+  /**
+   * A colleague joining a second organisation. Asking again would be a screen
+   * that changes a credential they did not come here to change.
+   */
+  const { service, state } = build({ passwords: [['u-existing', 'already-hashed']] });
+  state.memberships[0].status = 'revoked';
+
+  await service.invite({
+    organizationId: 'org-1',
+    email: 'ada@acme.test',
+    roleId: 'role-staff',
+    invitedBy: 'u-existing',
+  });
+  const token = emailedToken(state);
+
+  assert.equal((await service.preview(token)).needsPassword, false);
+  await service.accept(token);
+  assert.equal(state.passwords.get('u-existing'), 'already-hashed', 'their password is untouched');
 });
 
 test('the token is stored only as a hash — the link itself is never persisted', async () => {

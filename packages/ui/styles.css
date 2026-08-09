@@ -590,6 +590,33 @@ html.df-scheme-light .df-shell {
   color: #004299;
 }
 
+/**
+ * A set-up step's tick.
+ *
+ * A drawn circle rather than an emoji or an icon font: this is the only thing
+ * on the card carrying the answer, and an emoji renders differently on every
+ * platform — including, on some, not at all.
+ */
+.df-step {
+  flex: 0 0 auto;
+  inline-size: 20px;
+  block-size: 20px;
+  border: 1px solid #c9cccf;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  margin-block-start: 2px;
+}
+
+.df-step--done {
+  background: #303030;
+  border-color: #303030;
+  color: #ffffff;
+}
+
 /* The travelling bar in TopProgress. Kept here rather than inline because a
    keyframes rule cannot be expressed as a style attribute.
 

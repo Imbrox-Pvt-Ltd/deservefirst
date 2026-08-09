@@ -363,6 +363,17 @@ export interface DashboardWidgetDto {
   readonly value: number | null;
   /** Set when the value could not be produced — the card says so rather than lying. */
   readonly unavailable: string | null;
+  readonly kind?: 'metric' | 'checklist';
+  readonly steps?: readonly SetupStepDto[] | null;
+}
+
+/** One step of the set-up guide, answered from real state on every render. */
+export interface SetupStepDto {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string | null;
+  readonly done: boolean;
+  readonly href: string | null;
 }
 
 export interface SegmentConditionDto {

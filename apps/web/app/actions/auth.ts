@@ -245,13 +245,31 @@ export async function verifyEmail(token: string): Promise<{ ok: boolean; error?:
  * this link has no seat yet, so requiring a session would mean the link only
  * works for somebody who already has what it is offering.
  */
+export async function previewInvitation(token: string): Promise<{
+  ok: boolean;
+  organizationName?: string;
+  email?: string | null;
+  needsPassword?: boolean;
+  error?: string;
+}> {
+  const response = await fetch(
+    `${BASE_URL}/${API_VERSION}/auth/invitations/preview?token=${encodeURIComponent(token)}`,
+    { cache: 'no-store' },
+  );
+  const body = await response.json();
+  return body.errors?.length
+    ? { ok: false, error: body.errors[0].detail }
+    : { ok: true, ...body.data };
+}
+
 export async function acceptInvitation(
   token: string,
+  password?: string,
 ): Promise<{ ok: boolean; organizationName?: string; error?: string }> {
   const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/invitations/accept`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, password }),
     cache: 'no-store',
   });
 

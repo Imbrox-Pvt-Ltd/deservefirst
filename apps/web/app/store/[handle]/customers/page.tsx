@@ -21,6 +21,37 @@ const COLUMNS = [
   { field: 'state', label: 'Account status', defaultVisible: true },
 ];
 
+/**
+ * The facets the resource declares filterable, with the values it declares.
+ *
+ * Mirrored here for the same reason the columns above are, and kept to fields
+ * the resource actually marks `filterable` — a chooser for anything else would
+ * now produce a named 422 rather than an empty list (B17-010), which is a
+ * better failure but still a failure a merchant should never reach.
+ */
+const FILTERS = [
+  {
+    field: 'state',
+    label: 'Account status',
+    options: [
+      { label: 'Active', value: 'active' },
+      { label: 'Invited', value: 'invited' },
+      { label: 'Declined', value: 'declined' },
+      { label: 'Disabled', value: 'disabled' },
+    ],
+  },
+  {
+    field: 'emailConsent',
+    label: 'Email subscription',
+    options: [
+      { label: 'Subscribed', value: 'subscribed' },
+      { label: 'Not subscribed', value: 'not-subscribed' },
+      { label: 'Pending', value: 'pending' },
+      { label: 'Unknown', value: 'unknown' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Customer', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'subscribed', entity: 'Customer', name: 'Email subscribers', query: 'emailConsent:subscribed', sort: null, columns: [], shared: true, position: 1 },
@@ -68,6 +99,7 @@ export default async function CustomersPage({
         urlSegment="customers"
         resourceName={{ singular: 'customer', plural: 'customers' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Add customer"

@@ -11,7 +11,7 @@
  * Layer: web.
  */
 
-import { Badge, Text } from '@deservefirst/ui';
+import { Badge, BlockStack, Button, Text } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
@@ -19,6 +19,21 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { ListScreen, useListState, type ListColumn } from '@deservefirst/ui';
 
 import { formatMoney, type MoneyDto } from '../lib/types';
+
+/**
+ * A facet the resource declares as filterable, and the values it accepts.
+ *
+ * Declared beside the columns and for the same reason: the list screen should
+ * not know that customers have an account status any more than it knows they
+ * have a name. §3.10 requires facet filters where the reference has them, and
+ * putting them HERE rather than in a per-entity component means every list
+ * built on this file gets the chrome instead of one list getting it twice.
+ */
+export interface DeclaredFilter {
+  readonly field: string;
+  readonly label: string;
+  readonly options: readonly { readonly label: string; readonly value: string }[];
+}
 
 /** A column as the resource declares it, before it knows how to render. */
 export interface DeclaredColumn {
@@ -38,6 +53,8 @@ export interface EntityListProps<T extends { id: string }> {
   readonly createLabel?: string;
   /** Per-entity overrides for fields that need more than a default renderer. */
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
+  /** Facet choosers for this entity — §3.10. Empty means search and tabs only. */
+  readonly filters?: readonly DeclaredFilter[];
 }
 
 /**
@@ -99,6 +116,7 @@ export function EntityList<T extends { id: string }>({
   views,
   createLabel,
   renderers = {},
+  filters = [],
 }: EntityListProps<T>) {
   const router = useRouter();
   const pathname = usePathname();
@@ -125,6 +143,29 @@ export function EntityList<T extends { id: string }>({
     [columns, renderers],
   );
 
+  /**
+   * The declared facets, bound to the URL.
+   *
+   * The chooser only writes a token; reading it back is the list engine's job,
+   * which is why nothing here holds filter state. Choosing a value a resource
+   * does not declare filterable now produces a named 422 rather than an empty
+   * list (B17-010), so a wrong entry here fails loudly instead of quietly.
+   */
+  const filterChoices = useMemo(
+    () =>
+      filters.map((filter) => ({
+        key: filter.field,
+        label: filter.label,
+        options: filter.options,
+        onSelect: (value: string) =>
+          state.setFilter({ field: filter.field, operator: ':', value }),
+      })),
+    [filters, state],
+  );
+
+  /** Whether the merchant narrowed the list themselves — a search counts. */
+  const filtered = state.query.filters.length > 0 || state.query.text.trim() !== '';
+
   const base = `/store/${handle}/${urlSegment}`;
 
   return (
@@ -135,6 +176,7 @@ export function EntityList<T extends { id: string }>({
       columns={listColumns}
       views={views}
       state={state}
+      filterChoices={filterChoices}
       primaryAction={
         createLabel ? { label: createLabel, onAction: () => router.push(`${base}/new`) } : undefined
       }
@@ -154,9 +196,31 @@ export function EntityList<T extends { id: string }>({
        */
       onRowClick={(row) => router.push(`${base}/${row.id}`)}
       emptyState={
-        <Text as="p" tone="subdued">
-          No {resourceName.plural} match this view yet.
-        </Text>
+        /**
+         * "None yet" and "none match" are different answers (§3.3.1).
+         *
+         * This said "No customers match this view yet" to a shop with no
+         * customers at all, which reads as a filter problem and sends somebody
+         * looking for the filter they did not set. With a filter applied the
+         * opposite mistake is worse: "you have no customers" to a merchant with
+         * four of them, none of whom are declined.
+         */
+        filtered ? (
+          <BlockStack gap="200">
+            <Text as="p" tone="subdued">
+              No {resourceName.plural} match these filters.
+            </Text>
+            <div>
+              <Button size="slim" onClick={() => state.clearFilters()}>
+                Clear filters
+              </Button>
+            </div>
+          </BlockStack>
+        ) : (
+          <Text as="p" tone="subdued">
+            No {resourceName.plural} yet.
+          </Text>
+        )
       }
     />
   );
