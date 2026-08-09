@@ -123,6 +123,7 @@ import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.r
 import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
 import { InvitationService } from './auth/application/invitation-service';
+import { RoleService } from './auth/application/role-service';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
   AppRequestLogger,
@@ -241,6 +242,7 @@ export interface Platform {
   /** The organisation as its own settings screen reads it. */
   readonly organizations: SqlOrganizationRepository;
   readonly invitations: InvitationService;
+  readonly roles: RoleService;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -1669,6 +1671,37 @@ export async function bootstrap(): Promise<Platform> {
      * declares, because they are all the same handful of tables — splitting it
      * would be five constructor arguments describing one thing.
      */
+    /**
+     * Roles an organisation writes for itself. Shares the invitation
+     * repository because these are the same three tables — roles, assignments
+     * and memberships — and two objects over them would be two answers to
+     * "who can do what".
+     */
+    roles: (() => {
+      const repository = new SqlInvitationRepository(executor, dialect);
+      return new RoleService({
+        newId: () => randomUUID(),
+        list: (organizationId) => repository.listRoles(organizationId),
+        insert: (role) => repository.insertRole(role),
+        update: (organizationId, roleId, changes) =>
+          repository.updateRole(organizationId, roleId, changes),
+        remove: (organizationId, roleId) => repository.removeRole(organizationId, roleId),
+        /**
+         * Read from the registry per request, not snapshotted at boot: a module
+         * enabled later declares permissions later, and a role editor composed
+         * against a stale list cannot grant what was just installed.
+         */
+        grantable: () =>
+          registry.permissions().flatMap((entry) =>
+            entry.item.categories.map((category) => ({
+              key: entry.item.key,
+              label: entry.item.label,
+              description: entry.item.description,
+              category,
+            })),
+          ),
+      });
+    })(),
     invitations: (() => {
       const repository = new SqlInvitationRepository(executor, dialect);
       return new InvitationService(

@@ -21,6 +21,8 @@ import { InlineStack } from './Stack';
 import { Tag } from './Tag';
 import { TextField } from './TextField';
 
+import { useTranslate } from '../i18n/provider';
+
 export interface IndexFilterTab {
   readonly id: string;
   readonly content: string;
@@ -65,6 +67,7 @@ export function IndexFilters({
   onClearAll,
   filterChoices = [],
 }: IndexFiltersProps) {
+  const t = useTranslate();
   return (
     <div style={{ borderBlockEnd: `1px solid ${color('border')}` }}>
       <div
@@ -170,7 +173,7 @@ export function IndexFilters({
                     color: color('text'),
                   }}
                 >
-                  <option value="">Add filter…</option>
+                  <option value="">{t('list.filters.add')}</option>
                   {choice.options.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -193,7 +196,7 @@ export function IndexFilters({
             ))}
             {onClearAll ? (
               <Button variant="tertiary" size="slim" onClick={onClearAll}>
-                Clear all
+                {t('list.filters.clearAll')}
               </Button>
             ) : null}
           </InlineStack>

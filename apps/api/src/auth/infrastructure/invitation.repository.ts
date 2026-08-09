@@ -19,6 +19,7 @@ import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import type { InvitationMember } from '../application/invitation-service';
+import type { RoleSummary } from '../application/role-service';
 import type { VerificationToken } from '../domain/verification';
 
 export class SqlInvitationRepository {
@@ -471,6 +472,98 @@ export class SqlInvitationRepository {
       statement.sql,
       statement.parameters,
     );
+  }
+
+  /** Every role this organisation has, with how many people hold it. */
+  async listRoles(organizationId: OrganizationId): Promise<readonly RoleSummary[]> {
+    const bind = new Binder(this.dialect);
+    const forCounts = bind.add(organizationId);
+    const sql = `SELECT r.${this.q('id')}, r.${this.q('name')}, r.${this.q('description')},
+            r.${this.q('permissions')}, r.${this.q('system')}, r.${this.q('category')},
+            (SELECT COUNT(DISTINCT ra.${this.q('user_id')})
+               FROM ${this.q('role_assignments')} ra
+              WHERE ra.${this.q('role_id')} = r.${this.q('id')}
+                AND ra.${this.q('organization_id')} = ${forCounts}) AS ${this.q('member_count')}
+        FROM ${this.q('roles')} r
+        WHERE r.${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND r.${this.q('deleted_at')} IS NULL
+          AND r.${this.q('store_id')} IS NULL
+          AND r.${this.q('category')} = ${bind.add('organization')}
+        ORDER BY r.${this.q('system')} DESC, r.${this.q('name')} ASC`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+
+    const seen = new Set<string>();
+    const roles: RoleSummary[] = [];
+    for (const row of rows) {
+      // Seeding created one row per store for some system roles; the chooser
+      // and this list both want one entry per NAME.
+      const name = String(row.name ?? '');
+      if (name === '' || seen.has(name)) continue;
+      seen.add(name);
+
+      const raw = row.permissions;
+      const parsed = typeof raw === 'string' ? (JSON.parse(raw || '[]') as unknown) : raw;
+      roles.push({
+        id: String(row.id),
+        name,
+        description: this.text(row.description),
+        permissions: Array.isArray(parsed) ? parsed.map((entry) => String(entry)) : [],
+        system: Number(row.system ?? 0) === 1,
+        memberCount: Number(row.member_count ?? 0),
+      });
+    }
+    return roles;
+  }
+
+  async insertRole(role: {
+    id: string;
+    organizationId: OrganizationId;
+    name: string;
+    description: string | null;
+    permissions: readonly string[];
+  }): Promise<void> {
+    const bind = new Binder(this.dialect);
+    const sql = `INSERT INTO ${this.q('roles')} (
+        ${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')}, ${this.q('category')},
+        ${this.q('name')}, ${this.q('description')}, ${this.q('permissions')}, ${this.q('system')}
+      ) VALUES (${bind.add(role.id)}, ${bind.add(role.organizationId)}, ${bind.add(role.id)},
+        ${bind.add('organization')}, ${bind.add(role.name)}, ${bind.add(role.description)},
+        ${bind.add(JSON.stringify(role.permissions))}, ${bind.add(0)})`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'auth.roles.insert').execute(statement.sql, statement.parameters);
+  }
+
+  async updateRole(
+    organizationId: OrganizationId,
+    roleId: string,
+    changes: { name: string; description: string | null; permissions: readonly string[] },
+  ): Promise<void> {
+    const bind = new Binder(this.dialect);
+    const sql = `UPDATE ${this.q('roles')}
+        SET ${this.q('name')} = ${bind.add(changes.name)},
+            ${this.q('description')} = ${bind.add(changes.description)},
+            ${this.q('permissions')} = ${bind.add(JSON.stringify(changes.permissions))},
+            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
+            ${this.q('version')} = ${this.q('version')} + 1
+        WHERE ${this.q('id')} = ${bind.add(roleId)}
+          AND ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('system')} = ${bind.add(0)}`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'auth.roles.update').execute(statement.sql, statement.parameters);
+  }
+
+  async removeRole(organizationId: OrganizationId, roleId: string): Promise<void> {
+    const bind = new Binder(this.dialect);
+    // Soft, like everything else here: a deleted role still explains an old
+    // audit line that names it.
+    const sql = `UPDATE ${this.q('roles')}
+        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
+        WHERE ${this.q('id')} = ${bind.add(roleId)}
+          AND ${this.q('organization_id')} = ${bind.add(organizationId)}
+          AND ${this.q('system')} = ${bind.add(0)}`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'auth.roles.remove').execute(statement.sql, statement.parameters);
   }
 
   async organizationName(organizationId: OrganizationId): Promise<string> {

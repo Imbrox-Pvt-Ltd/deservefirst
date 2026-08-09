@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `19` |
-| **Title** | Org staff remove/roles + Orders facets + i18n or home-clone depth |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (remove a colleague, real, plus a pre-existing MySQL session-revocation bug found while building it), C (Orders facets), D (the admin i18n foundation, the preferred stream) and E (store-isolation smoke re-run green) all shipped |
-| **Gaps in scope** | `B03-003` remove-member / custom-roles; Orders facets; **`B18-006` i18n** (preferred) or `B18-005` home clone depth; optional App ads / schedule; keep store-isolation smoke green |
-| **Detail brief** | `docs/parity/batches/BATCH-19-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `20` |
+| **Title** | Custom roles + list facets remainder + i18n migration wedge |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (custom roles, real, with the escalation guards), C (Collections + Requests facets), D (the whole Orders screen and the shared list chrome on keys) and E (placeholder audit clean, now enforced by a fitness rule; isolation smoke green) all shipped |
+| **Gaps in scope** | `B03-003` custom roles; remaining list facets; **`B19-005` i18n migration**; MySQL placeholder audit (B19-002 pattern); optional App ads / schedule |
+| **Detail brief** | `docs/parity/batches/BATCH-20-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads spend, npm `@shopify/*`, inventing FX rates, weakening `/enter` gate, claiming R20 without a real `t()` path |
+| **Out of scope** | Fake App ads spend, npm `@shopify/*`, claiming R20 fully done, weakening `/enter` gate |
 
-**Previous batch:** `18` — **ACCEPT** set-password-on-accept (preview-safe); Customers+Pages facets + filtered-empty; home set-up guide; seed unique rows + store-isolation smoke (falsified). Wall ~31m.  
-**Queued next:** after 19 — App ads real / page schedule / catalog per-buyer / remaining exact-clone.  
+**Previous batch:** `19` — **ACCEPT** remove colleague (sessions ended); **B19-002** MySQL `revokeAllForUser` placeholder fix; Orders facets + seed orders; admin i18n foundation (`fr-CA` proven). Wall ~20m.  
+**Queued next:** after 20 — App ads real / page schedule / catalog per-buyer / remaining exact-clone.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 18 ACCEPT:** invite set-password E2E; facets row counts; R22 smoke green (Portland/Jaipur). See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 19 ACCEPT:** remove E2E; Orders row counts; i18n `lang=fr-CA` + Statut du paiement; R22 smoke green. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,19 +79,19 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-19-AGENT-BRIEF.md` (entire — streams A–G)  
+2. `docs/parity/batches/BATCH-20-AGENT-BRIEF.md` (entire — streams A–G)  
 3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B03-003 remove/roles, Orders facets, **B18-006** i18n or **B18-005** home depth  
+5. Gaps B03-003 custom roles, remaining facets, **B19-005** i18n migration, B19-002 sibling audit  
 
-### Implementation rules (Batch 19)
+### Implementation rules (Batch 20)
 
 1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. Org: remove active colleague **or** custom roles — real, not theatre (R5).  
-3. **Stream C:** Orders facet filters via EntityList (§3.10).  
-4. **Stream D preferred:** admin i18n foundation (**B18-006**) + migrate touched strings; alt home clone depth (**B18-005**) without fake AI/trial theatre.  
-5. **Stream E:** `platform smoke` store-isolation must stay green (Portland / Jaipur).  
-6. Do **not** weaken `/enter` / `storeEntryDecision` (R22).  
+2. Custom roles: first real slice **or** honest product — no theatre (R5).  
+3. **Stream C:** facets on ≥2 more lists (§3.10).  
+4. **Stream D:** migrate one full screen onto i18n keys; prove locale flip (R20).  
+5. **Stream E (mandatory):** audit MySQL shared-parameter bugs (B19-002 pattern) + store-isolation smoke green.  
+6. Do **not** weaken `/enter` / session revoke fix (R22 / B19-002).  
 7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -112,21 +112,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 19: Org staff remove/roles + Orders facets + i18n or home-clone depth.
+Current batch = Batch 20: Custom roles + list facets remainder + i18n migration wedge.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-19-AGENT-BRIEF.md.
-Ship remove-member or custom roles; Orders facet filters; admin i18n foundation
-(preferred) or home clone depth; keep store-isolation smoke green. Optional App ads
-or page schedule. @deservefirst/ui only.
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-20-AGENT-BRIEF.md.
+Ship custom roles (real or honest); ≥2 more list facet filters; migrate one full
+screen to i18n keys; audit MySQL shared-parameter bugs; keep store-isolation smoke
+green. Optional App ads or page schedule. @deservefirst/ui only.
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-19-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-20-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003, B18-006, Orders facets)
+- docs/parity/GAP-REGISTER.md (B03-003, B19-005, B19-002 pattern)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -138,24 +138,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 19
+batch: 20
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. remove-member; Orders facets; i18n foundation»
+gaps_claimed_fixed: «e.g. custom roles; Collections facets; Orders i18n; placeholder audit»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «org remove-member or custom roles»
-2. «Orders facets with row counts»
-3. «i18n path or home clone rows»
-4. «store-isolation smoke green»
+1. «custom roles real/honest»
+2. «≥2 list facets with row counts»
+3. «full-screen i18n + locale flip»
+4. «placeholder audit + store-isolation smoke»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «§4.4.2 / R20 debt; or none»
-extensibility_note: «org / lists / i18n»
+risks_or_followups: «R20 remaining migration; or none»
+extensibility_note: «roles / lists / i18n»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
@@ -171,7 +171,7 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
 6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 19 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 20 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -202,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 19
+batch: 20
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «org + Orders facets + i18n/home + smoke + wall»
+- «roles + facets + i18n + audit + smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 19|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 20|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -220,6 +220,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 20 — Custom roles + list facets remainder + i18n migration wedge**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T13:32:07Z` |
+| ended_at | `2026-08-09T13:52:14Z` |
+| Wall | 20 minutes by this machine's clock. Reported as measured. B, C, D and the mandatory E all shipped; skipped work is listed below. |
+| CI | `pnpm check` **35 rules** (34 + the new `bound-parameters-are-ordered`), 763 files · `pnpm run ci` **1754 tests, 0 fail** · `parity:visual` clean · `platform smoke` **84 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture has no roles screen and no Collections or Requests list, so none could be copied. Roles are built from what the platform's own manifests declare; the facets from what each resource marks filterable. |
+| **B · Custom roles** | yes | Create, list, delete, and immediately assignable. Three guards, each a way custom roles become an escalation. |
+| **C · Facet peers** | yes | Collections (type) and Requests (the quote path), through the shared `EntityList` shape. |
+| **D · i18n wedge** | yes | The whole Orders surface on keys, plus the shared list chrome — so every list gained the translated search placeholder, filter chooser, clear-all and no-results copy. |
+| **E · Placeholder audit** | yes | Zero findings, and the invariant is now a fitness rule rather than a point-in-time answer. Isolation smoke re-run green. |
+| **F · Optional** | no | App ads and page scheduling untouched. |
+| **G · Compose** | yes | `@deservefirst/ui` only. No price UI touched. |
+
+### Three decisions worth checking
+
+**A role may only grant what its author already holds.** Without that rule the create screen *is* the privilege escalation: anybody who can write a role writes one with everything and wears it. It is the same lesson as B17-006 arriving from the other direction — there, the invite chooser offered a platform-operator role. Worth noting that the seed owner holds every grantable permission, so this branch cannot be exercised over HTTP with that account; it is proven by test and falsified there.
+
+**Built-in roles are not editable.** The platform refers to them by name — the invite chooser, the last-administrator check and the seed all do — so an organisation rewriting "Organization owner" is how an install ends up with an owner who cannot administer anything.
+
+**Built-in view names are keys; merchants' saved views are not.** `t()` returns anything it does not recognise unchanged, so one call translates the four shipped tabs and leaves a view somebody named themselves exactly as they typed it. That is what let the tabs move onto keys without a second code path.
+
+### Debt left explicit
+
+- **i18n**: Orders and the shared list chrome are done; the rest of the admin is still literals (B19-005 stands). One string is stuck behind a primitive's sentinel and is recorded as **B20-005** rather than quietly translated.
+- The French catalogue is a proof of the fallback chain, not a translated product.
+- Editing an existing custom role has a service method, tests and no screen — create, list and delete are wired.
+- Facets now cover Products, Customers, Pages, Orders, Collections and Requests. Discounts, Gift cards and the rest have none.
+- The organisation security policy is still not part of this install, and the screen now says only that.
+- App ads has no real entity; page scheduling untouched; revisions still pages only.
+
+---
+
+### Batch 19, kept for the record (ACCEPTed)
 
 **Batch 19 — Remove a colleague + Orders facets + the admin i18n foundation**
 

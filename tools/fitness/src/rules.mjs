@@ -680,6 +680,77 @@ export const noVendorDesignSystem = {
   },
 };
 
+/**
+ * A statement's parameters must line up with its placeholders.
+ *
+ * B19-002 was this, and it was invisible for the life of the code. One
+ * parameter array `[at, userId]` was shared between a read whose first
+ * placeholder was `p(2)` and a write whose first was `p(1)`. Postgres NAMES its
+ * parameters — `$2` means the second one — so it was correct there. MySQL
+ * renders every placeholder as `?` and binds by POSITION, so the read became
+ * `WHERE user_id = <timestamp>`, matched nothing, and the write it guarded
+ * never ran. Sessions were never revoked on the database this platform runs
+ * on: password reset included, which its own comment calls theatre if other
+ * sessions survive.
+ *
+ * The rule is the invariant that would have caught it: within one call, the
+ * placeholder indexes must be exactly 1..n. A statement that starts at `p(2)`
+ * is either sharing somebody else's array or has lost a parameter, and both are
+ * wrong on a positional driver.
+ *
+ * Deliberately not a count-matching rule: parameter arrays are often built
+ * conditionally, so counting literals produces false alarms — and a rule people
+ * learn to ignore protects nothing.
+ */
+export const boundParametersAreOrdered = {
+  name: 'bound-parameters-are-ordered',
+  description: 'SQL placeholders in one statement are 1..n — positional drivers bind by order (B19-002)',
+  run(sources) {
+    const violations = [];
+
+    for (const source of sources) {
+      if (!source.relativePath.startsWith('apps/api/src/')) continue;
+      if (!source.text.includes('this.p(')) continue;
+
+      const calls = /\.(query|execute)\s*<?[^(]*\(/g;
+      let match;
+      while ((match = calls.exec(source.text)) !== null) {
+        let depth = 1;
+        let index = match.index + match[0].length;
+        while (index < source.text.length && depth > 0) {
+          if (source.text[index] === '(') depth += 1;
+          else if (source.text[index] === ')') depth -= 1;
+          index += 1;
+        }
+
+        const call = source.text.slice(match.index, index);
+        const used = [...call.matchAll(/this\.p\((\d+)\)/g)].map((entry) => Number(entry[1]));
+        if (used.length === 0) continue;
+
+        const seen = [...new Set(used)].sort((a, b) => a - b);
+        const expected = Array.from({ length: Math.max(...seen) }, (_, i) => i + 1);
+        if (seen.length === expected.length && seen.every((value, i) => value === expected[i])) {
+          continue;
+        }
+
+        violations.push(
+          violation(
+            source.relativePath,
+            source.text.slice(0, match.index).split('\n').length,
+            'bound-parameters-are-ordered',
+            `this statement binds placeholders ${seen.join(', ')} — they must be 1..n. A statement ` +
+              'starting above 1 is sharing another statement\'s parameter array, which is correct on ' +
+              'Postgres and silently wrong on MySQL, where every placeholder is `?` and binds by ' +
+              'position (B19-002: sessions were never revoked)',
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
 export const allRules = [
   errorsCarryStatus,
   platformPermissionsAreOperatorOnly,
@@ -694,4 +765,5 @@ export const allRules = [
   tenantScope,
   urlSafety,
   noVendorDesignSystem,
+  boundParametersAreOrdered,
 ];

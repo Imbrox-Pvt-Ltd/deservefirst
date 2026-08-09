@@ -37,10 +37,22 @@ import {
   addBusinessEntity,
   inviteUser,
   renameOrganization,
+  createRole,
+  deleteRole,
   removeMember,
   revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
+
+/** A role this organisation can hand out. */
+export interface RoleDto {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly permissions: readonly string[];
+  readonly system: boolean;
+  readonly memberCount: number;
+}
 
 /** An invitation, as the organisation screen reads it. */
 export interface InvitationDto {
@@ -100,6 +112,9 @@ export function OrganizationDetails({
   roles = [],
   canManageUsers = false,
   currentUserId = null,
+  orgRoles = [],
+  grantable = [],
+  holding = [],
 }: {
   readonly profile: OrganizationProfileDto;
   readonly members: readonly OrganizationMemberDto[];
@@ -115,6 +130,11 @@ export function OrganizationDetails({
   readonly canManageUsers?: boolean;
   /** Whose session this is — the one row that never offers a Remove button. */
   readonly currentUserId?: string | null;
+  readonly orgRoles?: readonly RoleDto[];
+  /** What a role in this organisation may carry — already filtered by the API. */
+  readonly grantable?: readonly { key: string; label: string; description: string }[];
+  /** What the viewer holds. They cannot grant beyond it, and the boxes say so. */
+  readonly holding?: readonly string[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -130,6 +150,35 @@ export function OrganizationDetails({
   const [inviteRole, setInviteRole] = useState(roles[0]?.id ?? '');
   const [invited, setInvited] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string | null>(null);
+  const [roleName, setRoleName] = useState('');
+  const [rolePermissions, setRolePermissions] = useState<readonly string[]>([]);
+
+  const saveRole = () =>
+    startTransition(async () => {
+      setError(null);
+      const result = await createRole(profile.id, {
+        name: roleName,
+        permissions: rolePermissions,
+      });
+      if (!result.ok) {
+        setError(result.error ?? t('organization.roles.failed'));
+        return;
+      }
+      setRoleName('');
+      setRolePermissions([]);
+      router.refresh();
+    });
+
+  const discardRole = (roleId: string) =>
+    startTransition(async () => {
+      setError(null);
+      const result = await deleteRole(profile.id, roleId);
+      if (!result.ok) {
+        setError(result.error ?? t('organization.roles.failed'));
+        return;
+      }
+      router.refresh();
+    });
 
   const invite = () =>
     startTransition(async () => {
@@ -575,14 +624,92 @@ export function OrganizationDetails({
         </Card>
 
         <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingSm">{t('organization.roles.title')}</Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                {t('organization.roles.description')}
+              </Text>
+            </BlockStack>
+
+            <BlockStack gap="200">
+              {orgRoles.map((role) => (
+                <InlineStack key={role.id} gap="200" blockAlign="center">
+                  <Text as="span" fontWeight="medium">{role.name}</Text>
+                  {role.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : null}
+                  <Text as="span" tone="subdued" variant="bodySm">
+                    {t('organization.roles.summary', {
+                      permissions: role.permissions.length,
+                      people: role.memberCount,
+                    })}
+                  </Text>
+                  {canManageUsers && !role.system ? (
+                    <Button size="slim" loading={pending} onClick={() => discardRole(role.id)}>
+                      {t('organization.roles.delete')}
+                    </Button>
+                  ) : null}
+                </InlineStack>
+              ))}
+            </BlockStack>
+
+            {canManageUsers && grantable.length > 0 ? (
+              <BlockStack gap="200">
+                <TextField
+                  label={t('organization.roles.name')}
+                  value={roleName}
+                  autoComplete="off"
+                  disabled={pending}
+                  onChange={setRoleName}
+                />
+                <Text as="p" tone="subdued" variant="bodySm">
+                  {t('organization.roles.choose')}
+                </Text>
+                <BlockStack gap="50">
+                  {grantable.map((permission) => (
+                    <label key={permission.key} style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="checkbox"
+                        checked={rolePermissions.includes(permission.key)}
+                        disabled={pending || !holding.includes(permission.key)}
+                        onChange={(event) =>
+                          setRolePermissions((current) =>
+                            event.target.checked
+                              ? [...current, permission.key]
+                              : current.filter((key) => key !== permission.key),
+                          )
+                        }
+                      />
+                      <Text as="span" variant="bodySm">
+                        {permission.label}
+                        {holding.includes(permission.key)
+                          ? ''
+                          : ` — ${t('organization.roles.notYours')}`}
+                      </Text>
+                    </label>
+                  ))}
+                </BlockStack>
+                <div>
+                  <Button
+                    loading={pending}
+                    disabled={roleName.trim() === '' || rolePermissions.length === 0}
+                    onClick={saveRole}
+                  >
+                    {t('organization.roles.create')}
+                  </Button>
+                </div>
+              </BlockStack>
+            ) : null}
+          </BlockStack>
+        </Card>
+
+        <Card>
           <BlockStack gap="200">
             <Text as="h2" variant="headingSm">
               What is not here yet
             </Text>
             <Text as="p" tone="subdued">
-              Removing an active colleague, custom roles and the security policy are not part of
-              this install. The roles offered above are the ones this organisation already has —
-              writing new ones is a separate piece of work.
+              The organisation security policy — session length, two-factor requirements, IP
+              rules — is not part of this install.
             </Text>
           </BlockStack>
         </Card>

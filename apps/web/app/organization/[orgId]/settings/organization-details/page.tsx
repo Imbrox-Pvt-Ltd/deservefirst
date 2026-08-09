@@ -11,6 +11,7 @@ import {
   OrganizationDetails,
   type InvitationDto,
   type OrganizationMemberDto,
+  type RoleDto,
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
@@ -102,8 +103,33 @@ export default async function OrganizationDetailsPage({
     }
   }
 
+  /**
+   * Roles, what may go in one, and what this viewer holds — read together
+   * because a permission chooser is useless without all three.
+   */
+  let orgRoles: RoleDto[] = [];
+  let grantable: { key: string; label: string; description: string }[] = [];
+  let holding: string[] = [];
+  if (canSeeUsers) {
+    try {
+      const response = await apiFetch<{
+        roles: RoleDto[];
+        grantable: { key: string; label: string; description: string }[];
+        holding: string[];
+      }>('/auth/organization/roles');
+      orgRoles = response.data.roles;
+      grantable = response.data.grantable;
+      holding = response.data.holding;
+    } catch {
+      orgRoles = [];
+    }
+  }
+
   return (
     <OrganizationDetails
+      orgRoles={orgRoles}
+      grantable={grantable}
+      holding={holding}
       invitations={invitations}
       roles={roles}
       canManageUsers={session.permissions.includes('organization.users.manage')}

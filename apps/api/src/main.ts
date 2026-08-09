@@ -1790,6 +1790,99 @@ async function start(): Promise<void> {
   );
 
   /**
+   * Roles an organisation writes for itself, and what may go in one.
+   *
+   * The grantable list is served alongside, because a permission chooser is
+   * useless without it — and it is filtered to what a merchant's role may carry
+   * before it leaves the building, so the screen cannot offer more than the
+   * server would accept.
+   */
+  app.get(`/${API_VERSION}/auth/organization/roles`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.read',
+      moduleId: 'auth',
+    });
+
+    return success(
+      {
+        roles: await platform.roles.list(context.organizationId),
+        grantable: platform.roles.grantable(),
+        /**
+         * What the CALLER holds. The screen disables what they cannot grant
+         * rather than letting them tick it and be refused — the server refuses
+         * it either way.
+         */
+        holding: context.permissions,
+      },
+      { requestId: context.requestId },
+    );
+  });
+
+  app.post(`/${API_VERSION}/auth/organization/roles`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.manage',
+      moduleId: 'auth',
+    });
+
+    const body = request.body as Record<string, unknown>;
+    const created = await platform.roles.create({
+      organizationId: context.organizationId,
+      name: String(body.name ?? ''),
+      description: body.description === undefined ? null : String(body.description),
+      permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
+      actingPermissions: context.permissions,
+    });
+
+    return reply.status(201).send(success(created, { requestId: context.requestId }));
+  });
+
+  app.post(`/${API_VERSION}/auth/organization/roles/:roleId/delete`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.manage',
+      moduleId: 'auth',
+    });
+
+    const { roleId } = request.params as { roleId: string };
+    await platform.roles.remove(context.organizationId, roleId);
+    return success({ roles: await platform.roles.list(context.organizationId) }, {
+      requestId: context.requestId,
+    });
+  });
+
+  /**
    * Taking a colleague's seat away.
    *
    * A POST to its own path rather than a DELETE on the membership: what happens
@@ -3361,7 +3454,9 @@ async function start(): Promise<void> {
         );
     }
 
-    if (name === 'InvitationError') {
+    // Same treatment as InvitationError, and for the same reason: the message
+    // was written for the reader, not looked up from a rule table.
+    if (name === 'InvitationError' || name === 'RoleRuleError') {
       const rule = error as { field?: string };
       return reply
         .status(422)

@@ -20,11 +20,18 @@ import type { OrderDto } from '../../../../lib/types';
  * "who has not paid" is chased, "what has not shipped" is packed, and one list
  * sorted by neither is how both get missed.
  */
+/**
+ * The built-in views carry KEYS as names, not sentences.
+ *
+ * `ListScreen` runs every tab name through the translator, which returns
+ * anything it does not recognise unchanged — so a view a merchant saves and
+ * names themselves still renders exactly as they typed it.
+ */
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Order', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'unfulfilled', entity: 'Order', name: 'Unfulfilled', query: 'fulfilmentStatus:unfulfilled', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'unpaid', entity: 'Order', name: 'Unpaid', query: 'paymentStatus:unpaid', sort: null, columns: [], shared: true, position: 2 },
-  { id: 'pending', entity: 'Order', name: 'Payment pending', query: 'paymentStatus:pending', sort: null, columns: [], shared: true, position: 3 },
+  { id: 'all', entity: 'Order', name: 'orders.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'unfulfilled', entity: 'Order', name: 'orders.views.unfulfilled', query: 'fulfilmentStatus:unfulfilled', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'unpaid', entity: 'Order', name: 'orders.views.unpaid', query: 'paymentStatus:unpaid', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'pending', entity: 'Order', name: 'orders.views.pending', query: 'paymentStatus:pending', sort: null, columns: [], shared: true, position: 3 },
 ];
 
 export default async function OrdersPage({

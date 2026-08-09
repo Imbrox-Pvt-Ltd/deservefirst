@@ -21,6 +21,27 @@ const COLUMNS = [
 ];
 
 /** The queue a merchant actually works from, in the order they work it. */
+/**
+ * The whole quote path, as the resource declares it. The saved views cover the
+ * two states a merchant lives in; the facet is for the other five, which are
+ * the ones somebody goes looking for rather than watches.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Status',
+    options: [
+      { label: 'Draft', value: 'draft' },
+      { label: 'Submitted', value: 'submitted' },
+      { label: 'Quoted', value: 'quoted' },
+      { label: 'Accepted', value: 'accepted' },
+      { label: 'Declined', value: 'declined' },
+      { label: 'Expired', value: 'expired' },
+      { label: 'Cancelled', value: 'cancelled' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Request', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'to-quote', entity: 'Request', name: 'To quote', query: 'status:submitted', sort: null, columns: [], shared: true, position: 1 },
@@ -69,6 +90,7 @@ export default async function RequestsPage({
         urlSegment="requests"
         resourceName={{ singular: 'request', plural: 'requests' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Create request"

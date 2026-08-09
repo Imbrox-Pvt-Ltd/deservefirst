@@ -104,6 +104,35 @@ export async function removeMember(orgId: string, userId: string): Promise<Organ
   }
 }
 
+export async function createRole(
+  orgId: string,
+  input: { name: string; description?: string; permissions: readonly string[] },
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch('/auth/organization/roles', { method: 'POST', body: JSON.stringify(input) });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    // The API's own sentence: it already says which permission you lack.
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not create that role.' };
+  }
+}
+
+export async function deleteRole(orgId: string, roleId: string): Promise<OrganizationResult> {
+  try {
+    await apiFetch(`/auth/organization/roles/${roleId}/delete`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not delete that role.' };
+  }
+}
+
 export async function addBusinessEntity(
   orgId: string,
   input: { name: string; countryCode: string; companyType?: string; taxRegistrationId?: string },

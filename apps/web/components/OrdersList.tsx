@@ -53,18 +53,25 @@ const FULFILMENT_TONE: Record<string, 'success' | 'attention' | undefined> = {
   cancelled: undefined,
 };
 
+/**
+ * Status labels are KEYS now, not sentences.
+ *
+ * The map still exists because the API's value (`partial`) and the merchant's
+ * word ("Partially fulfilled") are different things — it just no longer decides
+ * what that word is in every language.
+ */
 const PAYMENT_LABEL: Record<string, string> = {
-  paid: 'Paid',
-  pending: 'Payment pending',
-  unpaid: 'Unpaid',
-  failed: 'Payment failed',
+  paid: 'orders.payment.paid',
+  pending: 'orders.payment.pending',
+  unpaid: 'orders.payment.unpaid',
+  failed: 'orders.payment.failed',
 };
 
 const FULFILMENT_LABEL: Record<string, string> = {
-  fulfilled: 'Fulfilled',
-  partial: 'Partially fulfilled',
-  unfulfilled: 'Unfulfilled',
-  cancelled: 'Cancelled',
+  fulfilled: 'orders.fulfilment.fulfilled',
+  partial: 'orders.fulfilment.partial',
+  unfulfilled: 'orders.fulfilment.unfulfilled',
+  cancelled: 'orders.fulfilment.cancelled',
 };
 
 /** A date a merchant scans down a column, not a timestamp. */
@@ -100,7 +107,7 @@ export function OrdersList({
     () => [
       {
         id: 'reference',
-        title: 'Order',
+        title: t('orders.column.reference'),
         sortable: true,
         render: (row) => (
           <Text as="span" variant="bodyMd" fontWeight="semibold">
@@ -110,18 +117,18 @@ export function OrdersList({
       },
       {
         id: 'placedAt',
-        title: 'Date',
+        title: t('orders.column.date'),
         sortable: true,
         render: (row) => placedAt(row.placedAt),
       },
       {
         id: 'email',
-        title: 'Customer',
-        render: (row) => row.email || '—',
+        title: t('orders.column.customer'),
+        render: (row) => row.email || t('orders.column.empty'),
       },
       {
         id: 'total',
-        title: 'Total',
+        title: t('orders.column.total'),
         sortable: true,
         render: (row) => formatMoney(row.total),
       },
@@ -134,24 +141,26 @@ export function OrdersList({
          * make one of them unrepresentable.
          */
         id: 'paymentStatus',
-        title: 'Payment',
+        title: t('orders.column.payment'),
         render: (row) => (
           <Badge tone={PAYMENT_TONE[row.paymentStatus]}>
-            {PAYMENT_LABEL[row.paymentStatus] ?? row.paymentStatus}
+            {PAYMENT_LABEL[row.paymentStatus] ? t(PAYMENT_LABEL[row.paymentStatus]!) : row.paymentStatus}
           </Badge>
         ),
       },
       {
         id: 'fulfilmentStatus',
-        title: 'Fulfilment',
+        title: t('orders.column.fulfilment'),
         render: (row) => (
           <Badge tone={FULFILMENT_TONE[row.fulfilmentStatus]}>
-            {FULFILMENT_LABEL[row.fulfilmentStatus] ?? row.fulfilmentStatus}
+            {FULFILMENT_LABEL[row.fulfilmentStatus]
+              ? t(FULFILMENT_LABEL[row.fulfilmentStatus]!)
+              : row.fulfilmentStatus}
           </Badge>
         ),
       },
     ],
-    [],
+    [t],
   );
 
   /**
@@ -196,8 +205,8 @@ export function OrdersList({
 
   return (
     <ListScreen<OrderDto>
-      title="Orders"
-      resourceName={{ singular: 'order', plural: 'orders' }}
+      title={t('orders.title')}
+      resourceName={{ singular: t('orders.singular'), plural: t('orders.plural') }}
       connection={connection}
       columns={columns}
       views={views}
@@ -207,7 +216,7 @@ export function OrdersList({
         filtered ? (
           <BlockStack gap="200">
             <Text as="p" tone="subdued">
-              {t('list.empty.filtered', { plural: 'orders' })}
+              {t('list.empty.filtered', { plural: t('orders.plural') })}
             </Text>
             <div>
               <Button size="slim" onClick={() => state.clearFilters()}>
@@ -216,7 +225,7 @@ export function OrdersList({
             </div>
           </BlockStack>
         ) : (
-          <Text as="p" tone="subdued">{t('list.empty', { plural: 'orders' })}</Text>
+          <Text as="p" tone="subdued">{t('list.empty', { plural: t('orders.plural') })}</Text>
         )
       }
       onRowClick={(row) => router.push(`/store/${handle}/orders/${row.id}`)}

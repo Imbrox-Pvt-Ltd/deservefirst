@@ -19,6 +19,21 @@ const COLUMNS = [
   { field: 'sortOrder', label: 'Product sorting', defaultVisible: true },
 ];
 
+/**
+ * How a collection decides what is in it — the one question a merchant scans
+ * this list for, and the resource declares it filterable.
+ */
+const FILTERS = [
+  {
+    field: 'type',
+    label: 'Collection type',
+    options: [
+      { label: 'Automated', value: 'automated' },
+      { label: 'Manual', value: 'manual' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Collection', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'automated', entity: 'Collection', name: 'Automated', query: 'type:automated', sort: null, columns: [], shared: true, position: 1 },
@@ -66,6 +81,7 @@ export default async function CollectionsPage({
         urlSegment="collections"
         resourceName={{ singular: 'collection', plural: 'collections' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Create collection"

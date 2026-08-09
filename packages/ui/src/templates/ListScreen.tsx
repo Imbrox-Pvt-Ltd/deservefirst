@@ -18,6 +18,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
+import { useTranslate } from '../i18n/provider';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -70,6 +71,7 @@ export function ListScreen<T extends { id: string }>({
   emptyState,
   filterChoices = [],
 }: ListScreenProps<T>) {
+  const t = useTranslate();
   const rows = connection.nodes;
 
   const { selectedResources, allResourcesSelected, handleSelectionChange } =
@@ -105,14 +107,20 @@ export function ListScreen<T extends { id: string }>({
         <Card padding="0">
           <IndexFilters
             queryValue={state.query.text}
-            queryPlaceholder={`Search ${resourceName.plural}`}
+            queryPlaceholder={t('list.search', { plural: resourceName.plural })}
             onQueryChange={(value) => state.setText(value)}
             onClearAll={() => state.clearFilters()}
             appliedFilters={appliedFilters}
             filterChoices={filterChoices}
             tabs={views.map((view) => ({
               id: view.id,
-              content: view.name,
+              /**
+               * A built-in view's name is a KEY; a merchant's saved view is a
+               * name they typed. `t()` returns anything it does not recognise
+               * unchanged, so one call serves both without the template having
+               * to know which kind it is holding.
+               */
+              content: t(view.name),
               onAction: () => state.selectView(view.id),
             }))}
             selected={selectedTab}
@@ -132,6 +140,12 @@ export function ListScreen<T extends { id: string }>({
              */
             selectable={bulkActions.length > 0}
             itemCount={rows.length}
+            /**
+             * `'All'` is the primitive's SENTINEL, not copy — it renders its own
+             * "All selected" from it. Translating it here would change a value
+             * the component switches on. The string a merchant reads lives one
+             * layer down and is recorded as remaining i18n debt.
+             */
             selectedItemsCount={allResourcesSelected ? 'All' : selectedResources.length}
             onSelectionChange={handleSelectionChange}
             headings={
@@ -156,8 +170,8 @@ export function ListScreen<T extends { id: string }>({
             emptyState={
               emptyState ?? (
                 <EmptySearchResult
-                  title={`No ${resourceName.plural} found`}
-                  description="Try changing the filters or search term"
+                  title={t('list.empty.search.title', { plural: resourceName.plural })}
+                  description={t('list.empty.search.description')}
                 />
               )
             }
