@@ -199,7 +199,7 @@ export function OrganizationDetails({
       setInvited(null);
       const result = await inviteUser(profile.id, { email: inviteEmail, roleId: inviteRole });
       if (!result.ok) {
-        setError(result.error ?? 'Could not send that invitation.');
+        setError(result.error ?? t('organization.invitations.failed'));
         return;
       }
       // Naming the address is the confirmation that matters: it is the one
@@ -229,7 +229,7 @@ export function OrganizationDetails({
       setError(null);
       const result = await revokeInvitation(profile.id, membershipId);
       if (!result.ok) {
-        setError(result.error ?? 'Could not withdraw that invitation.');
+        setError(result.error ?? t('organization.invitations.withdraw.failed'));
         return;
       }
       router.refresh();
@@ -240,17 +240,17 @@ export function OrganizationDetails({
       setError(null);
       const result = await renameOrganization(profile.id, name, profile.version);
       if (!result.ok) {
-        setError(result.error ?? 'Could not rename this organisation.');
+        setError(result.error ?? t('organization.rename.failed'));
         return;
       }
       router.refresh();
     });
 
   return (
-    <Page title="Organization" subtitle="The business these stores trade under">
+    <Page title={t('organization.title')} subtitle={t('organization.subtitle')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="That did not save" onDismiss={() => setError(null)}>
+          <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
@@ -258,17 +258,22 @@ export function OrganizationDetails({
         <Card>
           <BlockStack gap="300">
             <Text as="p" tone="subdued">
-              {profile.stores.length === 1 ? '1 store' : `${profile.stores.length} stores`} ·{' '}
-              {profile.memberCount === 1 ? '1 person' : `${profile.memberCount} people`}
+              {profile.stores.length === 1
+                ? t('organization.counts.stores.one')
+                : t('organization.counts.stores.many', { count: profile.stores.length })}{' '}
+              ·{' '}
+              {profile.memberCount === 1
+                ? t('organization.counts.people.one')
+                : t('organization.counts.people.many', { count: profile.memberCount })}
             </Text>
 
             <TextField
-              label="Organization name"
+              label={t('organization.name')}
               value={name}
               autoComplete="off"
               disabled={!canManage || pending}
               onChange={setName}
-              helpText="What staff see above every store in this organisation."
+              helpText={t('organization.name.help')}
             />
 
             {canManage ? (
@@ -278,13 +283,11 @@ export function OrganizationDetails({
                   loading={pending}
                   disabled={name.trim() === '' || name === profile.name}
                   onClick={rename}
-                >
-                  Save
-                </Button>
+                >{t('organization.save')}</Button>
               </InlineStack>
             ) : (
               <Text as="p" tone="subdued" variant="bodySm">
-                Your seat can see this but not change it.
+                {t('organization.readOnly')}
               </Text>
             )}
           </BlockStack>
@@ -293,18 +296,15 @@ export function OrganizationDetails({
         <Card>
           <BlockStack gap="300">
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">
-                Business entities
-              </Text>
+              <Text as="h2" variant="headingSm">{t('organization.entities.title')}</Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                The legal companies this organisation trades as. A store belongs to one of them,
-                which is what decides who invoices a customer and where tax is owed.
+                {t('organization.entities.description')}
               </Text>
             </BlockStack>
 
             {profile.entities.length === 0 ? (
               <Text as="p" tone="subdued">
-                No entities recorded. Stores here are not attached to a legal company yet.
+                {t('organization.entities.empty')}
               </Text>
             ) : (
               <BlockStack gap="200">
@@ -321,12 +321,12 @@ export function OrganizationDetails({
                           // The number itself is not served — see the repository.
                           // What a merchant needs here is confirmation that what
                           // they typed was kept.
-                          entity.hasTaxRegistrationId ? 'Tax ID on file' : null,
+                          entity.hasTaxRegistrationId ? t('organization.entities.taxOnFile') : null,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </Text>
-                      {entity.archivedAt ? <Badge>Archived</Badge> : null}
+                      {entity.archivedAt ? <Badge>{t('organization.entities.archived')}</Badge> : null}
                     </InlineStack>
                     {canManageEntities ? (
                       <Button
@@ -340,12 +340,14 @@ export function OrganizationDetails({
                               entity.id,
                               entity.archivedAt === null,
                             );
-                            if (!result.ok) setError(result.error ?? 'That did not work.');
+                            if (!result.ok) setError(result.error ?? t('organization.failed'));
                             else router.refresh();
                           })
                         }
                       >
-                        {entity.archivedAt ? 'Restore' : 'Archive'}
+                        {entity.archivedAt
+                          ? t('organization.entities.restore')
+                          : t('organization.entities.archive')}
                       </Button>
                     ) : null}
                   </InlineStack>
@@ -357,35 +359,35 @@ export function OrganizationDetails({
               adding ? (
                 <BlockStack gap="300">
                   <TextField
-                    label="Company name"
+                    label={t('organization.entities.name')}
                     value={entityName}
                     autoComplete="off"
                     disabled={pending}
                     onChange={setEntityName}
-                    helpText="What appears on invoices."
+                    helpText={t('organization.entities.invoiceHelp')}
                   />
                   <Select
-                    label="Registered in"
+                    label={t('organization.entities.country')}
                     options={countries as { label: string; value: string }[]}
                     value={entityCountry}
                     disabled={pending}
                     onChange={setEntityCountry}
                   />
                   <TextField
-                    label="Company type"
+                    label={t('organization.entities.type')}
                     value={entityType}
                     autoComplete="off"
                     disabled={pending}
                     onChange={setEntityType}
-                    helpText="Optional — Corporation, GmbH, Private company."
+                    helpText={t('organization.entities.type.help')}
                   />
                   <TextField
-                    label="Tax registration"
+                    label={t('organization.entities.tax')}
                     value={entityTax}
                     autoComplete="off"
                     disabled={pending}
                     onChange={setEntityTax}
-                    helpText="Optional. A company that has not registered yet is a real state."
+                    helpText={t('organization.entities.tax.help')}
                   />
                   <InlineStack gap="200">
                     <Button
@@ -402,7 +404,7 @@ export function OrganizationDetails({
                             taxRegistrationId: entityTax || undefined,
                           });
                           if (!result.ok) {
-                            setError(result.error ?? 'Could not add that company.');
+                            setError(result.error ?? t('organization.entities.failed'));
                             return;
                           }
                           setAdding(false);
@@ -413,16 +415,16 @@ export function OrganizationDetails({
                         })
                       }
                     >
-                      Add company
+                      {t('organization.entities.save')}
                     </Button>
                     <Button disabled={pending} onClick={() => setAdding(false)}>
-                      Cancel
+                      {t('organization.entities.cancel')}
                     </Button>
                   </InlineStack>
                 </BlockStack>
               ) : (
                 <InlineStack gap="200">
-                  <Button onClick={() => setAdding(true)}>Add a company</Button>
+                  <Button onClick={() => setAdding(true)}>{t('organization.entities.add')}</Button>
                 </InlineStack>
               )
             ) : null}
@@ -431,9 +433,7 @@ export function OrganizationDetails({
 
         <Card>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingSm">
-              Stores
-            </Text>
+            <Text as="h2" variant="headingSm">{t('organization.stores.title')}</Text>
             <BlockStack gap="200">
               {profile.stores.map((store) => {
                 const entity = profile.entities.find((item) => item.id === store.businessEntityId);
@@ -473,12 +473,9 @@ export function OrganizationDetails({
         <Card>
           <BlockStack gap="300">
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">
-                Users
-              </Text>
+              <Text as="h2" variant="headingSm">{t('organization.users.title')}</Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                Everyone with a seat in this organisation. Somebody with access to three stores
-                is one person here, not three rows.
+                {t('organization.users.description')}
               </Text>
             </BlockStack>
 
@@ -494,11 +491,11 @@ export function OrganizationDetails({
 
             {!canSeeUsers ? (
               <Text as="p" tone="subdued">
-                Your seat cannot see who else has access.
+                {t('organization.users.hidden')}
               </Text>
             ) : members.length === 0 ? (
               <Text as="p" tone="subdued">
-                Nobody holds a seat in this organisation yet.
+                {t('organization.users.empty')}
               </Text>
             ) : (
               <BlockStack gap="200">
@@ -512,8 +509,10 @@ export function OrganizationDetails({
                     </Text>
                     {member.status === 'active' ? null : <Badge>{member.status}</Badge>}
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {member.roles.length > 0 ? member.roles.join(' · ') : 'No role'} ·{' '}
-                      {member.storeCount === 1 ? '1 store' : `${member.storeCount} stores`}
+                      {member.roles.length > 0 ? member.roles.join(' · ') : t('organization.users.noRole')} ·{' '}
+                      {member.storeCount === 1
+                        ? t('organization.users.stores.one')
+                        : t('organization.users.stores.many', { count: member.storeCount })}
                     </Text>
                     {canManageUsers && member.userId !== currentUserId ? (
                       /*
@@ -535,17 +534,14 @@ export function OrganizationDetails({
         <Card>
           <BlockStack gap="300">
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">
-                Invitations
-              </Text>
+              <Text as="h2" variant="headingSm">{t('organization.invitations.title')}</Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                An invitation emails a link. Nobody gains access until they follow it — until
-                then they are listed here and can be withdrawn.
+                {t('organization.invitations.description')}
               </Text>
             </BlockStack>
 
             {invited ? (
-              <Banner tone="success" title="Invitation sent" onDismiss={() => setInvited(null)}>
+              <Banner tone="success" title={t('organization.invitations.sent.title')} onDismiss={() => setInvited(null)}>
                 <Text as="p">{`We emailed ${invited}. They will appear as a colleague once they accept.`}</Text>
               </Banner>
             ) : null}
@@ -553,7 +549,7 @@ export function OrganizationDetails({
             {canManageUsers && roles.length > 0 ? (
               <InlineStack gap="200" blockAlign="end">
                 <TextField
-                  label="Email address"
+                  label={t('organization.invitations.email')}
                   type="email"
                   value={inviteEmail}
                   autoComplete="email"
@@ -561,7 +557,7 @@ export function OrganizationDetails({
                   onChange={setInviteEmail}
                 />
                 <Select
-                  label="Can act as"
+                  label={t('organization.invitations.role')}
                   options={roles.map((role) => ({ label: role.name, value: role.id }))}
                   value={inviteRole}
                   disabled={pending}
@@ -572,7 +568,7 @@ export function OrganizationDetails({
                   disabled={inviteEmail.trim() === '' || inviteRole === ''}
                   onClick={invite}
                 >
-                  Send invitation
+                  {t('organization.invitations.send')}
                 </Button>
               </InlineStack>
             ) : canManageUsers ? (
@@ -581,12 +577,11 @@ export function OrganizationDetails({
                   * No roles means nothing to invite somebody TO. A Send button
                   * over an empty chooser would refuse every press.
                   */}
-                This organisation has no roles to give, so there is nothing to invite somebody to
-                yet.
+                {t('organization.invitations.noRoles')}
               </Text>
             ) : (
               <Text as="p" tone="subdued">
-                Your seat cannot invite people.
+                {t('organization.invitations.cannot')}
               </Text>
             )}
 
@@ -600,14 +595,13 @@ export function OrganizationDetails({
                   * chooser with one option that quietly grants everything is the
                   * kind of thing people discover afterwards.
                   */}
-                This organisation has one role, and it can manage the organisation. Until narrower
-                roles exist, anyone you invite can do everything you can.
+                {t('organization.invitations.oneRole')}
               </Text>
             ) : null}
 
             {invitations.length === 0 ? (
               <Text as="p" tone="subdued">
-                No invitations are outstanding.
+                {t('organization.invitations.empty')}
               </Text>
             ) : (
               <BlockStack gap="200">
@@ -617,16 +611,20 @@ export function OrganizationDetails({
                       {invitation.name ?? invitation.email}
                     </Text>
                     <Badge tone={invitation.status === 'pending' ? 'attention' : undefined}>
-                      {invitation.status === 'pending' ? 'Invited' : 'Withdrawn'}
+                      {invitation.status === 'pending'
+                        ? t('organization.invitations.invited')
+                        : t('organization.invitations.withdrawn')}
                     </Badge>
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {invitation.roleName ?? 'No role'}
-                      {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ''}
+                      {invitation.roleName ?? t('organization.users.noRole')}
+                      {invitation.invitedByName
+                        ? ` · ${t('organization.invitations.invitedBy', { name: invitation.invitedByName })}`
+                        : ''}
                       {` · ${new Date(invitation.invitedAt).toLocaleDateString()}`}
                     </Text>
                     {canManageUsers && invitation.status === 'pending' ? (
                       <Button size="slim" loading={pending} onClick={() => withdraw(invitation.membershipId)}>
-                        Withdraw
+                        {t('organization.invitations.withdraw')}
                       </Button>
                     ) : null}
                   </InlineStack>
@@ -739,11 +737,10 @@ export function OrganizationDetails({
         <Card>
           <BlockStack gap="200">
             <Text as="h2" variant="headingSm">
-              What is not here yet
+              {t('organization.missing.title')}
             </Text>
             <Text as="p" tone="subdued">
-              The organisation security policy — session length, two-factor requirements, IP
-              rules — is not part of this install.
+              {t('organization.missing.body')}
             </Text>
           </BlockStack>
         </Card>

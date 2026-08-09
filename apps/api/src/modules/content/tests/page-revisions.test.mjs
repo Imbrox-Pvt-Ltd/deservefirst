@@ -39,6 +39,9 @@ const build = () => {
   };
   const rows = [];
   let nextId = 0;
+  const frozen = { remaining: 0, page: null };
+  /** How many writes actually landed — the mechanism, not just the outcome. */
+  const writes = { count: 0 };
 
   const repository = {
     findById: async (id) => (id === page.id ? { ...page } : null),
@@ -49,16 +52,32 @@ const build = () => {
     },
     update: async (next, expectedVersion) => {
       if (expectedVersion !== page.version) {
+        // The name the REAL repository throws — see `base-entity.ts`. The double
+        // said `OptimisticLockError`, which no code anywhere raises, so a test
+        // could not have caught anything that switches on it.
         const error = new Error('stale');
-        error.name = 'OptimisticLockError';
+        error.name = 'StaleWriteError';
         throw error;
       }
       Object.assign(page, next);
+      writes.count += 1;
       return { ...page };
     },
     list: async () => ({ nodes: [], pageInfo: {} }),
-    dueForPublish: async (at) =>
-      page.status === 'draft' && page.scheduledAt && page.scheduledAt <= at ? [{ ...page }] : [],
+    /**
+     * Normally answers honestly. `snapshotDue(n)` freezes what the NEXT n
+     * callers see, so two publishers can both have read before either wrote —
+     * the only faithful way to test a claim.
+     */
+    dueForPublish: async (at) => {
+      if (frozen.remaining > 0) {
+        frozen.remaining -= 1;
+        return [{ ...frozen.page }];
+      }
+      return page.status === 'draft' && page.scheduledAt && page.scheduledAt <= at
+        ? [{ ...page }]
+        : [];
+    },
   };
 
   const toolkit = {
@@ -90,7 +109,16 @@ const build = () => {
     async () => 'Dev User',
   );
 
-  return { service, page, rows };
+  return {
+    service,
+    page,
+    rows,
+    writes,
+    snapshotDue: (times) => {
+      frozen.remaining = times;
+      frozen.page = { ...page };
+    },
+  };
 };
 
 test('a save keeps a copy of the title and body, with who saved it', async () => {
@@ -270,4 +298,72 @@ test('null cancels the promise', async () => {
 
   await service.schedule('p1', page.version, null);
   assert.equal(page.scheduledAt, null);
+});
+
+// ------------------------------------------- two schedulers, one due page
+
+/**
+ * The race Batch 21 named as a risk, tested rather than assumed.
+ *
+ * `update` carries `AND version = expectedVersion`, so when two API processes
+ * both find the same due page and both try to publish it, exactly one write
+ * affects a row. That is what makes a second node safe WITHOUT a transaction or
+ * `FOR UPDATE SKIP LOCKED` — the row is claimed by the predicate, and the loser
+ * simply finds nothing to update.
+ */
+test('two schedulers reaching the same due page publish it once', async () => {
+  const { service, page, snapshotDue, writes } = build();
+  page.status = 'draft';
+  page.scheduledAt = new Date('2026-08-01T09:00:00Z');
+
+  /**
+   * BOTH read before either writes — which is the real race and the only
+   * version of it worth testing.
+   *
+   * Simply calling `publishDue()` twice does not reproduce it: the first
+   * finishes and the second's own SELECT then finds nothing due, so the test
+   * passes with every guard removed. Freezing the snapshot makes both callers
+   * act on the draft exactly as two API processes would, each having run its
+   * own query a moment before the other's write landed.
+   */
+  snapshotDue(2);
+
+  const [first, second] = await Promise.all([service.publishDue(), service.publishDue()]);
+
+  assert.equal(first.length + second.length, 1, 'one of the two must find the row already claimed');
+  /**
+   * The mechanism, asserted directly. Counting published results alone would
+   * pass even if the claim were removed and a second write landed on an
+   * already-published page — this counts the WRITES.
+   */
+  assert.equal(writes.count, 1, 'exactly one write may land on a claimed row');
+  assert.equal(page.status, 'published');
+  assert.equal(page.scheduledAt, null);
+});
+
+test('a stale write during scheduled publishing is not reported as a failure', async () => {
+  /**
+   * It is the claim working. Logging it as an error fills an operator's log
+   * with alarming lines describing the mechanism doing its job, which is how
+   * people learn to ignore logs.
+   */
+  const { service, page, snapshotDue } = build();
+  page.status = 'draft';
+  page.scheduledAt = new Date('2026-08-01T09:00:00Z');
+  snapshotDue(2);
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    await Promise.all([service.publishDue(), service.publishDue()]);
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assert.equal(
+    warnings.filter((line) => line.includes('could not publish')).length,
+    0,
+    'losing the claim is expected under contention, not an error',
+  );
 });

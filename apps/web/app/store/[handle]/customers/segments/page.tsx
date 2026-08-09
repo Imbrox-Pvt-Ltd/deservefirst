@@ -16,6 +16,22 @@ const COLUMNS = [
   { field: 'match', label: 'Matches', defaultVisible: true },
 ];
 
+/**
+ * Whether every condition has to hold, or any one of them. The difference
+ * between a segment that means "VIP in France" and one that means "VIP or in
+ * France" — and the thing somebody checks when a segment returns a surprise.
+ */
+const FILTERS = [
+  {
+    field: 'match',
+    label: 'Condition match',
+    options: [
+      { label: 'All conditions', value: 'all' },
+      { label: 'Any condition', value: 'any' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Segment', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
@@ -52,6 +68,7 @@ export default async function SegmentsPage({
         urlSegment="customers/segments"
         resourceName={{ singular: 'segment', plural: 'segments' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Create segment"

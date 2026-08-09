@@ -34,6 +34,23 @@ const COLUMNS = [
  * A merchant who thinks something was wrongly marked spam needs somewhere to
  * look — which is also why the platform never deletes one.
  */
+/**
+ * How far a message has been dealt with. `spam` is the one worth having as a
+ * facet rather than a tab: it is what somebody filters OUT when triaging.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Status',
+    options: [
+      { label: 'New', value: 'new' },
+      { label: 'Read', value: 'read' },
+      { label: 'Replied', value: 'replied' },
+      { label: 'Spam', value: 'spam' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   {
     id: 'new',
@@ -99,6 +116,7 @@ export default async function MessagesPage({
         urlSegment="messages"
         resourceName={{ singular: 'message', plural: 'messages' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
       />

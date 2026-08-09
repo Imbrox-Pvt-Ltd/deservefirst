@@ -97,8 +97,80 @@ export const EN: Catalogue = {
   'products.archive.body.many':
     'Archived products are hidden from the storefront. They stay in the Archived view, and their status can be changed back.',
   'products.archive.failed': 'Could not archive.',
+  'products.archive.failed.title': 'Could not archive',
   'products.archive.partial': 'Archived {done} of {total}. {detail}',
   'products.archive.rest': 'The rest were not archived.',
+
+  // Organization — the whole screen
+  'organization.title': 'Organization',
+  'organization.subtitle': 'The business these stores trade under',
+  'organization.error.title': 'That did not save',
+  'organization.name': 'Organization name',
+  'organization.name.help': 'What staff see above every store in this organisation.',
+  'organization.readOnly': 'Your seat can see this but not change it.',
+  'organization.save': 'Save',
+  'organization.counts.stores.one': '1 store',
+  'organization.counts.stores.many': '{count} stores',
+  'organization.counts.people.one': '1 person',
+  'organization.counts.people.many': '{count} people',
+  'organization.rename.failed': 'Could not rename this organisation.',
+  'organization.entities.description':
+    'The legal companies this organisation trades as. A store belongs to one of them, which is what decides who invoices a customer and where tax is owed.',
+  'organization.entities.failed': 'Could not add that company.',
+  'organization.invitations.failed': 'Could not send that invitation.',
+  'organization.invitations.withdraw.failed': 'Could not withdraw that invitation.',
+  'organization.failed': 'That did not work.',
+
+  'organization.entities.title': 'Business entities',
+  'organization.entities.empty': 'No entities recorded. Stores here are not attached to a legal company yet.',
+  'organization.entities.add': 'Add a company',
+  'organization.entities.save': 'Add company',
+  'organization.entities.cancel': 'Cancel',
+  'organization.entities.name': 'Company name',
+  'organization.entities.country': 'Registered in',
+  'organization.entities.type': 'Company type',
+  'organization.entities.type.help': 'Optional — Corporation, GmbH, Private company.',
+  'organization.entities.tax': 'Tax registration',
+  'organization.entities.tax.help': 'Optional. A company that has not registered yet is a real state.',
+  'organization.entities.taxOnFile': 'Tax ID on file',
+  'organization.entities.invoiceHelp': 'What appears on invoices.',
+  'organization.entities.archived': 'Archived',
+  'organization.entities.archive': 'Archive',
+  'organization.entities.restore': 'Restore',
+
+  'organization.stores.title': 'Stores',
+  'organization.users.title': 'Users',
+  'organization.users.description':
+    'Everyone with a seat in this organisation. Somebody with access to three stores is one person here, not three rows.',
+  'organization.users.empty': 'Nobody holds a seat in this organisation yet.',
+  'organization.users.hidden': 'Your seat cannot see who else has access.',
+  'organization.users.noRole': 'No role',
+  'organization.users.stores.one': '1 store',
+  'organization.users.stores.many': '{count} stores',
+
+  'organization.invitations.title': 'Invitations',
+  'organization.invitations.description':
+    'An invitation emails a link. Nobody gains access until they follow it — until then they are listed here and can be withdrawn.',
+  'organization.invitations.empty': 'No invitations are outstanding.',
+  'organization.invitations.email': 'Email address',
+  'organization.invitations.role': 'Can act as',
+  'organization.invitations.send': 'Send invitation',
+  'organization.invitations.sent.title': 'Invitation sent',
+  'organization.invitations.sent.body':
+    'We emailed {email}. They will appear as a colleague once they accept.',
+  'organization.invitations.cannot': 'Your seat cannot invite people.',
+  'organization.invitations.noRoles':
+    'This organisation has no roles to give, so there is nothing to invite somebody to yet.',
+  'organization.invitations.oneRole':
+    'This organisation has one role, and it can manage the organisation. Until narrower roles exist, anyone you invite can do everything you can.',
+  'organization.invitations.invited': 'Invited',
+  'organization.invitations.withdrawn': 'Withdrawn',
+  'organization.invitations.withdraw': 'Withdraw',
+  'organization.invitations.invitedBy': 'invited by {name}',
+
+  'organization.missing.title': 'What is not here yet',
+  'organization.missing.body':
+    'The organisation security policy — session length, two-factor requirements, IP rules — is not part of this install.',
 
   // Organization — roles
   'organization.roles.title': 'Roles',

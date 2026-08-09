@@ -91,6 +91,24 @@ const ORDERS = [
   ['1007', 'ada@example.test', 'paid', 'cancelled', 999, 1],
 ];
 
+/**
+ * Contact messages, so the Messages list is not empty on a fresh install.
+ *
+ * The seed created none, so a screen a merchant checks daily had never been
+ * rendered with a row in it — and no facet on it could be proved by counting
+ * anything, exactly as with orders before Batch 19. Spread across the statuses
+ * a merchant actually triages by.
+ *
+ * [email, name, body, status]
+ */
+const MESSAGES = [
+  ['ada@example.test', 'Ada Lovelace', 'Do you ship the snowboards to Ireland?', 'new'],
+  ['grace@example.test', 'Grace Hopper', 'My order arrived with one glove missing.', 'new'],
+  ['alan@example.test', 'Alan Turing', 'Can I change the delivery address on ORD-1004?', 'read'],
+  ['katherine@example.test', 'Katherine Johnson', 'Do you offer trade pricing?', 'replied'],
+  ['noreply@spam.test', null, 'CHEAP WATCHES CLICK HERE', 'spam'],
+];
+
 const COLLECTIONS = [
   ['Snowboards', 'snowboards', 'automated', 'all', [{ field: 'type', operator: 'equals', value: 'Snowboard' }], []],
   // The captured case that only works because exclusions are a first-class rule
@@ -335,6 +353,22 @@ export async function seed(root, options = {}) {
       }
     }
 
+    // Contact messages, so the Messages list has something to triage.
+    let messages = 0;
+    for (const [storeId] of [[SEED.storeA], [SEED.storeB]]) {
+      await executor.query('DELETE FROM contact_messages WHERE store_id = ?', [storeId]);
+
+      for (const [index, [email, name, body, status]] of MESSAGES.entries()) {
+        const id = `seed-${storeId}-message-${index + 1}`;
+        await executor.query(
+          `INSERT INTO contact_messages (id, store_id, handle, email, name, body, status, source_path, version)
+           VALUES (?,?,?,?,?,?,?,?,1)`,
+          [id, storeId, id, email, name, body, status, '/pages/contact'],
+        );
+        messages += 1;
+      }
+    }
+
     // Requests across the whole status path, so the queue views are not empty.
     let requests = 0;
     for (const [storeId, currency] of [[SEED.storeA, 'USD'], [SEED.storeB, 'INR']]) {
@@ -382,7 +416,7 @@ export async function seed(root, options = {}) {
       }
     }
 
-    return { organizations: 1, businessEntities: 2, stores: 2, users: 1, products: count, collections, customers, orders, requests };
+    return { organizations: 1, businessEntities: 2, stores: 2, users: 1, products: count, collections, customers, orders, messages, requests };
   } finally {
     await pool.end();
   }

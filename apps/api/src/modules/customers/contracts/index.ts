@@ -116,7 +116,13 @@ export const segmentResource: ResourceDefinition = {
   fields: [
     { name: 'id', type: 'id' },
     { name: 'name', type: 'string', required: true, filterable: true, sortable: true, searchable: true },
-    { name: 'match', type: 'enum', values: ['all', 'any'] },
+    /**
+     * Filterable, because a merchant scanning segments asks "which of these
+     * match on ANY condition" — and a facet on a field the resource does not
+     * declare filterable now returns a named 422 rather than an empty list
+     * (B17-010), so declaring it is what makes the chooser honest.
+     */
+    { name: 'match', type: 'enum', values: ['all', 'any'], filterable: true },
     { name: 'conditions', type: 'json' },
     { name: 'createdAt', type: 'datetime', sortable: true },
   ],

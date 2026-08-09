@@ -591,13 +591,27 @@ export class PageService {
 
     for (const page of due) {
       try {
-        // Cleared FIRST in the same write as the status, via setStatus below —
-        // see `clearSchedule`. A page that published but kept its promise would
-        // be found due again on the next tick.
+        // The promise is cleared in the same write as the status — see
+        // `setStatus`. A page that published but kept its promise would be
+        // found due again on the next tick.
         published.push(await this.setStatus(page.id, page.version, 'published'));
       } catch (error) {
-        // One page's failure must not stop the others: a stale version means
-        // somebody edited it a moment ago, and the next tick will find it.
+        /**
+         * A stale version is not a failure — it is the CLAIM working.
+         *
+         * `update` carries `AND version = expectedVersion`, so when two
+         * schedulers (or a scheduler and a merchant pressing Publish) reach the
+         * same due page, exactly one write affects a row and the other affects
+         * none. That is what makes a second API process safe without a
+         * transaction or `SKIP LOCKED`: the row is claimed by the predicate.
+         *
+         * Logging it as an error would fill an operator's log with alarming
+         * lines describing the mechanism doing its job, which is how people
+         * learn to ignore logs.
+         */
+        if (error instanceof Error && error.name === 'StaleWriteError') continue;
+
+        // Anything else is real and worth seeing.
         console.warn(`[content] could not publish scheduled page ${page.id}:`, error);
       }
     }

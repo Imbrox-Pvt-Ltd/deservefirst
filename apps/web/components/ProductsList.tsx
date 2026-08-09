@@ -166,7 +166,7 @@ export function ProductsList({
   return (
     <>
     {error ? (
-      <Banner tone="critical" title="Could not archive">
+      <Banner tone="critical" title={t('products.archive.failed.title')}>
         <Text as="p">{error}</Text>
       </Banner>
     ) : null}
