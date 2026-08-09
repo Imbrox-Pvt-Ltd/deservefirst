@@ -1,6 +1,7 @@
 # Parity test protocol & acceptance standards
 
-**Status:** draft for human review — add missing elements at the bottom.  
+**Status:** binding for agents — human amendments welcome at the bottom.  
+**Sizing (2026-08-09):** batch packs are **≥ ~20 hours** planned work (§3.6.1). Older ~5–6h / 4.5–6h language is superseded.  
 **Audience:** systems analyst (browser parity), coding agents (implementation), human reviewer (accept / reject).  
 **Product intent:** Shopify-shaped platform operations + WordPress-grade content flexibility. Merchants never touch the database; all mutation goes through our APIs. Theme and app developers who know SC should recognise URLs, objects, webhooks, and extension points.
 
@@ -59,7 +60,7 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R29 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money — never via `@shopify/*`. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R29 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
@@ -268,18 +269,23 @@ Walk N screens → write gap batch → human/agent implement → review vs §5�
 
 Do **not** start the next major surface (e.g. Partner) while Store list/detail gaps from the current batch are still open or only “patched.”
 
-#### 3.6.1 Batch sizing (binding — from human 2026-08-08)
+#### 3.6.1 Batch sizing (binding — human 2026-08-08; raised 2026-08-09)
 
-- Target **one coding-agent session of ~5–6 continuous hours** of real implementation per batch (not micro-batches of 30–60 minutes unless REJECT rework is tiny).
-- Analyst prepares the next batch to **cover as much coherent surface as fits that window** so development velocity stays high — related gaps in one brief, one contracts/URL story, one browser proof set.
-- **Analyst owns pack volume:** if a coding agent finishes a “READY” batch in well under ~3 hours with quality ACCEPT, that is usually an **undersized brief** (instruction failure), not a win. Next pack must be enlarged with coherent related gaps — do not keep shipping 30–60 minute slices while claiming 5–6h discipline.
-- **Brief format (binding):** every READY brief includes an **hour-budget table** (named streams + ~hours + deliverables totaling ~4.5–6h) plus domain/API/UI detail — not a one-page stub. Packs that historically closed in ~20–45m must not be repeated.
-- **Coding agent:** do not pad with fake work. Consume the brief’s streams before handoff. If you finish early, say so in BLOCK B (`ended_at` + honest wall time), list **skipped streams**, and list **adjacent in-scope candidates** you did *not* touch — so the analyst can open a continuation pack immediately. Do not expand past explicit non-goals without approval (R11). Wall **&lt; 3h** with incomplete streams is an undersize signal for the next brief (and may be REJECT if the product bar is also unmet).
-- **Never trade speed for the bar:** §5 and §6 stay strict. Larger batch ≠ looser accept. If scope cannot finish cleanly in ~6h, cut **non-goals** explicitly rather than shipping half-migrations (R10) or dead controls (R5).
+**History:** Packs were first sized ~5–6h. Batches 18–24 repeatedly ACCEPTed on **~13–32 minute** walls with B–E “complete.” That pattern is an **analyst miss on volume**, not a coding-agent win. Effective **2026-08-09** (Batch **25** onward), the binding floor is **~20 hours**.
+
+- Target **≥ ~20 continuous hours** of real implementation per batch (one coherent brief; may span multiple agent sessions / calendar days if the human shuttle requires it — the **brief’s hour-budget total**, not the wall-clock of a single chat turn, is what must reach ~20h of planned work).
+- **Not** micro-batches of 30–90 minutes unless REJECT rework is tiny and explicitly marked `REWORK` of the same batch ID.
+- Analyst prepares the next batch to **fill that window** with coherent related gaps — one contracts/URL story where possible, one browser proof set, multiple streams that cannot all finish in an afternoon.
+- **Analyst owns pack volume:** if a coding agent finishes a “READY” batch in well under **~10 hours** of measured wall (`started_at`→`ended_at`) with quality ACCEPT, that is usually an **undersized brief** (instruction failure). Next pack must be enlarged — do not keep shipping sub-hour slices while claiming multi-hour discipline.
+- **Brief format (binding):** every READY brief includes an **hour-budget table** (named streams + ~hours + deliverables totaling **≥ ~20h**) plus domain/API/UI detail — not a one-page stub. Packs that historically closed in ~15–45m **must not** be repeated under a 20h label.
+- **Coding agent:** do not pad with fake work. Consume the brief’s streams before handoff. If you finish early, say so in BLOCK B (`ended_at` + honest wall time), list **skipped streams**, and list **adjacent in-scope candidates** you did *not* touch — so the analyst can open a continuation pack immediately. Do not expand past explicit non-goals without approval (R11).
+  - Wall **&lt; 10h** with incomplete primary streams → undersize signal; may be **REJECT R9** if the product bar is also unmet.
+  - Wall **&lt; 10h** with all streams claimed done → ACCEPT only if proof is real; the **next** brief must still be ≥20h planned (do not shrink because the agent was fast).
+- **Never trade speed for the bar:** §5 and §6 stay strict. Larger batch ≠ looser accept. If scope cannot finish cleanly inside the planned ~20h, cut **non-goals** explicitly rather than shipping half-migrations (R10) or dead controls (R5). Prefer a slightly oversized brief with clear “stretch” streams over an undersized one.
 - Every batch brief must cite the **REQUIREMENT / ADR / contracts** rows that justify the work — agents and analyst re-read those before claiming done.
-- Coding agents record **`started_at` / `ended_at`** (ISO local or UTC) in BLOCK B and in Coding agent filled fields so the human/analyst can measure real wall time.
+- Coding agents record **`started_at` / `ended_at`** (ISO local or UTC) in BLOCK B and in Coding agent filled fields so the human/analyst can measure real wall time. If work spans sessions, use first start / last end and note session breaks in BLOCK B.
 
-Suggested first batches (adjust after first login; later batches should be 5–6h-sized coherent packs):
+Suggested first batches (historical; **new** batches from 25 onward must be **≥~20h**-sized coherent packs):
 
 1. Auth + redirects + first-store / no-store
 2. Admin shell + Home + URL list-state conventions
@@ -831,7 +837,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 - Follow PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §3.3–§3.11, §4–§6 (batch size, injectability, domain, storefront, list chrome, create IA, **exact clone §4.4.2** when UI in scope)
 - Follow ADRs + module layer law + cited REQUIREMENT docs + module DoD when shipping modules
 - No Shopify packages; build missing controls in `@deservefirst/ui`; no competitor names; ADR 0006 migration gate on touched UI
-- Target ~5–6h coherent pack; record started_at / ended_at in BLOCK B
+- Target **≥~20h** coherent pack (§3.6.1); hour-budget table must total ≥20h; record started_at / ended_at in BLOCK B
 - **No closed lists/shells:** nav, settings, slots, providers — §4.6.2
 ## Proof required
 - [ ] Browser steps (incl. Enter on forms; storefront if §3.8 applies; create one-step if §3.11; list filters if §3.10)
@@ -858,7 +864,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 2. Open DF; smoke Home + one create/save with Enter.  
 3. Ask human for SC login if needed; stop if stuck in a loop.  
 4. Walk current batch screens with §3.3 checklist (incl. §3.10 filters/chrome and §3.11 create when in scope).  
-5. Write gap register rows + one agent batch brief sized for **~5–6h** (§3.6.1), citing REQUIREMENT/ADR.  
+5. Write gap register rows + one agent batch brief sized for **≥~20h** (§3.6.1), citing REQUIREMENT/ADR.  
 6. Put the next work into `ACTIVE-AGENT-ISSUE.md` (do not expand scope mid-batch).  
 7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain, §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money** (R20/R21), **§3.5.2 store-switch isolation** (R22); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
 8. Note agent `started_at` / `ended_at` from BLOCK B when sizing the next pack.  
@@ -925,11 +931,12 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 - R28 privacy/data-rights miss — §3.18 + §6  
 - R29 rate-limit/abuse miss — §3.5.7 + §6  
 
-### 9.7 Velocity + quality (human 2026-08-08) — binding
+### 9.7 Velocity + quality (human 2026-08-08; raised 2026-08-09) — binding
 
-- Prefer **larger coherent batches** (~5–6 hours continuous coding-agent work) for speed; still **strict** on goal, REQUIREMENT/ADR/contracts, §5–§6.
+- Prefer **larger coherent batches** (**≥ ~20 hours** planned continuous coding-agent work — §3.6.1) for speed and fewer shuttle loops; still **strict** on goal, REQUIREMENT/ADR/contracts, §5–§6.
+- Sub-hour ACCEPTs with “all streams done” are an **undersize signal** for the analyst’s next brief, not a velocity win.
 - Analyst and coding agent must **always** re-read cited requirements for the batch.
-- Coding agent BLOCK B must include **`started_at`** and **`ended_at`**.
+- Coding agent BLOCK B must include **`started_at`** and **`ended_at`** (and session breaks if the pack spans turns).
 - Verification is **browser + code**, never green CI alone; include **universal injectability (§4.6)** on every touched surface — not a Partner-nav-only rule.
 
 ### 9.8 Process efficiency without lowering the bar (binding)
@@ -943,7 +950,7 @@ Speed comes from **fewer REJECT loops** and **clearer briefs**, never from skipp
 | Human shuttle (BLOCK A–D) | Clear ownership; no agent-to-agent confusion |
 | Issue file = source of truth | Coding agent cannot invent next batch |
 | Browser ACCEPT (analyst) | Catches R5/R9 the coding agent misses |
-| Larger coherent packs (~5–6h) | Less context-loss than micro-batches |
+| Larger coherent packs (**≥~20h** planned) | Less context-loss than micro-batches; fewer ACCEPT loops on tiny wedges |
 | Rejection codes R1–R13 | Shared language; no “accept for now” |
 
 **What has leaked time (fix these)**
@@ -982,7 +989,8 @@ After every ACCEPT or REJECT, the analyst briefly asks: *Did my brief cause this
 |---|---|
 | REJECT for something the brief never named | Tighten next brief / checklist (path spelling, nav order, “must click X”) |
 | REJECT for something the brief forbade but agent ignored | Keep brief; strengthen BLOCK A “read brief Product intent”; do not weaken bar |
-| ACCEPT but wall-clock >> 6h with thrash | Cut non-goals earlier next time; keep §5–§6 |
+| ACCEPT but wall-clock >> 20h with thrash | Cut non-goals earlier next time; keep §5–§6 |
+| ACCEPT with wall-clock &lt; ~10h on a “20h” brief | Analyst miss — enlarge next pack; do not shrink the floor |
 | Security / tenancy concern appears | Escalate; never trade R7 for speed |
 
 Analyst may amend §9 / briefs / `ACTIVE-AGENT-ISSUE.md` when the loop shows instruction failure — that is expected self-upgrade, not scope creep.
@@ -1073,6 +1081,10 @@ ADRs + §0 stack truth (Fastify, Next.js App Router, `@deservefirst/ui`, interim
 ### 9.19 Protocol formal acceptance (§10)
 
 §10 remains blank until the human signs. Until then this file is still the **working contract** for agents (as before). Prefer filling §10 soon so “draft” status does not weaken the bar.
+
+### 9.20 Batch sizing floor → ≥~20h (human 2026-08-09) — binding
+
+Human asked to raise pack sizing from ~4.5–6h / ~5–6h to a **minimum ~20 hours** if that yields better depth. Binding detail is **§3.6.1** (raised 2026-08-09). Applies from **Batch 25** onward. Batches 18–24 undersized on ~13–45m walls are documented as analyst volume misses, not velocity wins. Undersize signal after the raise: wall **&lt; ~10h**. First brief under the new floor: `docs/parity/batches/BATCH-25-AGENT-BRIEF.md`.
 
 ---
 

@@ -335,6 +335,9 @@ export interface CheckoutView {
   readonly currency: string;
   readonly lines: readonly { title: string; quantity: number; unitPriceMinor: number }[];
   readonly subtotalMinor: number;
+  /** A code the shopper applied, and what it took off. Zero when none applies. */
+  readonly discountCode: string | null;
+  readonly discountMinor: number;
   readonly email: string | null;
   readonly address: Readonly<Record<string, string>> | null;
   readonly rates: readonly { code: string; name: string; description: string; totalMinor: number }[];

@@ -1,7 +1,7 @@
 # Batch 24 — Agent brief (Pages i18n + remaining list chrome + sentinel)
 
 **Protocol:** `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, **§2.2**, **§3.5.2 / R22**, **§3.6.1**, **§3.10**, **§4.4 / §4.4.2**, **§4.9 / R20–R21**, §4.6, §5–§6 · ADR 0006 · **§9.11–§9.19**  
-**Sized for:** ~**4.5–6 hours** continuous coding-agent work — **binding**.  
+**Sized for:** ~**4.5–6 hours** continuous coding-agent work — **historical** (last pack under the pre-raise bar). From Batch **25** onward the floor is **≥~20h** (§3.6.1 raised 2026-08-09).  
 **Track labels:** label `track: A|B` per stream in BLOCK B.  
 **Recent pattern:** Batches 18–23 ACCEPTed on ~18–32m walls. **Do not** hand off another ~20m pack — Pages i18n alone should take real wall. If wall &lt;3h list skipped streams.  
 **Gaps:** **`B19-005` Pages i18n** (Organization + Products done); remaining list chrome — if Discounts/Gift cards/Inventory still have **no list screens**, either ship a minimal honest list+facet for one of them **or** facet ≥2 other existing lists and name the product gap; **`B20-005` ListScreen `'All'` sentinel**; optional blog/policy schedule; optional ads detail route; Org `'No entity'` residual.  

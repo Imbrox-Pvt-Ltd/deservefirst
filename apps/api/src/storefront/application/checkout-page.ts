@@ -48,6 +48,8 @@ export interface CheckoutPageView {
   readonly currency: string;
   readonly lines: readonly CheckoutLineView[];
   readonly subtotalMinor: number;
+  readonly discountCode: string | null;
+  readonly discountMinor: number;
   readonly email: string | null;
   readonly address: Readonly<Record<string, string>> | null;
   readonly rates: readonly CheckoutRateView[];
@@ -151,10 +153,28 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
       ? ''
       : `<div class="row"><span>Tax</span><span>${escapeHtml(money(view.taxMinor, view.currency))}</span></div>`;
 
+  /**
+   * Shown as its own line, named by the code that caused it.
+   *
+   * A discount folded silently into the subtotal is a number a customer cannot
+   * check against the basket they assembled — and the code is what they will
+   * quote if they ever ask why.
+   */
+  const discountRow =
+    view.discountMinor > 0
+      ? `<div class="row"><span>Discount — ${escapeHtml(view.discountCode ?? '')}</span>
+         <span>−${escapeHtml(money(view.discountMinor, view.currency))}</span></div>`
+      : '';
+
   const total =
     chosenRate && view.taxMinor !== null
       ? `<div class="row total"><span>Total</span>
-         <span>${escapeHtml(money(view.subtotalMinor + chosenRate.totalMinor + view.taxMinor, view.currency))}</span></div>`
+         <span>${escapeHtml(
+           money(
+             view.subtotalMinor - view.discountMinor + chosenRate.totalMinor + view.taxMinor,
+             view.currency,
+           ),
+         )}</span></div>`
       : '';
 
   const rates = view.rates
@@ -207,7 +227,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
     <h2 style="margin-top:0">Your order</h2>
     ${lines}
     <div class="row"><span>Subtotal</span><span>${escapeHtml(money(view.subtotalMinor, view.currency))}</span></div>
-    ${shippingRow}${taxRow}${total}
+    ${discountRow}${shippingRow}${taxRow}${total}
   </section>
 
   <form method="post" action="/checkout/${token}">
@@ -223,6 +243,9 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
       ${field('countryCode', 'Country code (e.g. GB)', String(address.countryCode ?? ''))}
       ${field('phone', 'Phone (needed for collection)', String(address.phone ?? ''), 'tel', false)}
       <button type="submit">Save contact and address</button>
+      <h2>Discount code</h2>
+      ${field('discount_code', 'Discount code', view.discountCode ?? '', 'text', false)}
+      <button type="submit">Apply code</button>
     </section>
   </form>
 

@@ -58,6 +58,8 @@ export interface Checkout {
   readonly chosenRate: ChosenRate | null;
   readonly paymentProviderId: string | null;
   readonly tax: TaxState;
+  /** A code the shopper applied, and what it took off THIS basket. */
+  readonly discount: { readonly code: string; readonly amountMinor: number } | null;
 }
 
 /** Everything still unanswered, in the order a customer is asked. */

@@ -289,15 +289,15 @@ export const blogPostResource: ResourceDefinition = {
     // separate status — see `isVisible`.
     { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true },
     /**
-     * When this page should publish itself.
+     * A post has NO `scheduledAt`, deliberately.
      *
-     * Separate from `publishedAt`, which records when it DID. Batch 16 refused
-     * to draw a date picker because nothing would have acted on it — the
-     * storefront asks whether a page is published and never compares a date to
-     * now. This is the field the central scheduler acts on, and it is cleared
-     * the moment it is honoured so a published page carries no stale promise.
+     * Batch 21 copied one here alongside the page field and nothing ever acted
+     * on it — a declared column that was never served. A post already schedules
+     * by a different and better model: `published` with a future `publishedAt`,
+     * which the storefront gates through `isVisible`. Two mechanisms for one
+     * behaviour is how they come to disagree, so this one is the one that
+     * stays.
      */
-    { name: 'scheduledAt', type: 'datetime', filterable: true, sortable: true },
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },
   ],

@@ -205,6 +205,11 @@ import type { PartnerModuleController } from './core/http/controller';
 import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { adsManifest } from './modules/ads/ads.manifest';
+import { discountsManifest } from './modules/discounts/discounts.manifest';
+import { discountsController } from './modules/discounts/api/discounts.controller';
+import { DiscountService } from './modules/discounts/application';
+import { parseListQuery } from '@deservefirst/contracts';
+import { SqlDiscountRepository } from './modules/discounts/infrastructure';
 import { adsController } from './modules/ads/api/ads.controller';
 import { AdCampaignService } from './modules/ads/application';
 import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
@@ -405,6 +410,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(developerManifest);
   registry.register(catalogsManifest);
   registry.register(adsManifest);
+  registry.register(discountsManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -842,6 +848,29 @@ export async function bootstrap(): Promise<Platform> {
   });
 
   const adCampaigns = new SqlAdCampaignRepository(executor, dialect);
+
+  const discountRepository = new SqlDiscountRepository(
+    executor,
+    dialect,
+    discountsManifest.resources![0]!,
+  );
+
+  /**
+   * One service for the admin and the checkout.
+   *
+   * Two would be two answers to "does this code apply", and the one the shopper
+   * gets would be the one that mattered.
+   */
+  const discountService = new DiscountService({
+    newId: () => randomUUID(),
+    now: () => new Date(),
+    list: () => discountRepository.list(parseListQuery(new URLSearchParams())).then((page) => page.nodes),
+    find: (id) => discountRepository.findById(id),
+    findByCode: (code) => discountRepository.findByCode(code),
+    insert: (discount) => discountRepository.insert(discount).then(() => undefined),
+    update: (discount) => discountRepository.update(discount, discount.version - 1).then(() => undefined),
+    countRedemption: (id) => discountRepository.countRedemption(id),
+  });
 
   /**
    * One service, shared by the partner controller and the operator routes.
@@ -1569,6 +1598,9 @@ export async function bootstrap(): Promise<Platform> {
             new SqlCheckoutRepository(executor, dialect),
             new SqlOrderRepository(executor, dialect),
             storeOfferingFor(storeId, currency),
+            // The same service the admin uses: one answer to "does this code
+            // apply", and the one the shopper gets is the one that matters.
+            discountService,
           ),
         // The same function the editor uses. Two copies of this disagreed the
         // moment versions existed, and a successful publish 500'd the store.
@@ -2113,6 +2145,12 @@ export async function bootstrap(): Promise<Platform> {
     // Built here because a controller needs its module's services, and this is
     // the only place that has them. The transport receives the finished list.
     controllers: [
+      /**
+       * Discount codes. The resource is passed in because the shared aggregate
+       * repository reads its declared fields to build every statement — the
+       * same declaration the list engine and the API reference use.
+       */
+      discountsController({ discounts: discountService }),
       catalogController({
         productServiceFor: (storeId) => new ProductService(products, toolkitPorts, storeId as never),
         collectionServiceFor: (storeId) =>

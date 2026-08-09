@@ -49,6 +49,8 @@ export const TAX_NOT_DETERMINED: TaxState = { determined: false };
 
 export interface CheckoutTotals {
   readonly subtotalMinor: number;
+  /** What a discount code took off the goods. Zero when none applies. */
+  readonly discountMinor: number;
   readonly shippingMinor: number;
   readonly taxMinor: number;
   readonly totalMinor: number;
@@ -106,8 +108,20 @@ export function totalsFor(input: {
   readonly shippingMinor: number | null;
   readonly tax: TaxState;
   readonly currency: string;
+  /** What a discount code took off, already evaluated against these lines. */
+  readonly discountMinor?: number;
 }): CheckoutTotals {
   const subtotal = subtotalOf(input.lines);
+
+  /**
+   * The discount is taken off the goods, before delivery and tax.
+   *
+   * Never below zero, and never applied to shipping: a code that made delivery
+   * free would be a different product, and a negative goods total is a number
+   * that reaches a payment provider. Clamped here rather than trusted from the
+   * caller, because this is the last place that can.
+   */
+  const discount = Math.min(Math.max(input.discountMinor ?? 0, 0), subtotal);
 
   /**
    * Null shipping is "not chosen yet", and is refused for the same reason an
@@ -131,13 +145,14 @@ export function totalsFor(input: {
 
   return {
     subtotalMinor: subtotal,
+    discountMinor: discount,
     shippingMinor: shipping,
     taxMinor: tax,
     // Summed from the parts every time rather than stored. A total held
     // separately is one that can disagree with its own lines, and the
     // disagreement is only ever found by a customer being charged the wrong
     // amount.
-    totalMinor: subtotal + shipping + tax,
+    totalMinor: subtotal - discount + shipping + tax,
     currency,
   };
 }

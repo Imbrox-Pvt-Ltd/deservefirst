@@ -1,0 +1,175 @@
+/**
+ * Discounts · domain/index.ts
+ * A discount code, and whether it applies to a basket right now.
+ *
+ * The rules here are the whole product. A discount that a merchant can create
+ * and nothing can evaluate is a list of strings; what makes this real is that
+ * `evaluate` answers a question a checkout asks and returns an amount that
+ * comes off a total.
+ *
+ * Three decisions worth stating.
+ *
+ * **The amount is computed, never stored on the code.** A percentage is a rule,
+ * not a number: 10% of a basket is different for every basket, and a stored
+ * "amount off" would be right once and wrong afterwards.
+ *
+ * **Money is minor units throughout, and the rounding is named.** A percentage
+ * of 1999 is 199.9 minor units; it rounds DOWN, so the shop never gives away a
+ * penny it did not intend and the customer is never charged a fraction.
+ *
+ * **A refusal says which rule failed.** "That code is not valid" is a dead end
+ * for somebody holding a code from an email; "that code ended on 3 August" is
+ * something they can act on.
+ * Layer: domain (pure).
+ */
+
+export type DiscountKind = 'percentage' | 'fixed';
+
+export type DiscountStatus = 'draft' | 'active' | 'archived';
+
+export interface Discount {
+  readonly id: string;
+  readonly code: string;
+  readonly kind: DiscountKind;
+  /** Percentage points (1–100) for `percentage`; minor units for `fixed`. */
+  readonly value: number;
+  readonly status: DiscountStatus;
+  readonly currency: string | null;
+  readonly startsAt: Date | null;
+  readonly endsAt: Date | null;
+  /** Smallest basket this applies to, in minor units. Null means any. */
+  readonly minimumSubtotalMinor: number | null;
+  /** How many times it may be used in total. Null means without limit. */
+  readonly usageLimit: number | null;
+  /** How many times it HAS been used — incremented when an order is placed. */
+  readonly usageCount: number;
+  readonly version: number;
+}
+
+export class DiscountRuleError extends Error {
+  readonly status = 422;
+  constructor(
+    readonly field: string,
+    detail: string,
+  ) {
+    super(detail);
+    this.name = 'DiscountRuleError';
+  }
+}
+
+/**
+ * The code a shopper types.
+ *
+ * Upper-cased and trimmed on the way in, because a code is not case-sensitive
+ * to the person reading it off an email — and storing `SAVE10` and `save10` as
+ * two codes is a support ticket nobody can resolve.
+ */
+export function normaliseCode(raw: string): string {
+  return raw.trim().toUpperCase();
+}
+
+export function assertDiscountValid(input: {
+  code: string;
+  kind: string;
+  value: number;
+  currency: string | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  minimumSubtotalMinor: number | null;
+  usageLimit: number | null;
+}): void {
+  const code = normaliseCode(input.code);
+  if (code === '') throw new DiscountRuleError('code', 'Give the discount a code shoppers will type.');
+  if (code.length > 64) throw new DiscountRuleError('code', 'That code is too long for the field it is stored in.');
+  if (!/^[A-Z0-9][A-Z0-9-]*$/.test(code)) {
+    /**
+     * Letters, digits and hyphens. A code with a space in it is one a shopper
+     * cannot reliably type and a support agent cannot reliably read out.
+     */
+    throw new DiscountRuleError('code', 'Use letters, numbers and hyphens only — no spaces.');
+  }
+
+  if (input.kind !== 'percentage' && input.kind !== 'fixed') {
+    throw new DiscountRuleError('kind', 'Choose whether this takes a percentage or a fixed amount off.');
+  }
+
+  if (!Number.isInteger(input.value) || input.value <= 0) {
+    throw new DiscountRuleError('value', 'The amount has to be a whole number greater than zero.');
+  }
+  if (input.kind === 'percentage' && input.value > 100) {
+    throw new DiscountRuleError('value', 'A percentage cannot be more than 100.');
+  }
+  if (input.kind === 'fixed' && !input.currency) {
+    /**
+     * A fixed amount without a currency is a number nobody can act on — 5 of
+     * what? The same pairing rule the catalog lines already enforce.
+     */
+    throw new DiscountRuleError('currency', 'A fixed amount needs the currency it is in.');
+  }
+
+  if (input.startsAt && input.endsAt && input.endsAt <= input.startsAt) {
+    throw new DiscountRuleError('endsAt', 'The end date has to be after the start date.');
+  }
+  if (input.minimumSubtotalMinor !== null && input.minimumSubtotalMinor < 0) {
+    throw new DiscountRuleError('minimumSubtotalMinor', 'A minimum basket cannot be negative.');
+  }
+  if (input.usageLimit !== null && (!Number.isInteger(input.usageLimit) || input.usageLimit < 1)) {
+    throw new DiscountRuleError('usageLimit', 'A usage limit has to be a whole number of at least one.');
+  }
+}
+
+export type Evaluation =
+  | { readonly ok: true; readonly amountMinor: number }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * What this code takes off a basket, or why it does not.
+ *
+ * Returns a REASON rather than throwing, because the caller is a checkout
+ * showing a shopper why their code did not work — not a programmer who made a
+ * mistake. Every branch names the rule that failed.
+ */
+export function evaluate(
+  discount: Discount,
+  input: { subtotalMinor: number; currency: string; at: Date },
+): Evaluation {
+  if (discount.status !== 'active') {
+    return { ok: false, reason: 'That code is not active.' };
+  }
+  if (discount.startsAt && input.at < discount.startsAt) {
+    return { ok: false, reason: `That code starts on ${discount.startsAt.toISOString().slice(0, 10)}.` };
+  }
+  if (discount.endsAt && input.at >= discount.endsAt) {
+    return { ok: false, reason: `That code ended on ${discount.endsAt.toISOString().slice(0, 10)}.` };
+  }
+  if (discount.usageLimit !== null && discount.usageCount >= discount.usageLimit) {
+    return { ok: false, reason: 'That code has been used as many times as it allows.' };
+  }
+  if (
+    discount.minimumSubtotalMinor !== null &&
+    input.subtotalMinor < discount.minimumSubtotalMinor
+  ) {
+    return { ok: false, reason: 'Your basket is below the minimum this code applies to.' };
+  }
+  if (discount.kind === 'fixed' && discount.currency !== input.currency) {
+    /**
+     * A fixed £5 off a basket priced in dollars is not a conversion this
+     * platform is entitled to invent — the same refusal catalog adoption makes.
+     */
+    return { ok: false, reason: 'That code is in a different currency from this basket.' };
+  }
+
+  const amount =
+    discount.kind === 'percentage'
+      ? // Rounded DOWN: the shop never gives away a penny it did not intend,
+        // and the customer is never charged a fraction of one.
+        Math.floor((input.subtotalMinor * discount.value) / 100)
+      : discount.value;
+
+  /**
+   * Never more than the basket. A £20 code on a £5 basket takes £5 off, not
+   * £20 — a negative total is not a refund, it is a bug that would reach a
+   * payment provider.
+   */
+  return { ok: true, amountMinor: Math.min(amount, input.subtotalMinor) };
+}

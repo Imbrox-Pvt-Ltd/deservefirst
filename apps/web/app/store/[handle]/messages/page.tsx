@@ -20,12 +20,12 @@ import { apiFetch, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'email', label: 'From', defaultVisible: true },
+  { field: 'email', label: 'messages.column.from', defaultVisible: true },
   // The message is a column rather than something behind a click: the decision
   // "does this need an answer" is made by reading the first line.
-  { field: 'body', label: 'Message', defaultVisible: true },
-  { field: 'status', label: 'Status', defaultVisible: true },
-  { field: 'createdAt', label: 'Received', defaultVisible: true },
+  { field: 'body', label: 'messages.column.body', defaultVisible: true },
+  { field: 'status', label: 'messages.column.status', defaultVisible: true },
+  { field: 'createdAt', label: 'messages.column.received', defaultVisible: true },
 ];
 
 /**
@@ -41,12 +41,12 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Status',
+    label: 'messages.filters.status',
     options: [
-      { label: 'New', value: 'new' },
-      { label: 'Read', value: 'read' },
-      { label: 'Replied', value: 'replied' },
-      { label: 'Spam', value: 'spam' },
+      { label: 'messages.status.new', value: 'new' },
+      { label: 'messages.status.read', value: 'read' },
+      { label: 'messages.status.replied', value: 'replied' },
+      { label: 'messages.status.spam', value: 'spam' },
     ],
   },
 ];
@@ -111,10 +111,10 @@ export default async function MessagesPage({
 
     return (
       <EntityList
-        title="Contact messages"
+        title="messages.title"
         handle={handle}
         urlSegment="messages"
-        resourceName={{ singular: 'message', plural: 'messages' }}
+        resourceName={{ singular: 'messages.singular', plural: 'messages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         connection={connection}

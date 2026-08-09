@@ -28,6 +28,8 @@ import { catalogAdoptionController, catalogsController } from './modules/catalog
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { adsManifest } from './modules/ads/ads.manifest';
 import { adsController } from './modules/ads/api/ads.controller';
+import { discountsManifest } from './modules/discounts/discounts.manifest';
+import { discountsController } from './modules/discounts/api/discounts.controller';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
@@ -115,6 +117,7 @@ export function describePlatform(): {
       appMonitoringController(unused),
     ],
     controllers: [
+      discountsController(unused),
       catalogController(unused),
       customersController(unused),
       ordersController(unused),

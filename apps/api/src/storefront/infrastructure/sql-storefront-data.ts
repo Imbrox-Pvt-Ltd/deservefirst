@@ -57,6 +57,27 @@ import type {
 
 interface Row extends Record<string, unknown> {}
 
+
+/**
+ * A published article is only PUBLIC once its date has arrived.
+ *
+ * `blog.ts` has carried `isVisible` and this exact warning since it was
+ * written — "a storefront that filtered on status alone would publish every
+ * scheduled post immediately, which is the whole point of scheduling and
+ * exactly the bug that would reach a customer before anybody noticed" — and
+ * every storefront read did filter on status alone. A post dated next Friday
+ * was readable today.
+ *
+ * Written as SQL rather than by loading rows and calling `isVisible`, because
+ * these queries paginate and count: filtering after the fact would return short
+ * pages and wrong totals. The rule is the same one; this is where it has to be
+ * enforced.
+ */
+const LIVE_ARTICLE = (alias?: string): string => {
+  const column = alias ? `${alias}.\`published_at\`` : '\`published_at\`';
+  return `AND ${column} IS NOT NULL AND ${column} <= CURRENT_TIMESTAMP(3)`;
+};
+
 export class SqlStorefrontData implements StorefrontData {
   constructor(
     private readonly executor: QueryExecutor,
@@ -260,6 +281,7 @@ export class SqlStorefrontData implements StorefrontData {
           AND b.${this.q('handle')} = ${this.p(2)}
           AND a.${this.q('handle')} = ${this.p(3)}
           AND a.${this.q('status')} = 'published'
+          ${LIVE_ARTICLE('a')}
           AND a.${this.q('deleted_at')} IS NULL
         LIMIT 1`,
       [this.storeId(), blogHandle, handle],
@@ -316,6 +338,7 @@ export class SqlStorefrontData implements StorefrontData {
         WHERE ${this.q('store_id')} = ${this.p(1)}
           AND ${this.q('blog_id')} = ${this.p(2)}
           AND ${this.q('status')} = 'published'
+          ${LIVE_ARTICLE()}
           AND ${this.q('deleted_at')} IS NULL
         ORDER BY ${this.q('published_at')} DESC, ${this.q('id')} DESC
         LIMIT 250`,
@@ -329,6 +352,7 @@ export class SqlStorefrontData implements StorefrontData {
         WHERE ${this.q('store_id')} = ${this.p(1)}
           AND ${this.q('blog_id')} = ${this.p(2)}
           AND ${this.q('status')} = 'published'
+          ${LIVE_ARTICLE()}
           AND ${this.q('deleted_at')} IS NULL`,
       [this.storeId(), blogId],
     ).then((rows) => Number(rows[0]?.n ?? 0)) as unknown as number;
@@ -379,6 +403,7 @@ export class SqlStorefrontData implements StorefrontData {
         WHERE a.${this.q('store_id')} = ${this.p(1)}
           AND a.${this.q('blog_id')} = ${this.p(2)}
           AND a.${this.q('status')} = 'published'
+          ${LIVE_ARTICLE('a')}
           AND a.${this.q('deleted_at')} IS NULL
         ORDER BY t.${this.q('tag')} ASC`,
       [this.storeId(), blogId],
@@ -404,6 +429,7 @@ export class SqlStorefrontData implements StorefrontData {
         WHERE ${this.q('store_id')} = ${this.p(1)}
           AND ${this.q('blog_id')} = ${this.p(2)}
           AND ${this.q('status')} = 'published'
+          ${LIVE_ARTICLE()}
           AND ${this.q('deleted_at')} IS NULL
         ORDER BY ${this.q('published_at')} DESC, ${this.q('id')} DESC
         LIMIT 250`,
@@ -613,7 +639,12 @@ export class SqlStorefrontData implements StorefrontData {
       body: (row.body as string | null) ?? null,
     }));
 
-    const articles = find('blog_posts', ['title', 'handle'], `AND ${this.q('status')} = 'published'`, toArticle);
+    const articles = find(
+      'blog_posts',
+      ['title', 'handle'],
+      `AND ${this.q('status')} = 'published' ${LIVE_ARTICLE()}`,
+      toArticle,
+    );
 
     const [foundProducts, foundCollections, foundPages, foundArticles] = await Promise.all([
       products, collections, pages, articles,

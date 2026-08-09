@@ -43,6 +43,16 @@ export const checkoutManifest: ModuleManifest = {
         { name: 'shippingAddress', type: 'json' },
         { name: 'chosenRate', type: 'json' },
         { name: 'paymentProviderId', type: 'string', indexed: true },
+        /**
+         * The code a shopper typed, and what it took off.
+         *
+         * Both stored: the code so the confirmation and the order can name it,
+         * and the amount because a percentage of THIS basket is a fact about
+         * this basket — recomputing it later from a code whose rules may have
+         * changed would quietly re-price an order somebody already agreed to.
+         */
+        { name: 'discountCode', type: 'string', indexed: true },
+        { name: 'discountTotal', type: 'money' },
         // Nullable on purpose: "not determined" is a state, not zero.
         { name: 'taxTotal', type: 'money' },
         { name: 'taxSource', type: 'string' },

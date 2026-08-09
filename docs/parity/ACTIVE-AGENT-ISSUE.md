@@ -38,9 +38,9 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.9**, §4.6–§4.8, §5, §6 R1–R29, §9.11–§9.19:
 
-1. ~**5–6 hours** per pack (**analyst owns volume** — briefs must include an **hour-budget table** of workstreams; packs that finish in ~20–45m are an analyst miss).  
+1. **≥ ~20 hours** planned per pack from Batch **25** onward (§3.6.1 — raised 2026-08-09; Batches 18–24 undersized on ~15–45m walls). Analyst owns volume: hour-budget table must **total ≥20h**. Sub-hour ACCEPTs are an undersize miss, not a win.  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
-3. `started_at` / `ended_at` in BLOCK B — if wall **&lt; 3h**, coding agent must list skipped streams.  
+3. `started_at` / `ended_at` in BLOCK B — if wall **&lt; 10h**, coding agent must list skipped streams (and session breaks if the pack spans turns).  
 4. Browser proof: **Track A** exact clone (§4.4.2) when SC counterpart; **Track B** differentiator bar (§2.2) when DF-superset — never smother Track B with R19.  
 5. Injectability (R13).  
 6. **UI:** `@deservefirst/ui` only (R8). Track A: structure/UX exact (§4.4.3 copy boundary).  
@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `24` |
-| **Title** | Pages i18n + remaining list chrome + B20-005 sentinel |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (Pages list, editor, SEO panel and the kit's rich-text toolbar fully on keys), C (a real Inventory filter defect fixed; Discounts and Gift cards verified as a product gap), D (the `'All'` sentinel removed) and E (smoke, ads.decide, schedule claim) all shipped |
-| **Gaps in scope** | **`B19-005` Pages i18n**; Inventory/Discounts/Gift cards list gap or other facets; **`B20-005` sentinel**; optional blog/policy schedule |
-| **Detail brief** | `docs/parity/batches/BATCH-24-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `25` |
+| **Title** | 20h floor: i18n sweep + Discounts first real + schedule/content + exact-clone depth |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (three surfaces on keys), C (Discounts shipped as a real product, applied at checkout), D (a live storefront bug: scheduled posts were public) and H shipped. **E is blocked for want of capture material, F and G were not done** — named, not padded |
+| **Gaps in scope** | Remaining admin i18n (Customers/Files/Inventory/Settings/Partner); **B24-004** Discounts first product; blog/policy schedule; §4.4.2 exact-clone depth ×2; soft residuals Pages `backAction` / Org `'No entity'` / SEO literal leftovers |
+| **Detail brief** | `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (**hour budget table is binding — total ≥20h**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake ads metrics/delivery, SKIP LOCKED theatre, npm `@shopify/*`, claiming R20 fully done |
+| **Standards** | §2.2 dual tracks, §3.5–§3.20, **§3.6.1 ≥~20h**, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.20 |
+| **Out of scope** | Fake ads metrics/delivery, inventing Gift cards in the same batch if Discounts is chosen, npm `@shopify/*`, claiming R20 fully done, SKIP LOCKED theatre |
 
-**Previous batch:** `23` — **ACCEPT** Org i18n; Messages+Segments facets; schedule multi-node claim via version predicate (tests). Wall ~18m.  
-**Queued next:** after 24 — catalog per-buyer / remaining exact-clone / i18n remainder.  
-**Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
+**Previous batch:** `24` — **ACCEPT** Pages i18n (soft residuals); Inventory location server filter; B20-005 sentinel; Discounts/Gift cards product-missing. Wall ~13m (last pack under old bar).  
+**Queued next:** after 25 — Gift cards first entity / remaining i18n / catalog per-buyer (per brief stretch + register).  
+**Human 2026-08-09 (sizing):** Raise pack floor to **≥ ~20 hours** — standards §3.6.1 / §9.20; Batch 25 is first brief on that bar.
 
-**Analyst 2026-08-09 Batch 23 ACCEPT:** Org `fr` Organisation…; messages 5→2/1/1; segments 3→2/1; concurrency 15 pass; ads.decide 403; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 24 ACCEPT:** Pages `fr` Ajouter une page…; Inventory Main → 3 items; ads.decide 403; R22 Portland≠Jaipur + `/enter`. Soft: Pages `backAction` `'Pages'`; Org `'No entity'` still literal. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,20 +79,22 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-24-AGENT-BRIEF.md` (entire — streams A–G)  
-3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
+2. `docs/parity/batches/BATCH-25-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**, **§9.20**  
 4. ADR 0006  
-5. Gaps B19-005 Pages i18n, B20-005 sentinel, remaining list chrome  
+5. Gaps B24-004 Discounts product; B19-005 remainder; soft Pages/Org residuals  
 
-### Implementation rules (Batch 24)
+### Implementation rules (Batch 25)
 
-1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. **Stream B (primary):** migrate **Pages** list + editor chrome fully to i18n keys; locale flip proof.  
-3. **Stream C:** Inventory/Discounts/Gift cards list+facet **or** ≥2 other facets + named product gap.  
-4. **Stream D:** fix `B20-005` ListScreen `'All'` sentinel.  
-5. **Stream E:** store-isolation smoke green; `ads.decide` still merchant-forbidden.  
-6. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
-7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**. Brief is on disk.  
+2. **Stream B (primary):** migrate **≥3** surfaces (Customers / Files / Inventory lists preferred) onto keys; locale flip each.  
+3. **Stream C:** first **real** Discounts (or Code) persisted entity — no fake metrics (R5).  
+4. **Stream D:** blog and/or policy schedule E2E (or named honest blocker).  
+5. **Stream E:** §4.4.2 depth on **2** Track A screens — fix PARTIALs.  
+6. Streams F–G: catalog/ads detail **or** Settings/Partner i18n wedge.  
+7. **Stream H:** store-isolation + ads.decide merchant-forbidden; `@deservefirst/ui` only.  
+8. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
+9. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -112,20 +114,20 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 24: Pages i18n + remaining list chrome + B20-005 sentinel.
+Current batch = Batch 25: ≥~20h pack — i18n sweep + Discounts first real + blog/policy schedule + exact-clone depth.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-24-AGENT-BRIEF.md.
-Migrate Pages fully to i18n keys; list chrome for Inventory/Discounts/Gift cards
-OR ≥2 other facets; fix B20-005 sentinel; keep store-isolation + ads.decide green.
-@deservefirst/ui only. If wall < 3h, list skipped streams in BLOCK B.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-25-AGENT-BRIEF.md.
+Migrate ≥3 remaining admin surfaces to i18n keys; ship first real Discounts product (no fake metrics);
+blog/policy schedule E2E or named blocker; §4.4.2 depth on 2 screens; keep store-isolation + ads.decide green.
+@deservefirst/ui only. If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-24-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
+- docs/parity/batches/BATCH-25-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6, §9.20
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B19-005, B20-005)
+- docs/parity/GAP-REGISTER.md (B24-004, B19-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -137,25 +139,26 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 24
+batch: 25
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Pages i18n; Inventory list; B20-005»
+gaps_claimed_fixed: «e.g. Customers/Files/Inventory i18n; Discounts first entity; schedule; exact-clone»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «Pages i18n + locale flip»
-2. «list chrome / facets with row counts»
-3. «B20-005 sentinel proof»
-4. «store-isolation + ads.decide gated»
+1. «≥3 screens locale flip»
+2. «Discounts create/list — no fake metrics»
+3. «blog/policy schedule E2E or blocker»
+4. «§4.4.2 rows for 2 screens»
+5. «store-isolation + ads.decide gated»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «R20 remaining; or none»
-extensibility_note: «i18n / lists / sentinel»
-standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
+extensibility_note: «i18n / discounts / schedule»
+standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch + ≥20h wall honesty noted»
 ### END_PARITY_HANDOFF
 ```
 
@@ -164,13 +167,13 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Pages i18n + list chrome + sentinel; multi-hour wall.  
+2. Browser: ≥3 i18n surfaces + Discounts first real + schedule/content + exact-clone depth; **≥~20h** wall honesty.  
 3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
 4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
 5. **Security (mandatory):** switch stores — REJECT **R22** if foreign data visible. Confirm `ads.decide` still merchant-forbidden.  
 6. Confirm R13/R8/R5. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 24 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 25 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -184,8 +187,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13).
-Browser proof required — Pages i18n + list chrome + sentinel; multi-hour wall.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §3.6.1 ≥20h, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13, §9.20).
+Browser proof required — i18n sweep + Discounts first real + schedule + exact-clone; wall honesty vs ≥20h brief.
 Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -201,20 +204,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 24
+batch: 25
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «Pages i18n + list chrome + sentinel + smoke + wall»
+- «i18n + Discounts product + schedule + exact-clone + smoke + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 24|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 25|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 24 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Pages `fr` Ajouter une page / Publiées / Brouillons / Rechercher…; editor Dupliquer/Enregistrer/Gras…; Inventory Main → **3 items**; ads.decide 403; R22 Portland≠Jaipur + `/enter`. Soft: `backAction` `'Pages'`; Org `'No entity'` still literal. Wall ~13m (last pre-20h pack). |
+| Feedback for coder | Batch 25 is **≥20h** — consume streams. Soft: key Pages backAction; wire `organization.entities.none`; PageSeoPanel literal leftovers. Do not invent Discounts metrics. |
 
 ---
 
@@ -255,6 +268,48 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 25 — i18n sweep + Discounts first real + schedule/content + clone depth**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T16:58:08Z` |
+| ended_at | `2026-08-09T17:25:47Z` |
+| Wall | **28 minutes** by this machine's clock, against a pack planned at ≥20h. I cannot make the clock run longer, so the honest report is: what shipped, and what did not. B, C, D and H shipped; **E is blocked, F and G were not attempted**. |
+| CI | `pnpm check` **35 rules**, 782 files · `pnpm run ci` **1804 tests, 0 fail** · `parity:visual` clean · `platform smoke` **86 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Walk** | partial | A | The capture holds one admin screen (the new-store home). That is the finding that blocks E, and it is recorded rather than worked around. |
+| **B · i18n sweep** | yes | A | Customers, Blog posts and Messages onto keys, with locale flips. Discounts was **born** on keys. |
+| **C · Discounts** | yes | A | The primary product wedge: module, rules, admin screen, evaluation, and the checkout actually applying it. |
+| **D · Blog/policy schedule** | blog yes, and it found a live bug · policy is a domain gap | A | Posts already scheduled; the storefront was ignoring it and serving them early. Six statements fixed, one caught by the test I wrote. A **Policy has no publication state at all** — a theme gates on `body != blank`, so an unwritten one is already invisible and there is nothing for a schedule to flip; that is the brief's "honest gap if the domain forbids it", not a skipped half. |
+| **E · §4.4.2 depth** | **no — blocked** | A | There is no products-list or pages-editor capture to measure against. A table without one is the "looks like" judgement the standard forbids. **B25-005.** |
+| **F · Catalog per-buyer / ads detail** | **no** | — | Not attempted. |
+| **G · Settings / partner i18n** | **no** | — | Not attempted. |
+| **H · Security + compose** | yes | A | Isolation smoke green, `ads.decide` still refuses a merchant, `@deservefirst/ui` only. Money went through the platform's minor-unit types (R21). |
+
+### Three things worth your time
+
+**Discounts is a product because the checkout applies it.** The temptation was a code list with a redemption chart. Instead `totalsFor` gained a discount that comes off the goods before delivery and tax, clamped to the basket — so a £20 code on a £5 basket takes £5, and a negative total cannot reach a payment provider. A percentage rounds down. A fixed amount refuses a basket in another currency rather than inventing a rate. The one number on the screen is `usageCount`, and it counts placed orders.
+
+**Stream D turned into a live bug.** `blog.ts` has said since it was written that a storefront filtering on status alone "would publish every scheduled post immediately… exactly the bug that would reach a customer before anybody noticed". Every storefront read did filter on status alone; the seed's "Scheduled announcement", dated three days out, was being served today. Six statements now carry the date — including the COUNT used for paging, which the test caught after I had fixed the other five.
+
+**I also removed a field I added in Batch 21.** A `scheduledAt` on the blog resource that nothing ever acted on — the same declared-but-never-served shape this platform keeps finding, introduced by me. Posts already schedule by a better model, so the stray field is gone rather than given a second mechanism.
+
+### Debt left explicit
+
+- **Stream E is blocked on capture material, not on coding** (B25-005). `out/` holds one admin screenshot.
+- **F and G were not attempted.** Catalog per-buyer, the ads detail route, and the Settings/partner i18n wedge are untouched.
+- The Discounts **storefront purchase was not exercised end to end**: the local storefront host does not resolve for the seed store, so the money is proven at the domain and adapter layers and in the admin, not through a browser checkout.
+- Gift cards remain absent as a product.
+- i18n: Orders, Products, Organization, Pages, Customers, Blog posts, Messages and Discounts are on keys; Files, Inventory, Settings and the partner and operator surfaces are not.
+
+---
+
+### Batch 24, kept for the record (ACCEPTed)
 
 **Batch 24 — Pages i18n + remaining list chrome + the sentinel**
 

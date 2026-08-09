@@ -144,6 +144,17 @@ export class SqlCheckoutRepository {
       chosenRate: parseJson<ChosenRate>(row.chosen_rate),
       paymentProviderId: (row.payment_provider_id as string | null) ?? null,
       /**
+       * Both halves or nothing. A stored amount with no code is a reduction
+       * nobody can attribute, and a code with no amount is one nothing applied.
+       */
+      discount:
+        row.discount_code && row.discount_total_amount_minor !== null
+          ? {
+              code: String(row.discount_code),
+              amountMinor: Number(row.discount_total_amount_minor ?? 0),
+            }
+          : null,
+      /**
        * Undetermined unless BOTH the amount and the source are present.
        *
        * A stored amount with no source is a figure nobody can attribute, which
@@ -166,6 +177,8 @@ export class SqlCheckoutRepository {
       chosenRate?: ChosenRate;
       paymentProviderId?: string;
       tax?: { amountMinor: number; source: string };
+      /** `null` removes a code the shopper applied and then thought better of. */
+      discount?: { code: string; amountMinor: number } | null;
     },
   ): Promise<void> {
     const writer = writerFor(this.executor, 'updating a checkout');
@@ -185,6 +198,16 @@ export class SqlCheckoutRepository {
     if (patch.tax !== undefined) {
       sets.push(`${this.q('tax_total_amount_minor')} = ${bind.add(patch.tax.amountMinor)}`);
       sets.push(`${this.q('tax_source')} = ${bind.add(patch.tax.source)}`);
+    }
+    if (patch.discount !== undefined) {
+      // Both columns move together, so a code can never outlive its amount.
+      sets.push(`${this.q('discount_code')} = ${bind.add(patch.discount?.code ?? null)}`);
+      sets.push(
+        `${this.q('discount_total_amount_minor')} = ${bind.add(patch.discount?.amountMinor ?? null)}`,
+      );
+      sets.push(
+        `${this.q('discount_total_currency')} = ${bind.add(patch.discount ? 'store' : null)}`,
+      );
     }
 
     const sql = `UPDATE ${this.q('checkouts')} SET ${sets.join(', ')}

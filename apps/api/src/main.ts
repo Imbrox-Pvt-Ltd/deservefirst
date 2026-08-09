@@ -3558,7 +3558,7 @@ async function start(): Promise<void> {
 
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
-    if (name === 'InvitationError' || name === 'RoleRuleError') {
+    if (name === 'InvitationError' || name === 'RoleRuleError' || name === 'DiscountRuleError') {
       const rule = error as { field?: string };
       return reply
         .status(422)

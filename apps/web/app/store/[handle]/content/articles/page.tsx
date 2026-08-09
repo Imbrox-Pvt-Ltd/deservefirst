@@ -15,7 +15,7 @@ import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'Title', defaultVisible: true },
-  { field: 'status', label: 'Visibility', defaultVisible: true },
+  { field: 'status', label: 'articles.filters.status', defaultVisible: true },
   { field: 'publishedAt', label: 'Published', defaultVisible: true },
 ];
 
@@ -26,10 +26,10 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Visibility',
+    label: 'articles.filters.status',
     options: [
-      { label: 'Published', value: 'published' },
-      { label: 'Draft', value: 'draft' },
+      { label: 'articles.status.published', value: 'published' },
+      { label: 'articles.status.draft', value: 'draft' },
     ],
   },
 ];
@@ -67,15 +67,15 @@ export default async function BlogPostsPage({
 
     return (
       <EntityList
-        title="Blog posts"
+        title="articles.title"
         handle={handle}
         urlSegment="content/articles"
-        resourceName={{ singular: 'post', plural: 'posts' }}
+        resourceName={{ singular: 'articles.singular', plural: 'articles.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         connection={connection}
         views={VIEWS}
-        createLabel="Add blog post"
+        createLabel="articles.add"
       />
     );
   } catch (error) {

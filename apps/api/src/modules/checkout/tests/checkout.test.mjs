@@ -272,3 +272,66 @@ test('a complete, current checkout returns what will be charged', async () => {
   assert.equal(totals.taxMinor, 600);
   assert.equal(totals.totalMinor, 4099);
 });
+
+// ------------------------------------------------------------ discount codes
+
+/**
+ * A discount is money, so these are about money going the wrong way.
+ *
+ * It comes off the GOODS, before delivery and tax — a code that quietly made
+ * delivery free would be a different product — and it is clamped here rather
+ * than trusted from the caller, because this is the last place that can stop a
+ * negative total reaching a payment provider.
+ */
+test('a discount comes off the goods, before delivery and tax', () => {
+  const totals = totalsFor({
+    lines: [{ variantId: 'v1', quantity: 2, unitPriceMinor: 1000 }],
+    shippingMinor: 500,
+    tax: { determined: true, amountMinor: 100, source: 'flat' },
+    currency: 'USD',
+    discountMinor: 200,
+  });
+
+  assert.equal(totals.subtotalMinor, 2000);
+  assert.equal(totals.discountMinor, 200);
+  assert.equal(totals.totalMinor, 2000 - 200 + 500 + 100);
+});
+
+test('a discount larger than the basket is clamped to the basket', () => {
+  const totals = totalsFor({
+    lines: [{ variantId: 'v1', quantity: 1, unitPriceMinor: 500 }],
+    shippingMinor: 300,
+    tax: { determined: true, amountMinor: 0, source: 'not applicable' },
+    currency: 'USD',
+    discountMinor: 2000,
+  });
+
+  assert.equal(totals.discountMinor, 500, 'never more than the goods are worth');
+  // Delivery is still charged: the code discounts what was bought, not the van.
+  assert.equal(totals.totalMinor, 300);
+});
+
+test('a negative discount cannot inflate a total', () => {
+  const totals = totalsFor({
+    lines: [{ variantId: 'v1', quantity: 1, unitPriceMinor: 500 }],
+    shippingMinor: 0,
+    tax: { determined: true, amountMinor: 0, source: 'not applicable' },
+    currency: 'USD',
+    discountMinor: -1000,
+  });
+
+  assert.equal(totals.discountMinor, 0);
+  assert.equal(totals.totalMinor, 500);
+});
+
+test('no discount leaves the total exactly as it was', () => {
+  const totals = totalsFor({
+    lines: [{ variantId: 'v1', quantity: 1, unitPriceMinor: 500 }],
+    shippingMinor: 250,
+    tax: { determined: true, amountMinor: 50, source: 'flat' },
+    currency: 'USD',
+  });
+
+  assert.equal(totals.discountMinor, 0);
+  assert.equal(totals.totalMinor, 800);
+});

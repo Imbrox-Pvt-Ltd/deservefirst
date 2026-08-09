@@ -46,6 +46,18 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
     private readonly checkouts: SqlCheckoutRepository,
     private readonly orders: SqlOrderRepository,
     private readonly offering: StoreOffering,
+    /**
+     * The same service the admin uses. Optional so a store without the
+     * discounts module simply never offers a code field — and so this stayed a
+     * drop-in change rather than a rewrite of every construction site.
+     */
+    private readonly discounts?: {
+      evaluateCode(input: {
+        code: string;
+        subtotalMinor: number;
+        currency: string;
+      }): Promise<{ ok: true; amountMinor: number } | { ok: false; reason: string }>;
+    },
   ) {}
 
   async open(cartToken: string): Promise<string | null> {
@@ -71,6 +83,8 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
 
     return {
       token,
+      discountCode: checkout.discount?.code ?? null,
+      discountMinor: checkout.discount?.amountMinor ?? 0,
       currency: checkout.currency,
       lines: checkout.lines.map((line) => ({
         title: byVariant.get(line.variantId)?.title ?? 'Item',
@@ -170,6 +184,37 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
      */
     if (!checkout.tax.determined && (await this.offering.taxMode()) === 'none') {
       patch.tax = { amountMinor: 0, source: 'not applicable' };
+    }
+
+    /**
+     * A discount code, evaluated against THIS basket at the moment it is typed.
+     *
+     * The amount is stored, not the promise to recompute it: a percentage of
+     * this basket is a fact about this basket, and re-deriving it later from a
+     * code whose rules may have changed would quietly re-price an order
+     * somebody already agreed to.
+     *
+     * An empty field removes whatever was applied — that is how a shopper takes
+     * a code off, and it is the same submission rather than a second action.
+     */
+    if (typeof fields.discount_code === 'string' && this.discounts) {
+      const typed = fields.discount_code.trim();
+      if (typed === '') {
+        patch.discount = null;
+      } else {
+        const subtotal = checkout.lines.reduce(
+          (total, line) => total + line.unitPriceMinor * line.quantity,
+          0,
+        );
+        const result = await this.discounts.evaluateCode({
+          code: typed,
+          subtotalMinor: subtotal,
+          currency: checkout.currency,
+        });
+        // A code that does not apply leaves the basket alone. The view reads
+        // the stored code back, so a refusal simply does not change anything.
+        patch.discount = result.ok ? { code: typed.toUpperCase(), amountMinor: result.amountMinor } : null;
+      }
     }
 
     if (Object.keys(patch).length > 0) await this.checkouts.update(token, patch);

@@ -14,11 +14,11 @@ import { apiFetch, withSearch } from '../../../../lib/api';
 
 /** Declared on the resource; mirrored here until the registry serves them. */
 const COLUMNS = [
-  { field: 'firstName', label: 'Customer name', defaultVisible: true },
-  { field: 'emailConsent', label: 'Email subscription', defaultVisible: true },
-  { field: 'ordersCount', label: 'Orders', defaultVisible: true },
-  { field: 'totalSpent', label: 'Amount spent', defaultVisible: true },
-  { field: 'state', label: 'Account status', defaultVisible: true },
+  { field: 'firstName', label: 'customers.column.name', defaultVisible: true },
+  { field: 'emailConsent', label: 'customers.column.consent', defaultVisible: true },
+  { field: 'ordersCount', label: 'customers.column.orders', defaultVisible: true },
+  { field: 'totalSpent', label: 'customers.column.spent', defaultVisible: true },
+  { field: 'state', label: 'customers.column.status', defaultVisible: true },
 ];
 
 /**
@@ -32,30 +32,30 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'state',
-    label: 'Account status',
+    label: 'customers.column.status',
     options: [
-      { label: 'Active', value: 'active' },
-      { label: 'Invited', value: 'invited' },
-      { label: 'Declined', value: 'declined' },
-      { label: 'Disabled', value: 'disabled' },
+      { label: 'customers.status.active', value: 'active' },
+      { label: 'customers.status.invited', value: 'invited' },
+      { label: 'customers.status.declined', value: 'declined' },
+      { label: 'customers.status.disabled', value: 'disabled' },
     ],
   },
   {
     field: 'emailConsent',
-    label: 'Email subscription',
+    label: 'customers.column.consent',
     options: [
-      { label: 'Subscribed', value: 'subscribed' },
-      { label: 'Not subscribed', value: 'not-subscribed' },
-      { label: 'Pending', value: 'pending' },
-      { label: 'Unknown', value: 'unknown' },
+      { label: 'customers.consent.subscribed', value: 'subscribed' },
+      { label: 'customers.consent.no', value: 'not-subscribed' },
+      { label: 'customers.consent.pending', value: 'pending' },
+      { label: 'customers.consent.unknown', value: 'unknown' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Customer', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'subscribed', entity: 'Customer', name: 'Email subscribers', query: 'emailConsent:subscribed', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'active', entity: 'Customer', name: 'With accounts', query: 'state:active', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'all', entity: 'Customer', name: 'customers.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'subscribed', entity: 'Customer', name: 'customers.views.subscribed', query: 'emailConsent:subscribed', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'active', entity: 'Customer', name: 'customers.views.active', query: 'state:active', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function CustomersPage({
@@ -94,15 +94,15 @@ export default async function CustomersPage({
 
     return (
       <EntityList
-        title="Customers"
+        title="customers.title"
         handle={handle}
         urlSegment="customers"
-        resourceName={{ singular: 'customer', plural: 'customers' }}
+        resourceName={{ singular: 'customers.singular', plural: 'customers.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         connection={connection}
         views={VIEWS}
-        createLabel="Add customer"
+        createLabel="customers.add"
       />
     );
   } catch (error) {
