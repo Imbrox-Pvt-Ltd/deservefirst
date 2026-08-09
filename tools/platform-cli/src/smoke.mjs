@@ -234,12 +234,22 @@ async function partnerDestinations(apiUrl, cookie) {
 }
 
 export async function smoke(rootDir, options = {}) {
-  // 3000 because that is the port `apps/web` actually serves — see its dev and
-  // start scripts. This defaulted to 4100, which nothing has ever listened on,
-  // so a bare `platform smoke` reported all 33 destinations broken and the
-  // honest reading of that was "the admin is down".
-  const baseUrl = (options.baseUrl ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
-  const apiUrl = (options.apiUrl ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
+  /**
+   * The ports `apps/web` and `apps/api` actually serve, read the same way they
+   * read them: `WEB_PORT`/`API_PORT`, then the defaults in `apps/web/start.mjs`.
+   *
+   * These were 3000 and 4000, and the comment here asserted 3000 was "the port
+   * apps/web actually serves" — it is 5200. So a bare `platform smoke` failed
+   * on the first fetch and told the operator to start an admin that was already
+   * running. A default that is wrong is worse than no default: it turns a
+   * working command into evidence of a problem that does not exist.
+   */
+  const baseUrl = (
+    options.baseUrl ?? `http://127.0.0.1:${process.env.WEB_PORT ?? process.env.PORT ?? '5200'}`
+  ).replace(/\/$/, '');
+  const apiUrl = (
+    options.apiUrl ?? `http://127.0.0.1:${process.env.API_PORT ?? '5100'}`
+  ).replace(/\/$/, '');
   const handle = options.handle ?? 'acme-us';
   const cookie = await signIn(
     apiUrl,

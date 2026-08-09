@@ -758,6 +758,21 @@ export async function bootstrap(): Promise<Platform> {
     ownerTable: 'metaobject_entries',
   });
 
+  /**
+   * What a store trades in.
+   *
+   * One reader, used by catalog adoption and by the zero-price fallback, so an
+   * imported product and an unpriced one cannot disagree about a shop's
+   * currency. USD when a store has never been given one.
+   */
+  const currencyOf = async (storeId: string): Promise<string> => {
+    const rows = await executor.query<{ base_currency: string | null }>(
+      'SELECT `base_currency` FROM `stores` WHERE `id` = ? LIMIT 1',
+      [storeId],
+    );
+    return rows[0]?.base_currency ?? 'USD';
+  };
+
   const locations = new SqlLocationRepository(executor, dialect);
   const levels = new SqlLevelRepository(executor, dialect);
   const adjustments = new SqlAdjustmentRepository(executor, dialect);
@@ -2023,6 +2038,9 @@ export async function bootstrap(): Promise<Platform> {
        * partner seat cannot write here, and building that to make an import
        * work would be a far larger change to auth than an import deserves.
        */
+      // The store's own currency, so an import cannot leave behind a price the
+      // shop cannot sell at. USD when a store has never been given one — the
+      // same default the zero-price path already used.
       catalogAdoptionController({
         adoption: () =>
           new CatalogAdoptionService({
@@ -2038,6 +2056,12 @@ export async function bootstrap(): Promise<Platform> {
               ).list({ status: 'published' }),
             itemsFor: async (partnerId, catalogId) =>
               new SqlCatalogItemRepository(executor, partnerId, dialect).forCatalog(catalogId),
+            /**
+             * The store's own currency, so an import cannot leave a price the
+             * shop cannot sell at. USD when a store has never been given one —
+             * the same default `createProduct` already fell back to.
+             */
+            storeCurrency: currencyOf,
             createProduct: async (input) => {
               const created = await new ProductService(
                 products,
@@ -2060,7 +2084,7 @@ export async function bootstrap(): Promise<Platform> {
                 price:
                   input.priceAmount && input.priceCurrency
                     ? moneyFromDecimalString(input.priceAmount, input.priceCurrency)
-                    : moneyFromDecimalString('0', 'USD'),
+                    : moneyFromDecimalString('0', await currencyOf(input.storeId)),
               });
               return { id: created.id, handle: created.handle };
             },

@@ -8,6 +8,8 @@
 **Depends on:** Batch 16 ACCEPT (entities, catalog adoption, Pages history honesty).  
 **Human amendment 2026-08-09:** two-step thin create is **not** deferred — §3.11 / R18; list filters/chrome §3.10 / R17; **exact SC clone** (§4.4.2 / R19); **i18n + Money (§4.9 / R20–R21)**; **security / store-switch isolation (§3.5.2 / R22 / B17-005)** — switching stores must not expose the other store’s data. Standing completeness §3.12. Analyst verify with depth + security checklist; concrete coder feedback.
 
+**Analyst REJECT 2026-08-09 (`REWORK`):** Product streams B/C/E/F largely verified. **P0 = B17-005 / R22.** Smoking gun: `AdminShell.onSwitchStore` does `router.push(…/store/${next})` without `/enter` — URL chrome ≠ session store. Fix shell + org links + layout mismatch guard; re-proof S1–S8 (`acme-us` ↔ `acme-in`; US rows **Linen apron** / **Untitled** must not appear under India). Do not regress invitations/revisions/create/filters. Bad-sort 422 is **B17-010** (not B17-005).
+
 **Out of scope:** Fake App ads metrics/campaigns, fake invite Accept without email, Restore over timeline without body snapshots (R5), npm `@shopify/*`
 
 ---

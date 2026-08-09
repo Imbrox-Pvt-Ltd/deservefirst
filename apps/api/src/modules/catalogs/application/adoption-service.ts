@@ -31,6 +31,8 @@ export interface AdoptionPorts {
   /** One partner's published catalogs. */
   publishedCatalogs(partnerId: string): Promise<readonly Catalog[]>;
   itemsFor(partnerId: string, catalogId: string): Promise<readonly CatalogItem[]>;
+  /** What this store trades in. Its base currency, not a line's. */
+  storeCurrency(storeId: string): Promise<string>;
   /**
    * Creates a product in the merchant's store. The catalog module does not know
    * how — that belongs to the store's own catalogue, and reaching into its
@@ -105,7 +107,13 @@ export class CatalogAdoptionService {
     storeId: string;
     partnerId: string;
     catalogId: string;
-  }): Promise<{ created: number; skipped: number; products: readonly { id: string; handle: string }[] }> {
+  }): Promise<{
+    created: number;
+    skipped: number;
+    /** Imported without a price, because the quote was in another currency. */
+    repriced: number;
+    products: readonly { id: string; handle: string }[];
+  }> {
     const offered = await this.available(input.storeId);
     const match = offered.find(
       (entry) => entry.catalogId === input.catalogId && entry.partnerId === input.partnerId,
@@ -129,8 +137,11 @@ export class CatalogAdoptionService {
       throw new CatalogAdoptionError('That catalog has no lines to import yet.');
     }
 
+    const currency = await this.ports.storeCurrency(input.storeId);
     const products: { id: string; handle: string }[] = [];
     let skipped = 0;
+    /** How many arrived without a price because the quote was in another currency. */
+    let repriced = 0;
 
     for (const item of items) {
       // A line with no title cannot become a product; the domain refuses one,
@@ -140,22 +151,43 @@ export class CatalogAdoptionService {
         continue;
       }
 
+      /**
+       * A price in a currency this store does not trade in is not imported.
+       *
+       * Batch 16 copied the line's amount AND its currency, so adopting a
+       * British agency's catalog put a £24.50 product into a shop selling in
+       * dollars — a price no checkout here can take, sitting in a list beside
+       * dollar prices, looking finished. Converting would be worse: there is no
+       * rate in this platform, so any number produced would be invented, and an
+       * invented price is one somebody sells at.
+       *
+       * So the product still arrives — the merchant asked for it — with no
+       * price and the original quoted in its description for them to work from.
+       */
+      const foreign =
+        item.priceCurrency !== null && item.priceCurrency.toUpperCase() !== currency.toUpperCase();
+      if (foreign) repriced += 1;
+
       products.push(
         await this.ports.createProduct({
           storeId: input.storeId,
           title: item.title,
           sku: item.sku,
-          priceAmount: item.priceAmount,
-          priceCurrency: item.priceCurrency,
+          priceAmount: foreign ? null : item.priceAmount,
+          priceCurrency: foreign ? null : item.priceCurrency,
           // Where it came from, kept on the product: six months later "why do we
           // sell this" is a real question and the answer is otherwise lost.
           description: `From ${match.partnerName}’s catalog “${match.name}”.${
             item.note ? ` ${item.note}` : ''
+          }${
+            foreign
+              ? ` Quoted at ${item.priceAmount} ${item.priceCurrency}; set a price in ${currency} before publishing.`
+              : ''
           }`,
         }),
       );
     }
 
-    return { created: products.length, skipped, products };
+    return { created: products.length, skipped, repriced, products };
   }
 }

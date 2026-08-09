@@ -1314,6 +1314,70 @@ export const settingsGroupsResolve = {
   },
 };
 
+/**
+ * Entering a store means scoping the session to it.
+ *
+ * B17-005 was this exact mistake and it was invisible from every angle except a
+ * merchant's: the store switcher did `router.push(pathname.replace('/store/a',
+ * '/store/b'))`, so the URL and the chrome moved to the new store while the
+ * session stayed scoped to the old one — and the admin painted one store's name
+ * over another store's data. Membership checks all passed, because the person
+ * was a member of both; nothing leaked to anyone not entitled to it. The lie was
+ * on the label, which is the thing a merchant acts on.
+ *
+ * Only `/enter/{handle}` can fix the scope, because reissuing an httpOnly cookie
+ * needs a route handler. So navigating BETWEEN stores by rewriting a path is
+ * refused here, in the one place that can refuse it before anybody ships it
+ * again.
+ *
+ * Deliberately narrow. What is refused is NAVIGATING to a store path built by
+ * substitution from another store path — `router.push(pathname.replace(…))`.
+ * Computing that path is fine and necessary: the fix itself does it, to hand the
+ * destination to `/enter/{handle}` as a `returnPath` so the merchant still lands
+ * on the screen they were looking at. A rule that banned the substitution would
+ * have failed the very code that fixes the bug, which is how a rule teaches
+ * people to route around it.
+ */
+export const storeEntryScopesSession = {
+  name: 'store-entry-scopes-session',
+  description: 'Moving between stores goes through /enter/{handle}, which scopes the session (§3.5.2)',
+  run(sources) {
+    const violations = [];
+
+    for (const source of sources) {
+      if (!/^apps\/web\//.test(source.relativePath)) continue;
+      // The entry route is the thing being mandated; it necessarily builds one.
+      if (source.relativePath.includes('app/enter/')) continue;
+
+      const lines = source.text.split('\n');
+      lines.forEach((line, index) => {
+        if (line.trimStart().startsWith('*') || line.trimStart().startsWith('//')) return;
+
+        const rewrites = /\.replace\(\s*`\/store\/\$\{/.test(line);
+        if (!rewrites) return;
+        // Only when that path is where we are going. Handing it to the entry
+        // route as a return path is the cure, not the disease.
+        if (!/router\.(push|replace)\s*\(/.test(line)) return;
+        if (line.includes('/enter/')) return;
+
+        violations.push(
+          violation(
+            source.relativePath,
+            index + 1,
+            'store-entry-scopes-session',
+            'this builds one store\'s path out of another\'s. Rewriting the URL does not rescope the ' +
+              'session, so the new store\'s chrome renders over the old store\'s data (B17-005) — ' +
+              'navigate to `/enter/{handle}?returnPath=…` instead, which is the only place the scoped ' +
+              'session cookie can be reissued',
+          ),
+        );
+      });
+    }
+
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   screenDestinations,
@@ -1326,4 +1390,5 @@ export const webRules = [
   developerNavDestinations,
   settingsGroupsResolve,
   settingsIconsAreDrawable,
+  storeEntryScopesSession,
 ];

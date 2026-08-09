@@ -8,9 +8,11 @@
  * Layer: web.
  */
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { signInUrl } from '../../../lib/auth-entry';
+import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
@@ -46,6 +48,33 @@ export default async function StoreLayout({
     // simply not one of theirs, and the sign-in screen is where they choose.
     redirect('/');
   }
+
+  /**
+   * The URL names one store; the session is scoped to another. Refuse to render.
+   *
+   * This was a live bug and a bad one (B17-005). The store switcher rewrote the
+   * URL and nothing else, so the chrome read the handle out of the path and
+   * painted "Acme India" while every screen underneath asked the API with a
+   * session still scoped to Acme US — and got US products. A merchant looking
+   * at a list captioned "12 products" under an Indian store's name was reading
+   * another country's catalogue, with no way to tell.
+   *
+   * Membership was checked above and passed: this person may open both stores.
+   * That is what made it invisible to every permission check — nothing was
+   * leaked to anyone not entitled to it. The lie was on the LABEL, and a label
+   * is what a merchant acts on.
+   *
+   * The cure is to go through the door rather than around it. `/enter/{handle}`
+   * is the one place that can reissue the scoped session cookie, and it carries
+   * the merchant back to the page they asked for.
+   */
+  const entry = storeEntryDecision({
+    sessionStoreId: session.storeId,
+    storeId: store.id,
+    handle,
+    path: (await headers()).get('x-df-path'),
+  });
+  if (entry.kind === 'enter') redirect(entry.url);
 
   /**
    * Whether the address is confirmed. Read here rather than from the session,

@@ -29,7 +29,6 @@ import {
   Text,
   TextField,
 } from '@deservefirst/ui';
-import { storePaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -356,7 +355,14 @@ export function OrganizationDetails({
                 const entity = profile.entities.find((item) => item.id === store.businessEntityId);
                 return (
                   <InlineStack key={store.id} gap="200" blockAlign="center">
-                    <Link url={storePaths.root(store.handle)} removeUnderline>
+                    {/*
+                      * Through the entry route, like the switcher. A bare
+                      * `/store/{handle}` from here is the same bug in a
+                      * different place: the session stays scoped to whatever
+                      * store it was on, and this store's name appears above
+                      * that store's data (B17-005).
+                      */}
+                    <Link url={`/enter/${store.handle}`} removeUnderline>
                       <Text as="span" fontWeight="medium">
                         {store.name}
                       </Text>

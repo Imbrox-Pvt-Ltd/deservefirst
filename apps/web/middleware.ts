@@ -56,6 +56,26 @@ function isProtected(pathname: string): boolean {
   return PROTECTED.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+/**
+ * Forwards the path this layer can see, for the layer that cannot.
+ *
+ * A layout is not given the segments below it, which is why the auth gate moved
+ * here in the first place. The store layout has the same blindness and now has
+ * a second reason to care about the full path: when the session is scoped to a
+ * different store than the URL names, it has to send the merchant through
+ * `/enter/{handle}` and back to where they were going — and "where they were
+ * going" is exactly what it cannot see.
+ *
+ * This is NOT the gate creeping back into middleware. No session is resolved
+ * and no judgement is made here; a header is copied from a request that already
+ * contains it, and the layout still decides everything.
+ */
+function withPath(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.set('x-df-path', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return { request: { headers } };
+}
+
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -77,7 +97,7 @@ export function middleware(request: NextRequest) {
   }
 
   if (!isProtected(pathname)) return NextResponse.next();
-  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next(withPath(request));
 
   /**
    * The FULL path, query included.

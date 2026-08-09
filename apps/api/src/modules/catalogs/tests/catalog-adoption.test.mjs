@@ -41,6 +41,7 @@ const build = (over = {}) => {
         note: null,
       },
     ],
+    storeCurrency: async () => over.currency ?? 'GBP',
     createProduct: async (input) => {
       created.push(input);
       return { id: `prod-${created.length}`, handle: 'linen-apron' };
@@ -110,6 +111,36 @@ test('adopted lines become products in the merchant’s store, carrying where th
   assert.equal(created[0].priceAmount, '24.50');
   assert.match(created[0].description, /Northbound Studio/);
   assert.match(created[0].description, /Autumn 2026/);
+});
+
+test('a price quoted in another currency is NOT imported as that store’s price', async () => {
+  /**
+   * Batch 16 copied the line's amount and its currency, so adopting a British
+   * agency's catalog put a £24.50 product into a shop that sells in dollars —
+   * a price no checkout here can take, sitting among dollar prices and looking
+   * finished. Converting would be worse: there is no rate in this platform, so
+   * any number produced would be invented, and an invented price is one
+   * somebody sells at.
+   */
+  const { service, created } = build({ currency: 'USD' });
+  const result = await service.adopt({ storeId: 'store-1', partnerId: 'p1', catalogId: 'c1' });
+
+  assert.equal(result.created, 1);
+  assert.equal(result.repriced, 1);
+  assert.equal(created[0].priceAmount, null, 'a £ amount must not become a $ price');
+  assert.equal(created[0].priceCurrency, null);
+  // The original quote is kept where the merchant will read it.
+  assert.match(created[0].description, /Quoted at 24\.50 GBP/);
+  assert.match(created[0].description, /set a price in USD/);
+});
+
+test('a price already in the store’s own currency is imported unchanged', async () => {
+  const { service, created } = build({ currency: 'GBP' });
+  const result = await service.adopt({ storeId: 'store-1', partnerId: 'p1', catalogId: 'c1' });
+
+  assert.equal(result.repriced, 0);
+  assert.equal(created[0].priceAmount, '24.50');
+  assert.equal(created[0].priceCurrency, 'GBP');
 });
 
 test('a line with no title is skipped and counted, not written as an untitled product', async () => {

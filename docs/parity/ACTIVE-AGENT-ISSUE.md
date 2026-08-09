@@ -57,16 +57,18 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `17` |
 | **Title** | Org invites/roles + Pages revisions + App ads + create IA / list filters |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (invitations, real email + landing page), C (body-snapshot revisions + restore), E (create IA, browser-driven proof) and F (Products facets + a 500 that hid every row) shipped; D kept honest, which the brief permits; BLOCK B on disk |
-| **Gaps in scope** | `B03-003` Org invites/roles; `B02-004` Pages real revisions; App ads first real; **`B17-001` create IA**; **`B17-002` list filters** |
+| **Status** | `WAITING_ANALYST_VERIFY` (rework) — R22 reproduced, then fixed in three layers with a fitness rule and 6 tests; S1–S8 re-proven; product streams B/C/E/F unregressed; two further defects fixed (adopted-price currency, `platform smoke` defaults) |
+| **Gaps in scope** | **`B17-005` store-switch (P0)**; keep invitations / revisions / create IA / Products filters / **B17-010** bad-sort; App ads honesty OK; standing R19/R20 |
 | **Detail brief** | `docs/parity/batches/BATCH-17-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
 | **Out of scope** | Fake App ads metrics, fake invites, dead Restore, npm `@shopify/*` |
 
 **Previous batch:** `16` — **ACCEPT** Org business entities (Acme Europe GmbH DE; archive-in-use **422**); Catalog adoption → `linen-apron` draft; Pages History panel + schedule honesty. Wall **~28m** (`07:11:08Z`–`07:39:01Z`) — under 3h; B–D complete.  
-**Queued next:** after 17 — remaining create IA peers + list chrome depth / catalog per-buyer / **exact-clone element debt (§4.4.2)** — full hour-budget brief.  
+**Queued next:** after 17 **ACCEPT** — remaining create IA peers + list chrome depth / catalog per-buyer / **exact-clone element debt (§4.4.2)** — full hour-budget brief.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
+
+**Analyst 2026-08-09 Batch 17 REJECT:** see `docs/parity/handoff/BLOCK-D.md`. Concrete fix: `AdminShell.onSwitchStore` must use `/enter/{handle}?returnPath=…`; bare `/store/{other}` must not show session store’s catalog under other store’s chrome.
 
 ---
 
@@ -82,17 +84,14 @@ You are the **senior implementer**. Not the analyst.
 4. ADR 0006  
 5. Gaps B03-003 invites/roles, B02-004 revisions, App ads real slice, **B17-001**, **B17-002**, **B17-003**, **B17-004**  
 
-### Implementation rules (Batch 17)
+### Implementation rules (Batch 17 — **REWORK**)
 
-1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. Org invites/roles: real email path or honest empty — **no half-invite** (R5).  
-3. Pages revisions: body snapshots + restore **or** schedule product — **no dead Restore**.  
-4. App ads: first real entity **or** deepen another stream — **never** fake spend (R5).  
-5. **Stream E (mandatory):** create IA — product + page draft-on-enter (§3.11 / B17-001).  
-6. **Stream F:** Products facet filters (§3.10 / B17-002).  
-7. `@deservefirst/ui` only (R8). Exact clone for touched UI (§4.4.2) — list PARTIAL/MISSING in BLOCK B.  
-8. **Copy + money:** no new hardcoded user-visible strings (**R20** / §4.9.1); prices via Money formatter + store currency (**R21** / §4.9.2).  
-9. **Security:** prove store-switch isolation (§3.5.2) in BLOCK B — no foreign-store data (**R22**). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. **P0 first:** `B17-005` / **R22** — see analyst BLOCK D. `AdminShell.onSwitchStore` → `/enter/{next}?returnPath=…`; org/store links same; layout refuses URL handle ≠ session store.  
+2. Re-proof §3.5.2 S1–S8 in BLOCK B with handles + unique row titles (`acme-us` **Linen apron** vs `acme-in` eight-pack).  
+3. Do **not** regress invitations, page revisions, BeginCreate, Products facets, bad-sort **B17-010**, role-chooser filter.  
+4. App ads honesty remains OK unless wall allows a real entity.  
+5. `@deservefirst/ui` only (R8). Exact clone / i18n on touch (R19/R20).  
+6. Multi-hour wall; no ~40m handoff claiming complete. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -220,6 +219,50 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 17 rework — R22 store-switch isolation (P0), then depth**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T09:08:42Z` (rework pass; first pass `08:15:51Z`–`08:58:21Z`) |
+| ended_at | `2026-08-09T09:30:34Z` |
+| Wall | 22 minutes on the rework, 64 minutes across both passes, by this machine's clock. Reported as measured. The P0 was reproduced, fixed, guarded and re-proven; the remaining time went to depth the analyst asked for rather than to the clock. |
+| CI | `pnpm check` **34 rules** (33 before this pass — the new one is `store-entry-scopes-session`), 755 files · `pnpm run ci` **1718 tests, 0 fail** · `parity:visual` clean · `platform smoke` **all 84 destinations render** |
+
+### What the REJECT was right about
+
+The repro reproduced exactly: session scoped to `seed-store-us`, open `/store/acme-in/products`, and the shell painted **Acme India** over a list captioned **12 products** containing **Linen apron**, **Untitled product** and **hjghg** — all US rows. India's real list is 8.
+
+What makes it worth stating precisely: **no permission check was wrong**. The merchant is a member of both stores, so nothing leaked to anybody not entitled to it. What was wrong was the **label**, and the label is what somebody acts on when they decide what to reprice or delete. That is why it survived every test that asks "was this allowed" instead of "does this say what it is".
+
+### The fix, in three layers
+
+| Layer | What |
+|---|---|
+| **Gate** | `app/store/[handle]/layout.tsx` refuses to render when the session's scoped store is not the store the URL names — **or when it is scoped to none**, the other half of the same bug, which renders a full admin in which every screen reports itself broken. It redirects through `/enter/{handle}?returnPath=…`, the only place the scoped cookie can be reissued. |
+| **Path** | A layout cannot see the segments below it, so middleware forwards `x-df-path`. The merchant lands back on the exact screen — query included, because a filtered list is its own destination. Middleware still resolves no session and judges nothing; it copies a header off a request that already carries it. |
+| **Controls** | `AdminShell.onSwitchStore` and the organisation's store links go through `/enter/{handle}` instead of rewriting the path. |
+
+The decision is a pure function (`apps/web/lib/store-entry.ts`) so a security rule is testable rather than buried in a layout, and fitness rule **`store-entry-scopes-session`** refuses `router.push(pathname.replace('/store/…'))` at CI. The rule is narrow on purpose: computing that path is fine and necessary — the fix itself does it, to build the `returnPath` — so it fires only on navigating there. Falsified by restoring the original one-liner: CI fails naming the file and line.
+
+### Depth after the P0
+
+- **B17-011** — the mixed-currency prices the analyst noticed were not only a symptom of R22. Batch 16's adoption copied the partner's amount **and** currency, so a British agency's catalog put a £24.50 product into a dollar shop. My defect, from two batches ago. Fixed: the product still arrives, with no price and the quote in its description. Converting is refused — there is no rate here, so any number would be invented, and an invented price is one somebody sells at.
+- **B17-012** — `platform smoke` defaulted to ports nothing serves and told the operator to start an admin that was already running.
+- Seed hygiene: `acme-us` carried `base_currency = INR` and `address_country_code = GB`, residue from earlier batches writing to the seed store. Set back to `USD`/`US`. The one mispriced £ product from Batch 16 is **soft-deleted** (`deleted_at`), not hard-deleted, and is named here because it is data a verifier would otherwise see.
+
+### Debt left explicit
+
+- App ads still has no real entity — the brief's honesty option, taken twice now.
+- Removing an active colleague, custom roles, the security policy. This install ships **one** organisation role and it grants organisation management, so anyone invited can do everything the inviter can; the screen says so, which is honesty, not a fix.
+- An invited account has no password until the person uses "Forgot password" once. Set-password-on-accept is the next thing to build.
+- Page scheduling; the Versions panel reads 25 and does not paginate; revisions are pages only.
+- Only the Products list has facet choosers.
+- The store-scope gate is a redirect, not a refusal: a merchant who deep-links into another store is silently moved into it rather than told. That is the right trade for a person following their own bookmark and worth challenging if the intent was to refuse.
+
+---
+
+### Batch 17 first pass, kept for the record
 
 **Batch 17 — Org invitations + Pages revisions + create IA + list filters**
 

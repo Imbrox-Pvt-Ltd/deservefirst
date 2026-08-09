@@ -114,9 +114,28 @@ export function AdminShell({
       searchTerm={searchParams.get('query') ?? ''}
       onNavigate={(path) => router.push(path)}
       onSearch={onSearch}
-      // Switching store keeps the current section where possible, so a merchant
-      // comparing two shops stays on the same screen.
-      onSwitchStore={(next) => router.push(pathname.replace(`/store/${handle}`, `/store/${next}`))}
+      /**
+       * Through `/enter/{handle}`, not straight to the URL.
+       *
+       * This used to rewrite the path and nothing else. The address bar and the
+       * chrome changed; the session's scoped store did not — so the merchant
+       * read the new store's name above the old store's data (B17-005). Only
+       * the entry route can reissue the scoped cookie, because only a route
+       * handler may set one.
+       *
+       * The section is still kept, carried as `returnPath`, so a merchant
+       * comparing two shops still lands on the same screen in the other one.
+       */
+      onSwitchStore={(next) => {
+        /**
+         * The query goes too. A filtered list is a different destination from
+         * the list, and dropping it lands the merchant somewhere they did not
+         * ask for — the same reasoning the sign-in return path already follows.
+         */
+        const query = searchParams.toString();
+        const wanted = `${pathname.replace(`/store/${handle}`, `/store/${next}`)}${query ? `?${query}` : ''}`;
+        router.push(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
+      }}
       onSignOut={() => {
         // Revoked server-side, not merely forgotten locally: a cookie the
         // client drops is a session that still works for anyone holding it.
