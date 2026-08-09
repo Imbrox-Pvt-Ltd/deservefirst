@@ -8,12 +8,27 @@
 
 import { loadSources } from './context.mjs';
 import { routeRules } from './routes.mjs';
-import { allRules } from './rules.mjs';
+import {
+  allRules,
+  moduleSqlGoesThroughAdapter,
+  rawSqlDebtIsCurrent,
+} from './rules.mjs';
 import { moduleSkeleton, runtimeIsPinned } from './structure.mjs';
 import { webRules } from './web.mjs';
 import { docsRules } from './docs.mjs';
 
-const RULES = [...allRules, moduleSkeleton, runtimeIsPinned, ...routeRules, ...webRules, ...docsRules];
+const RULES = [
+  ...allRules,
+  // Declared after `allRules` in rules.mjs, so registered here rather than
+  // inside an array that is built before them.
+  moduleSqlGoesThroughAdapter,
+  rawSqlDebtIsCurrent,
+  moduleSkeleton,
+  runtimeIsPinned,
+  ...routeRules,
+  ...webRules,
+  ...docsRules,
+];
 
 export function runFitness(rootDir, options = {}) {
   const only = options.only ? new Set(options.only) : null;

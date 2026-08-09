@@ -219,6 +219,7 @@ import { AdCampaignService } from './modules/ads/application';
 import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
+import { Query } from './core/query';
 import {
   SqlCatalogAdoptionRepository,
   SqlCatalogItemRepository,
@@ -446,6 +447,19 @@ export async function bootstrap(): Promise<Platform> {
     },
   });
   const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+
+  /**
+   * The Query Adapter (ADR 0007 / §4.10).
+   *
+   * Built on the GUARDED executor, deliberately: the adapter is a better way to
+   * write statements, not a way around the tenant boundary. It is handed the
+   * same scoped-table lists the guard and the registry already agree on, so
+   * "which tables are tenanted" has one answer rather than three.
+   */
+  const query = new Query(executor, dialect, {
+    storeScopedTables: registry.storeScopedTables(),
+    organizationScopedTables: registry.organizationScopedTables(),
+  });
 
   /**
    * Object storage, chosen by configuration rather than by code.
@@ -862,12 +876,14 @@ export async function bootstrap(): Promise<Platform> {
     executor,
     dialect,
     discountsManifest.resources![0]!,
+    query,
   );
 
   const giftCardRepository = new SqlGiftCardRepository(
     executor,
     dialect,
     giftCardsManifest.resources![0]!,
+    query,
   );
 
   /**

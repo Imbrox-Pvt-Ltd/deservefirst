@@ -216,6 +216,23 @@ export class ModuleRegistry {
   }
 
   /**
+   * Every ORGANISATION-scoped table, for the Query Adapter's scope injection.
+   *
+   * Deliberately NOT given to the QueryGuard: the guard's job is the store
+   * boundary, and demanding an organisation predicate on every catalogs read
+   * would refuse the partner screens that legitimately read across one. The
+   * adapter uses it to inject the predicate a repository would otherwise have
+   * to remember (§4.10).
+   */
+  organizationScopedTables(): readonly string[] {
+    return this.enabled().flatMap((entry) =>
+      (entry.manifest.entities ?? [])
+        .filter((entity) => entity.scope === 'organization')
+        .map((entity) => entity.tableName),
+    );
+  }
+
+  /**
    * Which extensions target a named slot (§31.8). The host page asks; the engine
    * resolves. A module adds a tab to another module's screen without touching
    * its code, and the aggregate stays owned by its module.

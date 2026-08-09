@@ -26,6 +26,34 @@ export interface SqlDialect {
   /** Case-insensitive equality. */
   caseInsensitiveEquals(column: string, placeholder: string): string;
   countExpression(): string;
+
+  // --- the Query Adapter's needs (ADR 0007 / §4.10) ------------------------
+  //
+  // Added here rather than in a parallel interface because §4.10 asks for ONE
+  // place engine differences live, and both dialects already implement this
+  // one. A second "QueryDialect" beside it would be two places to be right.
+
+  /** The database's own clock. `CURRENT_TIMESTAMP(3)` is a MySQL spelling. */
+  now(): string;
+  /**
+   * Whether an UPDATE or DELETE can hand back the rows it touched.
+   *
+   * Postgres can (`RETURNING`), MySQL cannot — which is why the platform reads
+   * `affectedRows` and why a write that needs its result reads it explicitly.
+   */
+  readonly supportsReturning: boolean;
+  /**
+   * Whether every expression in a `SET` list sees the row as it was BEFORE the
+   * update.
+   *
+   * Postgres: yes. MySQL: no — assignments are evaluated left to right and a
+   * later one sees the new value of a column assigned earlier. That difference
+   * destroyed gift-card balances (B26-002), so the adapter reads this flag and
+   * orders the assignments itself rather than hoping an author knew.
+   */
+  readonly assignmentsSeeOldRow: boolean;
+  /** Boolean literals, which MySQL spells as integers. */
+  booleanLiteral(value: boolean): string;
 }
 
 export const postgresDialect: SqlDialect = {
@@ -36,6 +64,10 @@ export const postgresDialect: SqlDialect = {
   caseInsensitiveLike: (column, placeholder) => `${column} ILIKE ${placeholder}`,
   caseInsensitiveEquals: (column, placeholder) => `lower(${column}) = lower(${placeholder})`,
   countExpression: () => 'COUNT(*)::int',
+  now: () => 'CURRENT_TIMESTAMP',
+  supportsReturning: true,
+  assignmentsSeeOldRow: true,
+  booleanLiteral: (value) => (value ? 'TRUE' : 'FALSE'),
 };
 
 export const mysqlDialect: SqlDialect = {
@@ -51,6 +83,15 @@ export const mysqlDialect: SqlDialect = {
   caseInsensitiveLike: (column, placeholder) => `${column} LIKE ${placeholder}`,
   caseInsensitiveEquals: (column, placeholder) => `${column} = ${placeholder}`,
   countExpression: () => 'COUNT(*)',
+  /**
+   * Millisecond precision, explicitly. A bare `CURRENT_TIMESTAMP` on MySQL is
+   * whole seconds, and every timestamp column on this platform is `(3)` — so
+   * the default would silently truncate every `updated_at` the adapter writes.
+   */
+  now: () => 'CURRENT_TIMESTAMP(3)',
+  supportsReturning: false,
+  assignmentsSeeOldRow: false,
+  booleanLiteral: (value) => (value ? '1' : '0'),
 };
 
 const DIALECTS: Record<SqlDialectName, SqlDialect> = {

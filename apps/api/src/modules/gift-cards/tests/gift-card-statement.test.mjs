@@ -1,27 +1,21 @@
 /**
  * Gift cards · tests/gift-card-statement.test.mjs
- * The two statements that move money, read as text.
+ * The two statements that move money — now compiled, not read as text.
  *
- * These assert the SHAPE of the SQL rather than its effect, which is unusual
- * and deliberate. The bug they exist for is not expressible in a unit test
- * against the domain, because it is not a domain bug: it is a difference
- * between two dialects.
+ * Batch 26 wrote this file to hold an assignment ORDER in place. MySQL
+ * evaluates a `SET` list left to right and Postgres does not, so deducting the
+ * balance and then deriving the status from it subtracted the amount twice on
+ * MySQL: a £50 card with £10 spent came back `used` with £40 still on it. The
+ * fix was to write `status` first, and this test existed because a reader
+ * tidying that into a more natural order would have reintroduced it silently.
  *
- * **MySQL evaluates a `SET` list left to right, and a later assignment sees the
- * NEW value of a column assigned earlier. Postgres evaluates every assignment
- * against the old row.** So this statement:
- *
- *     SET balance_minor = balance_minor - 1000,
- *         status = CASE WHEN balance_minor - 1000 <= 0 THEN 'used' ELSE 'active' END
- *
- * subtracts 1000 once on Postgres and twice on MySQL. It was written that way,
- * and a £50 card with £10 spent came back marked `used` with £40 still on it —
- * a customer's remaining balance destroyed by a partial redemption, found only
- * by spending a real card against the real database.
- *
- * The fix is to compute the status first, from the pre-spend balance. That is
- * an ordering a reader could quite reasonably "tidy up", so the ordering is what
- * these tests hold.
+ * **Batch 27 moved the guarantee.** `deduct` no longer contains SQL at all —
+ * it describes the write and the Query Adapter orders the assignments, on every
+ * dialect, from the expressions themselves (ADR 0007, `orderAssignments`). So
+ * these tests now assert on the statement the repository actually PRODUCES,
+ * which is a stronger claim than the one they used to make about its source:
+ * source text can be right while the statement is wrong, and only one of those
+ * reaches a customer's balance.
  * Layer: tests.
  */
 
@@ -29,72 +23,127 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const source = readFileSync(new URL('../infrastructure/index.ts', import.meta.url), 'utf8');
+import { mysqlDialect, postgresDialect } from '../../../../dist/core/list-engine/dialect.js';
+import { Query } from '../../../../dist/core/query/index.js';
+import { SqlGiftCardRepository } from '../../../../dist/modules/gift-cards/infrastructure/index.js';
+import { giftCardsManifest } from '../../../../dist/modules/gift-cards/gift-cards.manifest.js';
+import {
+  storefrontContext,
+  withRequestContext,
+} from '../../../../dist/core/tenant-context/index.js';
 
-/** The body of one method, so an assertion cannot drift onto a neighbour. */
-function methodBody(name) {
-  const at = source.indexOf(`async ${name}(`);
-  assert.ok(at > -1, `${name} should exist`);
-  const next = source.indexOf('\n  async ', at + 1);
-  return source.slice(at, next === -1 ? source.length : next);
-}
+/** Records the statement instead of running it. */
+const recorder = () => {
+  const calls = [];
+  return {
+    calls,
+    query: async (sql, parameters) => {
+      calls.push({ sql, parameters });
+      return [];
+    },
+    execute: async (sql, parameters) => {
+      calls.push({ sql, parameters });
+      return { affectedRows: 1 };
+    },
+  };
+};
 
-test('deduct assigns status BEFORE balance, or MySQL subtracts twice', () => {
-  const body = methodBody('deduct');
-  const statusAt = body.indexOf("q('status')} = CASE");
-  const balanceAt = body.indexOf("q('balance_minor')} = ");
-
-  assert.ok(statusAt > -1, 'deduct should still derive a status');
-  assert.ok(balanceAt > -1, 'deduct should still change the balance');
-  assert.ok(
-    statusAt < balanceAt,
-    'status must be computed from the PRE-spend balance — see the header of this file',
+const repositoryOn = (dialect) => {
+  const runner = recorder();
+  const query = new Query(runner, dialect, { storeScopedTables: ['gift_cards'] });
+  const repository = new SqlGiftCardRepository(
+    runner,
+    dialect,
+    giftCardsManifest.resources[0],
+    query,
   );
-});
+  return { runner, repository };
+};
 
-test('deduct never computes its status from an arithmetic expression on the balance', () => {
+/** Runs one repository call under a store context and hands back the statement. */
+const statementFrom = async (dialect, call) => {
+  const { runner, repository } = repositoryOn(dialect);
+  await withRequestContext(storefrontContext('store_1'), () => call(repository));
+  return runner.calls[0];
+};
+
+test('deduct assigns status BEFORE the balance moves, on MySQL', async () => {
   /**
-   * The specific shape that was wrong. Even placed first it would be fragile,
-   * and it is never needed: the `>= ?` guard in the WHERE means "this spend
-   * takes everything" is exactly `balance_minor <= ?`.
+   * The property B26-002 broke, now produced by the adapter rather than by this
+   * module remembering. Nothing in `deduct` says which order to use.
    */
-  const body = methodBody('deduct');
-  const statusClause = body.slice(body.indexOf("q('status')} = CASE"), body.indexOf('ELSE'));
+  const { sql } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
 
-  assert.ok(
-    !/balance_minor'\)\}\s*-/.test(statusClause),
-    'a subtraction inside the status CASE is the double-decrement bug',
-  );
+  const statusAt = sql.indexOf('`status` =');
+  const balanceAt = sql.indexOf('`balance_minor` =');
+
+  assert.ok(statusAt > -1 && balanceAt > -1, sql);
+  assert.ok(statusAt < balanceAt, `status must read the pre-spend balance — got ${sql}`);
 });
 
-test('deduct refuses to take more than the card holds, in the WHERE', () => {
+test('deduct never derives its status from an already-reduced balance', async () => {
+  // The specific shape that was wrong: a subtraction inside the status CASE.
+  const { sql } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
+  const statusClause = sql.slice(sql.indexOf('`status` ='), sql.indexOf('ELSE'));
+  assert.ok(!/`balance_minor`\s*-/.test(statusClause), statusClause);
+});
+
+test('deduct refuses to take more than the card holds, in the WHERE', async () => {
   // The guard that makes two simultaneous checkouts safe. Nothing in the
   // application layer can substitute for it.
-  const body = methodBody('deduct');
-  assert.match(body, /balance_minor'\)\}\s*>=/, 'the balance must be part of the WHERE');
-  assert.match(body, /status'\)\}\s*<>\s*'disabled'/);
-  assert.match(body, /expires_at'\)\}\s*IS NULL OR/);
-  assert.match(body, /return result\.affectedRows > 0/, 'and the caller must be told');
+  const { sql, parameters } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
+
+  assert.match(sql, /WHERE[\s\S]*`balance_minor` >= \?/);
+  assert.match(sql, /`status` <> \?/);
+  assert.match(sql, /`expires_at` IS NULL/);
+  assert.ok(parameters.includes(1000), parameters);
 });
 
-test('refund cannot take a card past what it was issued for', () => {
+test('deduct is store-scoped without the module naming a tenant', async () => {
   /**
-   * The ceiling is in the WHERE rather than in a caller. A bug upstream must
-   * not be able to mint money, which is the same reason the deduction's floor
-   * is there.
+   * R7/R22. The predicate is injected by the adapter from ambient context — the
+   * repository does not mention `store_id` anywhere any more.
    */
-  const body = methodBody('refund');
-  assert.match(body, /initial_balance_minor/, 'the face value must bound the refund');
-  assert.ok(
-    body.indexOf('initial_balance_minor') > body.indexOf('WHERE'),
-    'and it must bound it in the WHERE, not in a comment',
-  );
+  const { sql, parameters } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
+  assert.match(sql, /`store_id` = \?/);
+  assert.ok(parameters.includes('store_1'), parameters);
 });
 
-test('every statement in this file is store-scoped', () => {
-  // R7/R22. A card issued by one shop must not be spendable at another even if
-  // somebody types the code there.
-  for (const name of ['findByHash', 'deduct', 'refund']) {
-    assert.match(methodBody(name), /store_id'\)\}\s*=/, `${name} must carry a store predicate`);
+test('refund cannot take a card past what it was issued for', async () => {
+  const { sql } = await statementFrom(mysqlDialect, (repo) => repo.refund('gc1', 500));
+  assert.match(sql, /WHERE[\s\S]*`initial_balance_minor`/);
+});
+
+test('the same calls spell themselves for Postgres', async () => {
+  /**
+   * The point of the adapter, and the thing ADR 0002 needs: one module, two
+   * engines, no rewrite. Postgres sees the old row natively, so the author's
+   * order stands there — and the result is the same.
+   */
+  const { sql, parameters } = await statementFrom(postgresDialect, (repo) =>
+    repo.deduct('gc1', 1000),
+  );
+
+  assert.match(sql, /"balance_minor" >= \$/);
+  // $7, not $1: the SET values bind first because they are written first.
+  assert.match(sql, /"store_id" = \$\d+/);
+  assert.ok(!sql.includes('`'), 'no MySQL quoting may survive into a Postgres statement');
+  assert.ok(!sql.includes('CURRENT_TIMESTAMP(3)'), 'nor a MySQL timestamp spelling');
+  assert.ok(parameters.includes('store_1'));
+});
+
+test('the module authors no SQL at all any more', () => {
+  /**
+   * The claim this pilot exists to make. Kept as a source assertion because it
+   * is a statement about the FILE rather than about a statement: the point is
+   * that nothing here can drift back to a dialect spelling.
+   */
+  const source = readFileSync(
+    new URL('../infrastructure/index.ts', import.meta.url),
+    'utf8',
+  );
+
+  for (const leak of ['CURRENT_TIMESTAMP', 'SELECT ', 'UPDATE ', 'quoteIdentifier', 'Binder']) {
+    assert.ok(!source.includes(leak), `"${leak}" is back in the gift-cards repository`);
   }
 });

@@ -311,6 +311,21 @@ export const tenantScope = {
       const mentionsScope = /storeId|store_id|tenantId|tenant_id|withStoreScope/.test(source.text);
 
       /**
+       * A repository on the Query Adapter is scoped by construction.
+       *
+       * This rule looked for a MENTION of the boundary, which was the best
+       * evidence available while every repository wrote its own predicate. It
+       * is now the weaker evidence: the adapter INJECTS the tenant from ambient
+       * context (§4.10), so a migrated repository correctly stops naming
+       * `store_id` — and would have failed this rule for getting safer.
+       *
+       * `scope: 'none'` is the deliberate escape, so a file using it is making
+       * a cross-tenant claim and still owes the reader a mention or a header.
+       */
+      const usesAdapter =
+        /from '(\.\.\/)+core\/query'/.test(source.text) && !source.text.includes("scope: 'none'");
+
+      /**
        * Some entities genuinely have no store: a user, a session, a login flow,
        * a verification token. They belong to a PERSON, and scoping them by
        * store would be wrong rather than merely unnecessary.
@@ -322,7 +337,7 @@ export const tenantScope = {
        */
       const declaresPlatformScope = /Scope:\s*platform/i.test(source.text);
 
-      if (!mentionsScope && !declaresPlatformScope) {
+      if (!mentionsScope && !declaresPlatformScope && !usesAdapter) {
         violations.push(
           violation(
             source.relativePath,
@@ -767,3 +782,142 @@ export const allRules = [
   noVendorDesignSystem,
   boundParametersAreOrdered,
 ];
+
+/**
+ * Where the raw SQL that is still allowed lives, and until when.
+ *
+ * Every entry is a file that authored dialect SQL before the Query Adapter
+ * existed (ADR 0007 / §4.10, measured 2026-08-10). The list is DATED and only
+ * ever shrinks: a batch that touches one of these files moves it onto the
+ * adapter and deletes its line — that is §4.10.3's migrate-on-touch, made
+ * mechanical rather than remembered.
+ *
+ * Nothing may be added. A new module or a new statement in an untouched file
+ * has an adapter to use, and shipping dialect SQL instead is R30.
+ */
+const RAW_SQL_DEBT = new Set([
+  // Migrated in Batch 27 — kept here as the shape of an entry, commented out:
+  //   modules/gift-cards/infrastructure/index.ts   ← moved to the adapter
+  //   modules/discounts/infrastructure/index.ts    ← moved to the adapter
+  'apps/api/src/modules/ads/infrastructure/index.ts',
+  'apps/api/src/modules/catalog/infrastructure/collection.repository.ts',
+  'apps/api/src/modules/catalog/infrastructure/product.repository.ts',
+  'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
+  'apps/api/src/modules/checkout/infrastructure/sql-checkout.repository.ts',
+  'apps/api/src/modules/content/infrastructure/index.ts',
+  'apps/api/src/modules/content/infrastructure/sql-seo.repository.ts',
+  'apps/api/src/modules/customers/infrastructure/company.repository.ts',
+  'apps/api/src/modules/customers/infrastructure/customer.repository.ts',
+  'apps/api/src/modules/delivery/infrastructure/sql-offline-rate.repository.ts',
+  'apps/api/src/modules/files/infrastructure/sql-file.repository.ts',
+  'apps/api/src/modules/inventory/infrastructure/index.ts',
+  'apps/api/src/modules/orders/infrastructure/request.repository.ts',
+  'apps/api/src/modules/orders/infrastructure/sql-order.repository.ts',
+  'apps/api/src/modules/payments/infrastructure/sql-offline-method.repository.ts',
+]);
+
+/** SQL as AUTHORED — inside a template literal, not the word in a sentence. */
+function authoredSql(text) {
+  const found = [];
+  // Template literals, which is how every statement in this codebase is written.
+  for (const match of text.matchAll(/`([^`]*)`/gs)) {
+    const body = match[1];
+    if (/\b(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i.test(body)) {
+      found.push(body.trim().slice(0, 60).replace(/\s+/g, ' '));
+    }
+  }
+  return found;
+}
+
+/** The dialect tells: spellings only one engine understands. */
+const DIALECT_TELLS = [
+  ['CURRENT_TIMESTAMP', 'a MySQL timestamp spelling — use the adapter’s now()'],
+  ['quoteIdentifier(', 'quoting by hand — the adapter quotes'],
+  ['new Binder(', 'binding by hand — the adapter binds'],
+  ['ILIKE', 'a Postgres-only operator — use whereContains'],
+];
+
+export const moduleSqlGoesThroughAdapter = {
+  name: 'module-sql-goes-through-adapter',
+  description: 'Module repositories use the Query Adapter, not dialect SQL (§4.10 / R30)',
+  run(sources) {
+    const violations = [];
+
+    for (const source of sources) {
+      const path = source.relativePath;
+      if (!path.startsWith('apps/api/src/modules/')) continue;
+      if (path.includes('/tests/')) continue;
+      if (RAW_SQL_DEBT.has(path)) continue;
+
+      for (const statement of authoredSql(source.text)) {
+        violations.push(
+          violation(
+            path,
+            1,
+            'module-sql-goes-through-adapter',
+            `this module authors SQL — "${statement}…". Use the Query Adapter ` +
+              '(core/query): it binds parameters in textual order, quotes for the ' +
+              'running dialect, injects the tenant predicate, and orders SET ' +
+              'assignments so MySQL agrees with Postgres. Dialect SQL in a module ' +
+              'is what produced B19-002 and B26-002 (§4.10 / ADR 0007)',
+          ),
+        );
+      }
+
+      for (const [tell, why] of DIALECT_TELLS) {
+        if (source.text.includes(tell)) {
+          violations.push(
+            violation(path, 1, 'module-sql-goes-through-adapter', `"${tell}" — ${why} (§4.10)`),
+          );
+        }
+      }
+    }
+
+    return violations;
+  },
+};
+
+/**
+ * The debt list only shrinks.
+ *
+ * A rule about a rule, and worth the twenty lines: an allowlist nobody checks
+ * grows, and a growing allowlist is indistinguishable from having no rule. This
+ * fails if an entry names a file that no longer authors SQL — which means
+ * somebody migrated it and left the line behind, and the next person to add SQL
+ * there would be silently permitted.
+ */
+export const rawSqlDebtIsCurrent = {
+  name: 'raw-sql-debt-is-current',
+  description: 'The raw-SQL allowlist names only files that still need it (§4.10.3)',
+  run(sources) {
+    const byPath = new Map(sources.map((source) => [source.relativePath, source]));
+    const violations = [];
+
+    for (const path of RAW_SQL_DEBT) {
+      const source = byPath.get(path);
+      if (!source) {
+        violations.push(
+          violation(path, 1, 'raw-sql-debt-is-current', 'this file is gone — remove its debt entry'),
+        );
+        continue;
+      }
+      const stillRaw =
+        authoredSql(source.text).length > 0 ||
+        DIALECT_TELLS.some(([tell]) => source.text.includes(tell));
+
+      if (!stillRaw) {
+        violations.push(
+          violation(
+            path,
+            1,
+            'raw-sql-debt-is-current',
+            'this file no longer authors SQL — delete its line from RAW_SQL_DEBT so the ' +
+              'next statement written here is caught rather than permitted',
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};

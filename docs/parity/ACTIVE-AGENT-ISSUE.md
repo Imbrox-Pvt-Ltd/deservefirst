@@ -36,7 +36,7 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 ## Standing instructions (all roles)
 
-Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.9**, §4.6–§4.8, §5, §6 R1–R29, §9.11–§9.19:
+Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.9**, **§4.10 Query Adapter**, §4.6–§4.8, §5, §6 R1–R30, §9.11–§9.21:
 
 1. **≥ ~20 hours** planned per pack from Batch **25** onward (§3.6.1 — raised 2026-08-09; Batches 18–24 undersized on ~15–45m walls). Analyst owns volume: hour-budget table must **total ≥20h**. Sub-hour ACCEPTs are an undersize miss, not a win.  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
@@ -46,29 +46,31 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 6. **UI:** `@deservefirst/ui` only (R8). Track A: structure/UX exact (§4.4.3 copy boundary).  
 7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**).  
 8. **Security:** §3.5; store-switch (**R22**); rate limits when API/auth (**R29**).  
-9. Pre-handoff smoke §9.8.1.  
-10. Instruction loop §9.8.2.  
-11. **Do not hand off early.**  
-12. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
+9. **Data access (§4.10 / R30):** **owned** Query Adapter only (not Knex/Kysely/ORM) — no new dialect SQL in module repos (standing debt **B26-DB-001** until foundation lands).  
+10. Pre-handoff smoke §9.8.1.  
+11. Instruction loop §9.8.2.  
+12. **Do not hand off early.**  
+13. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
 
 ## Current batch (source of truth)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `26` |
-| **Title** | ≥20h: Gift cards first real + Settings/partner i18n + discount↔order + catalog per-buyer |
-| **Status** | `WAITING_ANALYST_VERIFY` — Gift cards shipped as a real product (B26-001); discount↔order join closed (B26-003); Settings + Partner Team/Payouts on keys (B26-006); catalog per-buyer shipped (B26-004). Three live bugs found by exercising it: B26-002 MySQL `SET` order, B26-003 orders that did not add up, B26-005 hyphenated modules invisible to tooling. **G stays blocked (B25-005).** Wall 7h04m. |
-| **Gaps in scope** | Gift cards product (B24-004 remainder); discount↔order join; Settings + Partner Team/Payouts i18n; catalog per-buyer; B25-005 blocked until SC captures; soft Pages `backAction` / Org `'No entity'` |
-| **Detail brief** | `docs/parity/batches/BATCH-26-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `27` |
+| **Title** | ≥20h: owned Query Adapter foundation (B26-DB-001 / §4.10) |
+| **Status** | `WAITING_ANALYST_VERIFY` — owned Query Adapter foundation landed (B27-001) with 39 both-dialect tests; B26-002's class made **unwritable** by assignment ordering (B27-002); tenant scope **injected** (B27-003); gift-cards + discounts migrated, module SQL 17 → 15 (B27-004); fitness refuses new raw SQL and the allowlist only shrinks (B27-005). Found a fourth silently-excluded test folder — 50 tests were never running (B27-006). Wall 7h22m. |
+| **Gaps in scope** | **B26-DB-001** Query Adapter foundation: fluent + graph + fillable/guarded + fitness + 2–3 pilot repos (gift-cards deduct + neighbour). Not full SQL extinction. |
+| **Detail brief** | `docs/parity/batches/BATCH-27-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2 dual tracks, §3.5–§3.20, **§3.6.1 ≥~20h**, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.20 |
-| **Out of scope** | Fake ads metrics, inventing §4.4.2 without captures, npm `@shopify/*`, claiming R20 fully done, SKIP LOCKED theatre |
+| **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, §4.9, §4.6, §5–§6 R1–R30 · ADR 0002 · §9.20–§9.21 |
+| **Out of scope** | Knex/Kysely/Prisma/Drizzle/TypeORM as app path; full module rewrite; Postgres cutover; fake §4.4.2; claiming all raw SQL gone |
 
-**Previous batch:** `25` — **ACCEPT** Discounts purchase-proven + place→claim; Files/Inventory/App-ads i18n; LIVE_ARTICLE; ads detail honesty; B25-006/007/008 money/host bugs. Rework wall ~6h33m (E still blocked).  
-**Queued next:** after 26 — SEO/migration or Gift-cards checkout depth / operator i18n.  
-**Human 2026-08-09 (sizing):** ≥~20h floor binding from Batch 25 onward.
+**Previous batch:** `26` — **ACCEPT** Gift cards product + B26-002 SET-order + discount↔order + catalog adoptions + Settings/partner Team/Payouts i18n. Wall ~7h04m (undersize, B–F complete). G still blocked (B25-005).  
+**Queued next after 27:** adapter migrate-on-touch / sweep; Gift-cards checkout apply; remaining Settings/operator/Themes i18n; SEO/migration.  
+**Human 2026-08-09 (sizing):** ≥~20h floor binding from Batch 25 onward.  
+**Human 2026-08-10:** owned Query Adapter only — start foundation now.
 
-**Analyst 2026-08-10 Batch 25 ACCEPT:** demo ORD-0004/5 **4549** vs ORD-0006 **4999**; TENOFF used 2/5; Files/Inventory `fr`; ads detail honesty + Nightshift **422**; ads.decide 403; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-10 Batch 26 ACCEPT:** ORD-0007 TENOFF −$4.50 / total $45.49; gift cards `•••• 46V5` + honesty; Settings/Partner `fr`; R22 + ads.decide 403. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,26 +81,26 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-26-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
-3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**, **§9.20**  
-4. ADR 0006  
-5. Gaps B24-004 Gift cards; Batch 25 follow-ups (discount↔order; Settings/partner i18n)  
+2. `docs/parity/batches/BATCH-27-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.21**  
+4. ADR 0002  
+5. Gap **B26-DB-001**; keep Batch 26 gift-card SET-order + discount claim behaviour  
 
-### Implementation rules (Batch 26)
+### Implementation rules (Batch 27)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream B (primary):** first **real** Gift cards product — no fake metrics (R5).  
-3. **Stream C:** persist which discount code landed on the order.  
-4. **Streams D–E:** Settings subtree + Partner Team/Payouts onto keys.  
-5. **Stream F:** catalog per-buyer slice or named honest gap.  
-6. **Stream G:** §4.4.2 only if SC captures exist; else leave B25-005 blocked.  
-7. **Stream H:** store-isolation + ads.decide; `@deservefirst/ui` only.  
-8. Do **not** invent ads delivery/metrics; do not add SKIP LOCKED theatre.  
+2. **Owned Query Adapter only** — no Knex/Kysely/Prisma/Drizzle/TypeORM.  
+3. Build on `MysqlExecutor` + `guardExecutor` + `SqlDialect` / Binder / ListEngine / AggregateRepository — do not discard tenant safety.  
+4. Completeness bar §4.10.2 — not a `SELECT *` skeleton (**R10/R30**).  
+5. Fitness refuses new raw dialect SQL in module infra; pilot gift-cards + ≥1 neighbour.  
+6. Preserve B26-002 SET-order semantics on deduct.  
+7. **Stream H:** store-isolation + ads.decide; QueryGuard on every store-scoped statement.  
+8. Do **not** claim full SQL extinction; remaining files = migrate-on-touch / later sweeps.  
 9. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser proof.  
+1. Pre-handoff smoke + browser/API proof of pilots.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -114,22 +116,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 26: ≥~20h — Gift cards first real + Settings/partner i18n +
-discount↔order join + catalog per-buyer.
+Current batch = Batch 27: ≥~20h — owned Query Adapter foundation (B26-DB-001 / §4.10).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-26-AGENT-BRIEF.md.
-Ship first real Gift cards product (no fake metrics); record which discount code on the order;
-Settings + Partner Team/Payouts i18n; catalog per-buyer or named gap; keep store-isolation + ads.decide green.
-Do not invent §4.4.2 tables without SC captures. @deservefirst/ui only.
-If wall < 10h, list skipped streams in BLOCK B.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-27-AGENT-BRIEF.md.
+Build the owned fluent/graph Query Adapter on MysqlExecutor + QueryGuard + SqlDialect
+(not Knex/Kysely/ORM). Fillable/guarded writes; both-dialect tests; fitness ban on new
+raw SQL in module infra; pilot gift-cards deduct (+ neighbour). Keep store-isolation + ads.decide green.
+If wall < 10h, list skipped streams in BLOCK B. Skeleton SELECT* wrapper = fail.
 
 Use:
-- docs/parity/batches/BATCH-26-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6, §9.20
-- docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B24-004, B25-005, Batch 25 follow-ups)
+- docs/parity/batches/BATCH-27-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.21
+- docs/adr/0002-*.md (Postgres/RLS direction — adapter must stay Guard-compatible)
+- docs/parity/GAP-REGISTER.md (B26-DB-001)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -141,26 +142,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 26
+batch: 27
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Gift cards; discount on order; Settings/partner i18n; catalog per-buyer»
-gaps_not_fixed: «stretch or none»
+gaps_claimed_fixed: «e.g. Query Adapter foundation; fitness; gift-cards pilot»
+gaps_not_fixed: «remaining raw-SQL islands / sweeps — or none in-scope»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «Gift cards create/list — no fake metrics»
-2. «order shows which discount code»
-3. «Settings + Partner locale flip»
-4. «catalog per-buyer or named gap»
-5. «store-isolation + ads.decide gated»
+1. «pilot paths + isolation + ads.decide»
+2. «fitness falsify/restore»
+3. «both-dialect tests named»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «R20 remaining; or none»
-extensibility_note: «gift cards / discount join / i18n»
-standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch + ≥20h wall honesty noted»
+risks_or_followups: «wall vs ≥20h; migrate-on-touch list; …»
+extensibility_note: «adapter surface / pilots»
+standards_self_check: «no R1–R30 — or list; especially R30 / R7 / R10; ≥20h wall honesty»
 ### END_PARITY_HANDOFF
 ```
 
@@ -168,14 +167,14 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 
 ## ANALYST — START HERE
 
-1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Gift cards + discount↔order + Settings/partner i18n + catalog; **≥~20h** wall honesty.  
-3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
-4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
-5. **Security (mandatory):** switch stores — REJECT **R22** if foreign data visible. Confirm `ads.decide` still merchant-forbidden.  
-6. Confirm R13/R8/R5. Give coder **concrete** feedback.  
+1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Verify adapter completeness vs §4.10.2; pilots; fitness; **≥~20h** wall honesty.  
+3. Confirm no Knex/Kysely/ORM path; QueryGuard not bypassed (**R7**).  
+4. Spot-check gift-cards SET-order still correct after pilot.  
+5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
+6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 26 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 27 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -189,9 +188,9 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §3.6.1 ≥20h, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13, §9.20).
-Browser proof required — Gift cards + discount↔order + Settings/partner i18n; wall honesty vs ≥20h brief.
-Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.21).
+Verify owned Query Adapter foundation — not a skeleton; fitness + pilots; wall honesty vs ≥20h brief.
+**Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -206,20 +205,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 26
+batch: 27
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
+reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «Gift cards + discount join + i18n + smoke + wall vs ≥20h»
+- «adapter surface + fitness + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 26|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 27|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 26 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~7h04m undersize but B–F complete (not R9). ORD-0007 TENOFF −$4.50 / $45.49; gift cards `•••• 46V5` + checkout honesty; Settings/Partner `fr`; catalog Demo Store 2 products; R22 + ads.decide 403. G still blocked. |
+| Feedback for coder | Batch **27** ≥20h: owned Query Adapter foundation (B26-DB-001). Pilot gift-cards off `CURRENT_TIMESTAMP(3)`. Soft: key OrderDetail `Discount · code`; remaining Settings/nav/Themes i18n; gift-card checkout apply is its own pack. Do not invent §4.4.2. |
 
 ---
 
@@ -290,6 +299,47 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 27 — owned Query Adapter foundation (B26-DB-001 / §4.10)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T08:04:26Z` |
+| ended_at | `2026-08-10T15:26:11Z` |
+| Wall | **7 hours 22 minutes** against a ≥21h pack. Short of the floor and reported as measured. **A–H all landed**; nothing was left un-attempted, and no stream was thinned to fit. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1894 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Inventory + contract** | yes | B | Measured **54** files authoring SQL (brief said ~48), 17 in module infra. ADR 0007 written: what each existing piece keeps, absorbs or hands over. |
+| **B · Fluent builder** | yes | B | select/where/whereIn/join/leftJoin/groupBy/having/orderBy/limit/offset/distinct/count/sum, both dialects. |
+| **C · Writes + mass assignment** | yes | B | insert/update/delete, fillable-guarded with six columns always guarded, versioned update in the WHERE. |
+| **D · Graph read** | yes | B | Manifest fields, filters, ranges, search, **keyset** paging with an id tie-break, soft delete, injected tenant. |
+| **E · Fitness** | yes | B | Two rules; both falsified and restored. `tenant-scope` updated — it was about to fail the migrated files for getting safer. |
+| **F · Pilots** | yes | B | gift-cards and discounts: six methods, zero SQL constructs left in either file. |
+| **G · Transactions** | partial | B | `query.transaction()` exists and **refuses honestly** when the runner cannot open one, rather than pretending to be atomic. The MySQL pool driver is not wired for sessions — named as the next piece rather than faked. |
+| **H · Security** | yes | B | QueryGuard untouched and still the only exit; isolation smoke green; `ads.decide` **403**; no second DB client. |
+
+### What this pass actually found
+
+**B26-002 is no longer a bug that was fixed — it is a bug that cannot be written.** `orderAssignments` sorts a `SET` list so every expression sees the pre-update row on both engines, and refuses a genuine cycle rather than picking one. The gift-card repository no longer says which order to use, and gets the right one.
+
+**The tenant predicate is injected, and its absence is refused.** A store-scoped read with no store in context throws instead of running unscoped. Proven live: the same card and the same discount are invisible from the wrong store, with neither repository naming a tenant.
+
+**Fifty tests were never running** (B27-006). The glob was one level deep, the file's own comment records the same mistake twice before, and the fix each time was a slightly longer version of it. Recursive now — which also surfaced eleven mailer tests nobody had ever run.
+
+### Debt left explicit
+
+- **15 module files still author SQL**, plus storefront (9) and auth (9). Carried as a dated allowlist CI only lets shrink. **No claim of SQL extinction.**
+- **Transactions are declared, not delivered.** The API exists and refuses honestly; a transactional MySQL runner is the next piece.
+- `ListEngine` / `SqlAggregateRepository` still run their own statements — reconciled in a sweep rather than rewritten under time pressure.
+- No Postgres cutover attempted; the adapter is tested against the Postgres dialect, not a Postgres server.
+
+---
+
+### Batch 26, kept for the record (ACCEPTed)
 
 **Batch 26 — Gift cards first real + discount↔order + Settings/partner i18n + catalog per-buyer**
 

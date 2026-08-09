@@ -36,17 +36,22 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const TEST_GLOBS = [
   'packages/**/tests/**/*.test.mjs',
   'apps/api/tests/**/*.test.mjs',
-  'apps/api/src/modules/**/tests/**/*.test.mjs',
   /**
-   * Platform capabilities that sit BESIDE modules/ — auth, apps.
+   * ANY `tests/` folder under the API, at any depth.
    *
-   * A wildcard rather than one line per capability. This was a list, and it
-   * silently excluded auth's tests until somebody noticed; the fix at the time
-   * was to add auth to the list, so when `apps` arrived — with the OAuth rules
-   * on it — its tests were silently excluded too, and CI stayed green while
-   * running none of them. A list that has failed this way twice is not a list.
+   * This has now failed the same way three times. It was a list of
+   * capabilities, and auth's tests were silently excluded; the fix was to add
+   * auth to the list, so `apps` was excluded when it arrived. That fix was
+   * a single-wildcard pattern one level deep — so when the Query Adapter landed in
+   * `src/core/query/tests/` its thirty-nine tests were silently excluded too,
+   * and CI reported green while running none of them.
+   *
+   * Every fix so far has been a slightly longer version of the same mistake.
+   * A depth-limited pattern is a list with extra steps, so this one is
+   * recursive: a `tests/` folder anywhere under `apps/api/src` runs, including
+   * `modules/`, which the separate module line used to cover.
    */
-  'apps/api/src/*/tests/**/*.test.mjs',
+  'apps/api/src/**/tests/**/*.test.mjs',
   // The web app has pure logic worth testing too — URL building for the OAuth
   // callback, list-state parsing. Its tests import .ts directly, which is why
   // the runner strips types below.

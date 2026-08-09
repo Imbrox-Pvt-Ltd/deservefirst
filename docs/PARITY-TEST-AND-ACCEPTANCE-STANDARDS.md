@@ -32,6 +32,7 @@ Every session that tests or implements must treat these as law, in this order wh
 - Admin: Next.js App Router (`apps/web`)  
 - UI: `@deservefirst/ui` only — **no `@shopify/*` packages** (ADR 0006)  
 - DB target: Postgres + RLS; interim MySQL + QueryGuard (ADR 0002) — no external tenants on interim  
+- **Data access:** all persistence goes through the **platform Query Adapter** (§4.10) — domain/application never author dialect SQL; MySQL → Postgres must be a config/dialect flip, not a repo rewrite  
 - Competitor names in shipped code / UI / public docs: **forbidden** (use SC / MP / WTO aliases)  
 
 **Doc reconciliation debt:** REQUIREMENT still mentioning NestJS / Remix / Polaris-rethemed / Drizzle is **stale relative to ADRs**. Agents must not “fix” the stack toward Nest/Remix/Polaris. A human/REQUIREMENT owner should update that doc to match ADRs; until then this table + ADRs are authoritative.
@@ -60,7 +61,7 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R29 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money — never via `@shopify/*`. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R30 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money/**Query Adapter (§4.10)** — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
@@ -513,11 +514,13 @@ These apply to every line written for parity work.
 - Extend via **events, hooks, webhooks, UI slots, providers** — never by editing another module’s internals
 - Merchants / themes / apps: **API only** — no direct DB, no ad-hoc SQL endpoints, no “temporary” admin SQL
 - Tenant isolation is mandatory; never weaken QueryGuard / RLS for convenience
+- **Persistence:** repositories talk to the **Query Adapter** (§4.10), not to dialect SQL strings. Application/domain never import executors or dialects.
 
 ### 4.2 Design for change (manageable later)
 
 - Configuration and behaviour in manifests, settings schema, branding tokens, feature flags — **not** string literals scattered in UI
 - One abstraction for a repeated pattern (list delete, archive, bulk, import) — not twelve one-off copies
+- **One Query Adapter** for all SQL shapes (§4.10) — not forty-eight repository dialects that must be rewritten when MySQL leaves
 - Versioned events and dated API versions for anything apps depend on
 - Migrations: expand → migrate → contract; no silent destructive schema edits
 - Naming and URLs stable enough that theme/app ports do not thrash
@@ -740,6 +743,78 @@ REJECT|DEBT R20: <file> hardcoded "<string>" → move to i18n key <suggested.key
 REJECT|DEBT R21: <screen> price shown as <literal> → use formatMoney/Money + store currency
 ```
 
+### 4.10 Data access / Query Adapter (binding — human 2026-08-10)
+
+**Problem (verified):** today most of `apps/api` persistence is **hand-written SQL strings** in module repositories (~48 files). Shared pieces already exist (`SqlDialect`, `QueryExecutor` + QueryGuard, `Binder`, `ListEngine` / list `query-compiler`, `SqlAggregateRepository`, manifest `schema-builder`) — but they are **not** a complete query API. Dialect leaks (`CURRENT_TIMESTAMP(3)`, hardcoded backticks/`?`, MySQL `SET` left-to-right semantics, shared param arrays) have already caused live bugs (B19-002 session revoke, B26-002 gift-card SET order). When MySQL is retired for Postgres + RLS (ADR 0002), rewriting every repository is unacceptable.
+
+**Product decision (binding — human 2026-08-10):** DeserveFirst builds an **owned Query Adapter** — a TypeScript data-access layer with the *standards* of Laravel’s query builder / Eloquent mass-assignment discipline and Magento’s resource-model separation, **without** PHP. **Do not** adopt Knex, Kysely, Prisma, Drizzle, or TypeORM as the app query path. Live boot stays `MysqlExecutor` → `guardExecutor` (ADR 0002); the owned adapter is the only API modules call; Postgres later is a driver behind the same adapter. Shape examples the API must support (names illustrative — own the types):
+
+```ts
+// Graph / entity read (Medusa-style intent)
+const { data } = await query.graph({
+  entity: 'company',
+  fields: ['id', 'name'],
+  filters: { name: 'ACME' },
+});
+
+// Fluent table builder (Laravel-style intent)
+const rows = await query
+  .table('users')
+  .select(query.raw.count().as('user_count'), 'status')
+  .where('status', '<>', 1)
+  .groupBy('status')
+  .get();
+
+// Write model with mass-assignment allow-list (Eloquent-style intent)
+await UserModel.create({ name, email }); // only fillable attributes accepted
+```
+
+#### 4.10.1 Non-negotiable architecture
+
+| Rule | Binding meaning |
+|---|---|
+| **Single exit to the database** | Only the Query Adapter (and its dialect drivers) may call `QueryExecutor` / pools. Module `domain/` and `application/` never see SQL, placeholders, or dialect names. |
+| **Dialect isolation** | Every engine difference lives behind `SqlDialect` (or successor): quoting, placeholders, case-insensitive match, timestamps, `RETURNING` vs `affectedRows`, JSON, boolean, money column pairs. **No** `` `backticks` `` / `$n` / `?` / `CURRENT_TIMESTAMP(3)` / `ILIKE` authored in module repositories. |
+| **Tenant safety** | Every store-scoped statement still passes QueryGuard (MySQL interim) and remains RLS-ready for Postgres. The adapter **injects** store/org scope from ambient context — repositories do not “remember” to add `store_id` by habit alone. |
+| **Bound parameters only** | User/filter values never concatenated into SQL. Binder (or adapter equivalent) enforces textual order = bind order; fitness refuses the B19-002 shape. |
+| **Writes are confirmed** | Mutations use `execute` / `affectedRows` (or dialect `RETURNING`) — never “fire `query()` and assume.” Optimistic concurrency stays in the aggregate write path. |
+| **Mass-assignment discipline** | Create/update paths declare **fillable** (or **guarded**) attribute allow-lists at the persistence model / resource mapping. API bodies cannot set `id`, `storeId`, `version`, role escalation fields, or money internals by smuggling keys. |
+| **Schema single source** | Column types and filterable/sortable fields come from module resource manifests + shared column mapping — not a second ad-hoc schema in each repo. |
+| **Transactions** | Multi-step money/auth writes run in an adapter transaction API (begin/commit/rollback or unit-of-work), not open-coded driver sessions in modules. |
+| **Owned only — no second ORM/builder** | **Forbidden** as the app query path: Knex, Kysely, Prisma, Drizzle, TypeORM (or thin re-exports). The fluent/graph API is **DeserveFirst-owned** on `QueryExecutor` + QueryGuard + `SqlDialect`. Adding an external SQL builder for module use is **R30** (and **R7** if it bypasses Guard). |
+
+#### 4.10.2 Completeness bar (not a skeleton)
+
+A “Query Adapter” stub that only wraps `SELECT *` is **R10 / R30**. Before claiming the adapter foundation done, it must support — with **both dialects tested** — at least:
+
+1. **Entity graph / resource read** — fields, filters, sorts, pagination (keyset or cursor), soft-delete, tenant scope  
+2. **Fluent table API** — `select` / `where` / `whereIn` / `join` / `leftJoin` / `groupBy` / `orderBy` / `limit` / aggregates (`count`, `sum`)  
+3. **Writes** — insert / update / delete (soft + hard where allowed) with fillable/guarded + version checks  
+4. **Expressions** — dialect-neutral `now()`, comparisons, null-safe ops; raw SQL only inside the adapter with explicit review  
+5. **Money columns** — amount+currency pairs via shared column mapping (never one column of `number`)  
+6. **JSON / list filters** — whatever ListEngine already promises, without per-module string builders  
+7. **Transactions + claim/release patterns** — e.g. discount redemption (Batch 25) must be expressible without dialect SQL in the module  
+8. **Fitness gates** — CI rules refuse new raw SQL in `modules/*/infrastructure` outside an allowlisted migration window; refuse unbound placeholders; refuse unguarded executors  
+
+Complex storefront queries (today’s large `sql-storefront-data.ts`) migrate onto the same adapter — they do **not** get a permanent exemption to “keep raw SQL forever.” Temporary dated debt rows are allowed; silent new raw SQL is not.
+
+#### 4.10.3 Migration posture (standing multi-batch debt)
+
+This is **not** one parity micro-batch. Treat as standing engineering debt with explicit packs:
+
+| Phase | Outcome |
+|---|---|
+| **Foundation** | Own Query Adapter API + drivers + fitness rules; prove ListEngine + AggregateRepository sit on it (or are replaced by it) without behaviour regress; both-dialect tests for placeholders, timestamps, `affectedRows`/`RETURNING`, SET-order-safe updates |
+| **Migrate-on-touch** | Any batch that edits a repository moves that file (or the statements it touches) onto the adapter — same rule as ADR 0006 UI migration. New modules **must** use the adapter from day one (**R30** if they ship raw dialect SQL). |
+| **Sweep packs** | Dedicated ≥~20h batches retire remaining raw SQL islands (auth, orders, checkout, storefront) until grep for dialect SQL outside the adapter is empty (or only allowlisted adapter internals remain). |
+| **Postgres return** | `DATABASE_URL` flip + RLS per ADR 0002 — **no** module SQL rewrite if §4.10 held. |
+
+Analyst REJECT **R30** when a batch adds or expands raw dialect SQL in module infrastructure without adapter use or dated debt. Analyst REJECT **R7** if a “builder” bypasses QueryGuard.
+
+#### 4.10.4 What already counts as progress (do not throw away)
+
+Keep and extend: `SqlDialect`, guarded `QueryExecutor`, `Binder`, `ListEngine` / query-compiler, `SqlAggregateRepository`, manifest schema-builder, QueryGuard, column-mapping. The gap is **completeness + enforcement** (fluent/graph API, mass-assignment, fitness ban on new raw SQL, migrate storefront/auth/orders), not greenfield invention that discards tenant safety.
+
 ---
 
 ## 5. Acceptance rules
@@ -779,6 +854,7 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 31. **Privacy/GDPR (§3.18)** when PII/export/erase in scope — **R28**  
 32. **Rate limit / abuse (§3.5.7)** when auth/API touched — **R29**  
 33. **SC snapshot pin (§3.20)** on Track A briefs  
+34. **Query Adapter (§4.10):** new or substantially changed persistence uses the platform Query Adapter (or dated migrate-on-touch debt); no new dialect SQL in module repos; QueryGuard not bypassed — **R30** / **R7**  
 
 Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
@@ -819,8 +895,9 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R27 | **A11y depth miss** — touched UI fails focus/contrast/name/ARIA basics without debt — violates **§3.17** / §5.30 |
 | R28 | **Privacy / data-rights miss** — export/erasure/consent path in scope but fake, missing, or lies about deletion — violates **§3.18** / §5.31 |
 | R29 | **Rate-limit / abuse miss** — auth/API/sensitive write in scope with no throttle/quota behaviour and no gap debt — violates **§3.5.7** / §5.32 |
+| R30 | **Raw dialect SQL / Query Adapter bypass** — new or touched module persistence authors MySQL/Postgres SQL strings, hardcoded placeholders/quoting/timestamps, or a second DB client that skips the platform Query Adapter / QueryGuard, without dated §4.10 migrate debt — violates **§4.10** / §5.34 / ADR 0002 (also **R7** if Guard bypassed; **R10** if unmanageable later) |
 
-When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money rejects, name **store handles + resource ids** for **R22**, and cite **track: A|B** for **R23**.
+When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, and name the SQL file/statement for **R30**.
 
 ---
 
@@ -951,7 +1028,7 @@ Speed comes from **fewer REJECT loops** and **clearer briefs**, never from skipp
 | Issue file = source of truth | Coding agent cannot invent next batch |
 | Browser ACCEPT (analyst) | Catches R5/R9 the coding agent misses |
 | Larger coherent packs (**≥~20h** planned) | Less context-loss than micro-batches; fewer ACCEPT loops on tiny wedges |
-| Rejection codes R1–R13 | Shared language; no “accept for now” |
+| Rejection codes R1–R30 | Shared language; no “accept for now” (includes **R30** Query Adapter) |
 
 **What has leaked time (fix these)**
 
@@ -1085,6 +1162,11 @@ ADRs + §0 stack truth (Fastify, Next.js App Router, `@deservefirst/ui`, interim
 ### 9.20 Batch sizing floor → ≥~20h (human 2026-08-09) — binding
 
 Human asked to raise pack sizing from ~4.5–6h / ~5–6h to a **minimum ~20 hours** if that yields better depth. Binding detail is **§3.6.1** (raised 2026-08-09). Applies from **Batch 25** onward. Batches 18–24 undersized on ~13–45m walls are documented as analyst volume misses, not velocity wins. Undersize signal after the raise: wall **&lt; ~10h**. First brief under the new floor: `docs/parity/batches/BATCH-25-AGENT-BRIEF.md`.
+
+### 9.21 Query Adapter — no scattered SQL (human 2026-08-10) — binding
+
+Human: SQL currently lives in many files; later MySQL → Postgres (and ongoing security) make that unmanageable. **All database queries must route through a single adapter layer** with Laravel/Magento-grade standards (fluent/graph query API, fillable/guarded mass-assignment, dialect isolation) — TypeScript, not PHP. Binding detail is **§4.10**; rejection **R30**. Standing debt **B26-DB-001**.  
+**Decision locked 2026-08-10:** **owned Query Adapter only** — not Knex/Kysely/Prisma/Drizzle/TypeORM. Extend `MysqlExecutor` + QueryGuard + `SqlDialect` / Binder / ListEngine / AggregateRepository; do not discard tenant safety for a skeleton wrapper. Prefer a dedicated ≥~20h foundation pack after the current commerce pack unless human reorders.
 
 ---
 

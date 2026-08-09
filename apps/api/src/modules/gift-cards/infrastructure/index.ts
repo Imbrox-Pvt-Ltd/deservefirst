@@ -12,11 +12,20 @@
 
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
-import { Binder, writerFor } from '../../../core/database/bind';
 import { SqlAggregateRepository } from '../../../core/database';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
-import { requireStoreContext } from '../../../core/tenant-context';
+import {
+  add,
+  caseWhen,
+  col,
+  compare,
+  isNull,
+  now,
+  or,
+  sub,
+  type Query,
+} from '../../../core/query';
 import type { GiftCard, GiftCardStatus } from '../domain';
 
 interface GiftCardRow extends Record<string, unknown> {
@@ -41,6 +50,12 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
     executor: QueryExecutor,
     dialect: SqlDialect,
     protected readonly resource: ResourceDefinition,
+    /**
+     * The Query Adapter. The two statements that move money go through it; the
+     * reads this class inherits from `SqlAggregateRepository` have not migrated
+     * yet and are dated debt rather than an exception (§4.10.3).
+     */
+    private readonly query: Query,
   ) {
     super(executor, dialect);
   }
@@ -81,17 +96,21 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
    * Store-scoped like everything else, which also means a code issued by one
    * shop cannot be spent at another even if somebody types it there.
    */
+  /**
+   * A card by its hash — the lookup a shopper's typed code becomes.
+   *
+   * Store-scoped by the adapter rather than by this method remembering, which
+   * also means a code issued by one shop cannot be spent at another even if
+   * somebody types it there.
+   */
   async findByHash(codeHash: string): Promise<GiftCard | null> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${q('gift_cards')}
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('giftCards.byHash').storeId as string)}
-          AND ${q('code_hash')} = ${bind.add(codeHash)}
-          AND ${q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<GiftCardRow>(statement.sql, statement.parameters);
-    return rows[0] ? this.toDomain(rows[0]) : null;
+    const row = await this.query
+      .table<GiftCardRow>(this.tableName)
+      .where('code_hash', codeHash)
+      .whereNull('deleted_at')
+      .first();
+
+    return row ? this.toDomain(row) : null;
   }
 
   /**
@@ -103,72 +122,65 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
    * Subtracting in the database, conditional on there being enough, means the
    * second affects no row and the caller is told.
    *
-   * `status` is recomputed in the same statement rather than in a second one, so
-   * a spent card can never sit in the list still reading `active`.
+   * **Written through the Query Adapter (ADR 0007), and the SET order is no
+   * longer this file's problem.** Batch 26 fixed B26-002 here by hand — status
+   * assigned before the balance moves, with a comment begging the next reader
+   * not to tidy it. The adapter now derives that order from the expressions
+   * themselves, so the bug is not fixed but unwritable: see `orderAssignments`.
+   *
+   * The store predicate is injected too. This method no longer names a tenant.
    */
   async deduct(id: string, amountMinor: number): Promise<boolean> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    /**
-     * `status` is assigned BEFORE `balance_minor`, and that order is load-bearing.
-     *
-     * MySQL evaluates the assignments in a `SET` list left to right, and a later
-     * expression sees the NEW value of a column assigned earlier. Postgres
-     * evaluates every assignment against the old row. So a statement that
-     * decrements the balance first and then computes a status from
-     * `balance_minor - ?` subtracts the amount twice on MySQL and once on
-     * Postgres — the same statement, two answers.
-     *
-     * It was written that way, and a £50 card with £10 spent came back marked
-     * `used` with £40 still on it: a customer's remaining balance destroyed by a
-     * partial redemption. Computing the status first means both dialects read
-     * the pre-spend balance, and `balance_minor <= ?` is exactly "this spend
-     * takes everything" given the `>= ?` guard in the WHERE.
-     *
-     * `gift-card-statement.test.mjs` asserts the ordering, because a reader
-     * tidying this into a more natural order would reintroduce it silently.
-     */
-    const sql = `UPDATE ${q('gift_cards')}
-        SET ${q('status')} = CASE
-              WHEN ${q('status')} = 'disabled' THEN 'disabled'
-              WHEN ${q('balance_minor')} <= ${bind.add(amountMinor)} THEN 'used'
-              ELSE 'active' END,
-            ${q('balance_minor')} = ${q('balance_minor')} - ${bind.add(amountMinor)},
-            ${q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('giftCards.deduct').storeId as string)}
-          AND ${q('id')} = ${bind.add(id)}
-          AND ${q('status')} <> 'disabled'
-          AND ${q('balance_minor')} >= ${bind.add(amountMinor)}
-          AND (${q('expires_at')} IS NULL OR ${q('expires_at')} > CURRENT_TIMESTAMP(3))
-          AND ${q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    const result = await writerFor(this.executor, 'giftCards.deduct').execute(
-      statement.sql,
-      statement.parameters,
-    );
-    return result.affectedRows > 0;
+    const affected = await this.query
+      .table(this.tableName)
+      .where('id', id)
+      .where('status', '<>', 'disabled')
+      // Enough left to take. The guard that makes two simultaneous spends safe.
+      .where('balance_minor', '>=', amountMinor)
+      .whereCondition(or(isNull(col('expires_at')), compare(col('expires_at'), '>', now())))
+      .whereNull('deleted_at')
+      .update({
+        balance_minor: sub(col('balance_minor'), amountMinor),
+        /**
+         * Derived from the balance BEFORE this spend — which is what the
+         * adapter guarantees on both dialects. `balance_minor <= amount` is
+         * exactly "this spend takes everything", given the `>=` guard above.
+         */
+        status: caseWhen(
+          [
+            { when: compare(col('status'), '=', 'disabled'), then: 'disabled' },
+            { when: compare(col('balance_minor'), '<=', amountMinor), then: 'used' },
+          ],
+          'active',
+        ),
+        updated_at: now(),
+      });
+
+    return affected > 0;
   }
 
   /**
-   * Puts an amount back, capped at what the card was issued for.
+   * Gives back an amount that was claimed for an order which never came to be.
    *
-   * The cap is the same rule the domain enforces for a manual adjustment, and it
-   * is repeated here for the same reason the deduction's floor is: a bug in a
-   * caller must not be able to mint money. A refund that would exceed the face
-   * value affects no row rather than silently inflating the balance.
+   * The ceiling is in the WHERE for the same reason the deduction's floor is: a
+   * bug in a caller must not be able to mint money. A refund that would exceed
+   * the face value affects no row rather than silently inflating the balance.
    */
   async refund(id: string, amountMinor: number): Promise<void> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${q('gift_cards')}
-        SET ${q('balance_minor')} = ${q('balance_minor')} + ${bind.add(amountMinor)},
-            ${q('status')} = CASE WHEN ${q('status')} = 'disabled' THEN 'disabled' ELSE 'active' END,
-            ${q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('giftCards.refund').storeId as string)}
-          AND ${q('id')} = ${bind.add(id)}
-          AND ${q('balance_minor')} + ${bind.add(amountMinor)} <= ${q('initial_balance_minor')}
-          AND ${q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'giftCards.refund').execute(statement.sql, statement.parameters);
+    await this.query
+      .table(this.tableName)
+      .where('id', id)
+      .whereCondition(
+        compare(add(col('balance_minor'), amountMinor), '<=', col('initial_balance_minor')),
+      )
+      .whereNull('deleted_at')
+      .update({
+        balance_minor: add(col('balance_minor'), amountMinor),
+        status: caseWhen(
+          [{ when: compare(col('status'), '=', 'disabled'), then: 'disabled' }],
+          'active',
+        ),
+        updated_at: now(),
+      });
   }
 }

@@ -1,0 +1,257 @@
+/**
+ * Core · query/expression.ts
+ * The things a module may say about a value, without saying SQL.
+ *
+ * This is the vocabulary half of the Query Adapter (ADR 0007). A repository
+ * that wants `balance_minor - 500` must be able to express it, or it will reach
+ * for a string and the whole exercise is pointless — so subtraction, addition,
+ * `CASE`, `COUNT`, `now()` and column references are all values here.
+ *
+ * Two properties every expression carries, and both exist because of bugs:
+ *
+ * **`reads`** — which columns this expression looks at. The update compiler
+ * uses it to guarantee that every assignment sees the row as it was BEFORE the
+ * update, on both dialects. That is B26-002's whole class: MySQL evaluates a
+ * `SET` list left to right and Postgres does not.
+ *
+ * **Values are bound, never rendered.** An expression compiles by APPENDING to
+ * a binder as its text is written, so textual order and bind order are the same
+ * thing by construction — B19-002's whole class.
+ * Layer: core/query.
+ */
+
+import type { Binder } from '../database/bind';
+import type { SqlDialect } from '../list-engine/dialect';
+
+/** What an expression needs to render itself. */
+export interface CompileContext {
+  readonly dialect: SqlDialect;
+  readonly bind: Binder;
+  /** Qualifies a bare column, e.g. with a table alias. */
+  readonly qualify?: (column: string) => string;
+}
+
+export interface Expression {
+  /** Renders to SQL, appending any values to the binder in textual order. */
+  compile(context: CompileContext): string;
+  /** Columns this expression READS. Empty for a literal. */
+  readonly reads: readonly string[];
+}
+
+const isExpression = (value: unknown): value is Expression =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Expression).compile === 'function';
+
+/** Anything a module may pass where a value is expected. */
+export type Valued = Expression | string | number | boolean | Date | null;
+
+/**
+ * Turns a plain value into a bound parameter, or passes an expression through.
+ *
+ * The single funnel every value goes through, which is what makes "user input
+ * is never concatenated" a property of the adapter rather than a habit.
+ */
+export function valueOf(value: Valued): Expression {
+  if (isExpression(value)) return value;
+  return {
+    reads: [],
+    compile: ({ bind }) => bind.add(value),
+  };
+}
+
+/**
+ * Quotes a column reference, one part at a time.
+ *
+ * `customers.id` is TWO identifiers, and quoting it whole produces
+ * `"customers.id"` — a single column with a dot in its name, which does not
+ * exist. That renders as valid SQL and fails at the database with "unknown
+ * column", a long way from the call that wrote it.
+ */
+export function quoteColumn(dialect: SqlDialect, name: string): string {
+  return name
+    .split('.')
+    .map((part) => dialect.quoteIdentifier(part))
+    .join('.');
+}
+
+/** A column reference. Quoted by the dialect, qualified if the query says so. */
+export function col(name: string): Expression {
+  return {
+    reads: [name],
+    compile: ({ dialect, qualify }) =>
+      qualify ? qualify(name) : quoteColumn(dialect, name),
+  };
+}
+
+/**
+ * The database's own clock.
+ *
+ * `CURRENT_TIMESTAMP(3)` is a MySQL spelling and appears in module code today;
+ * this is how it stops. Deliberately the database's clock rather than the
+ * application's: two servers with drifting clocks writing `updated_at` is a
+ * timeline nobody can order.
+ */
+export function now(): Expression {
+  return { reads: [], compile: ({ dialect }) => dialect.now() };
+}
+
+/** Arithmetic, so a balance can move without a module writing SQL. */
+function binary(operator: string, left: Valued, right: Valued): Expression {
+  const a = valueOf(left);
+  const b = valueOf(right);
+  return {
+    reads: [...a.reads, ...b.reads],
+    // Parenthesised: `a - b * c` is not what somebody composing these means.
+    compile: (context) => `(${a.compile(context)} ${operator} ${b.compile(context)})`,
+  };
+}
+
+export const add = (left: Valued, right: Valued): Expression => binary('+', left, right);
+export const sub = (left: Valued, right: Valued): Expression => binary('-', left, right);
+export const mul = (left: Valued, right: Valued): Expression => binary('*', left, right);
+
+/**
+ * A conditional value.
+ *
+ * Present because deriving one column from another is exactly where the
+ * dialects disagree, and a module that cannot express a CASE will express it
+ * as a string instead.
+ */
+export function caseWhen(
+  branches: readonly { when: Condition; then: Valued }[],
+  fallback: Valued,
+): Expression {
+  const otherwise = valueOf(fallback);
+  return {
+    reads: [
+      ...branches.flatMap((branch) => [...branch.when.reads, ...valueOf(branch.then).reads]),
+      ...otherwise.reads,
+    ],
+    compile: (context) => {
+      // Branches first, in order, so the binder collects their values in the
+      // order they are written — the fallback's value comes last because that
+      // is where it appears.
+      const rendered = branches
+        .map(
+          (branch) =>
+            `WHEN ${branch.when.compile(context)} THEN ${valueOf(branch.then).compile(context)}`,
+        )
+        .join(' ');
+      return `CASE ${rendered} ELSE ${otherwise.compile(context)} END`;
+    },
+  };
+}
+
+// --- conditions -------------------------------------------------------------
+
+/** A boolean expression. Same contract, named apart so intent reads. */
+export interface Condition {
+  compile(context: CompileContext): string;
+  readonly reads: readonly string[];
+}
+
+export type ComparisonOperator = '=' | '<>' | '<' | '<=' | '>' | '>=';
+
+export function compare(left: Valued, operator: ComparisonOperator, right: Valued): Condition {
+  const a = valueOf(left);
+  const b = valueOf(right);
+
+  return {
+    reads: [...a.reads, ...b.reads],
+    compile: (context) => {
+      /**
+       * `= NULL` is never true, in any dialect, and is one of the quietest
+       * wrong answers in SQL — a filter that matches nothing and reports it as
+       * "no results" rather than as a mistake. Rewritten rather than refused,
+       * because comparing to null is a reasonable thing for a caller to do.
+       */
+      if (right === null && (operator === '=' || operator === '<>')) {
+        return `${a.compile(context)} IS ${operator === '=' ? '' : 'NOT '}NULL`;
+      }
+      return `${a.compile(context)} ${operator} ${b.compile(context)}`;
+    },
+  };
+}
+
+export const isNull = (column: Valued): Condition => compare(column, '=', null);
+export const isNotNull = (column: Valued): Condition => compare(column, '<>', null);
+
+export function inList(left: Valued, values: readonly Valued[]): Condition {
+  const target = valueOf(left);
+  return {
+    reads: [...target.reads, ...values.flatMap((value) => valueOf(value).reads)],
+    compile: (context) => {
+      /**
+       * An empty list is `FALSE`, not a syntax error and not "everything".
+       *
+       * `IN ()` does not parse, and the tempting shortcut — dropping the clause
+       * when the list is empty — turns "none of these" into "all rows", which
+       * is a filter that leaks every row it was meant to exclude.
+       */
+      if (values.length === 0) return context.dialect.booleanLiteral(false);
+      const rendered = values.map((value) => valueOf(value).compile(context)).join(', ');
+      return `${target.compile(context)} IN (${rendered})`;
+    },
+  };
+}
+
+export function and(...conditions: readonly Condition[]): Condition {
+  return {
+    reads: conditions.flatMap((condition) => condition.reads),
+    compile: (context) =>
+      conditions.length === 0
+        ? context.dialect.booleanLiteral(true)
+        : conditions.map((condition) => `(${condition.compile(context)})`).join(' AND '),
+  };
+}
+
+export function or(...conditions: readonly Condition[]): Condition {
+  return {
+    reads: conditions.flatMap((condition) => condition.reads),
+    compile: (context) =>
+      conditions.length === 0
+        ? context.dialect.booleanLiteral(false)
+        : conditions.map((condition) => `(${condition.compile(context)})`).join(' OR '),
+  };
+}
+
+/** Case-insensitive containment, spelled by the dialect (ILIKE vs LIKE). */
+export function contains(column: string, term: string): Condition {
+  return {
+    reads: [column],
+    compile: ({ dialect, bind, qualify }) =>
+      dialect.caseInsensitiveLike(
+        qualify ? qualify(column) : quoteColumn(dialect, column),
+        bind.add(`%${term}%`),
+      ),
+  };
+}
+
+// --- aggregates -------------------------------------------------------------
+
+export function count(column?: string): Expression {
+  return {
+    reads: column ? [column] : [],
+    compile: ({ dialect, qualify }) =>
+      column
+        ? `COUNT(${qualify ? qualify(column) : quoteColumn(dialect, column)})`
+        : dialect.countExpression(),
+  };
+}
+
+export function sum(column: string): Expression {
+  return {
+    reads: [column],
+    compile: ({ dialect, qualify }) =>
+      `SUM(${qualify ? qualify(column) : quoteColumn(dialect, column)})`,
+  };
+}
+
+/** Gives an expression a name in the projection. */
+export interface Aliased {
+  readonly expression: Expression;
+  readonly alias: string;
+}
+
+export const as = (expression: Expression, alias: string): Aliased => ({ expression, alias });

@@ -11,11 +11,10 @@
 
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
-import { Binder, writerFor } from '../../../core/database/bind';
 import { SqlAggregateRepository } from '../../../core/database';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
-import { requireStoreContext } from '../../../core/tenant-context';
+import { add, col, compare, isNull, now, or, sub, type Query } from '../../../core/query';
 import type { Discount, DiscountKind, DiscountStatus } from '../domain';
 
 interface DiscountRow extends Record<string, unknown> {
@@ -41,6 +40,8 @@ export class SqlDiscountRepository extends SqlAggregateRepository<Discount, Disc
     executor: QueryExecutor,
     dialect: SqlDialect,
     protected readonly resource: ResourceDefinition,
+    /** The Query Adapter, for the three statements that decide a redemption. */
+    private readonly query: Query,
   ) {
     super(executor, dialect);
   }
@@ -81,17 +82,20 @@ export class SqlDiscountRepository extends SqlAggregateRepository<Discount, Disc
     };
   }
 
+  /**
+   * A discount by its code — the lookup a shopper's typed code becomes.
+   *
+   * Store-scoped by the adapter rather than by this method remembering it
+   * (§4.10), so one shop's promotion is never visible to another.
+   */
   async findByCode(code: string): Promise<Discount | null> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${q('discounts')}
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('discounts.byCode').storeId as string)}
-          AND ${q('code')} = ${bind.add(code)}
-          AND ${q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<DiscountRow>(statement.sql, statement.parameters);
-    return rows[0] ? this.toDomain(rows[0]) : null;
+    const row = await this.query
+      .table<DiscountRow>(this.tableName)
+      .where('code', code)
+      .whereNull('deleted_at')
+      .first();
+
+    return row ? this.toDomain(row) : null;
   }
 
   /**
@@ -104,47 +108,41 @@ export class SqlDiscountRepository extends SqlAggregateRepository<Discount, Disc
    *
    * **Returns whether it counted**, and the caller must act on it. A guard that
    * nobody reads the answer of is not a guard: the eleventh order would simply
-   * proceed at the discounted total with the count sitting still at ten, which
-   * looks tidier in the admin than the over-redemption it is hiding.
+   * proceed at the discounted total with the count sitting still at ten.
+   *
+   * Written through the Query Adapter (ADR 0007) — the claim/release pattern
+   * §4.10.2 names, expressed without a dialect spelling in this module.
    */
   async countRedemption(id: string): Promise<boolean> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${q('discounts')}
-        SET ${q('usage_count')} = ${q('usage_count')} + 1,
-            ${q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('discounts.redeem').storeId as string)}
-          AND ${q('id')} = ${bind.add(id)}
-          AND (${q('usage_limit')} IS NULL OR ${q('usage_count')} < ${q('usage_limit')})`;
-    const statement = bind.finish(sql);
-    const result = await writerFor(this.executor, 'discounts.countRedemption').execute(
-      statement.sql,
-      statement.parameters,
-    );
-    return result.affectedRows > 0;
+    const affected = await this.query
+      .table(this.tableName)
+      .where('id', id)
+      .whereCondition(
+        or(isNull(col('usage_limit')), compare(col('usage_count'), '<', col('usage_limit'))),
+      )
+      .update({
+        usage_count: add(col('usage_count'), 1),
+        updated_at: now(),
+      });
+
+    return affected > 0;
   }
 
   /**
    * Gives back a use that was claimed for an order which never came to exist.
    *
    * Floored at zero rather than trusted: a decrement that could run below zero
-   * would turn a bug in a caller into a code that can be used more times than
-   * the merchant ever allowed, which is the exact failure `countRedemption`
-   * exists to prevent.
+   * would turn a bug in a caller into a code usable more times than the
+   * merchant ever allowed — the exact failure `countRedemption` prevents.
    */
   async releaseRedemption(id: string): Promise<void> {
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${q('discounts')}
-        SET ${q('usage_count')} = ${q('usage_count')} - 1,
-            ${q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('discounts.release').storeId as string)}
-          AND ${q('id')} = ${bind.add(id)}
-          AND ${q('usage_count')} > 0`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'discounts.releaseRedemption').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.query
+      .table(this.tableName)
+      .where('id', id)
+      .where('usage_count', '>', 0)
+      .update({
+        usage_count: sub(col('usage_count'), 1),
+        updated_at: now(),
+      });
   }
 }
