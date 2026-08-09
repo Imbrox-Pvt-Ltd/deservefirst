@@ -14,11 +14,16 @@ import { apiFetch, withSearch } from '../../../../lib/api';
 import type { ProductDto } from '../../../../lib/types';
 
 /** Saved views come from the toolkit's saved_views table; these are the defaults. */
+/**
+ * Keys, like the Orders tabs. `ListScreen` runs every tab name through the
+ * translator, which returns anything it does not recognise unchanged — so a
+ * view a merchant saves and names themselves still renders as they typed it.
+ */
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Product', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'active', entity: 'Product', name: 'Active', query: 'status:active', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'draft', entity: 'Product', name: 'Drafts', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
-  { id: 'archived', entity: 'Product', name: 'Archived', query: 'status:archived', sort: null, columns: [], shared: true, position: 3 },
+  { id: 'all', entity: 'Product', name: 'products.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'active', entity: 'Product', name: 'products.views.active', query: 'status:active', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'draft', entity: 'Product', name: 'products.views.draft', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'archived', entity: 'Product', name: 'products.views.archived', query: 'status:archived', sort: null, columns: [], shared: true, position: 3 },
 ];
 
 export default async function ProductsPage({

@@ -2879,6 +2879,72 @@ async function start(): Promise<void> {
   });
 
   /** Every app on the platform, for the operator's list. */
+  /**
+   * The operator's queue: campaign requests waiting on an answer.
+   *
+   * Behind `ads.decide`, a PLATFORM permission — a partner deciding their own
+   * request would be a marketplace with no gatekeeper. Deliberately not on the
+   * partner-scoped controller, which would mount it under the organisation
+   * whose request is being judged.
+   */
+  app.get(`/${API_VERSION}/platform/ad-campaigns`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'ads.decide');
+    if (!context) return reply;
+
+    const waiting = await platform.adCampaigns.submittedForOperator();
+    return success(
+      waiting.map((entry) => ({
+        id: entry.id,
+        organizationId: entry.organizationId,
+        organizationName: entry.organizationName,
+        name: entry.name,
+        appId: entry.appId,
+        placement: entry.placement,
+        startsOn: entry.startsOn?.toISOString() ?? null,
+        endsOn: entry.endsOn?.toISOString() ?? null,
+        note: entry.note,
+      })),
+      { requestId: context.requestId },
+    );
+  });
+
+  app.post(`/${API_VERSION}/platform/ad-campaigns/:id/decide`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'ads.decide');
+    if (!context) return reply;
+
+    const { id } = request.params as { id: string };
+    const body = request.body as Record<string, unknown>;
+
+    /**
+     * The organisation comes from the ROW, not the request.
+     *
+     * An operator decides across partners, so there is no organisation in
+     * scope; taking one from the body would let a caller name somebody else's
+     * and have the service look up a campaign that is not the one they meant.
+     */
+    const waiting = await platform.adCampaigns.submittedForOperator();
+    const found = waiting.find((entry) => entry.id === id);
+    if (!found) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No request is waiting with that id.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    const decided = await platform.ads.decide({
+      organizationId: found.organizationId,
+      id,
+      accept: body.accept === true,
+      reason: body.reason === undefined || body.reason === null ? null : String(body.reason),
+    });
+
+    return success(
+      { id: decided.id, status: decided.status, decisionReason: decided.decisionReason },
+      { requestId: context.requestId },
+    );
+  });
+
   app.get(`/${API_VERSION}/platform/apps`, async (request, reply) => {
     const context = await platformGuard(request as never, reply as never, 'platform.apps.suspend');
     if (!context) return reply;

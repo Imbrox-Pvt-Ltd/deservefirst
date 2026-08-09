@@ -18,6 +18,22 @@ const COLUMNS = [
   { field: 'contactCount', label: 'Contacts', defaultVisible: true },
 ];
 
+/**
+ * Whether a trading account is open. `on-hold` is the one somebody comes to
+ * this list looking for — the accounts that need a decision.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Account status',
+    options: [
+      { label: 'Active', value: 'active' },
+      { label: 'On hold', value: 'on-hold' },
+      { label: 'Closed', value: 'closed' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Company', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
@@ -52,6 +68,7 @@ export default async function CompaniesPage({
         urlSegment="companies"
         resourceName={{ singular: 'company', plural: 'companies' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Add company"

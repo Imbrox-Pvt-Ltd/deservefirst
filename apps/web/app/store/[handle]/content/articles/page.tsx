@@ -19,6 +19,21 @@ const COLUMNS = [
   { field: 'publishedAt', label: 'Published', defaultVisible: true },
 ];
 
+/**
+ * Whether an article is live. The resource declares it filterable, and it is
+ * the only question a writer scans this list for.
+ */
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'Visibility',
+    options: [
+      { label: 'Published', value: 'published' },
+      { label: 'Draft', value: 'draft' },
+    ],
+  },
+];
+
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'BlogPost', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
   { id: 'published', entity: 'BlogPost', name: 'Published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
@@ -57,6 +72,7 @@ export default async function BlogPostsPage({
         urlSegment="content/articles"
         resourceName={{ singular: 'post', plural: 'posts' }}
         columns={COLUMNS}
+        filters={FILTERS}
         connection={connection}
         views={VIEWS}
         createLabel="Add blog post"

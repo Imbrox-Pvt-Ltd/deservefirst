@@ -7283,6 +7283,90 @@
         }
       }
     },
+    "/2026-01/partners/{partnerId}/ads": {
+      "get": {
+        "tags": [
+          "ads"
+        ],
+        "summary": "GET ",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "ads.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ads"
+        ],
+        "summary": "POST ",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "ads.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/ads/{id}/submit": {
+      "post": {
+        "tags": [
+          "ads"
+        ],
+        "summary": "POST /:id/submit",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "ads.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/ads/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "ads"
+        ],
+        "summary": "POST /:id/withdraw",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "ads.manage"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/partners/{partnerId}/catalogs": {
       "get": {
         "tags": [

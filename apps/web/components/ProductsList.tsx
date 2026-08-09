@@ -23,6 +23,7 @@ import {
   Text,
   type ListColumn,
   useListState,
+  useTranslate,
 } from '@deservefirst/ui';
 
 const STATUS_TONE: Record<string, 'success' | 'info' | undefined> = {
@@ -40,6 +41,7 @@ export function ProductsList({
   connection: Connection<ProductDto>;
   views: readonly SavedView[];
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -57,7 +59,7 @@ export function ProductsList({
     () => [
       {
         id: 'title',
-        title: 'Product',
+        title: t('products.column.product'),
         sortable: true,
         render: (row) => (
           <Text as="span" variant="bodyMd" fontWeight="semibold">
@@ -67,29 +69,29 @@ export function ProductsList({
       },
       {
         id: 'status',
-        title: 'Status',
+        title: t('products.column.status'),
         render: (row) => <Badge tone={STATUS_TONE[row.status]}>{row.status}</Badge>,
       },
       {
         id: 'productType',
-        title: 'Product type',
+        title: t('products.filters.type'),
         render: (row) => row.productType ?? '—',
       },
       {
         id: 'vendor',
-        title: 'Vendor',
+        title: t('products.filters.vendor'),
         sortable: true,
         render: (row) => row.vendor ?? '—',
       },
       {
         id: 'price',
-        title: 'Price',
+        title: t('products.column.price'),
         sortable: true,
         // Formatted per the store's own currency, from the wire's exact string.
         render: (row) => formatMoney(row.price),
       },
     ],
-    [],
+    [t],
   );
 
   /**
@@ -129,11 +131,11 @@ export function ProductsList({
     }[] = [
       {
         key: 'status',
-        label: 'Status',
+        label: t('products.filters.status'),
         options: [
-          { label: 'Active', value: 'active' },
-          { label: 'Draft', value: 'draft' },
-          { label: 'Archived', value: 'archived' },
+          { label: t('products.status.active'), value: 'active' },
+          { label: t('products.status.draft'), value: 'draft' },
+          { label: t('products.status.archived'), value: 'archived' },
         ],
         onSelect: (value: string) => state.setFilter({ field: 'status', operator: ':', value }),
       },
@@ -142,7 +144,7 @@ export function ProductsList({
     if (types.length > 0) {
       choices.push({
         key: 'productType',
-        label: 'Product type',
+        label: t('products.filters.type'),
         options: types.map((value) => ({ label: value, value })),
         onSelect: (value: string) =>
           state.setFilter({ field: 'productType', operator: ':', value }),
@@ -152,7 +154,7 @@ export function ProductsList({
     if (vendors.length > 0) {
       choices.push({
         key: 'vendor',
-        label: 'Vendor',
+        label: t('products.filters.vendor'),
         options: vendors.map((value) => ({ label: value, value })),
         onSelect: (value: string) => state.setFilter({ field: 'vendor', operator: ':', value }),
       });
@@ -169,15 +171,15 @@ export function ProductsList({
       </Banner>
     ) : null}
     <ListScreen<ProductDto>
-      title="Products"
-      resourceName={{ singular: 'product', plural: 'products' }}
+      title={t('products.title')}
+      resourceName={{ singular: t('products.singular'), plural: t('products.plural') }}
       connection={connection}
       columns={columns}
       views={views}
       state={state}
       filterChoices={filterChoices}
       primaryAction={{
-        label: 'Add product',
+        label: t('products.add'),
         onAction: () => router.push(`/store/${handle}/products/new`),
       }}
       /**
@@ -188,7 +190,7 @@ export function ProductsList({
       bulkActions={[
         {
           id: 'archive',
-          label: 'Archive',
+          label: t('products.archive.action'),
           destructive: true,
           // The ids are captured here rather than re-read from the URL: the
           // dialog has to archive exactly what was selected when it opened.
@@ -209,12 +211,14 @@ export function ProductsList({
         open={pendingArchive !== null}
         destructive
         title={
-          count === 1 ? 'Archive this product?' : `Archive ${count} products?`
+          count === 1
+            ? t('products.archive.title.one')
+            : t('products.archive.title.many', { count })
         }
         onClose={() => setPendingArchive(null)}
-        secondaryAction={{ content: 'Cancel', onAction: () => setPendingArchive(null) }}
+        secondaryAction={{ content: t('products.archive.cancel'), onAction: () => setPendingArchive(null) }}
         primaryAction={{
-          content: archiving ? 'Archiving…' : 'Archive',
+          content: archiving ? t('products.archive.pending') : t('products.archive.action'),
           loading: archiving,
           disabled: archiving,
           onAction: () =>
@@ -232,8 +236,12 @@ export function ProductsList({
                 if (!result.ok) {
                   setError(
                     index === 0
-                      ? (result.error ?? 'Could not archive.')
-                      : `Archived ${index} of ${ids.length}. ${result.error ?? 'The rest were not archived.'}`,
+                      ? (result.error ?? t('products.archive.failed'))
+                      : t('products.archive.partial', {
+                          done: index,
+                          total: ids.length,
+                          detail: result.error ?? t('products.archive.rest'),
+                        }),
                   );
                   setPendingArchive(null);
                   return;
@@ -246,9 +254,7 @@ export function ProductsList({
         }}
       >
         <Text as="p">
-          {count === 1
-            ? 'An archived product is hidden from the storefront. It stays in the Archived view, and its status can be changed back.'
-            : 'Archived products are hidden from the storefront. They stay in the Archived view, and their status can be changed back.'}
+          {count === 1 ? t('products.archive.body.one') : t('products.archive.body.many')}
         </Text>
       </Modal>
     </>

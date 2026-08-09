@@ -1,11 +1,13 @@
 /**
  * Web · app/partners/[partnerId]/ads/page.tsx
- * The reference's `/{partnerId}/ads`, kept so the rail row leads somewhere that
- * explains itself rather than to a 404 (gap B03-003).
+ * The reference's `/{partnerId}/ads` — now with a product behind it.
  * Layer: web.
  */
 
-import { PartnerAds } from '../../../../components/PartnerAds';
+import { ErrorState } from '../../../../components/ErrorState';
+import { PartnerAds, type AdCampaignDto } from '../../../../components/PartnerAds';
+import { apiFetch } from '../../../../lib/api';
+import { currentSession } from '../../../../lib/stores';
 
 export default async function PartnerAdsPage({
   params,
@@ -13,5 +15,31 @@ export default async function PartnerAdsPage({
   params: Promise<{ partnerId: string }>;
 }) {
   const { partnerId } = await params;
-  return <PartnerAds partnerId={partnerId} />;
+  const session = await currentSession();
+
+  try {
+    const response = await apiFetch<{
+      campaigns: AdCampaignDto[];
+      apps: { id: string; name: string }[];
+      placements: string[];
+    }>(`/partners/${partnerId}/ads`);
+
+    return (
+      <PartnerAds
+        partnerId={partnerId}
+        campaigns={response.data.campaigns}
+        apps={response.data.apps}
+        placements={response.data.placements}
+        canManage={session?.permissions.includes('ads.manage') ?? false}
+      />
+    );
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="App ads"
+        title="Could not load your requests"
+        message={error instanceof Error ? error.message : 'Unknown error'}
+      />
+    );
+  }
 }

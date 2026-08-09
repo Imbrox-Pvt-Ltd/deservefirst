@@ -26,6 +26,8 @@ import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
+import { adsManifest } from './modules/ads/ads.manifest';
+import { adsController } from './modules/ads/api/ads.controller';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
@@ -107,7 +109,11 @@ export function describePlatform(): {
     registry,
     // Organisation-scoped: these mount under /partners/{partnerId}/… and are
     // described separately because they carry no store header.
-    partnerControllers: [catalogsController(unused), appMonitoringController(unused)],
+    partnerControllers: [
+      adsController(unused),
+      catalogsController(unused),
+      appMonitoringController(unused),
+    ],
     controllers: [
       catalogController(unused),
       customersController(unused),

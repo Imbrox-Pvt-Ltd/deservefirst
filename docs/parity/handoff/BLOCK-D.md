@@ -1,20 +1,19 @@
 ### PARITY_VERDICT
-batch: 20
+batch: 21
 verdict: ACCEPT
-gaps_accepted: B20-001 custom roles (create/delete/invite chooser + escalation guards); B20-002 MySQL placeholder audit + fitness `bound-parameters-are-ordered`; B20-003 Collections + Requests facets; B20-004 Orders screen + shared list chrome i18n keys; B03-003 custom roles closed; B19-005 advanced (Orders wedge done)
+gaps_accepted: B21-001 page scheduling end-to-end; B21-002 central JobRunner; B21-003 PO + Transfer facets; B21-004 edit custom role (same ceiling as create); B02-004 schedule closed
 gaps_rejected: none
 reject_codes: none
 evidence:
-- Wall `2026-08-09T13:32:07Z`–`13:52:14Z` (~20m) — under 3h; B+C+D+E shipped so ACCEPT. Remaining lists / edit-role UI / full FR product / App ads named debt.
-- **B20-001 (analyst):** Roles API lists built-in + custom; create `Analyst Verify Role` → **201**; appears on org page + invite `roles` list; platform perm → **422** "That includes something this organization cannot grant."; empty perms → **422**; delete → **200**. Artefact note: coder left **Warehouse staff** (not soft-deleted as claimed); **Content editor** absent — create/delete path still proven independently.
-- **B20-003:** Collections **5** → `type:automated` **3**, `type:manual` **2**; Requests **4** → `status:quoted` **1**, `status:accepted` **1**.
-- **B20-004 (analyst):** `users.locale=fr` → `<html lang="fr">`, Orders shows Commandes / Toutes / Non traitées / Impayées / Rechercher des commandes / Statut du paiement / Ajouter un filtre… / Payée / Commande / Traitement. Restored `en-US`.
-- **B20-002:** fitness rule present in `tools/fitness/src/rules.mjs`; coder falsify claim accepted.
-- **R22:** US Portland not Jaipur; `/store/acme-in/products` → **307** `/enter/…`; `platform smoke` 84 + **6 store-isolation green**.
-- **B20-005** sentinel left open honestly — not claimed fixed.
+- Wall `2026-08-09T14:12:37Z`–`14:36:42Z` (~24m) — under 3h; B+C+D+E shipped (App ads deferred by either/or). ACCEPT on product bar; next brief must force App ads + larger wall (same pattern as Batches 18–20).
+- **B21-001/002 (analyst re-proof):** created draft "Analyst schedule probe", `POST …/schedule` → `scheduledAt=2026-08-09T14:52:02.000Z`; at **14:52:16Z** → `published`, `scheduledAt=null`, `publishedAt=14:52:16.343Z`. Autumn launch already `published` @ `14:25:09Z` (coder claim). Draft SSR shows **Schedule publication**; published Autumn does not (correct).
+- **B21-003:** POs **8** → `status:received` **5**, `status:draft` **2**, `status:cancelled` **0** (filtered-empty). Transfers **5** → `received` **3**, `in-transit` **1**. SSR lists show Add filter + Status.
+- **B21-004:** Roles SSR shows **Content lead** + Edit; honesty card now only security policy (not "custom roles missing"). HTTP: edit built-in → **422** "That is a built-in role…"; `platform.manage` on Content lead → **422** "That includes something this organization cannot grant."
+- **R22:** US lists **Portland Rain Shell**, not Jaipur; IN lists **Jaipur Block Print Scarf**, not Portland; `/store/acme-in/products` while US-scoped → **307** `/enter/acme-in?returnPath=…`.
+- **R5/R8:** real schedule (not dead picker); App ads left honesty-only and named; `@deservefirst/ui` only. Stream D = edit-role (brief and/or); Org/Products i18n still debt.
 rework_required:
 - none
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch 21: App ads first real **or** page schedule + remaining list facets + i18n migration continue + edit custom role UI; read BATCH-21-AGENT-BRIEF.md; ~4.5–6h mandatory)
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch 22: **App ads first real entity mandatory** + ≥2 more list facets + i18n continue on Org details or Products; read BATCH-22-AGENT-BRIEF.md; ~4.5–6h mandatory — do not defer App ads again)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT

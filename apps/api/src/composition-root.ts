@@ -204,6 +204,10 @@ import type { StorageProvider } from './core/adapters';
 import type { PartnerModuleController } from './core/http/controller';
 import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
+import { adsManifest } from './modules/ads/ads.manifest';
+import { adsController } from './modules/ads/api/ads.controller';
+import { AdCampaignService } from './modules/ads/application';
+import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
 import { SqlCatalogItemRepository, SqlCatalogRepository } from './modules/catalogs/infrastructure';
@@ -284,6 +288,9 @@ export interface Platform {
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
+  /** Campaign requests: the operator's queue, and the decision. */
+  readonly adCampaigns: SqlAdCampaignRepository;
+  readonly ads: AdCampaignService;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -397,6 +404,7 @@ export async function bootstrap(): Promise<Platform> {
   registry.register(filesManifest);
   registry.register(developerManifest);
   registry.register(catalogsManifest);
+  registry.register(adsManifest);
   registry.register(checkoutManifest);
   registry.register(contentManifest);
   registry.register(inventoryManifest);
@@ -831,6 +839,32 @@ export async function bootstrap(): Promise<Platform> {
     warn: (message, error) => console.warn(message, error ?? ''),
     // eslint-disable-next-line no-console
     info: (message) => console.log(message),
+  });
+
+  const adCampaigns = new SqlAdCampaignRepository(executor, dialect);
+
+  /**
+   * One service, shared by the partner controller and the operator routes.
+   *
+   * Two would be two state machines: the guard that says a decided request is
+   * final has to be the same object on both sides, or an operator and a partner
+   * can disagree about whether a request is still open.
+   */
+  const adService = new AdCampaignService({
+    newId: () => randomUUID(),
+    now: () => new Date(),
+    list: (organizationId) => adCampaigns.list(organizationId),
+    find: (organizationId, id) => adCampaigns.find(organizationId, id),
+    insert: (campaign) => adCampaigns.insert(campaign),
+    update: (campaign) => adCampaigns.update(campaign),
+    appsFor: async (organizationId) =>
+      (await appService.appsForPartner(organizationId)).map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+      })),
+    emit: async (event, payload) => {
+      await events.emit(event, payload as never);
+    },
   });
 
   const locations = new SqlLocationRepository(executor, dialect);
@@ -1726,6 +1760,8 @@ export async function bootstrap(): Promise<Platform> {
 
   return {
     jobs,
+    adCampaigns,
+    ads: adService,
     storage: { provider: storageProvider, config: storageConfig },
     /**
      * Built per organisation, like every other scoped service here: a catalog
@@ -1843,6 +1879,30 @@ export async function bootstrap(): Promise<Platform> {
       },
     }),
     partnerControllers: [
+      /**
+       * Campaign requests. One repository for the module, because every
+       * statement in it carries the organisation from the argument rather than
+       * from construction — see the file.
+       */
+      adsController({
+        campaigns: new AdCampaignService({
+          newId: () => randomUUID(),
+          now: () => new Date(),
+          list: (organizationId) => adCampaigns.list(organizationId),
+          find: (organizationId, id) => adCampaigns.find(organizationId, id),
+          insert: (campaign) => adCampaigns.insert(campaign),
+          update: (campaign) => adCampaigns.update(campaign),
+          // The closed set a campaign may name: this partner's own apps.
+          appsFor: async (organizationId) =>
+            (await appService.appsForPartner(organizationId)).map((entry) => ({
+              id: entry.id,
+              name: entry.name,
+            })),
+          emit: async (event, payload) => {
+            await events.emit(event, payload as never);
+          },
+        }),
+      }),
       catalogsController({
         catalogServiceFor: (organizationId) =>
           new CatalogService(

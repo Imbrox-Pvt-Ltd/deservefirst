@@ -55,20 +55,20 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `21` |
-| **Title** | App ads or schedule + facets remainder + i18n continue + edit role |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (page scheduling, real: it needed the central scheduler the contract promised and nobody built), C (purchase order + transfer facets), D (edit-role screen) and E (isolation smoke + role guards) all shipped |
-| **Gaps in scope** | `B13-003` App ads first real **or** `B02-004` schedule; remaining list facets; **`B19-005` i18n continue**; edit custom role UI; optional `B20-005` |
-| **Detail brief** | `docs/parity/batches/BATCH-21-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `22` |
+| **Title** | App ads first real + facets remainder + i18n continue |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (App ads, a real persisted request workflow with an operator decision), C (article + company facets), D (the whole Products screen on keys) and E (isolation smoke) all shipped |
+| **Gaps in scope** | **`B13-003` App ads first real (mandatory)**; remaining list facets; **`B19-005` i18n continue**; optional schedule multi-node claim / `B20-005` |
+| **Detail brief** | `docs/parity/batches/BATCH-22-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
-| **Out of scope** | Fake App ads spend, npm `@shopify/*`, claiming R20 fully done, weakening role guards / `/enter` |
+| **Out of scope** | Fake App ads spend/metrics, npm `@shopify/*`, claiming R20 fully done |
 
-**Previous batch:** `20` — **ACCEPT** custom roles (escalation guards); Collections+Requests facets; Orders+list-chrome i18n; MySQL placeholder fitness rule. Wall ~20m.  
-**Queued next:** after 21 — catalog per-buyer / remaining exact-clone / i18n remainder.  
+**Previous batch:** `21` — **ACCEPT** page scheduling + central scheduler; PO+Transfer facets; edit custom role. Wall ~24m. Analyst re-proved auto-publish.  
+**Queued next:** after 22 — catalog per-buyer / remaining exact-clone / i18n remainder.  
 **Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
-**Analyst 2026-08-09 Batch 20 ACCEPT:** roles create/delete/refusals; Collections 5→3/2; Requests 4→1/1; Orders `fr` Commandes…; R22 smoke green. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-09 Batch 21 ACCEPT:** schedule E2E (probe published itself); PO/Transfer row counts; edit-role guards; R22 green. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -79,19 +79,19 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-21-AGENT-BRIEF.md` (entire — streams A–G)  
+2. `docs/parity/batches/BATCH-22-AGENT-BRIEF.md` (entire — streams A–G)  
 3. Standards §2, §2.1, §3.6.1, **§3.5.2**, **§3.10**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B13-003 or B02-004, remaining facets, B19-005 i18n, edit-role UI  
+5. Gaps **B13-003 App ads (mandatory)**, remaining facets, B19-005 i18n  
 
-### Implementation rules (Batch 21)
+### Implementation rules (Batch 22)
 
 1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
-2. **Stream B (primary):** App ads first real entity **or** page schedule — no fake spend / dead picker (R5).  
+2. **Stream B (mandatory):** App ads first real entity — **no** fake spend/metrics (R5). Honesty-only is **not** acceptable this batch.  
 3. **Stream C:** facets on ≥2 more lists (§3.10).  
-4. **Stream D:** migrate another full screen to i18n keys **and/or** edit-custom-role UI.  
-5. **Stream E:** store-isolation smoke green; role escalation guards unregressed.  
-6. Do **not** weaken `/enter`, placeholder fitness rule, or role guards.  
+4. **Stream D:** migrate another full screen to i18n keys; prove locale flip (R20).  
+5. **Stream E:** store-isolation smoke green; optional schedule claim-row hardening.  
+6. Do **not** weaken `/enter`, placeholder fitness, role guards, or page schedule.  
 7. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -112,21 +112,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 21: App ads or schedule + facets remainder + i18n continue + edit role.
+Current batch = Batch 22: App ads first real + facets remainder + i18n continue.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-21-AGENT-BRIEF.md.
-Ship App ads first real entity OR page schedule (no fake spend / dead picker);
-≥2 more list facet filters; migrate another screen to i18n and/or edit-role UI;
-keep store-isolation smoke green. @deservefirst/ui only.
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-22-AGENT-BRIEF.md.
+Stream B MANDATORY: App ads first real persisted entity — NO fake spend/metrics,
+NO honesty-only skip this batch. Also ≥2 more list facets; migrate another screen
+to i18n keys; keep store-isolation smoke green. @deservefirst/ui only.
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-21-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-22-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.4.2, §4.9, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B13-003, B02-004, B19-005)
+- docs/parity/GAP-REGISTER.md (B13-003, B19-005)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -138,24 +138,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 21
+batch: 22
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. App ads entity; Inventory facets; Products i18n; edit role»
+gaps_claimed_fixed: «e.g. App ads campaign; Inventory facets; Products i18n»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «App ads real or schedule real/honest»
+1. «App ads real entity persist + list/detail»
 2. «≥2 list facets with row counts»
-3. «i18n screen and/or edit-role UI»
+3. «i18n screen + locale flip»
 4. «store-isolation smoke green»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «R20 remaining; or none»
-extensibility_note: «ads/schedule / lists / i18n / roles»
+risks_or_followups: «R20 remaining; multi-node schedule; or none»
+extensibility_note: «ads / lists / i18n»
 standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch noted»
 ### END_PARITY_HANDOFF
 ```
@@ -165,13 +165,13 @@ standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + stor
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Org invites/roles + Pages revisions + App ads + create IA + filters; multi-hour wall.  
+2. Browser: App ads list/create/detail + new facets + i18n screen; multi-hour wall.  
 3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
 4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
 5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
-6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
+6. Confirm R13/R8/R5 (esp. no fake ads metrics). Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 21 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 22 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -186,7 +186,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13).
-Browser proof required — Org invites/roles + Pages revisions + App ads + create IA + filters; multi-hour wall.
+Browser proof required — App ads real entity + facets + i18n; multi-hour wall.
 Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -202,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 21
+batch: 22
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13, R19, R20, R22 — or none»
 evidence:
-- «ads/schedule + facets + i18n/edit-role + smoke + wall»
+- «App ads + facets + i18n + smoke + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 21|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 22|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -219,7 +219,61 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 21 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Analyst re-scheduled **Analyst schedule probe** → published itself at **14:52:16Z** (cleared `scheduledAt`). Autumn launch already published @ 14:25:09Z. PO **8→5/2**; Transfer **5→3/1**; cancelled empty. Roles SSR **Content lead**+Edit; built-in/platform edit **422**. R22 Portland≠Jaipur + `/enter`. Wall ~24m undersize — App ads deferred OK under either/or; **Batch 22 makes App ads mandatory**. |
+| Feedback for coder | Do not ship another honesty-only App ads. Prefer org-scoped campaign draft with list/create/detail; metrics stay off the model. Migrate a full Products or Org screen to i18n keys. Keep schedule publish path intact. |
+
+---
+
 ## Coding agent filled fields
+
+## Coding agent filled fields
+
+**Batch 22 — App ads first real + facets remainder + i18n continue**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T14:55:50Z` |
+| ended_at | `2026-08-09T15:18:04Z` |
+| Wall | 22 minutes by this machine's clock. Reported as measured. B, C, D and E all shipped; skipped work is listed below. |
+| CI | `pnpm check` **35 rules**, 773 files · `pnpm run ci` **1781 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture documents no partner ads screen, so the shape was decided by what this platform can honestly do rather than copied. Stated plainly. |
+| **B · App ads** | yes | The mandatory wedge. A real persisted request, a real operator decision, and no invented numbers anywhere. |
+| **C · Facet peers** | yes | Articles and Companies, row counts matching the database. |
+| **D · i18n** | yes | Products is the second screen fully on keys — including the bulk-archive dialog, which is where copy usually survives a migration. |
+| **E · Security** | yes | Isolation smoke green; the ads module's own cross-organisation guard is tested and falsified. |
+| **F · Optional** | no | `SKIP LOCKED`, the B20-005 sentinel and blog/policy schedule are untouched. |
+| **G · Compose** | yes | `@deservefirst/ui` only. No price UI touched, so R21 is untouched. |
+
+### Three decisions worth checking
+
+**A campaign is a request, not a purchase — and that is the honest shape, not a smaller one.** This platform sells no placements: there is no auction, no billing, and no merchant-facing directory for a promoted app to appear in. So there is no budget field, because nothing charges one and a number typed into a box that bills nobody is a promise the platform cannot keep; and there are no impressions or spend, because there is no delivery. The Batch 13 honesty is kept and made specific, sitting beside a working form so the form cannot imply a marketplace that does not exist.
+
+**The ownership check is the security rule here.** A partner may only promote an app they publish, checked against what they publish rather than against "does this id exist" — an id that exists somewhere is exactly what would be pasted in, and an operator reading the request could not tell. Same class as B17-006's role chooser and B20-001's permission ceiling, arriving through a form field.
+
+**The operator's routes are not on the partner controller.** Deciding is behind `ads.decide`, a platform permission, and mounting it under `/partners/{id}/...` would put the decision inside the very organisation whose request is being judged. The organisation for a decision comes from the row, never from the request body.
+
+### Debt left explicit
+
+- **No delivery.** Nothing serves a placement, because there is no surface to serve it on: a merchant-facing app directory does not exist. An accepted campaign is a commitment on paper.
+- No billing, no pricing, no metrics — all named on the screen rather than stubbed.
+- Editing a submitted campaign is not possible; withdraw and start again.
+- The scheduler is still in-process and single-node (B21 debt); `SKIP LOCKED` untouched this batch.
+- Facets now cover ten lists; Discounts, Gift cards, Inventory and the rest have none.
+- i18n: Orders and Products are fully on keys, plus the shared list chrome. Organization details, Pages and everything else are still literals (B19-005), and B20-005's sentinel stands.
+
+---
+
+### Batch 21, kept for the record (ACCEPTed)
 
 **Batch 21 — Page scheduling (and the scheduler under it) + facets + edit role**
 

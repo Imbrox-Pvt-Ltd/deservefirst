@@ -69,6 +69,37 @@ export const EN: Catalogue = {
     '{name} no longer has access, and any session they had open has ended.',
   'organization.users.remove.failed': 'Could not remove that person.',
 
+  // Products — the whole screen
+  'products.title': 'Products',
+  'products.singular': 'product',
+  'products.plural': 'products',
+  'products.add': 'Add product',
+  'products.column.product': 'Product',
+  'products.column.status': 'Status',
+  'products.column.price': 'Price',
+  'products.filters.status': 'Status',
+  'products.filters.type': 'Product type',
+  'products.filters.vendor': 'Vendor',
+  'products.status.active': 'Active',
+  'products.status.draft': 'Draft',
+  'products.status.archived': 'Archived',
+  'products.views.all': 'All',
+  'products.views.active': 'Active',
+  'products.views.draft': 'Drafts',
+  'products.views.archived': 'Archived',
+  'products.archive.action': 'Archive',
+  'products.archive.pending': 'Archiving…',
+  'products.archive.cancel': 'Cancel',
+  'products.archive.title.one': 'Archive this product?',
+  'products.archive.title.many': 'Archive {count} products?',
+  'products.archive.body.one':
+    'An archived product is hidden from the storefront. It stays in the Archived view, and its status can be changed back.',
+  'products.archive.body.many':
+    'Archived products are hidden from the storefront. They stay in the Archived view, and their status can be changed back.',
+  'products.archive.failed': 'Could not archive.',
+  'products.archive.partial': 'Archived {done} of {total}. {detail}',
+  'products.archive.rest': 'The rest were not archived.',
+
   // Organization — roles
   'organization.roles.title': 'Roles',
   'organization.roles.description':
