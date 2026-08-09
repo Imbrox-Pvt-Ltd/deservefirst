@@ -32,7 +32,13 @@ import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { deleteCatalog, renameCatalog, setCatalogStatus } from '../app/actions/catalogs';
+import {
+  addCatalogItem,
+  deleteCatalog,
+  removeCatalogItem,
+  renameCatalog,
+  setCatalogStatus,
+} from '../app/actions/catalogs';
 import type { CatalogDto } from '../lib/types';
 
 /**
@@ -61,14 +67,29 @@ const TONE: Record<CatalogDto['status'], 'success' | 'info' | undefined> = {
   archived: undefined,
 };
 
+export interface CatalogItemDto {
+  readonly id: string;
+  readonly catalogId: string;
+  readonly title: string;
+  readonly sku: string | null;
+  readonly priceAmount: string | null;
+  readonly priceCurrency: string | null;
+  readonly note: string | null;
+}
+
 export interface CatalogDetailProps {
   readonly orgId: string;
   readonly catalog: CatalogDto;
+  readonly items: readonly CatalogItemDto[];
   readonly canManage: boolean;
 }
 
-export function CatalogDetail({ orgId, catalog, canManage }: CatalogDetailProps) {
+export function CatalogDetail({ orgId, catalog, items, canManage }: CatalogDetailProps) {
   const router = useRouter();
+  const [itemTitle, setItemTitle] = useState('');
+  const [itemSku, setItemSku] = useState('');
+  const [itemAmount, setItemAmount] = useState('');
+  const [itemCurrency, setItemCurrency] = useState('');
   const [name, setName] = useState(catalog.name);
   const [description, setDescription] = useState(catalog.description);
   const [error, setError] = useState<string | null>(null);
@@ -188,11 +209,131 @@ export function CatalogDetail({ orgId, catalog, canManage }: CatalogDetailProps)
               <Text as="h2" variant="headingSm">
                 What is in it
               </Text>
-              <Text as="p" tone="subdued">
-                Nothing yet. Choosing the products, the buyers and the prices a catalog
-                carries is a separate model, and this install does not have it — so this
-                page does not offer a picker that would throw your choices away.
+              <Text as="p" tone="subdued" variant="bodySm">
+                {/**
+                  * Why these are the partner's OWN lines rather than a product
+                  * picker. Products belong to a store; a catalog belongs to the
+                  * organisation, and a picker reaching into a client's
+                  * catalogue would cross a tenant boundary the platform refuses.
+                  */}
+                Your own description of what you offer. These are not a merchant’s products —
+                a catalog belongs to your organisation, and a merchant adopting it turns these
+                lines into products in their own store.
               </Text>
+
+              {items.length === 0 ? (
+                <Text as="p" tone="subdued">
+                  No lines yet.
+                </Text>
+              ) : (
+                <BlockStack gap="200">
+                  {items.map((item) => (
+                    <InlineStack key={item.id} gap="200" blockAlign="center" align="space-between">
+                      <BlockStack gap="50">
+                        <InlineStack gap="200" blockAlign="center">
+                          <Text as="span" fontWeight="medium">
+                            {item.title}
+                          </Text>
+                          {item.sku ? (
+                            <Text as="span" tone="subdued" variant="bodySm">
+                              {item.sku}
+                            </Text>
+                          ) : null}
+                        </InlineStack>
+                        <Text as="span" tone="subdued" variant="bodySm">
+                          {item.priceAmount && item.priceCurrency
+                            ? `${item.priceAmount} ${item.priceCurrency}`
+                            : 'Price on request'}
+                        </Text>
+                      </BlockStack>
+                      {canManage ? (
+                        <Button
+                          size="slim"
+                          disabled={pending}
+                          onClick={() => run(() => removeCatalogItem(orgId, catalog.id, item.id))}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </InlineStack>
+                  ))}
+                </BlockStack>
+              )}
+
+              {canManage ? (
+                <BlockStack gap="200">
+                  <InlineStack gap="200" blockAlign="end">
+                    <Box width="100%">
+                      <TextField
+                        label="Line"
+                        placeholder="Linen apron"
+                        autoComplete="off"
+                        value={itemTitle}
+                        disabled={pending}
+                        onChange={setItemTitle}
+                      />
+                    </Box>
+                    <Box width="140px">
+                      <TextField
+                        label="Code"
+                        placeholder="AP-01"
+                        autoComplete="off"
+                        value={itemSku}
+                        disabled={pending}
+                        onChange={setItemSku}
+                      />
+                    </Box>
+                    <Box width="120px">
+                      <TextField
+                        label="Price"
+                        placeholder="24.50"
+                        autoComplete="off"
+                        value={itemAmount}
+                        disabled={pending}
+                        onChange={setItemAmount}
+                      />
+                    </Box>
+                    <Box width="110px">
+                      <TextField
+                        label="Currency"
+                        placeholder="GBP"
+                        autoComplete="off"
+                        value={itemCurrency}
+                        disabled={pending}
+                        onChange={setItemCurrency}
+                      />
+                    </Box>
+                    <Button
+                      variant="primary"
+                      loading={pending}
+                      disabled={itemTitle.trim() === ''}
+                      onClick={() =>
+                        run(
+                          () =>
+                            addCatalogItem(orgId, catalog.id, {
+                              title: itemTitle,
+                              sku: itemSku || undefined,
+                              priceAmount: itemAmount || undefined,
+                              priceCurrency: itemCurrency || undefined,
+                            }),
+                          () => {
+                            setItemTitle('');
+                            setItemSku('');
+                            setItemAmount('');
+                            setItemCurrency('');
+                          },
+                        )
+                      }
+                    >
+                      Add line
+                    </Button>
+                  </InlineStack>
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    A price needs both an amount and a currency, or neither — an amount on its
+                    own is 40 of what?
+                  </Text>
+                </BlockStack>
+              ) : null}
               {canManage ? (
                 <Box>
                   <Button

@@ -13,7 +13,7 @@
  * Layer: infrastructure.
  */
 
-import { Binder } from '../../core/database/bind';
+import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 
@@ -36,9 +36,20 @@ export interface OrganizationStore {
   readonly businessEntityId: string | null;
 }
 
+export interface OrganizationMember {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly status: string;
+  /** Roles held anywhere in this organisation, store-level ones included. */
+  readonly roles: readonly string[];
+  readonly storeCount: number;
+}
+
 export interface OrganizationProfile {
   readonly id: string;
   readonly name: string;
+  readonly version: number;
   readonly entities: readonly OrganizationBusinessEntity[];
   readonly stores: readonly OrganizationStore[];
   readonly memberCount: number;
@@ -62,7 +73,8 @@ export class SqlOrganizationRepository {
 
   async profile(organizationId: string): Promise<OrganizationProfile | null> {
     const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('name')} FROM ${this.q('organizations')}
+    const sql = `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('version')}
+        FROM ${this.q('organizations')}
         WHERE ${this.q('id')} = ${bind.add(organizationId)}
           AND ${this.q('deleted_at')} IS NULL
         LIMIT 1`;
@@ -80,6 +92,7 @@ export class SqlOrganizationRepository {
     return {
       id: String(organization.id),
       name: String(organization.name ?? ''),
+      version: Number(organization.version ?? 1),
       entities,
       stores,
       memberCount,
@@ -132,6 +145,105 @@ export class SqlOrganizationRepository {
       type: this.text(row.type),
       status: this.text(row.status),
       businessEntityId: this.text(row.business_entity_id),
+    }));
+  }
+
+  /**
+   * Renames the organisation.
+   *
+   * Optimistic like every other write on the platform: the caller says which
+   * version it read, and a rename that lost a race is refused rather than
+   * quietly overwriting the other one. Returns false when nothing matched, so
+   * the caller can tell "gone" from "changed underneath you".
+   */
+  async rename(organizationId: string, name: string, expectedVersion: number): Promise<boolean> {
+    const writer = writerFor(this.executor, 'renaming an organisation');
+    const bind = new Binder(this.dialect);
+
+    const sql = `UPDATE ${this.q('organizations')}
+        SET ${this.q('name')} = ${bind.add(name)},
+            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
+            ${this.q('version')} = ${this.q('version')} + 1
+        WHERE ${this.q('id')} = ${bind.add(organizationId)}
+          AND ${this.q('version')} = ${bind.add(expectedVersion)}
+          AND ${this.q('deleted_at')} IS NULL`;
+
+    const statement = bind.finish(sql);
+    // `execute` answers `{ affectedRows }`, not a number — coercing the object
+    // gave NaN, so a rename that worked reported a version conflict.
+    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
+    return affectedRows > 0;
+  }
+
+  /**
+   * Who holds a seat in this organisation.
+   *
+   * Grouped per person rather than per membership: somebody with access to
+   * three stores is one colleague, and a list that repeats them three times is
+   * a list nobody can count. The store count is what tells two otherwise
+   * identical rows apart.
+   */
+  async members(organizationId: string): Promise<readonly OrganizationMember[]> {
+    const bind = new Binder(this.dialect);
+    const organization = bind.add(organizationId);
+    const forRoles = bind.add(organizationId);
+
+    const sql = `SELECT m.${this.q('user_id')} AS ${this.q('user_id')},
+            u.${this.q('email')} AS ${this.q('email')},
+            u.${this.q('first_name')} AS ${this.q('first_name')},
+            u.${this.q('last_name')} AS ${this.q('last_name')},
+            m.${this.q('status')} AS ${this.q('status')},
+            m.${this.q('store_id')} AS ${this.q('store_id')},
+            r.${this.q('name')} AS ${this.q('role_name')}
+        FROM ${this.q('memberships')} m
+        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
+        LEFT JOIN ${this.q('role_assignments')} ra
+          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
+         AND ra.${this.q('organization_id')} = ${forRoles}
+        LEFT JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
+        WHERE m.${this.q('organization_id')} = ${organization}
+          AND m.${this.q('deleted_at')} IS NULL
+        ORDER BY u.${this.q('email')} ASC`;
+
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+
+    const byUser = new Map<string, { member: OrganizationMember; stores: Set<string>; roles: Set<string> }>();
+    for (const row of rows) {
+      const userId = String(row.user_id);
+      const entry = byUser.get(userId);
+      const role = this.text(row.role_name);
+      const storeId = this.text(row.store_id);
+
+      if (entry) {
+        if (role) entry.roles.add(role);
+        if (storeId) entry.stores.add(storeId);
+        continue;
+      }
+
+      byUser.set(userId, {
+        member: {
+          userId,
+          email: String(row.email ?? ''),
+          // Assembled here so a person with only a first name is not "Ada undefined".
+          name:
+            [row.first_name, row.last_name]
+              .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
+              .filter((part) => part !== '')
+              .join(' ') || null,
+          status: String(row.status ?? 'active'),
+          roles: [],
+          storeCount: 0,
+        },
+        stores: new Set(storeId ? [storeId] : []),
+        roles: new Set(role ? [role] : []),
+      });
+    }
+
+    return [...byUser.values()].map((entry) => ({
+      ...entry.member,
+      roles: [...entry.roles].sort(),
+      storeCount: entry.stores.size,
     }));
   }
 

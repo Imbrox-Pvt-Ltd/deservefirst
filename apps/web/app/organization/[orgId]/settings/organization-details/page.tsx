@@ -9,6 +9,7 @@ import { notFound, redirect } from 'next/navigation';
 import { signInUrl } from '../../../../../lib/auth-entry';
 import {
   OrganizationDetails,
+  type OrganizationMemberDto,
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
@@ -52,5 +53,29 @@ export default async function OrganizationDetailsPage({
    */
   if (profile.id !== orgId) notFound();
 
-  return <OrganizationDetails profile={profile} />;
+  /**
+   * The user list is its own permission and its own read.
+   *
+   * Fetched separately so a seat that may see the organisation but not its
+   * people gets the rest of the screen rather than an error — the 403 is an
+   * answer, not a failure.
+   */
+  const canSeeUsers = session.permissions.includes('organization.users.read');
+  let members: OrganizationMemberDto[] = [];
+  if (canSeeUsers) {
+    try {
+      members = (await apiFetch<OrganizationMemberDto[]>('/auth/organization/users')).data;
+    } catch {
+      members = [];
+    }
+  }
+
+  return (
+    <OrganizationDetails
+      profile={profile}
+      members={members}
+      canManage={session.permissions.includes('organization.manage')}
+      canSeeUsers={canSeeUsers}
+    />
+  );
 }

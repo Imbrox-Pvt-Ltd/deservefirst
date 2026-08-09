@@ -27,3 +27,5 @@ export * from './progress/use-action';
 export * from './components/TopProgress';
 export * from './system/colors';
 export * from './system/scales';
+
+export * from './kit/RichTextEditor';

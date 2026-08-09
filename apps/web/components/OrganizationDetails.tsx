@@ -16,8 +16,23 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Card, InlineStack, Link, Page, Text } from '@deservefirst/ui';
+import {
+  Badge,
+  Banner,
+  BlockStack,
+  Button,
+  Card,
+  InlineStack,
+  Link,
+  Page,
+  Text,
+  TextField,
+} from '@deservefirst/ui';
 import { storePaths } from '@deservefirst/contracts';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+
+import { renameOrganization } from '../app/actions/organization';
 
 export interface OrganizationEntityDto {
   readonly id: string;
@@ -36,27 +51,92 @@ export interface OrganizationStoreDto {
   readonly businessEntityId: string | null;
 }
 
+export interface OrganizationMemberDto {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly status: string;
+  readonly roles: readonly string[];
+  readonly storeCount: number;
+}
+
 export interface OrganizationProfileDto {
   readonly id: string;
   readonly name: string;
+  readonly version: number;
   readonly entities: readonly OrganizationEntityDto[];
   readonly stores: readonly OrganizationStoreDto[];
   readonly memberCount: number;
 }
 
-export function OrganizationDetails({ profile }: { readonly profile: OrganizationProfileDto }) {
+export function OrganizationDetails({
+  profile,
+  members,
+  canManage,
+  canSeeUsers,
+}: {
+  readonly profile: OrganizationProfileDto;
+  readonly members: readonly OrganizationMemberDto[];
+  readonly canManage: boolean;
+  readonly canSeeUsers: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(profile.name);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const rename = () =>
+    startTransition(async () => {
+      setError(null);
+      const result = await renameOrganization(profile.id, name, profile.version);
+      if (!result.ok) {
+        setError(result.error ?? 'Could not rename this organisation.');
+        return;
+      }
+      router.refresh();
+    });
+
   return (
     <Page title="Organization" subtitle="The business these stores trade under">
       <BlockStack gap="400">
+        {error ? (
+          <Banner tone="critical" title="That did not save" onDismiss={() => setError(null)}>
+            <Text as="p">{error}</Text>
+          </Banner>
+        ) : null}
+
         <Card>
-          <BlockStack gap="200">
-            <Text as="h2" variant="headingMd">
-              {profile.name}
-            </Text>
+          <BlockStack gap="300">
             <Text as="p" tone="subdued">
               {profile.stores.length === 1 ? '1 store' : `${profile.stores.length} stores`} ·{' '}
               {profile.memberCount === 1 ? '1 person' : `${profile.memberCount} people`}
             </Text>
+
+            <TextField
+              label="Organization name"
+              value={name}
+              autoComplete="off"
+              disabled={!canManage || pending}
+              onChange={setName}
+              helpText="What staff see above every store in this organisation."
+            />
+
+            {canManage ? (
+              <InlineStack gap="200">
+                <Button
+                  variant="primary"
+                  loading={pending}
+                  disabled={name.trim() === '' || name === profile.name}
+                  onClick={rename}
+                >
+                  Save
+                </Button>
+              </InlineStack>
+            ) : (
+              <Text as="p" tone="subdued" variant="bodySm">
+                Your seat can see this but not change it.
+              </Text>
+            )}
           </BlockStack>
         </Card>
 
@@ -129,14 +209,56 @@ export function OrganizationDetails({ profile }: { readonly profile: Organizatio
         </Card>
 
         <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingSm">
+                Users
+              </Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                Everyone with a seat in this organisation. Somebody with access to three stores
+                is one person here, not three rows.
+              </Text>
+            </BlockStack>
+
+            {!canSeeUsers ? (
+              <Text as="p" tone="subdued">
+                Your seat cannot see who else has access.
+              </Text>
+            ) : members.length === 0 ? (
+              <Text as="p" tone="subdued">
+                Nobody holds a seat in this organisation yet.
+              </Text>
+            ) : (
+              <BlockStack gap="200">
+                {members.map((member) => (
+                  <InlineStack key={member.userId} gap="200" blockAlign="center">
+                    <Text as="span" fontWeight="medium">
+                      {member.name ?? member.email}
+                    </Text>
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {member.email}
+                    </Text>
+                    {member.status === 'active' ? null : <Badge>{member.status}</Badge>}
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {member.roles.length > 0 ? member.roles.join(' · ') : 'No role'} ·{' '}
+                      {member.storeCount === 1 ? '1 store' : `${member.storeCount} stores`}
+                    </Text>
+                  </InlineStack>
+                ))}
+              </BlockStack>
+            )}
+          </BlockStack>
+        </Card>
+
+        <Card>
           <BlockStack gap="200">
             <Text as="h2" variant="headingSm">
               What is not here yet
             </Text>
             <Text as="p" tone="subdued">
-              Renaming the organisation, adding a legal entity, and organisation-level users,
-              roles and security policy are not part of this install. Staff with access to a
-              particular store are listed in that store’s settings, under Users.
+              Adding a legal entity, inviting and removing users, custom roles and the security
+              policy are not part of this install. An invitation needs an email and an
+              acceptance, and half of that would add people who cannot sign in.
             </Text>
           </BlockStack>
         </Card>

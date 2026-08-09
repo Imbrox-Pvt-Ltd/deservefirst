@@ -48,6 +48,50 @@ export function catalogsController(services: CatalogsServices): PartnerModuleCon
     },
 
     {
+      /**
+       * The lines in a catalog.
+       *
+       * Separate from the catalog itself because a list of catalogs does not
+       * need them, and loading every line to render a list of names is how a
+       * screen gets slow for no reason.
+       */
+      method: 'GET',
+      path: '/:id/items',
+      permission: 'catalogs.read',
+      handle: async (request: PartnerRouteRequest) =>
+        services.catalogServiceFor(request.organizationId).itemsFor(String(request.params.id)),
+    },
+
+    {
+      method: 'POST',
+      path: '/:id/items',
+      permission: 'catalogs.manage',
+      status: 201,
+      handle: async (request: PartnerRouteRequest) => {
+        const { body } = request;
+        return services.catalogServiceFor(request.organizationId).addItem(String(request.params.id), {
+          title: String(body.title ?? ''),
+          sku: body.sku === undefined ? null : String(body.sku),
+          priceAmount: body.priceAmount === undefined ? null : String(body.priceAmount),
+          priceCurrency: body.priceCurrency === undefined ? null : String(body.priceCurrency),
+          note: body.note === undefined ? null : String(body.note),
+        });
+      },
+    },
+
+    {
+      method: 'DELETE',
+      path: '/:id/items/:itemId',
+      permission: 'catalogs.manage',
+      handle: async (request: PartnerRouteRequest) => {
+        await services
+          .catalogServiceFor(request.organizationId)
+          .removeItem(String(request.params.id), String(request.params.itemId));
+        return { id: request.params.itemId, removed: true };
+      },
+    },
+
+    {
       method: 'POST',
       path: '',
       permission: 'catalogs.manage',

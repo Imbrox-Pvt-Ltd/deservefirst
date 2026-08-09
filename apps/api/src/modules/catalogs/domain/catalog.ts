@@ -150,3 +150,60 @@ export function assertTransitionAllowed(from: CatalogStatus, to: CatalogStatus):
 export function allowedTransitions(from: CatalogStatus): readonly CatalogStatus[] {
   return TRANSITIONS[from];
 }
+
+// --- items ---------------------------------------------------------------------
+
+/**
+ * One line a partner offers in a catalog.
+ *
+ * The partner's own description rather than a reference to a merchant's
+ * product, and that is a boundary rather than a shortcut: `products` are
+ * store-scoped and belong to the merchant, so an organisation-scoped catalog
+ * cannot point at them without crossing a tenant line. A merchant adopting a
+ * catalog turns these into their own products — an import, not a join.
+ */
+export interface CatalogItem {
+  readonly id: string;
+  readonly catalogId: string;
+  readonly title: string;
+  readonly sku: string | null;
+  /** Decimal string, or null when the partner quotes on request. */
+  readonly priceAmount: string | null;
+  readonly priceCurrency: string | null;
+  readonly note: string | null;
+}
+
+/**
+ * A price is a pair or it is nothing.
+ *
+ * An amount with no currency is a number nobody can act on — 40 of what? — and
+ * a currency with no amount says nothing at all. Refusing the half-filled pair
+ * is what stops a catalog quoting in whatever the reader assumes.
+ */
+export function assertCatalogItemValid(item: CatalogItem): void {
+  if (item.title.trim() === '') {
+    throw new CatalogRuleError('title', 'A line needs a name — it is what a buyer reads.');
+  }
+  if (item.title.trim().length > 255) {
+    throw new CatalogRuleError('title', 'That name is too long for the field it is stored in.');
+  }
+
+  const hasAmount = item.priceAmount !== null && item.priceAmount.trim() !== '';
+  const hasCurrency = item.priceCurrency !== null && item.priceCurrency.trim() !== '';
+
+  if (hasAmount !== hasCurrency) {
+    throw new CatalogRuleError(
+      'price',
+      hasAmount
+        ? 'A price needs a currency — an amount on its own is 40 of what?'
+        : 'A currency needs an amount.',
+    );
+  }
+
+  if (hasAmount && !/^\d+(\.\d{1,4})?$/.test((item.priceAmount as string).trim())) {
+    throw new CatalogRuleError('price', 'A price is a plain decimal, like 19.99.');
+  }
+  if (hasCurrency && !/^[A-Z]{3}$/.test((item.priceCurrency as string).trim())) {
+    throw new CatalogRuleError('price', 'A currency is a three-letter code, like USD.');
+  }
+}

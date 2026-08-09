@@ -96,3 +96,44 @@ export async function deleteCatalog(orgId: string, id: string): Promise<CatalogA
     return refusal(error);
   }
 }
+
+/**
+ * The lines a partner offers in a catalog.
+ *
+ * A line is the partner's OWN description — title, code, price — not a pointer
+ * at a merchant's product. Products belong to a store, a catalog belongs to the
+ * organisation, and reaching across that is a tenant boundary rather than a
+ * join somebody forgot to write.
+ */
+export async function addCatalogItem(
+  orgId: string,
+  catalogId: string,
+  input: { title: string; sku?: string; priceAmount?: string; priceCurrency?: string; note?: string },
+): Promise<CatalogActionResult> {
+  try {
+    await apiFetch(`/partners/${orgId}/catalogs/${catalogId}/items`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    revalidatePath(`/dashboard/${orgId}/catalogs/${catalogId}`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not add that line.' };
+  }
+}
+
+export async function removeCatalogItem(
+  orgId: string,
+  catalogId: string,
+  itemId: string,
+): Promise<CatalogActionResult> {
+  try {
+    await apiFetch(`/partners/${orgId}/catalogs/${catalogId}/items/${itemId}`, { method: 'DELETE' });
+    revalidatePath(`/dashboard/${orgId}/catalogs/${catalogId}`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not remove that line.' };
+  }
+}

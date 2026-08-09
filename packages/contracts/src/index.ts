@@ -17,3 +17,5 @@ export * from './roles';
 export * from './urls';
 export * from './ui-extension';
 export * from './email';
+
+export * from './rich-text';

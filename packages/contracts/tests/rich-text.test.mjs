@@ -1,5 +1,5 @@
 /**
- * Core · tests/rich-text.test.mjs
+ * Contracts · tests/rich-text.test.mjs
  * The body a merchant types, and everything a shopper's browser must not run.
  *
  * The theme renders `{{ page.content }}` unescaped — matching the reference,
@@ -19,7 +19,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sanitiseRichText, isRichTextClean } from '../../../dist/core/entity-toolkit/rich-text.js';
+import { sanitiseRichText, isRichTextClean } from '../dist/rich-text.js';
 
 const clean = (input) => sanitiseRichText(input).html;
 

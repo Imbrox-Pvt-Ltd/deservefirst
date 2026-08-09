@@ -198,7 +198,7 @@ import type { CatalogService as CatalogServiceType } from './modules/catalogs/ap
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { catalogsController } from './modules/catalogs/api';
 import { CatalogService } from './modules/catalogs/application';
-import { SqlCatalogRepository } from './modules/catalogs/infrastructure';
+import { SqlCatalogItemRepository, SqlCatalogRepository } from './modules/catalogs/infrastructure';
 import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
@@ -1628,7 +1628,12 @@ export async function bootstrap(): Promise<Platform> {
     partnerControllers: [
       catalogsController({
         catalogServiceFor: (organizationId) =>
-          new CatalogService(new SqlCatalogRepository(executor, organizationId, dialect)),
+          new CatalogService(
+            new SqlCatalogRepository(executor, organizationId, dialect),
+            // The lines a partner offers. Same organisation scope as the catalog
+            // that holds them.
+            new SqlCatalogItemRepository(executor, organizationId, dialect),
+          ),
       }),
       /**
        * An app's logs and its webhook endpoints.

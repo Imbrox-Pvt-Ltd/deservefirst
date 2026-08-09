@@ -8,10 +8,9 @@
  * Layer: application.
  */
 
-import { sanitiseRichText } from '../../../core/entity-toolkit';
 import { randomUUID } from 'node:crypto';
 
-import type { Connection, ListQuery } from '@deservefirst/contracts';
+import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
 import {
   assertBlogValid,

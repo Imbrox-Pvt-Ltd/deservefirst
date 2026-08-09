@@ -1,0 +1,41 @@
+'use server';
+
+/**
+ * Web · app/actions/organization.ts
+ * Renaming the organisation.
+ *
+ * The version travels with the name: two people editing the same organisation
+ * is rare and losing one of their edits silently is not something a rename
+ * screen should be capable of.
+ * Layer: web/actions.
+ */
+
+import { revalidatePath } from 'next/cache';
+
+import { ApiError, apiFetch } from '../../lib/api';
+
+export interface OrganizationResult {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly conflict?: boolean;
+}
+
+export async function renameOrganization(
+  orgId: string,
+  name: string,
+  version: number,
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch('/auth/organization', {
+      method: 'PATCH',
+      body: JSON.stringify({ name, version }),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, conflict: error.code === 'conflict' };
+    }
+    return { ok: false, error: 'Could not rename this organisation.' };
+  }
+}

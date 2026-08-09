@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { Binder, writerFor } from '../../../core/database/bind';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import type { Catalog, CatalogStatus } from '../domain';
+import type { Catalog, CatalogItem, CatalogStatus } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -137,5 +137,92 @@ export class SqlCatalogRepository {
 
   nextId(): string {
     return randomUUID();
+  }
+}
+
+/**
+ * The lines inside a partner's catalogs.
+ *
+ * Organisation-scoped like the catalogs themselves, and every statement carries
+ * `organization_id` for the same reason every store-scoped one carries
+ * `store_id`: without it, one partner's offer is readable by the next.
+ */
+export class SqlCatalogItemRepository {
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly organizationId: string,
+    private readonly dialect: SqlDialect = postgresDialect,
+  ) {}
+
+  private q(name: string): string {
+    return this.dialect.quoteIdentifier(name);
+  }
+
+  private toItem(row: Row): CatalogItem {
+    const text = (value: unknown) =>
+      value === null || value === undefined || String(value).trim() === '' ? null : String(value);
+
+    return {
+      id: String(row.id),
+      catalogId: String(row.catalog_id),
+      title: String(row.title ?? ''),
+      sku: text(row.sku),
+      priceAmount: text(row.price_amount),
+      priceCurrency: text(row.price_currency),
+      note: text(row.note),
+    };
+  }
+
+  async forCatalog(catalogId: string): Promise<readonly CatalogItem[]> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT * FROM ${this.q('catalog_items')}
+        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
+          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
+          AND ${this.q('deleted_at')} IS NULL
+        ORDER BY ${this.q('created_at')} ASC`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    return rows.map((row) => this.toItem(row));
+  }
+
+  async insert(item: CatalogItem): Promise<CatalogItem> {
+    const writer = writerFor(this.executor, 'adding a catalog line');
+    const bind = new Binder(this.dialect);
+
+    const sql = `INSERT INTO ${this.q('catalog_items')}
+        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
+         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
+         ${this.q('catalog_id')}, ${this.q('title')}, ${this.q('sku')},
+         ${this.q('price_amount')}, ${this.q('price_currency')}, ${this.q('note')})
+      VALUES (${bind.add(item.id)}, ${bind.add(this.organizationId)}, ${bind.add(null)},
+              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
+              ${bind.add(item.catalogId)}, ${bind.add(item.title)}, ${bind.add(item.sku)},
+              ${bind.add(item.priceAmount)}, ${bind.add(item.priceCurrency)}, ${bind.add(item.note)})`;
+
+    const statement = bind.finish(sql);
+    await writer.execute(statement.sql, statement.parameters);
+    return item;
+  }
+
+  /**
+   * Soft, like every delete here.
+   *
+   * Returns whether anything matched, so removing a line from another
+   * organisation's catalog answers "not found" rather than reporting success.
+   */
+  async remove(catalogId: string, itemId: string): Promise<boolean> {
+    const writer = writerFor(this.executor, 'removing a catalog line');
+    const bind = new Binder(this.dialect);
+
+    const sql = `UPDATE ${this.q('catalog_items')}
+        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
+        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
+          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
+          AND ${this.q('id')} = ${bind.add(itemId)}
+          AND ${this.q('deleted_at')} IS NULL`;
+
+    const statement = bind.finish(sql);
+    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
+    return affectedRows > 0;
   }
 }

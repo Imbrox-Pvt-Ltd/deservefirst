@@ -23,6 +23,7 @@ import {
   InlineStack,
   Layout,
   Page,
+  RichTextEditor,
   Text,
   TextField,
 } from '@deservefirst/ui';
@@ -183,14 +184,17 @@ export function PageEditor({
                     disabled={pending}
                   />
                   <BlockStack gap="200">
-                    <TextField
+                    {/**
+                      * The markup itself, with buttons that insert exactly what
+                      * gets stored — see `RichTextEditor` for why this is not a
+                      * contentEditable surface.
+                      */}
+                    <RichTextEditor
                       label="Content"
                       value={body}
-                      multiline={12}
-                      autoComplete="off"
                       onChange={setBody}
                       disabled={pending}
-                      helpText="A published page cannot be empty."
+                      helpText="A published page cannot be empty. Formatting is stored as HTML."
                     />
 
                     {/**

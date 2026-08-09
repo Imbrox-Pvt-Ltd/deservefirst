@@ -1610,6 +1610,103 @@ async function start(): Promise<void> {
     return success(profile, { requestId: context.requestId });
   });
 
+  /**
+   * Renaming the organisation.
+   *
+   * Guarded by `organization.manage`, which the permission catalogue has
+   * declared since it was written. Optimistic on the version, like every other
+   * write here: a rename that lost a race is refused rather than quietly
+   * overwriting whoever won it.
+   */
+  app.patch(`/${API_VERSION}/auth/organization`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure(
+          [apiError('not_found', 'Not found', 'This session does not belong to an organisation.')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.manage',
+      moduleId: 'auth',
+    });
+
+    const body = request.body as Record<string, unknown>;
+    const name = String(body.name ?? '').trim();
+    if (name === '') {
+      return reply.status(422).send(
+        failure(
+          [
+            apiError(
+              'validation_failed',
+              'Refused',
+              'An organisation needs a name — it is what staff see above every store.',
+              'name',
+            ),
+          ],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    const renamed = await platform.organizations.rename(
+      context.organizationId,
+      name,
+      Number(body.version ?? -1),
+    );
+    if (!renamed) {
+      return reply.status(409).send(
+        failure(
+          [
+            apiError(
+              'conflict',
+              'Modified by someone else',
+              'This organisation changed while you were editing it. Reload and try again.',
+            ),
+          ],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    const profile = await platform.organizations.profile(context.organizationId);
+    return success(profile, { requestId: context.requestId });
+  });
+
+  /**
+   * Who holds a seat in this organisation.
+   *
+   * Its own permission — `organization.users.read` — because knowing which
+   * stores exist and knowing who can get into them are different questions, and
+   * the second is the one an operator is careful about.
+   */
+  app.get(`/${API_VERSION}/auth/organization/users`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.read',
+      moduleId: 'auth',
+    });
+
+    const members = await platform.organizations.members(context.organizationId);
+    return success(members, { requestId: context.requestId });
+  });
+
   app.get(`/${API_VERSION}/partners/:partnerId/search`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;

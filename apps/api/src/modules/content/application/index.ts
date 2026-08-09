@@ -6,14 +6,13 @@
  * Layer: application.
  */
 
-import { type Connection, type ListQuery } from '@deservefirst/contracts';
+import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
 import {
   EMPTY_SEO,
   SEO_DESCRIPTION_MAX,
   SEO_TITLE_MAX,
   redirectForHandleChange,
-  sanitiseRichText,
   type SeoFields,
   type ToolkitPorts,
   type UrlRedirect,

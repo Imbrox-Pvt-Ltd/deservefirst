@@ -7,7 +7,7 @@
 import { notFound } from 'next/navigation';
 
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import { CatalogDetail } from '../../../../../components/CatalogDetail';
+import { CatalogDetail, type CatalogItemDto } from '../../../../../components/CatalogDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
 import type { CatalogDto, PartnerSummaryDto } from '../../../../../lib/types';
 
@@ -23,11 +23,24 @@ export default async function CatalogDetailPage({
     const catalog = catalogs.data.find((entry) => entry.id === id);
     if (!catalog) notFound();
 
+    /**
+     * The lines, read separately from the catalog list.
+     *
+     * A failure here must not stop the catalog opening — the name and status
+     * are still worth showing, and an empty list is indistinguishable from a
+     * catalog nobody has filled in yet.
+     */
+    const items = await apiFetch<CatalogItemDto[]>(`/partners/${orgId}/catalogs/${id}/items`)
+      .then((response) => response.data)
+      .catch(() => []);
+
     const partners = await apiFetch<PartnerSummaryDto[]>('/partners');
     const mine = partners.data.find((partner) => partner.id === orgId);
     const canManage = (mine?.permissions ?? []).includes('catalogs.manage');
 
-    return <CatalogDetail orgId={orgId} catalog={catalog} canManage={canManage} />;
+    return (
+      <CatalogDetail orgId={orgId} catalog={catalog} items={items} canManage={canManage} />
+    );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

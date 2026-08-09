@@ -16,6 +16,45 @@ import { developerPaths, type ModuleManifest, type ResourceDefinition } from '@d
 /** The template a Dev Dashboard path is written against; the shell fills it in. */
 const ORG = ':orgId';
 
+/**
+ * A line in a catalog.
+ *
+ * The partner's OWN description of what they offer — a title, a code, a price —
+ * rather than a pointer at a merchant's product. That distinction is forced by
+ * the boundary rather than chosen: `products` are store-scoped and belong to
+ * the merchant, so an organisation-scoped catalog cannot reference them without
+ * reaching across a tenant line the platform refuses to cross. A merchant
+ * adopting a catalog turns these into their own products, which is an import
+ * and a bigger flow than a membership table.
+ */
+const catalogItemResource: ResourceDefinition = {
+  name: 'CatalogItem',
+  entity: 'CatalogItem',
+  pluralName: 'CatalogItems',
+  urlSegment: 'catalog-items',
+  fields: [
+    { name: 'catalogId', type: 'reference', references: 'Catalog', required: true, indexed: true, filterable: true },
+    { name: 'title', type: 'string', required: true, sortable: true, searchable: true },
+    { name: 'sku', type: 'string', searchable: true, description: 'The partner’s own code for this line.' },
+    { name: 'priceAmount', type: 'string', description: 'Decimal string — JSON has no exact decimal type.' },
+    { name: 'priceCurrency', type: 'string' },
+    { name: 'note', type: 'text' },
+    { name: 'createdAt', type: 'datetime', sortable: true },
+  ],
+  // Off for the same reason as the catalog above: organisation-scoped, and the
+  // generic reader resolves a store.
+  api: { graphql: false, rest: false, visibility: 'public' },
+  /**
+   * No screen of its own.
+   *
+   * Lines are read and edited on the catalog they belong to — a standalone list
+   * of every line across every catalog is not a question anybody asks, and
+   * declaring a screen nothing routes to is what `route-coherence` refuses.
+   */
+  screens: [],
+  permissions: { read: 'catalogs.read', write: 'catalogs.manage', delete: 'catalogs.manage' },
+};
+
 const catalogResource: ResourceDefinition = {
   name: 'Catalog',
   entity: 'Catalog',
@@ -89,9 +128,26 @@ export const catalogsManifest: ModuleManifest = {
       },
       translatableFields: ['name', 'description'],
     },
+    {
+      name: 'CatalogItem',
+      tableName: 'catalog_items',
+      // Same scope as its catalog: an item without its catalog is meaningless,
+      // and a store-scoped item would put a partner's offer inside one client.
+      scope: 'organization',
+      toolkit: {
+        softDelete: true,
+        metafields: false,
+        metaobjects: false,
+        tags: false,
+        savedViews: false,
+        importExport: false,
+        seo: false,
+        timeline: false,
+      },
+    },
   ],
 
-  resources: [catalogResource],
+  resources: [catalogResource, catalogItemResource],
 
   routes: [
     { path: developerPaths.catalogs(ORG), screen: 'ListScreen', entity: 'Catalog', permission: 'catalogs.read' },

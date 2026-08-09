@@ -7305,6 +7305,90 @@
         ]
       }
     },
+    "/2026-01/partners/{partnerId}/catalogs/{id}/items": {
+      "get": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "GET /:id/items",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "catalogs.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "POST /:id/items",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "catalogs.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/catalogs/{id}/items/{itemId}": {
+      "delete": {
+        "tags": [
+          "catalogs"
+        ],
+        "summary": "DELETE /:id/items/:itemId",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "catalogs.manage"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/partners/{partnerId}/catalogs/{id}": {
       "patch": {
         "tags": [

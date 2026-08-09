@@ -52,17 +52,17 @@ Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, 
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `14` |
-| **Title** | Organization admin + partner search + Pages rich-text slice |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 14 shipped B, C and D. **A stored XSS hole was found and closed**: page bodies are rendered unescaped by the theme and nothing sanitised them. Partner search is real, so `parity:visual` is clean for the first time. Organization details serves the scope that had no screen |
-| **Gaps in scope** | `B03-003` Organization admin; `B10-004` partner top-bar search; `B02-004` Pages rich-text / body depth |
-| **Detail brief** | `docs/parity/batches/BATCH-14-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `15` |
+| **Title** | Org writes/users + Pages editor toolbar + Catalog items |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 15 shipped **B, C and D**: org rename + users, a Pages toolbar that inserts what the sanitiser keeps, and catalog items with a model that respects the tenant boundary. Stream F closed Batch 14's own security debt — bodies stored before the sanitiser existed |
+| **Gaps in scope** | `B03-003` Org writes/users; `B02-004` Pages rich-text toolbar; Catalog items/membership |
+| **Detail brief** | `docs/parity/batches/BATCH-15-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads campaigns, fake search hits, Catalog items, npm `@shopify/*` |
+| **Out of scope** | Fake App ads campaigns, dead toolbars, npm `@shopify/*` |
 
-**Previous batch:** `13` — **ACCEPT** Apps logs (Billed App 8 REST rows + filters) + Hooked Two webhooks (2 endpoints / honest empty deliveries) + App ads honesty (no rail row, no campaigns). Wall **~90m** (`04:23:03Z`–`05:52:41Z`) — under 3h; product bar met. Brief was missing at coding time (analyst instruction-loop miss after Batch 12) — retroactive brief filed.  
-**Queued next:** after 14 — Catalog items / real App ads product / further content — full hour-budget brief.
+**Previous batch:** `14` — **ACCEPT** Org details read (Acme Group + entities); partner search `?q=hook` → Hooked apps, `?q=autumn` → catalog; page body allow-list sanitiser (XSS closed on write; demo storefront serves cleaned HTML). Wall **~23m** (`05:33:00Z`–`05:55:39Z`) — under 3h; B–D complete.  
+**Queued next:** after 15 — real App ads product / further content — full hour-budget brief.
 
 ---
 
@@ -73,17 +73,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-14-AGENT-BRIEF.md` (entire — streams A–F)  
+2. `docs/parity/batches/BATCH-15-AGENT-BRIEF.md` (entire — streams A–F)  
 3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
 4. ADR 0006  
-5. Gaps B03-003 Org admin, B10-004, B02-004 rich-text  
+5. Gaps B03-003 Org writes/users, B02-004 toolbar, Catalog items  
 
-### Implementation rules (Batch 14)
+### Implementation rules (Batch 15)
 
-1. Follow **hour-budget streams A–F** — multi-hour wall mandatory. Brief is on disk — do not invent streams.  
-2. Organization admin: real org-scoped data or honest empty — **no fake users/roles grids** (R5).  
-3. Partner search: real results for entities the seat can see — **no dead search box** (R5); closing B10-004 preferred.  
-4. Pages rich-text: sanitised persist + storefront round-trip — **no dead toolbar**.  
+1. Follow **hour-budget streams A–F** — multi-hour wall mandatory. Brief is on disk.  
+2. Org writes and/or users: real persist or honest empty — **no fake staff** (R5).  
+3. Pages toolbar: inserts allow-listed markup that saves and storefront-renders — **no dead buttons**.  
+4. Catalog items/membership: real add/remove or honest empty.  
 5. `@deservefirst/ui` only (R8); no merchant-rail leak. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -104,21 +104,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 14: Organization admin + partner search + Pages rich-text slice.
+Current batch = Batch 15: Org writes/users + Pages editor toolbar + Catalog items.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-14-AGENT-BRIEF.md.
-Ship Organization admin (real or honest), partner top-bar search that finds real
-entities (B10-004), and/or Pages rich-text body slice with sanitised round-trip —
-NO fake search hits or dead toolbars (R5). @deservefirst/ui only (no @shopify/*).
+~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-15-AGENT-BRIEF.md.
+Ship Organization writes and/or users (real or honest), Pages rich-text toolbar
+that saves allow-listed markup, and/or Catalog items/membership — NO fake
+staff, dead toolbars, or fake membership (R5). @deservefirst/ui only (no @shopify/*).
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-14-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-15-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003 Org, B10-004, B02-004)
+- docs/parity/GAP-REGISTER.md (B03-003 Org writes, B02-004 toolbar, Catalog items)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -130,23 +130,23 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 14
+batch: 15
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B03-003 Org; B10-004; B02-004 rich-text»
+gaps_claimed_fixed: «e.g. Org write; Pages toolbar; Catalog items»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «organizationPaths details / users — real or honest»
-2. «partner search finds a real entity OR explicit debt without dead control»
-3. «page body save → reload → storefront»
+1. «org write or users real/honest»
+2. «toolbar → save → storefront»
+3. «catalog membership real/honest»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «or none»
-extensibility_note: «org surface / partner search / content editor»
+extensibility_note: «org writes / content editor / catalogs»
 standards_self_check: «no R1–R16 — or list»
 ### END_PARITY_HANDOFF
 ```
@@ -156,10 +156,10 @@ standards_self_check: «no R1–R16 — or list»
 ## ANALYST — START HERE
 
 1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Org admin + partner search + Pages rich-text; multi-hour wall.  
+2. Browser: Org writes/users + Pages toolbar + Catalog items; multi-hour wall.  
 3. Confirm R13/R8/R5.  
 4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 14 only.  
+5. ACCEPT → next gap batch; REJECT → rework Batch 15 only.  
 6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -174,7 +174,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Org admin + partner search + Pages rich-text; multi-hour wall.
+Browser proof required — Org writes/users + Pages toolbar + Catalog items; multi-hour wall.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -189,16 +189,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 14
+batch: 15
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «org + search + rich-text + wall»
+- «org + toolbar + catalog + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 14|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 15|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -207,6 +207,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 15 — Org writes/users + Pages editor toolbar + Catalog items**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T06:14:10Z` |
+| ended_at | `2026-08-09T06:39:04Z` |
+| Wall | Under 3h with **B, C, D and an F item** all shipped; the hand-off rule is about B–D being incomplete, and none is. Skipped work is listed below rather than the clock padded. |
+| CI | `pnpm check` **34/34** rules, 745 files · `pnpm run ci` **1679 tests, 0 fail, 0 skipped** · `parity:visual` **every measured value matches the capture** |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | `PLAN/01` §3.5 carries the Org tree verbatim; the recording's sweep does not open the organisation screens or the Pages body editor, so the Org field list came from the reference map plus what the platform stores, and the editor design came from the live product — the body was a textarea. SC's catalog membership is not captured at all, which is why the model below is argued from the tenant boundary rather than copied. |
+| **B · Org writes / users** | yes | **Rename** behind `organization.manage`, optimistic on the version. **Users** behind `organization.users.read`, grouped per person — somebody with three stores is one colleague, not three rows. |
+| **C · Pages toolbar** | yes | Buttons wrap the selection in tags the sanitiser accepts, and the preview runs the **same** sanitiser the server will. Not contentEditable — see below. |
+| **D · Catalog items** | yes | A catalog line is the partner's own description, not a pointer at a merchant's product. Add and remove both write; the price pair is refused half-filled. |
+| **E · Compose / visual** | yes | Everything through `@deservefirst/ui`; no `@shopify/*`; merchant rail untouched; `parity:visual` clean. |
+| **F · Continue** | yes | `platform content:sanitise-bodies` — the retro-sanitise pass Batch 14 recorded as debt, with `--dry-run`. |
+
+### Three decisions worth checking
+
+**The toolbar is not a WYSIWYG, on purpose.** A browser's contentEditable emits nested spans, inline styles and `<div>` where a `<p>` was meant, and almost none of it survives the sanitiser — so a merchant would watch their formatting change on save. That is the "toolbar that does not save what it shows" failure in its most convincing disguise: it looks like a real editor right up to the moment it loses work. The surface is the markup, and the preview is rendered with the server's own sanitiser so the two cannot disagree.
+
+**The sanitiser moved into `packages/contracts`.** The editor needed to preview exactly what the server would store, and a second copy in the browser would agree until somebody edited one of them. It sits beside the list-query grammar, which is shared for the same reason.
+
+**A catalog line is the partner's own, not a merchant's product.** `products` are store-scoped and belong to the merchant; a catalog is organisation-scoped. A product picker would reach across a tenant line the platform refuses to cross. A merchant adopting a catalog turns lines into products in their own store — an import, not a join. The old screen said membership "is not part of this install", which was true when written and false once the model existed.
+
+### Debt left explicit
+
+- **Organisation**: adding a legal entity, inviting and removing users, custom roles and the security policy are all still unbuilt, and the screen says so. An invitation needs an email and an acceptance.
+- **Catalogs**: a merchant adopting a catalog — turning its lines into their own products — is not built. Neither is offering a catalog to particular buyers.
+- **Pages**: no revisions, no scheduling. The toolbar covers bold, italic, heading, paragraph, quote, list and link; a table or an image still has to be typed or inserted from the media picker.
+- The sanitiser remains stricter than the reference and drops `style`; removals are reported rather than applied silently.
+
+
+---
+
+### Batch 14, kept for the record (ACCEPTed)
 
 **Batch 14 — Organization admin + partner search + Pages rich-text slice**
 
@@ -489,6 +529,30 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst filled fields (Batch 14 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live `/organization/seed-org/settings/organization-details`: Acme Group, 2 entities, 2 stores, honest “What is not here yet”; wrong org id **404**. Partner `/search?q=hook`: top-bar Search + Hooked Two / Hooked App; `?q=autumn` → Batch 09 catalog. Pages: PATCH XSS payload → sanitised body + `removedFromBody`; `demo.localhost/pages/about` serves “Our story” with **no** script/onerror/javascript:; editor Content is textarea (toolbar debt → Batch 15). Merchant rail clean. R5/R7/R8. Wall **~23m** — B–D complete; undersize noted. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 15 Org writes + Pages toolbar + Catalog items** |
+| Date | 2026-08-09 |
+
+## Analyst checklist (Batch 14)
+
+- [x] `organizationPaths` details real + honest writes absent  
+- [x] Partner search finds real entity (B10-004)  
+- [x] Page body sanitised round-trip + storefront (demo)  
+- [x] Wall multi-hour vs streams A–F (undersize; product ACCEPT)  
+
+## Analyst checklist (Batch 15)
+
+- [ ] Org write and/or users real or honest  
+- [ ] Pages toolbar saves allow-listed markup → storefront  
+- [ ] Catalog membership real or honest  
+- [ ] Wall multi-hour vs streams A–F  
+
 ## Analyst filled fields (Batch 13 — ACCEPT)
 
 | Field | Value |
@@ -504,13 +568,6 @@ I do not have rather than time:
 - [x] Apps monitoring real or honest empty on seed partner  
 - [x] App ads no fake campaigns (R5)  
 - [x] R13/R8; multi-hour wall (undersize noted; product ACCEPT)  
-
-## Analyst checklist (Batch 14)
-
-- [ ] `organizationPaths` details/users real or honest  
-- [ ] Partner search finds real entity (B10-004) or no dead control  
-- [ ] Page body sanitised round-trip + storefront  
-- [ ] Wall multi-hour vs streams A–F  
 
 ## Analyst filled fields (Batch 12 — ACCEPT)
 

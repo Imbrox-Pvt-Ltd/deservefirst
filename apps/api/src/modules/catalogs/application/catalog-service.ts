@@ -10,17 +10,82 @@
  * Layer: application.
  */
 
+import { randomUUID } from 'node:crypto';
+
 import {
+  assertCatalogItemValid,
   assertCatalogValid,
   assertTransitionAllowed,
+  CatalogRuleError,
   uniqueHandle,
   type Catalog,
+  type CatalogItem,
   type CatalogStatus,
 } from '../domain';
-import type { SqlCatalogRepository } from '../infrastructure/sql-catalog.repository';
+import type {
+  SqlCatalogItemRepository,
+  SqlCatalogRepository,
+} from '../infrastructure/sql-catalog.repository';
 
 export class CatalogService {
-  constructor(private readonly catalogs: SqlCatalogRepository) {}
+  constructor(
+    private readonly catalogs: SqlCatalogRepository,
+    /**
+     * Optional so every existing construction kept working, and because a
+     * catalog list does not need the lines to render.
+     */
+    private readonly items?: SqlCatalogItemRepository,
+  ) {}
+
+  /** The lines in a catalog. Empty is the ordinary state of a new one. */
+  async itemsFor(catalogId: string): Promise<readonly CatalogItem[]> {
+    await this.get(catalogId);
+    return this.items ? this.items.forCatalog(catalogId) : [];
+  }
+
+  /**
+   * Adds a line to a catalog.
+   *
+   * Refused on an archived catalog: archiving is how a partner takes an offer
+   * off the table, and a line added afterwards would be part of an offer nobody
+   * is making.
+   */
+  async addItem(
+    catalogId: string,
+    input: { title: string; sku?: string | null; priceAmount?: string | null; priceCurrency?: string | null; note?: string | null },
+  ): Promise<CatalogItem> {
+    const catalog = await this.get(catalogId);
+    if (catalog.status === 'archived') {
+      throw new CatalogRuleError('status', 'This catalog is archived — restore it before adding lines.');
+    }
+    if (!this.items) throw notFound();
+
+    const clean = (value: string | null | undefined) => {
+      if (value === undefined || value === null) return null;
+      const trimmed = value.trim();
+      return trimmed === '' ? null : trimmed;
+    };
+
+    const item: CatalogItem = {
+      id: randomUUID(),
+      catalogId,
+      title: input.title.trim(),
+      sku: clean(input.sku),
+      priceAmount: clean(input.priceAmount),
+      priceCurrency: clean(input.priceCurrency)?.toUpperCase() ?? null,
+      note: clean(input.note),
+    };
+
+    assertCatalogItemValid(item);
+    return this.items.insert(item);
+  }
+
+  async removeItem(catalogId: string, itemId: string): Promise<void> {
+    await this.get(catalogId);
+    if (!this.items) throw notFound();
+    const removed = await this.items.remove(catalogId, itemId);
+    if (!removed) throw notFound();
+  }
 
   list(options: { status?: CatalogStatus } = {}): Promise<readonly Catalog[]> {
     return this.catalogs.list(options);

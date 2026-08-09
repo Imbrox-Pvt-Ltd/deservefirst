@@ -16,4 +16,3 @@ export * from './saved-views';
 export * from './bulk-operations';
 export * from './toolkit';
 export * from './toolkit-ports';
-export * from './rich-text';

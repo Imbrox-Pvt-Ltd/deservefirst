@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { formatReport, runFitness } from '../../fitness/src/index.mjs';
 import { listModules } from '../../fitness/src/structure.mjs';
 import { dbSync } from '../src/db-sync.mjs';
+import { sanitiseBodies } from '../src/sanitise-bodies.mjs';
 import { smoke } from '../src/smoke.mjs';
 import { listModuleStates, setModuleState } from '../src/module-state.mjs';
 import { writeApiDocument } from '../src/api-docs.mjs';
@@ -95,6 +96,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('storefront:objects')}      The object reference, generated from the drops
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
+  ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
 ${dim('Every command is safe to run repeatedly; none mutate anything but the module')}
 ${dim('you name. `check` is what blocks a merge, so run it before you push.')}
@@ -389,6 +391,43 @@ switch (command) {
     }
     break;
   }
+  /**
+   * One pass over bodies stored before anything sanitised them.
+   *
+   * The sanitiser runs on write, so a page written before it existed keeps
+   * serving whatever it holds until somebody saves it again. This is the other
+   * half, and it is safe to re-run: the sanitiser is idempotent.
+   */
+  case 'content:sanitise-bodies': {
+    const urlArg = args.find((arg) => arg.startsWith('--url='));
+    const dryRun = args.includes('--dry-run');
+    sanitiseBodies(ROOT, {
+      ...(urlArg ? { url: urlArg.slice('--url='.length) } : {}),
+      dryRun,
+    })
+      .then((result) => {
+        console.log(
+          green(
+            `\nScanned ${result.scanned} bodies — ${result.changed.length} would change.`.replace(
+              'would change',
+              result.dryRun ? 'would change' : 'cleaned',
+            ),
+          ),
+        );
+        for (const entry of result.changed) {
+          console.log(dim(`  ${entry.table} ${entry.id} (${entry.storeId}) — removed ${entry.removed.join(', ')}`));
+        }
+        if (result.dryRun && result.changed.length > 0) {
+          console.log(dim('  Re-run without --dry-run to apply.'));
+        }
+      })
+      .catch((error) => {
+        console.error(red(`\ncontent:sanitise-bodies failed: ${error.message}`));
+        process.exit(1);
+      });
+    break;
+  }
+
   case 'docs:api': {
     try {
       const result = writeApiDocument(ROOT);
