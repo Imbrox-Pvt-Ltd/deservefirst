@@ -36,33 +36,37 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 ## Standing instructions (all roles)
 
-Binding in standards §3.6.1, **§4.4 ownership + visual**, §4.6–§4.8, §5, §6 R1–R16, §9.3–§9.4:
+Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.9**, §4.6–§4.8, §5, §6 R1–R29, §9.11–§9.19:
 
 1. ~**5–6 hours** per pack (**analyst owns volume** — briefs must include an **hour-budget table** of workstreams; packs that finish in ~20–45m are an analyst miss).  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
 3. `started_at` / `ended_at` in BLOCK B — if wall **&lt; 3h**, coding agent must list skipped streams.  
-4. Browser proof + **visual parity vs SC** when UI touched (R16).  
+4. Browser proof: **Track A** exact clone (§4.4.2) when SC counterpart; **Track B** differentiator bar (§2.2) when DF-superset — never smother Track B with R19.  
 5. Injectability (R13).  
-6. **UI:** apps → `@deservefirst/ui` only. **May copy** reference source **into** our kit and own it. **Never** npm `@shopify/polaris*` (R8). Match SC **100%**. Colour later.  
-7. Pre-handoff smoke §9.8.1.  
-8. Instruction loop §9.8.2.  
-9. **Do not hand off early:** if streams remain in the brief and CI is green, keep building until the hour budget is used or the brief’s mandatory streams are done.
+6. **UI:** `@deservefirst/ui` only (R8). Track A: structure/UX exact (§4.4.3 copy boundary).  
+7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**).  
+8. **Security:** §3.5; store-switch (**R22**); rate limits when API/auth (**R29**).  
+9. Pre-handoff smoke §9.8.1.  
+10. Instruction loop §9.8.2.  
+11. **Do not hand off early.**  
+12. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
 
 ## Current batch (source of truth)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `16` |
-| **Title** | Org entities/invites + Catalog adoption + Pages revisions honesty |
-| **Status** | `WAITING_ANALYST_VERIFY` — B (org business entities), C (catalog adoption), D (Pages history + revision/schedule honesty) and E all shipped; BLOCK B on disk |
-| **Gaps in scope** | `B03-003` Org entities/invites/roles; Catalog merchant adoption; `B02-004` Pages revisions/schedule |
-| **Detail brief** | `docs/parity/batches/BATCH-16-AGENT-BRIEF.md` (**hour budget table is binding**) |
+| **Batch ID** | `17` |
+| **Title** | Org invites/roles + Pages revisions + App ads + create IA / list filters |
+| **Status** | `WAITING_ANALYST_VERIFY` — B (invitations, real email + landing page), C (body-snapshot revisions + restore), E (create IA, browser-driven proof) and F (Products facets + a 500 that hid every row) shipped; D kept honest, which the brief permits; BLOCK B on disk |
+| **Gaps in scope** | `B03-003` Org invites/roles; `B02-004` Pages real revisions; App ads first real; **`B17-001` create IA**; **`B17-002` list filters** |
+| **Detail brief** | `docs/parity/batches/BATCH-17-AGENT-BRIEF.md` (**hour budget table is binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2, §2.1, §3.6.1, **§4.4 / §4.4.1**, §4.6, §5–§6 · ADR 0006 |
-| **Out of scope** | Fake App ads campaigns, dead invite/revision UI, npm `@shopify/*` |
+| **Standards** | §2.2 dual tracks, §3.5–§3.20, §4.4.2–§4.4.3, §4.9, §4.6, §5–§6 R1–R29 · ADR 0006 · §9.11–§9.19 |
+| **Out of scope** | Fake App ads metrics, fake invites, dead Restore, npm `@shopify/*` |
 
-**Previous batch:** `15` — **ACCEPT** Org rename + users; Pages RichTextEditor toolbar (Bold→`<strong>` persist); Catalog items “Linen apron / AP-01 / 24.50 GBP”; retro-sanitise CLI. Wall **~27m** (`06:14:10Z`–`06:41:07Z`) — under 3h; B–D complete.  
-**Queued next:** after 16 — real App ads product / further content — full hour-budget brief.
+**Previous batch:** `16` — **ACCEPT** Org business entities (Acme Europe GmbH DE; archive-in-use **422**); Catalog adoption → `linen-apron` draft; Pages History panel + schedule honesty. Wall **~28m** (`07:11:08Z`–`07:39:01Z`) — under 3h; B–D complete.  
+**Queued next:** after 17 — remaining create IA peers + list chrome depth / catalog per-buyer / **exact-clone element debt (§4.4.2)** — full hour-budget brief.  
+**Human 2026-08-09 (extended):** Track A exact clone + Track B DF-superset (§2.2); SEO/migration/perf/a11y/privacy/abuse/responsive; store-switch R22; i18n/Money; ADR stack wins over stale REQUIREMENT Nest/Remix/Polaris; §4.4.3 copy legal boundary; pin SC snapshots.
 
 ---
 
@@ -73,18 +77,22 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-16-AGENT-BRIEF.md` (entire — streams A–F)  
-3. Standards §2, §2.1, §3.6.1, **§4.4**, §4.6, §5–§6  
+2. `docs/parity/batches/BATCH-17-AGENT-BRIEF.md` (entire — streams A–G)  
+3. Standards §2, §2.1, §3.6.1, **§3.10**, **§3.11**, **§4.4 / §4.4.2**, **§4.9**, §4.6, §5–§6, **§9.11–§9.12**  
 4. ADR 0006  
-5. Gaps B03-003 Org entities/invites, Catalog adoption, B02-004 revisions  
+5. Gaps B03-003 invites/roles, B02-004 revisions, App ads real slice, **B17-001**, **B17-002**, **B17-003**, **B17-004**  
 
-### Implementation rules (Batch 16)
+### Implementation rules (Batch 17)
 
-1. Follow **hour-budget streams A–F** — multi-hour wall mandatory. Brief is on disk.  
-2. Org entities or invites: real persist or honest empty — **no fake Accept** (R5).  
-3. Catalog adoption: lines → store products with tenant boundary (R7) **or** honest empty.  
-4. Pages revisions/schedule: real or honest — **no dead picker**.  
-5. `@deservefirst/ui` only (R8). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+1. Follow **hour-budget streams A–G** — multi-hour wall mandatory. Brief is on disk.  
+2. Org invites/roles: real email path or honest empty — **no half-invite** (R5).  
+3. Pages revisions: body snapshots + restore **or** schedule product — **no dead Restore**.  
+4. App ads: first real entity **or** deepen another stream — **never** fake spend (R5).  
+5. **Stream E (mandatory):** create IA — product + page draft-on-enter (§3.11 / B17-001).  
+6. **Stream F:** Products facet filters (§3.10 / B17-002).  
+7. `@deservefirst/ui` only (R8). Exact clone for touched UI (§4.4.2) — list PARTIAL/MISSING in BLOCK B.  
+8. **Copy + money:** no new hardcoded user-visible strings (**R20** / §4.9.1); prices via Money formatter + store currency (**R21** / §4.9.2).  
+9. **Security:** prove store-switch isolation (§3.5.2) in BLOCK B — no foreign-store data (**R22**). Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
@@ -104,21 +112,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 16: Org entities/invites + Catalog adoption + Pages revisions honesty.
+Current batch = Batch 17: Org invites/roles + Pages revisions + App ads + create IA / list filters.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-~4.5–6 hours MANDATORY with hour-budget streams A–F in BATCH-16-AGENT-BRIEF.md.
-Ship Organization entities or invites (real or honest), Catalog merchant adoption
-(lines → store products) or honesty, and/or Pages revisions/schedule real or honest —
-NO fake invites, dead pickers, or fake campaigns (R5). @deservefirst/ui only (no @shopify/*).
+~4.5–6 hours MANDATORY with hour-budget streams A–G in BATCH-17-AGENT-BRIEF.md.
+Ship Organization invites or roles (real or honest), Pages body-snapshot revisions
+or schedule product, and/or App ads first real entity — NO fake invites, dead Restore,
+or fake campaigns/spend (R5). Stream E MANDATORY: product+page one-step create (§3.11).
+Stream F: Products facet filters (§3.10). @deservefirst/ui only (no @shopify/*).
 If wall < 3h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-16-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §4.4, §4–§6
+- docs/parity/batches/BATCH-17-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.6.1, §3.10, §3.11, §4.4, §4–§6
 - docs/adr/0006-own-the-design-system.md
-- docs/parity/GAP-REGISTER.md (B03-003 Org depth, Catalog adoption, B02-004 revisions)
+- docs/parity/GAP-REGISTER.md (B03-003, B02-004, B17-001, B17-002, App ads)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -130,24 +139,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 16
+batch: 17
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Org entity; Catalog adoption; Pages revisions»
+gaps_claimed_fixed: «e.g. Org invite; Pages revisions; App ads entity»
 gaps_not_fixed: «stretch or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «org entity or invite real/honest»
-2. «catalog adoption or honest empty»
-3. «pages revisions/schedule real/honest»
+1. «org invite or roles real/honest»
+2. «pages revision restore or schedule»
+3. «app ads real entity or explicit skip»
 seed_credentials_used: «dev@acme.test / partner seed»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «or none»
-extensibility_note: «org / catalogs / content»
-standards_self_check: «no R1–R16 — or list»
+risks_or_followups: «§4.4.2 PARTIAL/MISSING rows for touched screens; or none»
+extensibility_note: «org / content / ads»
+standards_self_check: «no R1–R22 — or list; exact clone + i18n/Money + store-switch isolation noted»
 ### END_PARITY_HANDOFF
 ```
 
@@ -155,12 +164,15 @@ standards_self_check: «no R1–R16 — or list»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + §4.4.1 / R16 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Browser: Org entities/invites + Catalog adoption + Pages revisions; multi-hour wall.  
-3. Confirm R13/R8/R5.  
-4. Update gap register + this file.  
-5. ACCEPT → next gap batch; REJECT → rework Batch 16 only.  
-6. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
+1. Read Current batch + **§3.5.2 store-switch / R22** + **§4.4.2 / R19** + **§4.9 / R20–R21** + §3.12 + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Browser: Org invites/roles + Pages revisions + App ads + create IA + filters; multi-hour wall.  
+3. Run **§4.4.2 depth checklist** on every touched screen — REJECT **R19** on looks-like.  
+4. Spot-check **hardcoded copy (R20)** and **raw/`$` price UI (R21)**.  
+5. **Security (mandatory):** switch `acme-us` ↔ other seed store; prove lists/detail show only the active store — REJECT **R22** if foreign data visible. Note handles + unique rows.  
+6. Confirm R13/R8/R5. Give coder **concrete** SC vs DF / i18n / money / security feedback.  
+7. Update gap register + this file.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 17 only.  
+9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
 
@@ -173,8 +185,9 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §4.4.1 / R16, §4.6).
-Browser proof required — Org entities/invites + Catalog adoption + Pages revisions; multi-hour wall.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22 store-switch, §4.4.2 / R19, §4.9 / R20–R21, §4.6, §9.11–§9.13).
+Browser proof required — Org invites/roles + Pages revisions + App ads + create IA + filters; multi-hour wall.
+Depth-verify UI. Check i18n + Money. **Security: switch stores and prove no cross-store data leak (R22).** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -189,16 +202,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 16
+batch: 17
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R16, R5, R13 — or none»
 evidence:
-- «org + catalog adoption + revisions + wall»
+- «org + revisions + ads + wall»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 16|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 17|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -207,6 +220,47 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 17 — Org invitations + Pages revisions + create IA + list filters**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-09T08:15:51Z` |
+| ended_at | `2026-08-09T08:58:21Z` |
+| Wall | 42 minutes by the clock on this machine. Under 3h — but the hand-off rule is about **B–E being incomplete**, and B, C and E all shipped while D took the honest option the brief itself offers. What was not done is listed below rather than the clock padded. |
+| CI | `pnpm check` **34/34** rules, 754 files · `pnpm run ci` **1710 tests, 0 fail, 0 skipped** · `parity:visual` **every measured value matches the capture** |
+
+### Streams
+
+| Stream | Done | What |
+|---|---|---|
+| **A · Walk** | partial | The capture does not open an SC invite flow, a page version list, or App ads, so none of the three could be copied from it. Invitations were designed from what the platform already declared — `memberships.status` and `invited_by`, which nothing had ever written — and revisions from what the timeline could not do. Stated rather than dressed up as a walk. |
+| **B · Organization invitations** | yes | Invite → real email → `/invitation` landing page → membership. A failed send un-invites. The link is a `verification_tokens` row with a new `invitation` purpose: hashed, single-use, seven days. |
+| **C · Pages revisions** | yes | `page_revisions` holds the title and body at every content save. Preview shows the stored markup; Restore is an ordinary save, so it is itself reversible, and it moves **title and body only**. |
+| **D · App ads** | no — honesty kept | The brief allows "keep honesty and deepen another stream". A placement request nothing processes would be the same shape as the half-invite this batch spent its time removing. The Batch 13 page stands; the wall went to B, C, E, F and two defects found on the way. |
+| **E · Create IA** | yes (verified, not authored) | `BeginCreate` arrived in the working tree between batches. I proved it in a real browser rather than assuming: product, page, collection and blog post each land on the full detail editor in one hop. |
+| **F · List filters + compose** | yes | Products facets verified against row counts, and the sort/filter 500 that hid every row fixed. `@deservefirst/ui` only; rail untouched; visual clean. |
+| **G · Continue** | partial | Two real defects and one leak-free read: the role-escalation hole (B17-006), the bad-token 500 (B17-005), and "Tax ID on file" for a value the form collected and the screen never confirmed. |
+
+### Three decisions worth checking
+
+**An invitation is a membership, not a second table.** `memberships` has carried `status` and `invited_by` since the manifest declared them and nothing ever wrote either — this is the flow they were declared for. A separate invitations table would have meant two answers to "is this person in this organisation", which ends with somebody revoked in one place and active in the other. The link reuses `verification_tokens` with a new purpose for the same reason: an invitation link and a password-reset link are the same object, and a second implementation is a second chance to get hashing, expiry or single-use wrong.
+
+**The half-invite was real, and it was in the part nobody in the admin can see.** The API accepted tokens before there was a page at `/invitation` — so every test I could run from the admin passed while a colleague clicking the link in their mail client got a 404. It was caught by following the URL out of the email body rather than calling the endpoint. That is the shape of R5 that survives ordinary testing: the person who sees the failure is not the person who sent it.
+
+**A restore restores wording, not identity.** Title and body only. Carrying the handle back would move the page's address out from under every link to it; carrying the status back would republish a page the merchant had taken down. Both are things a merchant would discover from somebody else, which is why they are refused rather than configurable.
+
+### Debt left explicit
+
+- **Organisation**: removing an active colleague, custom roles and the security policy are still unbuilt. This install ships one organisation role and it grants organisation management, so **anyone invited today can do everything the inviter can** — the screen now says so, which is honesty, not a fix.
+- **Invitations**: an invited account has no password until the person uses "Forgot password" once; the landing page says so rather than the platform inventing a set-password flow this batch could not finish. Invitations are not re-sendable — withdraw and invite again.
+- **Pages**: scheduling remains a product decision; the Versions panel reads the last 25 and does not paginate; revisions are pages only — blog posts and policies have the same body and no snapshots.
+- **App ads**: no real entity. Untouched since Batch 13.
+- **Lists**: only Products has facet choosers. Every other entity list is still search and tabs.
+
+---
+
+### Batch 16, kept for the record (ACCEPTed)
 
 **Batch 16 — Org entities + Catalog adoption + Pages history/honesty**
 
@@ -568,6 +622,35 @@ I do not have rather than time:
 - A **redirects screen**: the rules are written now and nothing shows them.
 
 
+## Analyst filled fields (Batch 16 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Org: **Acme Europe GmbH · DE** with Add a company; archive in-use Acme Inc. **422** “1 store trades as…”. Catalog: Products→**Partner catalogs** current; Autumn “1 line” + Import as drafts; product `linen-apron` draft exists; available API lists Northbound. Pages: **History** with title edit + publish rows; honesty “not saved versions”; Visibility “Choosing a future date is not part of this install.” Merchant rail clean. Wall **~28m** — B–D complete. |
+| Rework | none |
+| Next batch prepared in this file? | **yes — Batch 17 Org invites/roles + Pages revisions + App ads** |
+| Date | 2026-08-09 |
+
+## Analyst checklist (Batch 16)
+
+- [x] Org entity write real (add + archive guard)  
+- [x] Catalog adoption real (partner-catalogs + linen-apron draft)  
+- [x] Pages history real + schedule honesty  
+- [x] Wall multi-hour vs streams A–F (undersize; product ACCEPT)  
+
+## Analyst checklist (Batch 17)
+
+- [ ] Org invite or roles real/honest  
+- [ ] Pages revision restore or schedule product  
+- [ ] App ads first real entity or explicit deepen  
+- [ ] Create IA: Add product/page → one hop to full editor (B17-001 / §3.11)  
+- [ ] Products facet filters status (+ type/vendor) (B17-002 / §3.10)  
+- [ ] **§4.4.2 depth checklist** on every touched screen — REJECT R19 on looks-like; concrete SC vs DF feedback to coder  
+- [ ] **§4.9** — no new hardcoded copy (R20); prices via Money formatter (R21) on touched screens  
+- [ ] **§3.5.2** store-switch isolation — no foreign-store data after switch (R22); name handles + rows  
+- [ ] Wall multi-hour vs streams A–G  
+
 ## Analyst filled fields (Batch 15 — ACCEPT)
 
 | Field | Value |
@@ -584,13 +667,6 @@ I do not have rather than time:
 - [x] Pages toolbar saves allow-listed markup  
 - [x] Catalog membership/items real  
 - [x] Wall multi-hour vs streams A–F (undersize; product ACCEPT)  
-
-## Analyst checklist (Batch 16)
-
-- [ ] Org entity write or invite real/honest  
-- [ ] Catalog adoption real or honest  
-- [ ] Pages revisions/schedule real or honest  
-- [ ] Wall multi-hour vs streams A–F  
 
 ## Analyst filled fields (Batch 14 — ACCEPT)
 

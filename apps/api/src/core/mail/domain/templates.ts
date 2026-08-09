@@ -67,6 +67,32 @@ export function verifyEmailTemplate(input: {
   };
 }
 
+/**
+ * The message a colleague gets when somebody adds them to an organisation.
+ *
+ * It names WHO invited them and WHAT they are being invited to. An unexplained
+ * link asking for a password is indistinguishable from a phishing attempt, and
+ * the recipient's correct response to that is to delete it.
+ */
+export function invitationTemplate(input: {
+  brand: string;
+  url: string;
+  organizationName: string;
+  invitedByName: string;
+  expiresInDays: number;
+}): MailTemplate {
+  const body = `${input.invitedByName} has invited you to work on ${input.organizationName} in ${input.brand}. The link works for ${input.expiresInDays} days.`;
+
+  return {
+    subject: `${input.invitedByName} invited you to ${input.organizationName}`,
+    html: layout(input.brand, 'You have been invited', escape(body), {
+      label: 'Accept the invitation',
+      url: input.url,
+    }),
+    text: `You have been invited\n\n${body}\n\n${input.url}\n`,
+  };
+}
+
 export function passwordResetTemplate(input: {
   brand: string;
   url: string;

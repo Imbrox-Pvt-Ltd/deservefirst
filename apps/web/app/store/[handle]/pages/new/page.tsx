@@ -1,12 +1,12 @@
 /**
  * Web · app/store/[handle]/pages/new/page.tsx
- * New page — rendered from the shared create-form declaration.
+ * Add page — draft-on-enter into the full page editor (§3.11 / B17-001).
  * Layer: web.
  */
 
-import { CreateForm } from '../../../../../components/CreateForm';
+import { BeginCreate } from '../../../../../components/BeginCreate';
 
 export default async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  return <CreateForm kind="page" handle={handle} />;
+  return <BeginCreate kind="page" handle={handle} />;
 }

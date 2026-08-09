@@ -28,9 +28,21 @@ import {
   TextField,
 } from '@deservefirst/ui';
 
-import { duplicatePage, savePage, setPageStatus } from '../app/actions/content';
+import { duplicatePage, restorePageRevision, savePage, setPageStatus } from '../app/actions/content';
 import { PageSeoPanel } from './PageSeoPanel';
 import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
+
+/** One saved version of the page's content. */
+export interface PageRevisionEntry {
+  readonly id: string;
+  readonly pageVersion: number;
+  readonly title: string;
+  readonly body: string;
+  readonly authorName: string | null;
+  readonly reason: 'saved' | 'restored';
+  readonly restoredFromVersion: number | null;
+  readonly createdAt: string;
+}
 
 export interface PageHistoryEntry {
   readonly id: string;
@@ -56,11 +68,17 @@ export function PageEditor({
    * anything read the timeline back, which the panel states plainly.
    */
   history = [],
+  /**
+   * The page's saved versions. Empty for a page whose every edit predates the
+   * versions table, which the panel says rather than showing an empty card.
+   */
+  revisions = [],
 }: {
   handle: string;
   page: PageDto;
   images?: readonly FileDto[];
   history?: readonly PageHistoryEntry[];
+  revisions?: readonly PageRevisionEntry[];
   /**
    * The page's search listing. Absent only if the read failed — the editor
    * still opens, because a merchant fixing a typo should not be blocked by the
@@ -77,6 +95,20 @@ export function PageEditor({
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
   const [picking, setPicking] = useState(false);
+  /** Which version is expanded for a look before anybody restores it. */
+  const [previewing, setPreviewing] = useState<string | null>(null);
+
+  const restore = (revisionId: string) =>
+    startTransition(async () => {
+      const result = await restorePageRevision(handle, page.id, revisionId);
+      if (result.ok && result.data) {
+        // The editor holds its own copy of the fields; without this the screen
+        // would report a successful restore and go on showing the old text.
+        setTitle(result.data.title);
+        setBody(result.data.body);
+      }
+      report(result);
+    });
 
   const dirty = title !== page.title || body !== page.body || slug !== page.handle;
 
@@ -345,6 +377,91 @@ export function PageEditor({
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">
+                  <Text as="h2" variant="headingSm">Versions</Text>
+                  {revisions.length === 0 ? (
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      No saved versions yet. Every save from now on keeps a copy of the
+                      title and body that you can come back to.
+                    </Text>
+                  ) : (
+                    <BlockStack gap="300">
+                      {revisions.map((revision) => (
+                        <BlockStack gap="100" key={revision.id}>
+                          <InlineStack gap="200" blockAlign="center">
+                            <Text as="span" variant="bodySm">
+                              Version {revision.pageVersion}
+                            </Text>
+                            {revision.pageVersion === page.version ? (
+                              <Badge tone="success">Current</Badge>
+                            ) : null}
+                            {revision.reason === 'restored' ? (
+                              <Badge tone="info">{`Restored from ${revision.restoredFromVersion ?? '?'}`}</Badge>
+                            ) : null}
+                          </InlineStack>
+                          <Text as="p" tone="subdued" variant="bodySm">
+                            {new Date(revision.createdAt).toLocaleString()}
+                            {revision.authorName ? ` · ${revision.authorName}` : ''}
+                          </Text>
+                          <InlineStack gap="200">
+                            <Button
+                              size="slim"
+                              onClick={() =>
+                                setPreviewing(previewing === revision.id ? null : revision.id)
+                              }
+                            >
+                              {previewing === revision.id ? 'Hide' : 'Preview'}
+                            </Button>
+                            {revision.pageVersion === page.version ? null : (
+                              <Button size="slim" loading={pending} onClick={() => restore(revision.id)}>
+                                Restore
+                              </Button>
+                            )}
+                          </InlineStack>
+                          {previewing === revision.id ? (
+                            <Box padding="200">
+                              {/*
+                                * The stored markup, shown as markup.
+                                *
+                                * Deliberately not rendered as HTML here. This is
+                                * the text being restored, and a merchant deciding
+                                * between two versions needs to see the difference
+                                * — rendering it would hide exactly the markup
+                                * changes they are choosing between.
+                                */}
+                              <Text as="p" variant="bodySm">{revision.title}</Text>
+                              <pre
+                                style={{
+                                  whiteSpace: 'pre-wrap',
+                                  wordBreak: 'break-word',
+                                  fontSize: 12,
+                                  margin: 0,
+                                }}
+                              >
+                                {revision.body === '' ? '(empty)' : revision.body}
+                              </pre>
+                            </Box>
+                          ) : null}
+                        </BlockStack>
+                      ))}
+                    </BlockStack>
+                  )}
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {/*
+                      * What a restore does NOT touch, said before it is pressed.
+                      * A merchant restoring last week's wording must not discover
+                      * afterwards that the page's address moved with it.
+                      */}
+                    Restoring brings back the title and body only — the page keeps its
+                    web address and stays {page.status === 'published' ? 'visible' : 'hidden'}.
+                    The version you leave is kept, so you can go back again.
+                  </Text>
+                </BlockStack>
+              </Box>
+            </Card>
+
+            <Card>
+              <Box padding="400">
+                <BlockStack gap="300">
                   <Text as="h2" variant="headingSm">History</Text>
                   {history.length === 0 ? (
                     <Text as="p" tone="subdued" variant="bodySm">
@@ -373,8 +490,9 @@ export function PageEditor({
                       * restore to, and a "Restore" button beside these rows
                       * would be the dead control R5 exists to catch.
                       */}
-                    This is a record of edits, not saved versions — earlier wording
-                    is not kept, so a past state cannot be restored.
+                    A record of what changed, and when. The wording itself lives in
+                    Versions above — edits made before versions were kept have a row
+                    here and nothing to restore to.
                   </Text>
                 </BlockStack>
               </Box>

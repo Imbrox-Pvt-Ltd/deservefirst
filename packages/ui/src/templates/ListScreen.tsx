@@ -46,6 +46,13 @@ export interface ListScreenProps<T extends { id: string }> {
   readonly secondaryActions?: readonly { label: string; onAction(): void }[];
   readonly onRowClick?: (row: T) => void;
   readonly emptyState?: ReactNode;
+  /** Facet filter choosers (status, vendor, …) — §3.10. */
+  readonly filterChoices?: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly options: readonly { label: string; value: string }[];
+    onSelect(value: string): void;
+  }[];
 }
 
 export function ListScreen<T extends { id: string }>({
@@ -61,6 +68,7 @@ export function ListScreen<T extends { id: string }>({
   secondaryActions = [],
   onRowClick,
   emptyState,
+  filterChoices = [],
 }: ListScreenProps<T>) {
   const rows = connection.nodes;
 
@@ -101,6 +109,7 @@ export function ListScreen<T extends { id: string }>({
             onQueryChange={(value) => state.setText(value)}
             onClearAll={() => state.clearFilters()}
             appliedFilters={appliedFilters}
+            filterChoices={filterChoices}
             tabs={views.map((view) => ({
               id: view.id,
               content: view.name,

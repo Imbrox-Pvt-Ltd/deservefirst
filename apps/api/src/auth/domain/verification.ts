@@ -19,7 +19,15 @@
 
 import type { UserId } from '@deservefirst/contracts';
 
-export type TokenPurpose = 'email-verification' | 'password-reset';
+/**
+ * `invitation` joins the other two rather than getting a parallel mechanism.
+ *
+ * An invitation link is the same object as a verification link — a secret sent
+ * to an address, redeemable once, that expires. Building a second table and a
+ * second redeem path would mean two places to get token hashing, expiry and
+ * single-use wrong.
+ */
+export type TokenPurpose = 'email-verification' | 'password-reset' | 'invitation';
 
 export type TokenStatus = 'pending' | 'used' | 'revoked';
 
@@ -38,6 +46,12 @@ export interface VerificationToken {
 export const TOKEN_TTL_SECONDS: Readonly<Record<TokenPurpose, number>> = {
   'email-verification': 24 * 60 * 60,
   'password-reset': 30 * 60,
+  /**
+   * A week. Longer than the others on purpose: a colleague invited on a Friday
+   * should not find a dead link on Monday, and an invitation is useless to a
+   * thief without also controlling the mailbox it was sent to.
+   */
+  invitation: 7 * 24 * 60 * 60,
 };
 
 export class VerificationError extends Error {
@@ -102,7 +116,12 @@ export function verificationUrl(input: {
   purpose: TokenPurpose;
   token: string;
 }): string {
-  const path = input.purpose === 'password-reset' ? '/reset-password' : '/verify-email';
+  const path =
+    input.purpose === 'password-reset'
+      ? '/reset-password'
+      : input.purpose === 'invitation'
+        ? '/invitation'
+        : '/verify-email';
   const url = new URL(path, input.baseUrl);
   url.searchParams.set('token', input.token);
   return url.toString();

@@ -1,12 +1,12 @@
 /**
  * Web · app/store/[handle]/products/new/page.tsx
- * New product — rendered from the shared create-form declaration.
+ * Add product — draft-on-enter into the full product editor (§3.11 / B17-001).
  * Layer: web.
  */
 
-import { CreateForm } from '../../../../../components/CreateForm';
+import { BeginCreate } from '../../../../../components/BeginCreate';
 
 export default async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  return <CreateForm kind="product" handle={handle} />;
+  return <BeginCreate kind="product" handle={handle} />;
 }

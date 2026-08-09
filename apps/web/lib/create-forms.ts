@@ -1,16 +1,14 @@
 /**
  * Web · lib/create-forms.ts
- * What each "new" screen asks for.
+ * What each "new" screen asks for — when it still uses CreateForm.
  *
- * Nine create screens written nine times would be nine places to fix the next
- * thing we learn about creating records. They are declared here instead, and one
- * form renders all of them — the same argument as the Entity Toolkit, applied to
- * the one screen that had escaped it.
+ * SC-matching catalog/content creates (product, page, collection, blog post)
+ * use BeginCreate (draft-on-enter → detail) per §3.11. This table remains for
+ * entities whose SC create is a short focused form (PO, transfer, customer, …)
+ * and for the field defaults BeginCreate still reads via CREATE_FORMS paths.
  *
- * Each form asks for the LEAST that makes a valid record. Everything else
- * belongs on the detail screen, where there is room for it and where the record
- * already exists to hang it from — a create form that demands twelve fields is
- * how a merchant ends up with a spreadsheet of things they meant to add.
+ * Each CreateForm asks for the LEAST that makes a valid record when the
+ * counterpart is a short SC create — not as a substitute for the full editor.
  * Layer: web/lib.
  */
 

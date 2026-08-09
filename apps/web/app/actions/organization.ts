@@ -46,6 +46,46 @@ export async function renameOrganization(
  * Archiving rather than deleting, because an entity that invoiced a customer
  * last year has to keep existing for that invoice to mean anything.
  */
+/**
+ * Invites somebody. The email is sent by the API, through the same mailer every
+ * other message uses — this action does not pretend to send anything itself.
+ */
+export async function inviteUser(
+  orgId: string,
+  input: { email: string; roleId: string },
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch('/auth/organization/invitations', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    // The API's own sentence, not a rewrite of it: it already says which
+    // address is already a member, or that the role was not offered.
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not send that invitation.' };
+  }
+}
+
+export async function revokeInvitation(
+  orgId: string,
+  membershipId: string,
+): Promise<OrganizationResult> {
+  try {
+    await apiFetch(`/auth/organization/invitations/${membershipId}/revoke`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    revalidatePath(`/organization/${orgId}/settings/organization-details`);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not withdraw that invitation.' };
+  }
+}
+
 export async function addBusinessEntity(
   orgId: string,
   input: { name: string; countryCode: string; companyType?: string; taxRegistrationId?: string },

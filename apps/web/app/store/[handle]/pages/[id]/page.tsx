@@ -7,7 +7,11 @@
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
-import { PageEditor, type PageHistoryEntry } from '../../../../../components/PageEditor';
+import {
+  PageEditor,
+  type PageHistoryEntry,
+  type PageRevisionEntry,
+} from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
 import type { FileDto, PageDto, PageSeoDto } from '../../../../../lib/types';
 
@@ -59,8 +63,23 @@ export default async function PageDetail({
       history = [];
     }
 
+    /** Saved versions. Same rule again: worth showing, never worth blocking an edit for. */
+    let revisions: PageRevisionEntry[] = [];
+    try {
+      revisions = [...(await apiFetch<PageRevisionEntry[]>(`/content/pages/${id}/revisions`)).data];
+    } catch {
+      revisions = [];
+    }
+
     return (
-      <PageEditor handle={handle} page={response.data} images={images} seo={seo} history={history} />
+      <PageEditor
+        handle={handle}
+        page={response.data}
+        images={images}
+        seo={seo}
+        history={history}
+        revisions={revisions}
+      />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();

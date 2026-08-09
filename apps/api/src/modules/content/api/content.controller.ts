@@ -204,6 +204,34 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
 
+    {
+      /**
+       * A page's saved versions — the content as it stood at each save.
+       *
+       * Distinct from `/history`, which is the record of what changed. This is
+       * what makes Restore possible, and it exists because History could not.
+       */
+      method: 'GET',
+      path: '/pages/:id/revisions',
+      permission: 'content.read',
+      handle: async (request) => pages.revisionsFor(request.params.id!),
+    },
+    {
+      /**
+       * Puts an earlier version's content back — as a new save, not a rewrite
+       * of the past, so the state being left remains restorable in its turn.
+       */
+      method: 'POST',
+      path: '/pages/:id/revisions/:revisionId/restore',
+      permission: 'content.manage',
+      handle: async (request) =>
+        pages.restoreRevision(
+          request.params.id!,
+          request.params.revisionId!,
+          request.context.userId,
+        ),
+    },
+
     // --- policies --------------------------------------------------------------
     {
       /**
@@ -328,11 +356,14 @@ export function contentController(services: ContentServices): ModuleController {
       handle: async (request) => {
         const { body } = request;
         return toPageDto(
-          await pages.create({
-            title: String(body.title ?? ''),
-            body: body.body === undefined ? undefined : String(body.body),
-            handle: body.handle === undefined ? undefined : String(body.handle),
-          }),
+          await pages.create(
+            {
+              title: String(body.title ?? ''),
+              body: body.body === undefined ? undefined : String(body.body),
+              handle: body.handle === undefined ? undefined : String(body.handle),
+            },
+            request.context.userId,
+          ),
         );
       },
     },
@@ -342,12 +373,17 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
-        const saved = await pages.update(request.params.id!, expectedVersion(request), {
-          title: body.title === undefined ? undefined : String(body.title),
-          body: body.body === undefined ? undefined : String(body.body),
-          handle: body.handle === undefined ? undefined : String(body.handle),
-          templateSuffix: body.templateSuffix as string | null | undefined,
-        });
+        const saved = await pages.update(
+          request.params.id!,
+          expectedVersion(request),
+          {
+            title: body.title === undefined ? undefined : String(body.title),
+            body: body.body === undefined ? undefined : String(body.body),
+            handle: body.handle === undefined ? undefined : String(body.handle),
+            templateSuffix: body.templateSuffix as string | null | undefined,
+          },
+          request.context.userId,
+        );
 
         /**
          * What the sanitiser took out of the body, if anything.

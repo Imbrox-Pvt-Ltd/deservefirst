@@ -9,6 +9,7 @@ import { notFound, redirect } from 'next/navigation';
 import { signInUrl } from '../../../../../lib/auth-entry';
 import {
   OrganizationDetails,
+  type InvitationDto,
   type OrganizationMemberDto,
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
@@ -81,8 +82,31 @@ export default async function OrganizationDetailsPage({
     }
   }
 
+  /**
+   * Invitations and the roles that may be offered, read together because the
+   * chooser is useless without the list it chooses from.
+   */
+  let invitations: InvitationDto[] = [];
+  let roles: { id: string; name: string }[] = [];
+  if (canSeeUsers) {
+    try {
+      const response = await apiFetch<{
+        invitations: InvitationDto[];
+        roles: { id: string; name: string }[];
+      }>('/auth/organization/invitations');
+      invitations = response.data.invitations;
+      roles = response.data.roles;
+    } catch {
+      invitations = [];
+      roles = [];
+    }
+  }
+
   return (
     <OrganizationDetails
+      invitations={invitations}
+      roles={roles}
+      canManageUsers={session.permissions.includes('organization.users.manage')}
       profile={profile}
       members={members}
       canManage={session.permissions.includes('organization.manage')}

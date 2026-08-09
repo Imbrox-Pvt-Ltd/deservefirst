@@ -75,6 +75,23 @@ export async function savePage(
  * merchant then has to find in the list is a duplicate they are not sure was
  * made.
  */
+/**
+ * Puts an earlier version's content back.
+ *
+ * A POST, not a PATCH with the old body: the server decides what a restore
+ * restores — title and body, never the handle or the published status — so a
+ * screen cannot widen it by sending more fields.
+ */
+export async function restorePageRevision(handle: string, id: string, revisionId: string) {
+  return call<PageDto>(
+    handle,
+    `/content/pages/${id}/revisions/${revisionId}/restore`,
+    'POST',
+    {},
+    ['/pages', `/pages/${id}`],
+  );
+}
+
 export async function duplicatePage(handle: string, id: string) {
   return call<PageDto>(handle, `/content/pages/${id}/duplicate`, 'POST', {}, ['/pages']);
 }

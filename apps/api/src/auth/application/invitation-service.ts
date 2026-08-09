@@ -1,0 +1,281 @@
+/**
+ * Auth · application/invitation-service.ts
+ * Adding a colleague to an organisation.
+ *
+ * The rule the brief is emphatic about is R5: no half-invite. An invitation
+ * that writes a row and shows a Pending badge while no email ever leaves the
+ * building is worse than no feature — the merchant believes their colleague was
+ * contacted and stops chasing. So this sends through the same `Mailer` every
+ * other message uses, and if the send fails the invitation is not left behind
+ * looking successful.
+ *
+ * Two other decisions worth stating.
+ *
+ * The invitation IS the membership, in `pending`. `memberships` has carried
+ * `status` and `invitedBy` columns since the manifest declared them and nothing
+ * ever wrote either — this is the flow they were declared for. A separate
+ * invitations table would have meant two sources of truth for "is this person
+ * in this organisation", which is the kind of split that ends with somebody
+ * revoked in one place and active in the other.
+ *
+ * The link is an ordinary verification token with a new purpose. An invitation
+ * link is the same object as a password-reset link — a secret sent to an
+ * address, single-use, expiring — and a second implementation would mean a
+ * second chance to get hashing, expiry or single-use wrong.
+ * Layer: application.
+ */
+
+import type { OrganizationId, UserId } from '@deservefirst/contracts';
+
+import { invitationTemplate, type Mailer } from '../../core/mail';
+import { generateToken, hashToken } from '../domain/credentials';
+import {
+  expiryFor,
+  TOKEN_TTL_SECONDS,
+  verificationUrl,
+  type VerificationToken,
+} from '../domain/verification';
+import { IdentityRuleError } from '../domain/identity';
+
+export interface InvitationMember {
+  readonly membershipId: string;
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly status: 'active' | 'pending' | 'revoked';
+  readonly roleName: string | null;
+  readonly invitedByName: string | null;
+  readonly invitedAt: string;
+}
+
+export interface InvitationPorts {
+  newId(): string;
+  now(): Date;
+  baseUrl(): string;
+  brandName(): string;
+  organizationName(organizationId: OrganizationId): Promise<string>;
+  /** The user with this email, whether or not they are in this organisation. */
+  findUserByEmail(email: string): Promise<{ id: string; name: string | null } | null>;
+  createUser(email: string): Promise<{ id: string }>;
+  findMembership(
+    organizationId: OrganizationId,
+    userId: string,
+  ): Promise<{ id: string; status: string } | null>;
+  createMembership(input: {
+    id: string;
+    organizationId: OrganizationId;
+    userId: string;
+    invitedBy: UserId | null;
+    status: 'pending';
+  }): Promise<void>;
+  setMembershipStatus(membershipId: string, status: 'active' | 'revoked'): Promise<void>;
+  assignRole(input: { organizationId: OrganizationId; userId: string; roleId: string }): Promise<void>;
+  /** Roles this organisation can hand out. */
+  assignableRoles(organizationId: OrganizationId): Promise<readonly { id: string; name: string }[]>;
+  listInvitations(organizationId: OrganizationId): Promise<readonly InvitationMember[]>;
+  createToken(token: VerificationToken): Promise<void>;
+  findToken(tokenHash: string): Promise<VerificationToken | null>;
+  markTokenUsed(id: string, at: Date): Promise<void>;
+  /** The pending membership a token's user is waiting on. */
+  findMembershipByUser(
+    userId: string,
+  ): Promise<{ id: string; organizationId: OrganizationId; status: string } | null>;
+  displayName(userId: UserId): Promise<string | null>;
+}
+
+/** A refusal a merchant can act on, in the shape the transport already maps. */
+export class InvitationError extends Error {
+  readonly status = 422;
+  constructor(
+    readonly field: string,
+    detail: string,
+  ) {
+    super(detail);
+    this.name = 'InvitationError';
+  }
+}
+
+export class InvitationService {
+  constructor(
+    private readonly ports: InvitationPorts,
+    private readonly mailer: Mailer,
+  ) {}
+
+  async list(organizationId: OrganizationId): Promise<readonly InvitationMember[]> {
+    return this.ports.listInvitations(organizationId);
+  }
+
+  async assignableRoles(organizationId: OrganizationId) {
+    return this.ports.assignableRoles(organizationId);
+  }
+
+  /**
+   * Invites somebody, or refuses and says why.
+   *
+   * The account is created here when there is none, in `pending` — that is what
+   * makes the link work for somebody who has never heard of this platform. They
+   * are not a member of anything until they accept.
+   */
+  async invite(input: {
+    organizationId: OrganizationId;
+    email: string;
+    roleId: string;
+    invitedBy: UserId | null;
+  }): Promise<InvitationMember> {
+    const email = input.email.trim().toLowerCase();
+    if (email === '') throw new InvitationError('email', 'Enter the email address to invite.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new InvitationError('email', 'That does not look like an email address.');
+    }
+
+    const roles = await this.ports.assignableRoles(input.organizationId);
+    const role = roles.find((entry) => entry.id === input.roleId);
+    /**
+     * Checked against the organisation's OWN roles, not just "does this id
+     * exist". A role id from another organisation would otherwise be assignable
+     * by anyone who could guess one.
+     */
+    if (!role) throw new InvitationError('roleId', 'Choose what this person will be able to do.');
+
+    const existing = await this.ports.findUserByEmail(email);
+    if (existing) {
+      const membership = await this.ports.findMembership(input.organizationId, existing.id);
+      if (membership && membership.status === 'active') {
+        throw new InvitationError('email', 'That person is already in this organization.');
+      }
+      if (membership && membership.status === 'pending') {
+        throw new InvitationError(
+          'email',
+          'That person has already been invited. Revoke the invitation first to send a new one.',
+        );
+      }
+    }
+
+    const userId = existing?.id ?? (await this.ports.createUser(email)).id;
+    const membershipId = this.ports.newId();
+
+    await this.ports.createMembership({
+      id: membershipId,
+      organizationId: input.organizationId,
+      userId,
+      invitedBy: input.invitedBy,
+      status: 'pending',
+    });
+
+    /**
+     * The role is assigned now rather than on acceptance, so the invitation
+     * says what it is an invitation TO. Assignments without an active
+     * membership grant nothing — the access check reads membership status.
+     */
+    await this.ports.assignRole({
+      organizationId: input.organizationId,
+      userId,
+      roleId: role.id,
+    });
+
+    const secret = generateToken(32);
+    const now = this.ports.now();
+    await this.ports.createToken({
+      id: this.ports.newId(),
+      userId: userId as UserId,
+      purpose: 'invitation',
+      tokenHash: hashToken(secret),
+      status: 'pending',
+      expiresAt: expiryFor('invitation', now),
+      usedAt: null,
+      createdAt: now,
+    });
+
+    const organizationName = await this.ports.organizationName(input.organizationId);
+    const invitedByName = input.invitedBy
+      ? ((await this.ports.displayName(input.invitedBy)) ?? 'A colleague')
+      : 'A colleague';
+
+    const template = invitationTemplate({
+      brand: this.ports.brandName(),
+      url: verificationUrl({ baseUrl: this.ports.baseUrl(), purpose: 'invitation', token: secret }),
+      organizationName,
+      invitedByName,
+      expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
+    });
+
+    const delivery = await this.mailer.send({
+      to: email,
+      subject: template.subject,
+      html: template.html,
+      text: template.text,
+      metadata: { kind: 'invitation', organizationId: input.organizationId },
+    });
+
+    /**
+     * A failed send un-invites.
+     *
+     * This is the R5 line. Leaving a Pending row behind after the email bounced
+     * would tell the merchant their colleague was contacted when nobody was,
+     * and they would wait instead of trying another address.
+     */
+    if (delivery.status !== 'sent') {
+      await this.ports.setMembershipStatus(membershipId, 'revoked');
+      throw new InvitationError(
+        'email',
+        'The invitation could not be emailed, so nobody was invited. Check the address and try again.',
+      );
+    }
+
+    return {
+      membershipId,
+      userId,
+      email,
+      name: existing?.name ?? null,
+      status: 'pending',
+      roleName: role.name,
+      invitedByName,
+      invitedAt: now.toISOString(),
+    };
+  }
+
+  /** Withdraws an invitation. The link stops working because the membership does. */
+  async revoke(organizationId: OrganizationId, membershipId: string): Promise<void> {
+    const invitations = await this.ports.listInvitations(organizationId);
+    const found = invitations.find((entry) => entry.membershipId === membershipId);
+    if (!found) throw new IdentityRuleError('membershipId', 'is not an invitation in this organization');
+    if (found.status !== 'pending') {
+      throw new InvitationError(
+        'membershipId',
+        'That person has already accepted. Removing an active colleague is not part of this install.',
+      );
+    }
+    await this.ports.setMembershipStatus(membershipId, 'revoked');
+  }
+
+  /**
+   * Turns a link into membership.
+   *
+   * The token is burned first. A double-click on the button in a mail client
+   * must not produce two acceptances, and burning after the write is the window
+   * where it would.
+   */
+  async accept(token: string): Promise<{ organizationName: string }> {
+    const found = await this.ports.findToken(hashToken(token));
+    if (!found || found.purpose !== 'invitation') {
+      throw new InvitationError('token', 'That invitation link is not valid.');
+    }
+    if (found.status !== 'pending') {
+      throw new InvitationError('token', 'That invitation has already been used.');
+    }
+    if (found.expiresAt.getTime() <= this.ports.now().getTime()) {
+      throw new InvitationError('token', 'That invitation has expired. Ask for a new one.');
+    }
+
+    await this.ports.markTokenUsed(found.id, this.ports.now());
+
+    const membership = await this.ports.findMembershipByUser(found.userId);
+    if (!membership) throw new InvitationError('token', 'That invitation is no longer open.');
+    if (membership.status !== 'pending') {
+      throw new InvitationError('token', 'That invitation was withdrawn.');
+    }
+
+    await this.ports.setMembershipStatus(membership.id, 'active');
+    return { organizationName: await this.ports.organizationName(membership.organizationId) };
+  }
+}

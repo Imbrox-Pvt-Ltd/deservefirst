@@ -238,6 +238,29 @@ export async function verifyEmail(token: string): Promise<{ ok: boolean; error?:
   return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
 }
 
+/**
+ * Accepting an invitation.
+ *
+ * Unauthenticated on purpose, exactly like `verifyEmail`: the person following
+ * this link has no seat yet, so requiring a session would mean the link only
+ * works for somebody who already has what it is offering.
+ */
+export async function acceptInvitation(
+  token: string,
+): Promise<{ ok: boolean; organizationName?: string; error?: string }> {
+  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/invitations/accept`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token }),
+    cache: 'no-store',
+  });
+
+  const body = await response.json();
+  return body.errors?.length
+    ? { ok: false, error: body.errors[0].detail }
+    : { ok: true, organizationName: body.data?.organizationName };
+}
+
 /** The two-step code at sign-in. Part of the login flow, so it carries the rid. */
 export async function submitMfaCode(input: {
   rid: string;

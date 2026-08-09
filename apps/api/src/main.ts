@@ -1688,6 +1688,110 @@ async function start(): Promise<void> {
    * the second is the one an operator is careful about.
    */
   /**
+   * Inviting a colleague, and the invitations already out.
+   *
+   * `organization.users.manage` rather than `organization.manage`: giving
+   * somebody a way into every store is a larger act than renaming the company,
+   * and the permissions have said so since they were declared.
+   */
+  app.get(`/${API_VERSION}/auth/organization/invitations`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.read',
+      moduleId: 'auth',
+    });
+
+    return success(
+      {
+        invitations: await platform.invitations.list(context.organizationId),
+        roles: await platform.invitations.assignableRoles(context.organizationId),
+      },
+      { requestId: context.requestId },
+    );
+  });
+
+  app.post(`/${API_VERSION}/auth/organization/invitations`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    if (context.organizationId === null) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+          requestId: context.requestId,
+        }),
+      );
+    }
+
+    await platform.access.assert({
+      context,
+      permission: 'organization.users.manage',
+      moduleId: 'auth',
+    });
+
+    const body = request.body as Record<string, unknown>;
+    const invited = await platform.invitations.invite({
+      organizationId: context.organizationId,
+      email: String(body.email ?? ''),
+      roleId: String(body.roleId ?? ''),
+      invitedBy: context.userId,
+    });
+
+    return reply.status(201).send(success(invited, { requestId: context.requestId }));
+  });
+
+  app.post(
+    `/${API_VERSION}/auth/organization/invitations/:membershipId/revoke`,
+    async (request, reply) => {
+      const context = await requireUser(request, reply);
+      if (!context) return reply;
+      if (context.organizationId === null) {
+        return reply.status(404).send(
+          failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+            requestId: context.requestId,
+          }),
+        );
+      }
+
+      await platform.access.assert({
+        context,
+        permission: 'organization.users.manage',
+        moduleId: 'auth',
+      });
+
+      const { membershipId } = request.params as { membershipId: string };
+      await platform.invitations.revoke(context.organizationId, membershipId);
+
+      return success(
+        { invitations: await platform.invitations.list(context.organizationId) },
+        { requestId: context.requestId },
+      );
+    },
+  );
+
+  /**
+   * Accepting one.
+   *
+   * Deliberately NOT behind a session. The person accepting has, by definition,
+   * no seat yet — requiring them to sign in first would mean the link only works
+   * for somebody who already has what the link is offering. The token is the
+   * credential, it is single-use, and it expires.
+   */
+  app.post(`/${API_VERSION}/auth/invitations/accept`, async (request, reply) => {
+    const body = request.body as Record<string, unknown>;
+    const accepted = await platform.invitations.accept(String(body.token ?? ''));
+    return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
+  });
+
+  /**
    * Adding a legal entity.
    *
    * `organization.entities.manage` — its own permission, and a restricted one,
@@ -3157,6 +3261,49 @@ async function start(): Promise<void> {
      * own message — "email: is not a valid address" — straight to the screen.
      * The field still travels separately so a form can mark the right input.
      */
+    /**
+     * Invitation refusals carry their own sentence already.
+     *
+     * Unlike `IdentityRuleError`, which names a rule that `sentenceFor` turns
+     * into merchant-facing copy, these messages were written for the person
+     * reading them — so passing them through the rule table would replace a
+     * clear sentence with "That value is not accepted".
+     */
+    /**
+     * A URL asking for a field that cannot be sorted or filtered.
+     *
+     * This was reaching the catch-all and coming back as a 500 "An unexpected
+     * error occurred", which made the LIST render empty with no explanation —
+     * so a shared link carrying a sort from before a column was renamed looked
+     * like a store with no products. It is a bad request, and the field is
+     * named because that is the only thing that makes it fixable.
+     */
+    if (name === 'UnknownSortFieldError' || name === 'UnknownFilterFieldError') {
+      const rule = error as { field?: string };
+      /**
+       * `validation_failed` rather than a new code: the set is closed on
+       * purpose (an undocumented code is an API surface nobody promised), and
+       * this IS a rejected request parameter.
+       */
+      return reply
+        .status(422)
+        .send(
+          failure(
+            [apiError('validation_failed', 'Cannot sort or filter by that', message, rule.field)],
+            { requestId },
+          ),
+        );
+    }
+
+    if (name === 'InvitationError') {
+      const rule = error as { field?: string };
+      return reply
+        .status(422)
+        .send(
+          failure([apiError('validation_failed', 'Refused', message, rule.field)], { requestId }),
+        );
+    }
+
     if (name === 'IdentityRuleError') {
       const rule = error as { field: string; detail: string };
       return reply
@@ -3251,7 +3398,12 @@ async function start(): Promise<void> {
         .send(failure([apiError('conflict', 'Already exists', message)], { requestId }));
     }
 
-    if (name === 'ContentNotFoundError') {
+    /**
+     * Grouped with the content 404 rather than given its own branch: to a
+     * merchant "that version is gone" and "that page is gone" are the same
+     * answer, and the class name is ours, not theirs.
+     */
+    if (name === 'ContentNotFoundError' || name === 'PageRevisionNotFoundError') {
       return reply
         .status(404)
         .send(failure([apiError('not_found', 'Not found', message)], { requestId }));

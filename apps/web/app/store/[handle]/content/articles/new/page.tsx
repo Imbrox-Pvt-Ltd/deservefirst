@@ -1,12 +1,12 @@
 /**
  * Web · app/store/[handle]/content/articles/new/page.tsx
- * New blog post — rendered from the shared create-form declaration.
+ * Add blog post — draft-on-enter into the full editor (§3.11 / B17-001).
  * Layer: web.
  */
 
-import { CreateForm } from '../../../../../../components/CreateForm';
+import { BeginCreate } from '../../../../../../components/BeginCreate';
 
-export default async function NewBlogPost({ params }: { params: Promise<{ handle: string }> }) {
+export default async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  return <CreateForm kind="blog-post" handle={handle} />;
+  return <BeginCreate kind="blog-post" handle={handle} />;
 }

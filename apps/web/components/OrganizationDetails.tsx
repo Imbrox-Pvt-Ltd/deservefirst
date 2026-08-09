@@ -35,15 +35,29 @@ import { useState, useTransition } from 'react';
 
 import {
   addBusinessEntity,
+  inviteUser,
   renameOrganization,
+  revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
+
+/** An invitation, as the organisation screen reads it. */
+export interface InvitationDto {
+  readonly membershipId: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly status: 'active' | 'pending' | 'revoked';
+  readonly roleName: string | null;
+  readonly invitedByName: string | null;
+  readonly invitedAt: string;
+}
 
 export interface OrganizationEntityDto {
   readonly id: string;
   readonly name: string;
   readonly countryCode: string;
   readonly companyType: string | null;
+  readonly hasTaxRegistrationId?: boolean;
   readonly archivedAt: string | null;
 }
 
@@ -81,6 +95,9 @@ export function OrganizationDetails({
   canSeeUsers,
   canManageEntities,
   countries,
+  invitations = [],
+  roles = [],
+  canManageUsers = false,
 }: {
   readonly profile: OrganizationProfileDto;
   readonly members: readonly OrganizationMemberDto[];
@@ -89,6 +106,11 @@ export function OrganizationDetails({
   /** Its own permission — inventing the company that invoices is a bigger act. */
   readonly canManageEntities: boolean;
   readonly countries: readonly { value: string; label: string }[];
+  /** Invitations sent and not yet accepted, plus the ones withdrawn. */
+  readonly invitations?: readonly InvitationDto[];
+  /** What this organisation can offer an invitee — its own roles only. */
+  readonly roles?: readonly { id: string; name: string }[];
+  readonly canManageUsers?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(profile.name);
@@ -99,6 +121,36 @@ export function OrganizationDetails({
   const [entityTax, setEntityTax] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState(roles[0]?.id ?? '');
+  const [invited, setInvited] = useState<string | null>(null);
+
+  const invite = () =>
+    startTransition(async () => {
+      setError(null);
+      setInvited(null);
+      const result = await inviteUser(profile.id, { email: inviteEmail, roleId: inviteRole });
+      if (!result.ok) {
+        setError(result.error ?? 'Could not send that invitation.');
+        return;
+      }
+      // Naming the address is the confirmation that matters: it is the one
+      // thing a merchant can mistype and would otherwise wait on for days.
+      setInvited(inviteEmail);
+      setInviteEmail('');
+      router.refresh();
+    });
+
+  const withdraw = (membershipId: string) =>
+    startTransition(async () => {
+      setError(null);
+      const result = await revokeInvitation(profile.id, membershipId);
+      if (!result.ok) {
+        setError(result.error ?? 'Could not withdraw that invitation.');
+        return;
+      }
+      router.refresh();
+    });
 
   const rename = () =>
     startTransition(async () => {
@@ -180,7 +232,16 @@ export function OrganizationDetails({
                         {entity.name}
                       </Text>
                       <Text as="span" tone="subdued" variant="bodySm">
-                        {[entity.companyType, entity.countryCode].filter(Boolean).join(' · ')}
+                        {[
+                          entity.companyType,
+                          entity.countryCode,
+                          // The number itself is not served — see the repository.
+                          // What a merchant needs here is confirmation that what
+                          // they typed was kept.
+                          entity.hasTaxRegistrationId ? 'Tax ID on file' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                       {entity.archivedAt ? <Badge>Archived</Badge> : null}
                     </InlineStack>
@@ -362,14 +423,118 @@ export function OrganizationDetails({
         </Card>
 
         <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingSm">
+                Invitations
+              </Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                An invitation emails a link. Nobody gains access until they follow it — until
+                then they are listed here and can be withdrawn.
+              </Text>
+            </BlockStack>
+
+            {invited ? (
+              <Banner tone="success" title="Invitation sent" onDismiss={() => setInvited(null)}>
+                <Text as="p">{`We emailed ${invited}. They will appear as a colleague once they accept.`}</Text>
+              </Banner>
+            ) : null}
+
+            {canManageUsers && roles.length > 0 ? (
+              <InlineStack gap="200" blockAlign="end">
+                <TextField
+                  label="Email address"
+                  type="email"
+                  value={inviteEmail}
+                  autoComplete="email"
+                  disabled={pending}
+                  onChange={setInviteEmail}
+                />
+                <Select
+                  label="Can act as"
+                  options={roles.map((role) => ({ label: role.name, value: role.id }))}
+                  value={inviteRole}
+                  disabled={pending}
+                  onChange={setInviteRole}
+                />
+                <Button
+                  loading={pending}
+                  disabled={inviteEmail.trim() === '' || inviteRole === ''}
+                  onClick={invite}
+                >
+                  Send invitation
+                </Button>
+              </InlineStack>
+            ) : canManageUsers ? (
+              <Text as="p" tone="subdued">
+                {/*
+                  * No roles means nothing to invite somebody TO. A Send button
+                  * over an empty chooser would refuse every press.
+                  */}
+                This organisation has no roles to give, so there is nothing to invite somebody to
+                yet.
+              </Text>
+            ) : (
+              <Text as="p" tone="subdued">
+                Your seat cannot invite people.
+              </Text>
+            )}
+
+            {canManageUsers && roles.length === 1 ? (
+              <Text as="p" tone="subdued" variant="bodySm">
+                {/*
+                  * Said out loud because it is a surprise with consequences.
+                  * This install ships one organisation role and it is the owner
+                  * role, so "invite a colleague" and "hand somebody the keys"
+                  * are currently the same act. Custom roles are not built; a
+                  * chooser with one option that quietly grants everything is the
+                  * kind of thing people discover afterwards.
+                  */}
+                This organisation has one role, and it can manage the organisation. Until narrower
+                roles exist, anyone you invite can do everything you can.
+              </Text>
+            ) : null}
+
+            {invitations.length === 0 ? (
+              <Text as="p" tone="subdued">
+                No invitations are outstanding.
+              </Text>
+            ) : (
+              <BlockStack gap="200">
+                {invitations.map((invitation) => (
+                  <InlineStack key={invitation.membershipId} gap="200" blockAlign="center">
+                    <Text as="span" fontWeight="medium">
+                      {invitation.name ?? invitation.email}
+                    </Text>
+                    <Badge tone={invitation.status === 'pending' ? 'attention' : undefined}>
+                      {invitation.status === 'pending' ? 'Invited' : 'Withdrawn'}
+                    </Badge>
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {invitation.roleName ?? 'No role'}
+                      {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ''}
+                      {` · ${new Date(invitation.invitedAt).toLocaleDateString()}`}
+                    </Text>
+                    {canManageUsers && invitation.status === 'pending' ? (
+                      <Button size="slim" loading={pending} onClick={() => withdraw(invitation.membershipId)}>
+                        Withdraw
+                      </Button>
+                    ) : null}
+                  </InlineStack>
+                ))}
+              </BlockStack>
+            )}
+          </BlockStack>
+        </Card>
+
+        <Card>
           <BlockStack gap="200">
             <Text as="h2" variant="headingSm">
               What is not here yet
             </Text>
             <Text as="p" tone="subdued">
-              Inviting and removing users, custom roles and the security policy are not part of
-              this install. An invitation needs an email and an acceptance, and half of that
-              would add people who cannot sign in.
+              Removing an active colleague, custom roles and the security policy are not part of
+              this install. The roles offered above are the ones this organisation already has —
+              writing new ones is a separate piece of work.
             </Text>
           </BlockStack>
         </Card>

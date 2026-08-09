@@ -121,6 +121,8 @@ import { PartnerSearchService } from './auth/application/partner-search';
 import { developerPaths, moneyFromDecimalString } from '@deservefirst/contracts';
 import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
 import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
+import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
+import { InvitationService } from './auth/application/invitation-service';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
   AppRequestLogger,
@@ -174,6 +176,7 @@ import {
   SqlMenuRepository,
   SqlPageHistoryRepository,
   SqlPageRepository,
+  SqlPageRevisionRepository,
   SqlPolicyRepository,
 } from './modules/content/infrastructure';
 import { inventoryManifest } from './modules/inventory/inventory.manifest';
@@ -236,6 +239,7 @@ export interface Platform {
   readonly partnerSearch: PartnerSearchService;
   /** The organisation as its own settings screen reads it. */
   readonly organizations: SqlOrganizationRepository;
+  readonly invitations: InvitationService;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -719,6 +723,30 @@ export async function bootstrap(): Promise<Platform> {
      * to it.
      */
     urlRedirects,
+    () => new Date(),
+    /**
+     * Saved versions of a page's body — the table Batch 16 said was missing
+     * when it shipped History and stated plainly that nothing could be
+     * restored.
+     */
+    new SqlPageRevisionRepository(executor, dialect),
+    /**
+     * The editor's name for a version row.
+     *
+     * A direct read rather than an import of the auth module: content may not
+     * reach into another module's internals, and this asks the one question it
+     * needs. Unnamed people are left null rather than shown as an id.
+     */
+    async (userId) => {
+      const rows = await executor.query<{ first_name: string | null; last_name: string | null; email: string }>(
+        'SELECT `first_name`, `last_name`, `email` FROM `users` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1',
+        [userId],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
+      return name === '' ? row.email : name;
+    },
   );
   const metaobjectToolkit = createToolkitPorts({
     executor,
@@ -1601,6 +1629,39 @@ export async function bootstrap(): Promise<Platform> {
      * provider earns its keep.
      */
     organizations: new SqlOrganizationRepository(executor, dialect),
+    /**
+     * Invitations. The repository is one object serving every port the service
+     * declares, because they are all the same handful of tables — splitting it
+     * would be five constructor arguments describing one thing.
+     */
+    invitations: (() => {
+      const repository = new SqlInvitationRepository(executor, dialect);
+      return new InvitationService(
+        {
+          newId: () => randomUUID(),
+          now: () => new Date(),
+          // The WEB app's, for the same reason verification links are: a person
+          // follows this in a browser.
+          baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
+          brandName: () => branding.platformName,
+          organizationName: (id) => repository.organizationName(id),
+          findUserByEmail: (email) => repository.findUserByEmail(email),
+          createUser: (email) => repository.createUser(email),
+          findMembership: (organizationId, userId) => repository.findMembership(organizationId, userId),
+          findMembershipByUser: (userId) => repository.findMembershipByUser(userId),
+          createMembership: (input) => repository.createMembership(input),
+          setMembershipStatus: (id, status) => repository.setMembershipStatus(id, status),
+          assignRole: (input) => repository.assignRole(input),
+          assignableRoles: (organizationId) => repository.assignableRoles(organizationId),
+          listInvitations: (organizationId) => repository.listInvitations(organizationId),
+          createToken: (token) => repository.createToken(token),
+          findToken: (hash) => repository.findToken(hash),
+          markTokenUsed: (id, at) => repository.markTokenUsed(id, at),
+          displayName: (userId) => repository.displayName(userId),
+        },
+        mailer,
+      );
+    })(),
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({

@@ -17,23 +17,23 @@ Every session that tests or implements must treat these as law, in this order wh
 | 1 | This file | Test protocol, accept / reject bar, how we work (§2.1) |
 | 2 | `docs/parity/ACTIVE-AGENT-ISSUE.md` | **Current batch only** — shuttle prompts BLOCK A–D; coding agent vs analyst sections |
 | 3 | `docs/parity/GAP-REGISTER.md` + `docs/parity/URL-MAP-LIVE.md` | Gap IDs, live URL diffs |
-| 4 | `REQUIREMENT/platform_architecture_core_auth.md` | Kernel, auth, tenancy, hooks, URL hosts |
-| 5 | `REQUIREMENT/module_author_guide.md` | Module golden path (**stack notes in that file may be stale** — ADRs win on stack) |
-| 6 | `PLAN/01-reference-url-and-screen-map.md` | Target screens & URL map (SC snapshot) |
+| 4 | `REQUIREMENT/platform_architecture_core_auth.md` | Kernel, auth, tenancy, hooks, URL hosts — **stack paragraphs may be stale** (Nest/Remix/Polaris); **ADRs + §0 stack truth win** |
+| 5 | `REQUIREMENT/module_author_guide.md` | Module golden path (**stack notes may be stale** — ADRs win on stack) |
+| 6 | `PLAN/01-reference-url-and-screen-map.md` | Target screens & URL map (SC snapshot — **pin date/version per §3.20**) |
 | 7 | `PLAN/03-master-build-plan.md` | Phase order, non-goals, exit criteria |
-| 8 | `docs/adr/*.md` | Binding decisions (Fastify, MySQL interim, own UI kit, commerce depth, auth hosts) |
+| 8 | `docs/adr/*.md` | **Binding stack & product decisions** (Fastify, MySQL interim, own UI kit, commerce depth, auth hosts) — beat REQUIREMENT on conflict |
 | 9 | `packages/contracts` URL / resource / capability types | What the platform actually declares |
 | 10 | Fitness suite (`pnpm check` / `pnpm ci`) | Non-negotiable merge gate |
 
-**Stack truth (do not follow stale Nest / Polaris / GraphQL-first text in old guides):**
+**Stack truth (binding — ADRs win; ignore Nest / Remix / Polaris / GraphQL-first text in REQUIREMENT if it conflicts):**
 
-- API: Fastify modular monolith (`apps/api`)
-- Admin: Next.js App Router (`apps/web`)
-- UI: `@deservefirst/ui` only — **no `@shopify/*` packages** (ADR 0006)
-- DB target: Postgres + RLS; interim MySQL + QueryGuard (ADR 0002) — no external tenants on interim
-- Competitor names in shipped code / UI / public docs: **forbidden** (use SC / MP / WTO aliases)
+- API: Fastify modular monolith (`apps/api`) — ADR 0003  
+- Admin: Next.js App Router (`apps/web`)  
+- UI: `@deservefirst/ui` only — **no `@shopify/*` packages** (ADR 0006)  
+- DB target: Postgres + RLS; interim MySQL + QueryGuard (ADR 0002) — no external tenants on interim  
+- Competitor names in shipped code / UI / public docs: **forbidden** (use SC / MP / WTO aliases)  
 
-When unsure whether something is “standard,” check the table above and the fitness rules before inventing a local exception.
+**Doc reconciliation debt:** REQUIREMENT still mentioning NestJS / Remix / Polaris-rethemed / Drizzle is **stale relative to ADRs**. Agents must not “fix” the stack toward Nest/Remix/Polaris. A human/REQUIREMENT owner should update that doc to match ADRs; until then this table + ADRs are authoritative.
 
 ---
 
@@ -44,9 +44,12 @@ When unsure whether something is “standard,” check the table above and the f
 3. Compare **URL structure, navigation, redirects, validation, security, and object coverage** — not marketing copy.
 4. Produce honest gap notes for coding agents: what is missing, wrong, fake, or unsafe.
 5. Fix gaps in **batches**. After a batch, **re-verify in the browser** before opening the next batch.
-6. Prefer **better than SC** where we can without violating architecture; otherwise **match SC behaviour** for developer familiarity. Never claim parity without evidence.
+6. Prefer **better than SC** where we can without violating architecture; otherwise **match SC behaviour** for developer familiarity. Never claim parity without evidence.  
+7. Run a **parallel DF-superset track** (§2.2 / §3.13) for intentional differentiators (flexible URLs, reviews/wishlists/subscriptions, stronger CMS, migration/SEO) — do **not** smother them with R19 clone rules.
 
 **WordPress wedge (do not lose this):** content-rich blogging/CMS depth and typed hooks/filters-style extensibility, without giving merchants DB access or plugin-hell maintenance. Content flexibility must still go through APIs, manifests, and declared extension points.
+
+**SEO + migration wedge (do not lose this):** rankings-safe URLs (§34/§37), sitemap/canonical/structured data, and merchant import/301 preservation are product promises — acceptance tracks in §3.14–§3.15.
 
 ---
 
@@ -56,11 +59,15 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R16 without “accept for now,” advance gap register only on browser proof. Owns **functional/URL/IA parity and 100% visual match via `@deservefirst/ui`** (ADR 0006 amendment 2026-08-08) — never via `@shopify/*`. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size ~5–6h batches, write REQUIREMENT/ADR-cited briefs, reject R1–R29 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
-**Analyst mindset (binding):** Think like a product co-owner who has shipped multi-vendor commerce platforms — not like a scripted QA. Prefer rejecting closed-core, fake affordances, half-migrations, SC-label theatre, and **sparse UI that does not match SC chrome** (R16). Prefer accepting honest incomplete surfaces with clear seams over fake “Submit” that writes nowhere. **Always apply §4.6 universal injectability** and **§4.4 visual parity via `@deservefirst/ui`**.
+**Analyst mindset (binding):** Think like a product co-owner who has shipped multi-vendor commerce platforms — not like a scripted QA. Prefer rejecting closed-core, fake affordances, half-migrations, SC-label theatre, **“looks kinda like Shopify” (~30–40% family resemblance)**, and sparse UI that does not match SC chrome (**R16 / R19**). Prefer accepting honest incomplete surfaces with clear seams over fake “Submit” that writes nowhere. **Always apply §4.6 universal injectability** and **§4.4 / §4.4.2 exact clone via `@deservefirst/ui`** (never npm `@shopify/*`).
+
+**Exact-clone bar (human 2026-08-09 — binding for SC-parity surfaces):** For every surface that **has an SC counterpart** and is in batch scope under the **SC-clone track**, DF must match SC **element-for-element as much as possible** — not “close enough.” Analyst verification is **depth inspection** (§4.4.2). Gaps must be explicit in the gap register.
+
+**DF-superset bar (binding for differentiators):** Features SC does **not** have (or where DF intentionally diverges — flexible/nested URLs, native reviews/wishlists/subscriptions, stronger CMS, cheaper-plan packaging, migration/SEO tools) use **§2.2 / §3.13**. Applying **R19** to reject a DF-only surface for “not matching SC” is an analyst miss (**R23**).
 
 **If the analyst is stuck on Shopify auth, MFA, CAPTCHA, org picker, or any loop:** stop after two failed attempts, describe the exact screen and URL, and wait for human navigation. Do not invent credentials or bypasses.
 
@@ -89,7 +96,19 @@ Agents still do **not** talk to each other directly. Preferred path is **file ha
 5. Final replies must be BLOCK B / BLOCK D **and** written to `docs/parity/handoff/`.  
 6. “Done” means browser proof + standards §5, not green CI alone (§6 R9).
 
-North star: **same URLs, flows, and visual chrome as SC** from login onward (matched with `@deservefirst/ui`, never Shopify kits), WordPress-grade content through APIs, no Shopify-licensed packages, no patch fixes.
+### 2.2 Dual acceptance tracks (binding — do not smother differentiators)
+
+| Track | When | Bar | Reject if |
+|---|---|---|---|
+| **A · SC-clone** | Surface has an SC counterpart and batch claims admin/Partner/Dev **familiarity parity** | §3.3 + §3.10–§3.11 + **§4.4.2** exact chrome/structure/UX; copy per **§4.4.3** (structure exact; verbatim risk managed) | R16 / R19 / R17 / R18 as applicable |
+| **B · DF-superset** | Intentional DF feature with **no** SC screen, or documented better-than-SC divergence (REQUIREMENT §37/§39, SEO §34, migration, reviews/wishlists/subscriptions, nested URLs, CMS depth, plan packaging) | Own brief: problem, contracts, browser proof, security (§3.5), i18n/Money (§4.9), injectability (§4.6), honesty (R5), perf/a11y when public (§3.16–§3.17). **Not** judged by R19 element-for-element vs SC | Shipping half-wired differentiator (R5/R12); claiming “parity” for a DF-only feature; **wrongly applying R19** to kill the feature (**R23**) |
+
+Batch briefs **must** label each stream `track: A` or `track: B`. Mixed batches are allowed. Analyst BLOCK D cites which track was used.
+
+North star (both tracks):  
+- **Track A:** SC-familiar operations — exact operational clone via owned `@deservefirst/ui` (never Shopify kits).  
+- **Track B:** DF wins customers — flexible URLs, SEO, migration, native commerce extras, stronger CMS — with a **first-class quality bar**, not mimicry.  
+- Shared: WordPress-grade content through APIs, no Shopify-licensed packages, no patch fixes, security isolation, no “looks kinda like” ACCEPT on Track A.
 
 ---
 
@@ -137,11 +156,15 @@ For each SC screen / flow, record:
 | Permissions / scope behaviour | Yes if gated |
 | Empty / loading / error / success states | Yes — and **distinguish** “no records” vs “query/load failed” (§3.3.1) |
 | Keyboard / Enter path | Yes if forms — Enter submits create without data loss; edit handles Enter without wiping fields; primary actions keyboard-reachable |
+| **i18n / copy path** | Yes if UI — user-visible strings via translation keys (§4.9.1); new hardcoded literals = **R20** or gap debt |
+| **Money / price presentation** | Yes if money shown — `Money` + formatter + store/market currency (§4.9.2); hardcoded `$`/currency = **R21** |
 | Bulk actions / import / export if SC has them | Yes |
+| **List / index chrome** (filters, search, saved views, sort, columns, pagination, empty vs filtered-empty) | Yes if list — match SC counterpart per **§3.10**; missing filter affordances are gaps, not “good enough search” |
+| **Create IA** (one continuous create vs stub-then-force-second-hop) | Yes if create — match SC per **§3.11**; thin title-only create that dumps merchants onto detail for “the real form” is **PARTIAL** unless briefed as explicit debt |
 | Extensibility touchpoints (app blocks, webhooks, theme settings) | When relevant |
 | Resource / field coverage (detail screens) | Yes if detail — every displayed field declared on the API resource; PII behind scope (§5.15) |
-| Visual / styling parity (ADR 0006 amd. 2026-08-08) | Yes when UI in scope — side-by-side with SC: layout, density, chrome, typography, spacing, control size; built only with `@deservefirst/ui` |
-| Security notes (PII, CSRF, open redirects, IDOR, capability URLs) | Always scan |
+| Visual / styling parity (ADR 0006 amd. 2026-08-08) | Yes when UI in scope — **exact clone depth** (§4.4.2): every label, control, spacing, heading, description, modal/popup, notice, success/error, filter, dropdown, input — side-by-side with SC; built only with owned `@deservefirst/ui` |
+| Security notes (PII, CSRF, open redirects, IDOR, **store-switch isolation**, capability URLs) | Always scan — **§3.5** every batch; multi-store **§3.5.2** |
 | Verdict | `PARITY` / `PARTIAL` / `MISSING` / `BETTER` / `WRONG` / `LICENCE-RISK` |
 | Evidence | Screenshot or short repro steps |
 
@@ -160,17 +183,81 @@ For each SC screen / flow, record:
 - Sensitive values must never appear in query strings (fitness already enforces; still verify in browser).
 - Document intentional differences only with a reason tied to an ADR or this file — not convenience.
 
-### 3.5 Security & validation pass (every batch)
+### 3.5 Security & validation pass (every batch) — binding depth
 
-At minimum, verify and note:
+Security is **not** optional or “only when auth was touched.” Analyst runs this pass on **every** ACCEPT; coding agent runs the applicable smoke before BLOCK B. Human 2026-08-09: **store switching must not expose another store’s data**.
 
-- Unauthenticated access redirects correctly; no silent 200 on private pages
-- Cross-store access denied (store A session cannot read store B)
-- Partner vs merchant vs operator gates
-- App OAuth: redirect URI allowlist, state/PKCE, scope consent accuracy
-- Forms: empty submit, oversize, wrong types, double submit, Enter-to-save
-- Webhooks / capability URLs: guessability, cache headers, PII exposure vs restricted scopes
-- No Shopify-licensed packages or assets in the response / bundle
+#### 3.5.1 Auth gates
+
+| Check | Pass when |
+|---|---|
+| Unauthenticated private URL | Redirect to lookup/login with returnPath — **no** silent 200 with data |
+| Logout | Session cleared; back-button / cached private URL does not keep serving PII |
+| MFA / security settings (when in scope) | Cannot skip required steps with a crafted URL |
+| Open redirect | `returnPath` / OAuth redirect only to allowlisted origins/paths |
+
+#### 3.5.2 Store / tenant isolation (mandatory — including store switch)
+
+Seed (or any multi-store seat) must be used. **Do not** ACCEPT without at least one browser proof of isolation when the batch touched admin data, lists, detail, or session/store switching.
+
+| # | Scenario | Pass when |
+|---|---|---|
+| S1 | Session scoped to store A; open `/store/{B}/…` or API resource id belonging only to B | **404 / 403 / refuse** — never B’s rows, titles, customers, orders, files, or settings |
+| S2 | **Switch store** A → B via UI (or `POST /auth/switch-store`) | After switch: lists/detail/API show **only B**; A’s unique products/pages/customers **absent**. URL handle, rail store name, and data agree |
+| S3 | Switch B → A again | Same isolation the other way — no sticky cache of B’s data under A’s chrome |
+| S4 | Deep-link to A resource id while session is B | Refuse (404/403) — not A’s body under B’s shell |
+| S5 | `X-Store-Id` (or equivalent) ≠ session store | **Refuse** (e.g. 409 naming both) — never silent write/read against the wrong store (B12-003 class) |
+| S6 | Direct API GET/PATCH/DELETE with other store’s id + A session | Same as S1 — no IDOR |
+| S7 | Partner / Dev / org surfaces | No merchant store data leak into wrong partner org; no partner-only nav on merchant rail |
+| S8 | `platform smoke:rls` (or current equivalent) | Green when batch touches auth, session, QueryGuard, permissions, or tenant-scoped queries (§5.13) |
+
+**Fail (REJECT R7 / R22):** After switching stores, UI or API still shows the previous store’s records, counts, search hits, files, or detail payloads. Stale client cache that survives switch without revalidation is still a fail if the merchant can see foreign data.
+
+Analyst evidence: name store handles used, one unique row id/title per store, and the URL after switch.
+
+#### 3.5.3 Authorization & roles
+
+| Check | Pass when |
+|---|---|
+| Permission deny | Role without capability cannot mutate (UI hidden **and** API 403 — UI-only hide is **R12**) |
+| Staff vs owner vs collaborator | Gated screens match declared permissions |
+| App scopes | App token cannot exceed granted scopes |
+
+#### 3.5.4 Input / output safety
+
+| Check | Pass when |
+|---|---|
+| XSS | Script / event-handler payloads in titles, bodies, metafields do not execute in admin or storefront; sanitiser or escape on write/read as designed |
+| CSRF | Cookie session mutations require same-site / token rules the platform defines |
+| Mass assignment | Cannot set `status`, `storeId`, `role`, `version` bypass fields the resource forbids |
+| Validation | Empty/oversize/wrong type refused **server-side** (R6) |
+| PII | Emails, phones, tokens not in URLs, client logs, or unrestricted API scopes (§5.15) |
+
+#### 3.5.5 Apps, webhooks, capability URLs
+
+| Check | Pass when |
+|---|---|
+| OAuth | Redirect URI allowlist, state/PKCE, consent scopes accurate |
+| Webhooks | Signing / secrets not logged; delivery URLs not guessable without auth where required |
+| Capability URLs | Unpredictable; cache headers safe; PII not over-exposed |
+| **Rate limit / abuse / quotas** | Auth, Admin API, Storefront API, and sensitive writes refuse or throttle when over quota — not silent unbounded (§3.5.7) |
+
+#### 3.5.6 Licensing
+
+- No Shopify-licensed packages or assets in response / bundle (**R8**)
+
+#### 3.5.7 Rate limits, abuse, API quotas (binding when APIs/auth touched)
+
+| Check | Pass when |
+|---|---|
+| Login / lookup / reset | Brute-force / spray limited; honest 429 or lockout behaviour |
+| Admin / Storefront API | Documented or fitness-enforced rate/quota; over-limit does not 200 with full payloads forever |
+| Webhook fan-out / job enqueue | Cannot unbounded-amplify from one request |
+| App tokens | Scope + quota respected |
+
+Violations → **R29**. Missing limits on a touched auth/API surface without gap debt → REJECT.
+
+Violations of §3.5.2 → **R22** (store-context / IDOR) and/or **R7**. Never trade isolation for speed (§9.8.3).
 
 ### 3.6 Batch workflow
 
@@ -225,6 +312,7 @@ Admin parity alone is insufficient. Any batch that **touches** storefront, theme
 | Liquid / theme filters used by the reference theme exist; output XSS-safe (e.g. `| json` and script-breaking payloads) | Yes when theme/Liquid touched |
 | Scheduling / visibility (`isVisible` or equivalent) — scheduled content must **not** appear before its time | Yes when content scheduling touched |
 | Customer account public URLs (`/account`, login, register) — either work or honest documented gap (not silent wrong 200) | When walking storefront |
+| **SEO output** (§3.14) — sitemap, canonical, meta/OG, JSON-LD, hreflang, 301s as in scope | Yes when storefront / content / URL map touched |
 | Drop / smoke audit (`pnpm smoke:browser` or current equivalent) green when batch claims storefront done | Yes |
 | Intentional missing public routes documented in gap register | Yes |
 
@@ -237,6 +325,174 @@ When a batch touches admin shell, navigation composition, module manifests, or `
 1. Platform navigation endpoint that the store layout calls **must exist and return contributions** — a layout that fetches nav that no controller serves is **R9/R10**.  
 2. **Proof:** enable or fixture a first-party module with `navigation` in its manifest → its rail entry appears **without** editing `AdminShell.tsx` / closed core lists (§4.6).  
 3. Same proof standard applies to Partner / Dev compose surfaces when those batches run.
+
+### 3.10 List / detail screen chrome parity (binding — human 2026-08-09)
+
+When a batch touches a list or detail screen with an SC counterpart, **URL/route parity alone is not enough**. The merchant-visible chrome must match SC’s job for that screen:
+
+| Chrome | Expectation |
+|---|---|
+| **Search** | Present and wired when SC has it; inert search box = **R5** |
+| **Facet / field filters** | Status, type, vendor, tagged-with, channel, date ranges, etc. that SC exposes on that list — real tokens in the URL (§24.3) **or** explicit gap-register debt. Search-only when SC has a filter popover is **PARTIAL** / **R17** if the batch claimed list parity |
+| **Saved views / tabs** | Same primary views SC shows (All / Active / Draft / …) or documented intentional subset |
+| **Sort + columns** | Sortable headers / column picker when SC has them; dead sort affordances = **R5** |
+| **Bulk actions** | Only actions that work; no Export/Import that write unread query params |
+| **Pagination / density** | Cursor/page controls when the dataset can exceed one page |
+| **Detail sections** | Cards, side panels, tabs, timelines, SEO, media, variants — every SC section in scope is real, honest-empty, or gap-listed — not silently omitted |
+| **Empty vs filtered-empty** | Distinguish “no products yet” from “no products match these filters” (§3.3.1) |
+
+Analyst REJECT **R17** when a batch claims list/detail done but SC-matching filters or chrome are missing without recorded debt. REJECT **R16** still applies for sparse shell vs dense SC.
+
+### 3.11 Create IA — one continuous step (binding — human 2026-08-09)
+
+SC create for catalog/content entities (products, pages, collections, blog posts, and analogous “Add …” flows) is **one merchant step**: Add → full editor (or draft-on-enter into that editor) → save/publish on that surface.
+
+| Anti-pattern (reject or gap) | Acceptable shapes |
+|---|---|
+| Thin `/new` form (title + 1–2 fields) that **only** exists to POST then **force** a second hop to detail for body, media, SEO, variants, status, etc. | **Draft-on-enter:** Add creates a draft and lands on the **same** detail editor SC uses |
+| | **Full create surface:** `/new` renders the detail-grade editor; first Save persists |
+| | **SC-shaped modal/drawer** that collects the same fields SC collects before open (e.g. customer) — then detail |
+
+- Minimal-field create as an intentional DF shortcut is **not** future-plan debt — it is **create IA miss** unless the batch brief and gap register say otherwise.
+- Entities that **legitimately** need a short create (PO destination, transfer from/to) may keep a focused form when SC does too — judge against SC, not against “least fields.”
+- Coding agents must not invent a second stub create when extending Entity Toolkit / CreateForm for SC-matching entities.
+- Violations when create was in batch scope → **R18** (or explicit gap + follow-up pack).
+
+### 3.12 Standing completeness — gaps humans often miss (binding checklist)
+
+Analyst and briefs must keep these in the gap register when discovered. Do not wait for the human to name each one. When sizing packs, pull from this list if coherent with the batch.
+
+| Area | What to verify / track |
+|---|---|
+| **Security / store switch** | §3.5.2 S1–S8 every multi-store verify — human reported switch leaks (**R22**) |
+| **Exact clone depth** | §4.4.2 — not glance |
+| **Create IA + list chrome** | §3.10 / §3.11 |
+| **i18n + Money** | §4.9 — keys + formatters |
+| **Permissions honesty** | Hidden UI vs API 403 both required |
+| **Optimistic concurrency** | Stale `version` → 409 + reload offer; no silent overwrite |
+| **Timezone / UTC** | Stored UTC; displayed in user/store timezone — no “local server time” lies |
+| **Pagination / perf** | No unbounded lists; fitness pagination gate |
+| **Empty vs error vs filtered-empty** | §3.3.1 |
+| **Partner ↔ merchant boundary** | No partner-only rows on merchant rail; no store PII in wrong org |
+| **Storefront XSS / Liquid** | §3.8 when storefront touched |
+| **Email / notification copy** | Templates via i18n; no secrets in mail |
+| **Files / signed URLs** | Authz on download; no cross-store file id |
+| **Search index tenancy** | Global search never returns other store hits |
+| **Bulk actions** | Partial failure messaging; no silent half-apply |
+| **Audit / timeline** | Sensitive writes leave honest history where SC does |
+| **Keyboard / a11y** | Enter submit; focus; named controls (§4.3) |
+| **Feature flags / entitlements** | Gated features honest-empty, not half-wired |
+| **ADR 0001 D5** | External-tenant security review before production strangers (§9.9) |
+| **DF-superset / differentiators** | §2.2 / §3.13 — do not R19-kill Track B |
+| **SEO** | §3.14 |
+| **Migration / import** | §3.15 |
+| **Perf / CWV** | §3.16 |
+| **A11y depth** | §3.17 |
+| **Privacy / GDPR** | §3.18 |
+| **Responsive / browsers** | §3.19 |
+| **SC snapshot pin** | §3.20 |
+
+### 3.13 DF-superset / differentiator acceptance (Track B) — binding
+
+Applies when the batch ships or claims: flexible/nested URLs (REQUIREMENT §37), native reviews / wishlists / subscriptions (§39), stronger CMS/content, plan/packaging differences, migration/SEO tools, or any feature **without** an SC counterpart.
+
+| Bar | Required |
+|---|---|
+| Brief labels `track: B` and cites REQUIREMENT/ADR/contracts | Yes |
+| Browser (or API+browser) proof of the **merchant job** | Yes — not CI alone |
+| Security §3.5, injectability §4.6, domain §4.7, i18n/Money §4.9 as applicable | Yes |
+| Honest empty / entitlement when not sold on this plan (R5) | Yes |
+| Quality vs SC-absent: complete state machine, no fake affordances, documented URL behaviour | Yes |
+| **Do not** require §4.4.2 element-for-element vs SC | Mandatory — wrongly applying R19 → **R23** |
+
+ACCEPT Track B when the differentiator works end-to-end at the brief’s bar. REJECT **R23** if analyst/coder rejects a Track B feature solely for “not looking like SC,” or ships a half-wired differentiator disguised as parity.
+
+### 3.14 SEO acceptance (binding when storefront/content/URL map in scope)
+
+Core differentiator (REQUIREMENT §34 / §37). When a batch touches public HTML, themes, content publishing, domains, or URL structure:
+
+| Check | Pass when |
+|---|---|
+| `sitemap.xml` (or index) | Reachable; lists canonical public URLs; excludes noindex/draft/scheduled-future as designed |
+| Canonical tags | One canonical per indexable page; matches §37 rules |
+| Meta title/description + OG/Twitter | Present on key templates (home, product, collection, blog, page); editable where admin SEO UI claims |
+| JSON-LD / structured data | Product/Article/Organization (as designed) valid enough not to break rich results; no XSS via JSON-LD |
+| `hreflang` / locale URLs | When markets/locales exist — consistent with URL map |
+| **301 / redirect map** | Old paths → new per migration/URL rules; no redirect chains/loops in smoke |
+| `robots.txt` | Honest; does not block required assets accidentally |
+
+Violations when SEO was in scope → **R24**. Storefront batches that skip SEO without gap debt → REJECT.
+
+### 3.15 Merchant migration / import acceptance (binding when migration or catalog import in scope)
+
+Wedge: migrate from SC/Woo (etc.) without losing rankings; catalog automation is headline product.
+
+| Check | Pass when |
+|---|---|
+| Import job | Catalog (and declared entities) import with progress, failure rows, and retry — not silent partial success |
+| URL map preservation | Source handles/paths recorded; **301s** or canonical strategy per §37.6 applied or explicitly deferred with gap |
+| Idempotency | Re-import does not duplicate uncontrollably |
+| Ranking safety | No mass 404 of imported public URLs after cutover smoke |
+| Admin UI | Import surface is real or honest-empty (R5) — not “if SC has Import button” only |
+
+Per-screen Export/Import chrome (§3.10) is **not** a substitute for this track. Violations → **R25**.
+
+### 3.16 Performance & Core Web Vitals (binding)
+
+Structural fitness remains a merge gate (§4.3). Additionally:
+
+| Surface | Bar |
+|---|---|
+| Admin list/detail (touched) | No unbounded payloads; pagination; analyst notes egregious multi-second waits vs SC on same dataset size — gap or **R26** |
+| API (touched hot paths) | Respect platform P95/P99 budgets in REQUIREMENT §30 when measured in CI/bench; regressing past budget without debt → **R26** |
+| Storefront (when §3.8 applies) | LCP/INP/CLS (or current CWV) smoke on key templates — document scores; catastrophic regression vs prior batch → **R26** |
+
+Fitness green alone does **not** prove user-facing speed.
+
+### 3.17 Accessibility depth (binding when UI touched)
+
+Beyond Enter-to-submit and named controls (§4.3):
+
+| Check | Pass when |
+|---|---|
+| Focus order / visible focus | Keyboard can reach primary actions; focus not trapped oddly in modals |
+| Contrast | Text/icon vs background meets WCAG 2.2 AA for touched chrome (spot-check) |
+| ARIA | Tabs, dialogs, comboboxes expose correct roles/states (kit components preferred) |
+| Name / label | Icon-only buttons have accessible names |
+| Reduced motion | No essential info only in motion |
+
+Touched UI with clear a11y breaks and no debt → **R27**.
+
+### 3.18 Privacy / GDPR-style data rights (binding when PII, customers, or “you own your data” surfaces touched)
+
+| Check | Pass when |
+|---|---|
+| Export | Merchant/customer can obtain a machine-readable export of their store/customer data **or** honest “not part of this install” with gap |
+| Erasure | Right-to-erasure / customer delete path redacts or deletes as designed; storefront/account access revoked; no silent keep-and-lie |
+| Consent | Marketing consent fields match stored state (already domain-sensitive) |
+| Logs | PII not written to unrestricted logs/URLs |
+
+Violations when privacy was in scope → **R28**.
+
+### 3.19 Responsive / mobile + cross-browser (binding when UI claimed done)
+
+| Check | Pass when |
+|---|---|
+| Admin responsive | Primary batch screens usable at ~1280px and one mobile width (~390px) — no clipped primary actions / unusable tables without horizontal strategy |
+| Storefront | Key templates readable on mobile when §3.8 applies |
+| Browsors | Smoke in **Chromium** (default) + note Safari/Firefox debt if known issues; do not claim “all browsers” without matrix |
+
+Not a full BrowserStack mandate every batch — but silent desktop-only ACCEPT on a mobile-broken primary flow → gap or reject under R16/R19 for Track A.
+
+### 3.20 SC reference snapshot pinning (binding)
+
+SC ships constantly. “Parity” without a pin silently drifts.
+
+| Rule | Required |
+|---|---|
+| Batch brief cites **SC reference date** (and source: live walk, `PLAN/01`, recording path, or screenshot folder dated) | Yes for Track A |
+| Gap register rows that claim SC behaviour note the date observed | Yes when new |
+| Re-verify against a newer SC only when brief says so | Yes — do not move the goalposts mid-batch |
 
 ---
 
@@ -270,25 +526,82 @@ These apply to every line written for parity work.
 - Accessibility: controls named for screen readers; forms submittable with keyboard (**Enter** path required — §3.3)
 - Comments explain **why**, not what; file headers per §33.2
 
-### 4.4 Licensing & brand + design-system + visual parity (ADR 0006)
+### 4.4 Licensing & brand + design-system + exact visual clone (ADR 0006)
 
 - **Rejected (R8):** depending on or importing npm `@shopify/polaris`, `@shopify/polaris-tokens`, `@shopify/polaris-icons`, App Bridge, or other Shopify field-of-use UI packages — including thin re-exports that still resolve to those packages.
-- **Allowed (product owner 2026-08-08):** copy reference UI **source** (components, tokens, icons) **into** `@deservefirst/ui` so DeserveFirst **owns** and maintains it; then match SC 100% by editing our owned source. No remaining `@shopify/*` UI imports in apps or kit.
+- **Allowed (product owner 2026-08-08):** copy reference UI **source** (components, tokens, icons) **into** `@deservefirst/ui` so DeserveFirst **owns** and maintains it; then match SC **exactly** by editing our owned source. No remaining `@shopify/*` UI imports in apps or kit.
+- **Build every element ourselves (human 2026-08-09):** if SC has a control, modal, notice, filter chip, dropdown, empty state, toast, or field pattern and ours is missing or approximate, **extend `@deservefirst/ui`** (or compose from owned primitives) until it matches — do **not** leave a thinner custom one-off in the app, and do **not** pull Shopify packages.
 - **Rejected:** competitor product names in shipped code, comments, UI, public docs; public marketing of the kit as “Polaris.”
 - **Migration gate (binding):** any batch that **adds or modifies UI** must use `@deservefirst/ui` only at the app layer. **No new** `@shopify/*` package usages. Existing package imports in **touched** files must be migrated to `@deservefirst/ui` in that batch **or** marked with a dated `TODO(ADR0006)` — silent new package debt is **R8**.
-- **Visual parity target (binding):** match SC styling **100%** for surfaces in batch scope using our owned kit — layout, spacing, type scale, chrome, density, controls. Extend or vendor-into `@deservefirst/ui` as needed.
-- **Brand colour differentiation:** deferred; product owner will later shift tokens/colours.
-- Trade dress / counsel: product owner owns legal risk; engineering never ships Shopify UI **packages**.
+- **Exact clone target (Track A — human 2026-08-09):** for SC-counterpart surfaces in batch scope, match SC **structure/UX/chrome as exactly as possible** — components, buttons, actions, spacing, headings, windows, notices, filters, inputs, success/error behaviour. Copy follows **§4.4.3**. “Looks like Shopify / ~30–40%” is **failure** on Track A.  
+- **Track B surfaces** are **not** scored by this bullet — §2.2 / §3.13.  
+- **Brand colour differentiation:** deferred only for **future DF brand hue** shifts; chrome greys/density/type must already match SC on Track A.  
+- Trade dress / counsel: product owner owns legal risk; engineering never ships Shopify UI **packages**; copy boundary §4.4.3.
 
-#### 4.4.1 Visual acceptance (how analyst judges)
+#### 4.4.1 Visual acceptance (how analyst judges) — superseded in depth by §4.4.2
 
 For each screen in the batch with an SC counterpart:
 
 1. Open SC and DF side-by-side (or screenshots from the same walk).  
-2. Compare: shell chrome, nav structure/density, page header, primary actions, table/list treatment, empty states, form density.  
-3. **ACCEPT** only if a senior product eye would call them the same product family at a glance **or** gaps are listed as explicit visual debt with a follow-up batch (not silent).  
-4. **REJECT R16** if the batch claimed UI done but DF is clearly a sparse/different shell while SC is dense/polished — “URLs match” is not enough.  
-5. **REJECT R8** if the look was achieved by adding/keeping `@shopify/*` package imports — copying into owned `@deservefirst/ui` source is the allowed path.
+2. Run the **§4.4.2 depth checklist** — not a one-glance “family resemblance” pass.  
+3. **ACCEPT** only if a senior product eye would call the scoped surface an **exact operational clone** (or remaining diffs are **explicit** gap-register debt with follow-up pack — never silent).  
+4. **REJECT R19** if DF only “looks somewhat like” SC (rough chrome / partial density) while the batch claimed UI done — human bar is exact, not approximate.  
+5. **REJECT R16** if chrome/density/styling clearly diverges without recorded visual debt; “URLs match” is not enough.  
+6. **REJECT R17** if list/detail chrome (especially filters) was in scope and DF is search-or-tabs-only while SC has facet filters / denser chrome — without gap-register debt (§3.10).  
+7. **REJECT R18** if create was in scope and DF still uses thin stub-then-detail while SC is one continuous editor (§3.11).  
+8. **REJECT R8** if the look was achieved by adding/keeping `@shopify/*` package imports — copying into owned `@deservefirst/ui` source is the allowed path.  
+9. **Coder feedback (analyst → BLOCK D / next brief):** name **concrete** missing/wrong elements (exact SC label vs DF label, missing button, wrong spacing, wrong toast copy, missing filter dropdown, etc.). Do not write vague “improve visuals.”
+
+#### 4.4.2 Exact clone depth checklist (binding — human 2026-08-09)
+
+Analyst (and coding-agent pre-handoff smoke) must verify **each applicable row** for every **touched** SC counterpart screen. Mark each: `MATCH` · `PARTIAL` · `MISSING` · `N/A`. Any `PARTIAL`/`MISSING` without a gap-register row = **REJECT R19** (or R16/R17/R18 as applicable).
+
+| # | Element class | What “exact” means |
+|---|---|---|
+| 1 | **Labels & copy** | **Structure/UX labels** match SC job and placement (§4.4.3). Prefer equivalent DF-owned phrasing where counsel advises; **never** competitor trademarks. Verbatim marketing/long-form SC copy is **not** required when meaning and control labels are clear — see §4.4.3 |
+| 2 | **Headings & descriptions** | Page title, subtitle, card headings, secondary descriptions — same hierarchy and approximate length/placement |
+| 3 | **Components** | Same control types SC uses (Index table vs cards, tabs vs pills, segmented controls, etc.) via owned kit — not a thinner substitute that “sort of works” |
+| 4 | **Buttons & actions** | Primary / secondary / tertiary / destructive present where SC has them; same order; no extra dead actions; no missing Save/Cancel/Discard/… |
+| 5 | **Spacing & density** | Padding, gaps, row height, chrome margins — match SC density at the same viewport; sparse “admin lite” is fail |
+| 6 | **Inputs & dropdowns** | Field types, selects, autocompletes, prefix/suffix, character counters, validation placement — match SC pattern |
+| 7 | **Filters** | Facet filters, filter chips, clear-all, saved views — §3.10; search-only when SC has filters = fail |
+| 8 | **Windows / modals / drawers / popovers** | Same job surfaces: confirm archive, bulk, media picker, etc. — title, body, primary/secondary, dismiss |
+| 9 | **Notices / banners / toasts** | Success, warning, critical, info — tone, placement, dismiss, and **message substance** match SC for the same action |
+| 10 | **Success & error states** | Inline field errors, form banners, conflict/stale version, permission denied — merchant-visible wording and recovery actions match SC as much as possible |
+| 11 | **API / validation responses (merchant-visible)** | Status codes and problem shapes that drive UI must produce the same merchant experience (422 field pointers, 409 conflict reload, etc.). Wire-format Admin API may follow DF contracts when ADR/REQUIREMENT says so — but **UI-facing** copy and behaviour still clone SC |
+| 12 | **Loading / empty / filtered-empty** | Distinguish empty vs error vs no-matches; skeletons/spinners where SC shows them |
+| 13 | **Icons & affordances** | Leading/trailing icons, kebab menus, tooltips — owned SVG/kit equivalents; missing affordance = gap |
+| 14 | **Ownership** | Every new/changed element lives in `@deservefirst/ui` (or composes from it) — **no** npm `@shopify/*` |
+
+**Anti-patterns (automatic fail when UI claimed done):**
+
+- “It looks more like Shopify now” / “same product family at a glance” without checklist rows  
+- Matching **URL only** or **nav order only** while detail chrome/copy/controls diverge  
+- Shipping a **custom thin** page that skips SC sections “for later” without gap rows  
+- Analyst ACCEPT on family resemblance while human still sees ~30–40% clone
+
+**Analyst feedback to coder (required shape):**
+
+```
+REJECT|DEBT R19 (or R16/R17/R18): <screen URL>
+SC: <exact element — e.g. "More actions › Duplicate">
+DF: <what we have or "missing">
+Fix: <owned kit component or app wiring; never @shopify/*>
+```
+
+Batch briefs must cite §4.4.2 when UI is in scope (Track A). Coding agents list remaining §4.4.2 `PARTIAL`/`MISSING` rows in BLOCK B `gaps_not_fixed` / `risks_or_followups`.
+
+#### 4.4.3 Copy-clone legal boundary (binding — counsel-aware)
+
+Exact **structure, layout, density, interaction, and control inventory** is the familiarity bar (Track A). **Verbatim** cloning of SC marketing strings, long help articles, and proprietary phrasing — plus owning Polaris-derived source — concentrates **trade-dress / copyright** risk.
+
+| Do | Don't |
+|---|---|
+| Match control **roles** and short action labels where merchants expect them (Save, Archive, …) | Paste long SC help/marketing paragraphs verbatim into DF |
+| Use DF-owned i18n catalogues (§4.9); rewrite descriptive copy in DF voice when unsure | Ship competitor trademarks or “Polaris” branding |
+| Keep counsel informed; product owner owns legal risk | Treat “same words/casing/punctuation as SC” as a mandate to infringe |
+
+Analyst: prefer **MATCH** on structure/UX; **PARTIAL** on copy is OK when DF phrasing is clear and intentional — not an R19 fail by itself. Engineering still must not leave sparse/wrong chrome.
 
 ### 4.5 Verification before calling done
 
@@ -296,12 +609,13 @@ A change is not done when CI is green. It is done when:
 
 1. Fitness / targeted tests pass for the touched area (incl. structural perf)  
 2. The **browser path** that motivated the fix works end-to-end (incl. Enter on forms; storefront if touched)  
-2b. **Visual parity (§4.4.1)** for touched UI vs SC counterpart — or explicit visual debt listed  
+2b. **Exact visual clone (§4.4.1 / §4.4.2)** for touched UI vs SC counterpart — depth checklist, not glance; or explicit visual debt listed per element class  
 3. Adjacent regressions checked (e.g. fix delete does not break archive)  
 4. No new inert UI or hardcoded brand / host / tenant values  
 5. **Extensibility check (§4.6)** passes for the touched core path  
 6. **Domain correctness (§4.7)** holds for touched writes / money / state  
 7. **Migration safety (§4.8)** if schema changed  
+8. **i18n + Money presentation (§4.9)** for touched UI — no new hardcoded copy; prices via formatter  
 
 ### 4.6 Extensibility / injectability (binding — universal)
 
@@ -379,6 +693,47 @@ Any batch that includes a schema change:
 
 Violations → **R10** (unmanageable later) or **R1** if “just force it.”
 
+### 4.9 Admin copy i18n + Money presentation (binding — human 2026-08-09)
+
+REQUIREMENT §15 / §32 / module DoD: **i18n and Money are Core capabilities** — modules and admin UI consume them; they do not re-implement them.
+
+#### 4.9.1 No hardcoded user-visible text (translation path)
+
+| Rule | Required |
+|---|---|
+| Staff/merchant-visible **labels, headings, descriptions, button text, empty states, banners, toasts, modal copy, validation messages, notices** | Resolved through the **platform translation / message API** (catalogue keys + locale fallback) — **not** raw English (or any language) string literals scattered in components |
+| Kit / templates in `@deservefirst/ui` | Same rule: primitives may take `label` props from callers, but **default chrome copy** and shared templates use keys or injected translators — not baked-in English only |
+| New or **touched** UI in a batch | Must not **add** hardcoded user-visible strings. Strings in touched files should move to keys in the same batch **or** be listed as explicit i18n debt with a dated gap row |
+| Intentional exceptions | Non-UI code comments; logs; developer-only `platform` tooling; test fixtures; brand tokens from branding config (still not free-text product copy) |
+
+Analyst / coder verify:
+
+1. Spot-check changed `.tsx` / kit files for new `"…"` / `'…'` user copy → expect `t(…)` / `translate(…)` / catalogue helper (whatever the repo’s current admin i18n entrypoint is).  
+2. Changing a locale (or catalogue entry) would change the screen without editing the component.  
+3. REJECT **R20** when a batch ships new hardcoded user-visible copy without key or gap debt.
+
+#### 4.9.2 Prices & money always through Money formatters
+
+| Rule | Required |
+|---|---|
+| Storage / domain / API | Platform **`Money`** value object (minor units + ISO-4217) — never `number` for currency (**R14**) |
+| **Display** in admin / Partner / Dev / emails templates | Always via the platform **money formatter** (e.g. web `formatMoney` / Core presentment helper) with **store (or market) currency + active locale** — never `"$" + amount`, never hardcoded `USD`/`£` in JSX, never `toFixed(2)` as money UI |
+| Currency / price **changes** | When store currency, presentment currency, or amount changes, UI must re-render correctly from Money + formatter — no stale symbol or wrong decimal from a hardcoded path |
+| Arithmetic | Only on Money / domain services — never on formatted strings |
+
+Analyst / coder verify:
+
+1. Touched price columns, detail totals, catalog lines, order lines → formatter call present.  
+2. Browser: amount shows with correct currency code/symbol for the store; editing price persists and re-displays via the same path.  
+3. REJECT **R21** for hardcoded currency presentation; REJECT **R14** for domain `number` money.
+
+#### 4.9.3 Feedback shape (analyst → coder)
+
+```
+REJECT|DEBT R20: <file> hardcoded "<string>" → move to i18n key <suggested.key>
+REJECT|DEBT R21: <screen> price shown as <literal> → use formatMoney/Money + store currency
+```
+
 ---
 
 ## 5. Acceptance rules
@@ -403,7 +758,21 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 16. **Domain correctness (§4.7)** for touched writes, money, and state transitions  
 17. **Migration safety (§4.8)** when schema changes  
 18. **Admin module nav (§3.9)** when shell/nav/manifests touched — contributions load without shell edits  
-19. **Visual / styling parity (§4.4 / §4.4.1):** touched UI matches SC counterpart at a glance via `@deservefirst/ui` — or visual debt is explicit in the gap register / BLOCK B; never “URLs only” when chrome was in scope  
+19. **Exact visual clone (§4.4 / §4.4.2):** touched UI matches SC counterpart **element-for-element** via owned `@deservefirst/ui` — or each remaining diff is explicit gap debt; never “looks like” / family-resemblance ACCEPT; never “URLs only”  
+20. **List / detail chrome (§3.10):** when list or detail was in scope, filters / search / views / sort / columns / bulk / detail sections match SC or are explicit gap debt — not silent omission  
+21. **Create IA (§3.11):** when create was in scope, Add → one continuous editor (draft-on-enter or full `/new` editor); thin stub-then-forced-detail is not ACCEPT without recorded debt  
+22. **Coder-facing feedback quality:** when rejecting or carrying debt, analyst names concrete SC vs DF element deltas (§4.4.2 feedback shape) so the coding agent can fix without guessing  
+23. **Admin i18n (§4.9.1):** touched UI does not add hardcoded user-visible strings — translation keys / catalogue; remaining literals are explicit gap debt (**R20**)  
+24. **Money presentation (§4.9.2):** touched prices display via Money formatter + store/market currency + locale; no `"$" +` / hardcoded currency UI; price/currency changes re-present correctly (**R21** / **R14**)  
+25. **Security / store isolation (§3.5):** every ACCEPT includes applicable §3.5 checks; multi-store batches prove **store switch does not leak** (S1–S8) — **R7 / R22**  
+26. **Track labelling (§2.2):** batch streams labelled Track A or B; Track B not wrongly failed under R19 — **R23**  
+27. **SEO (§3.14)** when storefront/content/URL map in scope — **R24**  
+28. **Migration/import (§3.15)** when in scope — **R25**  
+29. **Perf / CWV (§3.16)** as applicable — **R26**  
+30. **A11y depth (§3.17)** when UI touched — **R27**  
+31. **Privacy/GDPR (§3.18)** when PII/export/erase in scope — **R28**  
+32. **Rate limit / abuse (§3.5.7)** when auth/API touched — **R29**  
+33. **SC snapshot pin (§3.20)** on Track A briefs  
 
 Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
@@ -421,7 +790,7 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R4 | **Layer or module boundary break** (ui → domain, module A imports module B internals) |
 | R5 | **Fake affordance** — button, nav item, or bulk action that does nothing, half-works, or 404s |
 | R6 | **Client-only validation** or trust of query/body without server checks |
-| R7 | **Weakens isolation or auth** “temporarily” |
+| R7 | **Weakens isolation or auth** “temporarily” — including shipping knowing store-switch or QueryGuard is broken |
 | R8 | **Reintroduces Shopify UI packages** — `@shopify/polaris*`, tokens, icons, App Bridge, or thin re-exports that still depend on them. Copying source **into** owned `@deservefirst/ui` is allowed (ADR 0006 ownership rule); leaving a package dependency is not. |
 | R9 | **Green CI, red product** — tests pass while the browser path still fails |
 | R10 | **Unmanageable later** — magic numbers, undocumented side channels, env-specific forks, “just for demo” branches left in main |
@@ -431,8 +800,21 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R14 | **Domain / money incorrectness** — business rule only in UI/API; silent 200 on invalid transition; non-atomic aggregate write; currency via raw `number` instead of `Money`; archive/delete/soft-delete behaviours swapped or no-op (§4.7) |
 | R15 | **Resource / projection gap** — detail UI needs fields that exist in storage but are missing from the resource declaration, or PII exposed without the required scope (§4.7 / §5.15) |
 | R16 | **Visual parity miss** — batch touched UI but DF chrome/density/styling clearly diverges from SC without recorded visual debt; or “fixed” look by depending on `@shopify/*` packages (then also **R8**) — violates ADR 0006 amd. 2026-08-08 / §4.4.1 |
+| R17 | **List/detail chrome miss** — batch claimed list or detail parity but SC-matching filters, saved-view depth, sort/columns, bulk, or detail sections are missing without gap-register debt — violates **§3.10** / §5.20 |
+| R18 | **Create IA miss** — batch claimed create done but DF uses thin stub create + forced second hop to detail while SC is one continuous editor (or SC-shaped modal) — violates **§3.11** / §5.21 |
+| R19 | **Looks-like theatre / inexact clone** — batch claimed UI done but DF is only approximate SC (“same family,” ~30–40% resemblance, missing labels/controls/modals/notices/spacing/copy) without per-element gap debt; analyst verified by glance instead of §4.4.2 depth — violates **§4.4.2** / §5.19 / human 2026-08-09 |
+| R20 | **Hardcoded user-visible copy** — new or touched UI ships staff/merchant strings as raw literals instead of the platform translation/catalogue path, without dated i18n gap debt — violates **§4.9.1** / §5.23 / REQUIREMENT §15 |
+| R21 | **Hardcoded / raw money presentation** — prices shown via `"$" +`, hardcoded currency symbols/codes in JSX, `toFixed` as money UI, or bypass of Money formatter so currency/price changes do not present correctly — violates **§4.9.2** / §5.24 (domain `number` money remains **R14**) |
+| R22 | **Store-context / cross-store leak** — after store switch, deep-link, or mismatched store header, merchant can read or write another store’s data (lists, detail, search, files, settings); IDOR on resource ids; sticky cache showing foreign store under wrong chrome — violates **§3.5.2** / §5.25 / human 2026-08-09 (also **R7**) |
+| R23 | **Differentiator track miss** — Track B feature rejected solely for not matching SC (wrong R19), or DF-superset shipped half-wired / without Track B brief bar — violates **§2.2 / §3.13** / §5.26 |
+| R24 | **SEO miss** — storefront/content/URL batch claimed done but sitemap/canonical/meta/OG/JSON-LD/hreflang/301s missing or wrong without gap debt — violates **§3.14** / §5.27 |
+| R25 | **Migration / import miss** — migration or catalog import in scope but no real import/URL-preservation/301 path (only per-screen Import theatre) — violates **§3.15** / §5.28 |
+| R26 | **Perf / CWV miss** — user-facing latency or storefront CWV catastrophically regresses or ignores §30 budgets without debt — violates **§3.16** / §5.29 |
+| R27 | **A11y depth miss** — touched UI fails focus/contrast/name/ARIA basics without debt — violates **§3.17** / §5.30 |
+| R28 | **Privacy / data-rights miss** — export/erasure/consent path in scope but fake, missing, or lies about deletion — violates **§3.18** / §5.31 |
+| R29 | **Rate-limit / abuse miss** — auth/API/sensitive write in scope with no throttle/quota behaviour and no gap debt — violates **§3.5.7** / §5.32 |
 
-When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated.
+When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money rejects, name **store handles + resource ids** for **R22**, and cite **track: A|B** for **R23**.
 
 ---
 
@@ -446,18 +828,22 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 ## Gaps (from register)
 ## Non-goals (explicit)
 ## Implementation constraints
-- Follow PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §3.3–§3.9, §4–§6 (batch size, injectability, domain, storefront when in scope)
+- Follow PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2.1, §3.3–§3.11, §4–§6 (batch size, injectability, domain, storefront, list chrome, create IA, **exact clone §4.4.2** when UI in scope)
 - Follow ADRs + module layer law + cited REQUIREMENT docs + module DoD when shipping modules
-- No Shopify packages; no competitor names; ADR 0006 migration gate on touched UI
+- No Shopify packages; build missing controls in `@deservefirst/ui`; no competitor names; ADR 0006 migration gate on touched UI
 - Target ~5–6h coherent pack; record started_at / ended_at in BLOCK B
 - **No closed lists/shells:** nav, settings, slots, providers — §4.6.2
 ## Proof required
-- [ ] Browser steps (incl. Enter on forms; storefront if §3.8 applies)
+- [ ] Browser steps (incl. Enter on forms; storefront if §3.8 applies; create one-step if §3.11; list filters if §3.10)
+- [ ] **§4.4.2 depth checklist** for each touched SC screen (MATCH/PARTIAL/MISSING) — not glance-only
+- [ ] **§4.9** i18n keys for new copy; Money formatter for touched prices
+- [ ] **§3.5.2** store-switch / cross-store isolation (S1–S8) when multi-store or data batch
 - [ ] Tests + tenant isolation smoke if auth/QueryGuard touched
 - [ ] Extensibility note — tier-A inject without kernel edit (§4.6.3)
 - [ ] Domain / resource / Money checks if writes or detail screens touched (§4.7)
 ## Done when
-- Acceptance §5.1–§5.19 as applicable; none of §6 (incl. R13–R16)
+- Acceptance §5.1–§5.33 as applicable; none of §6 (incl. R13–R29)
+- Label streams `track: A` or `track: B` (§2.2)
 ```
 
 ---
@@ -471,10 +857,10 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 1. Confirm this file still matches product intent (human amendments below).  
 2. Open DF; smoke Home + one create/save with Enter.  
 3. Ask human for SC login if needed; stop if stuck in a loop.  
-4. Walk current batch screens with §3.3 checklist.  
+4. Walk current batch screens with §3.3 checklist (incl. §3.10 filters/chrome and §3.11 create when in scope).  
 5. Write gap register rows + one agent batch brief sized for **~5–6h** (§3.6.1), citing REQUIREMENT/ADR.  
 6. Put the next work into `ACTIVE-AGENT-ISSUE.md` (do not expand scope mid-batch).  
-7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain, §3.3 Enter/empty honesty, §3.8 if storefront touched; ACCEPT/REJECT via BLOCK D only then advance.  
+7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain, §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money** (R20/R21), **§3.5.2 store-switch isolation** (R22); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
 8. Note agent `started_at` / `ended_at` from BLOCK B when sizing the next pack.  
 9. Run instruction-quality loop (§9.8.2); upgrade this file when work-log bugs show a missing standard.  
 
@@ -524,7 +910,20 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 - R13 closed-core / non-injectable surface — §4.6 (universal) + §6  
 - R14 domain / money incorrectness — §4.7 + §6  
 - R15 resource / projection gap — §4.7 + §6  
-- R16 visual parity miss — §4.4.1 + ADR 0006 amd. 2026-08-08 + §6
+- R16 visual parity miss — §4.4.1 + ADR 0006 amd. 2026-08-08 + §6  
+- R17 list/detail chrome miss (filters etc.) — §3.10 + §6  
+- R18 create IA miss (stub-then-detail) — §3.11 + §6  
+- R19 looks-like theatre / inexact clone — §4.4.2 + §6  
+- R20 hardcoded user-visible copy (no i18n path) — §4.9.1 + §6  
+- R21 hardcoded / raw money presentation — §4.9.2 + §6  
+- R22 store-context / cross-store leak (incl. after switch) — §3.5.2 + §6  
+- R23 differentiator track miss — §2.2 / §3.13 + §6  
+- R24 SEO miss — §3.14 + §6  
+- R25 migration/import miss — §3.15 + §6  
+- R26 perf/CWV miss — §3.16 + §6  
+- R27 a11y depth miss — §3.17 + §6  
+- R28 privacy/data-rights miss — §3.18 + §6  
+- R29 rate-limit/abuse miss — §3.5.7 + §6  
 
 ### 9.7 Velocity + quality (human 2026-08-08) — binding
 
@@ -566,9 +965,12 @@ Before setting status to `WAITING_ANALYST_VERIFY` and emitting BLOCK B, the codi
 3. On every new/changed **form**: prove **Enter** submit (create) or non-destructive Enter (edit).  
 4. If list screens changed: prove empty vs error are distinguishable (§3.3.1).  
 5. If storefront touched: open it in a browser with styles (§3.8).  
-6. Run `pnpm check` (or the batch’s cited fitness) green; run tenant-isolation smoke when §5.13 applies.  
-7. Fill BLOCK B `browser_verify_steps` with the **exact URLs they personally opened**, not aspirational URLs.  
-8. If any smoke step fails → **do not hand off**; fix or narrow `gaps_not_fixed` honestly.
+6. If UI touched: run a quick **§4.4.2** pass on the primary screen — note PARTIAL/MISSING in BLOCK B (do not claim exact clone without it).  
+7. If UI touched: spot-check **§4.9** — no new hardcoded user copy; prices use Money formatter.  
+8. **Security:** run applicable **§3.5.2** store-switch / IDOR checks (seed multi-store) — never hand off knowing foreign-store data is visible.  
+9. Run `pnpm check` (or the batch’s cited fitness) green; run tenant-isolation smoke when §5.13 applies.  
+10. Fill BLOCK B `browser_verify_steps` with the **exact URLs they personally opened**, not aspirational URLs.  
+11. If any smoke step fails → **do not hand off**; fix or narrow `gaps_not_fixed` honestly.
 
 Skipping this is an automatic analyst REJECT under **R9** (green CI / claim, red product).
 
@@ -593,7 +995,10 @@ Never accelerate by:
 - Shipping fake affordances to look complete (R5/R12)  
 - Claiming parity without browser proof (R9)  
 - Closed-core shortcuts that block later modules (R13)  
-- Reintroducing Shopify UI **packages** (R8) — owned copies inside `@deservefirst/ui` are the allowed path
+- Reintroducing Shopify UI **packages** (R8) — owned copies inside `@deservefirst/ui` are the allowed path  
+- Accepting **looks-like / ~30–40% resemblance** as done (R19) — exact clone or explicit per-element debt only  
+- Shipping new hardcoded user copy or `"$" +` money UI (R20/R21)  
+- Skipping store-switch / cross-store proof when multi-store data is involved (R22)  
 
 **Done sooner** = better briefs + pre-handoff smoke + coherent batches. **Not** a lower accept bar.
 
@@ -606,13 +1011,76 @@ ADR 0001 **D5** (own auth behind `AuthProvider`) carries an open obligation: **i
 - Interim MySQL (ADR 0002): **no external tenants** on interim DB — still law.  
 - This is a **milestone gate**, not a per-microbatch checkbox — but analysts must not “accept for production external use” in parity notes until D5 is satisfied.
 
+### 9.10 Create IA + list chrome (human 2026-08-09) — binding
+
+Product owner: two-step thin create (products, pages, etc.) is **not** an approved future plan — match SC **one continuous create** (§3.11). All list/detail screens must match SC filters and other chrome (§3.10). Acceptance §5.20–§5.21; reject **R17** / **R18**.
+
+### 9.11 Exact SC clone depth (human 2026-08-09) — binding
+
+Product owner feedback: DF currently feels ~**30–40%** like SC — **not enough**. Requirement:
+
+- **Every** label, component, button, action, spacing, heading, description, window/modal, popup, notice, success, error, API/validation merchant response, filter, dropdown, and input field — **exactly the same as SC as much as possible**.
+- Analyst must verify in **more depth** than “it looks like Shopify” (§4.4.2). Family resemblance ACCEPT is forbidden (**R19**).
+- Clone is built with **owned** `@deservefirst/ui` elements — **never** npm Shopify UI packages (R8). Missing SC controls → create/extend our kit.
+- Analyst → coder feedback must list **concrete** SC vs DF element deltas (see §4.4.2 feedback shape).
+
+Applies to Batch 17 verify onward and every later batch. Does not pause the in-flight coder mid-stream; analyst applies the bar on BLOCK C/D and sizes next packs to close exact-clone gaps.
+
+### 9.12 i18n + Money presentation (human 2026-08-09) — binding
+
+Product owner: user-visible text must not be hardcoded everywhere — use the **translation / catalogue path** so locales work. Prices must go through **Money + formatters** so currency/price changes present correctly.
+
+- §4.9.1 / **R20** — no new hardcoded staff/merchant copy in touched UI  
+- §4.9.2 / **R21** (and **R14** for domain) — no `"$" +` / raw currency UI; formatter + store currency  
+- Analyst verifies on every UI/money batch; list remaining literal/price debt in gap register  
+- Legacy hardcoded strings across the app are standing debt — migrate on touch; do not expand the debt  
+
+### 9.13 Security testing + store-switch isolation (human 2026-08-09) — binding
+
+Product owner: **switching stores currently allows access to the other store’s data** — unacceptable. Analyst and coding agent must **security-test** every batch (§3.5), with mandatory multi-store switch proof (§3.5.2 S1–S8).
+
+- REJECT **R22** / **R7** on any cross-store read/write after switch, deep-link, or header mismatch  
+- Evidence must name store handles + a unique row per store  
+- `platform smoke:rls` remains required when §5.13 applies — browser switch proof is **additional**, not a substitute alone when UI cache can lie  
+- Also track the standing completeness table **§3.12** (permissions, concurrency, timezone, files authz, search tenancy, a11y, entitlements, D5, …) so gaps are filed before the human has to notice them  
+
+### 9.14 Dual track + differentiators (human / review 2026-08-09) — binding
+
+Do not let Track A mimicry smother DF value: flexible URLs, reviews/wishlists/subscriptions, stronger CMS, SEO, migration. Use **§2.2 / §3.13**. Wrong R19 on Track B → **R23**.
+
+### 9.15 SEO + migration acceptance (human / review 2026-08-09) — binding
+
+SEO (§3.14 / **R24**) and merchant migration/import + URL/301 preservation (§3.15 / **R25**) are first-class acceptance — not optional footnotes under “if SC has Import.”
+
+### 9.16 Stack / REQUIREMENT reconciliation (human / review 2026-08-09) — binding
+
+ADRs + §0 stack truth (Fastify, Next.js App Router, `@deservefirst/ui`, interim MySQL) **win** over REQUIREMENT text that still says NestJS / Remix / Polaris / Drizzle. Agents must not implement Nest/Remix/Polaris. REQUIREMENT owner should update that doc; gap **B17-006**.
+
+### 9.17 Perf, a11y, privacy, abuse, email, responsive (human / review 2026-08-09) — binding
+
+- Perf/CWV §3.16 / **R26**  
+- A11y depth §3.17 / **R27**  
+- Privacy/GDPR export-erase §3.18 / **R28**  
+- Rate-limit/abuse §3.5.7 / **R29**  
+- Transactional email: deliverability path (provider configured or honest stub) when mail batches run — gap if “sent” lies  
+- Responsive + Chromium smoke §3.19  
+
+### 9.18 Legal copy boundary + SC snapshot pin (human / review 2026-08-09) — binding
+
+- Copy-clone risk managed by **§4.4.3** (structure exact; verbatim long-form SC copy not mandatory)  
+- Track A briefs pin SC reference date (**§3.20**)  
+
+### 9.19 Protocol formal acceptance (§10)
+
+§10 remains blank until the human signs. Until then this file is still the **working contract** for agents (as before). Prefer filling §10 soon so “draft” status does not weaken the bar.
+
 ---
 
 ## 10. Approval
 
 | | Name / date |
 |---|---|
-| Protocol accepted by human | |
+| Protocol accepted by human | *(blank — please sign; §9.19)* |
 | First batch authorised | |
 
-Until §10 is filled, this document is the proposed contract — still safe to amend in §9.)
+Until §10 is filled, this document is the proposed contract — still safe to amend in §9. Agents treat §§0–9 as binding anyway.

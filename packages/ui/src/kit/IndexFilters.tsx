@@ -32,6 +32,13 @@ export interface AppliedFilter {
   readonly onRemove: () => void;
 }
 
+export interface IndexFilterChoice {
+  readonly key: string;
+  readonly label: string;
+  readonly options: readonly { label: string; value: string }[];
+  onSelect(value: string): void;
+}
+
 export interface IndexFiltersProps {
   readonly tabs?: readonly IndexFilterTab[];
   readonly selected?: number;
@@ -42,6 +49,8 @@ export interface IndexFiltersProps {
   readonly onQueryClear?: () => void;
   readonly appliedFilters?: readonly AppliedFilter[];
   readonly onClearAll?: () => void;
+  /** Facet filters SC shows on the list (status, vendor, …) — §3.10. */
+  readonly filterChoices?: readonly IndexFilterChoice[];
   readonly loading?: boolean;
 }
 
@@ -54,6 +63,7 @@ export function IndexFilters({
   onQueryChange,
   appliedFilters = [],
   onClearAll,
+  filterChoices = [],
 }: IndexFiltersProps) {
   return (
     <div style={{ borderBlockEnd: `1px solid ${color('border')}` }}>
@@ -125,6 +135,51 @@ export function IndexFilters({
               onChange={(value) => onQueryChange(value)}
             />
           </div>
+        ) : null}
+
+        {filterChoices.length > 0 ? (
+          <InlineStack gap="200">
+            {filterChoices.map((choice) => (
+              <label
+                key={choice.key}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: SPACE['100'],
+                  fontSize: 13,
+                  color: color('textSecondary'),
+                }}
+              >
+                <span>{choice.label}</span>
+                <select
+                  aria-label={choice.label}
+                  defaultValue=""
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (!value) return;
+                    choice.onSelect(value);
+                    event.target.value = '';
+                  }}
+                  style={{
+                    font: 'inherit',
+                    fontSize: 13,
+                    padding: `${SPACE['100']} ${SPACE['200']}`,
+                    borderRadius: RADIUS['200'],
+                    border: `1px solid ${color('border')}`,
+                    background: color('surface'),
+                    color: color('text'),
+                  }}
+                >
+                  <option value="">Add filter…</option>
+                  {choice.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </InlineStack>
         ) : null}
       </div>
 

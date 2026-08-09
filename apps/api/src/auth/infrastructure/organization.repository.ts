@@ -24,6 +24,8 @@ export interface OrganizationBusinessEntity {
   readonly name: string;
   readonly countryCode: string;
   readonly companyType: string | null;
+  /** Whether a registration number is stored — never the number itself. */
+  readonly hasTaxRegistrationId: boolean;
   readonly archivedAt: string | null;
 }
 
@@ -102,15 +104,18 @@ export class SqlOrganizationRepository {
   /**
    * The legal entities the organisation trades as.
    *
-   * `tax_registration_id` is deliberately not selected. The screen shows which
-   * entities exist and where they are registered; the registration number is a
-   * value nobody reads off a settings page and every export it lands in is one
-   * more place it can leak.
+   * The registration NUMBER is deliberately not selected — nobody reads one off
+   * a settings page, and every export it lands in is one more place it can
+   * leak. Whether one is on file is selected, because the form collects it: a
+   * merchant who typed a tax id and saw no trace of it afterwards had no way to
+   * tell whether it had been stored, which is its own kind of dishonest screen.
    */
   private async entities(organizationId: string): Promise<readonly OrganizationBusinessEntity[]> {
     const bind = new Binder(this.dialect);
     const sql = `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('country_code')},
-            ${this.q('company_type')}, ${this.q('archived_at')}
+            ${this.q('company_type')}, ${this.q('archived_at')},
+            CASE WHEN ${this.q('tax_registration_id')} IS NULL
+                   OR ${this.q('tax_registration_id')} = '' THEN 0 ELSE 1 END AS ${this.q('has_tax_id')}
         FROM ${this.q('business_entities')}
         WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
           AND ${this.q('deleted_at')} IS NULL
@@ -123,6 +128,7 @@ export class SqlOrganizationRepository {
       name: String(row.name ?? ''),
       countryCode: String(row.country_code ?? ''),
       companyType: this.text(row.company_type),
+      hasTaxRegistrationId: Number(row.has_tax_id ?? 0) === 1,
       archivedAt: row.archived_at ? new Date(String(row.archived_at)).toISOString() : null,
     }));
   }
@@ -282,6 +288,8 @@ export class SqlOrganizationRepository {
         LEFT JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
         WHERE m.${this.q('organization_id')} = ${organization}
           AND m.${this.q('deleted_at')} IS NULL
+          -- Same rule as the count: an invitation is not a seat until accepted.
+          AND (m.${this.q('status')} IS NULL OR m.${this.q('status')} = ${bind.add('active')})
         ORDER BY u.${this.q('email')} ASC`;
 
     const statement = bind.finish(sql);
@@ -334,10 +342,19 @@ export class SqlOrganizationRepository {
    */
   private async memberCount(organizationId: string): Promise<number> {
     const bind = new Binder(this.dialect);
+    /**
+     * Seats, not rows.
+     *
+     * Once invitations existed, a `pending` membership started counting as a
+     * colleague — so the screen said "3 people" for an organisation two people
+     * could sign into. Somebody invited is on the Invitations list until they
+     * accept, and nowhere else.
+     */
     const sql = `SELECT COUNT(DISTINCT ${this.q('user_id')}) AS total
         FROM ${this.q('memberships')}
         WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL`;
+          AND ${this.q('deleted_at')} IS NULL
+          AND (${this.q('status')} IS NULL OR ${this.q('status')} = ${bind.add('active')})`;
     const statement = bind.finish(sql);
     const rows = await this.executor.query<{ total: number | string }>(
       statement.sql,

@@ -2,10 +2,9 @@
 
 /**
  * Web · components/ProductsList.tsx
- * The products list, built from the ListScreen template. Note what is NOT here:
- * no filter state, no sort state, no pagination state, no column state. All of
- * it lives in the URL and is read back through useListState (§24.3), which is
- * why this file is mostly a column definition.
+ * The products list, built from the ListScreen template. List state (search,
+ * facet filters, sort, pagination, columns) lives in the URL via useListState
+ * (§24.3 / §3.10) — this file is columns + facet choices + bulk archive.
  * Layer: web.
  */
 
@@ -106,6 +105,62 @@ export function ProductsList({
   const [archiving, startArchiving] = useTransition();
   const count = pendingArchive?.length ?? 0;
 
+  const filterChoices = useMemo(() => {
+    const types = Array.from(
+      new Set(
+        connection.nodes
+          .map((node) => node.productType)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    );
+    const vendors = Array.from(
+      new Set(
+        connection.nodes
+          .map((node) => node.vendor)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    );
+
+    const choices: {
+      key: string;
+      label: string;
+      options: { label: string; value: string }[];
+      onSelect: (value: string) => void;
+    }[] = [
+      {
+        key: 'status',
+        label: 'Status',
+        options: [
+          { label: 'Active', value: 'active' },
+          { label: 'Draft', value: 'draft' },
+          { label: 'Archived', value: 'archived' },
+        ],
+        onSelect: (value: string) => state.setFilter({ field: 'status', operator: ':', value }),
+      },
+    ];
+
+    if (types.length > 0) {
+      choices.push({
+        key: 'productType',
+        label: 'Product type',
+        options: types.map((value) => ({ label: value, value })),
+        onSelect: (value: string) =>
+          state.setFilter({ field: 'productType', operator: ':', value }),
+      });
+    }
+
+    if (vendors.length > 0) {
+      choices.push({
+        key: 'vendor',
+        label: 'Vendor',
+        options: vendors.map((value) => ({ label: value, value })),
+        onSelect: (value: string) => state.setFilter({ field: 'vendor', operator: ':', value }),
+      });
+    }
+
+    return choices;
+  }, [connection.nodes, state]);
+
   return (
     <>
     {error ? (
@@ -120,6 +175,7 @@ export function ProductsList({
       columns={columns}
       views={views}
       state={state}
+      filterChoices={filterChoices}
       primaryAction={{
         label: 'Add product',
         onAction: () => router.push(`/store/${handle}/products/new`),

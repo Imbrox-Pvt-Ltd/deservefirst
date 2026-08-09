@@ -16,6 +16,7 @@ import {
   metaobjectDefinitionResource,
   metaobjectEntryResource,
   pageResource,
+  pageRevisionResource,
   policyResource,
   menuResource,
   blogResource,
@@ -43,6 +44,23 @@ export const contentManifest: ModuleManifest = {
       // The one entity so far that genuinely needs SEO.
       toolkit: { seo: true },
       translatableFields: ['title', 'body', 'handle'],
+    },
+    {
+      /**
+       * Content versions. No toolkit surface at all: a revision is not tagged,
+       * not searched, not given SEO and never edited — it is written once and
+       * read back.
+       */
+      name: 'PageRevision',
+      tableName: 'page_revisions',
+      toolkit: {
+        metafields: false,
+        tags: false,
+        savedViews: false,
+        seo: false,
+        importExport: false,
+        timeline: false,
+      },
     },
     {
       name: 'Policy',
@@ -84,6 +102,7 @@ export const contentManifest: ModuleManifest = {
 
   resources: [
     pageResource,
+  pageRevisionResource,
     policyResource,
     menuResource,
     blogResource,

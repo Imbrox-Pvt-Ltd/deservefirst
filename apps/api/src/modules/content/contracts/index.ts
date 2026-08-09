@@ -48,6 +48,53 @@ export const pageResource: ResourceDefinition = {
 };
 
 /**
+ * A saved version of a page's content.
+ *
+ * Batch 16 shipped History and said plainly what it was not: the timeline
+ * records THAT a page changed and which fields moved, and keeps no copy of the
+ * body, so there was nothing to restore to. This is the table that was missing.
+ *
+ * A row is written on every content save, holding the title and body as they
+ * then stood. Restoring is an ordinary save of those values rather than a
+ * rewrite of the page's past — so the restore itself is versioned too, and a
+ * merchant who restores the wrong version can leave again the way they came.
+ *
+ * Not the aggregate's own list: a page with two years of edits should not carry
+ * two years of bodies into memory every time somebody opens it.
+ */
+export const pageRevisionResource: ResourceDefinition = {
+  name: 'PageRevision',
+  entity: 'PageRevision',
+  pluralName: 'PageRevisions',
+  urlSegment: 'page-revisions',
+  aggregateRoot: 'PageRevision',
+  fields: [
+    { name: 'id', type: 'id' },
+    { name: 'pageId', type: 'string', required: true, indexed: true, filterable: true },
+    /** The page's `version` when this content was saved — what the merchant sees. */
+    { name: 'pageVersion', type: 'integer', required: true, sortable: true },
+    { name: 'title', type: 'string', required: true },
+    { name: 'body', type: 'richtext' },
+    /** Who saved it, so the list can say more than when. */
+    { name: 'authorName', type: 'string' },
+    /** How this version came to exist — a save, or a restore of an earlier one. */
+    { name: 'reason', type: 'enum', values: ['saved', 'restored'], required: true, filterable: true },
+    /** Set on a `restored` row: which version it was restored from. */
+    { name: 'restoredFromVersion', type: 'integer' },
+    { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
+  ],
+  api: { graphql: false, rest: false, visibility: 'internal' },
+  /**
+   * No screen of its own. Versions are read on the page they belong to, and a
+   * route to a bare revision list would be a screen with no merchant question
+   * behind it.
+   */
+  screens: [],
+  permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
+};
+
+/**
  * A store's published policies — refund, privacy, terms, shipping.
  *
  * A content record like a page, not a settings field, because that is what one

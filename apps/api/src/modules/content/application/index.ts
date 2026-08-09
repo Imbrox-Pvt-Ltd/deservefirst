@@ -127,6 +127,63 @@ export interface RedirectPort {
   record(redirect: UrlRedirect): Promise<void>;
 }
 
+/** One saved version of a page's content. */
+export interface PageRevision {
+  readonly id: string;
+  readonly pageId: string;
+  readonly pageVersion: number;
+  readonly title: string;
+  readonly body: string;
+  readonly authorName: string | null;
+  readonly reason: 'saved' | 'restored';
+  readonly restoredFromVersion: number | null;
+  readonly createdAt: string;
+}
+
+/**
+ * Where saved versions live.
+ *
+ * Its own store rather than a field on the page: a page edited weekly for two
+ * years is two years of bodies, and none of them belong in memory every time
+ * somebody opens the editor.
+ */
+/**
+ * Turns the id the session carries into a name a merchant recognises.
+ *
+ * The request context knows WHO edited, as a user id; a version list showing
+ * `d7843de9-…` answers nobody's question. Content cannot read the auth module's
+ * tables, so the lookup is injected — and returns null rather than the id when
+ * the person cannot be named.
+ */
+export type AuthorNamePort = (userId: string) => Promise<string | null>;
+
+export interface PageRevisionPort {
+  append(revision: Omit<PageRevision, 'id' | 'createdAt'>): Promise<void>;
+  list(pageId: string, limit?: number): Promise<readonly PageRevision[]>;
+  find(pageId: string, revisionId: string): Promise<PageRevision | null>;
+}
+
+/** Nothing to restore to. Raised rather than returning a page unchanged. */
+export class PageRevisionNotFoundError extends Error {
+  readonly status = 404;
+  readonly code = 'not_found';
+  constructor(revisionId: string) {
+    super(`No saved version "${revisionId}" for this page.`);
+    this.name = 'PageRevisionNotFoundError';
+  }
+}
+
+/**
+ * Whether a save changed what a merchant would want back.
+ *
+ * A version per PATCH would fill the list with rows that differ in nothing —
+ * pressing Save twice, or a handle-only rename — and a history nobody can read
+ * is a history nobody uses.
+ */
+function contentChanged(before: { title: string; body: string }, after: { title: string; body: string }): boolean {
+  return before.title !== after.title || before.body !== after.body;
+}
+
 export class PageService {
   constructor(
     private readonly repository: PageRepository,
@@ -139,6 +196,14 @@ export class PageService {
     private readonly seo?: SeoPort,
     private readonly redirects?: RedirectPort,
     private readonly now: () => Date = () => new Date(),
+    /**
+     * Optional for the same reason `seo` is: a test that cares about page
+     * records should not have to stand up a version store. Absent means the
+     * page still saves and the screen says versions are unavailable — it never
+     * means a save is silently unversioned behind a UI that claims otherwise.
+     */
+    private readonly revisions?: PageRevisionPort,
+    private readonly authorName?: AuthorNamePort,
   ) {}
 
   /** The search listing for a page. Empty rather than missing when never set. */
@@ -171,7 +236,10 @@ export class PageService {
     return page;
   }
 
-  async create(input: { title: string; body?: string; handle?: string }): Promise<Page> {
+  async create(
+    input: { title: string; body?: string; handle?: string },
+    author: string | null = null,
+  ): Promise<Page> {
     const base = this.toolkit.slugify(input.handle ?? input.title);
     assertPageHandleAvailable(base);
 
@@ -198,6 +266,9 @@ export class PageService {
 
     assertPageValid(page);
     const saved = await this.repository.insert(page);
+    // The first version. Without it, restoring the earliest edit would have
+    // nothing to go back TO — the state the page was created in.
+    await this.snapshot(saved, 'saved', null, author);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
       message: `page "${saved.title}" created`,
@@ -262,6 +333,7 @@ export class PageService {
     id: string,
     expectedVersion: number,
     patch: { title?: string; body?: string; handle?: string; templateSuffix?: string | null },
+    author: string | null = null,
   ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
 
@@ -314,6 +386,15 @@ export class PageService {
       if (redirect) await this.redirects.record(redirect);
     }
 
+    /**
+     * The version is written AFTER the save succeeded.
+     *
+     * Writing it first would leave a version of content that a failed optimistic
+     * check means was never stored — a merchant restoring it would be restoring
+     * to a state the page never had.
+     */
+    if (contentChanged(current, saved)) await this.snapshot(saved, 'saved', null, author);
+
     const removedFromBody = patch.body === undefined ? [] : cleaned.removed;
 
     const changes = [
@@ -329,6 +410,80 @@ export class PageService {
       });
     }
     return { ...saved, removedFromBody };
+  }
+
+
+  /**
+   * Writes one saved version.
+   *
+   * Failure here must not fail the merchant's save. Losing a version entry is a
+   * gap in a history; refusing the save because the history could not be
+   * written would lose the work itself, which is the larger harm by a distance.
+   * It is logged rather than swallowed silently.
+   */
+  private async snapshot(
+    page: Page,
+    reason: 'saved' | 'restored',
+    restoredFromVersion: number | null,
+    author: string | null,
+  ): Promise<void> {
+    if (!this.revisions) return;
+    try {
+      const authorName = author && this.authorName ? await this.authorName(author) : null;
+      await this.revisions.append({
+        pageId: page.id,
+        pageVersion: page.version,
+        title: page.title,
+        body: page.body,
+        authorName,
+        reason,
+        restoredFromVersion,
+      });
+    } catch (error) {
+      console.warn(`[content] could not save a version of page ${page.id}:`, error);
+    }
+  }
+
+  /** The saved versions of a page, newest first. */
+  async revisionsFor(id: string, limit = 25): Promise<readonly PageRevision[]> {
+    await this.get(id);
+    return this.revisions ? this.revisions.list(id, limit) : [];
+  }
+
+  /**
+   * Puts an earlier version's content back, as a new save.
+   *
+   * Deliberately NOT a rewrite of the page's past. The restore is itself
+   * versioned, so the state being left is still there afterwards and a merchant
+   * who restores the wrong version can come back the way they went — which is
+   * what makes the button safe enough to press.
+   *
+   * Title and body only. A revision does not carry the handle, so restoring
+   * cannot silently move a page's URL out from under every link to it, and it
+   * does not carry status, so restoring old wording cannot republish a page the
+   * merchant has since taken down.
+   */
+  async restoreRevision(id: string, revisionId: string, author: string | null = null): Promise<Page> {
+    const page = await this.get(id);
+    const revision = this.revisions ? await this.revisions.find(id, revisionId) : null;
+    if (!revision) throw new PageRevisionNotFoundError(revisionId);
+
+    const next: Page = {
+      ...page,
+      title: revision.title,
+      body: revision.body,
+      version: page.version + 1,
+    };
+
+    assertPageValid(next);
+    const saved = await this.repository.update(next, page.version);
+    await this.snapshot(saved, 'restored', revision.pageVersion, author);
+    await this.toolkit.recordTimeline({
+      ownerId: saved.id,
+      message: `page "${saved.title}" restored to version ${revision.pageVersion}`,
+      changes: [{ field: 'body', from: page.body, to: saved.body }],
+    });
+    return saved;
   }
 
   /**

@@ -14,7 +14,9 @@
 import { type Connection, type ListQuery, type ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
-import { Binder } from '../../../core/database/bind';
+import { Binder, writerFor } from '../../../core/database/bind';
+import { randomUUID } from 'node:crypto';
+import type { PageRevision } from '../application';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
@@ -125,6 +127,91 @@ export class SqlPageHistoryRepository {
       at: new Date(String(row.created_at)).toISOString(),
       changes: parseJsonArray<{ field: string }>(row.changes),
     }));
+  }
+}
+
+/**
+ * Saved versions of a page's content.
+ *
+ * Append-only by design: nothing updates or deletes a row here, because a
+ * history that can be edited is not a history. Restoring writes a NEW row
+ * rather than removing the ones after it.
+ */
+export class SqlPageRevisionRepository {
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly dialect: SqlDialect = postgresDialect,
+    private readonly newId: () => string = () => randomUUID(),
+  ) {}
+
+  private q(name: string): string {
+    return this.dialect.quoteIdentifier(name);
+  }
+
+  private row(row: Record<string, unknown>): PageRevision {
+    return {
+      id: String(row.id),
+      pageId: String(row.page_id),
+      pageVersion: Number(row.page_version),
+      title: String(row.title ?? ''),
+      body: row.body === null || row.body === undefined ? '' : String(row.body),
+      authorName: row.author_name === null || row.author_name === undefined ? null : String(row.author_name),
+      reason: row.reason === 'restored' ? 'restored' : 'saved',
+      restoredFromVersion:
+        row.restored_from_version === null || row.restored_from_version === undefined
+          ? null
+          : Number(row.restored_from_version),
+      createdAt: new Date(String(row.created_at)).toISOString(),
+    };
+  }
+
+  async append(revision: Omit<PageRevision, 'id' | 'createdAt'>): Promise<void> {
+    const storeId = requireStoreContext('content.pages.revisions.append').storeId as string;
+    const bind = new Binder(this.dialect);
+    const sql = `INSERT INTO ${this.q('page_revisions')} (
+        ${this.q('id')}, ${this.q('store_id')}, ${this.q('page_id')}, ${this.q('page_version')},
+        ${this.q('title')}, ${this.q('body')}, ${this.q('author_name')}, ${this.q('reason')},
+        ${this.q('restored_from_version')}
+      ) VALUES (${bind.add(this.newId())}, ${bind.add(storeId)}, ${bind.add(revision.pageId)},
+        ${bind.add(revision.pageVersion)}, ${bind.add(revision.title)}, ${bind.add(revision.body)},
+        ${bind.add(revision.authorName)}, ${bind.add(revision.reason)},
+        ${bind.add(revision.restoredFromVersion)})`;
+    const statement = bind.finish(sql);
+    await writerFor(this.executor, 'content.pages.revisions.append').execute(
+      statement.sql,
+      statement.parameters,
+    );
+  }
+
+  async list(pageId: string, limit = 25): Promise<readonly PageRevision[]> {
+    const bind = new Binder(this.dialect);
+    const sql = `SELECT * FROM ${this.q('page_revisions')}
+        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.revisions').storeId as string)}
+          AND ${this.q('page_id')} = ${bind.add(pageId)}
+          AND ${this.q('deleted_at')} IS NULL
+        ORDER BY ${this.q('page_version')} DESC
+        LIMIT ${bind.add(limit)}`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    return rows.map((row) => this.row(row));
+  }
+
+  async find(pageId: string, revisionId: string): Promise<PageRevision | null> {
+    const bind = new Binder(this.dialect);
+    /**
+     * Scoped by page as well as id. A revision id alone would let one page's
+     * editor restore another page's body by guessing — the store predicate
+     * stops it crossing tenants, and this stops it crossing pages.
+     */
+    const sql = `SELECT * FROM ${this.q('page_revisions')}
+        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.revisions.find').storeId as string)}
+          AND ${this.q('page_id')} = ${bind.add(pageId)}
+          AND ${this.q('id')} = ${bind.add(revisionId)}
+          AND ${this.q('deleted_at')} IS NULL
+        LIMIT 1`;
+    const statement = bind.finish(sql);
+    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    return rows[0] ? this.row(rows[0]) : null;
   }
 }
 
