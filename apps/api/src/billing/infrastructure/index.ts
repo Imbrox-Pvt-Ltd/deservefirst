@@ -13,6 +13,7 @@ import { money } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import { Query } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
 import { moneyColumnNames } from '../../core/entity-toolkit/column-mapping';
 import type { AppCharge } from '../domain/charge';
@@ -53,35 +54,23 @@ export class SqlChargeRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * `app_charges` is store-scoped — a charge is one merchant agreeing to one
+     * amount — so the tenant reaches the WHERE of every read and update here,
+     * and the VALUES of the insert.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['app_charges'],
+    }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
 
   private storeId(): string {
     return requireStoreContext('billing.charges').storeId;
   }
 
-  private async runWrite(sql: string, parameters: readonly unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(
-        `${sql} RETURNING ${this.q('id')}`,
-        parameters,
-      );
-      return rows.length;
-    }
-    const writable = this.executor as unknown as {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-    };
-    if (typeof writable.execute !== 'function') {
-      throw new Error('This executor cannot report affected rows.');
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
+  private charges() {
+    this.storeId();
+    return this.query.table<ChargeRow>('app_charges');
   }
 
   private toDomain(row: ChargeRow): AppCharge {
@@ -130,52 +119,52 @@ export class SqlChargeRepository {
   }
 
   async findById(id: string): Promise<AppCharge | null> {
-    const rows = await this.executor.query<ChargeRow>(
-      `SELECT * FROM ${this.q('app_charges')}
-        WHERE ${this.q('id')} = ${this.p(1)} AND ${this.q('store_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [id, this.storeId()],
-    );
-    return rows[0] ? this.toDomain(rows[0]) : null;
+    const row = await this.charges().where('id', id).whereNull('deleted_at').first();
+    return row ? this.toDomain(row) : null;
   }
 
+  /**
+   * `forStore` takes the store explicitly and is called from billing jobs that
+   * run outside a request, so it goes through the adapter's `forStore` rather
+   * than the ambient context — the same tenant, in the same two places, from
+   * the caller's word instead of a request that does not exist.
+   */
   async forStore(storeId: StoreId): Promise<readonly AppCharge[]> {
-    const rows = await this.executor.query<ChargeRow>(
-      `SELECT * FROM ${this.q('app_charges')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [storeId],
-    );
+    const rows = await this.query
+      .forStore(storeId as unknown as string)
+      .table<ChargeRow>('app_charges')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async forApp(appId: string, storeId: StoreId): Promise<readonly AppCharge[]> {
-    const rows = await this.executor.query<ChargeRow>(
-      `SELECT * FROM ${this.q('app_charges')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('store_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [appId, storeId],
-    );
+    const rows = await this.query
+      .forStore(storeId as unknown as string)
+      .table<ChargeRow>('app_charges')
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async insert(charge: AppCharge): Promise<void> {
-    const values = {
-      id: charge.id,
-      handle: charge.id,
-      store_id: charge.storeId,
-      app_id: charge.appId,
-      ...this.columns(charge),
-      version: charge.version,
-    };
-    const names = Object.keys(values);
-
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_charges')} (${names.map((n) => this.q(n)).join(', ')})
-       VALUES (${names.map((_, index) => this.p(index + 1)).join(', ')})`,
-      Object.values(values),
-    );
+    /**
+     * The charge names its own store, and the adapter checks it against the
+     * one in context rather than trusting it — a charge written into another
+     * merchant's store is a bill they did not agree to.
+     */
+    await this.charges().insert([
+      {
+        id: charge.id,
+        handle: charge.id,
+        store_id: charge.storeId,
+        app_id: charge.appId,
+        ...(this.columns(charge) as Record<string, never>),
+        version: charge.version,
+      },
+    ]);
   }
 
   /**
@@ -186,23 +175,10 @@ export class SqlChargeRepository {
    * happened.
    */
   async save(charge: AppCharge, expectedVersion: number): Promise<boolean> {
-    const values = { ...this.columns(charge), version: charge.version };
-    const names = Object.keys(values);
-    const parameters = [...Object.values(values), charge.id, this.storeId(), expectedVersion];
-
-    const setClause = names.map((name, index) => `${this.q(name)} = ${this.p(index + 1)}`).join(', ');
-    const [idParam, storeParam, versionParam] = [
-      this.p(names.length + 1),
-      this.p(names.length + 2),
-      this.p(names.length + 3),
-    ];
-
-    const affected = await this.runWrite(
-      `UPDATE ${this.q('app_charges')} SET ${setClause}
-        WHERE ${this.q('id')} = ${idParam} AND ${this.q('store_id')} = ${storeParam}
-          AND ${this.q('version')} = ${versionParam}`,
-      parameters,
-    );
+    const affected = await this.charges()
+      .where('id', charge.id)
+      .where('version', expectedVersion)
+      .update({ ...(this.columns(charge) as Record<string, never>), version: charge.version });
     return affected > 0;
   }
 }

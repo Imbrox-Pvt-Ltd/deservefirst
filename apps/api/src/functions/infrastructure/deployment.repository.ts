@@ -6,6 +6,7 @@
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import { Query } from '../../core/query';
 import type { FunctionDeployment } from '../application/registry';
 
 interface DeploymentRow extends Record<string, unknown> {
@@ -24,14 +25,20 @@ export class SqlDeploymentRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * Nothing declared scoped, and the read below says so.
+     *
+     * `function_deployments` is platform-scoped: a deployment belongs to an
+     * APP, and an app exists above any store — the same reasoning as the apps
+     * tables next door. `forPoint` in particular is a platform-wide question,
+     * because an extension point has to gather every function attached to it
+     * before it can decide which apply.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
+  private deployments() {
+    return this.query.table<DeploymentRow>('function_deployments', { scope: 'none' });
   }
 
   private toDomain(row: DeploymentRow): FunctionDeployment {
@@ -49,55 +56,50 @@ export class SqlDeploymentRepository {
   }
 
   async forPoint(point: string): Promise<readonly FunctionDeployment[]> {
-    const rows = await this.executor.query<DeploymentRow>(
-      `SELECT * FROM ${this.q('function_deployments')}
-        WHERE ${this.q('point')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} ASC`,
-      [point],
-    );
+    const rows = await this.deployments()
+      .where('point', point)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async forApp(appId: string): Promise<readonly FunctionDeployment[]> {
-    const rows = await this.executor.query<DeploymentRow>(
-      `SELECT * FROM ${this.q('function_deployments')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [appId],
-    );
+    const rows = await this.deployments()
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async insert(deployment: FunctionDeployment): Promise<void> {
-    const columns = [
-      'id', 'handle', 'app_id', 'point', 'name', 'wasm_base64',
-      'timeout_ms', 'memory_pages', 'status', 'disabled_reason',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('function_deployments')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        deployment.id, deployment.id, deployment.appId, deployment.point, deployment.name,
-        deployment.wasmBase64, deployment.timeoutMs, deployment.memoryPages,
-        deployment.status, deployment.disabledReason,
-      ],
-    );
+    await this.deployments().insert([
+      {
+        id: deployment.id,
+        handle: deployment.id,
+        app_id: deployment.appId,
+        point: deployment.point,
+        name: deployment.name,
+        wasm_base64: deployment.wasmBase64,
+        timeout_ms: deployment.timeoutMs,
+        memory_pages: deployment.memoryPages,
+        status: deployment.status,
+        disabled_reason: deployment.disabledReason,
+      },
+    ]);
   }
 
+  /**
+   * This branched on the dialect to decide whether to go through `query` or
+   * `execute` — and the Postgres arm used `query`, which reports rows rather
+   * than an affected count, so the write could not have told anybody it
+   * changed nothing. The adapter picks the writer and reports what it touched.
+   */
   async save(deployment: FunctionDeployment): Promise<void> {
-    const writable = this.executor as unknown as {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-    };
-    const sql = `UPDATE ${this.q('function_deployments')} SET
-         ${this.q('status')} = ${this.p(1)},
-         ${this.q('disabled_reason')} = ${this.p(2)}
-       WHERE ${this.q('id')} = ${this.p(3)}`;
-    const parameters = [deployment.status, deployment.disabledReason, deployment.id];
-
-    if (this.dialect.name === 'postgres') {
-      await this.executor.query(sql, parameters);
-      return;
-    }
-    await writable.execute?.(sql, parameters);
+    await this.deployments().where('id', deployment.id).update({
+      status: deployment.status,
+      disabled_reason: deployment.disabledReason,
+    });
   }
 }
