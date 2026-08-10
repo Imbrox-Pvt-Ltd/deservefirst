@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `38` |
 | **Title** | ≥20h: Settings/Themes i18n remainder + B28-STD vocab/errors |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
 | **Gaps in scope** | Settings ~103 + Themes ~33 literals (Batch 37 inventory); B28-STD-001/002; preserve facets + gift-card apply + allowlist 0/0/0 + dialect:check. |
 | **Detail brief** | `docs/parity/batches/BATCH-38-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -421,6 +421,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 38 — Settings/Themes i18n remainder + B28-STD vocabulary and error codes**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T18:20:00Z` |
+| ended_at | `2026-08-11T00:05:00Z` |
+| Wall | **5 hours 45 minutes** against a ≥20h pack. Eighth consecutive pack under the floor, and the longest of the eight. |
+| CI | `pnpm check` **39 rules**, 803 files · `pnpm run ci` **1980 tests, 0 fail** · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Settings i18n** | yes | B | 83 literals → **4**, and all four are `"Promise"` in a type signature. 127 keys in en and fr, including the 21 section titles that head every settings page. |
+| **B · Themes i18n** | yes — **2 residual, reason given** | B | 33 → **2**. Both survivors are in **server components**, where the client `useTranslate` hook cannot be called; listed rather than hacked around. |
+| **C · B28-STD-001 vocabulary** | yes — **closed** | B | `REQUEST_STATUS` const, type derived from it, transition table keyed by it, contract enum spreading `REQUEST_STATUSES`. Per aggregate, not a global enum. |
+| **D · B28-STD-002 error codes** | yes — **closed** | B | `code` + `params` on 19 throw sites; the envelope forwards them as `reason`/`params`; the catalogue holds `A {status} request cannot be changed` exactly as the register asked. |
+| **E · Pilot regression** | yes | B | Facets **3/1/3/1/0**; gift-card apply end to end; paging **[3,3,3,3,2] 14 rows 0 duplicates**; blog 3; redirect 404; dialect 28/28. |
+| **F · Standards** | n/a | B | No Products list filters touched; §3.10 / B28-STD-003 not in the touch path. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation smoke green; **R22 403** on both platform ad routes and a 409 on a cross-store header; gift code **0×** in the API log and the HTML. |
+
+### What this pass actually found
+
+**Two "not yet" claims closed by deleting a list, not by adding one.** B28-STD-001 was three copies of seven strings — a domain union, a hand-typed contract enum, and literals at every call site — each independently correct, so nothing could ever have caught the drift. The fix is one const and two derivations.
+
+**The store-switch guard interrupted my own proof twice** and was right both times: a session scoped to demo 307s on `/store/acme-us/...` and 409s on an `X-Store-Id` header. Both looked like failures for a moment. R22 works.
+
+**Server components are a real i18n boundary.** Two Theme strings cannot take a client hook, and the honest move was to say so rather than thread a translator through a server render as a side effect of this pack.
+
+### Debt left explicit
+
+- **French is 555 of 716 keys (77.5%)**, up from 495/656. The **161 pre-existing gaps are untouched by instruction**; untranslated falls through to English by design.
+- **apps/web is ~547 literals across 142 files** — re-measured, an upper bound including scanner false positives, recorded so the next pack is sized from a number (B38-004).
+- Two Themes strings remain in server components (B38-002), with the reason.
+- API allowlist **0/0/0**, `dialect:check` **28** statements — neither moved this batch.
+- **The wall is 5h45m.** No stream was skipped.
+
+---
 
 **Batch 37 — collection facets (B36-007) + gift-card admin honesty (B36-008)**
 
