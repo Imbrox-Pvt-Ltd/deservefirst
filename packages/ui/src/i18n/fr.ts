@@ -290,6 +290,29 @@ export const FR: Catalogue = {
   'files.busy.deleting': 'Suppression…',
 
   // Cartes-cadeaux
+  'commerce.shipping.title': 'Frais de livraison',
+  'commerce.shipping.subtitle':
+    'Ce qui est proposé au client au paiement. Un tarif désactivé n’est pas proposé.',
+  'commerce.shipping.unreadable.title': 'Impossible de charger les tarifs',
+  'commerce.shipping.unreadable.body':
+    'La livraison est peut-être désactivée pour cette boutique, ou l’API n’a pas répondu. Ce n’est pas la même chose que ne pas avoir de tarifs — rien n’a été modifié.',
+  'commerce.shipping.none.title': 'Aucun tarif configuré',
+  'commerce.shipping.none.body':
+    'Le paiement ne peut pas proposer de livraison, donc personne ne peut finaliser une commande. Les tarifs s’ajoutent via l’API tant que cet écran ne permet pas de les créer.',
+  'commerce.shipping.offer': 'Proposer {name} au paiement',
+  'commerce.shipping.failed': 'Impossible de modifier ce tarif',
+  'commerce.payments.title': 'Moyens de paiement',
+  'commerce.payments.subtitle':
+    'Comment le client paie. Ce sont ceux que cette boutique encaisse elle-même — un prestataire installé par une application se gère depuis cette application.',
+  'commerce.payments.unreadable.title': 'Impossible de charger les moyens de paiement',
+  'commerce.payments.unreadable.body':
+    'Les paiements sont peut-être désactivés pour cette boutique, ou l’API n’a pas répondu. Ce n’est pas la même chose que ne pas en avoir — rien n’a été modifié.',
+  'commerce.payments.none.title': 'Aucun moyen de paiement',
+  'commerce.payments.none.body':
+    'Le paiement n’a rien à proposer, donc personne ne peut finaliser une commande.',
+  'commerce.payments.needsApproval': 'Approbation requise',
+  'commerce.payments.offer': 'Proposer {name} au paiement',
+  'commerce.payments.failed': 'Impossible de modifier ce moyen de paiement',
   'giftCards.title': 'Cartes-cadeaux',
   'giftCards.subtitle': 'Des soldes que votre boutique a déjà encaissés',
   'giftCards.failed': 'Cela n’a pas fonctionné',

@@ -24,6 +24,7 @@ import {
   InlineStack,
   Text,
   useAction,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { setPaymentMethodActive, setShippingRateActive } from '../app/actions/commerce-settings';
@@ -127,30 +128,29 @@ export function ShippingSettings({
   rates: readonly ShippingRateDto[] | null;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
 
   return (
     <Card padding="500">
       <BlockStack gap="400">
         <BlockStack gap="100">
           <Text as="h2" variant="headingMd">
-            Shipping rates
+            {t('commerce.shipping.title')}
           </Text>
           <Text as="p" variant="bodyMd" tone="subdued">
-            What a customer is quoted at checkout. A rate that is off is not offered.
+            {t('commerce.shipping.subtitle')}
           </Text>
         </BlockStack>
 
         {error ? <Banner tone="critical">{error}</Banner> : null}
 
         {rates === null ? (
-          <Banner tone="critical" title="Could not load rates">
-            Delivery may be turned off for this store, or the API did not answer. This is not
-            the same as having no rates — nothing has been changed.
+          <Banner tone="critical" title={t('commerce.shipping.unreadable.title')}>
+            {t('commerce.shipping.unreadable.body')}
           </Banner>
         ) : rates.length === 0 ? (
-          <Banner tone="warning" title="No rates configured">
-            Checkout cannot quote delivery, so nobody can complete an order. Rates are added
-            through the API until this screen can create them.
+          <Banner tone="warning" title={t('commerce.shipping.none.title')}>
+            {t('commerce.shipping.none.body')}
           </Banner>
         ) : null}
 
@@ -161,10 +161,10 @@ export function ShippingSettings({
             meta={`${formatMoney(rate.price)} · ${zoneOf(rate.countries)}`}
             detail={rate.description}
             active={rate.active}
-            label={`Offer ${rate.name} at checkout`}
+            label={t('commerce.shipping.offer', { name: rate.name })}
             onToggle={async (next) => {
               const result = await setShippingRateActive(handle, rate.id, next);
-              setError(result.ok ? null : (result.error ?? 'Could not change that rate'));
+              setError(result.ok ? null : (result.error ?? t('commerce.shipping.failed')));
             }}
           />
         ))}
@@ -182,30 +182,29 @@ export function PaymentSettings({
   methods: readonly PaymentMethodDto[] | null;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
 
   return (
     <Card padding="500">
       <BlockStack gap="400">
         <BlockStack gap="100">
           <Text as="h2" variant="headingMd">
-            Payment methods
+            {t('commerce.payments.title')}
           </Text>
           <Text as="p" variant="bodyMd" tone="subdued">
-            How a customer pays. These are the ones this store takes itself — a provider an app
-            installs is managed through that app.
+            {t('commerce.payments.subtitle')}
           </Text>
         </BlockStack>
 
         {error ? <Banner tone="critical">{error}</Banner> : null}
 
         {methods === null ? (
-          <Banner tone="critical" title="Could not load payment methods">
-            Payments may be turned off for this store, or the API did not answer. This is not
-            the same as having none — nothing has been changed.
+          <Banner tone="critical" title={t('commerce.payments.unreadable.title')}>
+            {t('commerce.payments.unreadable.body')}
           </Banner>
         ) : methods.length === 0 ? (
-          <Banner tone="warning" title="No payment methods">
-            Checkout has nothing to offer, so nobody can complete an order.
+          <Banner tone="warning" title={t('commerce.payments.none.title')}>
+            {t('commerce.payments.none.body')}
           </Banner>
         ) : null}
 
@@ -215,15 +214,15 @@ export function PaymentSettings({
             title={method.name}
             badge={
               method.requiresApproval ? (
-                <Badge tone="attention">Needs approval</Badge>
+                <Badge tone="attention">{t('commerce.payments.needsApproval')}</Badge>
               ) : undefined
             }
             detail={method.instructions}
             active={method.active}
-            label={`Offer ${method.name} at checkout`}
+            label={t('commerce.payments.offer', { name: method.name })}
             onToggle={async (next) => {
               const result = await setPaymentMethodActive(handle, method.id, next);
-              setError(result.ok ? null : (result.error ?? 'Could not change that method'));
+              setError(result.ok ? null : (result.error ?? t('commerce.payments.failed')));
             }}
           />
         ))}

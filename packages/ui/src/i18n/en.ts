@@ -511,6 +511,34 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Commerce settings — the two screens that decide whether a checkout can
+  // complete at all. Both empty states say what the CONSEQUENCE is rather than
+  // just that a list is empty, because "no rates configured" reads as tidy and
+  // means nobody can buy anything.
+  'commerce.shipping.title': 'Shipping rates',
+  'commerce.shipping.subtitle':
+    'What a customer is quoted at checkout. A rate that is off is not offered.',
+  'commerce.shipping.unreadable.title': 'Could not load rates',
+  'commerce.shipping.unreadable.body':
+    'Delivery may be turned off for this store, or the API did not answer. This is not the same as having no rates — nothing has been changed.',
+  'commerce.shipping.none.title': 'No rates configured',
+  'commerce.shipping.none.body':
+    'Checkout cannot quote delivery, so nobody can complete an order. Rates are added through the API until this screen can create them.',
+  'commerce.shipping.offer': 'Offer {name} at checkout',
+  'commerce.shipping.failed': 'Could not change that rate',
+  'commerce.payments.title': 'Payment methods',
+  'commerce.payments.subtitle':
+    'How a customer pays. These are the ones this store takes itself — a provider an app installs is managed through that app.',
+  'commerce.payments.unreadable.title': 'Could not load payment methods',
+  'commerce.payments.unreadable.body':
+    'Payments may be turned off for this store, or the API did not answer. This is not the same as having none — nothing has been changed.',
+  'commerce.payments.none.title': 'No payment methods',
+  'commerce.payments.none.body':
+    'Checkout has nothing to offer, so nobody can complete an order.',
+  'commerce.payments.needsApproval': 'Needs approval',
+  'commerce.payments.offer': 'Offer {name} at checkout',
+  'commerce.payments.failed': 'Could not change that method',
+
   // Gift cards — a balance the shop was already paid for. The screen says what
   // it can and cannot do, and both halves have to stay true: this copy went on
   // claiming the checkout could not spend a card for a whole batch after it
