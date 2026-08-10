@@ -50,6 +50,9 @@ export interface CheckoutPageView {
   readonly subtotalMinor: number;
   readonly discountCode: string | null;
   readonly discountMinor: number;
+  /** The card applied, as the shopper recognises it. Null when none is. */
+  readonly giftCardLastFour: string | null;
+  readonly giftCardMinor: number;
   readonly email: string | null;
   readonly address: Readonly<Record<string, string>> | null;
   readonly rates: readonly CheckoutRateView[];
@@ -175,9 +178,41 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
          <span>−${escapeHtml(money(view.discountMinor, view.currency))}</span></div>`
       : '';
 
+  /**
+   * The ORDER's total, which a gift card does not change.
+   *
+   * A card is a payment, not a price cut: the shop sold this much, and showing
+   * a reduced "total" beside a card would misstate what was bought and leave a
+   * customer unable to reconcile the two numbers.
+   */
+  const orderTotalMinor =
+    view.payableMinor === null ? null : view.payableMinor + view.giftCardMinor;
+
   const total =
-    view.payableMinor !== null
+    orderTotalMinor !== null
       ? `<div class="row total"><span>Total</span>
+         <span>${escapeHtml(money(orderTotalMinor, view.currency))}</span></div>`
+      : '';
+
+  /**
+   * What the card takes off what is owed, and what is left to pay.
+   *
+   * Both shown, and shown BELOW the total, because that is the order the money
+   * moves in: this is the order, this much is already paid for, this much is
+   * still to come. Only rendered when a card is applied — an "Amount due" row
+   * identical to the total above it is noise.
+   */
+  const giftCardRow =
+    view.giftCardMinor > 0
+      ? `<div class="row"><span>Gift card${
+          view.giftCardLastFour ? ` — •••• ${escapeHtml(view.giftCardLastFour)}` : ''
+        }</span>
+         <span>−${escapeHtml(money(view.giftCardMinor, view.currency))}</span></div>`
+      : '';
+
+  const dueRow =
+    view.giftCardMinor > 0 && view.payableMinor !== null
+      ? `<div class="row total"><span>Left to pay</span>
          <span>${escapeHtml(money(view.payableMinor, view.currency))}</span></div>`
       : '';
 
@@ -231,7 +266,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
     <h2 style="margin-top:0">Your order</h2>
     ${lines}
     <div class="row"><span>Subtotal</span><span>${escapeHtml(money(view.subtotalMinor, view.currency))}</span></div>
-    ${discountRow}${shippingRow}${taxRow}${total}
+    ${discountRow}${shippingRow}${taxRow}${total}${giftCardRow}${dueRow}
   </section>
 
   <form method="post" action="/checkout/${token}">
@@ -250,6 +285,30 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
       <h2>Discount code</h2>
       ${field('discount_code', 'Discount code', view.discountCode ?? '', 'text', false)}
       <button type="submit">Apply code</button>
+    </section>
+  </form>
+
+  <form method="post" action="/checkout/${token}">
+    <section>
+      <h2 style="margin-top:0">Gift card</h2>
+      ${
+        view.giftCardLastFour
+          ? `<p>Card •••• ${escapeHtml(view.giftCardLastFour)} is paying ${escapeHtml(
+              money(view.giftCardMinor, view.currency),
+            )} of this order.</p>`
+          : ''
+      }
+      ${
+        /**
+         * The field is emptied once a card is on, so submitting it blank is how
+         * a shopper takes the card back off — the same gesture the discount box
+         * uses, rather than a second button that means "remove".
+         */
+        field('gift_card_code', 'Gift card code', '', 'text', false)
+      }
+      <button type="submit" class="secondary">${
+        view.giftCardLastFour ? 'Replace or remove card' : 'Apply gift card'
+      }</button>
     </section>
   </form>
 

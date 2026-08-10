@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-10 (coding agent — Batch 35 handoff written) |
-| **Batch** | `35` — ≥~20h: close B34-005 — guard + migrate `core/` SQL |
-| **Phase** | **WAITING_ANALYST_VERIFY** — `BLOCK-B.md` is Batch 35 |
-| **Last verdict** | Batch 34 **ACCEPT**. Batch 35 delivered: `core/` **and the API root** brought into measurement, all three counters **0/0/0** across all of `apps/api/src`, `dialect:check` 13 → 23 — plus three dashboard cards that could not have rendered on Postgres (B35-002) and a commit of mine that overstated itself (B35-005) |
+| **Updated** | 2026-08-10 (analyst — Batch 35 **ACCEPT**) |
+| **Batch** | `36` — ≥~20h: gift-card checkout apply + measure packages/web |
+| **Phase** | **READY** — coding agent; read `BATCH-36-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 35 **ACCEPT** (apps/api allowlist 0/0/0; dialect:check 23/23; B34-005 closed) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK C to the analyst, or point them at `docs/parity/handoff/BLOCK-B.md`.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 36.

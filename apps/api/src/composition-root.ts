@@ -1669,6 +1669,12 @@ export async function bootstrap(): Promise<Platform> {
             // The same service the admin uses: one answer to "does this code
             // apply", and the one the shopper gets is the one that matters.
             discountService,
+            /**
+             * And the same gift-card service the admin uses, for the same
+             * reason — the balance a merchant sees and the balance a shopper
+             * spends have to be one number.
+             */
+            giftCardService,
           ),
         // The same function the editor uses. Two copies of this disagreed the
         // moment versions existed, and a successful publish 500'd the store.

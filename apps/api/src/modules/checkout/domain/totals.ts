@@ -54,6 +54,25 @@ export interface CheckoutTotals {
   readonly shippingMinor: number;
   readonly taxMinor: number;
   readonly totalMinor: number;
+  /**
+   * What a gift card will pay towards this order. Zero when none is applied.
+   *
+   * Deliberately NOT part of `totalMinor`. A gift card is a payment, not a
+   * price change: the order is still for the goods, the delivery and the tax it
+   * was always for, and somebody has already paid the shop for the card. Taking
+   * it off the total would understate what was sold, understate the tax base a
+   * merchant has to account for, and make the order's own arithmetic disagree
+   * with the money that moved.
+   *
+   * A discount is the other thing and is treated the other way: it reduces
+   * `totalMinor`, because the merchant genuinely charged less.
+   */
+  readonly giftCardMinor: number;
+  /**
+   * What is still to be collected by a payment method: `totalMinor` less the
+   * gift card. This is the number a provider is asked to take.
+   */
+  readonly amountDueMinor: number;
   readonly currency: string;
 }
 
@@ -110,6 +129,8 @@ export function totalsFor(input: {
   readonly currency: string;
   /** What a discount code took off, already evaluated against these lines. */
   readonly discountMinor?: number;
+  /** What a gift card will pay, already quoted against the amount due. */
+  readonly giftCardMinor?: number;
 }): CheckoutTotals {
   const subtotal = subtotalOf(input.lines);
 
@@ -143,16 +164,29 @@ export function totalsFor(input: {
     throw new TotalsError(`"${input.currency}" is not an ISO 4217 currency code.`);
   }
 
+  // Summed from the parts every time rather than stored. A total held
+  // separately is one that can disagree with its own lines, and the
+  // disagreement is only ever found by a customer being charged the wrong
+  // amount.
+  const total = subtotal - discount + shipping + tax;
+
+  /**
+   * A card pays what it has, never more than is owed — and the clamp is here
+   * rather than trusted from the caller for the same reason the discount's is:
+   * this is the last place that can. A gift card larger than the order would
+   * otherwise produce a negative amount due, which is a refund nobody
+   * authorised travelling to a payment provider.
+   */
+  const giftCard = Math.min(Math.max(input.giftCardMinor ?? 0, 0), total);
+
   return {
     subtotalMinor: subtotal,
     discountMinor: discount,
     shippingMinor: shipping,
     taxMinor: tax,
-    // Summed from the parts every time rather than stored. A total held
-    // separately is one that can disagree with its own lines, and the
-    // disagreement is only ever found by a customer being charged the wrong
-    // amount.
-    totalMinor: subtotal - discount + shipping + tax,
+    totalMinor: total,
+    giftCardMinor: giftCard,
+    amountDueMinor: total - giftCard,
     currency,
   };
 }

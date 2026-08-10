@@ -23,7 +23,12 @@ import type { SqlCheckoutRepository } from '../../modules/checkout/infrastructur
 import { offlineRatesFor, type OfflineRate } from '../../modules/delivery/domain';
 import { asProvider, instructionsFor, type OfflineMethod } from '../../modules/payments/domain';
 import type { SqlOrderRepository } from '../../modules/orders/infrastructure';
-import type { CheckoutView, PlacedView, StorefrontCheckout } from '../api/storefront-ports';
+import type {
+  CheckoutRefusal,
+  CheckoutView,
+  PlacedView,
+  StorefrontCheckout,
+} from '../api/storefront-ports';
 
 /** What the store offers, as this adapter needs it. */
 export interface StoreOffering {
@@ -87,6 +92,22 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
       countRedemption(id: string): Promise<boolean>;
       releaseRedemption(id: string): Promise<void>;
     },
+    /**
+     * Gift cards, optional for the same reason discounts are: a store without
+     * the module simply never offers the field.
+     *
+     * `quote` looks a card up and says what it would pay without touching the
+     * balance; `redeem` takes the money and reports whether it got it; `refund`
+     * puts it back. Nothing here ever returns a code.
+     */
+    private readonly giftCards?: {
+      quote(input: { code: string; amountDueMinor: number; currency: string }): Promise<
+        | { ok: true; amountMinor: number; remainingMinor: number; cardId?: string; lastFour?: string }
+        | { ok: false; reason: string }
+      >;
+      redeem(cardId: string, amountMinor: number): Promise<boolean>;
+      refund(cardId: string, amountMinor: number): Promise<void>;
+    },
   ) {}
 
   async open(cartToken: string): Promise<string | null> {
@@ -120,15 +141,30 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
      */
     const discountMinor = checkout.discount?.amountMinor ?? 0;
     const chosenRate = rates.find((rate) => rate.code === checkout.chosenRate?.code);
-    const payableMinor =
+    const orderTotal =
       chosenRate && checkout.tax.determined
         ? subtotal - discountMinor + chosenRate.totalMinor + checkout.tax.amountMinor
         : null;
+
+    /**
+     * What the shopper still pays, which is the order total LESS any gift card.
+     *
+     * The card is a payment rather than a price change, so the order's own
+     * total is untouched — but this value feeds the payment instructions
+     * ("have X ready for the courier"), and a courier is handed what is left,
+     * not what the order was for.
+     */
+    const payableMinor =
+      orderTotal === null
+        ? null
+        : Math.max(orderTotal - (checkout.giftCard?.amountMinor ?? 0), 0);
 
     return {
       token,
       discountCode: checkout.discount?.code ?? null,
       discountMinor: checkout.discount?.amountMinor ?? 0,
+      giftCardLastFour: checkout.giftCard?.lastFour ?? null,
+      giftCardMinor: checkout.giftCard?.amountMinor ?? 0,
       currency: checkout.currency,
       lines: checkout.lines.map((line) => ({
         title: byVariant.get(line.variantId)?.title ?? 'Item',
@@ -191,9 +227,21 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
    * the page is its own form — a customer saving their address must not have
    * their chosen delivery cleared because that form did not include it.
    */
-  async update(token: string, fields: Readonly<Record<string, string>>): Promise<void> {
+  async update(
+    token: string,
+    fields: Readonly<Record<string, string>>,
+  ): Promise<CheckoutRefusal | null> {
+    /**
+     * Returned rather than held on the instance.
+     *
+     * This service is built once per store and shared across requests, so a
+     * refusal kept in a field would be one shopper's error message shown to the
+     * next — the kind of cross-request leak that looks like a rendering bug for
+     * weeks. It travels back with the call that caused it.
+     */
+    let refusal: CheckoutRefusal | null = null;
     const checkout = await this.checkouts.byToken(token);
-    if (!checkout || checkout.status !== 'open') return;
+    if (!checkout || checkout.status !== 'open') return null;
 
     const patch: Parameters<SqlCheckoutRepository['update']>[1] = {};
 
@@ -288,7 +336,99 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
       }
     }
 
+    /**
+     * A gift card, quoted against what this order would actually cost.
+     *
+     * Different from a discount in one way that shapes the whole flow: a
+     * discount is a percentage of the goods and can be worked out the moment it
+     * is typed, but a card pays what is DUE — so it cannot be quoted until
+     * there is a total, which needs a delivery choice and a settled tax. A card
+     * typed before then is refused with a reason rather than quoted against the
+     * subtotal, because quoting against the subtotal would show a shopper a
+     * card covering an order it does not cover.
+     *
+     * An empty field takes the card back off, the same way an empty code does.
+     */
+    if (typeof fields.gift_card_code === 'string' && this.giftCards) {
+      const typed = fields.gift_card_code.trim();
+      if (typed === '') {
+        patch.giftCard = null;
+      } else {
+        /**
+         * Quoted against the order AS THIS SUBMISSION LEAVES IT.
+         *
+         * The patch may itself be choosing the delivery rate in the same post,
+         * so asking the stored checkout would quote against the total as it was
+         * a moment ago. Merged first, then quoted.
+         */
+        const pending: Checkout = {
+          ...checkout,
+          chosenRate: patch.chosenRate ?? checkout.chosenRate,
+          discount: patch.discount === undefined ? checkout.discount : patch.discount,
+          tax: patch.tax ? { determined: true, ...patch.tax } : checkout.tax,
+        };
+        const due = await this.amountDueFor(pending);
+
+        if (due === null) {
+          refusal = {
+            code: 'gift_card.needs_total',
+            message:
+              'Choose a delivery method first — a gift card pays what is due, and that is not settled yet.',
+          };
+        } else {
+          const quote = await this.giftCards.quote({
+            code: typed,
+            amountDueMinor: due,
+            currency: checkout.currency,
+          });
+          if (quote.ok && quote.cardId) {
+            patch.giftCard = {
+              cardId: quote.cardId,
+              lastFour: quote.lastFour ?? '',
+              amountMinor: quote.amountMinor,
+            };
+          } else {
+            /**
+             * A card that does not apply leaves the basket alone, and the
+             * REASON travels back — "expired", "wrong currency" and "no balance
+             * left" are different things to be told, and a single "that did not
+             * work" would send a shopper to support for all three.
+             */
+            refusal = {
+              code: 'gift_card.refused',
+              message: quote.ok ? 'That gift card could not be applied.' : quote.reason,
+            };
+          }
+        }
+      }
+    }
+
     if (Object.keys(patch).length > 0) await this.checkouts.update(token, patch);
+    return refusal;
+  }
+
+  /**
+   * What is still to pay on this checkout, or null while that is unknowable.
+   *
+   * The same arithmetic the view's `payableMinor` reports, in one place so a
+   * card can never be quoted against a different number than the page shows —
+   * which is B25-006's shape and the reason B33-002 exists.
+   */
+  private async amountDueFor(checkout: Checkout): Promise<number | null> {
+    const rates = await this.ratesFor(checkout);
+    const chosen = rates.find((rate) => rate.code === checkout.chosenRate?.code);
+    if (!chosen || !checkout.tax.determined) return null;
+
+    const subtotal = checkout.lines.reduce(
+      (total, line) => total + line.unitPriceMinor * line.quantity,
+      0,
+    );
+    const total =
+      subtotal - (checkout.discount?.amountMinor ?? 0) + chosen.totalMinor + checkout.tax.amountMinor;
+
+    // What a NEW card would pay is measured against the order less any card
+    // already on it, so applying a second one cannot double-count.
+    return Math.max(total - (checkout.giftCard?.amountMinor ?? 0), 0);
   }
 
   async place(token: string): Promise<PlacedView> {
@@ -309,7 +449,18 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
         // The same question the shopper's code was answered with, asked again
         // against the world as it is now rather than as it was.
         discount: await this.liveDiscountFor(checkout),
+        // The card re-quoted against the order as it stands now, for the same
+        // reason the rate and the code are re-asked.
+        giftCard: await this.liveGiftCardFor(checkout),
       },
+      redeemGiftCard: this.giftCards
+        ? ({ cardId, amountMinor }) =>
+            (this.giftCards as NonNullable<typeof this.giftCards>).redeem(cardId, amountMinor)
+        : undefined,
+      refundGiftCard: this.giftCards
+        ? ({ cardId, amountMinor }) =>
+            (this.giftCards as NonNullable<typeof this.giftCards>).refund(cardId, amountMinor)
+        : undefined,
       claimDiscount: this.discounts
         ? ({ discountId }) => (this.discounts as NonNullable<typeof this.discounts>).countRedemption(discountId)
         : undefined,
@@ -415,6 +566,28 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
       code: checkout.discount.code,
       amountMinor: result.amountMinor,
     };
+  }
+
+  /**
+   * The card re-quoted right now, or null if it would no longer pay this.
+   *
+   * Asked by CODE the shopper no longer has, so it is asked by id instead —
+   * which is why the checkout stores the card id rather than the code. The
+   * amount is re-derived against the live order, and `assertPlaceable` refuses
+   * if it differs from what was shown.
+   */
+  private async liveGiftCardFor(checkout: Checkout) {
+    if (!checkout.giftCard || !this.giftCards) return null;
+
+    /**
+     * The amount due WITHOUT this card, because that is what it is paying
+     * towards. Subtracting it first would quote the card against an order it
+     * has already reduced.
+     */
+    const due = await this.amountDueFor({ ...checkout, giftCard: null });
+    if (due === null) return null;
+
+    return { cardId: checkout.giftCard.cardId, amountMinor: Math.min(checkout.giftCard.amountMinor, due) };
   }
 
   /** The rates this store would quote for this checkout right now. */

@@ -60,6 +60,20 @@ export interface Checkout {
   readonly tax: TaxState;
   /** A code the shopper applied, and what it took off THIS basket. */
   readonly discount: { readonly code: string; readonly amountMinor: number } | null;
+  /**
+   * A gift card the shopper applied, and what it will pay towards THIS order.
+   *
+   * The id is stored alongside the amount because redeeming needs the card and
+   * the shopper only ever gives a code — and a code is not something to keep,
+   * so the quote resolves it once and this holds the reference. `lastFour` is
+   * what the page shows back: enough to recognise the card, useless to anyone
+   * who reads it.
+   */
+  readonly giftCard: {
+    readonly cardId: string;
+    readonly lastFour: string;
+    readonly amountMinor: number;
+  } | null;
 }
 
 /** Everything still unanswered, in the order a customer is asked. */
@@ -138,7 +152,7 @@ export class CheckoutNotPlaceableError extends Error {
 export class StaleQuoteError extends Error {
   readonly status = 409;
   constructor(
-    readonly what: 'shipping_rate' | 'payment_method' | 'discount',
+    readonly what: 'shipping_rate' | 'payment_method' | 'discount' | 'gift_card',
     detail: string,
   ) {
     super(detail);
@@ -168,12 +182,26 @@ export interface PlacementContext {
    * a required one makes the compiler ask the question.
    */
   readonly discount: LiveDiscount | null;
+  /**
+   * The gift card re-quoted right now, or null if it no longer pays anything.
+   *
+   * Required for the same reason `discount` is: an optional field is one the
+   * next caller forgets, and forgetting this one means charging a payment
+   * provider for an amount the page said a card would cover.
+   */
+  readonly giftCard: LiveGiftCard | null;
 }
 
 /** A discount as it stands at the moment of placing, not as it was quoted. */
 export interface LiveDiscount {
   readonly id: string;
   readonly code: string;
+  readonly amountMinor: number;
+}
+
+/** A gift card as it stands at the moment of placing, not as it was quoted. */
+export interface LiveGiftCard {
+  readonly cardId: string;
   readonly amountMinor: number;
 }
 
@@ -282,11 +310,41 @@ export function assertPlaceable(
     }
   }
 
+  /**
+   * And the card is re-asked, for the reason the rate and the code are — with
+   * one difference worth stating: a card's balance moves for reasons that have
+   * nothing to do with this shopper. Somebody else holding the same code can
+   * spend it, and the same person can spend it in another tab. So a card that
+   * covered the whole order twenty minutes ago may cover half of it now.
+   *
+   * Refused rather than silently re-quoted: being asked for more money than the
+   * page said, at the moment of paying, is exactly the surprise this check
+   * exists to prevent.
+   */
+  if (checkout.giftCard) {
+    const liveCard = context.giftCard;
+
+    if (!liveCard || liveCard.cardId !== checkout.giftCard.cardId) {
+      throw new StaleQuoteError(
+        'gift_card',
+        'That gift card can no longer be used on this order. Please review it before paying.',
+      );
+    }
+
+    if (liveCard.amountMinor !== checkout.giftCard.amountMinor) {
+      throw new StaleQuoteError(
+        'gift_card',
+        'The amount this gift card will cover has changed. Please review your order before paying.',
+      );
+    }
+  }
+
   return totalsFor({
     lines: checkout.lines,
     shippingMinor: chosen.totalMinor,
     tax: checkout.tax,
     currency: checkout.currency,
+    giftCardMinor: checkout.giftCard?.amountMinor ?? 0,
     /**
      * The whole point of the check above. Omitting this is what made the
      * shopper see one number and be charged another.

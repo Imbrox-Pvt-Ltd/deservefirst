@@ -53,6 +53,21 @@ export const checkoutManifest: ModuleManifest = {
          */
         { name: 'discountCode', type: 'string', indexed: true },
         { name: 'discountTotal', type: 'money' },
+        /**
+         * The gift card applied, and what it will pay.
+         *
+         * The card's ID rather than its code: a code is a bearer credential and
+         * this row outlives the checkout. `lastFour` is what the page shows
+         * back — enough for the shopper to recognise which card, useless to
+         * anybody who reads the row.
+         *
+         * The amount is stored for the same reason the discount's is: what a
+         * card would pay is a fact about this order at this moment, and a
+         * balance that moved afterwards must not silently re-price it.
+         */
+        { name: 'giftCardId', type: 'string', indexed: true },
+        { name: 'giftCardLastFour', type: 'string' },
+        { name: 'giftCardTotal', type: 'money' },
         // Nullable on purpose: "not determined" is a state, not zero.
         { name: 'taxTotal', type: 'money' },
         { name: 'taxSource', type: 'string' },

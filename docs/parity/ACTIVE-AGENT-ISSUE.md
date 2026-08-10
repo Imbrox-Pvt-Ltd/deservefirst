@@ -58,22 +58,22 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `35` |
-| **Title** | ≥20h: guard + migrate `core/` SQL (close B34-005) |
+| **Batch ID** | `36` |
+| **Title** | ≥20h: gift-card checkout apply + measure packages/web SQL |
 | **Status** | `READY` — coding agent |
-| **Gaps in scope** | Widen fitness into `core/` (honest debt list); migrate webhooks + platform-state/setup-guide; extend `dialect:check`; preserve allowlist 0/0 for modules/outside. |
-| **Detail brief** | `docs/parity/batches/BATCH-35-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Gaps in scope** | Gift-card spend on storefront checkout; measure `packages/` + `apps/web` SQL/ORM; preserve API allowlist 0/0/0 + dialect:check. |
+| **Detail brief** | `docs/parity/batches/BATCH-36-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover claim from sample check; fake §4.4.2; expanding debt without listing pre-existing files |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover claim; fake §4.4.2; inventing gift-card liability charts |
 
-**Previous batch:** `34` — **ACCEPT** allowlist **0/0**; `runWrite` deleted; `dialect:check` 13/13; B34-001 upsert; B34-002 flake fix; **B34-005** core/ unmeasured named. Wall ~1h15m (A complete → not R9).  
-**Queued next after 35:** residual core; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration product.  
+**Previous batch:** `35` — **ACCEPT** `SQL_LAYER` + `apps/api/src/` coverage; webhooks/platform-state/composition-root cleared; counters **0/0/0**; `dialect:check` **23/23**; B34-005 closed. Wall ~1h35m (A–B complete → not R9).  
+**Queued next after 36:** Settings/Themes i18n; B28-STD-*; SEO/migration; residual packages/web debt if found.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
-**Analyst note:** Batches 31–34 walls all ≪20h — human should revisit §3.6.1; coder still plans ≥20h depth.
+**Analyst note:** Batches 31–35 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-10 Batch 34 ACCEPT:** debt `{0,0,0}`; dialect:check 13/13 re-proved; SEO upsert overwrite; payments/shipping 2/2; catalogs 2; B34-005 → Batch 35. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-10 Batch 35 ACCEPT:** debt `{0,0,0}`; dialect:check 23/23; platform webhooks 1/52/6; page-2 + LIVE_ARTICLE; packages/web named unmeasured. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -84,24 +84,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-35-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-36-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B34-005**, **B26-DB-001**; do not regress B32–B34 accepted rows  
+5. Gaps gift-card checkout (B26 soft); do not regress B32–B35  
 
-### Implementation rules (Batch 35)
+### Implementation rules (Batch 36)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** widen fitness into `core/` with honest pre-existing debt listing (coverage ≠ silent growth).  
-3. **Stream B:** migrate `webhook.repository.ts` off the new debt list.  
-4. **Stream C:** migrate platform-state + setup-guide (+ residual aggregate RETURNING).  
-5. Preserve `dialect:check`, upsert, refuse-unknown, `payableMinor`, page-2, LIVE_ARTICLE, Guard-on-begin.  
-6. **Stream H:** store-isolation + ads.decide.  
-7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. **Stream A:** gift-card apply on storefront checkout with SET-order / Money / i18n honesty.  
+3. **Stream B:** measure `packages/` + `apps/web` (rule or dated inventory).  
+4. Preserve API allowlist 0/0/0, dialect:check, payableMinor, page-2, LIVE_ARTICLE, Guard-on-begin.  
+5. **Stream H:** store-isolation + ads.decide; never log gift codes in clear.  
+6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + core-debt shrink proof after coverage widen.  
+1. Pre-handoff smoke + shopper proof of gift-card apply.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,22 +116,23 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 35: ≥~20h — guard + migrate core/ SQL (B34-005).
+Current batch = Batch 36: ≥~20h — gift-card checkout apply + measure packages/web.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-35-AGENT-BRIEF.md.
-Widen fitness into core/ with an honest debt list; migrate webhooks + platform-state;
-extend dialect:check; keep modules/outside allowlist at 0; keep upsert, refuse-unknown,
-payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
-Do not expand debt without listing pre-existing files. Do not adopt Knex/Kysely/ORM.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-36-AGENT-BRIEF.md.
+Make storefront checkout able to spend a gift card (SET-order / Money / R32);
+measure packages/ + apps/web for SQL/ORM; keep apps/api allowlist 0/0/0,
+dialect:check, payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots,
+isolation + ads.decide green.
+Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-35-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-36-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B34-005, B34-PG-001)
+- docs/parity/GAP-REGISTER.md (B26 gift-card soft, B35-*)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -144,24 +144,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 35
+batch: 36
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. GUARDED_AREAS+core debt; webhooks migrated; …»
-gaps_not_fixed: «remaining core debt — or none»
+gaps_claimed_fixed: «e.g. gift-card checkout apply; packages/web measured; …»
+gaps_not_fixed: «…»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «fitness coverage + debt counters»
-2. «webhooks / platform-state surfaces»
-3. «dialect:check + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
+1. «demo checkout applies gift card; balance/status»
+2. «packages/web measurement evidence»
+3. «page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «wall vs ≥20h; …»
 extensibility_note: «…»
-standards_self_check: «R1–R32 … especially R30 / R7 / R9 / R10»
+standards_self_check: «R1–R32 … especially R21 / R22 / R30 / R9»
 ### END_PARITY_HANDOFF
 ```
 
@@ -170,13 +170,13 @@ standards_self_check: «R1–R32 … especially R30 / R7 / R9 / R10»
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify core fitness widen + webhooks/platform-state migrate; debt honesty; `dialect:check`; page-2 + LIVE_ARTICLE + payableMinor + pilots; **≥~20h** wall honesty.  
-3. Confirm QueryGuard not bypassed; no unjustified debt growth (**R30**).  
-4. Spot-check gift-cards / discounts / checkout path.  
-5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
+2. Verify gift-card checkout apply; packages/web measurement; page-2 + LIVE_ARTICLE + payableMinor + pilots; **≥~20h** wall honesty.  
+3. Confirm QueryGuard not bypassed; API allowlist still 0; no unjustified debt growth (**R30**).  
+4. Spot-check gift SET-order / discounts / money path.  
+5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 35 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 36 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -191,8 +191,8 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.22).
-Verify core/ fitness widen + webhooks/platform-state debt shrink; dialect:check; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
-**Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
+Verify gift-card checkout APPLY works; packages/web measured; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -207,20 +207,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 35
+batch: 36
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «core fitness + migrations + dialect:check + pilots + isolation + wall vs ≥20h»
+- «gift-card checkout + measurement + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 35|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 36|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 35 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~1h35m but A–B complete (not R9). Counters 0/0/0; dialect:check 23/23; platform webhooks live; B34-005 closed; packages/web named soft. |
+| Feedback for coder | Batch **36** ≥20h: **gift-card checkout apply** (centerpiece) + measure packages/web. Keep API allowlist zeros + dialect:check. Soft: human revisit §3.6.1; Settings/Themes i18n; B28-STD-*. |
 
 ---
 

@@ -323,11 +323,25 @@ export interface StorefrontCheckout {
   /** Everything the page renders, or null if the token names nothing. */
   view(token: string): Promise<CheckoutView | null>;
   /** Records one step. Unknown fields are ignored rather than refused. */
-  update(token: string, fields: Readonly<Record<string, string>>): Promise<void>;
+  update(token: string, fields: Readonly<Record<string, string>>): Promise<CheckoutRefusal | null>;
   /** Places it, returning what the confirmation page shows. */
   place(token: string): Promise<PlacedView>;
   /** The confirmation, so a refresh does not re-place anything. */
   confirmation(token: string): Promise<PlacedView | null>;
+}
+
+/**
+ * Why something a shopper submitted was not applied.
+ *
+ * A code as well as a sentence (**R32**): the sentence is what the page shows
+ * today, and the code is what a theme or a translation keys off tomorrow
+ * without parsing English. Gift cards need it more than most — "expired",
+ * "wrong currency" and "no balance left" are different things to be told, and
+ * one flat "that did not work" sends a shopper to support for all three.
+ */
+export interface CheckoutRefusal {
+  readonly code: string;
+  readonly message: string;
 }
 
 export interface CheckoutView {
@@ -338,6 +352,9 @@ export interface CheckoutView {
   /** A code the shopper applied, and what it took off. Zero when none applies. */
   readonly discountCode: string | null;
   readonly discountMinor: number;
+  /** The card applied, as the page shows it back. Null when none is. */
+  readonly giftCardLastFour: string | null;
+  readonly giftCardMinor: number;
   readonly email: string | null;
   readonly address: Readonly<Record<string, string>> | null;
   readonly rates: readonly { code: string; name: string; description: string; totalMinor: number }[];

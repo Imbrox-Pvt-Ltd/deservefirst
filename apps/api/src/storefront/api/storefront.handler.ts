@@ -2209,7 +2209,24 @@ export class StorefrontHandler {
       };
     }
 
-    await checkout.update(token, fields);
+    const refusal = await checkout.update(token, fields);
+
+    /**
+     * A refusal re-renders the page carrying its reason, rather than
+     * redirecting.
+     *
+     * A redirect would lose it: the shopper would land back on the checkout
+     * with the card silently not applied and nothing saying why. The other
+     * fields in the same submission are already saved by this point, which is
+     * deliberate — a bad gift-card code should not throw away the address
+     * somebody just typed.
+     */
+    if (refusal) {
+      const view = await checkout.view(token);
+      if (!view) return text(404, 'No such checkout.');
+      return this.privatePage(renderCheckoutPage({ ...view, error: refusal.message }), 422);
+    }
+
     return {
       status: 303,
       headers: { ...SECURITY_HEADERS, location: `/checkout/${token}`, 'cache-control': 'no-store' },

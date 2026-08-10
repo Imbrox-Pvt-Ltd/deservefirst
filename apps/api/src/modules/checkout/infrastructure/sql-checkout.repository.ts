@@ -155,6 +155,19 @@ export class SqlCheckoutRepository {
             }
           : null,
       /**
+       * All three or nothing, for the same reason the discount needs both: a
+       * card id with no amount is a reference to money nobody counted, and an
+       * amount with no card is a payment nothing can be taken from.
+       */
+      giftCard:
+        row.gift_card_id && row.gift_card_total_amount_minor !== null
+          ? {
+              cardId: String(row.gift_card_id),
+              lastFour: String(row.gift_card_last_four ?? ''),
+              amountMinor: Number(row.gift_card_total_amount_minor ?? 0),
+            }
+          : null,
+      /**
        * Undetermined unless BOTH the amount and the source are present.
        *
        * A stored amount with no source is a figure nobody can attribute, which
@@ -179,6 +192,8 @@ export class SqlCheckoutRepository {
       tax?: { amountMinor: number; source: string };
       /** `null` removes a code the shopper applied and then thought better of. */
       discount?: { code: string; amountMinor: number } | null;
+      /** `null` takes a gift card back off, which a shopper may do at any time. */
+      giftCard?: { cardId: string; lastFour: string; amountMinor: number } | null;
     },
   ): Promise<void> {
     const assignments: Record<string, Valued> = { updated_at: now() };
@@ -211,6 +226,14 @@ export class SqlCheckoutRepository {
        * its currency cannot drift apart.
        */
       assignments.discount_total_currency = patch.discount ? col('currency') : null;
+    }
+    if (patch.giftCard !== undefined) {
+      // All four columns move together, so a card can never outlive its amount.
+      assignments.gift_card_id = patch.giftCard?.cardId ?? null;
+      assignments.gift_card_last_four = patch.giftCard?.lastFour ?? null;
+      assignments.gift_card_total_amount_minor = patch.giftCard?.amountMinor ?? null;
+      // The checkout's own currency, as a column reference — B25-007's lesson.
+      assignments.gift_card_total_currency = patch.giftCard ? col('currency') : null;
     }
 
     await this.query

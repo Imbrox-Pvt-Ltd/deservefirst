@@ -47,6 +47,10 @@ const viewWith = (overrides = {}) => ({
   chosenMethodId: 'opm_cod',
   taxMinor: 0,
   payableMinor: 4999,
+  // No gift card by default: these tests are about the instruction, and the
+  // Total row must still equal what is payable when nothing has pre-paid it.
+  giftCardLastFour: null,
+  giftCardMinor: 0,
   missing: [],
   placedReference: null,
   error: null,
@@ -85,6 +89,33 @@ test('the Total row comes from payableMinor, not from a second sum', () => {
    */
   const html = renderCheckoutPage(viewWith({ payableMinor: 12345 }));
   assert.match(html, /\$123\.45/, amountsIn(html).join(' '));
+});
+
+test('a gift card leaves the ORDER total alone and adds what is left to pay', () => {
+  /**
+   * The Batch 36 distinction, pinned because it is the one somebody will
+   * "simplify" later: a gift card is a **payment**, not a price cut. The order
+   * is still for $49.99 — that is what was sold, and what the tax was worked
+   * out on — and $20.00 of it is already paid for, leaving $29.99.
+   *
+   * Showing a reduced Total instead would misstate what the shop sold and leave
+   * a customer unable to reconcile the two figures on their own receipt.
+   */
+  const html = renderCheckoutPage(
+    viewWith({ payableMinor: 2999, giftCardMinor: 2000, giftCardLastFour: '46V5' }),
+  );
+
+  assert.match(html, /<span>Total<\/span>\s*<span>\$49\.99<\/span>/, html.slice(0, 200));
+  assert.match(html, /Gift card — •••• 46V5[\s\S]*?−\$20\.00/);
+  assert.match(html, /Left to pay<\/span>\s*<span>\$29\.99<\/span>/);
+});
+
+test('no gift card means no gift-card row and no second total', () => {
+  // The rows are conditional: an "Amount due" identical to the Total above it
+  // is noise on the page every shopper without a card sees.
+  const html = renderCheckoutPage(viewWith());
+  assert.ok(!html.includes('Left to pay'), html);
+  assert.ok(!/Gift card —/.test(html));
 });
 
 test('no Total is shown while the payable is unknown', () => {
