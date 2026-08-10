@@ -21,6 +21,7 @@ import {
 import { requireStoreContext } from '../tenant-context/request-context.store';
 import { type SqlDialect } from '../list-engine/dialect';
 import { ListEngine, type QueryExecutor } from '../list-engine';
+import { Query } from '../query';
 import { comparableColumnFor, physicalColumnsFor, snakeCase } from '../entity-toolkit/column-mapping';
 import type { ModuleRegistry } from '../module-registry/registry';
 
@@ -78,9 +79,7 @@ export class GenericReader {
   }
 
   async get(binding: ResourceBinding, id: string): Promise<Record<string, unknown> | null> {
-    const storeId: StoreId = requireStoreContext(`${binding.resource.name}.get`).storeId;
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const [p1, p2] = [this.dialect.placeholder(1), this.dialect.placeholder(2)];
+    requireStoreContext(`${binding.resource.name}.get`);
 
     // Project only the declared fields: a `SELECT *` would leak any column added
     // to the table but not to the resource, including internal ones.
@@ -91,15 +90,20 @@ export class GenericReader {
       ...binding.resource.fields.flatMap(physicalColumnsFor),
     ]);
 
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT ${[...columns].map(q).join(', ')}
-         FROM ${q(binding.tableName)}
-        WHERE ${q('store_id')} = ${p1} AND ${q('id')} = ${p2} AND ${q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [storeId, id],
+    /**
+     * The table comes from the RESOURCE BINDING, so the scoped list is built
+     * from it per call. Every entity this reader serves is store-scoped — that
+     * is what makes it generic — and the adapter injects the tenant rather than
+     * this method naming it.
+     */
+    return (
+      (await new Query(this.executor, this.dialect, { storeScopedTables: [binding.tableName] })
+        .table<Record<string, unknown>>(binding.tableName)
+        .select(...columns)
+        .where('id', id)
+        .whereNull('deleted_at')
+        .first()) ?? null
     );
-
-    return rows[0] ?? null;
   }
 }
 

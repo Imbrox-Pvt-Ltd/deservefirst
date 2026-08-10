@@ -10,13 +10,23 @@
 
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
+import { Query, type Condition } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 export interface CountOptions {
   /** Extra conditions, as `column` → value. Compared with `=`. */
   readonly where?: Readonly<Record<string, string | number | boolean>>;
-  /** Raw predicate for the things equality cannot say, e.g. `on_hand <= 0`. */
-  readonly predicate?: string;
+  /**
+   * For the things equality cannot say — `on_hand <= 0`, `status <> 'archived'`.
+   *
+   * A `Condition` rather than a string, and that is **B35-002**. It was a raw
+   * SQL fragment, and every caller wrote one the only way that worked on the
+   * engine they had: `` `status` <> 'archived' `` — MySQL backticks, which are
+   * a syntax error on Postgres. Three dashboard cards could not have rendered
+   * there at all. The adapter's conditions spell themselves for whichever
+   * engine is running, which is the whole reason they exist.
+   */
+  readonly predicate?: Condition;
 }
 
 /**
@@ -32,26 +42,21 @@ export function countRows(
   table: string,
   options: CountOptions = {},
 ): () => Promise<number> {
+  /**
+   * The table is declared scoped here rather than named in a predicate, so the
+   * tenant is injected — one fewer thing a dashboard card can forget.
+   */
+  const query = new Query(executor, dialect, { storeScopedTables: [table] });
+
   return async () => {
-    const q = (name: string) => dialect.quoteIdentifier(name);
-    const storeId = requireStoreContext(`dashboard.${table}`).storeId;
+    requireStoreContext(`dashboard.${table}`);
 
-    const entries = Object.entries(options.where ?? {});
-    const parameters: unknown[] = [storeId, ...entries.map(([, value]) => value)];
-    const conditions = entries.map(
-      ([column], index) => `${q(column)} = ${dialect.placeholder(index + 2)}`,
-    );
+    const counting = query.table(table).whereNull('deleted_at');
+    for (const [column, value] of Object.entries(options.where ?? {})) {
+      counting.where(column, value);
+    }
+    if (options.predicate) counting.whereCondition(options.predicate);
 
-    if (options.predicate) conditions.push(options.predicate);
-
-    const rows = await executor.query<{ total: number | string }>(
-      `SELECT COUNT(*) AS total FROM ${q(table)}
-        WHERE ${q('store_id')} = ${dialect.placeholder(1)}
-          AND ${q('deleted_at')} IS NULL
-          ${conditions.length > 0 ? `AND ${conditions.join(' AND ')}` : ''}`,
-      parameters,
-    );
-
-    return Number(rows[0]?.total ?? 0);
+    return counting.count();
   };
 }

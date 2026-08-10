@@ -11,6 +11,7 @@
 import { countRows, type MetricProvider } from '../../../core/dashboard';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
+import { col, compare } from '../../../core/query';
 
 export function catalogMetrics(executor: QueryExecutor, dialect: SqlDialect): MetricProvider {
   return {
@@ -21,7 +22,7 @@ export function catalogMetrics(executor: QueryExecutor, dialect: SqlDialect): Me
       // Archived products are excluded: they are not part of the catalogue any
       // more, and counting them makes the number grow as things are retired.
       totalProducts: countRows(executor, dialect, 'products', {
-        predicate: "`status` <> 'archived'",
+        predicate: compare(col('status'), '<>', 'archived'),
       }),
       totalCollections: countRows(executor, dialect, 'collections'),
     },

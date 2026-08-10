@@ -252,9 +252,17 @@ import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catal
  * boot check above noticing.
  */
 const JOB_WORK: Readonly<
-  Record<string, (deps: { executor: QueryExecutor; pageService: PageService }) => Promise<void>>
+  Record<
+    string,
+    (deps: {
+      executor: QueryExecutor;
+      /** The adapter, so a job does not hand-build one and pick a dialect. */
+      query: Query;
+      pageService: PageService;
+    }) => Promise<void>
+  >
 > = {
-  'content.publish-scheduled': async ({ executor, pageService }) => {
+  'content.publish-scheduled': async ({ query, pageService }) => {
     /**
      * Which stores have something due, asked once across the platform.
      *
@@ -264,12 +272,20 @@ const JOB_WORK: Readonly<
      * everything it leads to happens inside one.
      */
     const due = await withRequestContext(platformContext(), () =>
-      executor.query<{ store_id: string }>(
-        'SELECT DISTINCT `store_id` FROM `pages` ' +
-          "WHERE `deleted_at` IS NULL AND `status` = 'draft' " +
-          'AND `scheduled_at` IS NOT NULL AND `scheduled_at` <= ?',
-        [new Date()],
-      ),
+      /**
+       * Platform-wide on purpose: the scheduler asks which STORES have a page
+       * due, and then does each store's publishing in that store's own context.
+       * `scope: 'none'` says so; the tenant arrives one line further down.
+       */
+      query
+        .table<{ store_id: string }>('pages', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .where('status', 'draft')
+        .whereNotNull('scheduled_at')
+        .where('scheduled_at', '<=', new Date())
+        .get(),
     );
 
     for (const row of due) {
@@ -460,6 +476,24 @@ export async function bootstrap(): Promise<Platform> {
     storeScopedTables: registry.storeScopedTables(),
     organizationScopedTables: registry.organizationScopedTables(),
   });
+
+  /**
+   * One store's row, for the handful of wiring reads that need a handle or a
+   * currency before any service exists to ask.
+   *
+   * `scope: 'none'` because `stores` is the table that DEFINES a store rather
+   * than one scoped by it — the id IS the predicate, the same argument the
+   * storefront resolver and the setup guide make.
+   */
+  const storeRow = async <TRow extends Record<string, unknown>>(
+    storeId: string,
+    ...columns: readonly string[]
+  ): Promise<TRow | null> =>
+    query
+      .table<TRow>('stores', { scope: 'none' })
+      .select(...columns)
+      .where('id', storeId)
+      .first();
 
   /**
    * Object storage, chosen by configuration rather than by code.
@@ -819,11 +853,15 @@ export async function bootstrap(): Promise<Platform> {
      * needs. Unnamed people are left null rather than shown as an id.
      */
     async (userId) => {
-      const rows = await executor.query<{ first_name: string | null; last_name: string | null; email: string }>(
-        'SELECT `first_name`, `last_name`, `email` FROM `users` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1',
-        [userId],
-      );
-      const row = rows[0];
+      // `users` is platform-scoped — a person exists above any store.
+      const row = await query
+        .table<{ first_name: string | null; last_name: string | null; email: string }>('users', {
+          scope: 'none',
+        })
+        .select('first_name', 'last_name', 'email')
+        .where('id', userId)
+        .whereNull('deleted_at')
+        .first();
       if (!row) return null;
       const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
       return name === '' ? row.email : name;
@@ -847,11 +885,8 @@ export async function bootstrap(): Promise<Platform> {
    * currency. USD when a store has never been given one.
    */
   const currencyOf = async (storeId: string): Promise<string> => {
-    const rows = await executor.query<{ base_currency: string | null }>(
-      'SELECT `base_currency` FROM `stores` WHERE `id` = ? LIMIT 1',
-      [storeId],
-    );
-    return rows[0]?.base_currency ?? 'USD';
+    const row = await storeRow<{ base_currency: string | null }>(storeId, 'base_currency');
+    return row?.base_currency ?? 'USD';
   };
 
   /**
@@ -1005,11 +1040,8 @@ export async function bootstrap(): Promise<Platform> {
         checklists: {
           setup: async () => {
             const storeId = requireStoreContext('platform.setup').storeId as string;
-            const rows = await executor.query<{ handle: string }>(
-              'SELECT `handle` FROM `stores` WHERE `id` = ? LIMIT 1',
-              [storeId],
-            );
-            return setupSteps(executor, dialect, String(rows[0]?.handle ?? ''));
+            const row = await storeRow<{ handle: string }>(storeId, 'handle');
+            return setupSteps(executor, dialect, String(row?.handle ?? ''));
           },
         },
       },
@@ -1263,12 +1295,8 @@ export async function bootstrap(): Promise<Platform> {
     }
     if (path === null) return { url: null, needs: null, previewable: false };
 
-    const rows = await executor.query<Record<string, unknown>>(
-      `SELECT ${dialect.quoteIdentifier('handle')} FROM ${dialect.quoteIdentifier('stores')}
-        WHERE ${dialect.quoteIdentifier('id')} = ${dialect.placeholder(1)} LIMIT 1`,
-      [storeId],
-    );
-    const handle = rows[0] ? String(rows[0].handle) : null;
+    const row = await storeRow<{ handle: string }>(storeId, 'handle');
+    const handle = row ? String(row.handle) : null;
     if (!handle) return { url: null, needs: null, previewable: false };
 
     return {
@@ -1543,12 +1571,11 @@ export async function bootstrap(): Promise<Platform> {
 
   const storeOfferingFor = (storeId: string, currency: string) => ({
     rates: async () => {
-      const rows = await executor.query<Record<string, unknown>>(
-        `SELECT * FROM ${dialect.quoteIdentifier('offline_shipping_rates')}
-          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
-            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
-        [storeId],
-      );
+      const rows = await query
+        .forStore(storeId)
+        .table<Record<string, unknown>>('offline_shipping_rates')
+        .whereNull('deleted_at')
+        .get();
       return rows.map((row) => ({
         id: String(row.id),
         code: String(row.code ?? ''),
@@ -1565,12 +1592,11 @@ export async function bootstrap(): Promise<Platform> {
     },
 
     methods: async () => {
-      const rows = await executor.query<Record<string, unknown>>(
-        `SELECT * FROM ${dialect.quoteIdentifier('offline_payment_methods')}
-          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
-            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
-        [storeId],
-      );
+      const rows = await query
+        .forStore(storeId)
+        .table<Record<string, unknown>>('offline_payment_methods')
+        .whereNull('deleted_at')
+        .get();
       return rows.map((row) => ({
         id: String(row.id),
         name: String(row.name ?? ''),
@@ -1592,34 +1618,27 @@ export async function bootstrap(): Promise<Platform> {
      * "place order" button and nothing to order.
      */
     requestForCart: async (cartToken: string) => {
-      const rows = await executor.query<Record<string, unknown>>(
-        `SELECT ${dialect.quoteIdentifier('id')}, ${dialect.quoteIdentifier('currency')},
-                ${dialect.quoteIdentifier('line_count')}
-           FROM ${dialect.quoteIdentifier('requests')}
-          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
-            AND ${dialect.quoteIdentifier('handle')} = ${dialect.placeholder(2)}
-            AND ${dialect.quoteIdentifier('status')} = 'draft'
-            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL
-          LIMIT 1`,
-        [storeId, cartToken],
-      );
-      const row = rows[0];
+      const row = await query
+        .forStore(storeId)
+        .table<Record<string, unknown>>('requests')
+        .select('id', 'currency', 'line_count')
+        .where('handle', cartToken)
+        // A cart is a DRAFT request; a submitted one is somebody's quote.
+        .where('status', 'draft')
+        .whereNull('deleted_at')
+        .first();
       if (!row || Number(row.line_count ?? 0) === 0) return null;
       return { id: String(row.id), currency: String(row.currency ?? currency) };
     },
 
     lineDetails: async (checkoutId: string) => {
-      const rows = await executor.query<Record<string, unknown>>(
-        `SELECT ${dialect.quoteIdentifier('variant_id')} AS variant_id,
-                ${dialect.quoteIdentifier('product_id')} AS product_id,
-                ${dialect.quoteIdentifier('title')} AS title,
-                ${dialect.quoteIdentifier('sku')} AS sku
-           FROM ${dialect.quoteIdentifier('checkout_lines')}
-          WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}
-            AND ${dialect.quoteIdentifier('checkout_id')} = ${dialect.placeholder(2)}
-            AND ${dialect.quoteIdentifier('deleted_at')} IS NULL`,
-        [storeId, checkoutId],
-      );
+      const rows = await query
+        .forStore(storeId)
+        .table<Record<string, unknown>>('checkout_lines')
+        .select('variant_id', 'product_id', 'title', 'sku')
+        .where('checkout_id', checkoutId)
+        .whereNull('deleted_at')
+        .get();
       return rows.map((row) => ({
         variantId: String(row.variant_id ?? ''),
         productId: String(row.product_id ?? ''),
@@ -1836,7 +1855,7 @@ export async function bootstrap(): Promise<Platform> {
           'manifest contract exists to prevent.',
       );
     }
-    jobs.register({ ...item, run: () => work({ executor, pageService }) });
+    jobs.register({ ...item, run: () => work({ executor, query, pageService }) });
   }
 
   return {
@@ -2300,12 +2319,8 @@ export async function bootstrap(): Promise<Platform> {
          * frame uses, so the two cannot point at different origins.
          */
         storefrontUrlFor: async (storeId, path) => {
-          const rows = await executor.query<Record<string, unknown>>(
-            `SELECT ${dialect.quoteIdentifier('handle')} FROM ${dialect.quoteIdentifier('stores')}
-              WHERE ${dialect.quoteIdentifier('id')} = ${dialect.placeholder(1)} LIMIT 1`,
-            [storeId],
-          );
-          const storeHandle = rows[0] ? String(rows[0].handle) : null;
+          const row = await storeRow<{ handle: string }>(storeId, 'handle');
+          const storeHandle = row ? String(row.handle) : null;
           if (!storeHandle) return null;
           return `${storefrontOriginFor({
             handle: storeHandle,

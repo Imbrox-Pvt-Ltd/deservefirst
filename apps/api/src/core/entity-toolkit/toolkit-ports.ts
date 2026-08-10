@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { StoreId, UserId } from '@deservefirst/contracts';
+import type { UserId } from '@deservefirst/contracts';
 
 import type { EventBus } from '../event-bus/event-bus';
 import { disambiguateHandle, slugifyHandle } from './base-entity';
@@ -19,6 +19,7 @@ import { snakeCase } from './column-mapping';
 import { redactChanges } from './timeline';
 import type { QueryExecutor } from '../list-engine';
 import { type SqlDialect, postgresDialect } from '../list-engine/dialect';
+import { Query } from '../query';
 import { requireStoreContext } from '../tenant-context/request-context.store';
 
 /** The ports a module service needs from the toolkit. Declared here so no module
@@ -65,9 +66,13 @@ export function createToolkitPorts(options: ToolkitPortsOptions): ToolkitPorts {
   const ownerTable = options.ownerTable ?? `${snakeCase(options.ownerEntity)}s`;
   const table = `${ownerTable}_timeline`;
 
-  const q = (name: string) => dialect.quoteIdentifier(name);
-  const args = (count: number) =>
-    Array.from({ length: count }, (_, index) => dialect.placeholder(index + 1));
+  /**
+   * The timeline table is store-scoped, so the tenant is injected into the
+   * insert's VALUES rather than written as a column — which is what the hand
+   * -built version did, and the one place a timeline row could have been
+   * written belonging to nobody.
+   */
+  const query = new Query(options.executor, dialect, { storeScopedTables: [table] });
 
   return {
     slugify: slugifyHandle,
@@ -77,24 +82,18 @@ export function createToolkitPorts(options: ToolkitPortsOptions): ToolkitPorts {
 
     async recordTimeline(input) {
       const context = requireStoreContext(`${options.ownerEntity}.timeline`);
-      const columns = [
-        'id', 'store_id', 'owner_id', 'kind', 'actor_id', 'actor_label', 'message', 'changes',
-      ];
 
-      await options.executor.query(
-        `INSERT INTO ${q(table)} (${columns.map(q).join(', ')})
-         VALUES (${args(columns.length).join(', ')})`,
-        [
-          randomUUID(),
-          context.storeId satisfies StoreId,
-          input.ownerId,
-          input.changes.length > 0 ? 'change' : 'system',
-          context.userId satisfies UserId | null,
-          context.userId ?? 'System',
-          input.message,
-          JSON.stringify(redactChanges(input.changes)),
-        ],
-      );
+      await query.table(table).insert([
+        {
+          id: randomUUID(),
+          owner_id: input.ownerId,
+          kind: input.changes.length > 0 ? 'change' : 'system',
+          actor_id: context.userId satisfies UserId | null,
+          actor_label: context.userId ?? 'System',
+          message: input.message,
+          changes: JSON.stringify(redactChanges(input.changes)),
+        },
+      ]);
     },
 
     async emit(eventType, payload) {

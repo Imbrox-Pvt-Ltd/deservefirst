@@ -27,6 +27,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
+import { Query } from '../query';
 
 export type SettingSource = 'store' | 'platform' | 'environment' | 'default';
 
@@ -67,12 +68,23 @@ interface SettingRow extends Record<string, unknown> {
 export class SettingsService {
   constructor(private readonly options: SettingsOptions) {}
 
-  private q(name: string): string {
-    return this.options.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.options.dialect.placeholder(index);
+  /**
+   * The settings table for one scope.
+   *
+   * A setting is either a STORE's or the PLATFORM's, and the two live in
+   * different tables read through the same code. So the scope is decided per
+   * call: with a store, the table is declared scoped and the tenant is supplied
+   * by `forStore` — the caller holds it, there is no ambient one at boot. With
+   * none, `scope: 'none'` says out loud that a platform setting belongs to
+   * nobody, which is the whole distinction this class exists to keep.
+   */
+  private settings(table: string, storeId: StoreId | null) {
+    const query = new Query(this.options.executor, this.options.dialect, {
+      storeScopedTables: storeId === null ? [] : [table],
+    });
+    return storeId === null
+      ? query.table<SettingRow>(table, { scope: 'none' })
+      : query.forStore(storeId as unknown as string).table<SettingRow>(table);
   }
 
   /** One setting, resolved through the chain. */
@@ -155,26 +167,20 @@ export class SettingsService {
     storeId: StoreId | null,
     key: string,
   ): Promise<unknown | undefined> {
-    const scoped = storeId !== null;
-    const rows = await this.options.executor.query<SettingRow>(
-      `SELECT ${this.q('value')} FROM ${this.q(table)}
-        WHERE ${scoped ? `${this.q('store_id')} = ${this.p(1)} AND ` : ''}${this.q('handle')} = ${this.p(scoped ? 2 : 1)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      scoped ? [storeId, key] : [key],
-    );
+    const row = await this.settings(table, storeId)
+      .select('value')
+      .where('handle', key)
+      .whereNull('deleted_at')
+      .first();
 
-    const row = rows[0];
-    return row === undefined ? undefined : decode(row.value);
+    return row === null ? undefined : decode(row.value);
   }
 
   private async readAll(table: string, storeId: StoreId | null): Promise<Map<string, unknown>> {
-    const scoped = storeId !== null;
-    const rows = await this.options.executor.query<SettingRow>(
-      `SELECT ${this.q('handle')}, ${this.q('value')} FROM ${this.q(table)}
-        WHERE ${scoped ? `${this.q('store_id')} = ${this.p(1)} AND ` : ''}${this.q('deleted_at')} IS NULL`,
-      scoped ? [storeId] : [],
-    );
+    const rows = await this.settings(table, storeId)
+      .select('handle', 'value')
+      .whereNull('deleted_at')
+      .get();
     return new Map(rows.map((row) => [row.handle, decode(row.value)]));
   }
 
@@ -186,31 +192,21 @@ export class SettingsService {
   ): Promise<void> {
     await this.remove(table, storeId, key);
 
-    const scoped = storeId !== null;
-    const columns = scoped
-      ? ['id', 'store_id', 'handle', 'setting_key', 'value', 'version']
-      : ['id', 'handle', 'setting_key', 'value', 'version'];
-    // Wrapped in an object so a stored `null` survives the round trip — bare
-    // JSON `null` is indistinguishable from "no row" once it comes back.
-    const encoded = JSON.stringify({ v: value });
-    const values = scoped
-      ? [randomUUID(), storeId, key, key, encoded, 1]
-      : [randomUUID(), key, key, encoded, 1];
-
-    await this.options.executor.query(
-      `INSERT INTO ${this.q(table)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      values,
-    );
+    await this.settings(table, storeId).insert([
+      {
+        id: randomUUID(),
+        handle: key,
+        setting_key: key,
+        // Wrapped in an object so a stored `null` survives the round trip —
+        // bare JSON `null` is indistinguishable from "no row" once it is back.
+        value: JSON.stringify({ v: value }),
+        version: 1,
+      },
+    ]);
   }
 
   private async remove(table: string, storeId: StoreId | null, key: string): Promise<void> {
-    const scoped = storeId !== null;
-    await this.options.executor.query(
-      `DELETE FROM ${this.q(table)}
-        WHERE ${scoped ? `${this.q('store_id')} = ${this.p(1)} AND ` : ''}${this.q('handle')} = ${this.p(scoped ? 2 : 1)}`,
-      scoped ? [storeId, key] : [key],
-    );
+    await this.settings(table, storeId).where('handle', key).delete();
   }
 }
 

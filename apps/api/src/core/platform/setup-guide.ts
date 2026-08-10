@@ -23,7 +23,7 @@
 import type { SetupStep } from '../dashboard';
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
-import { Binder } from '../database/bind';
+import { Query } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 /**
@@ -41,26 +41,24 @@ async function countFor(
   table: string,
   where: Readonly<Record<string, string>> = {},
 ): Promise<number | null> {
-  const q = (name: string) => dialect.quoteIdentifier(name);
-  const bind = new Binder(dialect);
-  const storeId = requireStoreContext(`platform.setup.${table}`).storeId as string;
+  requireStoreContext(`platform.setup.${table}`);
 
-  const conditions = [
-    `${q('store_id')} = ${bind.add(storeId)}`,
-    `${q('deleted_at')} IS NULL`,
-    ...Object.entries(where).map(([column, value]) => `${q(column)} = ${bind.add(value)}`),
-  ];
+  const counting = new Query(executor, dialect, { storeScopedTables: [table] })
+    .table(table)
+    .whereNull('deleted_at');
+  for (const [column, value] of Object.entries(where)) counting.where(column, value);
 
-  const statement = bind.finish(
-    `SELECT COUNT(*) AS total FROM ${q(table)} WHERE ${conditions.join(' AND ')}`,
-  );
   try {
-    const rows = await executor.query<{ total: number | string }>(
-      statement.sql,
-      statement.parameters,
-    );
-    return Number(rows[0]?.total ?? 0);
+    return await counting.count();
   } catch {
+    /**
+     * Null rather than a throw, and rather than zero.
+     *
+     * A step whose table does not exist yet — a module not installed — is a
+     * step this guide cannot answer, and zero would be an answer: it would tell
+     * a merchant they have none of something they cannot have any of. The
+     * caller renders "unknown" for null.
+     */
     return null;
   }
 }
@@ -73,14 +71,18 @@ async function storeRow(
   executor: QueryExecutor,
   dialect: SqlDialect,
 ): Promise<Record<string, unknown> | null> {
-  const q = (name: string) => dialect.quoteIdentifier(name);
-  const bind = new Binder(dialect);
   const storeId = requireStoreContext('platform.setup.store').storeId as string;
-  const statement = bind.finish(
-    `SELECT * FROM ${q('stores')} WHERE ${q('id')} = ${bind.add(storeId)} LIMIT 1`,
+
+  /**
+   * `scope: 'none'` because `stores` is the table that DEFINES a store rather
+   * than one scoped by it — the id IS the predicate, as the comment above says.
+   */
+  return (
+    (await new Query(executor, dialect, { storeScopedTables: [] })
+      .table<Record<string, unknown>>('stores', { scope: 'none' })
+      .where('id', storeId)
+      .first()) ?? null
   );
-  const rows = await executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-  return rows[0] ?? null;
 }
 
 export async function setupSteps(

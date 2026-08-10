@@ -864,6 +864,7 @@ const SQL_LAYER = new Set([
  * exemption that used to be granted to the whole directory.
  */
 const GUARDED_AREAS = [
+  'apps/api/src/',
   'apps/api/src/core/',
   'apps/api/src/modules/',
   'apps/api/src/auth/',
@@ -888,12 +889,6 @@ const RAW_SQL_DEBT = new Set([
    * helpers rather than the `this.q(` shape that count grepped for, which is
    * the argument for measuring with the rule rather than with a person.
    */
-  'apps/api/src/core/dashboard/counting.ts',
-  'apps/api/src/core/entity-toolkit/toolkit-ports.ts',
-  'apps/api/src/core/http/generic-list.ts',
-  'apps/api/src/core/platform-state/module-state.service.ts',
-  'apps/api/src/core/platform-state/settings.service.ts',
-  'apps/api/src/core/platform/setup-guide.ts',
 
   // Migrated, and their lines deleted rather than commented out:
   //   Batch 27 — gift-cards, discounts
@@ -920,11 +915,31 @@ const RAW_SQL_DEBT = new Set([
  * how every statement in this codebase is actually written and is not how
  * either false positive reads.
  */
+/**
+ * Comments removed, because a comment is not code.
+ *
+ * This rule finds SQL by scanning backtick spans, and a doc comment that says
+ * "a `SELECT *` would leak any column added to the table" contains one — the
+ * markdown quoting people write in prose is indistinguishable from a template
+ * literal once you are only looking at backticks. It has now produced a false
+ * positive twice: Batch 31 reworded a comment to appease it, which is the wrong
+ * direction, because it teaches authors to write worse explanations of the very
+ * decisions this codebase asks them to explain.
+ *
+ * Deliberately simple: strip `//` to end of line and `/* … *\/` spans. It can be
+ * fooled by a string literal containing a comment marker, which would make the
+ * rule slightly more lenient in a case nobody has hit — the failure that
+ * mattered was the other direction.
+ */
+function withoutComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
 function authoredSql(text) {
   const found = [];
   const statement = /(^|\n)\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i;
 
-  for (const match of text.matchAll(/`([^`]*)`/gs)) {
+  for (const match of withoutComments(text).matchAll(/`([^`]*)`/gs)) {
     const body = match[1];
     if (statement.test(body)) {
       found.push(body.trim().slice(0, 60).replace(/\s+/g, ' '));

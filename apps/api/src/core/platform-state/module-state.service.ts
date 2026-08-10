@@ -28,6 +28,7 @@ import type { StoreId } from '@deservefirst/contracts';
 import type { CacheService } from '../cache/cache.service';
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
+import { Query } from '../query';
 
 export type ModuleAvailability =
   | { readonly available: true }
@@ -57,12 +58,21 @@ interface StateRow extends Record<string, unknown> {
 export class ModuleStateService {
   constructor(private readonly options: ModuleStateOptions) {}
 
-  private q(name: string): string {
-    return this.options.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.options.dialect.placeholder(index);
+  /**
+   * The state table for one scope — the same split as the settings service
+   * beside it, and for the same reason: a module is disabled either for one
+   * store or for the whole platform, and those are different rows in different
+   * tables read through one method. The store comes from the caller, so
+   * `forStore` supplies it; the platform table says `scope: 'none'` because a
+   * platform decision genuinely belongs to no tenant.
+   */
+  private states(table: string, storeId: StoreId | null) {
+    const query = new Query(this.options.executor, this.options.dialect, {
+      storeScopedTables: storeId === null ? [] : [table],
+    });
+    return storeId === null
+      ? query.table<StateRow>(table, { scope: 'none' })
+      : query.forStore(storeId as unknown as string).table<StateRow>(table);
   }
 
   /**
@@ -78,12 +88,10 @@ export class ModuleStateService {
       this.options.cache.platformKey('module-states'),
       { ttlSeconds: CACHE_TTL_SECONDS, tags: [PLATFORM_CACHE_TAG] },
       async () => {
-        const rows = await this.options.executor.query<StateRow>(
-          `SELECT ${this.q('handle')}, ${this.q('enabled')}, ${this.q('reason')}
-             FROM ${this.q(PLATFORM_TABLE)}
-            WHERE ${this.q('deleted_at')} IS NULL`,
-          [],
-        );
+        const rows = await this.states(PLATFORM_TABLE, null)
+          .select('handle', 'enabled', 'reason')
+          .whereNull('deleted_at')
+          .get();
 
         return rows.map((row) => [
           row.handle,
@@ -105,16 +113,13 @@ export class ModuleStateService {
     // The platform's decision is checked first and cannot be overridden below.
     if (!(await this.isEnabledPlatformWide(moduleId))) return false;
 
-    const rows = await this.options.executor.query<StateRow>(
-      `SELECT ${this.q('enabled')} FROM ${this.q(STORE_TABLE)}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [storeId, moduleId],
-    );
+    const row = await this.states(STORE_TABLE, storeId)
+      .select('enabled')
+      .where('handle', moduleId)
+      .whereNull('deleted_at')
+      .first();
 
-    const row = rows[0];
+    // No row means nobody has decided, and the default is on.
     return row ? Boolean(Number(row.enabled)) : true;
   }
 
@@ -196,26 +201,24 @@ export class ModuleStateService {
     enabled: boolean,
     reason: string | null,
   ): Promise<void> {
-    const scoped = storeId !== null;
+    await this.states(table, storeId).where('handle', moduleId).delete();
 
-    await this.options.executor.query(
-      `DELETE FROM ${this.q(table)}
-        WHERE ${scoped ? `${this.q('store_id')} = ${this.p(1)} AND ` : ''}${this.q('handle')} = ${this.p(scoped ? 2 : 1)}`,
-      scoped ? [storeId, moduleId] : [moduleId],
-    );
-
-    const columns = scoped
-      ? ['id', 'store_id', 'handle', 'module_id', 'enabled', 'version']
-      : ['id', 'handle', 'module_id', 'enabled', 'reason', 'version'];
-    const values = scoped
-      ? [randomUUID(), storeId, moduleId, moduleId, enabled ? 1 : 0, 1]
-      : [randomUUID(), moduleId, moduleId, enabled ? 1 : 0, reason, 1];
-
-    await this.options.executor.query(
-      `INSERT INTO ${this.q(table)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      values,
-    );
+    /**
+     * The store row carries no `reason` and the platform row does, which is not
+     * an oversight: a platform admin turning something off owes an explanation
+     * that support will read back, and a merchant turning a module off in their
+     * own shop does not.
+     */
+    await this.states(table, storeId).insert([
+      {
+        id: randomUUID(),
+        handle: moduleId,
+        module_id: moduleId,
+        enabled: enabled ? 1 : 0,
+        version: 1,
+        ...(storeId === null ? { reason } : {}),
+      },
+    ]);
   }
 }
 
