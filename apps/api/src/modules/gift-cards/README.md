@@ -36,6 +36,18 @@ Everything below follows from that difference.
 - **A card pays what it has.** A £10 card against a £30 basket leaves £20 to pay
   rather than refusing. That is what a customer expects, and it is why `spend`
   returns an amount rather than a boolean.
+- **A card is a PAYMENT, not a discount.** The storefront checkout spends one
+  (Batch 36), and the order's total is unchanged by it: the shop still sold
+  £49.99 of goods and delivery, and that is still the base its tax was worked
+  out on. What the card pays is recorded beside the total as `giftCardTotal`,
+  and what a payment provider is asked for is `amountDueMinor` — the difference.
+  Reducing the total instead would understate what was sold and leave a customer
+  unable to reconcile their own receipt.
+- **The card is debited before the order is written.** Two checkouts spending the
+  same £50 card at once would let £100 of goods leave for £50, so the deduct is
+  conditional in the database and exactly one wins. A card debited for an order
+  that then fails to write is refunded; the opposite ordering leaves goods gone
+  and no money.
 - **An expired card is refused and keeps its balance.** Whether an expired
   balance reverts to the shop is a question of local law and the merchant's own
   terms. Zeroing the column would answer it silently, in the shop's favour, for
@@ -50,9 +62,9 @@ Everything below follows from that difference.
 - **No redemption chart, and no "outstanding liability" figure.** The balances
   are real; an aggregate presented as an accounting number is not something this
   module has earned the right to show yet (R5).
-- **The checkout does not yet spend a card.** `quote` and `redeem` exist and are
-  tested, and the storefront does not call them — that is named in BLOCK B as
-  the next piece rather than hidden behind a screen that looks complete.
+- **No refund of a card when an order is refunded.** `refund` puts a redemption
+  back when the order it paid for was never written; it is not wired to the
+  order refund flow, because that flow does not exist yet (ADR 0004).
 
 ## Layout
 

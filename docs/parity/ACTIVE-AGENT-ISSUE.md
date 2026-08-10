@@ -400,6 +400,47 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 36 — gift-card checkout apply + measure `packages/` and `apps/web`**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T11:05:00Z` |
+| ended_at | `2026-08-10T14:20:00Z` |
+| Wall | **3 hours 15 minutes** against a ≥20h pack. Sixth consecutive pack far under the floor. |
+| CI | `pnpm check` **38 rules**, 802 files · `pnpm run ci` **1962 tests, 0 fail** · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **27/27 on real Postgres** (was 23) |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Gift card at checkout** | yes | B | The B26 gap closed. A card is a **payment, not a discount**: `totalMinor` whole, `amountDueMinor` is what a provider is charged. Debited before the order, conditionally in the database, refunded if the order fails to write. Proved end to end on the demo storefront. |
+| **B · Measure `packages/` + `apps/web`** | yes — **and made R30 law** | B | 347 files: **0 SQL, 0 dialect tells, 0 ORM imports**. Both areas are now guarded. The measurement's three "statements" were accessibility labels (**B36-004**). Writing the ORM rule found **B36-005** — `typeorm` was a real production dependency for the whole project. |
+| **C · Admin/module copy** | yes | B | The gift-cards README said the checkout cannot spend a card. It can; the README now states the payment-not-discount decision and the debit ordering instead. |
+| **D · `dialect:check`** | yes — 23 → **27** | B | The gift-card `deduct`/`refund`/`findByHash` and the checkout's four-column write. Found **B36-006**: the checker applied its schema exactly once, ever. |
+| **E · Regression** | yes — **found B36-007** | B | Smoke 85 + 6 isolation, R22 403 on both platform ad routes, redirect 404, blog 3, `payableMinor`. Collection facets return **nothing** for values the page itself offers — pre-existing, registered, not fixed. |
+| **F · Standards** | n/a | B | No request/order transition or Products filter semantics changed. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Gift-card codes appear **0 times** in the log, 0 in the database, 0 in either rendered page. A valid card from another store is "not valid" here, nothing is stored, its balance is untouched — and the message does not confirm the card exists. |
+
+### What this pass actually found
+
+**The receipt asked the customer for money twice** (B36-002). Having fixed the checkout to show what is owed, the confirmation still said "have $49.99 ready for the courier" on an order a card had paid $20.00 of, and never mentioned the card. That is B33-002's defect one page along, and it was invisible to 1957 passing tests — it took placing a real order and reading the receipt.
+
+**`typeorm` was a production dependency of the API all along** (B36-005), while six of my own hand-offs asserted it was not. The check was `pnpm why` at the repo root, where nothing is declared, so it could only ever return nothing. The guarantee is a fitness rule now, over imports **and** workspace manifests, and it caught this on its first run.
+
+**Collection faceting matches nothing** (B36-007). Pre-existing and outside this brief, so it is registered with a reproduction rather than quietly folded into this batch.
+
+### Debt left explicit
+
+- **0 / 0 / 0** across `apps/api/src`, unchanged, and `packages/` + `apps/web` now measured and guarded at **0** — closing the unknown Batch 35 wrote down.
+- `dialect:check` is **27** statements, not all of them, still no migrations/transactions/driver, and still cannot see B33-004's class.
+- **B36-007 is open**: the demo storefront's facets return nothing. Reproduction in the register.
+- The order refund flow does not exist (ADR 0004), so `refundGiftCard` is wired only to the failed-write path.
+- **A commit of mine again carried more than its message said.** `8e00ea9` is titled for the receipt fix and also contains Stream B, Stream D and the R32 codes. No history rewritten; stated here and in BLOCK B.
+- **The wall is 3h15m.** No stream was skipped.
+
+---
+
 **Batch 35 — close B34-005: guard + migrate `core/` SQL**
 
 | Field | Value |
