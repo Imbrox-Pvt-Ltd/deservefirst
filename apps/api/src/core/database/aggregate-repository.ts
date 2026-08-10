@@ -35,11 +35,6 @@ export interface VersionedAggregate {
   readonly version: number;
 }
 
-/** An executor that can report how many rows a write touched. */
-interface AffectedRowsExecutor extends QueryExecutor {
-  execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-}
-
 export abstract class SqlAggregateRepository<
   TDomain extends VersionedAggregate,
   TRow extends Record<string, unknown>,
@@ -97,14 +92,6 @@ export abstract class SqlAggregateRepository<
 
   protected storeId(): StoreId {
     return requireStoreContext(this.operation).storeId;
-  }
-
-  protected q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  protected args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
   }
 
   async findById(id: string): Promise<TDomain | null> {
@@ -191,24 +178,6 @@ export abstract class SqlAggregateRepository<
       .update({ deleted_at: now() });
   }
 
-  /** Rows actually changed. Postgres reports it via RETURNING, MySQL via the driver. */
-  protected async runWrite(sql: string, parameters: readonly unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(
-        `${sql} RETURNING ${this.q('id')}`,
-        parameters,
-      );
-      return rows.length;
-    }
-
-    const writable = this.executor as AffectedRowsExecutor;
-    if (typeof writable.execute !== 'function') {
-      throw new Error(
-        'This executor cannot report affected rows, so optimistic concurrency cannot be enforced.',
-      );
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
-  }
 }
 
 /** Parses a JSON column, whether the driver hands back an object or a string. */

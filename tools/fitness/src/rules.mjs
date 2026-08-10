@@ -824,8 +824,6 @@ const RAW_SQL_DEBT = new Set([
   //              rule covers `modules/` only. See B28-005 for that gap.
   'apps/api/src/modules/ads/infrastructure/index.ts',
   'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
-  'apps/api/src/modules/content/infrastructure/index.ts',
-  'apps/api/src/modules/content/infrastructure/sql-seo.repository.ts',
   'apps/api/src/modules/delivery/infrastructure/sql-offline-rate.repository.ts',
   'apps/api/src/modules/files/infrastructure/sql-file.repository.ts',
   'apps/api/src/modules/payments/infrastructure/sql-offline-method.repository.ts',

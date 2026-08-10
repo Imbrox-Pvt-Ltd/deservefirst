@@ -456,6 +456,57 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return affectedRows;
   }
 
+  /**
+   * An INSERT that overwrites the named columns when the row already exists.
+   *
+   * `conflict` names the columns of the unique index this upserts against.
+   * Postgres requires it; MySQL ignores it and takes whichever index the row
+   * collides with. Passing it on both engines is deliberate: it makes the
+   * caller state which uniqueness they mean, which MySQL never asked for and
+   * which is the thing a reader needs in order to check the statement.
+   *
+   * `update` defaults to every column except the conflict target and `id` —
+   * overwriting either would be rewriting the identity of the row you matched.
+   */
+  toUpsert(
+    rows: readonly Readonly<Record<string, Valued>>[],
+    options: { readonly conflict: readonly string[]; readonly update?: readonly string[] },
+  ): BoundStatement {
+    const base = this.toInsert(rows);
+    const columns = Object.keys(rows[0] as Record<string, Valued>);
+    const scopeColumn = this.scope?.column;
+
+    const update =
+      options.update ??
+      columns.filter(
+        (column) =>
+          column !== 'id' && column !== scopeColumn && !options.conflict.includes(column),
+      );
+
+    if (update.length === 0) {
+      throw new QueryAdapterError(
+        `An upsert on "${this.table}" would update nothing — every column is either the ` +
+          'identity or part of the conflict target. Use `insert` if a duplicate should fail.',
+      );
+    }
+
+    return {
+      sql: base.sql + this.dialect.upsertClause(options.conflict, update),
+      parameters: base.parameters,
+    };
+  }
+
+  /** Runs the upsert and reports the rows it touched. */
+  async upsert(
+    rows: readonly Readonly<Record<string, Valued>>[],
+    options: { readonly conflict: readonly string[]; readonly update?: readonly string[] },
+  ): Promise<number> {
+    const statement = this.toUpsert(rows, options);
+    const writer = writerFor(this.runner, `upserting into ${this.table}`);
+    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
+    return affectedRows;
+  }
+
   toInsert(rows: readonly Readonly<Record<string, Valued>>[]): BoundStatement {
     if (rows.length === 0) throw new QueryAdapterError('An insert needs at least one row.');
 

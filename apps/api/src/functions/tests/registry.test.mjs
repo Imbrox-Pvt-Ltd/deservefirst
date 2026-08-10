@@ -18,7 +18,23 @@ function registry({ deployments, failureMode = 'allow', installed = ['app-1'] })
     point: 'orders.quote.validate',
     name: entry.name,
     wasmBase64: Buffer.from(entry.wasm).toString('base64'),
-    timeoutMs: entry.timeoutMs ?? 150,
+    /**
+     * Generous ON PURPOSE, and it is the fix for a flake (**B34-002**).
+     *
+     * Each deployment runs in a real Worker thread that has to start and
+     * compile a wasm module. 150ms was enough on an idle machine and not
+     * always enough when the whole suite is running nine suites at once, so
+     * "every deployed function runs" failed roughly one run in four — the
+     * timeout fired, one function did not run, and `ran` and `reasons` came
+     * back short. Nothing here asserts that a function is FAST; the assertions
+     * are that it ran and what it decided. Letting a wall clock under load
+     * decide those was measuring the machine.
+     *
+     * The tests that are genuinely about timeouts pass their own `timeoutMs`
+     * (100ms, with an infinite loop), so they are untouched by this and still
+     * prove the budget is enforced.
+     */
+    timeoutMs: entry.timeoutMs ?? 5000,
     memoryPages: 80,
     status: entry.status ?? 'active',
     disabledReason: null,

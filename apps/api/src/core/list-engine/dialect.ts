@@ -54,6 +54,22 @@ export interface SqlDialect {
   readonly assignmentsSeeOldRow: boolean;
   /** Boolean literals, which MySQL spells as integers. */
   booleanLiteral(value: boolean): string;
+  /**
+   * The tail that turns an INSERT into an upsert, given the columns that
+   * identify a conflict and the columns to overwrite.
+   *
+   * The two engines disagree completely here — `ON DUPLICATE KEY UPDATE col =
+   * VALUES(col)` against `ON CONFLICT (a, b) DO UPDATE SET col = EXCLUDED.col`
+   * — and they disagree in a way that is a SYNTAX error rather than a wrong
+   * answer, which is why the SEO repository's upsert could not have run on
+   * Postgres at all (B34-001, the same family as B33-001 and B33-004).
+   *
+   * MySQL ignores `conflict`: it upserts on whichever unique index the row
+   * collides with. Postgres requires the target, so a caller must name it and
+   * both engines then agree about which index is meant — an improvement on
+   * MySQL's silence rather than a concession to Postgres.
+   */
+  upsertClause(conflict: readonly string[], update: readonly string[]): string;
 }
 
 export const postgresDialect: SqlDialect = {
@@ -68,6 +84,9 @@ export const postgresDialect: SqlDialect = {
   supportsReturning: true,
   assignmentsSeeOldRow: true,
   booleanLiteral: (value) => (value ? 'TRUE' : 'FALSE'),
+  upsertClause: (conflict, update) =>
+    ` ON CONFLICT (${conflict.map((name) => `"${name}"`).join(', ')}) DO UPDATE SET ` +
+    update.map((name) => `"${name}" = EXCLUDED."${name}"`).join(', '),
 };
 
 export const mysqlDialect: SqlDialect = {
@@ -92,6 +111,15 @@ export const mysqlDialect: SqlDialect = {
   supportsReturning: false,
   assignmentsSeeOldRow: false,
   booleanLiteral: (value) => (value ? '1' : '0'),
+  /**
+   * `conflict` is unused: MySQL upserts against whichever unique index the row
+   * collides with and offers no way to name one. The caller still passes it,
+   * because Postgres needs it and a signature that differed per engine would
+   * put the difference back in the caller.
+   */
+  upsertClause: (_conflict, update) =>
+    ' ON DUPLICATE KEY UPDATE ' +
+    update.map((name) => `\`${name}\` = VALUES(\`${name}\`)`).join(', '),
 };
 
 const DIALECTS: Record<SqlDialectName, SqlDialect> = {

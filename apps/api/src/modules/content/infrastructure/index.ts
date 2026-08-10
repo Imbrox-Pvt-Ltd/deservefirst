@@ -14,7 +14,7 @@
 import { type Connection, type ListQuery, type ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query } from '../../../core/query';
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { requireStoreContext } from '../../../core/tenant-context';
@@ -103,18 +103,18 @@ export class SqlPageRepository
    * next tick, a minute later.
    */
   async dueForPublish(at: Date, limit = 100): Promise<readonly Page[]> {
-    const bind = new Binder(this.dialect);
-    const q = (name: string) => this.dialect.quoteIdentifier(name);
-    const sql = `SELECT * FROM ${q('pages')}
-        WHERE ${q('store_id')} = ${bind.add(requireStoreContext('content.pages.due').storeId as string)}
-          AND ${q('deleted_at')} IS NULL
-          AND ${q('status')} = ${bind.add('draft')}
-          AND ${q('scheduled_at')} IS NOT NULL
-          AND ${q('scheduled_at')} <= ${bind.add(at)}
-        ORDER BY ${q('scheduled_at')} ASC
-        LIMIT ${bind.add(limit)}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<PageRow>(statement.sql, statement.parameters);
+    requireStoreContext('content.pages.due');
+    const rows = await this.adapter
+      .table<PageRow>('pages')
+      .whereNull('deleted_at')
+      .where('status', 'draft')
+      // A page with no date is not scheduled; `<= at` alone would let one
+      // through the moment the column defaulted to null on some engine.
+      .whereNotNull('scheduled_at')
+      .where('scheduled_at', '<=', at)
+      .orderBy('scheduled_at', 'ASC')
+      .limit(limit)
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 }
@@ -132,25 +132,23 @@ export class SqlPageHistoryRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['pages_timeline'],
+    }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
 
   async forPage(
     pageId: string,
     limit = 25,
   ): Promise<readonly { id: string; message: string; at: string; changes: readonly { field: string }[] }[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('message')}, ${this.q('changes')}, ${this.q('created_at')}
-        FROM ${this.q('pages_timeline')}
-        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.history').storeId as string)}
-          AND ${this.q('owner_id')} = ${bind.add(pageId)}
-        ORDER BY ${this.q('created_at')} DESC
-        LIMIT ${bind.add(limit)}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    requireStoreContext('content.pages.history');
+    const rows = await this.query
+      .table('pages_timeline')
+      .select('id', 'message', 'changes', 'created_at')
+      .where('owner_id', pageId)
+      .orderBy('created_at', 'DESC')
+      .limit(limit)
+      .get();
 
     return rows.map((row) => ({
       id: String(row.id),
@@ -173,10 +171,14 @@ export class SqlPageRevisionRepository {
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
     private readonly newId: () => string = () => randomUUID(),
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['page_revisions'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private revisions() {
+    requireStoreContext('content.pages.revisions');
+    return this.query.table('page_revisions');
   }
 
   private row(row: Record<string, unknown>): PageRevision {
@@ -197,51 +199,43 @@ export class SqlPageRevisionRepository {
   }
 
   async append(revision: Omit<PageRevision, 'id' | 'createdAt'>): Promise<void> {
-    const storeId = requireStoreContext('content.pages.revisions.append').storeId as string;
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('page_revisions')} (
-        ${this.q('id')}, ${this.q('store_id')}, ${this.q('page_id')}, ${this.q('page_version')},
-        ${this.q('title')}, ${this.q('body')}, ${this.q('author_name')}, ${this.q('reason')},
-        ${this.q('restored_from_version')}
-      ) VALUES (${bind.add(this.newId())}, ${bind.add(storeId)}, ${bind.add(revision.pageId)},
-        ${bind.add(revision.pageVersion)}, ${bind.add(revision.title)}, ${bind.add(revision.body)},
-        ${bind.add(revision.authorName)}, ${bind.add(revision.reason)},
-        ${bind.add(revision.restoredFromVersion)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'content.pages.revisions.append').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.revisions().insert([
+      {
+        id: this.newId(),
+        page_id: revision.pageId,
+        page_version: revision.pageVersion,
+        title: revision.title,
+        body: revision.body,
+        author_name: revision.authorName,
+        reason: revision.reason,
+        restored_from_version: revision.restoredFromVersion,
+      },
+    ]);
   }
 
   async list(pageId: string, limit = 25): Promise<readonly PageRevision[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('page_revisions')}
-        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.revisions').storeId as string)}
-          AND ${this.q('page_id')} = ${bind.add(pageId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('page_version')} DESC
-        LIMIT ${bind.add(limit)}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    return rows.map((row) => this.row(row));
+    const rows = await this.revisions()
+      .where('page_id', pageId)
+      .whereNull('deleted_at')
+      .orderBy('page_version', 'DESC')
+      .limit(limit)
+      .get();
+    return rows.map((row: Record<string, unknown>) => this.row(row));
   }
 
   async find(pageId: string, revisionId: string): Promise<PageRevision | null> {
-    const bind = new Binder(this.dialect);
     /**
      * Scoped by page as well as id. A revision id alone would let one page's
      * editor restore another page's body by guessing — the store predicate
      * stops it crossing tenants, and this stops it crossing pages.
      */
-    const sql = `SELECT * FROM ${this.q('page_revisions')}
-        WHERE ${this.q('store_id')} = ${bind.add(requireStoreContext('content.pages.revisions.find').storeId as string)}
-          AND ${this.q('page_id')} = ${bind.add(pageId)}
-          AND ${this.q('id')} = ${bind.add(revisionId)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = [
+      await this.revisions()
+        .where('page_id', pageId)
+        .where('id', revisionId)
+        .whereNull('deleted_at')
+        .first(),
+    ].filter((row): row is Record<string, unknown> => row !== null);
     return rows[0] ? this.row(rows[0]) : null;
   }
 }
@@ -291,27 +285,19 @@ export class SqlPolicyRepository extends SqlAggregateRepository<Policy, PolicyRo
 
   /** Every written policy, keyed by kind by the caller. */
   async all(): Promise<readonly Policy[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<PolicyRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId()],
-    );
+    const rows = await this.adapter
+      .table<PolicyRow>(this.tableName)
+      .whereNull('deleted_at')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async findByKind(kind: PolicyKind): Promise<Policy | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<PolicyRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('policy_type')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), kind],
-    );
-    const row = rows[0];
+    const row = await this.adapter
+      .table<PolicyRow>(this.tableName)
+      .where('policy_type', kind)
+      .whereNull('deleted_at')
+      .first();
     return row ? this.toDomain(row) : null;
   }
 }
@@ -490,16 +476,11 @@ export class SqlDefinitionRepository
   }
 
   async findByType(type: string): Promise<MetaobjectDefinition | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<DefinitionRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('type')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), type],
-    );
-    const row = rows[0];
+    const row = await this.adapter
+      .table<DefinitionRow>(this.tableName)
+      .where('type', type)
+      .whereNull('deleted_at')
+      .first();
     return row ? this.toDomain(row) : null;
   }
 }
@@ -561,15 +542,11 @@ export class SqlEntryRepository
   }
 
   async countFor(definitionId: string): Promise<number> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ total: number | string }>(
-      `SELECT COUNT(*) AS total FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('definition_id')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId(), definitionId],
-    );
-    return Number(rows[0]?.total ?? 0);
+    return this.adapter
+      .table(this.tableName)
+      .where('definition_id', definitionId)
+      .whereNull('deleted_at')
+      .count();
   }
 
   /**

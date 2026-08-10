@@ -16,7 +16,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { EMPTY_SEO, type SeoFields } from '../../../core/entity-toolkit';
 import type { QueryExecutor } from '../../../core/list-engine';
@@ -30,6 +30,15 @@ export class SqlSeoRepository {
     /** The owning entity's satellite table, e.g. `pages_seo`. */
     private readonly tableName: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The satellite table is store-scoped, so the tenant reaches the WHERE of
+     * both reads and the VALUES of the upsert. The table NAME is a constructor
+     * argument — one instance per owning entity — so the scoped list is built
+     * from it rather than written out.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [tableName],
+    }),
   ) {}
 
   /**
@@ -41,8 +50,9 @@ export class SqlSeoRepository {
     return requireStoreContext('content.pages.seo').storeId as string;
   }
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private listings() {
+    this.storeId();
+    return this.query.table<Row>(this.tableName);
   }
 
   private toFields(row: Row): SeoFields {
@@ -70,13 +80,8 @@ export class SqlSeoRepository {
    * error. `EMPTY_SEO` is what the preview builder falls back from.
    */
   async get(ownerId: string): Promise<SeoFields> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('owner_id')} = ${bind.add(ownerId)} LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toFields(rows[0]) : EMPTY_SEO;
+    const row = await this.listings().where('owner_id', ownerId).first();
+    return row ? this.toFields(row) : EMPTY_SEO;
   }
 
   /** Several pages at once, for a list that shows which ones are configured. */
@@ -84,13 +89,7 @@ export class SqlSeoRepository {
     const out = new Map<string, SeoFields>();
     if (ownerIds.length === 0) return out;
 
-    const bind = new Binder(this.dialect);
-    const placeholders = ownerIds.map((id) => bind.add(id)).join(', ');
-    const sql = `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('owner_id')} IN (${placeholders})`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.listings().whereIn('owner_id', ownerIds).get();
     for (const row of rows) out.set(String(row.owner_id), this.toFields(row));
     return out;
   }
@@ -100,26 +99,33 @@ export class SqlSeoRepository {
    * owner and a read-then-write would race two saves into a constraint error.
    */
   async put(ownerId: string, fields: SeoFields): Promise<void> {
-    const writer = writerFor(this.executor, 'saving a search listing');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q(this.tableName)}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('owner_id')},
-         ${this.q('title')}, ${this.q('description')}, ${this.q('canonical_url')},
-         ${this.q('og_image_url')}, ${this.q('no_index')}, ${this.q('no_follow')})
-      VALUES (${bind.add(randomUUID())}, ${bind.add(this.storeId())}, ${bind.add(ownerId)},
-              ${bind.add(fields.title)}, ${bind.add(fields.description)},
-              ${bind.add(fields.canonicalUrl)}, ${bind.add(fields.ogImageUrl)},
-              ${bind.add(fields.noIndex ? 1 : 0)}, ${bind.add(fields.noFollow ? 1 : 0)})
-      ON DUPLICATE KEY UPDATE
-        ${this.q('title')} = VALUES(${this.q('title')}),
-        ${this.q('description')} = VALUES(${this.q('description')}),
-        ${this.q('canonical_url')} = VALUES(${this.q('canonical_url')}),
-        ${this.q('og_image_url')} = VALUES(${this.q('og_image_url')}),
-        ${this.q('no_index')} = VALUES(${this.q('no_index')}),
-        ${this.q('no_follow')} = VALUES(${this.q('no_follow')})`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    /**
+     * The tail used to be `ON DUPLICATE KEY UPDATE … = VALUES(…)`, written out
+     * here — a MySQL-only spelling in a file that otherwise asked the dialect
+     * for everything. Postgres wants `ON CONFLICT (…) DO UPDATE SET … =
+     * EXCLUDED.…`, so this statement was a syntax error there and could never
+     * have run at all (B34-001, and the third of its family after B33-001 and
+     * B33-004). The adapter spells it for whichever engine is running.
+     *
+     * The conflict target is named now, which MySQL never required: it upserts
+     * against whichever unique index the row happens to hit. Saying `store_id,
+     * owner_id` out loud is what lets a reader check that this is the index
+     * meant — one listing per owner per store.
+     */
+    await this.listings().upsert(
+      [
+        {
+          id: randomUUID(),
+          owner_id: ownerId,
+          title: fields.title,
+          description: fields.description,
+          canonical_url: fields.canonicalUrl,
+          og_image_url: fields.ogImageUrl,
+          no_index: fields.noIndex ? 1 : 0,
+          no_follow: fields.noFollow ? 1 : 0,
+        },
+      ],
+      { conflict: ['store_id', 'owner_id'] },
+    );
   }
 }
