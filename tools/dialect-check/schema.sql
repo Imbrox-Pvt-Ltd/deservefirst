@@ -87,3 +87,37 @@ CREATE TABLE files (
   size_bytes BIGINT, storage_key TEXT, width INT, height INT, status TEXT,
   deleted_at TIMESTAMPTZ
 );
+
+-- Batch 35: the core tables, for the statements that island produced.
+CREATE TABLE webhook_subscriptions (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, app_id TEXT, event_type TEXT,
+  url TEXT, secret TEXT, status TEXT, consecutive_failures INT, disabled_reason TEXT,
+  version INT DEFAULT 1, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE webhook_deliveries (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, subscription_id TEXT, event_id TEXT,
+  event_type TEXT, payload TEXT, status TEXT, attempts INT, response_status INT,
+  error TEXT, next_attempt_at TIMESTAMPTZ, delivered_at TIMESTAMPTZ,
+  version INT DEFAULT 1, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE store_settings (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, setting_key TEXT, value TEXT,
+  version INT DEFAULT 1, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE platform_module_states (
+  id TEXT PRIMARY KEY, handle TEXT, module_id TEXT, enabled INT, reason TEXT,
+  version INT DEFAULT 1, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE pages_timeline (
+  id TEXT PRIMARY KEY, store_id TEXT, owner_id TEXT, kind TEXT, actor_id TEXT,
+  actor_label TEXT, message TEXT, changes TEXT
+);
+
+CREATE TABLE stores (
+  id TEXT PRIMARY KEY, handle TEXT, base_currency TEXT
+);
