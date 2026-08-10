@@ -369,6 +369,46 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 33 — `app.repository` + finish outside + module deepen**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T07:52:00Z` |
+| ended_at | `2026-08-10T08:40:00Z` |
+| Wall | **48 minutes** against a ≥20h pack, measured from the Batch 32 close. Third consecutive pack well under the floor; reported as measured and discussed below. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1947 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · `app.repository.ts`** | yes — **cleared** | B | 747 lines, 136 constructs, 8 tables, its own dialect-branching `runWrite`. Found **B33-001**. |
+| **B · Finish outside** | yes — **outside is 0** | B | `billing` and `functions/deployment`. Found **B33-004**. |
+| **C · Module deepen (≥2)** | yes | B | `sql-order.repository` and inventory. Modules **9 → 7**. Found **B33-002** while proving the checkout. |
+| **D · Doubles / guard depth** | yes | B | `messages.test.mjs` onto `moduleRecorder` (**B33-005**); refuse-unknown and `forStore` re-proved after the apps migration. |
+| **E · Regression** | yes | B | Gift cards, discounts, page-2, LIVE_ARTICLE, demo facets, redirect 404, Guard-on-`begin`, INSERT tenant, SET order, app/partner surfaces. |
+| **F · Standards** | n/a | B | Order **persistence** moved; no request/order transition semantics and no Products filter semantics changed. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` **403** on both operator routes, **zero adapter refusals** logged across smoke and every manual path. |
+
+### What this pass actually found
+
+**Two hand-written dialect branches that were wrong on the engine nobody tested.** `writeLogs` wrote a literal `?` where every neighbouring statement asked the dialect, so the apps request-log insert could never have run on Postgres at all (B33-001). `deployment.save` used `query` on its Postgres arm, which reports rows rather than an affected count, so that write could not have told anybody it changed nothing (B33-004). Both are invisible while the platform runs MySQL, and ADR 0002's entire purpose is that it will not always.
+
+**A shopper was shown `{{ amount }}`** (B33-002), because the payment chooser passed a merchant's instruction template through raw while the confirmation page substituted it. The deeper half was that the page computed the payable total for its own row while the instruction carried a separate number — B25-006's shape, one amount computed twice.
+
+### Debt left explicit
+
+- **7 files still author SQL — all of them modules, outside is 0.** They are: ads, catalogs, content (×2), delivery, files, payments.
+- `SqlAggregateRepository.runWrite` survives, and **content is now its only caller** — inventory stopped using it this batch. It goes when content does.
+- No Postgres server, so both-dialect claims are compile-level rather than executed — which is exactly what made B33-001 and B33-004 possible, and is worth its own decision.
+- B25-005 still capture-blocked; Stream G not applicable.
+- **The wall is 48 minutes.** No stream was skipped: A cleared, B took outside to zero, C took two files and found a customer-facing bug, D was taken.
+
+---
+
+### Batch 32, kept for the record
+
 **Batch 32 — remaining outside shred + module-island start**
 
 | Field | Value |

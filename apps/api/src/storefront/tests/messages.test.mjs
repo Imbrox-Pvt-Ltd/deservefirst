@@ -19,27 +19,45 @@ import { test } from 'node:test';
 import { SqlMessageStatus } from '../../../dist/storefront/infrastructure/index.js';
 import { Query } from '../../../dist/core/query/index.js';
 import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
+import { storefrontManifest } from '../../../dist/storefront/storefront.manifest.js';
+import { catalogManifest } from '../../../dist/modules/catalog/catalog.manifest.js';
+import { contentManifest } from '../../../dist/modules/content/content.manifest.js';
+import { moduleRecorder } from '../../core/query/tests/support/module-recorder.mjs';
 import { storefrontContext, withRequestContext } from '../../../dist/core/tenant-context/index.js';
 
 /**
- * The service now takes the Query Adapter rather than an executor.
+ * The service takes the Query Adapter, and the adapter is built the way the
+ * server builds it.
  *
- * `contact_messages` is declared store-scoped here, which is what makes the
- * adapter inject the tenant — the property the first test is about, now a
- * consequence of the table's declaration rather than of this file remembering.
+ * `contact_messages` is store-scoped, and this file used to say so itself —
+ * `storeScopedTables: ['contact_messages']` written beside the double. That is
+ * a restated list, which cannot disagree with the schema because it never
+ * consults it, and it is half of what let B31-002 reach a running server.
+ * `moduleRecorder` derives the list from the storefront MANIFEST and runs every
+ * statement through the real QueryGuard, so the tenant predicate this file
+ * asserts on is now a property of the declaration rather than of the test
+ * agreeing with itself (B31-004 / B32-006).
  */
-const statusService = (db) =>
-  new SqlMessageStatus(new Query(db, mysqlDialect, { storeScopedTables: ['contact_messages'] }));
+const statusService = (recorder) => new SqlMessageStatus(recorder.query);
 
-/** An executor shaped like the real one: `query` returns rows, `execute` counts. */
+/** A recorder whose writes report the affected count the test wants. */
 function executor({ affectedRows }) {
-  const calls = [];
+  /**
+   * Catalog and content are registered because the storefront manifest declares
+   * them as dependencies and `seal()` refuses an unmet one — the same refusal
+   * the server makes at boot, kept rather than worked around.
+   */
+  const recorder = moduleRecorder(
+    [storefrontManifest, catalogManifest, contentManifest],
+    mysqlDialect,
+    { affectedRows },
+  );
+  // `calls` keeps the shape the assertions below already use: `params`, not
+  // `parameters`. Renaming them would have been churn for its own sake.
   return {
-    calls,
-    query: async () => [],
-    execute: async (sql, params) => {
-      calls.push({ sql, params });
-      return { affectedRows };
+    query: recorder.query,
+    get calls() {
+      return recorder.calls.map((call) => ({ sql: call.sql, params: call.parameters }));
     },
   };
 }
@@ -102,9 +120,17 @@ test('an executor that cannot count is refused outright', async () => {
    * a write you cannot verify, so it does not run at all rather than running
    * and guessing.
    */
-  // The adapter takes the same stance the aggregate repository does, so the
-  // refusal now comes from `writerFor` rather than from this service.
-  const service = statusService({ query: async () => [] });
+  /**
+   * Built directly rather than through `moduleRecorder`, and that is the point
+   * of this one test: it needs a runner that CANNOT count, which the guarded
+   * recorder deliberately never produces. The refusal under test comes from
+   * `writerFor` inside the adapter, not from scoping.
+   */
+  const service = new SqlMessageStatus(
+    new Query({ query: async () => [] }, mysqlDialect, {
+      storeScopedTables: ['contact_messages'],
+    }),
+  );
 
   await assert.rejects(
     () => inStore('store_1', () => service.setStatus('msg_1', 'read')),

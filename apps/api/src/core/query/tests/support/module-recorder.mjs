@@ -49,9 +49,9 @@ function registryOf(manifests) {
  * `Query` built the way the composition root builds it.
  *
  * `rows` is either an array returned for every read, or a function of the call
- * index for the multi-statement paths.
+ * index for the multi-statement paths. `affectedRows` is what writes report.
  */
-export function moduleRecorder(manifests, dialect, { rows = [] } = {}) {
+export function moduleRecorder(manifests, dialect, { rows = [], affectedRows = 1 } = {}) {
   const registry = registryOf(manifests);
   const storeScopedTables = registry.storeScopedTables();
   const organizationScopedTables = registry.organizationScopedTables?.() ?? [];
@@ -71,7 +71,12 @@ export function moduleRecorder(manifests, dialect, { rows = [] } = {}) {
     async execute(sql, parameters) {
       calls.push({ sql, parameters });
       index += 1;
-      return { affectedRows: 1 };
+      /**
+       * How many rows the write touched, which several callers need to control:
+       * 0 is how an optimistic lock loses, how a single-use claim loses, and
+       * how a delete reports that there was nothing of yours to delete.
+       */
+      return { affectedRows };
     },
   };
 
