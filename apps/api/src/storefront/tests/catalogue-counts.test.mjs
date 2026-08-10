@@ -15,6 +15,8 @@
  */
 
 import assert from 'node:assert/strict';
+
+import { guardedRecorder } from './support/guarded-recorder.mjs';
 import { test } from 'node:test';
 
 import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
@@ -24,18 +26,12 @@ import { createDropContext, shopDrop } from '../../../dist/storefront/domain/ind
 
 const STORE = 'store_1';
 
-function recorder(rows = []) {
-  const seen = [];
-  return {
-    seen,
-    executor: {
-      async query(sql, parameters) {
-        seen.push({ sql, parameters });
-        return rows;
-      },
-    },
-  };
-}
+/**
+ * Through `guardedRecorder`: the storefront's doubles run under the same
+ * QueryGuard the server does, so a count that forgets its store is a failing
+ * test here rather than a 500 in production (B31-002).
+ */
+const recorder = (rows = []) => guardedRecorder(rows);
 
 const run = (fn, rows) => {
   const { seen, executor } = recorder(rows);
@@ -48,9 +44,15 @@ const run = (fn, rows) => {
 
 test('a draft product is never counted', async () => {
   const { seen } = await run((data) => data.productCount(), [{ n: 3 }]);
-  assert.match(seen[0].sql, /`status` = 'active'/);
+  // `active` is a BOUND value now rather than a literal in the text — the
+  // adapter emits no literals — so the rule is read off the parameters.
+  assert.match(seen[0].sql, /`status` = \?/);
   assert.match(seen[0].sql, /`deleted_at` IS NULL/);
-  assert.deepEqual(seen[0].parameters, [STORE], 'and it is scoped to one store');
+  assert.deepEqual(
+    seen[0].parameters,
+    [STORE, 'active'],
+    'scoped to one store, and to published products',
+  );
 });
 
 test('collections are counted without inventing a publication rule', async () => {
@@ -74,14 +76,16 @@ test('a product with no vendor is not a vendor called ""', async () => {
     { value: 'Other Co' },
   ]);
   assert.match(seen[0].sql, /`vendor` IS NOT NULL/);
-  assert.match(seen[0].sql, /`vendor` <> ''/);
+  assert.match(seen[0].sql, /`vendor` <> \?/);
+  assert.ok(seen[0].parameters.includes(''), 'the empty string is bound, not written');
   assert.deepEqual(value, ['Atelier', 'Other Co']);
 });
 
 test('types and vendors are only ever taken from published products', async () => {
   for (const call of [(data) => data.productTypes(), (data) => data.productVendors()]) {
     const { seen } = await run(call, []);
-    assert.match(seen[0].sql, /`status` = 'active'/);
+    assert.match(seen[0].sql, /`status` = \?/);
+    assert.ok(seen[0].parameters.includes('active'), seen[0].parameters);
   }
 });
 
@@ -97,7 +101,21 @@ test('a collection’s vendors come from its membership, not the whole store', a
   );
   assert.equal(seen.length, 2);
   assert.match(seen[1].sql, /`id` IN \(/, 'narrowed to the collection’s members');
-  assert.deepEqual(seen[1].parameters, [STORE, 'p1'], 'store first, as the SQL reads');
+  /**
+   * The store is no longer first, and that is the assertion rather than a
+   * concession: the projection `COALESCE(p.vendor, '')` is written before the
+   * WHERE clause, so its default binds before the store does — and the same
+   * default binds a second time for the GROUP BY, which repeats the expression.
+   * Values in text order is the rule; "store first" was only ever the shape
+   * that rule happened to take when nothing was projected.
+   */
+  assert.deepEqual(
+    seen[1].parameters,
+    ['', STORE, 'active', 'p1', ''],
+    'the projection’s default, then the row filter, then the GROUP BY’s copy',
+  );
+  const sql = seen[1].sql;
+  assert.ok(sql.indexOf('COALESCE') < sql.indexOf('WHERE'), 'which is the order the SQL reads');
 });
 
 test('a collection that does not exist has no vendors rather than all of them', async () => {

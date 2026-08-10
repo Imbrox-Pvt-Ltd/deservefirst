@@ -19,6 +19,8 @@
  */
 
 import assert from 'node:assert/strict';
+
+import { guardedRecorder } from './support/guarded-recorder.mjs';
 import { test } from 'node:test';
 
 import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
@@ -33,18 +35,16 @@ const STORE = 'store_1';
  * The first query of every call reads the collection row; the second is the one
  * under test.
  */
+/**
+ * The collection's rule on the first call, then the products.
+ *
+ * Through `guardedRecorder`, so the QueryGuard the server runs sees these
+ * statements too. A membership query that lost its tenant predicate used to
+ * pass here and 500 in production — that is B31-002, and it is the reason this
+ * double is no longer a bare object with a `query` method.
+ */
 function recorder(collectionRow, rows = []) {
-  const seen = [];
-  let call = 0;
-  return {
-    seen,
-    executor: {
-      async query(sql, parameters) {
-        seen.push({ sql, parameters });
-        return call++ === 0 ? (collectionRow ? [collectionRow] : []) : rows;
-      },
-    },
-  };
+  return guardedRecorder((call) => (call === 0 ? (collectionRow ? [collectionRow] : []) : rows));
 }
 
 const run = (collectionRow, fn, rows) => {
@@ -91,7 +91,11 @@ test('the store id fills the placeholder that comes first in the SQL', async () 
   const storeSlot = query.sql.indexOf('?');
   const inSlot = query.sql.indexOf('IN (');
   assert.ok(storeSlot < inSlot, 'store_id is the first placeholder in the text');
-  assert.deepEqual(pairs(query), [STORE, 'p1', 'p2'], 'and the first value bound');
+  assert.deepEqual(
+    pairs(query),
+    [STORE, 'active', 'p1', 'p2', 250],
+    'and the first value bound',
+  );
 });
 
 test('a tag condition binds its store id and its tag in text order', async () => {
@@ -99,8 +103,13 @@ test('a tag condition binds its store id and its tag in text order', async () =>
     automated([{ field: 'tag', operator: 'equals', value: 'Sale' }]),
     (data) => data.productsOfCollection('col_1'),
   );
-  // Outer store id, then the EXISTS subquery's own store id, then the tag.
-  assert.deepEqual(pairs(seen[1]), [STORE, STORE, 'Sale']);
+  /**
+   * Outer store, the status, then the EXISTS subquery's OWN store and tag, and
+   * the limit last. The subquery's two values landing in the middle is the
+   * property that matters: it compiles into the outer statement's binder, so
+   * nesting cannot shift the values around it.
+   */
+  assert.deepEqual(pairs(seen[1]), [STORE, 'active', STORE, 'Sale', 250]);
 });
 
 // --------------------------------------------------- what it must not do
@@ -145,7 +154,9 @@ test('an operator the field cannot answer matches nothing', async () => {
     automated([{ field: 'price', operator: 'startsWith', value: '5' }]),
     (data) => data.productsOfCollection('col_1'),
   );
-  assert.match(seen[1].sql, /1 = 0/);
+  // "Never" is the dialect's own false literal — `0` on MySQL, `FALSE` on
+  // Postgres — rather than the hand-written `1 = 0` this used to be.
+  assert.match(seen[1].sql, /AND \(\(0\)\)/, seen[1].sql);
 });
 
 test('a price condition compares minor units, as the domain does', async () => {
@@ -154,7 +165,11 @@ test('a price condition compares minor units, as the domain does', async () => {
     (data) => data.productsOfCollection('col_1'),
   );
   assert.match(seen[1].sql, /`price_amount_minor`/);
-  assert.deepEqual(pairs(seen[1]), [STORE, 5000], 'a number, not the string');
+  assert.deepEqual(
+    pairs(seen[1]),
+    [STORE, 'active', 0, 5000, 250],
+    'a number, not the string — and the 5000 sits after the COALESCE default it is compared past',
+  );
 });
 
 test('a missing compare-at price reads as zero, as the domain does', async () => {
@@ -162,7 +177,10 @@ test('a missing compare-at price reads as zero, as the domain does', async () =>
     automated([{ field: 'compareAtPrice', operator: 'lessThan', value: '100' }]),
     (data) => data.productsOfCollection('col_1'),
   );
-  assert.match(seen[1].sql, /COALESCE\(p\.`compare_at_price_amount_minor`, 0\)/);
+  assert.match(seen[1].sql, /COALESCE\(`p`\.`compare_at_price_amount_minor`, \?\)/, seen[1].sql);
+  // The zero is BOUND now rather than written into the text, like every other
+  // value the adapter emits — so it occupies a placeholder and takes its turn.
+  assert.deepEqual(pairs(seen[1]), [STORE, 'active', 0, 100, 250]);
 });
 
 test('exclusions are negated one by one, whatever the match mode', async () => {
@@ -194,7 +212,7 @@ test('a wildcard in a merchant’s own value is escaped', async () => {
     automated([{ field: 'title', operator: 'contains', value: '50%' }]),
     (data) => data.productsOfCollection('col_1'),
   );
-  assert.deepEqual(pairs(seen[1]), [STORE, '%50\\%%']);
+  assert.deepEqual(pairs(seen[1]), [STORE, 'active', '', '%50\\%%', 250]);
 });
 
 // --------------------------------------------------- the count agrees
@@ -205,22 +223,28 @@ test('the count runs the same membership rule as the listing', async () => {
 
   assert.deepEqual(count[1].parameters, listing[1].parameters, 'same values');
   // The only difference is that the count does not drag the row bodies back.
-  assert.match(count[1].sql, /SELECT p\.`id` FROM/);
-  assert.match(listing[1].sql, /SELECT p\.\* FROM/);
+  assert.match(count[1].sql, /^SELECT `p`\.`id` FROM/);
+  assert.match(listing[1].sql, /^SELECT `p`\.\* FROM/);
 });
 
 // ------------------------------------------- the reverse question
 
 test('the collections holding a product bind their values in text order', async () => {
   /**
-   * The fourth instance of this bug in one file. The UNION branch selects a
-   * literal collection id, then the store, then the product, and only then the
-   * condition's own values — so those three must be bound BEFORE the predicate
-   * is built, even though the predicate is written first in the code.
+   * The fourth instance of this bug in one file, and the shape it guards has
+   * changed underneath it. This used to be a `UNION ALL` with one branch per
+   * automated collection, each branch selecting a literal collection id before
+   * its store, its product and its own condition values. It is one statement
+   * now — a row of `CASE` flags, `c0…cN`, one per collection — because a UNION
+   * of N branches asked the products table N times to answer a question about a
+   * single product.
    *
-   * Bound the other way round, every branch compares a product id to a
-   * collection id: it matches nothing, throws nothing, and a product silently
-   * belongs to no automated collection at all.
+   * The property is the same one and it is now easier to get wrong, not harder:
+   * a `CASE` in the SELECT list puts the CONDITION's values ahead of the
+   * WHERE's, which is the reverse of every other statement in this file. Bound
+   * the other way round, the vendor test would be handed the store id: it
+   * matches nothing, throws nothing, and the product silently belongs to no
+   * automated collection at all.
    */
   const { seen, executor } = recorder(
     { type: 'automated', match: 'all', conditions: '[{"field":"vendor","operator":"equals","value":"Acme"}]', exclusions: '[]', product_ids: '[]' },
@@ -228,11 +252,20 @@ test('the collections holding a product bind their values in text order', async 
   const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
   await withRequestContext(storefrontContext(STORE), () => data.collectionsOfProduct('p1'));
 
-  const union = seen[1];
-  assert.ok(union, 'the automated collections are asked in one statement');
-  assert.deepEqual(pairs(union), [undefined, STORE, 'p1', 'Acme'].map((value, index) =>
-    index === 0 ? union.parameters[0] : value,
-  ), 'collection id, store, product, then the condition');
+  const flags = seen[1];
+  assert.ok(flags, 'the automated collections are asked in ONE statement, not one each');
+  assert.equal(seen.length, 2, 'and adding a collection does not add a query');
+
+  // SELECT before WHERE: the CASE's own values, then the row it runs against.
+  assert.deepEqual(
+    pairs(flags),
+    ['', 'Acme', 1, 0, STORE, 'p1', 'active'],
+    'the condition’s values, then store and product',
+  );
+  assert.ok(
+    flags.sql.indexOf('CASE') < flags.sql.indexOf('WHERE'),
+    'which is text order, and the reason this test exists',
+  );
 });
 
 test('a product in no automated collection asks nothing further', async () => {

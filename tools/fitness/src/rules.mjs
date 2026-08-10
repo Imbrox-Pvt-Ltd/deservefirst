@@ -852,7 +852,6 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/storefront/infrastructure/sql-draft-store.ts',
   'apps/api/src/storefront/infrastructure/sql-editor-resources.ts',
   'apps/api/src/storefront/infrastructure/sql-redirects.ts',
-  'apps/api/src/storefront/infrastructure/sql-storefront-data.ts',
   'apps/api/src/storefront/infrastructure/storefront-submissions.ts',
   'apps/api/src/storefront/infrastructure/theme-versions.ts',
 ]);

@@ -393,3 +393,20 @@ test('lower() wraps whatever it is given', () => {
   const { pg } = both((q) => q.select(as(lower(col('vendor')), 'v')).toSelect());
   assert.match(pg.sql, /LOWER\("vendor"\) AS "v"/);
 });
+
+test('ordering by a projection alias does not qualify it with the table alias', () => {
+  /**
+   * `orderBy` qualifies a bare name, which is right for a column and wrong for
+   * a computed one — a ranking selected `AS rank_order` would be ordered by
+   * `p.rank_order`, a column that does not exist.
+   */
+  const q = new TableQuery(recorder(), mysqlDialect, 'products', 'p');
+  const { sql } = q
+    .select(as(count(), 'rank_order'))
+    .where('id', 'x')
+    .orderByAlias('rank_order', 'ASC')
+    .orderBy('created_at', 'DESC')
+    .toSelect();
+
+  assert.match(sql, /ORDER BY `rank_order` ASC, `p`\.`created_at` DESC/, sql);
+});

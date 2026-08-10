@@ -213,6 +213,29 @@ export function inList(left: Valued, values: readonly Valued[]): Condition {
   };
 }
 
+/**
+ * The negation of a condition.
+ *
+ * `NOT (…)`, parenthesised, because `NOT a AND b` is not what anybody composing
+ * these means — it binds to `a` alone.
+ */
+export function not(condition: Condition): Condition {
+  return {
+    reads: condition.reads,
+    compile: (context) => `NOT (${condition.compile(context)})`,
+  };
+}
+
+/**
+ * A condition that is never true, and one that always is.
+ *
+ * `never()` is what a nonsensical filter compiles to — "price starts with" —
+ * rather than throwing or being dropped. A DROPPED condition widens the result,
+ * which is the direction that leaks rows somebody meant to exclude.
+ */
+export const never = (): Condition => or();
+export const always = (): Condition => and();
+
 export function and(...conditions: readonly Condition[]): Condition {
   return {
     reads: conditions.flatMap((condition) => condition.reads),
@@ -299,13 +322,19 @@ export function lower(value: Valued): Expression {
  * is the other half: a merchant searching for `50%` means the characters, not
  * "anything after 50".
  */
-export function like(column: string, pattern: string, negated = false): Condition {
+export function like(column: Valued, pattern: string, negated = false): Condition {
+  /**
+   * Takes a VALUE, not only a column name.
+   *
+   * A collection rule matches on `LOWER(COALESCE(vendor, ''))`, which is an
+   * expression rather than a column — and a `like` that only accepted names
+   * would have sent that back to a string.
+   */
+  const target = typeof column === 'string' ? col(column) : valueOf(column);
   return {
-    reads: [column],
-    compile: ({ dialect, bind, qualify }) =>
-      `${qualify ? qualify(column) : quoteColumn(dialect, column)} ${
-        negated ? 'NOT LIKE' : 'LIKE'
-      } ${bind.add(pattern)}`,
+    reads: target.reads,
+    compile: (context) =>
+      `${target.compile(context)} ${negated ? 'NOT LIKE' : 'LIKE'} ${context.bind.add(pattern)}`,
   };
 }
 
@@ -322,6 +351,19 @@ export function escapeLikeTerm(term: string): string {
  * binder as the outer statement. That ordering is the whole reason a subquery
  * cannot be a string here.
  */
+/**
+ * A subquery used as a VALUE — `(SELECT COUNT(*) FROM …)`.
+ *
+ * Same contract as `exists`: it takes a builder, not text, so its values bind
+ * into the outer statement's binder in the order the finished SQL reads them.
+ */
+export function scalar(subquery: { compileInto(context: CompileContext): string }): Expression {
+  return {
+    reads: [],
+    compile: (context) => `(${subquery.compileInto(context)})`,
+  };
+}
+
 export function exists(
   subquery: { compileInto(context: CompileContext): string },
   negated = false,
@@ -359,12 +401,27 @@ export function countDistinct(column: string): Expression {
   };
 }
 
-export function sum(column: string): Expression {
+/** The smallest and largest value an expression takes across the group. */
+export const min = (value: Valued): Expression => aggregate('MIN', value);
+export const max = (value: Valued): Expression => aggregate('MAX', value);
+
+function aggregate(name: string, value: Valued): Expression {
+  const inner = valueOf(value);
   return {
-    reads: [column],
-    compile: ({ dialect, qualify }) =>
-      `SUM(${qualify ? qualify(column) : quoteColumn(dialect, column)})`,
+    reads: inner.reads,
+    compile: (context) => `${name}(${inner.compile(context)})`,
   };
+}
+
+/**
+ * Totals a column or an expression.
+ *
+ * Widened from a column name because a cart's subtotal is
+ * `SUM(quantity * unit_price)` — an expression, not a column, and a `sum` that
+ * only took names would have sent that back to a string.
+ */
+export function sum(value: Valued): Expression {
+  return typeof value === 'string' ? aggregate('SUM', col(value)) : aggregate('SUM', value);
 }
 
 /** Gives an expression a name in the projection. */

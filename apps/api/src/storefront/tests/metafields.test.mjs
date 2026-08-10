@@ -18,20 +18,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { guardedRecorder } from './support/guarded-recorder.mjs';
+
 import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
 import { withRequestContext, storefrontContext } from '../../../dist/core/tenant-context/index.js';
 import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
 
 const STORE = 'store_1';
 
+/**
+ * Through `guardedRecorder`, so these statements meet the same QueryGuard the
+ * server runs. A metafield read that lost its store predicate would be a
+ * failing test here rather than a 500 in production (B31-002).
+ */
 const run = (rows, fn) => {
-  const seen = [];
-  const executor = {
-    async query(sql, parameters) {
-      seen.push({ sql, parameters });
-      return rows;
-    },
-  };
+  const { seen, executor } = guardedRecorder(rows);
   const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
   return withRequestContext(storefrontContext(STORE), () => fn(data)).then((value) => ({
     seen,
@@ -49,7 +50,14 @@ test('only a definition granting public read can produce a value', async () => {
   const sql = seen[0].sql;
 
   assert.match(sql, /JOIN\s+`metafield_definitions`/, 'an inner join, never a left one');
-  assert.match(sql, /`storefront_access` = 'public_read'/);
+  // The grant is a BOUND value now rather than a literal, so the control is
+  // read off the SQL and the parameters together: the column is tested inside
+  // the JOIN, and the value it is tested against is `public_read`.
+  assert.match(sql, /ON[\s\S]*`storefront_access` = \?[\s\S]*WHERE/, sql);
+  assert.ok(
+    seen[0].parameters.includes('public_read'),
+    `the grant is what it is compared against: ${JSON.stringify(seen[0].parameters)}`,
+  );
   assert.ok(!/LEFT JOIN/.test(sql), 'a left join would return the ungranted values too');
 });
 
@@ -59,8 +67,12 @@ test('the definition is matched within the same store', async () => {
    * merchant publish another's field by defining the same namespace and key.
    */
   const { seen } = await run([], (data) => data.metafieldsOf('Product', 'p1'));
-  assert.match(seen[0].sql, /d\.`store_id` = m\.`store_id`/);
-  assert.deepEqual(seen[0].parameters, ['Product', STORE, 'p1'], 'bound in the order they appear');
+  assert.match(seen[0].sql, /`d`\.`store_id` = `m`\.`store_id`/);
+  assert.deepEqual(
+    seen[0].parameters,
+    ['Product', 'public_read', STORE, 'p1'],
+    'bound in the order they appear — the JOIN’s values before the WHERE’s',
+  );
 });
 
 test('an owner kind with no side table asks nothing at all', async () => {

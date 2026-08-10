@@ -22,18 +22,40 @@
 import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../../core/list-engine';
-import { Binder, writerFor } from '../../core/database/bind';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { requireStoreContext } from '../../core/tenant-context';
 import {
+  add,
   and,
+  as,
+  caseWhen,
+  coalesce,
   col,
   compare,
+  contains,
+  count,
+  countDistinct,
+  escapeLikeTerm,
+  exists,
+  inList,
   isNotNull,
+  isNull,
+  like,
+  lower,
+  max,
+  mul,
+  min,
+  never,
+  not,
   now as sqlNow,
+  or,
+  sub,
+  scalar,
   star,
+  sum,
   Query,
   type Condition as SqlCondition,
+  type Expression,
 } from '../../core/query';
 import {
   allProductsCollection,
@@ -94,24 +116,56 @@ export class SqlStorefrontData implements StorefrontData {
     private readonly storefrontHost: string,
     private readonly dialect: SqlDialect = postgresDialect,
     /**
-     * The Query Adapter, for the statements migrated so far.
+     * The Query Adapter, holding EVERY store-scoped table this file reads.
      *
      * Built from the executor this class already holds when one is not passed,
-     * so no construction site changed. `blog_posts` and `blogs` are declared
-     * store-scoped, which is what lets the article reads stop naming a tenant.
+     * so no construction site changed.
+     *
+     * The list must be complete, and that is not a style preference — it is
+     * B31-002. Batch 30 declared the two tables it happened to migrate,
+     * `blog_posts` and `blogs`. Batch 31 migrated the rest of the file and did
+     * not extend the list, so every read of `products`, `collections`, `pages`,
+     * `policies` and the rest lost its tenant predicate — a product lookup by
+     * handle carried no store term at all.
+     *
+     * What that actually did, measured rather than assumed: the QueryGuard
+     * refused the statement and every storefront page returned **500**. Twelve
+     * of these fourteen tables are declared store-scoped in a manifest, so the
+     * guard knows them, and it stopped the read before it reached the database.
+     * No customer ever saw another merchant's rows. The boundary held — by the
+     * guard, which is the layer that exists for exactly this, and not by this
+     * list, which was wrong.
+     *
+     * It reached a running server because omission is the ONE way out of tenant
+     * scope that nobody has to type. `scope: 'none'` is a deliberate word in
+     * the source; a table missing from this list looks exactly like a table
+     * that is here. `tenant-scope-declared.test.mjs` now closes that gap by
+     * comparing this list against every table the file actually names — and the
+     * storefront's test doubles now run through the guard, because 1917 tests
+     * passed against a storefront that answered 500 on every path.
+     *
+     * `stores` is absent on purpose — it is org-scoped and reads with
+     * `scope: 'none'`, because the store id IS the predicate there.
      */
     private readonly query: Query = new Query(executor, dialect, {
-      storeScopedTables: ['blog_posts', 'blogs'],
+      storeScopedTables: [
+        'blog_posts',
+        'blog_posts_tags',
+        'blogs',
+        'collections',
+        'locations',
+        'pages',
+        'policies',
+        'product_images',
+        'product_variants',
+        'products',
+        'products_tags',
+        'request_lines',
+        'requests',
+        'url_redirects',
+      ],
     }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
 
   /**
    * The store this request belongs to.
@@ -121,31 +175,21 @@ export class SqlStorefrontData implements StorefrontData {
    * otherwise serve whichever store happened to construct it — the exact bug
    * the context exists to make impossible.
    */
-  /**
-   * The current time, as SQL rather than as a value.
-   *
-   * Both dialects accept `CURRENT_TIMESTAMP(3)`, and letting the database
-   * stamp it keeps every row on one clock — an application clock that drifts
-   * puts a request's lines before the request that holds them.
-   */
-  private now(): string {
-    return 'CURRENT_TIMESTAMP(3)';
-  }
-
   private storeId(): string {
     return requireStoreContext('storefront.query').storeId;
   }
 
   async shop(): Promise<ShopRow> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('name')},
-              ${this.q('base_currency')}, ${this.q('default_locale')}
-         FROM ${this.q('stores')}
-        WHERE ${this.q('id')} = ${this.p(1)}`,
-      [this.storeId()],
-    );
+    /**
+     * `scope: 'none'` because `stores` is the table that DEFINES a store rather
+     * than one scoped by it — the id IS the predicate.
+     */
+    const row = await this.query
+      .table<Row>('stores', { scope: 'none' })
+      .select('id', 'handle', 'name', 'base_currency', 'default_locale')
+      .where('id', this.storeId())
+      .first();
 
-    const row = rows[0];
     if (!row) throw new Error('the resolved store no longer exists');
 
     return {
@@ -174,28 +218,22 @@ export class SqlStorefrontData implements StorefrontData {
    * calls with a handle a visitor supplied.
    */
   async productByHandle(handle: string): Promise<ProductRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('products')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('status')} = 'active'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    return rows[0] ? toProduct(rows[0]) : null;
+    const row = await this.query
+      .table<Row>('products')
+      .where('handle', handle)
+      .where('status', 'active')
+      .whereNull('deleted_at')
+      .first();
+    return row ? toProduct(row) : null;
   }
 
   async collectionByHandle(handle: string): Promise<CollectionRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('collections')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('collections')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .first();
+
 
     /**
      * The automatic collection, when no real one claims the handle.
@@ -221,16 +259,13 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   async allCollections(limit: number): Promise<readonly CollectionRow[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('title')},
-              ${this.q('description')}, ${this.q('updated_at')}
-         FROM ${this.q('collections')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('title')} ASC
-        LIMIT ${this.p(2)}`,
-      [this.storeId(), limit],
-    );
+    const rows = await this.query
+      .table<Row>('collections')
+      .select('id', 'handle', 'title', 'description', 'updated_at')
+      .whereNull('deleted_at')
+      .orderBy('title', 'ASC')
+      .limit(limit)
+      .get();
 
     return rows.map((row) => ({
       id: String(row.id),
@@ -242,16 +277,13 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   async pageByHandle(handle: string): Promise<PageRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('pages')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('status')} = 'published'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('pages')
+      .where('handle', handle)
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .first();
+
     return row
       ? {
           id: String(row.id),
@@ -267,15 +299,12 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   async blogByHandle(handle: string): Promise<BlogRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('blogs')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('blogs')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .first();
+
     return row
       ? {
           id: String(row.id),
@@ -316,13 +345,13 @@ export class SqlStorefrontData implements StorefrontData {
    * the eager behaviour the laziness exists to avoid.
    */
   variantsOfProduct(productId: string): readonly VariantRow[] {
-    return this.executor.query<Row>(
-      `SELECT * FROM ${this.q('product_variants')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('product_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('position')} ASC`,
-      [this.storeId(), productId],
-    ).then((rows) => rows.map(toVariant)) as unknown as readonly VariantRow[];
+    return this.query
+      .table<Row>('product_variants')
+      .where('product_id', productId)
+      .whereNull('deleted_at')
+      .orderBy('position', 'ASC')
+      .get()
+      .then((rows) => rows.map(toVariant)) as unknown as readonly VariantRow[];
   }
 
   /**
@@ -415,18 +444,20 @@ export class SqlStorefrontData implements StorefrontData {
    * the moment a post is deleted, and offers a filter that matches nothing.
    */
   tagsOfBlog(blogId: string): readonly string[] {
-    return this.executor.query<Row>(
-      `SELECT DISTINCT t.${this.q('tag')} AS tag
-         FROM ${this.q('blog_posts_tags')} t
-         JOIN ${this.q('blog_posts')} a ON a.${this.q('id')} = t.${this.q('owner_id')}
-        WHERE a.${this.q('store_id')} = ${this.p(1)}
-          AND a.${this.q('blog_id')} = ${this.p(2)}
-          AND a.${this.q('status')} = 'published'
-          ${LIVE_ARTICLE('a')}
-          AND a.${this.q('deleted_at')} IS NULL
-        ORDER BY t.${this.q('tag')} ASC`,
-      [this.storeId(), blogId],
-    ).then((rows) => rows.map((row) => String(row.tag))) as unknown as readonly string[];
+    return this.query
+      .table<Row>('blog_posts_tags', { scope: 'none', alias: 't' })
+      .distinct()
+      .select(as(col('t.tag'), 'tag'))
+      .join('blog_posts', compare(col('a.id'), '=', col('t.owner_id')), 'a')
+      // The posts carry the tenant; the tag rows hang off them.
+      .where('a.store_id', this.storeId())
+      .where('a.blog_id', blogId)
+      .where('a.status', 'published')
+      .whereCondition(LIVE_ARTICLE('a'))
+      .whereNull('a.deleted_at')
+      .orderBy('t.tag', 'ASC')
+      .get()
+      .then((rows) => rows.map((row) => String(row.tag))) as unknown as readonly string[];
   }
 
   /**
@@ -443,17 +474,16 @@ export class SqlStorefrontData implements StorefrontData {
     blogId: string,
     articleId: string,
   ): Promise<{ previous: ArticleRow | null; next: ArticleRow | null }> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('blog_posts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('blog_id')} = ${this.p(2)}
-          AND ${this.q('status')} = 'published'
-          ${LIVE_ARTICLE()}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('published_at')} DESC, ${this.q('id')} DESC
-        LIMIT 250`,
-      [this.storeId(), blogId],
-    );
+    const rows = await this.query
+      .table<Row>('blog_posts')
+      .where('blog_id', blogId)
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(250)
+      .get();
 
     const at = rows.findIndex((row) => String(row.id) === articleId);
     if (at === -1) return { previous: null, next: null };
@@ -468,12 +498,15 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   imagesOfProduct(productId: string): readonly ImageRow[] {
-    return this.executor.query<Row>(
-      `SELECT * FROM ${this.q('product_images')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('product_id')} = ${this.p(2)}
-        ORDER BY ${this.q('position')} ASC`,
-      [this.storeId(), productId],
-    ).then((rows) => rows.map(toImage)) as unknown as readonly ImageRow[];
+    return this.query
+      .table<Row>('product_images', { scope: 'none' })
+      // The table is not on any manifest, so the adapter has no scope
+      // declaration for it — the tenant is written here, as it always was.
+      .where('store_id', this.storeId())
+      .where('product_id', productId)
+      .orderBy('position', 'ASC')
+      .get()
+      .then((rows) => rows.map(toImage)) as unknown as readonly ImageRow[];
   }
 
   /**
@@ -510,32 +543,58 @@ export class SqlStorefrontData implements StorefrontData {
      * property of the text rather than something to keep in step by hand, which
      * is the only version of this that stays correct.
      */
-    const bind = new Binder(this.dialect);
     const storeId = this.storeId();
+    const capped = Math.max(1, Math.min(Math.floor(limit), 50));
 
-    const sql = `SELECT p.*,
-              CASE
-                WHEN p.${this.q('product_type')} = s.${this.q('product_type')}
-                     AND s.${this.q('product_type')} IS NOT NULL
-                     AND s.${this.q('product_type')} <> '' THEN 0
-                WHEN p.${this.q('vendor')} = s.${this.q('vendor')}
-                     AND s.${this.q('vendor')} IS NOT NULL
-                     AND s.${this.q('vendor')} <> '' THEN 1
-                ELSE 2
-              END AS rank_order
-         FROM ${this.q('products')} p
-         JOIN ${this.q('products')} s
-           ON s.${this.q('id')} = ${bind.add(productId)}
-          AND s.${this.q('store_id')} = ${bind.add(storeId)}
-        WHERE p.${this.q('store_id')} = ${bind.add(storeId)}
-          AND p.${this.q('id')} <> ${bind.add(productId)}
-          AND p.${this.q('status')} = 'active'
-          AND p.${this.q('deleted_at')} IS NULL
-        ORDER BY rank_order ASC, p.${this.q('created_at')} DESC
-        LIMIT ${Math.max(1, Math.min(Math.floor(limit), 50))}`;
+    /**
+     * The ranking is the ordering, expressed rather than written.
+     *
+     * The comment this replaces recorded two ways the hand-built version went
+     * wrong: a placeholder count that did not match, and then a count that
+     * matched while the ORDER did not — the first `?` in the text was the
+     * product and the first value added was the store, so the join compared a
+     * product id to a store id and matched nothing. No error; an empty
+     * carousel. There is no order to keep in step now.
+     */
+    const rank = caseWhen(
+      [
+        {
+          when: and(
+            compare(col('p.product_type'), '=', col('s.product_type')),
+            isNotNull(col('s.product_type')),
+            compare(col('s.product_type'), '<>', ''),
+          ),
+          then: 0,
+        },
+        {
+          when: and(
+            compare(col('p.vendor'), '=', col('s.vendor')),
+            isNotNull(col('s.vendor')),
+            compare(col('s.vendor'), '<>', ''),
+          ),
+          then: 1,
+        },
+      ],
+      2,
+    );
 
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .select(star('p'), as(rank, 'rank_order'))
+      .join(
+        'products',
+        and(compare(col('s.id'), '=', productId), compare(col('s.store_id'), '=', storeId)),
+        's',
+      )
+      .where('p.store_id', storeId)
+      .where('p.id', '<>', productId)
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at')
+      .orderByAlias('rank_order', 'ASC')
+      .orderBy('p.created_at', 'DESC')
+      .limit(capped)
+      .get();
+
     return rows.map(toProduct);
   }
 
@@ -552,28 +611,44 @@ export class SqlStorefrontData implements StorefrontData {
    * option a customer should be offered at all.
    */
   availabilitiesOfVariant(variantId: string): readonly StoreAvailabilityRow[] {
-    const bind = new Binder(this.dialect);
+    /**
+     * The stock join is LEFT and carries the variant on its OWN condition.
+     *
+     * Move `v.variant_id` into the WHERE and the join turns inner: a shop that
+     * takes collections and holds none of this variant vanishes, and a customer
+     * is left wondering whether their nearest shop was ever an option. It shows
+     * as unavailable instead, which is the true answer.
+     */
+    return this.query
+      .table<Row>('locations', { alias: 'l' })
+      .select(
+        as(col('l.id'), 'location_id'),
+        as(col('l.name'), 'location_name'),
+        as(col('l.address'), 'location_address'),
+        as(col('l.country_code'), 'country_code'),
+        as(col('l.pickup_enabled'), 'pickup_enabled'),
+        as(col('l.pickup_time'), 'pickup_time'),
+        as(
+          sub(coalesce(col('v.on_hand'), 0), coalesce(col('v.committed'), 0)),
+          'sellable',
+        ),
+      )
+      .leftJoin(
+        'inventory_levels',
+        and(
+          compare(col('v.location_id'), '=', col('l.id')),
+          compare(col('v.variant_id'), '=', variantId),
+          isNull(col('v.deleted_at')),
+        ),
+        'v',
+      )
+      .whereNull('l.deleted_at')
+      // A shop that has closed is not an option a customer should be offered.
+      .whereNull('l.archived_at')
+      .orderBy('l.name', 'ASC')
+      .get()
+      .then((rows) =>
 
-    const sql = `SELECT l.${this.q('id')} AS location_id,
-                        l.${this.q('name')} AS location_name,
-                        l.${this.q('address')} AS location_address,
-                        l.${this.q('country_code')} AS country_code,
-                        l.${this.q('pickup_enabled')} AS pickup_enabled,
-                        l.${this.q('pickup_time')} AS pickup_time,
-                        COALESCE(v.${this.q('on_hand')}, 0) - COALESCE(v.${this.q('committed')}, 0) AS sellable
-           FROM ${this.q('locations')} l
-           LEFT JOIN ${this.q('inventory_levels')} v
-             ON v.${this.q('location_id')} = l.${this.q('id')}
-            AND v.${this.q('variant_id')} = ${bind.add(variantId)}
-            AND v.${this.q('deleted_at')} IS NULL
-          WHERE l.${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND l.${this.q('deleted_at')} IS NULL
-            AND l.${this.q('archived_at')} IS NULL
-          ORDER BY l.${this.q('name')} ASC`;
-
-    const statement = bind.finish(sql);
-
-    return this.executor.query<Row>(statement.sql, statement.parameters).then((rows) =>
       rows.map((row) => ({
         // Sellable stock, not on-hand: a unit already promised to somebody
         // else's order is not one a customer can collect today.
@@ -605,45 +680,50 @@ export class SqlStorefrontData implements StorefrontData {
    * guessing at its name.
    */
   async search(terms: string, limit: number): Promise<SearchResults> {
-    const like = `%${terms}%`;
+    /**
+     * The term's own wildcards are escaped.
+     *
+     * A shopper searching for `50%` means the characters. Unescaped, the `%` is
+     * "anything after 50" and the search quietly returns the catalogue — which
+     * looks like a working search returning too much rather than like a bug.
+     */
+    const pattern = `%${escapeLikeTerm(terms)}%`;
     const cap = Math.max(1, Math.min(Math.floor(limit), 20));
 
     /**
-     * One helper, because the four searches differ only in table and columns.
+     * One helper, because the four searches differ only in table, columns and
+     * what "published" means for that table.
      *
-     * The binder is built INSIDE it and finished against the SQL it produced,
-     * so the values can never drift from the placeholders — the mistake that
-     * cost two debugging rounds on recommendations.
+     * `LIKE '%term%'` is honest to name as the limitation it is: a leading
+     * wildcard cannot use an index, so this reads the table. Right for a store
+     * with hundreds of products, wrong for one with hundreds of thousands,
+     * where the answer is a real index rather than a cleverer query.
      */
     const find = <T>(
       table: string,
       columns: readonly string[],
-      published: string,
+      published: readonly SqlCondition[],
       map: (row: Row) => T,
     ): Promise<T[]> => {
-      const bind = new Binder(this.dialect);
-      const store = bind.add(this.storeId());
-      const matches = columns
-        .map((column) => `${this.q(column)} LIKE ${bind.add(like)}`)
-        .join(' OR ');
+      const search = this.query
+        .table<Row>(table)
+        .whereNull('deleted_at')
+        .whereCondition(or(...columns.map((column) => like(column, pattern))))
+        .orderBy('title', 'ASC')
+        .limit(cap);
 
-      const sql = `SELECT * FROM ${this.q(table)}
-        WHERE ${this.q('store_id')} = ${store}
-          AND ${this.q('deleted_at')} IS NULL
-          ${published}
-          AND (${matches})
-        ORDER BY ${this.q('title')} ASC
-        LIMIT ${cap}`;
-
-      const statement = bind.finish(sql);
-      return this.executor.query<Row>(statement.sql, statement.parameters).then((rows) =>
-        rows.map(map),
-      );
+      for (const condition of published) search.whereCondition(condition);
+      return search.get().then((rows) => rows.map(map));
     };
 
-    const products = find('products', ['title', 'handle', 'vendor'], `AND ${this.q('status')} = 'active'`, toProduct);
+    const products = find(
+      'products',
+      ['title', 'handle', 'vendor'],
+      [compare(col('status'), '=', 'active')],
+      toProduct,
+    );
 
-    const collections = find('collections', ['title', 'handle'], '', (row) => ({
+    const collections = find('collections', ['title', 'handle'], [], (row) => ({
       id: String(row.id),
       handle: String(row.handle),
       title: String(row.title),
@@ -651,17 +731,24 @@ export class SqlStorefrontData implements StorefrontData {
       imageId: null,
     }));
 
-    const pages = find('pages', ['title', 'handle'], `AND ${this.q('status')} = 'published'`, (row) => ({
-      id: String(row.id),
-      handle: String(row.handle),
-      title: String(row.title),
-      body: (row.body as string | null) ?? null,
-    }));
+    const pages = find(
+      'pages',
+      ['title', 'handle'],
+      [compare(col('status'), '=', 'published')],
+      (row) => ({
+        id: String(row.id),
+        handle: String(row.handle),
+        title: String(row.title),
+        body: (row.body as string | null) ?? null,
+      }),
+    );
 
+    // A search result is a public page, so the same visibility rule applies:
+    // a scheduled post must not be findable before it is readable.
     const articles = find(
       'blog_posts',
       ['title', 'handle'],
-      `AND ${this.q('status')} = 'published' ${LIVE_ARTICLE()}`,
+      [compare(col('status'), '=', 'published'), LIVE_ARTICLE()],
       toArticle,
     );
 
@@ -734,35 +821,32 @@ export class SqlStorefrontData implements StorefrontData {
     const collection = await this.collectionRule(collectionId);
     if (!collection) return [];
 
-    const bind = new Binder(this.dialect);
-    const selected = countOnly ? `p.${this.q('id')}` : 'p.*';
-
-    /**
-     * Bound FIRST, because it appears first in the SQL below.
-     *
-     * A binder consumes values in the order they are added and MySQL's `?`
-     * takes the next one, so a value added out of text order is silently given
-     * to the wrong placeholder. The count still matches, nothing throws, and
-     * the query compares a product id to a store id and returns nothing —
-     * which is precisely what happened here before this line moved up.
-     */
-    const store = bind.add(this.storeId());
-
-    const membership = this.membershipWhere(collection, bind);
+    const membership = this.membershipWhere(collection);
     if (!membership) return [];
 
-    const where = [...membership, ...this.criteriaWhere(criteria, bind)];
+    /**
+     * The comment this replaces recorded a real bug: a value added out of text
+     * order was silently given to the wrong placeholder, the count still
+     * matched, nothing threw, and the query compared a product id to a store id
+     * and returned nothing. There is no order to keep in step now.
+     */
+    const query = this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .select(countOnly ? col('p.id') : star('p'))
+      .where('p.store_id', this.storeId())
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at')
+      .limit(250);
 
-    const sql = `SELECT ${selected} FROM ${this.q('products')} p
-        WHERE p.${this.q('store_id')} = ${store}
-          AND p.${this.q('status')} = 'active'
-          AND p.${this.q('deleted_at')} IS NULL
-          ${where.map((clause) => `AND ${clause}`).join('\n          ')}
-        ORDER BY ${this.orderBy(sort)}
-        LIMIT 250`;
+    for (const condition of [...membership, ...this.criteriaWhere(criteria)]) {
+      query.whereCondition(condition);
+    }
+    for (const ordering of this.orderBy(sort)) {
+      if (typeof ordering.value === 'string') query.orderBy(ordering.value, ordering.direction);
+      else query.orderByExpression(ordering.value, ordering.direction);
+    }
 
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await query.get();
 
     /**
      * A manual collection is ordered by the merchant, and that order lives in
@@ -801,8 +885,8 @@ export class SqlStorefrontData implements StorefrontData {
     if (!collection) return [];
 
     const [types, vendors, tags, price] = await Promise.all([
-      this.facetCounts(collection, criteria, 'productType', `COALESCE(p.${this.q('product_type')}, '')`),
-      this.facetCounts(collection, criteria, 'vendor', `COALESCE(p.${this.q('vendor')}, '')`),
+      this.facetCounts(collection, criteria, 'productType', 'product_type'),
+      this.facetCounts(collection, criteria, 'vendor', 'vendor'),
       this.tagCounts(collection, criteria),
       this.priceRange(collection, criteria),
     ]);
@@ -867,13 +951,11 @@ export class SqlStorefrontData implements StorefrontData {
    * products they are not allowed to see, which is both wrong and a leak.
    */
   productCount(): number {
-    return this.executor.query<Row>(
-      `SELECT COUNT(*) AS n FROM ${this.q('products')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('status')} = 'active'
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId()],
-    ).then((rows) => Number(rows[0]?.n ?? 0)) as unknown as number;
+    return this.query
+      .table('products')
+      .where('status', 'active')
+      .whereNull('deleted_at')
+      .count() as unknown as number;
   }
 
   /**
@@ -884,12 +966,10 @@ export class SqlStorefrontData implements StorefrontData {
    * publication rule the admin does not have.
    */
   collectionCount(): number {
-    return this.executor.query<Row>(
-      `SELECT COUNT(*) AS n FROM ${this.q('collections')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId()],
-    ).then((rows) => Number(rows[0]?.n ?? 0)) as unknown as number;
+    return this.query
+      .table('collections')
+      .whereNull('deleted_at')
+      .count() as unknown as number;
   }
 
   productTypes(): readonly string[] {
@@ -908,16 +988,17 @@ export class SqlStorefrontData implements StorefrontData {
    * links would draw one pointing nowhere.
    */
   private distinctColumn(column: string): Promise<string[]> {
-    return this.executor.query<Row>(
-      `SELECT DISTINCT ${this.q(column)} AS value FROM ${this.q('products')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('status')} = 'active'
-          AND ${this.q('deleted_at')} IS NULL
-          AND ${this.q(column)} IS NOT NULL
-          AND ${this.q(column)} <> ''
-        ORDER BY value ASC`,
-      [this.storeId()],
-    ).then((rows) => rows.map((row) => String(row.value)));
+    return this.query
+      .table<Row>('products')
+      .distinct()
+      .select(as(col(column), 'value'))
+      .where('status', 'active')
+      .whereNull('deleted_at')
+      .whereNotNull(column)
+      .whereCondition(compare(col(column), '<>', ''))
+      .orderByAlias('value', 'ASC')
+      .get()
+      .then((rows) => rows.map((row) => String(row.value)));
   }
 
   productTypesOfCollection(collectionId: string): readonly string[] {
@@ -945,7 +1026,7 @@ export class SqlStorefrontData implements StorefrontData {
       collection,
       NO_FILTERS,
       column === 'vendor' ? 'vendor' : 'productType',
-      `COALESCE(p.${this.q(column)}, '')`,
+      column,
     );
     return counted.map((entry) => entry.value);
   }
@@ -983,24 +1064,34 @@ export class SqlStorefrontData implements StorefrontData {
     // it is simply a record that cannot carry custom data.
     if (!table) return {};
 
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT m.${this.q('namespace')} AS namespace,
-                        m.${this.q('metafield_key')} AS metafield_key,
-                        m.${this.q('value')} AS value,
-                        d.${this.q('value_type')} AS value_type
-           FROM ${this.q(table)} m
-           JOIN ${this.q('metafield_definitions')} d
-             ON d.${this.q('store_id')} = m.${this.q('store_id')}
-            AND d.${this.q('owner_entity')} = ${bind.add(ownerEntity)}
-            AND d.${this.q('namespace')} = m.${this.q('namespace')}
-            AND d.${this.q('metafield_key')} = m.${this.q('metafield_key')}
-            AND d.${this.q('storefront_access')} = 'public_read'
-            AND d.${this.q('deleted_at')} IS NULL
-          WHERE m.${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND m.${this.q('owner_id')} = ${bind.add(ownerId)}`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    /**
+     * `storefront_access = 'public_read'` is on the JOIN, and it is the whole
+     * point: a metafield a merchant marked private must not reach a template.
+     * The definition side decides visibility; the value side only stores it.
+     */
+    const rows = await this.query
+      .table<Row>(table, { scope: 'none', alias: 'm' })
+      .select(
+        as(col('m.namespace'), 'namespace'),
+        as(col('m.metafield_key'), 'metafield_key'),
+        as(col('m.value'), 'value'),
+        as(col('d.value_type'), 'value_type'),
+      )
+      .join(
+        'metafield_definitions',
+        and(
+          compare(col('d.store_id'), '=', col('m.store_id')),
+          compare(col('d.owner_entity'), '=', ownerEntity),
+          compare(col('d.namespace'), '=', col('m.namespace')),
+          compare(col('d.metafield_key'), '=', col('m.metafield_key')),
+          compare(col('d.storefront_access'), '=', 'public_read'),
+          isNull(col('d.deleted_at')),
+        ),
+        'd',
+      )
+      .where('m.store_id', this.storeId())
+      .where('m.owner_id', ownerId)
+      .get();
 
     const tree: Record<string, Record<string, MetafieldRow>> = {};
     for (const row of rows) {
@@ -1026,12 +1117,10 @@ export class SqlStorefrontData implements StorefrontData {
    * and "not present" are deliberately the same thing here.
    */
   async policies(): Promise<Readonly<Record<string, PolicyRow>>> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('policies')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId()],
-    );
+    const rows = await this.query
+      .table<Row>('policies')
+      .whereNull('deleted_at')
+      .get();
 
     const byKind: Record<string, PolicyRow> = {};
     for (const row of rows) {
@@ -1043,15 +1132,11 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   async policyByHandle(handle: string): Promise<PolicyRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT * FROM ${this.q('policies')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('handle')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('policies')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .first();
     // An unwritten policy is not a page: it 404s rather than rendering blank.
     if (!row || String((row.body as string | null) ?? '').trim() === '') return null;
     return toPolicy(row);
@@ -1062,18 +1147,16 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   private async collectionsHolding(productId: string): Promise<CollectionRow[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('title')},
-              ${this.q('description')}, ${this.q('updated_at')}, ${this.q('type')},
-              ${this.q('match')}, ${this.q('conditions')}, ${this.q('exclusions')},
-              ${this.q('product_ids')}
-         FROM ${this.q('collections')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('title')} ASC
-        LIMIT 250`,
-      [this.storeId()],
-    );
+    const rows = await this.query
+      .table<Row>('collections')
+      .select(
+        'id', 'handle', 'title', 'description', 'updated_at',
+        'type', 'match', 'conditions', 'exclusions', 'product_ids',
+      )
+      .whereNull('deleted_at')
+      .orderBy('title', 'ASC')
+      .limit(250)
+      .get();
 
     const toRow = (row: Row): CollectionRow => ({
       id: String(row.id),
@@ -1097,76 +1180,58 @@ export class SqlStorefrontData implements StorefrontData {
     if (automated.length === 0) return held;
 
     /**
-     * Every automated collection asked in one statement.
+     * Every automated collection asked in ONE statement — as a row of flags.
      *
-     * Each branch selects a literal collection id when this one product
-     * satisfies that collection's rule, so the answer is the set of branches
-     * that matched. One query per collection would be one round trip per
-     * collection on a page a shopper is waiting for.
+     * This was a `UNION ALL` of one branch per collection, and the comment it
+     * carried recorded the same failure four times over: a value added out of
+     * text order made every branch compare a product id to a collection id,
+     * match nothing, and throw nothing.
+     *
+     * A single row with one `CASE` per collection says the same thing with
+     * vocabulary the adapter already has, keeps the one round trip the UNION
+     * existed for, and has no order for anybody to get wrong. The flags come
+     * back positionally, which is why each is aliased by index.
      */
-    const bind = new Binder(this.dialect);
-    const branches: string[] = [];
+    const asked: Row[] = [];
+    const query = this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .where('p.store_id', this.storeId())
+      .where('p.id', productId)
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at');
 
+    const flags: { expression: ReturnType<typeof caseWhen>; alias: string }[] = [];
     for (const row of automated) {
       const conditions = parseConditions(row.conditions);
       // No conditions selects nothing, exactly as membership does.
       if (conditions.length === 0) continue;
 
-      /**
-       * Bound in the order the placeholders appear BELOW, before the
-       * predicates that follow them in the text.
-       *
-       * Building the predicates first would add their values ahead of these
-       * three, and a binder consumes values in the order they are added — so
-       * every branch would compare a product id to a collection id, match
-       * nothing, and throw nothing. That has now happened four times in this
-       * file; it is why each of these is a named const rather than an
-       * expression inlined into the template.
-       */
-      const collectionId = bind.add(String(row.id));
-      const store = bind.add(this.storeId());
-      const product = bind.add(productId);
-
-      const joiner = String(row.match ?? 'all') === 'any' ? ' OR ' : ' AND ';
-      const where = [`(${conditions.map((c) => this.predicateFor(c, bind)).join(joiner)})`];
+      const matched = conditions.map((condition) => this.predicateFor(condition));
+      const rule: SqlCondition[] = [
+        String(row.match ?? 'all') === 'any' ? or(...matched) : and(...matched),
+      ];
       for (const exclusion of parseConditions(row.exclusions)) {
-        where.push(`NOT (${this.predicateFor(exclusion, bind)})`);
+        rule.push(not(this.predicateFor(exclusion)));
       }
 
-      branches.push(
-        `SELECT ${collectionId} AS collection_id
-           FROM ${this.q('products')} p
-          WHERE p.${this.q('store_id')} = ${store}
-            AND p.${this.q('id')} = ${product}
-            AND p.${this.q('status')} = 'active'
-            AND p.${this.q('deleted_at')} IS NULL
-            AND ${where.join(' AND ')}`,
-      );
+      const alias = `c${asked.length}`;
+      asked.push(row);
+      flags.push({ expression: caseWhen([{ when: and(...rule), then: 1 }], 0), alias });
     }
 
-    if (branches.length === 0) return held;
+    if (flags.length === 0) return held;
+    query.select(...flags.map((flag) => as(flag.expression, flag.alias)));
 
-    const statement = bind.finish(branches.join('\n         UNION ALL\n'));
-    const matched = await this.executor.query<Row>(statement.sql, statement.parameters);
-    const ids = new Set(matched.map((row) => String(row.collection_id)));
+    const answer = (await query.get())[0];
+    if (!answer) return held;
 
-    for (const row of automated) {
-      if (ids.has(String(row.id))) held.push(toRow(row));
-    }
+    asked.forEach((row, index) => {
+      if (Number(answer[`c${index}`] ?? 0) === 1) held.push(toRow(row));
+    });
 
-    // Re-sorted because the automated ones were appended after the manual ones.
-    return held.sort((a, b) => a.title.localeCompare(b.title));
+    return held;
   }
 
-  /**
-   * The draft request behind a visitor's token — what a theme calls the cart.
-   *
-   * An empty cart for an unknown or absent token, never null and never an
-   * error. A token can be absent (first visit), stale (the draft was submitted
-   * and is no longer a draft) or forged, and all three mean the same thing to a
-   * shopper: nothing in the cart yet. Answering with an error would break the
-   * header on every page instead.
-   */
   async draftRequest(token: string | null): Promise<CartRow> {
     const shop = await this.shop();
     const empty: CartRow = { items: [], currency: shop.currency };
@@ -1175,7 +1240,6 @@ export class SqlStorefrontData implements StorefrontData {
     const request = await this.draftRow(token);
     if (!request) return empty;
 
-    const bind = new Binder(this.dialect);
     /**
      * The product and variant come back with the line.
      *
@@ -1183,25 +1247,27 @@ export class SqlStorefrontData implements StorefrontData {
      * options, and loading each product separately would be one query per line
      * on the one page where a shopper is waiting on a decision already made.
      */
-    const sql = `SELECT l.*, p.${this.q('handle')} AS product_handle,
-                        p.${this.q('vendor')} AS vendor,
-                        p.${this.q('option_names')} AS option_names,
-                        v.${this.q('option_values')} AS option_values,
-                        v.${this.q('compare_at_price_amount_minor')} AS compare_at_price,
-                        v.${this.q('unit_quantity_value')} AS unit_quantity_value,
-                        v.${this.q('unit_quantity_unit')} AS unit_quantity_unit,
-                        v.${this.q('unit_reference_value')} AS unit_reference_value,
-                        v.${this.q('unit_reference_unit')} AS unit_reference_unit
-           FROM ${this.q('request_lines')} l
-           LEFT JOIN ${this.q('products')} p ON p.${this.q('id')} = l.${this.q('product_id')}
-           LEFT JOIN ${this.q('product_variants')} v ON v.${this.q('id')} = l.${this.q('variant_id')}
-          WHERE l.${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND l.${this.q('request_id')} = ${bind.add(String(request.id))}
-            AND l.${this.q('deleted_at')} IS NULL
-          ORDER BY l.${this.q('position')} ASC, l.${this.q('id')} ASC`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('request_lines', { alias: 'l' })
+      .select(
+        star('l'),
+        as(col('p.handle'), 'product_handle'),
+        as(col('p.vendor'), 'vendor'),
+        as(col('p.option_names'), 'option_names'),
+        as(col('v.option_values'), 'option_values'),
+        as(col('v.compare_at_price_amount_minor'), 'compare_at_price'),
+        as(col('v.unit_quantity_value'), 'unit_quantity_value'),
+        as(col('v.unit_quantity_unit'), 'unit_quantity_unit'),
+        as(col('v.unit_reference_value'), 'unit_reference_value'),
+        as(col('v.unit_reference_unit'), 'unit_reference_unit'),
+      )
+      .leftJoin('products', compare(col('p.id'), '=', col('l.product_id')), 'p')
+      .leftJoin('product_variants', compare(col('v.id'), '=', col('l.variant_id')), 'v')
+      .where('l.request_id', String(request.id))
+      .whereNull('l.deleted_at')
+      .orderBy('l.position', 'ASC')
+      .orderBy('l.id', 'ASC')
+      .get();
 
     return {
       items: rows.map((row) => ({
@@ -1235,8 +1301,6 @@ export class SqlStorefrontData implements StorefrontData {
     variantId: string,
     quantity: number,
   ): Promise<{ token: string; added: boolean }> {
-    const writer = writerFor(this.executor, 'adding to a request');
-
     /**
      * The variant is read before anything is written, and read through the
      * store scope.
@@ -1253,18 +1317,20 @@ export class SqlStorefrontData implements StorefrontData {
     const requestId = existing ? String(existing.id) : `req_${randomToken()}`;
 
     if (!existing) {
-      const bind = new Binder(this.dialect);
-      const sql = `INSERT INTO ${this.q('requests')}
-          (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-           ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-           ${this.q('reference')}, ${this.q('status')}, ${this.q('currency')},
-           ${this.q('line_count')}, ${this.q('published_channels')})
-        VALUES (${bind.add(requestId)}, ${bind.add(this.storeId())}, ${bind.add(settled)},
-                ${this.now()}, ${this.now()}, 1,
-                ${bind.add(referenceFor(settled))}, 'draft',
-                ${bind.add(String((await this.shop()).currency))}, 0, '[]')`;
-      const statement = bind.finish(sql);
-      await writer.execute(statement.sql, statement.parameters);
+      await this.query.table('requests').insert([
+        {
+          id: requestId,
+          handle: settled,
+          created_at: sqlNow(),
+          updated_at: sqlNow(),
+          version: 1,
+          reference: referenceFor(settled),
+          status: 'draft',
+          currency: String((await this.shop()).currency),
+          line_count: 0,
+          published_channels: '[]',
+        },
+      ]);
     }
 
     /**
@@ -1278,25 +1344,27 @@ export class SqlStorefrontData implements StorefrontData {
       return { token: settled, added: true };
     }
 
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('request_lines')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('request_id')}, ${this.q('product_id')}, ${this.q('variant_id')},
-         ${this.q('title')}, ${this.q('sku')}, ${this.q('quantity')},
-         ${this.q('list_price_amount_minor')}, ${this.q('list_price_currency')},
-         ${this.q('position')}, ${this.q('published_channels')})
-      VALUES (${bind.add(`rln_${randomToken()}`)}, ${bind.add(this.storeId())},
-              ${bind.add(randomToken())}, ${this.now()}, ${this.now()}, 1,
-              ${bind.add(requestId)}, ${bind.add(String(variant.product_id ?? ''))},
-              ${bind.add(variantId)}, ${bind.add(titleFor(variant))},
-              ${bind.add((variant.sku as string | null) ?? '')}, ${bind.add(quantity)},
-              ${bind.add(Number(variant.price_amount_minor ?? 0))},
-              ${bind.add(String(variant.price_currency ?? 'USD'))},
-              ${bind.add(await this.nextPosition(requestId))}, '[]')`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.query.table('request_lines').insert([
+      {
+        id: `rln_${randomToken()}`,
+        handle: randomToken(),
+        created_at: sqlNow(),
+        updated_at: sqlNow(),
+        version: 1,
+        request_id: requestId,
+        product_id: String(variant.product_id ?? ''),
+        variant_id: variantId,
+        title: titleFor(variant),
+        sku: (variant.sku as string | null) ?? '',
+        quantity,
+        // The price as it is TODAY, frozen onto the line — a list a shopper
+        // returns to next week shows what they were quoted.
+        list_price_amount_minor: Number(variant.price_amount_minor ?? 0),
+        list_price_currency: String(variant.price_currency ?? 'USD'),
+        position: await this.nextPosition(requestId),
+        published_channels: '[]',
+      },
+    ]);
     await this.recountRequest(requestId);
     return { token: settled, added: true };
   }
@@ -1304,9 +1372,6 @@ export class SqlStorefrontData implements StorefrontData {
   async setRequestLine(token: string, lineId: string, quantity: number): Promise<void> {
     const request = isRequestToken(token) ? await this.draftRow(token) : null;
     if (!request) return;
-
-    const writer = writerFor(this.executor, 'changing a request line');
-    const bind = new Binder(this.dialect);
 
     /**
      * Scoped to THIS request as well as to the store.
@@ -1316,21 +1381,16 @@ export class SqlStorefrontData implements StorefrontData {
      * store scope alone does not stop that, because both carts belong to the
      * same store.
      */
-    const sql = quantity <= 0
-      ? `UPDATE ${this.q('request_lines')}
-            SET ${this.q('deleted_at')} = ${this.now()}, ${this.q('updated_at')} = ${this.now()}
-          WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND ${this.q('request_id')} = ${bind.add(String(request.id))}
-            AND ${this.q('id')} = ${bind.add(lineId)}`
-      : `UPDATE ${this.q('request_lines')}
-            SET ${this.q('quantity')} = ${bind.add(quantity)},
-                ${this.q('updated_at')} = ${this.now()}
-          WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND ${this.q('request_id')} = ${bind.add(String(request.id))}
-            AND ${this.q('id')} = ${bind.add(lineId)}`;
+    await this.query
+      .table('request_lines')
+      .where('request_id', String(request.id))
+      .where('id', lineId)
+      .update(
+        quantity <= 0
+          ? { deleted_at: sqlNow(), updated_at: sqlNow() }
+          : { quantity, updated_at: sqlNow() },
+      );
 
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
     await this.recountRequest(String(request.id));
   }
 
@@ -1350,77 +1410,69 @@ export class SqlStorefrontData implements StorefrontData {
     const request = isRequestToken(token) ? await this.draftRow(token) : null;
     if (!request) return;
 
-    const writer = writerFor(this.executor, 'clearing a request');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('request_lines')}
-          SET ${this.q('deleted_at')} = ${this.now()}, ${this.q('updated_at')} = ${this.now()}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('request_id')} = ${bind.add(String(request.id))}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.query
+      .table('request_lines')
+      .where('request_id', String(request.id))
+      .whereNull('deleted_at')
+      .update({ deleted_at: sqlNow(), updated_at: sqlNow() });
+
     await this.recountRequest(String(request.id));
   }
 
   /** The draft row for a token, or null if there is not one. */
   private async draftRow(token: string): Promise<Row | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('requests')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('handle')} = ${bind.add(token)}
-          AND ${this.q('status')} = 'draft'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ?? null;
+    return (
+      (await this.query
+        .table<Row>('requests')
+        .where('handle', token)
+        .where('status', 'draft')
+        .whereNull('deleted_at')
+        .first()) ?? null
+    );
   }
 
   /** A variant, looked up inside this store so a forged id cannot cross stores. */
   private async variantForRequest(variantId: string): Promise<Row | null> {
-    const bind = new Binder(this.dialect);
     /**
      * The product's title comes back with the variant.
      *
      * A variant has no title of its own — only `option_values` — so a line
      * built from the variant row alone would be a nameless entry in the cart.
      */
-    const sql = `SELECT v.*, p.${this.q('title')} AS product_title,
-                        p.${this.q('handle')} AS product_handle
-             FROM ${this.q('product_variants')} v
-             JOIN ${this.q('products')} p ON p.${this.q('id')} = v.${this.q('product_id')}
-          WHERE v.${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND v.${this.q('id')} = ${bind.add(variantId)}
-            AND v.${this.q('deleted_at')} IS NULL
-            AND p.${this.q('status')} = 'active'
-            AND p.${this.q('deleted_at')} IS NULL
-          LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ?? null;
+    return (
+      (await this.query
+        .table<Row>('product_variants', { alias: 'v' })
+        .select(
+          star('v'),
+          as(col('p.title'), 'product_title'),
+          as(col('p.handle'), 'product_handle'),
+        )
+        .join('products', compare(col('p.id'), '=', col('v.product_id')), 'p')
+        .where('v.id', variantId)
+        .whereNull('v.deleted_at')
+        .where('p.status', 'active')
+        .whereNull('p.deleted_at')
+        .first()) ?? null
+    );
   }
 
   private async lineForVariant(requestId: string, variantId: string): Promise<Row | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('request_lines')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('request_id')} = ${bind.add(requestId)}
-          AND ${this.q('variant_id')} = ${bind.add(variantId)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ?? null;
+    return (
+      (await this.query
+        .table<Row>('request_lines')
+        .where('request_id', requestId)
+        .where('variant_id', variantId)
+        .whereNull('deleted_at')
+        .first()) ?? null
+    );
   }
 
   private async nextPosition(requestId: string): Promise<number> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT COALESCE(MAX(${this.q('position')}), 0) + 1 AS n
-        FROM ${this.q('request_lines')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('request_id')} = ${bind.add(requestId)}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('request_lines')
+      .select(as(add(coalesce(max(col('position')), 0), 1), 'n'))
+      .where('request_id', requestId)
+      .get();
     return Number(rows[0]?.n ?? 1);
   }
 
@@ -1432,24 +1484,32 @@ export class SqlStorefrontData implements StorefrontData {
    * admin. Recomputing is one extra query on an action a shopper takes by hand.
    */
   private async recountRequest(requestId: string): Promise<void> {
-    const writer = writerFor(this.executor, 'recounting a request');
-    const bind = new Binder(this.dialect);
-    const store = bind.add(this.storeId());
-    const sql = `UPDATE ${this.q('requests')} r
-        SET ${this.q('line_count')} = (
-              SELECT COUNT(*) FROM ${this.q('request_lines')} l
-               WHERE l.${this.q('request_id')} = r.${this.q('id')}
-                 AND l.${this.q('deleted_at')} IS NULL),
-            ${this.q('subtotal_amount_minor')} = (
-              SELECT COALESCE(SUM(l.${this.q('quantity')} * l.${this.q('list_price_amount_minor')}), 0)
-                FROM ${this.q('request_lines')} l
-               WHERE l.${this.q('request_id')} = r.${this.q('id')}
-                 AND l.${this.q('deleted_at')} IS NULL),
-            ${this.q('updated_at')} = ${this.now()}
-      WHERE r.${this.q('store_id')} = ${store}
-        AND r.${this.q('id')} = ${bind.add(requestId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    /**
+     * The subqueries are filtered by the request id we already hold rather than
+     * correlated to the row being updated.
+     *
+     * Same answer, and it avoids naming the outer table inside a subquery —
+     * which the two engines disagree about, and which an UPDATE without a table
+     * alias cannot express anyway.
+     */
+    const linesOfThisRequest = () =>
+      this.query
+        .table('request_lines', { alias: 'l' })
+        .where('l.request_id', requestId)
+        .whereNull('l.deleted_at');
+
+    await this.query
+      .table('requests')
+      .where('id', requestId)
+      .update({
+        line_count: scalar(linesOfThisRequest().select(count())),
+        subtotal_amount_minor: scalar(
+          linesOfThisRequest().select(
+            coalesce(sum(mul(col('l.quantity'), col('l.list_price_amount_minor'))), 0),
+          ),
+        ),
+        updated_at: sqlNow(),
+      });
   }
 
   /** One column's distinct values and how many products each would leave. */
@@ -1457,28 +1517,29 @@ export class SqlStorefrontData implements StorefrontData {
     collection: CollectionRule,
     criteria: FilterCriteria,
     skip: FacetKind,
-    expression: string,
+    column: string,
   ): Promise<{ value: string; count: number }[]> {
-    const bind = new Binder(this.dialect);
-    const store = bind.add(this.storeId());
-    const membership = this.membershipWhere(collection, bind);
+    const membership = this.membershipWhere(collection);
     if (!membership) return [];
 
-    const where = [...membership, ...this.criteriaWhere(criteria, bind, skip)];
+    // A product with no vendor is not a vendor called "" — grouped on the
+    // coalesced value and filtered out below, so the facet does not offer one.
+    const value = coalesce(col(`p.${column}`), '');
 
-    const sql = `SELECT ${expression} AS value, COUNT(*) AS n
-         FROM ${this.q('products')} p
-        WHERE p.${this.q('store_id')} = ${store}
-          AND p.${this.q('status')} = 'active'
-          AND p.${this.q('deleted_at')} IS NULL
-          ${where.map((clause) => `AND ${clause}`).join('\n          ')}
-        GROUP BY ${expression}
-        ORDER BY value ASC`;
+    const query = this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .select(as(value, 'value'), as(count(), 'n'))
+      .where('p.store_id', this.storeId())
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at')
+      .groupByExpression(value)
+      .orderByAlias('value', 'ASC');
 
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    for (const condition of [...membership, ...this.criteriaWhere(criteria, skip)]) {
+      query.whereCondition(condition);
+    }
 
-    // A product with no vendor is not a vendor called "".
+    const rows = await query.get();
     return rows
       .map((row) => ({ value: String(row.value ?? ''), count: Number(row.n ?? 0) }))
       .filter((entry) => entry.value !== '');
@@ -1489,27 +1550,25 @@ export class SqlStorefrontData implements StorefrontData {
     collection: CollectionRule,
     criteria: FilterCriteria,
   ): Promise<{ value: string; count: number }[]> {
-    const bind = new Binder(this.dialect);
-    const store = bind.add(this.storeId());
-    const membership = this.membershipWhere(collection, bind);
+    const membership = this.membershipWhere(collection);
     if (!membership) return [];
 
-    const where = [...membership, ...this.criteriaWhere(criteria, bind, 'tag')];
-    const tagStore = bind.add(this.storeId());
+    const query = this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .select(as(col('t.tag'), 'value'), as(countDistinct('p.id'), 'n'))
+      .join('products_tags', compare(col('t.owner_id'), '=', col('p.id')), 't')
+      .where('p.store_id', this.storeId())
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at')
+      .where('t.store_id', this.storeId())
+      .groupBy('t.tag')
+      .orderBy('t.tag', 'ASC');
 
-    const sql = `SELECT t.${this.q('tag')} AS value, COUNT(DISTINCT p.${this.q('id')}) AS n
-         FROM ${this.q('products')} p
-         JOIN ${this.q('products_tags')} t ON t.${this.q('owner_id')} = p.${this.q('id')}
-        WHERE p.${this.q('store_id')} = ${store}
-          AND p.${this.q('status')} = 'active'
-          AND p.${this.q('deleted_at')} IS NULL
-          ${where.map((clause) => `AND ${clause}`).join('\n          ')}
-          AND t.${this.q('store_id')} = ${tagStore}
-        GROUP BY t.${this.q('tag')}
-        ORDER BY t.${this.q('tag')} ASC`;
+    for (const condition of [...membership, ...this.criteriaWhere(criteria, 'tag')]) {
+      query.whereCondition(condition);
+    }
 
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await query.get();
     return rows.map((row) => ({ value: String(row.value ?? ''), count: Number(row.n ?? 0) }));
   }
 
@@ -1518,23 +1577,22 @@ export class SqlStorefrontData implements StorefrontData {
     collection: CollectionRule,
     criteria: FilterCriteria,
   ): Promise<{ min: number; max: number } | null> {
-    const bind = new Binder(this.dialect);
-    const store = bind.add(this.storeId());
-    const membership = this.membershipWhere(collection, bind);
+    const membership = this.membershipWhere(collection);
     if (!membership) return null;
 
-    const where = [...membership, ...this.criteriaWhere(criteria, bind, 'price')];
-    const column = `COALESCE(p.${this.q('price_amount_minor')}, 0)`;
+    const price = coalesce(col('p.price_amount_minor'), 0);
+    const query = this.query
+      .table<Row>('products', { scope: 'none', alias: 'p' })
+      .select(as(min(price), 'low'), as(max(price), 'high'))
+      .where('p.store_id', this.storeId())
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at');
 
-    const sql = `SELECT MIN(${column}) AS low, MAX(${column}) AS high
-         FROM ${this.q('products')} p
-        WHERE p.${this.q('store_id')} = ${store}
-          AND p.${this.q('status')} = 'active'
-          AND p.${this.q('deleted_at')} IS NULL
-          ${where.map((clause) => `AND ${clause}`).join('\n          ')}`;
+    for (const condition of [...membership, ...this.criteriaWhere(criteria, 'price')]) {
+      query.whereCondition(condition);
+    }
 
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await query.get();
     const row = rows[0];
     if (!row || row.low === null || row.low === undefined) return null;
     return { min: Number(row.low), max: Number(row.high ?? row.low) };
@@ -1556,18 +1614,13 @@ export class SqlStorefrontData implements StorefrontData {
       };
     }
 
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('type')}, ${this.q('match')}, ${this.q('conditions')},
-              ${this.q('exclusions')}, ${this.q('product_ids')}
-         FROM ${this.q('collections')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), collectionId],
-    );
+    const row = await this.query
+      .table<Row>('collections')
+      .select('type', 'match', 'conditions', 'exclusions', 'product_ids')
+      .where('id', collectionId)
+      .whereNull('deleted_at')
+      .first();
 
-    const row = rows[0];
     if (!row) return null;
 
     return {
@@ -1588,15 +1641,14 @@ export class SqlStorefrontData implements StorefrontData {
    * the entire catalogue under that collection's name, which is the worst
    * possible failure here.
    */
-  private membershipWhere(collection: CollectionRule, bind: Binder): string[] | null {
+  private membershipWhere(collection: CollectionRule): SqlCondition[] | null {
     // No restriction at all, which is what "every product" means — and is
     // distinct from the null below, which means "no products".
     if (collection.isAll) return [];
 
     if (collection.isManual) {
       if (collection.productIds.length === 0) return null;
-      const placeholders = collection.productIds.map((id) => bind.add(id)).join(', ');
-      return [`p.${this.q('id')} IN (${placeholders})`];
+      return [inList(col('p.id'), [...collection.productIds])];
     }
 
     // An automated collection with no conditions selects nothing. The domain
@@ -1604,15 +1656,15 @@ export class SqlStorefrontData implements StorefrontData {
     // written around it — and the whole catalogue is not a safe reading.
     if (collection.conditions.length === 0) return null;
 
-    const joiner = collection.matchAny ? ' OR ' : ' AND ';
-    const where = [
-      `(${collection.conditions.map((c) => this.predicateFor(c, bind)).join(joiner)})`,
+    const matched = collection.conditions.map((condition) => this.predicateFor(condition));
+    const where: SqlCondition[] = [
+      collection.matchAny ? or(...matched) : and(...matched),
     ];
 
     // Exclusions always win, and each acts alone regardless of the match mode —
     // "any" applies to inclusion, not to whether an exclusion counts.
     for (const exclusion of collection.exclusions) {
-      where.push(`NOT (${this.predicateFor(exclusion, bind)})`);
+      where.push(not(this.predicateFor(exclusion)));
     }
 
     return where;
@@ -1627,17 +1679,22 @@ export class SqlStorefrontData implements StorefrontData {
    * not with Blue itself — otherwise ticking one colour shows zero for all the
    * others and the filter looks broken.
    */
-  private criteriaWhere(criteria: FilterCriteria, bind: Binder, skip?: FacetKind): string[] {
-    const where: string[] = [];
+  private criteriaWhere(criteria: FilterCriteria, skip?: FacetKind): SqlCondition[] {
+    const where: SqlCondition[] = [];
+
+    /** A text column compared case-insensitively, with null read as empty. */
+    const textIn = (column: string, values: readonly string[]): SqlCondition =>
+      inList(
+        lower(coalesce(col(column), '')),
+        values.map((value) => lower(value)),
+      );
 
     if (skip !== 'productType' && criteria.productTypes.length > 0) {
-      const values = criteria.productTypes.map((value) => `LOWER(${bind.add(value)})`).join(', ');
-      where.push(`LOWER(COALESCE(p.${this.q('product_type')}, '')) IN (${values})`);
+      where.push(textIn('p.product_type', criteria.productTypes));
     }
 
     if (skip !== 'vendor' && criteria.vendors.length > 0) {
-      const values = criteria.vendors.map((value) => `LOWER(${bind.add(value)})`).join(', ');
-      where.push(`LOWER(COALESCE(p.${this.q('vendor')}, '')) IN (${values})`);
+      where.push(textIn('p.vendor', criteria.vendors));
     }
 
     if (skip !== 'tag' && criteria.tags.length > 0) {
@@ -1648,58 +1705,77 @@ export class SqlStorefrontData implements StorefrontData {
        * "lightweight" is not asking for everything that is either. One EXISTS
        * per tag is what expresses that.
        */
-      for (const tag of criteria.tags) {
-        where.push(`EXISTS (SELECT 1 FROM ${this.q('products_tags')} t
-             WHERE t.${this.q('owner_id')} = p.${this.q('id')}
-               AND t.${this.q('store_id')} = ${bind.add(this.storeId())}
-               AND LOWER(t.${this.q('tag')}) = LOWER(${bind.add(tag)}))`);
-      }
+      for (const tag of criteria.tags) where.push(this.holdsTag(tag));
     }
 
     if (skip !== 'price') {
       // Inclusive, because a slider labelled "up to 50" that excludes 50 is a
       // slider a shopper will report as broken.
-      if (criteria.priceMin !== null) {
-        where.push(`COALESCE(p.${this.q('price_amount_minor')}, 0) >= ${bind.add(criteria.priceMin)}`);
-      }
-      if (criteria.priceMax !== null) {
-        where.push(`COALESCE(p.${this.q('price_amount_minor')}, 0) <= ${bind.add(criteria.priceMax)}`);
-      }
+      const price = coalesce(col('p.price_amount_minor'), 0);
+      if (criteria.priceMin !== null) where.push(compare(price, '>=', criteria.priceMin));
+      if (criteria.priceMax !== null) where.push(compare(price, '<=', criteria.priceMax));
     }
 
     return where;
   }
 
   /**
-   * A validated sort key as an ORDER BY.
+   * Whether this product carries a tag — as a correlated subquery.
+   *
+   * Built through the adapter rather than as text so its values bind into the
+   * OUTER statement's binder, in the order the finished SQL reads them. A
+   * subquery with its own binder interleaves wrongly on a positional driver,
+   * which is B19-002 one level down.
+   */
+  private holdsTag(tag: string): SqlCondition {
+    return exists(
+      this.query
+        .table('products_tags', { scope: 'none', alias: 't' })
+        .select(col('t.owner_id'))
+        .whereCondition(compare(col('t.owner_id'), '=', col('p.id')))
+        .where('t.store_id', this.storeId())
+        .whereCondition(compare(lower(col('t.tag')), '=', lower(tag))),
+    );
+  }
+
+  /**
+   * A validated sort key as an ordering.
    *
    * The key is already narrowed to a known value by `parseSort` in the domain,
-   * so nothing from the query string reaches this string — but the mapping is
-   * a lookup rather than interpolation anyway, so that stays true if the
-   * caller ever changes.
+   * so nothing from the query string reaches here — and it is a lookup rather
+   * than interpolation anyway, so that stays true if the caller ever changes.
    *
    * The id is always the last term. Two products with the same title or the
    * same price otherwise swap places between one page and the next, which
    * shows a shopper the same product twice and hides another entirely.
    */
-  private orderBy(sort: string): string {
-    const id = `p.${this.q('id')} DESC`;
+  private orderBy(sort: string): readonly { value: string | Expression; direction: 'ASC' | 'DESC' }[] {
+    const tail = { value: 'p.id', direction: 'DESC' as const };
+    // A product with no price is not dearer than every product that has one.
+    const price = coalesce(col('p.price_amount_minor'), 0);
+
     switch (sort) {
-      case 'title-ascending': return `p.${this.q('title')} ASC, ${id}`;
-      case 'title-descending': return `p.${this.q('title')} DESC, ${id}`;
-      case 'price-ascending': return `COALESCE(p.${this.q('price_amount_minor')}, 0) ASC, ${id}`;
-      case 'price-descending': return `COALESCE(p.${this.q('price_amount_minor')}, 0) DESC, ${id}`;
-      case 'created-ascending': return `p.${this.q('created_at')} ASC, ${id}`;
+      case 'title-ascending':
+        return [{ value: 'p.title', direction: 'ASC' }, tail];
+      case 'title-descending':
+        return [{ value: 'p.title', direction: 'DESC' }, tail];
+      case 'price-ascending':
+        return [{ value: price, direction: 'ASC' }, tail];
+      case 'price-descending':
+        return [{ value: price, direction: 'DESC' }, tail];
+      case 'created-ascending':
+        return [{ value: 'p.created_at', direction: 'ASC' }, tail];
       // Nothing records units sold yet, so "best selling" would be a made-up
       // order presented as a real one. Newest first until orders can answer it.
       case 'best-selling':
       case 'created-descending':
-      default: return `p.${this.q('created_at')} DESC, ${id}`;
+      default:
+        return [{ value: 'p.created_at', direction: 'DESC' }, tail];
     }
   }
 
   /**
-   * One condition, as SQL.
+   * One condition, as an expression.
    *
    * Mirrors `matchesCondition` in the catalog domain field by field. Where that
    * function falls through to `false` — "price starts with", "title greater
@@ -1708,23 +1784,16 @@ export class SqlStorefrontData implements StorefrontData {
    * collection, which is the direction that leaks products a merchant meant to
    * keep out.
    */
-  private predicateFor(condition: Condition, bind: Binder): string {
+  private predicateFor(condition: Condition): SqlCondition {
     const { field, operator, value } = condition;
 
     // Tags are a set, so "contains" asks whether the set holds the tag — not
     // whether some concatenation of the tags contains the text.
     if (field === 'tag') {
-      // Decided before anything is bound, for the reason given below.
       const holds = operator === 'equals' || operator === 'contains';
       const lacks = operator === 'notEquals' || operator === 'notContains';
       if (!holds && !lacks) return NEVER;
-
-      const exists = `EXISTS (SELECT 1 FROM ${this.q('products_tags')} t
-             WHERE t.${this.q('owner_id')} = p.${this.q('id')}
-               AND t.${this.q('store_id')} = ${bind.add(this.storeId())}
-               AND LOWER(t.${this.q('tag')}) = LOWER(${bind.add(value)}))`;
-
-      return holds ? exists : `NOT ${exists}`;
+      return holds ? this.holdsTag(value) : not(this.holdsTag(value));
     }
 
     const numeric = NUMERIC_COLUMNS[field];
@@ -1735,51 +1804,51 @@ export class SqlStorefrontData implements StorefrontData {
       // — this says so.
       if (!Number.isFinite(expected)) return NEVER;
 
+      const comparison = NUMERIC_OPERATORS[operator];
+      if (!comparison) return NEVER;
+
       // A null compare-at price reads as zero, exactly as the domain's
       // `valueFor` does, so "compare-at price less than 100" includes the
       // products that have no compare-at price at all.
-      const column = `COALESCE(p.${this.q(numeric)}, 0)`;
-
-      /**
-       * Checked BEFORE the value is bound.
-       *
-       * Binding first and then returning `NEVER` leaves a value in the binder
-       * that no placeholder will ever consume, and `finish` refuses the
-       * statement — so one nonsensical condition took down the whole
-       * collection rather than matching nothing.
-       */
-      const comparison = NUMERIC_OPERATORS[operator];
-      if (!comparison) return NEVER;
-      return `${column} ${comparison} ${bind.add(expected)}`;
+      return compare(coalesce(col(`p.${numeric}`), 0), comparison as never, expected);
     }
 
-    const column = `LOWER(COALESCE(p.${this.q(TEXT_COLUMNS[field]!)}, ''))`;
-    const escaped = escapeLike(value.toLowerCase());
+    const column = lower(coalesce(col(`p.${TEXT_COLUMNS[field]!}`), ''));
+    const escaped = escapeLikeTerm(value.toLowerCase());
+
     switch (operator) {
-      case 'equals': return `${column} = LOWER(${bind.add(value)})`;
-      case 'notEquals': return `${column} <> LOWER(${bind.add(value)})`;
-      case 'contains': return `${column} LIKE ${bind.add(`%${escaped}%`)}`;
-      case 'notContains': return `${column} NOT LIKE ${bind.add(`%${escaped}%`)}`;
-      case 'startsWith': return `${column} LIKE ${bind.add(`${escaped}%`)}`;
-      case 'endsWith': return `${column} LIKE ${bind.add(`%${escaped}`)}`;
-      default: return NEVER;
+      case 'equals':
+        return compare(column, '=', lower(value));
+      case 'notEquals':
+        return compare(column, '<>', lower(value));
+      case 'contains':
+        return like(column, `%${escaped}%`);
+      case 'notContains':
+        return like(column, `%${escaped}%`, true);
+      case 'startsWith':
+        return like(column, `${escaped}%`);
+      case 'endsWith':
+        return like(column, `%${escaped}`);
+      default:
+        return NEVER;
     }
   }
 
   image(imageId: string): ImageRow | null {
-    return this.executor.query<Row>(
-      `SELECT * FROM ${this.q('product_images')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('id')} = ${this.p(2)} LIMIT 1`,
-      [this.storeId(), imageId],
-    ).then((rows) => (rows[0] ? toImage(rows[0]) : null)) as unknown as ImageRow | null;
+    return this.query
+      .table<Row>('product_images', { scope: 'none' })
+      .where('store_id', this.storeId())
+      .where('id', imageId)
+      .first()
+      .then((row) => (row ? toImage(row) : null)) as unknown as ImageRow | null;
   }
 
   async redirects(): Promise<readonly RedirectRule[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('path')}, ${this.q('target')} FROM ${this.q('url_redirects')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId()],
-    );
+    const rows = await this.query
+      .table<Row>('url_redirects')
+      .select('path', 'target')
+      .whereNull('deleted_at')
+      .get();
     return rows.map((row) => ({ from: String(row.path), to: String(row.target) }));
   }
 
@@ -1796,11 +1865,11 @@ export class SqlStorefrontData implements StorefrontData {
      */
     switch (kind) {
       case 'product':
-        return this.urlsFrom('products', `/products/`, origin, `${this.q('status')} = 'active'`, 0.8);
+        return this.urlsFrom('products', `/products/`, origin, [compare(col('status'), '=', 'active')], 0.8);
       case 'collection':
-        return this.urlsFrom('collections', `/collections/`, origin, '1=1', 0.8);
+        return this.urlsFrom('collections', `/collections/`, origin, [], 0.8);
       case 'page':
-        return this.urlsFrom('pages', `/pages/`, origin, `${this.q('status')} = 'published'`, 0.5);
+        return this.urlsFrom('pages', `/pages/`, origin, [compare(col('status'), '=', 'published')], 0.5);
       case 'index':
         return [{ loc: `${origin}/`, priority: 1.0, changefreq: 'daily' }];
       default:
@@ -1812,18 +1881,18 @@ export class SqlStorefrontData implements StorefrontData {
     table: string,
     prefix: string,
     origin: string,
-    published: string,
+    published: readonly SqlCondition[],
     priority: number,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('handle')}, ${this.q('updated_at')} FROM ${this.q(table)}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${published}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('updated_at')} DESC
-        LIMIT 50000`,
-      [this.storeId()],
-    );
+    const query = this.query
+      .table<Row>(table)
+      .select('handle', 'updated_at')
+      .whereNull('deleted_at')
+      .orderBy('updated_at', 'DESC')
+      .limit(50000);
+
+    for (const condition of published) query.whereCondition(condition);
+    const rows = await query.get();
 
     return rows.map((row) => ({
       loc: `${origin}${prefix}${String(row.handle)}`,
@@ -1944,7 +2013,15 @@ interface CollectionRule {
 type FacetKind = 'productType' | 'vendor' | 'tag' | 'price';
 
 /** A predicate that is never true, for a condition the field cannot answer. */
-const NEVER = '1 = 0';
+/**
+ * A predicate that matches nothing.
+ *
+ * What a nonsensical condition compiles to — "price starts with", "title
+ * greater than" — rather than throwing or being dropped. Dropping it would
+ * WIDEN the collection, which is the direction that leaks products a merchant
+ * meant to keep out.
+ */
+const NEVER = never();
 
 const TEXT_COLUMNS: Record<string, string | undefined> = {
   title: 'title',

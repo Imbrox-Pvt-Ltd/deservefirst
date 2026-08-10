@@ -67,6 +67,10 @@ interface Join {
 interface Ordering {
   readonly column: string;
   readonly direction: 'ASC' | 'DESC';
+  /** A projection alias, which must not be qualified with the table alias. */
+  readonly isAlias?: boolean;
+  /** An expression to order by — `COALESCE(price, 0)`, say. */
+  readonly expression?: Expression;
 }
 
 /**
@@ -82,6 +86,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private readonly havingConditions: Condition[] = [];
   private readonly joins: Join[] = [];
   private readonly groupings: string[] = [];
+  private readonly groupExpressions: Expression[] = [];
   private readonly orderings: Ordering[] = [];
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
@@ -200,6 +205,18 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return this;
   }
 
+  /**
+   * Groups by an expression.
+   *
+   * A facet groups on `COALESCE(vendor, '')` — the same expression it projects,
+   * because grouping on the raw column would split "no vendor" from the empty
+   * string and offer a shopper two facets that mean the same thing.
+   */
+  groupByExpression(expression: Expression): this {
+    this.groupExpressions.push(expression);
+    return this;
+  }
+
   having(condition: Condition): this {
     this.havingConditions.push(condition);
     return this;
@@ -207,6 +224,32 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
 
   orderBy(column: string, direction: 'ASC' | 'DESC' = 'ASC'): this {
     this.orderings.push({ column, direction });
+    return this;
+  }
+
+  /**
+   * Orders by a PROJECTION alias rather than a column.
+   *
+   * `orderBy` qualifies a bare name with the query's table alias, which is
+   * right for a column and wrong for a computed one: a recommendation ranking
+   * selected `AS rank_order` would be ordered by `p.rank_order`, a column that
+   * does not exist. Naming the two cases apart is cheaper than a rule about
+   * when qualification applies.
+   */
+  orderByAlias(alias: string, direction: 'ASC' | 'DESC' = 'ASC'): this {
+    this.orderings.push({ column: alias, direction, isAlias: true });
+    return this;
+  }
+
+  /**
+   * Orders by an expression.
+   *
+   * "Price, low to high" has to sort on `COALESCE(price, 0)` — a product with
+   * no price is not dearer than every product that has one — and that is a
+   * value, not a column name.
+   */
+  orderByExpression(expression: Expression, direction: 'ASC' | 'DESC' = 'ASC'): this {
+    this.orderings.push({ column: '', direction, expression });
     return this;
   }
 
@@ -273,12 +316,13 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
 
     if (this.conditions.length > 0) sql += ` WHERE ${and(...this.conditions).compile(context)}`;
 
-    if (this.groupings.length > 0) {
-      const columns = this.groupings
-        .map((column) => (this.qualify ? this.qualify(column) : quoteColumn(this.dialect, column)))
-        .join(', ');
-      sql += ` GROUP BY ${columns}`;
-    }
+    const grouped = [
+      ...this.groupings.map((column) =>
+        this.qualify ? this.qualify(column) : quoteColumn(this.dialect, column),
+      ),
+      ...this.groupExpressions.map((expression) => expression.compile(context)),
+    ];
+    if (grouped.length > 0) sql += ` GROUP BY ${grouped.join(', ')}`;
 
     if (this.havingConditions.length > 0) {
       sql += ` HAVING ${and(...this.havingConditions).compile(context)}`;
@@ -289,7 +333,13 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
         .map(
           (entry) =>
             `${
-              this.qualify ? this.qualify(entry.column) : quoteColumn(this.dialect, entry.column)
+              entry.expression
+                ? entry.expression.compile(context)
+                : entry.isAlias
+                  ? this.q(entry.column)
+                  : this.qualify
+                    ? this.qualify(entry.column)
+                    : quoteColumn(this.dialect, entry.column)
             } ${entry.direction}`,
         )
         .join(', ');

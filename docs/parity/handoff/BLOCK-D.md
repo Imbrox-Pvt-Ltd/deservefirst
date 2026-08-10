@@ -1,18 +1,17 @@
 ### PARITY_VERDICT
-batch: 29
-verdict: ACCEPT
-gaps_accepted: B29-001 ListEngine on Query Adapter (14-shape MySQL differential); B29-002 keyset page-2 empty (sortColumn); B29-003 storefront resolver + message-status migrated; B29-004 verification.repository migrated (markUsed reports); B29-005 rawSqlDebtCounts modules vs outside
-gaps_rejected: none
-reject_codes: none
+batch: 31
+verdict: REJECT
+gaps_accepted: none
+gaps_rejected: entire Batch 31 scope — `sql-storefront-data` clear; identity + invitation migrate; B30-003 close (nothing delivered to verify)
+reject_codes: R9
 evidence:
-- **Wall honesty:** `2026-08-10T23:44:52Z`–`2026-08-11T07:50:31Z` (~8h06m) vs ≥21h — short of floor, named. Brief R9 = “&lt;10h with A–C incomplete”; A–E+H landed with measurable outside debt shrink → **not R9**. **Batch 30 stays ≥20h**.
-- **ListEngine (B29-001/002):** Analyst re-proved Products: 14 unfiltered, 7 `status:active`, `rain` → Portland; keyset `limit=3` → pages `[3,3,3,3,2]`, **14 unique IDs**, no empty page-2. Compiler uses adapter (`ciEquals` / `toCount` / `sortColumn`). Agree: rewriting text-SQL tests to properties needs falsification + differential — both claimed and credible; permanent differential CI is **optional soft**, not required for ACCEPT.
-- **Debt (B29-003–005 / R30):** `rawSqlDebtCounts()` = `{ modules: 14, outside: 15, total: 29 }` — outside **18→15**; resolver / message-status / verification off allowlist; `sql-storefront-data.ts` still listed. Fitness `pnpm check` PASS (37 rules / 801 files).
-- **Pilots / money / H:** ORD-0009 on `store_sf_demo`: TENOFF −$4.50 / total **$45.49** (4500−450+499). Gift card `•••• 46V5` active $50. R22: switch US→Portland Rain Shell / IN→Jaipur Block Print Scarf. `POST …/platform/ad-campaigns/:id/decide` → **403** (`ads.decide`). Guard-on-begin / INSERT tenant not re-broken (pilots + smoke claimed; debt shrink only).
-- **Named soft:** `markUsed` reports but does not yet refuse re-use — correct not to change password-reset unilaterally; schedule with callers. Differential as permanent CI only if old compiler kept as reference (dead-with-purpose) — else property+falsify is enough.
+- **No Batch 31 handoff.** Preferred `docs/parity/handoff/BLOCK-B.md` is still **batch: 30** (Stream A named partial; outside 15→13). `BLOCK-D.md` already **ACCEPT**ed Batch 30. ACTIVE/STATUS show Batch **31 READY**, not `WAITING_ANALYST_VERIFY`. Latest commit is Batch 30 (`3d4d78d`); no Batch 31 commit.
+- **Proof targets unmet (live):** `rawSqlDebtCounts()` still `{ modules: 14, outside: 13, total: 27 }`. Still on `RAW_SQL_DEBT`: `sql-storefront-data.ts`, `identity.repository.ts`, `invitation.repository.ts`. File **not** cleared → brief Stream A incomplete; wall for Batch 31 is **zero** → **R9**.
+- **Not re-litigating Batch 30.** Do not treat the stale Batch 30 BLOCK B as a Batch 31 submission.
 rework_required:
-- none
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **30**, `BATCH-30-AGENT-BRIEF.md`, **≥~20h** `sql-storefront-data.ts` + auth identity/org/invitation/partner cluster; preserve B29-002 + Guard-on-begin + INSERT tenant)
+- Coding agent must execute Batch **31** per `BATCH-31-AGENT-BRIEF.md` (≥~20h): **clear** `sql-storefront-data.ts` off allowlist (facet/criteria engine on adapter); migrate `identity` + `invitation`; shrink outside debt; keep page-2 / LIVE_ARTICLE / EXISTS binder / Guard-on-begin / INSERT tenant / pilots / R22 / ads.decide green.
+- Overwrite `docs/parity/handoff/BLOCK-B.md` with **batch: 31** handoff; set ACTIVE status → `WAITING_ANALYST_VERIFY`.
+next_action_for_coding_agent: START Batch 31 — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (`BATCH-31-AGENT-BRIEF.md`, **≥~20h**). Do not paste Batch 30 BLOCK B again.
 active_issue_file_updated: yes
-gap_register_updated: yes
+gap_register_updated: no
 ### END_PARITY_VERDICT

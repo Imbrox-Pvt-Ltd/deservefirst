@@ -19,6 +19,7 @@ export {
 } from './model';
 export {
   add,
+  always,
   and,
   as,
   caseWhen,
@@ -36,10 +37,15 @@ export {
   isNull,
   like,
   lower,
+  max,
+  min,
   mul,
+  never,
+  not,
   now,
   or,
   quoteColumn,
+  scalar,
   star,
   sub,
   sum,
