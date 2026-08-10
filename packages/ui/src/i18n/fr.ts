@@ -290,6 +290,7 @@ export const FR: Catalogue = {
   'files.busy.deleting': 'Suppression…',
 
   // Cartes-cadeaux
+  'common.back': 'Retour',
   'partnerStores.title': 'Boutiques clientes',
   'partnerStores.empty.title': 'Aucune boutique cliente',
   'partnerStores.empty.body':

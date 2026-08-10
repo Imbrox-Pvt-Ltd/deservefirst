@@ -511,6 +511,9 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Shared chrome.
+  'common.back': 'Back',
+
   // Partner · client stores. An agency's own view of the merchants it works
   // for, plus the two ways it gets access: a development store it builds and
   // hands over, or a request a merchant approves. The handover copy carries the

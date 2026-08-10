@@ -52,7 +52,7 @@ export default async function ThemeEditorPage({
     return (
       <ErrorState
         pageTitle="Theme editor"
-        title="The editor could not open"
+        title="themes.editor.openFailed"
         message={error instanceof Error ? error.message : 'Unknown error'}
         hint="Does this store have a published theme?"
       />
