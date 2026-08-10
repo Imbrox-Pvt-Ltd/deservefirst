@@ -11,10 +11,15 @@
  * readable today — proven against the seed, where "Scheduled announcement" is
  * dated three days out and was being served.
  *
- * These pin the rule at the layer that has to enforce it. The SQL is checked
- * rather than the rows, because these queries paginate and count: filtering
- * after the fact would return short pages and wrong totals, which is a quieter
- * version of the same bug.
+ * **Batch 30 moved the rule from a SQL fragment to an expression.** It used to
+ * be a string this file matched with a regular expression; it is now a
+ * `Condition` the Query Adapter compiles, so these tests COMPILE it and read
+ * the result. That is the stronger claim: a fragment can look right and be
+ * assembled wrong, and only the compiled statement reaches a reader.
+ *
+ * The coverage test stays, because the failure it catches is a NEW query
+ * written later that filters on status alone — which is exactly how the
+ * original bug arrived.
  * Layer: tests.
  */
 
@@ -22,37 +27,96 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
+import { Binder } from '../../../dist/core/database/bind.js';
+import { mysqlDialect, postgresDialect } from '../../../dist/core/list-engine/dialect.js';
+import { LIVE_ARTICLE } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
+
 const source = readFileSync(
   new URL('../infrastructure/sql-storefront-data.ts', import.meta.url),
   'utf8',
 );
 
-/** Every statement in the file that reads posts. */
-const articleQueries = source
-  .split(/`/)
-  .filter((chunk) => chunk.includes('blog_posts') && /SELECT|FROM/i.test(chunk));
-
-test('the file reads posts in more than one place — so the rule cannot live in one', () => {
-  assert.ok(articleQueries.length >= 3, `found ${articleQueries.length} article statements`);
-});
-
-test('every statement that reads posts also checks the date', () => {
-  /**
-   * The failure this catches is a NEW query written later that filters on
-   * status alone — which is exactly how the original bug arrived.
-   */
-  for (const query of articleQueries) {
-    if (!/status.*=\s*'published'/s.test(query)) continue;
-    assert.match(
-      query,
-      /LIVE_ARTICLE/,
-      `a statement reads published posts without the date:\n${query.slice(0, 200)}`,
-    );
-  }
-});
+/** Compiles the predicate the way a statement would. */
+const compiled = (dialect, alias) => {
+  const bind = new Binder(dialect);
+  return { sql: LIVE_ARTICLE(alias).compile({ dialect, bind }), parameters: bind.parameters };
+};
 
 test('the predicate requires a date AND that it has arrived', () => {
-  const predicate = /const LIVE_ARTICLE[\s\S]{0,400}?\};/.exec(source)?.[0] ?? '';
-  assert.match(predicate, /IS NOT NULL/, 'a published post with no date is not live');
-  assert.match(predicate, /<=\s*CURRENT_TIMESTAMP/, 'the date has to have arrived');
+  const { sql } = compiled(mysqlDialect);
+
+  assert.match(sql, /`published_at` IS NOT NULL/, 'a published post with no date is not live');
+  assert.match(sql, /`published_at` <= CURRENT_TIMESTAMP\(3\)/, 'the date has to have arrived');
+  // Both halves, joined — either one alone lets a scheduled post through.
+  assert.match(sql, / AND /);
+});
+
+test('the predicate spells its clock for each engine', () => {
+  /**
+   * `CURRENT_TIMESTAMP(3)` is a MySQL spelling. A bare `CURRENT_TIMESTAMP`
+   * there is whole seconds, and `published_at` is `(3)` — so the "portable"
+   * form would compare a millisecond column against a truncated clock.
+   */
+  assert.match(compiled(postgresDialect).sql, /"published_at" <= CURRENT_TIMESTAMP\b/);
+  assert.match(compiled(mysqlDialect).sql, /`published_at` <= CURRENT_TIMESTAMP\(3\)/);
+});
+
+test('the predicate qualifies its column when a statement joins', () => {
+  // `articleByHandle` joins posts to blogs; an unqualified `published_at`
+  // there is ambiguous, and ambiguous is a runtime error on one engine and a
+  // silently wrong column on another.
+  assert.match(compiled(mysqlDialect, 'a').sql, /`a`\.`published_at`/);
+});
+
+test('the predicate binds nothing, so it cannot shift a statement’s parameters', () => {
+  // The clock is SQL, not a value. A bound timestamp would be the application's
+  // clock rather than the database's, and two servers drifting apart would
+  // disagree about which posts are live.
+  assert.deepEqual(compiled(mysqlDialect).parameters, []);
+});
+
+test('every read of posts in this file also applies the rule', () => {
+  /**
+   * Source-level on purpose: this is a claim about the FILE, not about one
+   * statement. A method added later that reads `blog_posts` and filters on
+   * status alone is the regression, and only reading the whole file can see it.
+   *
+   * Both forms count — the adapter chains migrated in Batch 30, and the
+   * template literals not yet migrated.
+   */
+  /**
+   * Split at METHOD boundaries, not by a window around each mention.
+   *
+   * A window was the first attempt and it did not work: it ran past the end of
+   * its own method into the next one, picked up that method's `LIVE_ARTICLE`,
+   * and reported a clean bill. A deliberately broken read — a new article query
+   * with the date removed — passed. A test that cannot fail is worse than no
+   * test, so the boundary is exact now.
+   */
+  const lines = source.split('\n');
+  const methods = [];
+  let current = null;
+
+  for (const line of lines) {
+    if (/^  (?:async |private |private async )?[a-zA-Z][A-Za-z0-9]*\(/.test(line)) {
+      if (current) methods.push(current.join('\n'));
+      current = [line];
+    } else if (current) {
+      current.push(line);
+    }
+  }
+  if (current) methods.push(current.join('\n'));
+
+  const reads = methods.filter(
+    (method) => method.includes('blog_posts') && /'published'/.test(method),
+  );
+
+  assert.ok(reads.length >= 3, `found ${reads.length} statements reading published posts`);
+  for (const read of reads) {
+    assert.match(
+      read,
+      /LIVE_ARTICLE/,
+      `a statement reads published posts without the date:\n${read.slice(0, 240)}`,
+    );
+  }
 });

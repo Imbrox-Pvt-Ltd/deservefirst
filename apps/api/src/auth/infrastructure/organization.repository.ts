@@ -13,9 +13,6 @@
  * Layer: infrastructure.
  */
 
-import { Binder, writerFor } from '../../core/database/bind';
-import type { QueryExecutor } from '../../core/list-engine';
-import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 
 interface Row extends Record<string, unknown> {}
 
@@ -57,15 +54,27 @@ export interface OrganizationProfile {
   readonly memberCount: number;
 }
 
-export class SqlOrganizationRepository {
-  constructor(
-    private readonly executor: QueryExecutor,
-    private readonly dialect: SqlDialect = postgresDialect,
-  ) {}
+import {
+  add,
+  and,
+  as,
+  caseWhen,
+  col,
+  compare,
+  countDistinct,
+  isNull,
+  now,
+  or,
+  type Query,
+} from '../../core/query';
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
+export class SqlOrganizationRepository {
+  /**
+   * Organisation-scoped tables, none of which carries a `store_id` — so every
+   * statement is `scope: 'none'` and the organisation id the caller passes is
+   * the predicate that matters.
+   */
+  constructor(private readonly query: Query) {}
 
   private text(value: unknown): string | null {
     return value === null || value === undefined || String(value).trim() === ''
@@ -74,15 +83,12 @@ export class SqlOrganizationRepository {
   }
 
   async profile(organizationId: string): Promise<OrganizationProfile | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('version')}
-        FROM ${this.q('organizations')}
-        WHERE ${this.q('id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    const organization = rows[0];
+    const organization = await this.query
+      .table<Row>('organizations', { scope: 'none' })
+      .select('id', 'name', 'version')
+      .where('id', organizationId)
+      .whereNull('deleted_at')
+      .first();
     if (!organization) return null;
 
     const [entities, stores, memberCount] = await Promise.all([
@@ -106,22 +112,39 @@ export class SqlOrganizationRepository {
    *
    * The registration NUMBER is deliberately not selected — nobody reads one off
    * a settings page, and every export it lands in is one more place it can
-   * leak. Whether one is on file is selected, because the form collects it: a
+   * leak. WHETHER one is on file is selected, because the form collects it: a
    * merchant who typed a tax id and saw no trace of it afterwards had no way to
    * tell whether it had been stored, which is its own kind of dishonest screen.
    */
   private async entities(organizationId: string): Promise<readonly OrganizationBusinessEntity[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('country_code')},
-            ${this.q('company_type')}, ${this.q('archived_at')},
-            CASE WHEN ${this.q('tax_registration_id')} IS NULL
-                   OR ${this.q('tax_registration_id')} = '' THEN 0 ELSE 1 END AS ${this.q('has_tax_id')}
-        FROM ${this.q('business_entities')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('name')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('business_entities', { scope: 'none' })
+      .select(
+        'id',
+        'name',
+        'country_code',
+        'company_type',
+        'archived_at',
+        as(
+          caseWhen(
+            [
+              {
+                when: or(
+                  isNull(col('tax_registration_id')),
+                  compare(col('tax_registration_id'), '=', ''),
+                ),
+                then: 0,
+              },
+            ],
+            1,
+          ),
+          'has_tax_id',
+        ),
+      )
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      .orderBy('name', 'ASC')
+      .get();
 
     return rows.map((row) => ({
       id: String(row.id),
@@ -134,15 +157,13 @@ export class SqlOrganizationRepository {
   }
 
   private async stores(organizationId: string): Promise<readonly OrganizationStore[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('name')}, ${this.q('type')},
-            ${this.q('status')}, ${this.q('business_entity_id')}
-        FROM ${this.q('stores')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('name')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('stores', { scope: 'none' })
+      .select('id', 'handle', 'name', 'type', 'status', 'business_entity_id')
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      .orderBy('name', 'ASC')
+      .get();
 
     return rows.map((row) => ({
       id: String(row.id),
@@ -163,22 +184,13 @@ export class SqlOrganizationRepository {
    * the caller can tell "gone" from "changed underneath you".
    */
   async rename(organizationId: string, name: string, expectedVersion: number): Promise<boolean> {
-    const writer = writerFor(this.executor, 'renaming an organisation');
-    const bind = new Binder(this.dialect);
-
-    const sql = `UPDATE ${this.q('organizations')}
-        SET ${this.q('name')} = ${bind.add(name)},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('id')} = ${bind.add(organizationId)}
-          AND ${this.q('version')} = ${bind.add(expectedVersion)}
-          AND ${this.q('deleted_at')} IS NULL`;
-
-    const statement = bind.finish(sql);
-    // `execute` answers `{ affectedRows }`, not a number — coercing the object
-    // gave NaN, so a rename that worked reported a version conflict.
-    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
-    return affectedRows > 0;
+    const affected = await this.query
+      .table('organizations', { scope: 'none' })
+      .where('id', organizationId)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({ name, updated_at: now(), version: add(col('version'), 1) });
+    return affected > 0;
   }
 
   /**
@@ -199,21 +211,21 @@ export class SqlOrganizationRepository {
       taxRegistrationId: string | null;
     },
   ): Promise<void> {
-    const writer = writerFor(this.executor, 'adding a business entity');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('business_entities')}
-        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('name')}, ${this.q('country_code')}, ${this.q('company_type')},
-         ${this.q('tax_registration_id')}, ${this.q('archived_at')})
-      VALUES (${bind.add(entity.id)}, ${bind.add(organizationId)}, ${bind.add(null)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(entity.name)}, ${bind.add(entity.countryCode)},
-              ${bind.add(entity.companyType)}, ${bind.add(entity.taxRegistrationId)}, ${bind.add(null)})`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.query.table('business_entities', { scope: 'none' }).insert([
+      {
+        id: entity.id,
+        organization_id: organizationId,
+        handle: null,
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        name: entity.name,
+        country_code: entity.countryCode,
+        company_type: entity.companyType,
+        tax_registration_id: entity.taxRegistrationId,
+        archived_at: null,
+      },
+    ]);
   }
 
   /**
@@ -229,35 +241,27 @@ export class SqlOrganizationRepository {
     entityId: string,
     archived: boolean,
   ): Promise<boolean> {
-    const writer = writerFor(this.executor, 'archiving a business entity');
-    const bind = new Binder(this.dialect);
-
-    const sql = `UPDATE ${this.q('business_entities')}
-        SET ${this.q('archived_at')} = ${archived ? 'CURRENT_TIMESTAMP(3)' : 'NULL'},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('id')} = ${bind.add(entityId)}
-          AND ${this.q('deleted_at')} IS NULL`;
-
-    const statement = bind.finish(sql);
-    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
-    return affectedRows > 0;
+    const affected = await this.query
+      .table('business_entities', { scope: 'none' })
+      .where('organization_id', organizationId)
+      .where('id', entityId)
+      .whereNull('deleted_at')
+      .update({
+        archived_at: archived ? now() : null,
+        updated_at: now(),
+        version: add(col('version'), 1),
+      });
+    return affected > 0;
   }
 
   /** How many live stores trade as this entity — asked before archiving one. */
   async storesUsingEntity(organizationId: string, entityId: string): Promise<number> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT COUNT(*) AS total FROM ${this.q('stores')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('business_entity_id')} = ${bind.add(entityId)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<{ total: number | string }>(
-      statement.sql,
-      statement.parameters,
-    );
-    return Number(rows[0]?.total ?? 0);
+    return this.query
+      .table('stores', { scope: 'none' })
+      .where('organization_id', organizationId)
+      .where('business_entity_id', entityId)
+      .whereNull('deleted_at')
+      .count();
   }
 
   /**
@@ -269,33 +273,38 @@ export class SqlOrganizationRepository {
    * identical rows apart.
    */
   async members(organizationId: string): Promise<readonly OrganizationMember[]> {
-    const bind = new Binder(this.dialect);
-    const organization = bind.add(organizationId);
-    const forRoles = bind.add(organizationId);
+    const rows = await this.query
+      .table<Row>('memberships', { scope: 'none', alias: 'm' })
+      .select(
+        as(col('m.user_id'), 'user_id'),
+        as(col('u.email'), 'email'),
+        as(col('u.first_name'), 'first_name'),
+        as(col('u.last_name'), 'last_name'),
+        as(col('m.status'), 'status'),
+        as(col('m.store_id'), 'store_id'),
+        as(col('r.name'), 'role_name'),
+      )
+      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
+      .leftJoin(
+        'role_assignments',
+        and(
+          compare(col('ra.user_id'), '=', col('m.user_id')),
+          compare(col('ra.organization_id'), '=', organizationId),
+        ),
+        'ra',
+      )
+      .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('m.organization_id', organizationId)
+      .whereNull('m.deleted_at')
+      // Same rule as the count: an invitation is not a seat until accepted.
+      .whereCondition(or(isNull(col('m.status')), compare(col('m.status'), '=', 'active')))
+      .orderBy('u.email', 'ASC')
+      .get();
 
-    const sql = `SELECT m.${this.q('user_id')} AS ${this.q('user_id')},
-            u.${this.q('email')} AS ${this.q('email')},
-            u.${this.q('first_name')} AS ${this.q('first_name')},
-            u.${this.q('last_name')} AS ${this.q('last_name')},
-            m.${this.q('status')} AS ${this.q('status')},
-            m.${this.q('store_id')} AS ${this.q('store_id')},
-            r.${this.q('name')} AS ${this.q('role_name')}
-        FROM ${this.q('memberships')} m
-        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
-        LEFT JOIN ${this.q('role_assignments')} ra
-          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
-         AND ra.${this.q('organization_id')} = ${forRoles}
-        LEFT JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE m.${this.q('organization_id')} = ${organization}
-          AND m.${this.q('deleted_at')} IS NULL
-          -- Same rule as the count: an invitation is not a seat until accepted.
-          AND (m.${this.q('status')} IS NULL OR m.${this.q('status')} = ${bind.add('active')})
-        ORDER BY u.${this.q('email')} ASC`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-
-    const byUser = new Map<string, { member: OrganizationMember; stores: Set<string>; roles: Set<string> }>();
+    const byUser = new Map<
+      string,
+      { member: OrganizationMember; stores: Set<string>; roles: Set<string> }
+    >();
     for (const row of rows) {
       const userId = String(row.user_id);
       const entry = byUser.get(userId);
@@ -339,27 +348,19 @@ export class SqlOrganizationRepository {
    *
    * A count rather than the list: who they are is the Users screen's question,
    * and answering it here would be a second place that has to agree about it.
+   *
+   * **Seats, not rows.** Once invitations existed, a `pending` membership
+   * started counting as a colleague — so the screen said "3 people" for an
+   * organisation two people could sign into.
    */
   private async memberCount(organizationId: string): Promise<number> {
-    const bind = new Binder(this.dialect);
-    /**
-     * Seats, not rows.
-     *
-     * Once invitations existed, a `pending` membership started counting as a
-     * colleague — so the screen said "3 people" for an organisation two people
-     * could sign into. Somebody invited is on the Invitations list until they
-     * accept, and nowhere else.
-     */
-    const sql = `SELECT COUNT(DISTINCT ${this.q('user_id')}) AS total
-        FROM ${this.q('memberships')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-          AND (${this.q('status')} IS NULL OR ${this.q('status')} = ${bind.add('active')})`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<{ total: number | string }>(
-      statement.sql,
-      statement.parameters,
-    );
+    const rows = await this.query
+      .table<{ total: number | string }>('memberships', { scope: 'none' })
+      .select(as(countDistinct('user_id'), 'total'))
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      .whereCondition(or(isNull(col('status')), compare(col('status'), '=', 'active')))
+      .get();
     return Number(rows[0]?.total ?? 0);
   }
 }

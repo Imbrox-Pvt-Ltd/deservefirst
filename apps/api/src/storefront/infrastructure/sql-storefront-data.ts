@@ -26,6 +26,16 @@ import { Binder, writerFor } from '../../core/database/bind';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { requireStoreContext } from '../../core/tenant-context';
 import {
+  and,
+  col,
+  compare,
+  isNotNull,
+  now as sqlNow,
+  star,
+  Query,
+  type Condition as SqlCondition,
+} from '../../core/query';
+import {
   allProductsCollection,
   isAllProducts,
   isRequestToken,
@@ -73,9 +83,9 @@ interface Row extends Record<string, unknown> {}
  * pages and wrong totals. The rule is the same one; this is where it has to be
  * enforced.
  */
-const LIVE_ARTICLE = (alias?: string): string => {
-  const column = alias ? `${alias}.\`published_at\`` : '\`published_at\`';
-  return `AND ${column} IS NOT NULL AND ${column} <= CURRENT_TIMESTAMP(3)`;
+export const LIVE_ARTICLE = (alias?: string): SqlCondition => {
+  const column = alias ? `${alias}.published_at` : 'published_at';
+  return and(isNotNull(col(column)), compare(col(column), '<=', sqlNow()));
 };
 
 export class SqlStorefrontData implements StorefrontData {
@@ -83,6 +93,16 @@ export class SqlStorefrontData implements StorefrontData {
     private readonly executor: QueryExecutor,
     private readonly storefrontHost: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The Query Adapter, for the statements migrated so far.
+     *
+     * Built from the executor this class already holds when one is not passed,
+     * so no construction site changed. `blog_posts` and `blogs` are declared
+     * store-scoped, which is what lets the article reads stop naming a tenant.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['blog_posts', 'blogs'],
+    }),
   ) {}
 
   private q(name: string): string {
@@ -274,19 +294,16 @@ export class SqlStorefrontData implements StorefrontData {
    * whichever row came back first.
    */
   async articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT a.* FROM ${this.q('blog_posts')} a
-         JOIN ${this.q('blogs')} b ON b.${this.q('id')} = a.${this.q('blog_id')}
-        WHERE a.${this.q('store_id')} = ${this.p(1)}
-          AND b.${this.q('handle')} = ${this.p(2)}
-          AND a.${this.q('handle')} = ${this.p(3)}
-          AND a.${this.q('status')} = 'published'
-          ${LIVE_ARTICLE('a')}
-          AND a.${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), blogHandle, handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('blog_posts', { alias: 'a' })
+      .select(star('a'))
+      .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
+      .where('b.handle', blogHandle)
+      .where('a.handle', handle)
+      .where('a.status', 'published')
+      .whereCondition(LIVE_ARTICLE('a'))
+      .whereNull('a.deleted_at')
+      .first();
     return row ? toArticle(row) : null;
   }
 
@@ -333,29 +350,35 @@ export class SqlStorefrontData implements StorefrontData {
    * paginated list that reorders itself shows some posts twice and others never.
    */
   articlesOfBlog(blogId: string): readonly ArticleRow[] {
-    return this.executor.query<Row>(
-      `SELECT * FROM ${this.q('blog_posts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('blog_id')} = ${this.p(2)}
-          AND ${this.q('status')} = 'published'
-          ${LIVE_ARTICLE()}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('published_at')} DESC, ${this.q('id')} DESC
-        LIMIT 250`,
-      [this.storeId(), blogId],
-    ).then((rows) => rows.map(toArticle)) as unknown as readonly ArticleRow[];
+    return this.query
+      .table<Row>('blog_posts')
+      .where('blog_id', blogId)
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(250)
+      .get()
+      .then((rows) => rows.map(toArticle)) as unknown as readonly ArticleRow[];
   }
 
   articleCountOfBlog(blogId: string): number {
-    return this.executor.query<Row>(
-      `SELECT COUNT(*) AS n FROM ${this.q('blog_posts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('blog_id')} = ${this.p(2)}
-          AND ${this.q('status')} = 'published'
-          ${LIVE_ARTICLE()}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId(), blogId],
-    ).then((rows) => Number(rows[0]?.n ?? 0)) as unknown as number;
+    /**
+     * The same predicate as the list, including the date.
+     *
+     * B25-002 was found on exactly this method: five article statements had the
+     * visibility rule and the COUNT used for paging did not, so a blog
+     * advertised a page that was not there. Sharing one `LIVE_ARTICLE`
+     * condition is what makes them agree.
+     */
+    return this.query
+      .table('blog_posts')
+      .where('blog_id', blogId)
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .count() as unknown as number;
   }
 
   /**
@@ -366,17 +389,13 @@ export class SqlStorefrontData implements StorefrontData {
    * id is an implementation detail of the row.
    */
   blogOfArticle(blogId: string): BlogRow | null {
-    return this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('title')},
-              ${this.q('comment_policy')}
-         FROM ${this.q('blogs')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), blogId],
-    ).then((rows) => {
-      const row = rows[0];
+    return this.query
+      .table<Row>('blogs')
+      .select('id', 'handle', 'title', 'comment_policy')
+      .where('id', blogId)
+      .whereNull('deleted_at')
+      .first()
+      .then((row) => {
       return row
         ? {
             id: String(row.id),

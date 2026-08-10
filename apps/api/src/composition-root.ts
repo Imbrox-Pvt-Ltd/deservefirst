@@ -677,7 +677,7 @@ export async function bootstrap(): Promise<Platform> {
       }
     },
   });
-  const partnerRecords = new SqlPartnerRepository(executor, dialect);
+  const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,
     publish: async (event) => {
@@ -1859,7 +1859,7 @@ export async function bootstrap(): Promise<Platform> {
      * synchronised. The day one of these is too big to hold is the day a search
      * provider earns its keep.
      */
-    organizations: new SqlOrganizationRepository(executor, dialect),
+    organizations: new SqlOrganizationRepository(query),
     /**
      * Invitations. The repository is one object serving every port the service
      * declares, because they are all the same handful of tables — splitting it

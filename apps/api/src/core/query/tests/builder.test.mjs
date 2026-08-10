@@ -28,9 +28,14 @@ import {
 import {
   as,
   caseWhen,
+  coalesce,
   col,
   compare,
   count,
+  escapeLikeTerm,
+  exists,
+  like,
+  lower,
   now,
   or,
   sub,
@@ -325,4 +330,66 @@ test('or() and nested conditions compile with their values in order', () => {
   );
 
   assert.deepEqual(my.parameters, ['active', 'disabled', 's1']);
+});
+
+// --- the vocabulary the storefront needs ------------------------------------
+
+test('coalesce, lower and like spell themselves on both engines', () => {
+  const { pg, my } = both((q) =>
+    q
+      .whereCondition(compare(coalesce(col('compare_at_minor'), 0), '<', 10000))
+      .whereCondition(like('title', '%rain%'))
+      .toSelect(),
+  );
+
+  assert.match(pg.sql, /COALESCE\("compare_at_minor", \$\d+\) < \$\d+/);
+  assert.match(my.sql, /COALESCE\(`compare_at_minor`, \?\) < \?/);
+  assert.match(my.sql, /`title` LIKE \?/);
+  // The fallback binds before the comparison value, because it is written first.
+  assert.deepEqual(my.parameters, [0, 10000, '%rain%']);
+});
+
+test('a user’s own wildcards are escaped, not honoured', () => {
+  /**
+   * A merchant searching for `50%` means the characters. Without escaping, the
+   * `%` is "anything after 50" and the search quietly returns the catalogue.
+   */
+  assert.equal(escapeLikeTerm('50%'), '50\\%');
+  assert.equal(escapeLikeTerm('a_b'), 'a\\_b');
+  assert.equal(escapeLikeTerm('back\\slash'), 'back\\\\slash');
+});
+
+test('NOT LIKE is its own thing, not a negated string', () => {
+  const { my } = both((q) => q.whereCondition(like('title', '%x%', true)).toSelect());
+  assert.match(my.sql, /`title` NOT LIKE \?/);
+});
+
+test('a subquery binds its values in the outer statement’s order', () => {
+  /**
+   * The reason `exists` takes a builder rather than SQL text. A subquery
+   * written as a string would collect its values separately, and on MySQL —
+   * where every placeholder is positional — the outer and inner lists would
+   * interleave wrongly. Here there is one binder and one order.
+   */
+  const { my } = both((q) =>
+    q
+      .where('store_id', 's1')
+      .whereCondition(
+        exists(
+          new TableQuery(recorder(), mysqlDialect, 'products_tags', 't')
+            .select('id')
+            .where('t.tag', 'sale'),
+        ),
+      )
+      .where('status', 'active')
+      .toSelect(),
+  );
+
+  assert.match(my.sql, /EXISTS \(SELECT/);
+  assert.deepEqual(my.parameters, ['s1', 'sale', 'active'], my.sql);
+});
+
+test('lower() wraps whatever it is given', () => {
+  const { pg } = both((q) => q.select(as(lower(col('vendor')), 'v')).toSelect());
+  assert.match(pg.sql, /LOWER\("vendor"\) AS "v"/);
 });

@@ -845,8 +845,6 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/apps/infrastructure/app.repository.ts',
   'apps/api/src/auth/infrastructure/identity.repository.ts',
   'apps/api/src/auth/infrastructure/invitation.repository.ts',
-  'apps/api/src/auth/infrastructure/organization.repository.ts',
-  'apps/api/src/auth/infrastructure/partner.repository.ts',
   'apps/api/src/auth/infrastructure/system-role-sync.ts',
   'apps/api/src/billing/infrastructure/index.ts',
   'apps/api/src/functions/infrastructure/deployment.repository.ts',

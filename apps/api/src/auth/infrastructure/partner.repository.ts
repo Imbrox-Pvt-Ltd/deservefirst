@@ -11,7 +11,6 @@
 
 import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
-import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import type {
   Partner,
@@ -99,68 +98,41 @@ function toLink(row: LinkRow): PartnerStoreLink {
   };
 }
 
+import { add, as, col, compare, star, type Query } from '../../core/query';
+
 export class SqlPartnerRepository {
-  constructor(
-    private readonly executor: QueryExecutor,
-    private readonly dialect: SqlDialect = postgresDialect,
-  ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
-
   /**
-   * Rows actually changed — Postgres reports it via RETURNING, MySQL via the
-   * driver. The same shape the aggregate repository uses, because deciding a
-   * version check any other way is not safe under concurrency.
+   * Partners are organisation-level, not store-level, and none of these tables
+   * carries a `store_id` — so every statement here is `scope: 'none'` and the
+   * predicate that matters is the partner or user id the caller passes.
+   *
+   * The hand-rolled `runWrite` this replaces branched on the dialect to pick
+   * between `RETURNING` and the driver's affected count. That branch is the
+   * adapter's now: `update()` reports what it changed on either engine.
    */
-  private async runWrite(sql: string, parameters: readonly unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(
-        `${sql} RETURNING ${this.q('id')}`,
-        parameters,
-      );
-      return rows.length;
-    }
-
-    const writable = this.executor as unknown as {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-    };
-    if (typeof writable.execute !== 'function') {
-      throw new Error(
-        'This executor cannot report affected rows, so optimistic concurrency cannot be enforced.',
-      );
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
-  }
+  constructor(private readonly query: Query) {}
 
   async findById(id: PartnerId): Promise<Partner | null> {
-    const rows = await this.executor.query<PartnerRow>(
-      `SELECT * FROM ${this.q('partners')} WHERE ${this.q('id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [id],
-    );
-    return rows[0] ? toPartner(rows[0]) : null;
+    const row = await this.query
+      .table<PartnerRow>('partners', { scope: 'none' })
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    return row ? toPartner(row) : null;
   }
 
   async insert(partner: Partner): Promise<void> {
-    const columns = ['id', 'owner_user_id', 'name', 'status', 'payout_currency', 'website_url', 'version'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('partners')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        partner.id,
-        partner.ownerUserId,
-        partner.name,
-        partner.status,
-        partner.payoutCurrency,
-        partner.websiteUrl,
-        partner.version,
-      ],
-    );
+    await this.query.table('partners', { scope: 'none' }).insert([
+      {
+        id: partner.id,
+        owner_user_id: partner.ownerUserId,
+        name: partner.name,
+        status: partner.status,
+        payout_currency: partner.payoutCurrency,
+        website_url: partner.websiteUrl,
+        version: partner.version,
+      },
+    ]);
   }
 
   /**
@@ -171,25 +143,20 @@ export class SqlPartnerRepository {
    * under concurrency: a re-read can see the winner's value and conclude it won.
    */
   async update(partner: Partner): Promise<boolean> {
-    const affected = await this.runWrite(
-      `UPDATE ${this.q('partners')} SET
-         ${this.q('name')} = ${this.p(1)},
-         ${this.q('status')} = ${this.p(2)},
-         ${this.q('payout_currency')} = ${this.p(3)},
-         ${this.q('website_url')} = ${this.p(4)},
-         ${this.q('owner_user_id')} = ${this.p(5)},
-         ${this.q('version')} = ${this.q('version')} + 1
-       WHERE ${this.q('id')} = ${this.p(6)} AND ${this.q('version')} = ${this.p(7)}`,
-      [
-        partner.name,
-        partner.status,
-        partner.payoutCurrency,
-        partner.websiteUrl,
-        partner.ownerUserId,
-        partner.id,
-        partner.version,
-      ],
-    );
+    const affected = await this.query
+      .table('partners', { scope: 'none' })
+      .where('id', partner.id)
+      // The version is the guard, in the WHERE. A re-read can see the winner's
+      // value and conclude it won.
+      .where('version', partner.version)
+      .update({
+        name: partner.name,
+        status: partner.status,
+        payout_currency: partner.payoutCurrency,
+        website_url: partner.websiteUrl,
+        owner_user_id: partner.ownerUserId,
+        version: add(col('version'), 1),
+      });
     return affected > 0;
   }
 
@@ -203,15 +170,22 @@ export class SqlPartnerRepository {
      * partner, and dropping the row would make somebody disappear from a team
      * they can still act on. They show as their id, which is at least true.
      */
-    const rows = await this.executor.query<StaffRow & { email?: unknown; first_name?: unknown; last_name?: unknown }>(
-      `SELECT s.*, u.${this.q('email')} AS email,
-              u.${this.q('first_name')} AS first_name, u.${this.q('last_name')} AS last_name
-         FROM ${this.q('partner_staff')} s
-         LEFT JOIN ${this.q('users')} u ON u.${this.q('id')} = s.${this.q('user_id')}
-        WHERE s.${this.q('partner_id')} = ${this.p(1)} AND s.${this.q('deleted_at')} IS NULL
-        ORDER BY s.${this.q('created_at')} ASC`,
-      [partnerId],
-    );
+    const rows = await this.query
+      .table<StaffRow & { email?: unknown; first_name?: unknown; last_name?: unknown }>(
+        'partner_staff',
+        { scope: 'none', alias: 's' },
+      )
+      .select(
+        star('s'),
+        as(col('u.email'), 'email'),
+        as(col('u.first_name'), 'first_name'),
+        as(col('u.last_name'), 'last_name'),
+      )
+      .leftJoin('users', compare(col('u.id'), '=', col('s.user_id')), 'u')
+      .where('s.partner_id', partnerId)
+      .whereNull('s.deleted_at')
+      .orderBy('s.created_at', 'ASC')
+      .get();
 
     return rows.map((row) => {
       const full = [row.first_name, row.last_name]
@@ -227,20 +201,22 @@ export class SqlPartnerRepository {
   }
 
   async insertStaff(partnerId: PartnerId, member: PartnerStaff): Promise<void> {
-    const columns = ['id', 'partner_id', 'user_id', 'role', 'status'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('partner_staff')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [member.id, partnerId, member.userId, member.role, member.status],
-    );
+    await this.query.table('partner_staff', { scope: 'none' }).insert([
+      {
+        id: member.id,
+        partner_id: partnerId,
+        user_id: member.userId,
+        role: member.role,
+        status: member.status,
+      },
+    ]);
   }
 
   async saveStaff(member: PartnerStaff): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('partner_staff')} SET ${this.q('role')} = ${this.p(1)}, ${this.q('status')} = ${this.p(2)}
-        WHERE ${this.q('id')} = ${this.p(3)}`,
-      [member.role, member.status, member.id],
-    );
+    await this.query
+      .table('partner_staff', { scope: 'none' })
+      .where('id', member.id)
+      .update({ role: member.role, status: member.status });
   }
 
   /**
@@ -250,16 +226,20 @@ export class SqlPartnerRepository {
    * how a request learns it is being made by partner staff at all.
    */
   async partnersFor(userId: UserId): Promise<readonly { partner: Partner; member: PartnerStaff }[]> {
-    const rows = await this.executor.query<PartnerRow & StaffRow>(
-      `SELECT p.*, s.${this.q('id')} AS staff_id, s.${this.q('role')} AS staff_role, s.${this.q('status')} AS staff_status
-         FROM ${this.q('partner_staff')} s
-         JOIN ${this.q('partners')} p ON p.${this.q('id')} = s.${this.q('partner_id')}
-        WHERE s.${this.q('user_id')} = ${this.p(1)}
-          AND s.${this.q('status')} = 'active'
-          AND s.${this.q('deleted_at')} IS NULL
-          AND p.${this.q('deleted_at')} IS NULL`,
-      [userId],
-    );
+    const rows = await this.query
+      .table<PartnerRow & StaffRow>('partner_staff', { scope: 'none', alias: 's' })
+      .select(
+        star('p'),
+        as(col('s.id'), 'staff_id'),
+        as(col('s.role'), 'staff_role'),
+        as(col('s.status'), 'staff_status'),
+      )
+      .join('partners', compare(col('p.id'), '=', col('s.partner_id')), 'p')
+      .where('s.user_id', userId)
+      .where('s.status', 'active')
+      .whereNull('s.deleted_at')
+      .whereNull('p.deleted_at')
+      .get();
 
     return rows.map((row: PartnerRow & StaffRow) => ({
       partner: toPartner(row),
@@ -284,14 +264,17 @@ export class SqlPartnerRepository {
   async linksFor(
     partnerId: PartnerId,
   ): Promise<readonly { link: PartnerStoreLink; storeName: string | null; storeHandle: string | null }[]> {
-    const rows = await this.executor.query<LinkRow & { store_name: string | null; store_handle: string | null }>(
-      `SELECT l.*, s.${this.q('name')} AS store_name, s.${this.q('handle')} AS store_handle
-         FROM ${this.q('partner_store_links')} l
-         LEFT JOIN ${this.q('stores')} s ON s.${this.q('id')} = l.${this.q('store_id')}
-        WHERE l.${this.q('partner_id')} = ${this.p(1)} AND l.${this.q('deleted_at')} IS NULL
-        ORDER BY l.${this.q('requested_at')} DESC`,
-      [partnerId],
-    );
+    const rows = await this.query
+      .table<LinkRow & { store_name: string | null; store_handle: string | null }>(
+        'partner_store_links',
+        { scope: 'none', alias: 'l' },
+      )
+      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'))
+      .leftJoin('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
+      .where('l.partner_id', partnerId)
+      .whereNull('l.deleted_at')
+      .orderBy('l.requested_at', 'DESC')
+      .get();
     return rows.map((row: LinkRow & { store_name: string | null; store_handle: string | null }) => ({
       link: toLink(row),
       // Null when the store was deleted out from under the link — shown as
@@ -316,28 +299,32 @@ export class SqlPartnerRepository {
   async storeByHandle(
     handle: string,
   ): Promise<{ id: StoreId; name: string; handle: string } | null> {
-    const rows = await this.executor.query<{ id: string; name: string; handle: string }>(
-      `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('handle')}
-         FROM ${this.q('stores')}
-        WHERE ${this.q('handle')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [handle],
-    );
-    const row = rows[0];
+    const row = await this.query
+      .table<{ id: string; name: string; handle: string }>('stores', { scope: 'none' })
+      .select('id', 'name', 'handle')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .first();
     return row ? { id: row.id as StoreId, name: row.name, handle: row.handle } : null;
   }
 
   /** The partners asking for, or holding, access to one store. */
-  async linksForStore(storeId: StoreId): Promise<readonly { partnerId: PartnerId; partnerName: string; link: PartnerStoreLink }[]> {
-    const rows = await this.executor.query<LinkRow & { partner_name: string }>(
-      `SELECT l.*, p.${this.q('name')} AS partner_name
-         FROM ${this.q('partner_store_links')} l
-         JOIN ${this.q('partners')} p ON p.${this.q('id')} = l.${this.q('partner_id')}
-        WHERE l.${this.q('store_id')} = ${this.p(1)} AND l.${this.q('deleted_at')} IS NULL
-        ORDER BY l.${this.q('requested_at')} DESC`,
-      [storeId],
-    );
-    return rows.map((row: LinkRow & { partner_name: string }) => ({
+  async linksForStore(
+    storeId: StoreId,
+  ): Promise<readonly { partnerId: PartnerId; partnerName: string; link: PartnerStoreLink }[]> {
+    const rows = await this.query
+      .table<LinkRow & { partner_name: string }>('partner_store_links', {
+        scope: 'none',
+        alias: 'l',
+      })
+      .select(star('l'), as(col('p.name'), 'partner_name'))
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .where('l.store_id', storeId)
+      .whereNull('l.deleted_at')
+      .orderBy('l.requested_at', 'DESC')
+      .get();
+
+    return rows.map((row) => ({
       partnerId: row.partner_id as PartnerId,
       partnerName: row.partner_name,
       link: toLink(row),
@@ -345,68 +332,53 @@ export class SqlPartnerRepository {
   }
 
   async findLink(partnerId: PartnerId, storeId: StoreId): Promise<PartnerStoreLink | null> {
-    const rows = await this.executor.query<LinkRow>(
-      `SELECT * FROM ${this.q('partner_store_links')}
-        WHERE ${this.q('partner_id')} = ${this.p(1)} AND ${this.q('store_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [partnerId, storeId],
-    );
-    return rows[0] ? toLink(rows[0]) : null;
+    const row = await this.query
+      .table<LinkRow>('partner_store_links', { scope: 'none' })
+      .where('partner_id', partnerId)
+      .where('store_id', storeId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? toLink(row) : null;
   }
 
   async findLinkById(id: string): Promise<{ partnerId: PartnerId; link: PartnerStoreLink } | null> {
-    const rows = await this.executor.query<LinkRow>(
-      `SELECT * FROM ${this.q('partner_store_links')} WHERE ${this.q('id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [id],
-    );
-    return rows[0] ? { partnerId: rows[0].partner_id as PartnerId, link: toLink(rows[0]) } : null;
+    const row = await this.query
+      .table<LinkRow>('partner_store_links', { scope: 'none' })
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    return row ? { partnerId: row.partner_id as PartnerId, link: toLink(row) } : null;
   }
 
   async insertLink(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
-    const columns = [
-      'id', 'partner_id', 'store_id', 'status', 'access_level', 'permissions',
-      'created_by_partner', 'requested_at', 'decided_at', 'revoked_reason',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('partner_store_links')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        link.id,
-        partnerId,
-        link.storeId,
-        link.status,
-        link.accessLevel,
-        JSON.stringify(link.permissions),
-        link.createdByPartner,
-        link.requestedAt,
-        link.decidedAt,
-        link.revokedReason,
-      ],
-    );
+    await this.query.table('partner_store_links', { scope: 'none' }).insert([
+      {
+        id: link.id,
+        partner_id: partnerId,
+        store_id: link.storeId,
+        status: link.status,
+        access_level: link.accessLevel,
+        permissions: JSON.stringify(link.permissions),
+        created_by_partner: link.createdByPartner,
+        requested_at: link.requestedAt,
+        decided_at: link.decidedAt,
+        revoked_reason: link.revokedReason,
+      },
+    ]);
   }
 
   async saveLink(link: PartnerStoreLink): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('partner_store_links')} SET
-         ${this.q('status')} = ${this.p(1)},
-         ${this.q('access_level')} = ${this.p(2)},
-         ${this.q('permissions')} = ${this.p(3)},
-         ${this.q('created_by_partner')} = ${this.p(4)},
-         ${this.q('requested_at')} = ${this.p(5)},
-         ${this.q('decided_at')} = ${this.p(6)},
-         ${this.q('revoked_reason')} = ${this.p(7)}
-       WHERE ${this.q('id')} = ${this.p(8)}`,
-      [
-        link.status,
-        link.accessLevel,
-        JSON.stringify(link.permissions),
-        link.createdByPartner,
-        link.requestedAt,
-        link.decidedAt,
-        link.revokedReason,
-        link.id,
-      ],
-    );
+    await this.query
+      .table('partner_store_links', { scope: 'none' })
+      .where('id', link.id)
+      .update({
+        status: link.status,
+        access_level: link.accessLevel,
+        permissions: JSON.stringify(link.permissions),
+        created_by_partner: link.createdByPartner,
+        requested_at: link.requestedAt,
+        decided_at: link.decidedAt,
+        revoked_reason: link.revokedReason,
+      });
   }
 }

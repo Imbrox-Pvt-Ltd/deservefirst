@@ -75,6 +75,23 @@ export function quoteColumn(dialect: SqlDialect, name: string): string {
     .join('.');
 }
 
+/**
+ * Every column of a table, optionally one alias's.
+ *
+ * `star('s')` is `s.*`. Present because a join that projects one side whole and
+ * names a few columns from the other is a real and common shape, and without it
+ * a caller has to list forty columns or drop back to a string.
+ *
+ * `reads` is empty on purpose: a star reads everything, so claiming a specific
+ * column would be a lie the assignment-ordering rule then acts on.
+ */
+export function star(alias?: string): Expression {
+  return {
+    reads: [],
+    compile: ({ dialect }) => (alias ? `${dialect.quoteIdentifier(alias)}.*` : '*'),
+  };
+}
+
 /** A column reference. Quoted by the dialect, qualified if the query says so. */
 export function col(name: string): Expression {
   return {
@@ -247,6 +264,74 @@ export function contains(column: string, term: string): Condition {
   };
 }
 
+/**
+ * `COALESCE(x, fallback)` — the value, or the fallback when it is null.
+ *
+ * The storefront's collection rules need it: a null compare-at price reads as
+ * zero, exactly as the domain's `valueFor` does, so "compare-at price under
+ * 100" includes the products that have no compare-at price at all. Written as
+ * an expression so that rule lives in one place rather than in a string.
+ */
+export function coalesce(value: Valued, fallback: Valued): Expression {
+  const a = valueOf(value);
+  const b = valueOf(fallback);
+  return {
+    reads: [...a.reads, ...b.reads],
+    compile: (context) => `COALESCE(${a.compile(context)}, ${b.compile(context)})`,
+  };
+}
+
+/** Lower-cased, for comparisons a collation does not already fold. */
+export function lower(value: Valued): Expression {
+  const inner = valueOf(value);
+  return {
+    reads: inner.reads,
+    compile: (context) => `LOWER(${inner.compile(context)})`,
+  };
+}
+
+/**
+ * A pattern match, with the pattern's wildcards escaped by the CALLER.
+ *
+ * `like` takes a finished pattern rather than a term plus a mode, because
+ * "starts with", "ends with" and "contains" are three different patterns and
+ * hiding that behind a flag is how one of them ends up wrong. `escapeLikeTerm`
+ * is the other half: a merchant searching for `50%` means the characters, not
+ * "anything after 50".
+ */
+export function like(column: string, pattern: string, negated = false): Condition {
+  return {
+    reads: [column],
+    compile: ({ dialect, bind, qualify }) =>
+      `${qualify ? qualify(column) : quoteColumn(dialect, column)} ${
+        negated ? 'NOT LIKE' : 'LIKE'
+      } ${bind.add(pattern)}`,
+  };
+}
+
+/** Escapes the wildcards a user's own text may contain. */
+export function escapeLikeTerm(term: string): string {
+  return term.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * `EXISTS (subquery)` — whether a related row is there.
+ *
+ * Takes an already-compiled statement builder rather than raw SQL, so the
+ * subquery's own values are bound in the order they are written, in the same
+ * binder as the outer statement. That ordering is the whole reason a subquery
+ * cannot be a string here.
+ */
+export function exists(
+  subquery: { compileInto(context: CompileContext): string },
+  negated = false,
+): Condition {
+  return {
+    reads: [],
+    compile: (context) => `${negated ? 'NOT ' : ''}EXISTS (${subquery.compileInto(context)})`,
+  };
+}
+
 // --- aggregates -------------------------------------------------------------
 
 export function count(column?: string): Expression {
@@ -256,6 +341,21 @@ export function count(column?: string): Expression {
       column
         ? `COUNT(${qualify ? qualify(column) : quoteColumn(dialect, column)})`
         : dialect.countExpression(),
+  };
+}
+
+/**
+ * How many DISTINCT values a column holds.
+ *
+ * Its own function rather than a flag on `count`, because the difference is one
+ * a reader must see: counting membership ROWS instead of PEOPLE told an
+ * organisation it had three colleagues when two could sign in.
+ */
+export function countDistinct(column: string): Expression {
+  return {
+    reads: [column],
+    compile: ({ dialect, qualify }) =>
+      `COUNT(DISTINCT ${qualify ? qualify(column) : quoteColumn(dialect, column)})`,
   };
 }
 

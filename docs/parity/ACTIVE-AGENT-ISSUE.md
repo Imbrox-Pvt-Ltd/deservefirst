@@ -58,21 +58,21 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `29` |
-| **Title** | ≥20h: ListEngine on adapter + storefront/auth debt shrink |
-| **Status** | `WAITING_ANALYST_VERIFY` — ListEngine moved onto the adapter, proven by a 14-shape differential against the real database (B29-001); **page two of every list screen was empty** and is not (B29-002, pre-existing, proved by stashing); storefront resolver, message status and verification tokens migrated (B29-003/004); debt reported as two counters — outside **18 → 15**, modules 14 (B29-005). Wall 8h06m. |
-| **Gaps in scope** | ListEngine → Query Adapter; storefront island shrink; remaining auth debt; two debt counters; B26-DB-001 continue. |
-| **Detail brief** | `docs/parity/batches/BATCH-29-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `30` |
+| **Title** | ≥20h: `sql-storefront-data` + auth identity cluster |
+| **Status** | `WAITING_ANALYST_VERIFY` — auth partner + organization cleared, outside debt **15 → 13** (B30-002); the adapter gained the storefront's missing vocabulary — `exists`/`coalesce`/`lower`/`like`/`star`/`countDistinct`/`compileInto` (B30-001); the article cluster and `LIVE_ARTICLE` migrated, **but `sql-storefront-data` is NOT cleared** and its facet engine remains (B30-003); a rewritten test could not fail and now can (B30-004). Wall 8h31m. |
+| **Gaps in scope** | Migrate `sql-storefront-data.ts`; migrate auth identity/org/invitation/partner cluster; shrink outside debt; B26-DB-001 continue. |
+| **Detail brief** | `docs/parity/batches/BATCH-30-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
-| **Out of scope** | Knex/Kysely/ORM; full SQL extinction; Postgres cutover; fake §4.4.2; expanding debt without migrations |
+| **Out of scope** | Knex/Kysely/ORM; full SQL extinction; Postgres cutover; fake §4.4.2; expanding debt without migrations; unilateral password-reset re-use errors |
 
-**Previous batch:** `28` — **ACCEPT** transactions + B28-002/003; auth/checkout; AggregateRepository; fitness 15→32 coverage with module debt 15→14. Wall ~7h48m.  
-**Queued next after 29:** further sweeps; Gift-cards checkout; Settings/Themes i18n; B28-STD-*; SEO/migration.  
+**Previous batch:** `29` — **ACCEPT** ListEngine on adapter (differential); B29-002 page-2; resolver/message-status/verification; outside debt **18→15**, modules 14. Wall ~8h06m.  
+**Queued next after 30:** remaining storefront shred / module islands; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.
 
-**Analyst 2026-08-10 Batch 28 ACCEPT:** ORD-0008 TENOFF 4549; Guard-on-begin; INSERT VALUES tenant; R22 + ads.decide 403; debt two-counter judgment. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-11 Batch 29 ACCEPT:** ORD-0009 TENOFF $45.49; Products pages `[3,3,3,3,2]` / 14 unique IDs; debt `{14,15,29}`; R22 + ads.decide 403. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -83,17 +83,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-29-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-30-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B26-DB-001**; do not regress B28-001–006  
+5. Gaps **B26-DB-001**; do not regress B28-001–006 or B29-001–005  
 
-### Implementation rules (Batch 29)
+### Implementation rules (Batch 30)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** ListEngine on Query Adapter — no EntityList regress.  
-3. **Streams B–C:** shrink storefront and/or auth `RAW_SQL_DEBT` (both counters).  
-4. Preserve Guard-on-`begin`, INSERT VALUES tenant, pilots, checkout tx.  
+2. **Stream A:** migrate `sql-storefront-data.ts` onto the Query Adapter — clear it from `RAW_SQL_DEBT` if possible.  
+3. **Stream B:** migrate auth identity/org/invitation/partner cluster (≥2–3 files); shrink outside debt.  
+4. Preserve ListEngine page-2 (`sortColumn`), Guard-on-`begin`, INSERT VALUES tenant, pilots, checkout tx.  
 5. Do **not** expand the allowlist except newly-covered pre-existing files (prefer shrink only).  
 6. **Stream H:** store-isolation + ads.decide.  
 7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
@@ -116,21 +116,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 29: ≥~20h — ListEngine on adapter + storefront/auth debt shrink.
+Current batch = Batch 30: ≥~20h — sql-storefront-data + auth identity cluster.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-29-AGENT-BRIEF.md.
-Move ListEngine onto the Query Adapter; shrink storefront/auth RAW_SQL_DEBT;
-keep Guard-on-begin, INSERT tenant, pilots, checkout tx, isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-30-AGENT-BRIEF.md.
+Migrate sql-storefront-data.ts and the auth identity/org/invitation/partner debt cluster;
+shrink RAW_SQL_DEBT (both counters); keep ListEngine page-2, Guard-on-begin, INSERT tenant,
+pilots, checkout tx, isolation + ads.decide green.
 Do not expand debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-29-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-30-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B26-DB-001, B28-*)
+- docs/parity/GAP-REGISTER.md (B26-DB-001, B29-*)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -142,18 +143,18 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 29
+batch: 30
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. ListEngine on adapter; N debt files removed; …»
+gaps_claimed_fixed: «e.g. sql-storefront-data migrated; N auth files; debt outside X→Y …»
 gaps_not_fixed: «remaining RAW_SQL_DEBT modules=X outside=Y — or none in-scope»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «EntityList/Products list still filters»
+1. «storefront data surfaces still resolve»
 2. «debt counts before/after (two counters)»
-3. «pilots + isolation + ads.decide»
+3. «ListEngine page-2 + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
@@ -168,13 +169,13 @@ standards_self_check: «R1–R32 … especially R30 / R7 / R9»
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify ListEngine move + debt **shrunk** (both counters); pilots; **≥~20h** wall honesty.  
+2. Verify `sql-storefront-data` + auth cluster migration; debt **shrunk** (both counters); pilots; ListEngine page-2 intact; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed (incl. transactions); no unjustified debt growth (**R30**).  
 4. Spot-check gift-cards / discounts / checkout discount path.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 29 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 30 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -189,7 +190,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.22).
-Verify ListEngine + storefront/auth debt shrink; pilots; wall honesty vs ≥20h brief.
+Verify sql-storefront-data + auth identity debt shrink; ListEngine page-2; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -205,20 +206,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 29
+batch: 30
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «ListEngine + debt counters + pilots + isolation + wall vs ≥20h»
+- «storefront-data + auth cluster + debt counters + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 29|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 30|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 29 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~8h06m undersize but A–E+H complete with outside debt 18→15. ListEngine differential + page-2 `[3,3,3,3,2]` / 14 unique IDs; ORD-0009 TENOFF $45.49; R22 Portland≠Jaipur; ads.decide 403; counters `{14,15,29}`. |
+| Feedback for coder | Batch **30** ≥20h: clear `sql-storefront-data.ts` + auth identity/org/invitation/partner cluster. Do not re-break B29-002 / Guard-on-begin / INSERT tenant. Soft: markUsed enforce-on-reuse with callers; optional differential CI; B28-STD-*; gift-card checkout apply. |
 
 ---
 
@@ -319,6 +330,45 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 30 — sql-storefront-data + auth identity cluster**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T08:03:19Z` |
+| ended_at | `2026-08-11T16:34:47Z` |
+| Wall | **8 hours 31 minutes** against a ≥21h pack. Short of the floor, reported as measured. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1913 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · `sql-storefront-data`** | **partial — file NOT cleared** | B | The article cluster and `LIVE_ARTICLE` migrated; the facet/criteria engine is not. The adapter now has the vocabulary it needed, which was the actual blocker. |
+| **B · Auth cluster** | yes | B | Partner and organization cleared. |
+| **C · Neighbour shred** | folded into A/B | B | The two auth files were the shred that moved the counter. |
+| **D · Counters** | yes | B | outside **15 → 13**; modules 14 (no module file in scope). |
+| **E · Regression** | yes | B | Pilots, transactions, ListEngine page-2, the ORD money path. |
+| **F · Standards** | n/a | B | No request/order transition or Products filter semantics touched. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` 403, Guard-on-`begin` and INSERT tenant intact. |
+
+### What this pass actually found
+
+**The storefront file's blocker was vocabulary, not effort.** Its collection engine needs `EXISTS`, `COALESCE`, `LOWER` and an escaped `LIKE`; the adapter had none of them. They exist now, tested on both dialects — including that a subquery binds into the OUTER statement's binder, which is what makes a nested statement safe on a positional driver.
+
+**A test I wrote last batch could not fail** (B30-004). The article coverage rule scanned a window of lines that ran into the next method and borrowed its `LIVE_ARTICLE`. A deliberately broken read passed. Found by falsifying it, which is the only way that gets found.
+
+### Debt left explicit
+
+- **`sql-storefront-data.ts` is NOT cleared** — the facet/criteria engine remains, and the allowlist entry stays. I am not claiming the file.
+- **27 files still author SQL** — 14 modules, 13 outside.
+- No Postgres server — dialect-tested only.
+- B25-005 still capture-blocked.
+
+---
+
+### Batch 29, kept for the record (ACCEPTed)
 
 **Batch 29 — ListEngine on the adapter + storefront/auth debt shrink**
 

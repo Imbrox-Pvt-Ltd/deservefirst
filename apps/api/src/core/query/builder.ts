@@ -231,7 +231,19 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
    */
   toSelect(): BoundStatement {
     const bind = new Binder(this.dialect);
-    const context = this.context(bind);
+    return bind.finish(this.compileInto(this.context(bind)));
+  }
+
+  /**
+   * Renders this SELECT into somebody else's binder.
+   *
+   * What makes a subquery safe. A nested statement compiled with its own binder
+   * would collect its values separately, and on MySQL — where every placeholder
+   * is positional — the outer and inner lists would interleave in the wrong
+   * order. Sharing the context means there is one binder and one order, which
+   * is the same guarantee the top-level statement already has.
+   */
+  compileInto(context: CompileContext): string {
 
     // Compiled in the order the finished statement reads. This ordering IS the
     // guarantee that bind order matches textual order.
@@ -291,10 +303,10 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      * inlining it would probably be safe — "probably safe" is how the other
      * interpolation gets written later, and the cost of binding it is nothing.
      */
-    if (this.limitTo !== null) sql += ` LIMIT ${bind.add(this.limitTo)}`;
-    if (this.offsetBy !== null) sql += ` OFFSET ${bind.add(this.offsetBy)}`;
+    if (this.limitTo !== null) sql += ` LIMIT ${context.bind.add(this.limitTo)}`;
+    if (this.offsetBy !== null) sql += ` OFFSET ${context.bind.add(this.offsetBy)}`;
 
-    return bind.finish(sql);
+    return sql;
   }
 
   async get(): Promise<TRow[]> {
