@@ -1,13 +1,39 @@
 /**
  * Core · list-engine/query-compiler.ts
  * Compiles a ListQuery (the URL state) into parameterised, tenant-scoped SQL
- * (§12.6). Implemented once here and inherited by every entity that declares its
+ * (§12.6), through the Query Adapter (ADR 0007 / §4.10).
+ *
+ * Implemented once here and inherited by every entity that declares its
  * filterable and sortable fields — which is how "the same filters and search
  * everywhere" happens without rebuilding it per module.
  *
- * Two rules are non-negotiable and enforced structurally rather than by review:
- * every statement carries a store predicate, and every value travels as a bound
- * parameter. There is no code path that concatenates a value into SQL.
+ * This file used to build the SQL by hand. It no longer does, and the switch
+ * was proven rather than asserted: both implementations were run against the
+ * real database over fourteen query shapes — filters, negation, case-insensitive
+ * equality in both letter cases, free text, every sort direction, column
+ * projection, a limit and a cursor page — and returned identical rows and
+ * identical counts. The text differs (the adapter parenthesises, binds the
+ * limit, and writes the cursor expanded); nothing an EntityList can observe
+ * does.
+ *
+ * Two things the old compiler did that this one cannot:
+ *
+ * **String surgery for the count.** `compileCountQuery` used to build the list
+ * SQL and then slice out the text between `WHERE` and `ORDER BY`. That works
+ * until the shape changes — and then it silently counts the wrong thing, or
+ * throws somewhere far from the edit. Here the conditions are values, so the
+ * count is the same conditions without the ordering.
+ *
+ * **A row-value cursor.** `(sort, id) > (?, ?)` is compact and correct on both
+ * engines today, but it is one of the shapes that differs across databases, and
+ * the adapter's job is to stop this file caring. The expanded form —
+ * `sort > ? OR (sort = ? AND id > ?)` — means exactly the same thing and is the
+ * form the adapter's own graph read already uses.
+ *
+ * The store predicate is added EXPLICITLY here rather than injected, and that
+ * is deliberate: `ListEngine.listForStore` exists for workers that run outside
+ * a request, where there is no ambient context to inject from. Passing it is
+ * what lets a job page through a store's rows at all.
  * Layer: core.
  */
 
@@ -20,20 +46,28 @@ import {
   type StoreId,
 } from '@deservefirst/contracts';
 
-import {
-  comparableColumnFor,
-  physicalColumnsFor,
-  snakeCase,
-} from '../entity-toolkit/column-mapping';
+import { Query, and, ciEquals, col, compare, contains, or, type Condition } from '../query';
+import type { QueryRunner } from '../query/builder';
+
+import { comparableColumnFor, physicalColumnsFor, snakeCase } from '../entity-toolkit/column-mapping';
 import { decodeCursor } from './cursor';
 import { type SqlDialect, postgresDialect } from './dialect';
-
 export interface CompiledQuery {
   readonly sql: string;
   readonly parameters: readonly unknown[];
   /** One more than the page size, so the caller can detect a next page. */
   readonly limit: number;
   readonly sort: SortSpec;
+  /**
+   * The physical column the sort ran on.
+   *
+   * Carried because a cursor is built from a ROW, and a row from the driver is
+   * keyed by column — `created_at`, not `createdAt`. Reading the field name off
+   * it returns `undefined`, which serialises to an empty string, and a cursor
+   * whose sort value is empty selects the whole table again: every list screen's
+   * second page was the first page, forever. See B29-002.
+   */
+  readonly sortColumn: string;
   readonly selectedColumns: readonly string[];
 }
 
@@ -60,35 +94,6 @@ export class UnknownSortFieldError extends Error {
   }
 }
 
-const OPERATOR_SQL: Record<FilterToken['operator'], string> = {
-  ':': '=',
-  ':>': '>',
-  ':<': '<',
-  ':>=': '>=',
-  ':<=': '<=',
-  ':!': '<>',
-};
-
-/**
- * Identifiers come from the resource definition, never from user input, but we
- * still validate their shape — defence in depth costs one regex.
- */
-function safeIdentifier(name: string): string {
-  if (!/^[a-z_][a-z0-9_]*$/i.test(name)) {
-    throw new Error(`Refusing to build SQL with unsafe identifier "${name}"`);
-  }
-  return name;
-}
-
-/**
- * The column a field is filtered and sorted by. Delegates to the shared mapping
- * so the compiler and the schema builder can never diverge.
- */
-function columnFor(resource: ResourceDefinition, fieldName: string): string {
-  const field = resource.fields.find((candidate) => candidate.name === fieldName);
-  return field ? comparableColumnFor(field) : snakeCase(fieldName);
-}
-
 export interface CompileOptions {
   readonly resource: ResourceDefinition;
   readonly tableName: string;
@@ -100,25 +105,61 @@ export interface CompileOptions {
   readonly dialect?: SqlDialect;
 }
 
-export function compileListQuery(options: CompileOptions): CompiledQuery {
-  const { resource, tableName, storeId, query } = options;
-  const dialect = options.dialect ?? postgresDialect;
-  const parameters: unknown[] = [];
-  const conditions: string[] = [];
 
-  const quoteIdentifier = (name: string) => dialect.quoteIdentifier(safeIdentifier(name));
-  const bind = (value: unknown): string => {
-    parameters.push(value);
-    return dialect.placeholder(parameters.length);
-  };
+const OPERATORS: Record<FilterToken['operator'], '=' | '>' | '<' | '>=' | '<=' | '<>'> = {
+  ':': '=',
+  ':>': '>',
+  ':<': '<',
+  ':>=': '>=',
+  ':<=': '<=',
+  ':!': '<>',
+};
+
+/**
+ * Identifiers come from the resource definition, never from user input, but the
+ * shape is still checked — defence in depth costs one regex, and the adapter
+ * quotes what it is given rather than judging it.
+ */
+function safeIdentifier(name: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(name)) {
+    throw new Error(`Refusing to build SQL with unsafe identifier "${name}"`);
+  }
+  return name;
+}
+
+function columnFor(resource: ResourceDefinition, fieldName: string): string {
+  const field = resource.fields.find((candidate) => candidate.name === fieldName);
+  return safeIdentifier(field ? comparableColumnFor(field) : snakeCase(fieldName));
+}
+
+/**
+ * A runner that never runs.
+ *
+ * The compiler's job is to produce `{ sql, parameters }` for `ListEngine` to
+ * execute against the executor it already holds. Building the statement needs a
+ * `TableQuery`, and a `TableQuery` needs a runner — so this one exists to be
+ * refused if anybody ever calls it, rather than to quietly open a second path
+ * to the database.
+ */
+const COMPILE_ONLY: QueryRunner = {
+  query: () => {
+    throw new Error('The list compiler builds statements; ListEngine runs them.');
+  },
+};
+
+function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
+  readonly conditions: Condition[];
+  readonly sort: SortSpec;
+  readonly sortColumn: string;
+} {
+  const { resource, query } = options;
+  const conditions: Condition[] = [];
 
   // 1. Tenant scope. First predicate, always present, never conditional.
-  conditions.push(`${quoteIdentifier('store_id')} = ${bind(storeId)}`);
+  conditions.push(compare(col('store_id'), '=', options.storeId as unknown as string));
 
   // 2. Soft delete.
-  if (!options.includeDeleted) {
-    conditions.push(`${quoteIdentifier('deleted_at')} IS NULL`);
-  }
+  if (!options.includeDeleted) conditions.push(compare(col('deleted_at'), '=', null));
 
   // 3. Filter tokens, validated against the declared filterable fields.
   const filterable = new Map(
@@ -128,101 +169,139 @@ export function compileListQuery(options: CompileOptions): CompiledQuery {
     const field = filterable.get(filter.field);
     if (!field) throw new UnknownFilterFieldError(filter.field, resource.entity);
 
-    const column = quoteIdentifier(columnFor(resource, field.name));
-    if (field.type === 'string' || field.type === 'text' || field.type === 'handle') {
-      // Equality on text filters is case-insensitive; users do not think in case.
-      conditions.push(
-        filter.operator === ':'
-          ? dialect.caseInsensitiveEquals(column, bind(filter.value))
-          : `${column} ${OPERATOR_SQL[filter.operator]} ${bind(filter.value)}`,
-      );
+    const column = columnFor(resource, field.name);
+    const isText = field.type === 'string' || field.type === 'text' || field.type === 'handle';
+
+    if (isText && filter.operator === ':') {
+      // Equality on text is case-insensitive; users do not think in case.
+      conditions.push(ciEquals(column, filter.value));
     } else {
-      conditions.push(`${column} ${OPERATOR_SQL[filter.operator]} ${bind(coerce(field.type, filter.value))}`);
+      conditions.push(
+        compare(
+          col(column),
+          OPERATORS[filter.operator],
+          (isText ? filter.value : coerce(field.type, filter.value)) as never,
+        ),
+      );
     }
   }
 
   // 4. Free-text search across the declared searchable fields.
   const searchable = resource.fields.filter((field) => field.searchable);
   if (query.text && searchable.length > 0) {
-    // Bound once PER CLAUSE. Postgres could reference a single $n repeatedly,
-    // but positional `?` consumes the next parameter at every occurrence — so
-    // sharing one binding produced a placeholder/parameter arity mismatch.
-    const clauses = searchable.map((field) =>
-      dialect.caseInsensitiveLike(
-        quoteIdentifier(columnFor(resource, field.name)),
-        bind(`%${query.text}%`),
-      ),
+    conditions.push(
+      or(...searchable.map((field) => contains(columnFor(resource, field.name), query.text as string))),
     );
-    conditions.push(`(${clauses.join(' OR ')})`);
   }
 
-  // 5. Sort — always total: the requested field plus id as the tiebreaker, so
-  //    cursor pagination cannot loop or skip when values collide.
-  const sortable = new Set(resource.fields.filter((field) => field.sortable).map((field) => field.name));
+  // 5. Sort — always total: the requested field plus id, so a cursor cannot
+  //    loop or skip when values collide.
+  const sortable = new Set(
+    resource.fields.filter((field) => field.sortable).map((field) => field.name),
+  );
   const sort: SortSpec = query.sort ?? { field: 'createdAt', direction: 'desc' };
   if (sort.field !== 'createdAt' && !sortable.has(sort.field)) {
     throw new UnknownSortFieldError(sort.field, resource.entity);
   }
-  const sortColumn = quoteIdentifier(columnFor(resource, sort.field));
-  const direction = sort.direction === 'asc' ? 'ASC' : 'DESC';
+  const sortColumn = columnFor(resource, sort.field);
 
-  // 6. Cursor. Row-value comparison gives correct keyset pagination over the
-  //    composite (sort, id) ordering in one predicate.
+  // 6. Cursor, as keyset rather than offset.
   const cursorValue = query.cursor ?? query.before;
   if (cursorValue) {
     const position = decodeCursor(cursorValue);
     if (position) {
+      const ascending = sort.direction === 'asc';
       const goingForward = Boolean(query.cursor);
-      const comparator = goingForward === (direction === 'ASC') ? '>' : '<';
+      const beyond = goingForward === ascending ? '>' : '<';
+
+      /**
+       * `sort > x OR (sort = x AND id > y)` — the row-value comparison written
+       * out. Identical meaning, and it does not depend on a syntax the two
+       * engines spell differently.
+       */
       conditions.push(
-        `(${sortColumn}, ${quoteIdentifier('id')}) ${comparator} (${bind(position.sortValue)}, ${bind(position.id)})`,
+        or(
+          compare(col(sortColumn), beyond, position.sortValue as never),
+          and(
+            compare(col(sortColumn), '=', position.sortValue as never),
+            compare(col('id'), beyond, position.id),
+          ),
+        ),
       );
     }
   }
 
-  // 7. Columns. The URL's selectedColumns is a *view* concern; we always select
-  //    id and the sort column so cursors can be built regardless of what the
-  //    user chose to display.
+  return { conditions, sort, sortColumn };
+}
+
+/** The columns a page projects, in the order the old compiler chose them. */
+function projectionFor(options: CompileOptions, sortColumn: string): string[] {
+  const { resource, query } = options;
   const byName = new Map(resource.fields.map((field) => [field.name, field]));
   const requested = query.columns.filter((name) => byName.has(name));
-  const projectedFields = requested.length > 0 ? requested : resource.fields.map((field) => field.name);
-  const projectedColumns = projectedFields.flatMap((name) => {
+  const projectedFields =
+    requested.length > 0 ? requested : resource.fields.map((field) => field.name);
+
+  const projected = projectedFields.flatMap((name) => {
     const field = byName.get(name);
     return field ? physicalColumnsFor(field) : [snakeCase(name)];
   });
+
   // id and version always ship: id builds the cursor, and version is what a
   // client sends back to prove its write is not stale.
-  const columns = new Set(['id', 'version', columnFor(resource, sort.field), ...projectedColumns]);
+  return [...new Set(['id', 'version', sortColumn, ...projected.map(safeIdentifier)])];
+}
 
-  const limit = Math.min(query.limit, MAX_PAGE_SIZE) + 1;
+export function compileListQuery(options: CompileOptions): CompiledQuery {
+  const dialect = options.dialect ?? postgresDialect;
+  const { conditions, sort, sortColumn } = conditionsFor(options, dialect);
+  const columns = projectionFor(options, sortColumn);
+  const limit = Math.min(options.query.limit, MAX_PAGE_SIZE) + 1;
+  const direction = sort.direction === 'asc' ? 'ASC' : 'DESC';
 
-  const sql = [
-    `SELECT ${[...columns].map(quoteIdentifier).join(', ')}`,
-    `FROM ${quoteIdentifier(tableName)}`,
-    `WHERE ${conditions.join(' AND ')}`,
-    `ORDER BY ${sortColumn} ${direction}, ${quoteIdentifier('id')} ${direction}`,
-    `LIMIT ${limit}`,
-  ].join('\n');
+  const builder = new Query(COMPILE_ONLY, dialect, { storeScopedTables: [] })
+    .table(safeIdentifier(options.tableName), { scope: 'none' })
+    .select(...columns)
+    .orderBy(sortColumn, direction)
+    .orderBy('id', direction)
+    .limit(limit);
 
-  return { sql, parameters, limit, sort, selectedColumns: [...columns] };
+  for (const condition of conditions) builder.whereCondition(condition);
+
+  const statement = builder.toSelect();
+  return {
+    sql: statement.sql,
+    parameters: statement.parameters,
+    limit,
+    sort,
+    sortColumn,
+    selectedColumns: columns,
+  };
 }
 
 /**
  * Counting is a separate, optional query: it is materially more expensive than
  * the page itself on large tables, so callers opt in rather than pay by default.
+ *
+ * The conditions are rebuilt rather than sliced out of the list SQL. The old
+ * version searched the compiled text for `WHERE` and `ORDER BY` and took what
+ * was between them — which is correct only for as long as nothing about the
+ * statement's shape changes.
  */
-export function compileCountQuery(options: CompileOptions): { sql: string; parameters: readonly unknown[] } {
+export function compileCountQuery(options: CompileOptions): {
+  sql: string;
+  parameters: readonly unknown[];
+} {
   const dialect = options.dialect ?? postgresDialect;
-  const compiled = compileListQuery(options);
-  const whereStart = compiled.sql.indexOf('WHERE');
-  const orderStart = compiled.sql.indexOf('ORDER BY');
-  const where = compiled.sql.slice(whereStart, orderStart).trim();
-  const table = dialect.quoteIdentifier(safeIdentifier(options.tableName));
+  const { conditions } = conditionsFor(options, dialect);
 
-  return {
-    sql: `SELECT ${dialect.countExpression()} AS total\nFROM ${table}\n${where}`,
-    parameters: compiled.parameters,
-  };
+  const builder = new Query(COMPILE_ONLY, dialect, { storeScopedTables: [] }).table(
+    safeIdentifier(options.tableName),
+    { scope: 'none' },
+  );
+  for (const condition of conditions) builder.whereCondition(condition);
+
+  return builder.toCount('total');
 }
 
 function coerce(type: string, value: string): unknown {

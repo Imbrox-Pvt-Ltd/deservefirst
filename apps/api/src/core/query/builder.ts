@@ -307,12 +307,19 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return rows[0] ?? null;
   }
 
-  /** How many rows match, without projecting any of them. */
-  async count(): Promise<number> {
+  /**
+   * The finished COUNT, with its parameters.
+   *
+   * Built from the same conditions rather than sliced out of the SELECT's text.
+   * The list compiler used to search its own compiled SQL for `WHERE` and
+   * `ORDER BY` and take what lay between them, which is correct exactly as long
+   * as nothing about the statement's shape ever changes.
+   */
+  toCount(alias = 'n'): BoundStatement {
     const bind = new Binder(this.dialect);
     const context = this.context(bind);
 
-    let sql = `SELECT ${this.dialect.countExpression()} AS ${this.q('n')} FROM ${this.q(this.table)}`;
+    let sql = `SELECT ${this.dialect.countExpression()} AS ${this.q(alias)} FROM ${this.q(this.table)}`;
     if (this.alias) sql += ` ${this.q(this.alias)}`;
     for (const entry of this.joins) {
       sql += ` ${entry.kind} JOIN ${this.q(entry.table)}`;
@@ -321,7 +328,12 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     }
     if (this.conditions.length > 0) sql += ` WHERE ${and(...this.conditions).compile(context)}`;
 
-    const statement = bind.finish(sql);
+    return bind.finish(sql);
+  }
+
+  /** How many rows match, without projecting any of them. */
+  async count(): Promise<number> {
+    const statement = this.toCount();
     const rows = await this.runner.query<{ n: number | string }>(
       statement.sql,
       statement.parameters,

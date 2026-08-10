@@ -39,8 +39,16 @@ import {
 export interface VerificationTokenRepository {
   create(token: VerificationToken): Promise<void>;
   findByHash(tokenHash: string): Promise<VerificationToken | null>;
-  markUsed(id: string, at: Date): Promise<void>;
-  revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<void>;
+  /**
+   * Burns a token, reporting how many rows it burned.
+   *
+   * The count exists because the write used to be unverifiable: it went through
+   * `query()`, which returns rows, so on MySQL a no-op was indistinguishable
+   * from success — and this is the single-use guarantee on a password reset.
+   * Callers may still ignore it; what matters is that it is answerable.
+   */
+  markUsed(id: string, at: Date): Promise<number>;
+  revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<number>;
 }
 
 export interface VerificationIdentity {

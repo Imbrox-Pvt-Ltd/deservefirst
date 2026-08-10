@@ -15,12 +15,10 @@
 
 import type { UserId } from '@deservefirst/contracts';
 
-import { Binder } from '../../core/database/bind';
-import type { MysqlExecutor } from '../../core';
-import type { SqlDialect } from '../../core';
+import { type Query } from '../../core/query';
 import type { TokenPurpose, TokenStatus, VerificationToken } from '../domain';
 
-interface TokenRow {
+interface TokenRow extends Record<string, unknown> {
   id: string;
   user_id: string;
   purpose: string;
@@ -32,18 +30,9 @@ interface TokenRow {
 }
 
 export class SqlVerificationTokenRepository {
-  constructor(
-    private readonly executor: MysqlExecutor,
-    private readonly dialect: SqlDialect,
-  ) {}
+  private readonly table = 'verification_tokens';
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
+  constructor(private readonly query: Query) {}
 
   private toDomain(row: TokenRow): VerificationToken {
     return {
@@ -60,55 +49,54 @@ export class SqlVerificationTokenRepository {
 
   async create(token: VerificationToken): Promise<void> {
     /**
-     * Bound in the order the placeholders appear in the SQL TEXT.
-     *
-     * MySQL consumes `?` positionally, so a value added out of order is
-     * silently written to the wrong column. This has been a real bug in this
-     * codebase more than once, which is why each value is named here rather
-     * than passed as a bare list.
+     * The comment this replaces said "bound in the order the placeholders
+     * appear in the SQL TEXT", because MySQL consumes `?` positionally and a
+     * value added out of order is silently written to the wrong column — a real
+     * bug here more than once. There is no order to get wrong now: the adapter
+     * writes the placeholders and the caller writes names.
      */
-    const values: Record<string, unknown> = {
-      id: token.id,
-      handle: token.id,
-      user_id: token.userId,
-      purpose: token.purpose,
-      token_hash: token.tokenHash,
-      status: token.status,
-      expires_at: token.expiresAt,
-      used_at: token.usedAt,
-      version: 1,
-    };
-    const columns = Object.keys(values);
-
-    await this.executor.query(
-      `INSERT INTO ${this.q('verification_tokens')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, i) => this.p(i + 1)).join(', ')})`,
-      Object.values(values),
-    );
+    await this.query.table(this.table, { scope: 'none' }).insert([
+      {
+        id: token.id,
+        handle: token.id,
+        user_id: token.userId,
+        purpose: token.purpose,
+        token_hash: token.tokenHash,
+        status: token.status,
+        expires_at: token.expiresAt,
+        used_at: token.usedAt,
+        version: 1,
+      },
+    ]);
   }
 
   /** By hash: the only question redemption asks. */
   async findByHash(tokenHash: string): Promise<VerificationToken | null> {
-    const rows = await this.executor.query<TokenRow>(
-      `SELECT * FROM ${this.q('verification_tokens')} WHERE ${this.q('token_hash')} = ${this.p(1)} LIMIT 1`,
-      [tokenHash],
-    );
-    return rows[0] ? this.toDomain(rows[0]) : null;
+    const row = await this.query
+      .table<TokenRow>(this.table, { scope: 'none' })
+      .where('token_hash', tokenHash)
+      .first();
+    return row ? this.toDomain(row) : null;
   }
 
-  async markUsed(id: string, at: Date): Promise<void> {
-    const binder = new Binder(this.dialect);
-    const status = binder.add('used');
-    const usedAt = binder.add(at);
-    const tokenId = binder.add(id);
-
-    await this.executor.query(
-      `UPDATE ${this.q('verification_tokens')}
-          SET ${this.q('status')} = ${status},
-              ${this.q('used_at')} = ${usedAt}
-        WHERE ${this.q('id')} = ${tokenId}`,
-      binder.parameters,
-    );
+  /**
+   * Burns a token, and now reports whether there was one to burn.
+   *
+   * The write used to go through `query()`, which returns rows — so on MySQL it
+   * could not have told anybody it changed nothing. That matters here more than
+   * most places: this IS the single-use guarantee on a password reset, and a
+   * silent no-op is a key that keeps working.
+   *
+   * The count is returned rather than thrown on, deliberately. Making an
+   * already-used token an error is a behaviour change to a security flow and
+   * belongs with the code that would have to handle it — the honest step now is
+   * that the answer exists at all.
+   */
+  async markUsed(id: string, at: Date): Promise<number> {
+    return this.query
+      .table(this.table, { scope: 'none' })
+      .where('id', id)
+      .update({ status: 'used', used_at: at });
   }
 
   /**
@@ -118,20 +106,12 @@ export class SqlVerificationTokenRepository {
    * the first. Without it, every reset ever requested stays live until it
    * expires — a mailbox full of working keys.
    */
-  async revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<void> {
-    const binder = new Binder(this.dialect);
-    const revoked = binder.add('revoked');
-    const owner = binder.add(userId);
-    const kind = binder.add(purpose);
-    const pending = binder.add('pending');
-
-    await this.executor.query(
-      `UPDATE ${this.q('verification_tokens')}
-          SET ${this.q('status')} = ${revoked}
-        WHERE ${this.q('user_id')} = ${owner}
-          AND ${this.q('purpose')} = ${kind}
-          AND ${this.q('status')} = ${pending}`,
-      binder.parameters,
-    );
+  async revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<number> {
+    return this.query
+      .table(this.table, { scope: 'none' })
+      .where('user_id', userId)
+      .where('purpose', purpose)
+      .where('status', 'pending')
+      .update({ status: 'revoked' });
   }
 }

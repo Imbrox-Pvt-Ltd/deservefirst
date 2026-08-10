@@ -216,6 +216,25 @@ export function or(...conditions: readonly Condition[]): Condition {
   };
 }
 
+/**
+ * Case-insensitive EQUALITY, spelled by the dialect.
+ *
+ * Not the same as `contains`: this is what a filter token means. Users do not
+ * think in case, and on MySQL the default collation already compares this way
+ * — so wrapping the column in `lower()` there would disable every index on it.
+ * The dialect decides which is which.
+ */
+export function ciEquals(column: string, value: string): Condition {
+  return {
+    reads: [column],
+    compile: ({ dialect, bind, qualify }) =>
+      dialect.caseInsensitiveEquals(
+        qualify ? qualify(column) : quoteColumn(dialect, column),
+        bind.add(value),
+      ),
+  };
+}
+
 /** Case-insensitive containment, spelled by the dialect (ILIKE vs LIKE). */
 export function contains(column: string, term: string): Condition {
   return {

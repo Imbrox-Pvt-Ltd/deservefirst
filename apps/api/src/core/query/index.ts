@@ -22,6 +22,7 @@ export {
   and,
   as,
   caseWhen,
+  ciEquals,
   col,
   compare,
   contains,

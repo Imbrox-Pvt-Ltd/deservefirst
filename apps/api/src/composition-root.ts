@@ -696,7 +696,7 @@ export async function bootstrap(): Promise<Platform> {
   });
   const sessions = new SqlSessionRepository(query);
   const loginFlows = new SqlLoginFlowRepository(query);
-  const verificationTokens = new SqlVerificationTokenRepository(executor, dialect);
+  const verificationTokens = new SqlVerificationTokenRepository(query);
 
   /**
    * The one session secret, resolved once.
@@ -2411,7 +2411,7 @@ export async function bootstrap(): Promise<Platform> {
             },
           }),
       }),
-      messagesController(new SqlMessageStatus(executor, dialect) as never),
+      messagesController(new SqlMessageStatus(query) as never),
       /**
        * Where old links lead. The route, the permission and the event have been
        * declared since the storefront was built; nothing served them, so the

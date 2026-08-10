@@ -25,6 +25,7 @@ import type {
 
 import type { ThemeSource } from '../domain';
 import { FilesystemThemeSource } from './filesystem-theme-source';
+import { Query, as, col, compare } from '../../core/query';
 import { SqlStorefrontData } from './sql-storefront-data';
 
 export interface StoreResolverOptions {
@@ -75,15 +76,14 @@ export class SqlStoreResolver implements StoreResolver {
     private readonly options: StoreResolverOptions,
     private readonly now: () => number = () => Date.now(),
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The Query Adapter. Built here from the executor this class already holds
+     * when one is not supplied, because every statement in this file is
+     * `scope: 'none'` by nature — resolving WHICH store a hostname belongs to
+     * happens before a tenant exists.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
 
   async resolve(host: string): Promise<ResolvedStore | null> {
     const cached = this.cache.get(host);
@@ -147,15 +147,23 @@ export class SqlStoreResolver implements StoreResolver {
     };
   }
 
-  private storeByHandle(handle: string): Promise<Row[]> {
-    return this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('handle')}, ${this.q('type')}, ${this.q('status')},
-              ${this.q('base_currency')}
-         FROM ${this.q('stores')}
-        WHERE ${this.q('handle')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [handle],
-    );
+  private async storeByHandle(handle: string): Promise<Row[]> {
+    /**
+     * `scope: 'none'`, and it is the honest word for what this is.
+     *
+     * "Which store answers on this hostname" is the question asked BEFORE a
+     * tenant is known — there is nothing to scope it to, and the platform
+     * context the storefront handler establishes around it is what makes it
+     * legitimate. Saying so is better than a predicate that reads as tenancy
+     * and is not.
+     */
+    const row = await this.query
+      .table<Row>('stores', { scope: 'none' })
+      .select('id', 'handle', 'type', 'status', 'base_currency')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .first();
+    return row ? [row] : [];
   }
 
   /**
@@ -167,21 +175,26 @@ export class SqlStoreResolver implements StoreResolver {
    * proof does. Dropping this condition would serve a store from any name
    * anybody typed into a form — including one they do not own.
    */
-  private storeByConnectedDomain(host: string): Promise<Row[]> {
-    return this.executor.query<Row>(
-      `SELECT ${this.q('s')}.${this.q('id')}, ${this.q('s')}.${this.q('handle')},
-              ${this.q('s')}.${this.q('type')}, ${this.q('s')}.${this.q('status')},
-              ${this.q('s')}.${this.q('base_currency')}
-         FROM ${this.q('store_domains')} ${this.q('d')}
-         JOIN ${this.q('stores')} ${this.q('s')}
-           ON ${this.q('s')}.${this.q('id')} = ${this.q('d')}.${this.q('store_id')}
-        WHERE ${this.q('d')}.${this.q('host')} = ${this.p(1)}
-          AND ${this.q('d')}.${this.q('status')} = 'verified'
-          AND ${this.q('d')}.${this.q('deleted_at')} IS NULL
-          AND ${this.q('s')}.${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [host],
-    );
+  private async storeByConnectedDomain(host: string): Promise<Row[]> {
+    const row = await this.query
+      .table<Row>('store_domains', { scope: 'none', alias: 'd' })
+      .select(
+        as(col('s.id'), 'id'),
+        as(col('s.handle'), 'handle'),
+        as(col('s.type'), 'type'),
+        as(col('s.status'), 'status'),
+        as(col('s.base_currency'), 'base_currency'),
+      )
+      .join('stores', compare(col('s.id'), '=', col('d.store_id')), 's')
+      .where('d.host', host)
+      // Not a detail of this query — the whole point. A row records a CLAIM,
+      // and anyone may claim any hostname because DNS takes days and the claim
+      // must exist before the proof does.
+      .where('d.status', 'verified')
+      .whereNull('d.deleted_at')
+      .whereNull('s.deleted_at')
+      .first();
+    return row ? [row] : [];
   }
 
   /**
@@ -193,16 +206,15 @@ export class SqlStoreResolver implements StoreResolver {
    * than one per request.
    */
   private async primaryHostFor(storeId: string): Promise<string | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('host')} FROM ${this.q('store_domains')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('role')} = 'primary'
-          AND ${this.q('status')} = 'verified'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [storeId],
-    );
-    return rows[0] ? String(rows[0].host) : null;
+    const row = await this.query
+      .table<Row>('store_domains', { scope: 'none' })
+      .select('host')
+      .where('store_id', storeId)
+      .where('role', 'primary')
+      .where('status', 'verified')
+      .whereNull('deleted_at')
+      .first();
+    return row ? String(row.host) : null;
   }
 
   /**
@@ -259,16 +271,19 @@ export class SqlStoreResolver implements StoreResolver {
     /** The version reference, which becomes part of every asset URL. */
     versionRef: string;
   } | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('source_kind')}, ${this.q('source_ref')} FROM ${this.q('themes')}
-        WHERE ${this.q('store_id')} = ${this.p(1)}
-          AND ${this.q('role')} = 'main'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [storeId],
-    );
+    /**
+     * Explicitly scoped by the id we just resolved, not by ambient context —
+     * this runs while deciding WHICH store the request belongs to, so there is
+     * no ambient tenant yet to inject.
+     */
+    const row = await this.query
+      .table<Row>('themes', { scope: 'none' })
+      .select('id', 'source_kind', 'source_ref')
+      .where('store_id', storeId)
+      .where('role', 'main')
+      .whereNull('deleted_at')
+      .first();
 
-    const row = rows[0];
     if (!row) return null;
     if (String(row.source_kind) !== 'filesystem') return null;
 

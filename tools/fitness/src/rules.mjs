@@ -848,15 +848,12 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/auth/infrastructure/organization.repository.ts',
   'apps/api/src/auth/infrastructure/partner.repository.ts',
   'apps/api/src/auth/infrastructure/system-role-sync.ts',
-  'apps/api/src/auth/infrastructure/verification.repository.ts',
   'apps/api/src/billing/infrastructure/index.ts',
   'apps/api/src/functions/infrastructure/deployment.repository.ts',
-  'apps/api/src/storefront/infrastructure/message-status.ts',
   'apps/api/src/storefront/infrastructure/sql-domains.ts',
   'apps/api/src/storefront/infrastructure/sql-draft-store.ts',
   'apps/api/src/storefront/infrastructure/sql-editor-resources.ts',
   'apps/api/src/storefront/infrastructure/sql-redirects.ts',
-  'apps/api/src/storefront/infrastructure/sql-store-resolver.ts',
   'apps/api/src/storefront/infrastructure/sql-storefront-data.ts',
   'apps/api/src/storefront/infrastructure/storefront-submissions.ts',
   'apps/api/src/storefront/infrastructure/theme-versions.ts',
@@ -944,6 +941,25 @@ export const moduleSqlGoesThroughAdapter = {
  * somebody migrated it and left the line behind, and the next person to add SQL
  * there would be silently permitted.
  */
+/**
+ * Today's debt, split.
+ *
+ * Batch 28 widened this rule from `modules/` to six areas, which took the
+ * allowlist from 15 entries to 32 — and a single total made that read as debt
+ * doubling when it was coverage tripling. Two counters cannot tell that lie:
+ * one says how much is left inside modules, the other how much outside, and
+ * both only ever go down.
+ */
+export function rawSqlDebtCounts() {
+  let modules = 0;
+  let outside = 0;
+  for (const path of RAW_SQL_DEBT) {
+    if (path.startsWith('apps/api/src/modules/')) modules += 1;
+    else outside += 1;
+  }
+  return { modules, outside, total: modules + outside };
+}
+
 export const rawSqlDebtIsCurrent = {
   name: 'raw-sql-debt-is-current',
   description: 'The raw-SQL allowlist names only files that still need it (§4.10.3)',
@@ -970,7 +986,9 @@ export const rawSqlDebtIsCurrent = {
             1,
             'raw-sql-debt-is-current',
             'this file no longer authors SQL — delete its line from RAW_SQL_DEBT so the ' +
-              'next statement written here is caught rather than permitted',
+              'next statement written here is caught rather than permitted. ' +
+              `Debt today: ${rawSqlDebtCounts().modules} in modules, ` +
+              `${rawSqlDebtCounts().outside} outside — both only ever shrink`,
           ),
         );
       }

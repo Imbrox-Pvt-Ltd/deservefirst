@@ -62,7 +62,16 @@ export class ListEngine {
 
     const first = nodes[0];
     const last = nodes[nodes.length - 1];
-    const sortField = compiled.sort.field;
+    /**
+     * The COLUMN, not the field name.
+     *
+     * A row from the driver is keyed by column — `created_at` — and this used
+     * to read `compiled.sort.field`, which is `createdAt`. That is `undefined`
+     * on every row, serialises to an empty string, and produces a cursor whose
+     * sort value is empty. `created_at > ''` is true for every row, so page two
+     * was page one, on every list screen on the platform, in both directions.
+     */
+    const sortField = compiled.sortColumn;
 
     const totalCount = request.withTotalCount
       ? await this.count(options)
