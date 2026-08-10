@@ -44,6 +44,24 @@ export class SqlSessionRepository implements SessionRepository {
 
   constructor(private readonly query: Query) {}
 
+  /**
+   * `sessions` is PLATFORM-scoped, and every statement here says so.
+   *
+   * A session belongs to a person, not to a store: it is created before any
+   * store is chosen, it survives switching between them, and revoking one has
+   * to work from anywhere. The manifest declares `scope: 'platform'` for
+   * exactly that reason.
+   *
+   * It is written out rather than implied. Until Batch 32 a table the adapter
+   * had never heard of was silently unscoped, so "platform-scoped on purpose"
+   * and "store-scoped and forgotten" produced identical code — which is how
+   * B31-002 reached a running server. `table()` refuses an undeclared table
+   * now, and this is what saying so looks like.
+   */
+  private sessions<TRow extends Record<string, unknown> = Record<string, unknown>>() {
+    return this.query.table<TRow>(this.table, { scope: 'none' });
+  }
+
   private toDomain(row: SessionRow): Session {
     return {
       id: row.id,
@@ -62,7 +80,7 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async create(session: Session): Promise<Session> {
-    await this.query.table(this.table).insert([
+    await this.sessions().insert([
       {
         id: session.id,
         handle: session.id,
@@ -83,21 +101,19 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async findById(id: string): Promise<Session | null> {
-    const row = await this.query.table<SessionRow>(this.table).where('id', id).first();
+    const row = await this.sessions<SessionRow>().where('id', id).first();
     return row ? this.toDomain(row) : null;
   }
 
   async findByRefreshHash(hash: string): Promise<Session | null> {
-    const row = await this.query
-      .table<SessionRow>(this.table)
+    const row = await this.sessions<SessionRow>()
       .where('refresh_token_hash', hash)
       .first();
     return row ? this.toDomain(row) : null;
   }
 
   async listForUser(userId: UserId): Promise<readonly Session[]> {
-    const rows = await this.query
-      .table<SessionRow>(this.table)
+    const rows = await this.sessions<SessionRow>()
       .where('user_id', userId)
       .whereNull('revoked_at')
       .orderBy('last_seen_at', 'DESC')
@@ -106,7 +122,7 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async rotate(sessionId: string, refreshTokenHash: string, expiresAt: Date): Promise<void> {
-    await this.query.table(this.table).where('id', sessionId).update({
+    await this.sessions().where('id', sessionId).update({
       refresh_token_hash: refreshTokenHash,
       expires_at: expiresAt,
       last_seen_at: new Date(),
@@ -114,14 +130,13 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async rescope(sessionId: string, storeId: StoreId, organizationId: OrganizationId): Promise<void> {
-    await this.query
-      .table(this.table)
+    await this.sessions()
       .where('id', sessionId)
       .update({ store_id: storeId, organization_id: organizationId });
   }
 
   async revoke(sessionId: string, at: Date): Promise<void> {
-    await this.query.table(this.table).where('id', sessionId).update({ revoked_at: at });
+    await this.sessions().where('id', sessionId).update({ revoked_at: at });
   }
 
   /**
@@ -147,8 +162,7 @@ export class SqlSessionRepository implements SessionRepository {
    * database actually changed.
    */
   async revokeAllForUser(userId: UserId, at: Date, exceptSessionId?: string): Promise<number> {
-    const statement = this.query
-      .table(this.table)
+    const statement = this.sessions()
       .where('user_id', userId)
       .whereNull('revoked_at');
 
@@ -158,7 +172,7 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async touch(sessionId: string, at: Date): Promise<void> {
-    await this.query.table(this.table).where('id', sessionId).update({ last_seen_at: at });
+    await this.sessions().where('id', sessionId).update({ last_seen_at: at });
   }
 }
 
@@ -186,8 +200,17 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
 
   constructor(private readonly query: Query) {}
 
+  /**
+   * PLATFORM-scoped, and for a sharper reason than sessions: a login flow
+   * exists BEFORE anyone knows who is logging in, let alone which store. There
+   * is no tenant to scope it to at the moment it is created.
+   */
+  private flows<TRow extends Record<string, unknown> = Record<string, unknown>>() {
+    return this.query.table<TRow>(this.table, { scope: 'none' });
+  }
+
   async create(flow: LoginFlow): Promise<void> {
-    await this.query.table(this.table).insert([
+    await this.flows().insert([
       {
         id: flow.rid,
         handle: flow.rid,
@@ -205,7 +228,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
   }
 
   async find(rid: string): Promise<LoginFlow | null> {
-    const row = await this.query.table<FlowRow>(this.table).where('id', rid).first();
+    const row = await this.flows<FlowRow>().where('id', rid).first();
     if (!row) return null;
 
     return {
@@ -223,7 +246,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
   }
 
   async update(flow: LoginFlow): Promise<void> {
-    await this.query.table(this.table).where('id', flow.rid).update({
+    await this.flows().where('id', flow.rid).update({
       step: flow.step,
       email: flow.email,
       user_id: flow.userId,
@@ -235,8 +258,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
     // Incremented in the database rather than read-modify-written, so two
     // simultaneous guesses both count. Counting attempts is the whole defence;
     // losing one to a race is losing the defence.
-    await this.query
-      .table(this.table)
+    await this.flows()
       .where('id', rid)
       .update({ attempts: add(col('attempts'), 1) });
   }

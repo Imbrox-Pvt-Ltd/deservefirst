@@ -101,8 +101,23 @@ export class Query {
    *
    * `scope: 'none'` exists for the genuinely cross-tenant reads the platform
    * has — resolving which store owns a hostname, an operator's cross-store
-   * maintenance — and it is deliberately a word somebody has to type. The
-   * QueryGuard still sees the statement either way.
+   * maintenance, a login flow that exists before anyone knows who is logging
+   * in — and it is deliberately a word somebody has to type. The QueryGuard
+   * still sees the statement either way.
+   *
+   * **A table that is neither declared nor opted out is REFUSED** (B32-002).
+   *
+   * It used to be treated as unscoped, and that is the hole B31-002 fell
+   * through: a repository migrated twelve tables onto the adapter and declared
+   * two, so ten reads lost their tenant predicate and looked exactly like ten
+   * reads that never needed one. The QueryGuard caught it — every storefront
+   * page returned 500 rather than leaking — but the adapter should not have
+   * produced those statements, and "the layer below will catch it" is not a
+   * design.
+   *
+   * The asymmetry is the point. Opting out is a word in the source that a
+   * reviewer can see and argue with; omission is invisible and reads as
+   * correct. So the two now differ: one compiles, the other does not.
    */
   table<TRow extends Record<string, unknown> = Record<string, unknown>>(
     table: string,
@@ -115,11 +130,24 @@ export class Query {
 
     if (this.storeScoped.has(name)) {
       query.scopedBy('store_id', this.requireScope('storeId', table));
-    } else if (this.organizationScoped.has(name)) {
+      return query;
+    }
+    if (this.organizationScoped.has(name)) {
       query.scopedBy('organization_id', this.requireScope('organizationId', table));
+      return query;
     }
 
-    return query;
+    /**
+     * Named, with both fixes, because the failure is at construction time and
+     * whoever hits it is one line away from either answer — and choosing wrong
+     * is a tenant boundary.
+     */
+    throw new QueryAdapterError(
+      `"${table}" is not declared scoped, and this read did not say \`scope: "none"\`. ` +
+        'Add it to the adapter\'s scoped-table list if rows belong to one tenant, or pass ' +
+        '`scope: "none"` if the table is genuinely platform-wide and say why. Leaving it ' +
+        'undeclared used to mean "no tenant predicate", which is how B31-002 shipped.',
+    );
   }
 
   /**

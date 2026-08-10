@@ -78,6 +78,39 @@ This is the difference between fixing a bug and removing the ability to write
 it. The gift-card statement now sorts itself into the order Batch 26 arrived at
 by hand.
 
+### Scope is declared, never inferred (added Batch 32, 2026-08-10)
+
+**`table()` refuses a table it has never heard of.** A read is scoped because
+its table is declared store- or organisation-scoped, or it is unscoped because
+somebody typed `scope: 'none'`. There is no third state.
+
+There was, and it cost a release. The adapter treated an undeclared table as
+needing no tenant predicate, which made two very different things identical in
+the source: `sessions`, platform-wide because a session has no store, and
+`products`, store-scoped with the declaration forgotten. Batch 31 migrated
+twelve tables and declared two; the other ten read across every store on the
+platform (**B31-002**). The QueryGuard refused them and the storefront answered
+500 on every path rather than leaking — but the adapter should not have produced
+those statements, and "the layer below will catch it" is not a design. The guard
+only knows tables the manifests declare, so a table nobody declared *anywhere*
+is unscoped in both layers at once.
+
+The fix is an asymmetry, not a check. Opting out is a word a reviewer can see
+and argue with; omission is invisible and reads as correct. So one compiles and
+the other does not, and the refusal names the table and both ways out.
+
+Cost, measured before deciding: two files and one test across the whole
+codebase — `session.repository.ts`, whose two classes are genuinely
+platform-scoped and now say so. That is the entire blast radius, which is what
+made implementing it the right call rather than a deferral.
+
+**`forStore(storeId)`** is the companion the same batch needed: it supplies the
+tenant that the request context would have, for work that has no request — a
+job paging one store's rows, an event subscriber acting on the store in the
+envelope. It scopes the same two places (a read's WHERE, an insert's VALUES),
+survives `transaction()`, still refuses a row naming a different tenant, and
+does **not** make an undeclared table scoped.
+
 ### Mass assignment
 
 A model declares `fillable` (allow-list) or `guarded` (deny-list), and

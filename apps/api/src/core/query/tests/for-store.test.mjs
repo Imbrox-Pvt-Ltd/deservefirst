@@ -67,15 +67,25 @@ test('a row naming a different tenant is still refused', () => {
   );
 });
 
-test('a table nobody declared scoped is not scoped by forStore either', () => {
+test('a table nobody declared scoped is refused, not quietly unscoped', () => {
   /**
-   * The honest limit, pinned so it is a decision rather than a surprise:
-   * `forStore` supplies a tenant to the tables the adapter already scopes. It
-   * does not make an undeclared table scoped — that is B31-002's territory, and
-   * pretending otherwise here would hide it.
+   * `forStore` supplies a tenant to the tables the adapter scopes; it does not
+   * make an undeclared table scoped, and since B32-002 it does not silently
+   * pass one through either. The refusal is the same one `table()` makes
+   * everywhere — naming the table it was refused, so the fix is to declare it
+   * or to say `scope: 'none'` and mean it.
    */
-  const statement = adapter().forStore('store_a').table('some_other_table').toSelect();
-  assert.ok(!statement.sql.includes('store_id'), statement.sql);
+  assert.throws(
+    () => adapter().forStore('store_a').table('some_other_table').toSelect(),
+    /not declared scoped/,
+  );
+
+  // And saying so explicitly still works, from inside `forStore` as anywhere.
+  const opted = adapter()
+    .forStore('store_a')
+    .table('some_other_table', { scope: 'none' })
+    .toSelect();
+  assert.ok(!opted.sql.includes('store_id'), opted.sql);
 });
 
 test('the named store wins over an ambient one', async () => {
