@@ -843,8 +843,6 @@ const RAW_SQL_DEBT = new Set([
   // failing the build on day one. Every one is now blocked from growing, and
   // the list only ever shrinks.
   'apps/api/src/apps/infrastructure/app.repository.ts',
-  'apps/api/src/auth/infrastructure/identity.repository.ts',
-  'apps/api/src/auth/infrastructure/invitation.repository.ts',
   'apps/api/src/auth/infrastructure/system-role-sync.ts',
   'apps/api/src/billing/infrastructure/index.ts',
   'apps/api/src/functions/infrastructure/deployment.repository.ts',

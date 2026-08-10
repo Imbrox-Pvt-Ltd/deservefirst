@@ -15,9 +15,23 @@ import { randomUUID } from 'node:crypto';
 
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
 
-import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import {
+  Query,
+  add,
+  and,
+  as,
+  caseWhen,
+  ciEquals,
+  col,
+  compare,
+  countDistinct,
+  inList,
+  isNull,
+  now,
+  scalar,
+} from '../../core/query';
 import type { InvitationMember } from '../application/invitation-service';
 import type { RoleSummary } from '../application/role-service';
 import type { VerificationToken } from '../domain/verification';
@@ -27,10 +41,28 @@ export class SqlInvitationRepository {
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
     private readonly newId: () => string = () => randomUUID(),
+    /**
+     * The Query Adapter, with nothing declared scoped.
+     *
+     * Every table here — `users`, `memberships`, `roles`, `role_assignments`,
+     * `verification_tokens`, `organizations` — is platform- or
+     * organisation-scoped, never store-scoped, so there is no store predicate
+     * for the adapter to inject. The organisation boundary is a VALUE this
+     * class is handed by its caller and writes into each statement, which is
+     * why the parameter is on nearly every method below.
+     *
+     * `scope: 'none'` is therefore said out loud at every site rather than
+     * arrived at by leaving a list short. B31-002 is what the short list costs.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  /** See the constructor: identity tables are never tenant-injected. */
+  private table<TRow extends Record<string, unknown> = Record<string, unknown>>(
+    name: string,
+    alias?: string,
+  ) {
+    return this.query.table<TRow>(name, { scope: 'none', ...(alias ? { alias } : {}) });
   }
 
   private text(value: unknown): string | null {
@@ -40,15 +72,12 @@ export class SqlInvitationRepository {
   }
 
   async findUserByEmail(email: string): Promise<{ id: string; name: string | null } | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('first_name')}, ${this.q('last_name')}
-        FROM ${this.q('users')}
-        WHERE LOWER(${this.q('email')}) = ${bind.add(email.toLowerCase())}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('users')
+      .select('id', 'first_name', 'last_name')
+      // Case-insensitive, because an address is the same address in any case.
+      .whereCondition(ciEquals('email', email))
+      .whereNull('deleted_at')
+      .first();
     if (!row) return null;
     const name = [row.first_name, row.last_name]
       .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
@@ -66,14 +95,7 @@ export class SqlInvitationRepository {
    */
   async createUser(email: string): Promise<{ id: string }> {
     const id = this.newId();
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('users')} (${this.q('id')}, ${this.q('email')}, ${this.q('status')})
-        VALUES (${bind.add(id)}, ${bind.add(email)}, ${bind.add('invited')})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.createUser').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('users').insert([{ id, email, status: 'invited' }]);
     return { id };
   }
 
@@ -81,38 +103,33 @@ export class SqlInvitationRepository {
     organizationId: OrganizationId,
     userId: string,
   ): Promise<{ id: string; status: string } | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('status')}
-        FROM ${this.q('memberships')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('user_id')} = ${bind.add(userId)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('memberships')
+      .select('id', 'status')
+      .where('organization_id', organizationId)
+      .where('user_id', userId)
+      .whereNull('deleted_at')
+      .first();
     return row ? { id: String(row.id), status: String(row.status ?? '') } : null;
   }
 
   async findMembershipByUser(
     userId: string,
   ): Promise<{ id: string; organizationId: OrganizationId; status: string } | null> {
-    const bind = new Binder(this.dialect);
     /**
      * The token, not a request parameter, decides which membership this is.
      * Ordered so the invitation still open wins over any older revoked row for
      * the same person.
      */
-    const sql = `SELECT ${this.q('id')}, ${this.q('organization_id')}, ${this.q('status')}
-        FROM ${this.q('memberships')}
-        WHERE ${this.q('user_id')} = ${bind.add(userId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY CASE WHEN ${this.q('status')} = ${bind.add('pending')} THEN 0 ELSE 1 END,
-                 ${this.q('created_at')} DESC
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('memberships')
+      .select('id', 'organization_id', 'status')
+      .where('user_id', userId)
+      .whereNull('deleted_at')
+      .orderByExpression(
+        caseWhen([{ when: compare(col('status'), '=', 'pending'), then: 0 }], 1),
+        'ASC',
+      )
+      .orderBy('created_at', 'DESC')
+      .first();
     return row
       ? {
           id: String(row.id),
@@ -129,31 +146,21 @@ export class SqlInvitationRepository {
     invitedBy: UserId | null;
     status: 'pending';
   }): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('memberships')} (
-        ${this.q('id')}, ${this.q('organization_id')}, ${this.q('user_id')},
-        ${this.q('status')}, ${this.q('invited_by')}
-      ) VALUES (${bind.add(input.id)}, ${bind.add(input.organizationId)}, ${bind.add(input.userId)},
-        ${bind.add(input.status)}, ${bind.add(input.invitedBy)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.createMembership').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('memberships').insert([
+      {
+        id: input.id,
+        organization_id: input.organizationId,
+        user_id: input.userId,
+        status: input.status,
+        invited_by: input.invitedBy,
+      },
+    ]);
   }
 
   async setMembershipStatus(membershipId: string, status: 'active' | 'revoked'): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('memberships')}
-        SET ${this.q('status')} = ${bind.add(status)},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('id')} = ${bind.add(membershipId)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.setMembershipStatus').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('memberships')
+      .where('id', membershipId)
+      .update({ status, updated_at: now(), version: add(col('version'), 1) });
   }
 
   async assignRole(input: {
@@ -161,16 +168,14 @@ export class SqlInvitationRepository {
     userId: string;
     roleId: string;
   }): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('role_assignments')} (
-        ${this.q('id')}, ${this.q('organization_id')}, ${this.q('user_id')}, ${this.q('role_id')}
-      ) VALUES (${bind.add(this.newId())}, ${bind.add(input.organizationId)},
-        ${bind.add(input.userId)}, ${bind.add(input.roleId)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.assignRole').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('role_assignments').insert([
+      {
+        id: this.newId(),
+        organization_id: input.organizationId,
+        user_id: input.userId,
+        role_id: input.roleId,
+      },
+    ]);
   }
 
   /**
@@ -194,16 +199,17 @@ export class SqlInvitationRepository {
   async assignableRoles(
     organizationId: OrganizationId,
   ): Promise<readonly { id: string; name: string }[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('category')}
-        FROM ${this.q('roles')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-          AND ${this.q('store_id')} IS NULL
-          AND ${this.q('category')} = ${bind.add('organization')}
-        ORDER BY ${this.q('name')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.table('roles')
+      .select('id', 'name', 'category')
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      // Organisation-wide roles only — a store-scoped row is not a seat.
+      .whereNull('store_id')
+      // B17-006: the category filter. Without it a `platform` role seeded into
+      // this organisation appears in the invite chooser.
+      .where('category', 'organization')
+      .orderBy('name', 'ASC')
+      .get();
 
     /**
      * Deduplicated by name. A store-per-role seeding left many rows with the
@@ -222,32 +228,44 @@ export class SqlInvitationRepository {
   }
 
   async listInvitations(organizationId: OrganizationId): Promise<readonly InvitationMember[]> {
-    const bind = new Binder(this.dialect);
-    const forRoles = bind.add(organizationId);
-    const sql = `SELECT m.${this.q('id')} AS ${this.q('membership_id')},
-            m.${this.q('user_id')} AS ${this.q('user_id')},
-            m.${this.q('status')} AS ${this.q('status')},
-            m.${this.q('created_at')} AS ${this.q('created_at')},
-            u.${this.q('email')} AS ${this.q('email')},
-            u.${this.q('first_name')} AS ${this.q('first_name')},
-            u.${this.q('last_name')} AS ${this.q('last_name')},
-            r.${this.q('name')} AS ${this.q('role_name')},
-            i.${this.q('first_name')} AS ${this.q('invited_first_name')},
-            i.${this.q('last_name')} AS ${this.q('invited_last_name')},
-            i.${this.q('email')} AS ${this.q('invited_email')}
-        FROM ${this.q('memberships')} m
-        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
-        LEFT JOIN ${this.q('users')} i ON i.${this.q('id')} = m.${this.q('invited_by')}
-        LEFT JOIN ${this.q('role_assignments')} ra
-          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
-         AND ra.${this.q('organization_id')} = ${forRoles}
-        LEFT JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE m.${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND m.${this.q('status')} IN (${bind.add('pending')}, ${bind.add('revoked')})
-          AND m.${this.q('deleted_at')} IS NULL
-        ORDER BY m.${this.q('created_at')} DESC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.table('memberships', 'm')
+      .select(
+        as(col('m.id'), 'membership_id'),
+        as(col('m.user_id'), 'user_id'),
+        as(col('m.status'), 'status'),
+        as(col('m.created_at'), 'created_at'),
+        as(col('u.email'), 'email'),
+        as(col('u.first_name'), 'first_name'),
+        as(col('u.last_name'), 'last_name'),
+        as(col('r.name'), 'role_name'),
+        as(col('i.first_name'), 'invited_first_name'),
+        as(col('i.last_name'), 'invited_last_name'),
+        as(col('i.email'), 'invited_email'),
+      )
+      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
+      // LEFT: the person who sent the invitation may since have been deleted,
+      // and an invitation with no inviter is still an invitation.
+      .leftJoin('users', compare(col('i.id'), '=', col('m.invited_by')), 'i')
+      /**
+       * The organisation is part of the JOIN rather than the WHERE. On a LEFT
+       * JOIN the two are not the same: in the WHERE it would discard the whole
+       * membership row when the person holds no role here, turning a colleague
+       * with no role yet into a colleague who does not appear.
+       */
+      .leftJoin(
+        'role_assignments',
+        and(
+          compare(col('ra.user_id'), '=', col('m.user_id')),
+          compare(col('ra.organization_id'), '=', organizationId),
+        ),
+        'ra',
+      )
+      .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('m.organization_id', organizationId)
+      .whereCondition(inList(col('m.status'), ['pending', 'revoked']))
+      .whereNull('m.deleted_at')
+      .orderBy('m.created_at', 'DESC')
+      .get();
 
     const byMembership = new Map<string, InvitationMember>();
     for (const row of rows) {
@@ -278,28 +296,21 @@ export class SqlInvitationRepository {
   }
 
   async createToken(token: VerificationToken): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('verification_tokens')} (
-        ${this.q('id')}, ${this.q('user_id')}, ${this.q('purpose')}, ${this.q('token_hash')},
-        ${this.q('status')}, ${this.q('expires_at')}
-      ) VALUES (${bind.add(token.id)}, ${bind.add(token.userId)}, ${bind.add(token.purpose)},
-        ${bind.add(token.tokenHash)}, ${bind.add(token.status)}, ${bind.add(token.expiresAt)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.createToken').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('verification_tokens').insert([
+      {
+        id: token.id,
+        user_id: token.userId,
+        purpose: token.purpose,
+        token_hash: token.tokenHash,
+        status: token.status,
+        expires_at: token.expiresAt,
+      },
+    ]);
   }
 
   async findToken(tokenHash: string): Promise<VerificationToken | null> {
-    const bind = new Binder(this.dialect);
     // Looked up by HASH. The plaintext token exists once, in the email.
-    const sql = `SELECT * FROM ${this.q('verification_tokens')}
-        WHERE ${this.q('token_hash')} = ${bind.add(tokenHash)}
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('verification_tokens').where('token_hash', tokenHash).first();
     if (!row) return null;
 
     return {
@@ -315,22 +326,16 @@ export class SqlInvitationRepository {
   }
 
   async markTokenUsed(id: string, at: Date): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('verification_tokens')}
-        SET ${this.q('status')} = ${bind.add('used')}, ${this.q('used_at')} = ${bind.add(at)}
-        WHERE ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('status')} = ${bind.add('pending')}`;
-    const statement = bind.finish(sql);
     /**
      * The status is part of the WHERE, not just the SET.
      *
      * Two clicks arriving together would both read a pending token; only one
      * can win this update, and the loser's `affectedRows` is 0.
      */
-    const { affectedRows } = await writerFor(this.executor, 'auth.invitations.markTokenUsed').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    const affectedRows = await this.table('verification_tokens')
+      .where('id', id)
+      .where('status', 'pending')
+      .update({ status: 'used', used_at: at });
     if (affectedRows === 0) {
       const error = new Error('That invitation has already been used.');
       error.name = 'InvitationError';
@@ -339,14 +344,11 @@ export class SqlInvitationRepository {
   }
 
   async displayName(userId: UserId): Promise<string | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('first_name')}, ${this.q('last_name')}, ${this.q('email')}
-        FROM ${this.q('users')}
-        WHERE ${this.q('id')} = ${bind.add(userId)} AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('users')
+      .select('first_name', 'last_name', 'email')
+      .where('id', userId)
+      .whereNull('deleted_at')
+      .first();
     if (!row) return null;
     const name = [row.first_name, row.last_name]
       .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
@@ -363,59 +365,50 @@ export class SqlInvitationRepository {
    * already has one and must not be asked to choose again.
    */
   async hasPassword(userId: string): Promise<boolean> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('password_hash')} FROM ${this.q('users')}
-        WHERE ${this.q('id')} = ${bind.add(userId)} LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    const hash = rows[0]?.password_hash;
+    const row = await this.table('users').select('password_hash').where('id', userId).first();
+    const hash = row?.password_hash;
     return typeof hash === 'string' && hash.trim() !== '';
   }
 
   async setPassword(userId: string, passwordHash: string): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('users')}
-        SET ${this.q('password_hash')} = ${bind.add(passwordHash)},
-            ${this.q('status')} = ${bind.add('active')},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('id')} = ${bind.add(userId)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.setPassword').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('users').where('id', userId).update({
+      password_hash: passwordHash,
+      status: 'active',
+      updated_at: now(),
+      version: add(col('version'), 1),
+    });
   }
 
   async emailOf(userId: string): Promise<string | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('email')} FROM ${this.q('users')}
-        WHERE ${this.q('id')} = ${bind.add(userId)} LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    return rows[0]?.email ? String(rows[0].email) : null;
+    const row = await this.table('users').select('email').where('id', userId).first();
+    return row?.email ? String(row.email) : null;
   }
 
   /** Everyone holding a seat right now, with the roles they hold it under. */
   async activeMembers(
     organizationId: OrganizationId,
   ): Promise<readonly { membershipId: string; userId: string; email: string; roleIds: readonly string[] }[]> {
-    const bind = new Binder(this.dialect);
-    const forRoles = bind.add(organizationId);
-    const sql = `SELECT m.${this.q('id')} AS ${this.q('membership_id')},
-            m.${this.q('user_id')} AS ${this.q('user_id')},
-            u.${this.q('email')} AS ${this.q('email')},
-            ra.${this.q('role_id')} AS ${this.q('role_id')}
-        FROM ${this.q('memberships')} m
-        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
-        LEFT JOIN ${this.q('role_assignments')} ra
-          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
-         AND ra.${this.q('organization_id')} = ${forRoles}
-        WHERE m.${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND m.${this.q('status')} = ${bind.add('active')}
-          AND m.${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.table('memberships', 'm')
+      .select(
+        as(col('m.id'), 'membership_id'),
+        as(col('m.user_id'), 'user_id'),
+        as(col('u.email'), 'email'),
+        as(col('ra.role_id'), 'role_id'),
+      )
+      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
+      // The organisation belongs in the JOIN, not the WHERE — see listInvitations.
+      .leftJoin(
+        'role_assignments',
+        and(
+          compare(col('ra.user_id'), '=', col('m.user_id')),
+          compare(col('ra.organization_id'), '=', organizationId),
+        ),
+        'ra',
+      )
+      .where('m.organization_id', organizationId)
+      .where('m.status', 'active')
+      .whereNull('m.deleted_at')
+      .get();
 
     // One row per role; folded so a person with three roles is one colleague.
     const byMembership = new Map<
@@ -445,13 +438,11 @@ export class SqlInvitationRepository {
    * last administrator be removed by renaming somebody.
    */
   async rolesThatManageUsers(organizationId: OrganizationId): Promise<readonly string[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('permissions')}
-        FROM ${this.q('roles')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.table('roles')
+      .select('id', 'permissions')
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      .get();
 
     return rows
       .filter((row) => {
@@ -463,35 +454,45 @@ export class SqlInvitationRepository {
   }
 
   async removeRoleAssignments(organizationId: OrganizationId, userId: string): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `DELETE FROM ${this.q('role_assignments')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('user_id')} = ${bind.add(userId)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.invitations.removeRoleAssignments').execute(
-      statement.sql,
-      statement.parameters,
-    );
+    await this.table('role_assignments')
+      .where('organization_id', organizationId)
+      .where('user_id', userId)
+      .delete();
   }
 
   /** Every role this organisation has, with how many people hold it. */
   async listRoles(organizationId: OrganizationId): Promise<readonly RoleSummary[]> {
-    const bind = new Binder(this.dialect);
-    const forCounts = bind.add(organizationId);
-    const sql = `SELECT r.${this.q('id')}, r.${this.q('name')}, r.${this.q('description')},
-            r.${this.q('permissions')}, r.${this.q('system')}, r.${this.q('category')},
-            (SELECT COUNT(DISTINCT ra.${this.q('user_id')})
-               FROM ${this.q('role_assignments')} ra
-              WHERE ra.${this.q('role_id')} = r.${this.q('id')}
-                AND ra.${this.q('organization_id')} = ${forCounts}) AS ${this.q('member_count')}
-        FROM ${this.q('roles')} r
-        WHERE r.${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND r.${this.q('deleted_at')} IS NULL
-          AND r.${this.q('store_id')} IS NULL
-          AND r.${this.q('category')} = ${bind.add('organization')}
-        ORDER BY r.${this.q('system')} DESC, r.${this.q('name')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    /**
+     * The head count is a correlated subquery, compiled into THIS statement's
+     * binder rather than its own — so its organisation id takes the placeholder
+     * the SELECT list reaches first, ahead of the WHERE's. That ordering is the
+     * whole reason `scalar` takes a builder instead of a string.
+     */
+    const memberCount = scalar(
+      this.table('role_assignments', 'ra')
+        .select(countDistinct('ra.user_id'))
+        .whereCondition(compare(col('ra.role_id'), '=', col('r.id')))
+        .where('ra.organization_id', organizationId),
+    );
+
+    const rows = await this.table('roles', 'r')
+      .select(
+        col('r.id'),
+        col('r.name'),
+        col('r.description'),
+        col('r.permissions'),
+        col('r.system'),
+        col('r.category'),
+        as(memberCount, 'member_count'),
+      )
+      .where('r.organization_id', organizationId)
+      .whereNull('r.deleted_at')
+      // Same two filters as `assignableRoles`, and for the same reason (B17-006).
+      .whereNull('r.store_id')
+      .where('r.category', 'organization')
+      .orderBy('r.system', 'DESC')
+      .orderBy('r.name', 'ASC')
+      .get();
 
     const seen = new Set<string>();
     const roles: RoleSummary[] = [];
@@ -523,15 +524,19 @@ export class SqlInvitationRepository {
     description: string | null;
     permissions: readonly string[];
   }): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('roles')} (
-        ${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')}, ${this.q('category')},
-        ${this.q('name')}, ${this.q('description')}, ${this.q('permissions')}, ${this.q('system')}
-      ) VALUES (${bind.add(role.id)}, ${bind.add(role.organizationId)}, ${bind.add(role.id)},
-        ${bind.add('organization')}, ${bind.add(role.name)}, ${bind.add(role.description)},
-        ${bind.add(JSON.stringify(role.permissions))}, ${bind.add(0)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.roles.insert').execute(statement.sql, statement.parameters);
+    await this.table('roles').insert([
+      {
+        id: role.id,
+        organization_id: role.organizationId,
+        handle: role.id,
+        // A role this screen creates is an organisation role. Never `platform`.
+        category: 'organization',
+        name: role.name,
+        description: role.description,
+        permissions: JSON.stringify(role.permissions),
+        system: 0,
+      },
+    ]);
   }
 
   async updateRole(
@@ -539,39 +544,36 @@ export class SqlInvitationRepository {
     roleId: string,
     changes: { name: string; description: string | null; permissions: readonly string[] },
   ): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('roles')}
-        SET ${this.q('name')} = ${bind.add(changes.name)},
-            ${this.q('description')} = ${bind.add(changes.description)},
-            ${this.q('permissions')} = ${bind.add(JSON.stringify(changes.permissions))},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('id')} = ${bind.add(roleId)}
-          AND ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('system')} = ${bind.add(0)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.roles.update').execute(statement.sql, statement.parameters);
+    await this.table('roles')
+      .where('id', roleId)
+      .where('organization_id', organizationId)
+      // A system role is not editable, and that is enforced in the WHERE so a
+      // request naming one changes nothing rather than being trusted earlier.
+      .where('system', 0)
+      .update({
+        name: changes.name,
+        description: changes.description,
+        permissions: JSON.stringify(changes.permissions),
+        updated_at: now(),
+        version: add(col('version'), 1),
+      });
   }
 
   async removeRole(organizationId: OrganizationId, roleId: string): Promise<void> {
-    const bind = new Binder(this.dialect);
     // Soft, like everything else here: a deleted role still explains an old
     // audit line that names it.
-    const sql = `UPDATE ${this.q('roles')}
-        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('id')} = ${bind.add(roleId)}
-          AND ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('system')} = ${bind.add(0)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'auth.roles.remove').execute(statement.sql, statement.parameters);
+    await this.table('roles')
+      .where('id', roleId)
+      .where('organization_id', organizationId)
+      .where('system', 0)
+      .update({ deleted_at: now() });
   }
 
   async organizationName(organizationId: OrganizationId): Promise<string> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('name')} FROM ${this.q('organizations')}
-        WHERE ${this.q('id')} = ${bind.add(organizationId)} LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    return String(rows[0]?.name ?? 'your organization');
+    const row = await this.table('organizations')
+      .select('name')
+      .where('id', organizationId)
+      .first();
+    return String(row?.name ?? 'your organization');
   }
 }

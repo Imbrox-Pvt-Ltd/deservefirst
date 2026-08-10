@@ -15,6 +15,7 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import { Query, as, col, compare, isNull, or, star } from '../../core/query';
 import type { IdentityRepository } from '../application';
 import type {
   BusinessEntity,
@@ -61,68 +62,63 @@ export class SqlIdentityRepository implements IdentityRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The Query Adapter, with NOTHING declared scoped — and that is the whole
+     * design of this file rather than an omission.
+     *
+     * Every table here is platform- or organisation-scoped, and every read runs
+     * BEFORE the reader's tenant is known: `findUserByEmail` is how a sign-in
+     * attempt discovers who it is, and `membershipsFor` deliberately spans the
+     * organisations a person belongs to. Declaring these organisation-scoped
+     * would make the adapter demand an ambient organisation and refuse the
+     * login that establishes it — the scope would have to be known before the
+     * query that determines it.
+     *
+     * So each read says `scope: 'none'` in the source. That is a word somebody
+     * has to type, which is exactly the point: B31-002 was a table left off a
+     * list, silently unscoped and indistinguishable from a table that was fine.
+     * Here the crossing is real, and it is written down at every site.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
 
-  private args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
-  }
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  /** Identity's tables are never tenant-injected — see the constructor. */
+  private table<TRow extends Record<string, unknown>>(name: string, alias?: string) {
+    return this.query.table<TRow>(name, { scope: 'none', ...(alias ? { alias } : {}) });
   }
 
   async findUserByEmail(email: string): Promise<(User & { passwordHash: string | null }) | null> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<UserRow>(
-      `SELECT * FROM ${this.q('users')} WHERE ${this.q('email')} = ${p1} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [email],
-    );
-    const row = rows[0];
+    const row = await this.table<UserRow>('users').where('email', email).whereNull('deleted_at').first();
     return row ? { ...toUser(row), passwordHash: row.password_hash } : null;
   }
 
   async findUserById(id: UserId): Promise<User | null> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<UserRow>(
-      `SELECT * FROM ${this.q('users')} WHERE ${this.q('id')} = ${p1} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [id],
-    );
-    const row = rows[0];
+    const row = await this.table<UserRow>('users').where('id', id).whereNull('deleted_at').first();
     return row ? toUser(row) : null;
   }
 
   async createUser(user: User, passwordHash: string): Promise<User> {
-    const columns = [
-      'id', 'email', 'email_verified_at', 'secondary_email', 'first_name', 'last_name',
-      'status', 'mfa_enabled', 'provider_ref', 'password_hash', 'locale', 'time_zone',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('users')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        user.id,
-        user.email,
-        user.emailVerifiedAt,
-        user.secondaryEmail,
-        user.firstName,
-        user.lastName,
-        user.status,
-        user.mfaEnabled ? 1 : 0,
-        user.providerRef,
-        passwordHash,
-        user.locale,
-        user.timeZone,
-      ],
-    );
+    await this.table('users').insert([
+      {
+        id: user.id,
+        email: user.email,
+        email_verified_at: user.emailVerifiedAt,
+        secondary_email: user.secondaryEmail,
+        first_name: user.firstName,
+        last_name: user.lastName,
+        status: user.status,
+        mfa_enabled: user.mfaEnabled ? 1 : 0,
+        provider_ref: user.providerRef,
+        password_hash: passwordHash,
+        locale: user.locale,
+        time_zone: user.timeZone,
+      },
+    ]);
     return user;
   }
 
   async updatePasswordHash(userId: UserId, passwordHash: string): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q('users')} SET ${this.q('password_hash')} = ${p1} WHERE ${this.q('id')} = ${p2}`,
-      [passwordHash, userId],
-    );
+    await this.table('users').where('id', userId).update({ password_hash: passwordHash });
   }
 
   /**
@@ -134,11 +130,7 @@ export class SqlIdentityRepository implements IdentityRepository {
    * answers "is it verified" and nothing else.
    */
   async markEmailVerified(userId: UserId, at: Date): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q('users')} SET ${this.q('email_verified_at')} = ${p1} WHERE ${this.q('id')} = ${p2}`,
-      [at, userId],
-    );
+    await this.table('users').where('id', userId).update({ email_verified_at: at });
   }
 
   /**
@@ -146,23 +138,22 @@ export class SqlIdentityRepository implements IdentityRepository {
    * login time — a store not returned here can never be switched into.
    */
   async membershipsFor(userId: UserId): Promise<readonly (Membership & { store: Store })[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT m.${this.q('id')} AS membership_id,
-              m.${this.q('user_id')} AS user_id,
-              m.${this.q('store_id')} AS store_id,
-              m.${this.q('organization_id')} AS organization_id,
-              m.${this.q('status')} AS membership_status,
-              m.${this.q('invited_by')} AS invited_by,
-              m.${this.q('created_at')} AS membership_created_at,
-              s.*
-         FROM ${this.q('memberships')} m
-         JOIN ${this.q('stores')} s ON s.${this.q('id')} = m.${this.q('store_id')}
-        WHERE m.${this.q('user_id')} = ${p1}
-          AND m.${this.q('deleted_at')} IS NULL
-          AND s.${this.q('deleted_at')} IS NULL`,
-      [userId],
-    );
+    const rows = await this.table<Record<string, unknown>>('memberships', 'm')
+      .select(
+        as(col('m.id'), 'membership_id'),
+        as(col('m.user_id'), 'user_id'),
+        as(col('m.store_id'), 'store_id'),
+        as(col('m.organization_id'), 'organization_id'),
+        as(col('m.status'), 'membership_status'),
+        as(col('m.invited_by'), 'invited_by'),
+        as(col('m.created_at'), 'membership_created_at'),
+        star('s'),
+      )
+      .join('stores', compare(col('s.id'), '=', col('m.store_id')), 's')
+      .where('m.user_id', userId)
+      .whereNull('m.deleted_at')
+      .whereNull('s.deleted_at')
+      .get();
 
     return rows.map((row) => ({
       id: String(row.membership_id),
@@ -182,16 +173,19 @@ export class SqlIdentityRepository implements IdentityRepository {
    * stored — a cached permission set is a stale permission set.
    */
   async permissionsFor(userId: UserId, storeId: StoreId): Promise<readonly string[]> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ permissions: unknown }>(
-      `SELECT r.${this.q('permissions')} AS permissions
-         FROM ${this.q('role_assignments')} ra
-         JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE ra.${this.q('user_id')} = ${p1}
-          AND (ra.${this.q('store_id')} = ${p2} OR ra.${this.q('store_id')} IS NULL)
-          AND r.${this.q('deleted_at')} IS NULL`,
-      [userId, storeId],
-    );
+    const rows = await this.table<{ permissions: unknown }>('role_assignments', 'ra')
+      .select(as(col('r.permissions'), 'permissions'))
+      .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('ra.user_id', userId)
+      /**
+       * The store's own assignments OR the organisation-wide ones. A NULL
+       * `store_id` means "every store in this organisation", and `= ?` never
+       * matches NULL — so dropping the second half would silently strip an
+       * owner of every permission the moment they picked a store.
+       */
+      .whereCondition(or(compare(col('ra.store_id'), '=', storeId), isNull(col('ra.store_id'))))
+      .whereNull('r.deleted_at')
+      .get();
 
     const permissions = new Set<string>();
     for (const row of rows) {
@@ -212,16 +206,13 @@ export class SqlIdentityRepository implements IdentityRepository {
    * no permissions at all.
    */
   async platformPermissionsFor(userId: UserId): Promise<readonly string[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ permissions: unknown }>(
-      `SELECT r.${this.q('permissions')} AS permissions
-         FROM ${this.q('role_assignments')} ra
-         JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE ra.${this.q('user_id')} = ${p1}
-          AND r.${this.q('category')} = 'platform'
-          AND r.${this.q('deleted_at')} IS NULL`,
-      [userId],
-    );
+    const rows = await this.table<{ permissions: unknown }>('role_assignments', 'ra')
+      .select(as(col('r.permissions'), 'permissions'))
+      .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('ra.user_id', userId)
+      .where('r.category', 'platform')
+      .whereNull('r.deleted_at')
+      .get();
 
     const permissions = new Set<string>();
     for (const row of rows) {
@@ -231,45 +222,40 @@ export class SqlIdentityRepository implements IdentityRepository {
   }
 
   async roleKeysFor(userId: UserId, storeId: StoreId): Promise<readonly string[]> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ name: string }>(
-      `SELECT r.${this.q('name')} AS name
-         FROM ${this.q('role_assignments')} ra
-         JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE ra.${this.q('user_id')} = ${p1}
-          AND (ra.${this.q('store_id')} = ${p2} OR ra.${this.q('store_id')} IS NULL)
-          AND r.${this.q('deleted_at')} IS NULL`,
-      [userId, storeId],
-    );
+    const rows = await this.table<{ name: string }>('role_assignments', 'ra')
+      .select(as(col('r.name'), 'name'))
+      .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('ra.user_id', userId)
+      // Org-wide assignments count here too — same rule as `permissionsFor`.
+      .whereCondition(or(compare(col('ra.store_id'), '=', storeId), isNull(col('ra.store_id'))))
+      .whereNull('r.deleted_at')
+      .get();
     return rows.map((row) => row.name);
   }
 
   /** The stored hash, for the places that must re-check a current password. */
   async passwordHashFor(userId: UserId): Promise<string | null> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ password_hash: string | null }>(
-      `SELECT ${this.q('password_hash')} FROM ${this.q('users')} WHERE ${this.q('id')} = ${p1}`,
-      [userId],
-    );
-    return rows[0]?.password_hash ?? null;
+    const row = await this.table<{ password_hash: string | null }>('users')
+      .select('password_hash')
+      .where('id', userId)
+      .first();
+    return row?.password_hash ?? null;
   }
 
   async mfaSecretFor(userId: UserId): Promise<string | null> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ mfa_secret: string | null }>(
-      `SELECT ${this.q('mfa_secret')} FROM ${this.q('users')} WHERE ${this.q('id')} = ${p1}`,
-      [userId],
-    );
-    return rows[0]?.mfa_secret ?? null;
+    const row = await this.table<{ mfa_secret: string | null }>('users')
+      .select('mfa_secret')
+      .where('id', userId)
+      .first();
+    return row?.mfa_secret ?? null;
   }
 
   async recoveryCodeHashesFor(userId: UserId): Promise<readonly string[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ recovery_code_hashes: unknown }>(
-      `SELECT ${this.q('recovery_code_hashes')} FROM ${this.q('users')} WHERE ${this.q('id')} = ${p1}`,
-      [userId],
-    );
-    return parseJsonArray(rows[0]?.recovery_code_hashes);
+    const row = await this.table<{ recovery_code_hashes: unknown }>('users')
+      .select('recovery_code_hashes')
+      .where('id', userId)
+      .first();
+    return parseJsonArray(row?.recovery_code_hashes);
   }
 
   /**
@@ -281,51 +267,42 @@ export class SqlIdentityRepository implements IdentityRepository {
    * credential lying around doing nothing.
    */
   async setMfa(userId: UserId, input: { enabled: boolean; secret: string | null }): Promise<void> {
-    const [p1, p2, p3] = this.args(3);
-    await this.executor.query(
-      `UPDATE ${this.q('users')}
-          SET ${this.q('mfa_enabled')} = ${p1},
-              ${this.q('mfa_secret')} = ${p2}
-        WHERE ${this.q('id')} = ${p3}`,
-      [input.enabled ? 1 : 0, input.secret, userId],
-    );
+    await this.table('users')
+      .where('id', userId)
+      .update({ mfa_enabled: input.enabled ? 1 : 0, mfa_secret: input.secret });
   }
 
   async replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q('users')} SET ${this.q('recovery_code_hashes')} = ${p1} WHERE ${this.q('id')} = ${p2}`,
-      [JSON.stringify(hashes), userId],
-    );
+    await this.table('users')
+      .where('id', userId)
+      .update({ recovery_code_hashes: JSON.stringify(hashes) });
   }
 
   // --- provisioning ---------------------------------------------------------
 
   async createOrganization(organization: Organization): Promise<Organization> {
-    const [p1, p2, p3] = this.args(3);
-    await this.executor.query(
-      `INSERT INTO ${this.q('organizations')} (${this.q('id')}, ${this.q('name')}, ${this.q('require_secure_sign_in')})
-       VALUES (${p1}, ${p2}, ${p3})`,
-      [organization.id, organization.name, organization.requireSecureSignIn ? 1 : 0],
-    );
+    await this.table('organizations').insert([
+      {
+        id: organization.id,
+        name: organization.name,
+        require_secure_sign_in: organization.requireSecureSignIn ? 1 : 0,
+      },
+    ]);
     return organization;
   }
 
   async createBusinessEntity(entity: BusinessEntity): Promise<BusinessEntity> {
-    const columns = ['id', 'organization_id', 'name', 'country_code', 'company_type', 'tax_registration_id', 'archived_at'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('business_entities')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        entity.id,
-        entity.organizationId,
-        entity.name,
-        entity.countryCode,
-        entity.companyType,
-        entity.taxRegistrationId,
-        entity.archivedAt,
-      ],
-    );
+    await this.table('business_entities').insert([
+      {
+        id: entity.id,
+        organization_id: entity.organizationId,
+        name: entity.name,
+        country_code: entity.countryCode,
+        company_type: entity.companyType,
+        tax_registration_id: entity.taxRegistrationId,
+        archived_at: entity.archivedAt,
+      },
+    ]);
     return entity;
   }
 
@@ -337,54 +314,44 @@ export class SqlIdentityRepository implements IdentityRepository {
    * the world can rule out.
    */
   async takenStoreHandles(handle: string): Promise<readonly string[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ handle: string }>(
-      `SELECT ${this.q('handle')} FROM ${this.q('stores')}
-        WHERE ${this.q('handle')} = ${p1} AND ${this.q('deleted_at')} IS NULL`,
-      [handle],
-    );
+    const rows = await this.table<{ handle: string }>('stores')
+      .select('handle')
+      .where('handle', handle)
+      .whereNull('deleted_at')
+      .get();
     return rows.map((row) => row.handle);
   }
 
   async createStore(store: Store): Promise<Store> {
-    const columns = [
-      'id', 'organization_id', 'handle', 'name', 'business_entity_id', 'type', 'status',
-      'default_locale', 'time_zone', 'base_currency', 'feature_previews',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('stores')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        store.id,
-        store.organizationId,
-        store.handle,
-        store.name,
-        store.businessEntityId,
-        store.type,
-        store.status,
-        store.defaultLocale,
-        store.timeZone,
-        store.baseCurrency,
-        JSON.stringify(store.featurePreviews),
-      ],
-    );
+    await this.table('stores').insert([
+      {
+        id: store.id,
+        organization_id: store.organizationId,
+        handle: store.handle,
+        name: store.name,
+        business_entity_id: store.businessEntityId,
+        type: store.type,
+        status: store.status,
+        default_locale: store.defaultLocale,
+        time_zone: store.timeZone,
+        base_currency: store.baseCurrency,
+        feature_previews: JSON.stringify(store.featurePreviews),
+      },
+    ]);
     return store;
   }
 
   async createMembership(membership: Membership): Promise<Membership> {
-    const columns = ['id', 'organization_id', 'user_id', 'store_id', 'status', 'invited_by'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('memberships')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        membership.id,
-        membership.organizationId,
-        membership.userId,
-        membership.storeId,
-        membership.status,
-        membership.invitedBy,
-      ],
-    );
+    await this.table('memberships').insert([
+      {
+        id: membership.id,
+        organization_id: membership.organizationId,
+        user_id: membership.userId,
+        store_id: membership.storeId,
+        status: membership.status,
+        invited_by: membership.invitedBy,
+      },
+    ]);
     return membership;
   }
 
@@ -399,25 +366,19 @@ export class SqlIdentityRepository implements IdentityRepository {
     system: boolean;
     grantsApproval: boolean;
   }): Promise<void> {
-    const columns = [
-      'id', 'organization_id', 'store_id', 'category', 'name', 'description',
-      'permissions', 'system', 'grants_approval',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('roles')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        role.id,
-        role.organizationId,
-        role.storeId,
-        role.category,
-        role.name,
-        role.description,
-        JSON.stringify(role.permissions),
-        role.system ? 1 : 0,
-        role.grantsApproval ? 1 : 0,
-      ],
-    );
+    await this.table('roles').insert([
+      {
+        id: role.id,
+        organization_id: role.organizationId,
+        store_id: role.storeId,
+        category: role.category,
+        name: role.name,
+        description: role.description,
+        permissions: JSON.stringify(role.permissions),
+        system: role.system ? 1 : 0,
+        grants_approval: role.grantsApproval ? 1 : 0,
+      },
+    ]);
   }
 
   async assignRole(assignment: {
@@ -427,12 +388,15 @@ export class SqlIdentityRepository implements IdentityRepository {
     roleId: string;
     storeId: StoreId | null;
   }): Promise<void> {
-    const columns = ['id', 'organization_id', 'user_id', 'role_id', 'store_id'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('role_assignments')} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [assignment.id, assignment.organizationId, assignment.userId, assignment.roleId, assignment.storeId],
-    );
+    await this.table('role_assignments').insert([
+      {
+        id: assignment.id,
+        organization_id: assignment.organizationId,
+        user_id: assignment.userId,
+        role_id: assignment.roleId,
+        store_id: assignment.storeId,
+      },
+    ]);
   }
 }
 
