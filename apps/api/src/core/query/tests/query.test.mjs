@@ -306,3 +306,152 @@ test('the graph read spells itself for Postgres too', async () => {
   );
   assert.match(runner.calls[0].sql, /"store_id" = \$1/);
 });
+
+// --- transactions -----------------------------------------------------------
+
+/** A runner that can open a session, recording what happened to it. */
+const transactional = () => {
+  const events = [];
+  const runner = {
+    events,
+    query: async () => [],
+    execute: async () => ({ affectedRows: 1 }),
+    begin: async () => {
+      events.push('begin');
+      return {
+        query: async (sql) => {
+          events.push(`query:${sql.slice(0, 6)}`);
+          return [];
+        },
+        execute: async (sql) => {
+          events.push(`execute:${sql.slice(0, 6)}`);
+          return { affectedRows: 1 };
+        },
+        commit: async () => events.push('commit'),
+        rollback: async () => events.push('rollback'),
+      };
+    },
+  };
+  return runner;
+};
+
+const txAdapter = (runner) =>
+  new Query(runner, mysqlDialect, { storeScopedTables: ['gift_cards'] });
+
+test('a transaction commits when the body returns', async () => {
+  const runner = transactional();
+
+  const result = await withRequestContext(storefrontContext('s1'), () =>
+    txAdapter(runner).transaction(async (tx) => {
+      await tx.table('gift_cards').where('id', 'a').update({ note: 'x' });
+      return 'done';
+    }),
+  );
+
+  assert.equal(result, 'done');
+  assert.deepEqual(runner.events, ['begin', 'execute:UPDATE', 'commit']);
+});
+
+test('a transaction rolls back when the body throws, and rethrows', async () => {
+  /**
+   * The rollback must happen AND the original error must survive: swallowing it
+   * would leave a caller believing a write succeeded because nothing was thrown.
+   */
+  const runner = transactional();
+
+  await assert.rejects(
+    () =>
+      withRequestContext(storefrontContext('s1'), () =>
+        txAdapter(runner).transaction(async (tx) => {
+          await tx.table('gift_cards').where('id', 'a').update({ note: 'x' });
+          throw new Error('the order could not be written');
+        }),
+      ),
+    /the order could not be written/,
+  );
+
+  assert.deepEqual(runner.events, ['begin', 'execute:UPDATE', 'rollback']);
+});
+
+test('statements inside a transaction are still tenant-scoped', async () => {
+  // The session is a different executor; the scope must follow it there.
+  const runner = transactional();
+  let seen;
+  runner.begin = async () => ({
+    query: async () => [],
+    execute: async (sql, parameters) => {
+      seen = { sql, parameters };
+      return { affectedRows: 1 };
+    },
+    commit: async () => {},
+    rollback: async () => {},
+  });
+
+  await withRequestContext(storefrontContext('store_9'), () =>
+    txAdapter(runner).transaction((tx) =>
+      tx.table('gift_cards').where('id', 'a').update({ note: 'x' }),
+    ),
+  );
+
+  assert.match(seen.sql, /`store_id` = \?/);
+  assert.ok(seen.parameters.includes('store_9'), seen.parameters);
+});
+
+test('a runner that cannot transact refuses loudly rather than pretending', async () => {
+  /**
+   * The alternative — running the body against the pool and not rolling back —
+   * would give a caller an atomicity that was never there.
+   */
+  await assert.rejects(
+    () =>
+      withRequestContext(storefrontContext('s1'), () =>
+        adapter().transaction(async () => 'never reached'),
+      ),
+    (error) => error instanceof QueryAdapterError && /cannot open a transaction/.test(error.message),
+  );
+});
+
+// --- the tenant on a write that has no WHERE --------------------------------
+
+test('an INSERT into a scoped table carries the tenant in its VALUES', () => {
+  /**
+   * A WHERE constrains a read, an update and a delete — and does nothing at all
+   * for an INSERT. That was a real hole: the first repository migrated onto the
+   * adapter produced a checkout row with no tenant on it, and only the
+   * QueryGuard refusing the statement made it visible.
+   */
+  const statement = withRequestContext(storefrontContext('store_7'), () =>
+    adapter().table('gift_cards').toInsert([{ id: 'gc1', balance_minor: 500 }]),
+  );
+
+  assert.match(statement.sql, /`store_id`/, statement.sql);
+  assert.ok(statement.parameters.includes('store_7'), statement.parameters);
+});
+
+test('an insert naming another tenant is refused, not silently corrected', () => {
+  /**
+   * Overwriting it would hide the attempt rather than stop it. A row belongs to
+   * the caller's store, not to one the caller chose.
+   */
+  assert.throws(
+    () =>
+      withRequestContext(storefrontContext('store_7'), () =>
+        adapter().table('gift_cards').toInsert([{ id: 'gc1', store_id: 'somebody-else' }]),
+      ),
+    (error) => error instanceof QueryAdapterError && /different tenant/.test(error.message),
+  );
+});
+
+test('naming the same tenant explicitly is fine', () => {
+  const statement = withRequestContext(storefrontContext('store_7'), () =>
+    adapter().table('gift_cards').toInsert([{ id: 'gc1', store_id: 'store_7' }]),
+  );
+  assert.equal(statement.parameters.filter((value) => value === 'store_7').length, 1);
+});
+
+test('an unscoped table inserts exactly what it was given', () => {
+  const statement = adapter()
+    .table('stores', { scope: 'none' })
+    .toInsert([{ id: 's1', handle: 'demo' }]);
+  assert.ok(!statement.sql.includes('store_id'), statement.sql);
+});

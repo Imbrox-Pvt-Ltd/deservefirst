@@ -13,9 +13,7 @@
  * Layer: infrastructure.
  */
 
-import { Binder } from '../../core/database/bind';
-import type { QueryExecutor } from '../../core/list-engine';
-import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { and, as, col, compare, type Query } from '../../core/query';
 
 interface Row extends Record<string, unknown> {}
 
@@ -30,45 +28,46 @@ export interface StaffMember {
 }
 
 export class SqlStaffRepository {
-  constructor(
-    private readonly executor: QueryExecutor,
-    private readonly dialect: SqlDialect = postgresDialect,
-  ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
+  constructor(private readonly query: Query) {}
 
   async forStore(storeId: string): Promise<readonly StaffMember[]> {
-    const bind = new Binder(this.dialect);
-
     /**
-     * The role join is LEFT and store-scoped on its own condition.
+     * The role join is LEFT and store-scoped ON ITS OWN CONDITION.
      *
-     * Put `ra.store_id = ?` in the WHERE instead and the join turns inner: a
-     * member with no role assignment at this store vanishes from the list
-     * entirely — which is exactly the person an administrator is looking for
-     * when they ask why somebody cannot see anything.
+     * Put `ra.store_id` in the WHERE instead and the join turns inner: a member
+     * with no role assignment at this store vanishes from the list entirely —
+     * which is exactly the person an administrator is looking for when they ask
+     * why somebody cannot see anything.
+     *
+     * The membership's own store predicate is no longer written here at all.
+     * `memberships` is a store-scoped table, so the adapter injects it from the
+     * ambient context (§4.10) — which also means this read cannot be pointed at
+     * another shop's staff by passing a different id.
      */
-    const sql = `SELECT m.${this.q('user_id')} AS ${this.q('user_id')},
-            u.${this.q('email')} AS ${this.q('email')},
-            u.${this.q('first_name')} AS ${this.q('first_name')},
-            u.${this.q('last_name')} AS ${this.q('last_name')},
-            m.${this.q('status')} AS ${this.q('status')},
-            m.${this.q('created_at')} AS ${this.q('joined_at')},
-            r.${this.q('name')} AS ${this.q('role_name')}
-        FROM ${this.q('memberships')} m
-        JOIN ${this.q('users')} u ON u.${this.q('id')} = m.${this.q('user_id')}
-        LEFT JOIN ${this.q('role_assignments')} ra
-          ON ra.${this.q('user_id')} = m.${this.q('user_id')}
-         AND ra.${this.q('store_id')} = ${bind.add(storeId)}
-        LEFT JOIN ${this.q('roles')} r ON r.${this.q('id')} = ra.${this.q('role_id')}
-        WHERE m.${this.q('store_id')} = ${bind.add(storeId)}
-          AND m.${this.q('deleted_at')} IS NULL
-        ORDER BY u.${this.q('email')} ASC`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>('memberships', { alias: 'm' })
+      .select(
+        as(col('m.user_id'), 'user_id'),
+        as(col('u.email'), 'email'),
+        as(col('u.first_name'), 'first_name'),
+        as(col('u.last_name'), 'last_name'),
+        as(col('m.status'), 'status'),
+        as(col('m.created_at'), 'joined_at'),
+        as(col('r.name'), 'role_name'),
+      )
+      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
+      .leftJoin(
+        'role_assignments',
+        and(
+          compare(col('ra.user_id'), '=', col('m.user_id')),
+          compare(col('ra.store_id'), '=', storeId),
+        ),
+        'ra',
+      )
+      .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .whereNull('m.deleted_at')
+      .orderBy('u.email', 'ASC')
+      .get();
 
     const byUser = new Map<string, StaffMember & { roles: string[] }>();
     for (const row of rows) {

@@ -9,10 +9,26 @@
 
 import type { GuardableExecutor } from '../tenant-context/query-guard';
 
+/** One connection, checked out of the pool for the length of a transaction. */
+export interface MysqlConnection {
+  query(sql: string, values?: readonly unknown[]): Promise<[unknown, unknown]>;
+  beginTransaction(): Promise<void>;
+  commit(): Promise<void>;
+  rollback(): Promise<void>;
+  release(): void;
+}
+
 /** The subset of the mysql2 pool we depend on, so the driver stays swappable. */
 export interface MysqlPool {
   query(sql: string, values?: readonly unknown[]): Promise<[unknown, unknown]>;
   end(): Promise<void>;
+  /**
+   * A dedicated connection. A transaction cannot use the pool's `query`,
+   * because that hands out whichever connection is free — so `BEGIN` and the
+   * statements that follow would land on different connections and the commit
+   * would cover nothing.
+   */
+  getConnection(): Promise<MysqlConnection>;
   /** Fires for each new physical connection, so per-session state can be set. */
   on(event: 'connection', listener: (connection: { query(sql: string): unknown }) => void): void;
 }
@@ -28,8 +44,62 @@ export interface WriteResult {
   readonly affectedRows: number;
 }
 
+/**
+ * An executor whose statements are one unit of work.
+ *
+ * Carries `commit` and `rollback` beside the usual pair, so the Query Adapter's
+ * `transaction()` can drive it without knowing it is MySQL.
+ */
+export interface TransactionalExecutor extends GuardableExecutor {
+  execute(sql: string, parameters: readonly unknown[]): Promise<WriteResult>;
+  commit(): Promise<void>;
+  rollback(): Promise<void>;
+}
+
 export class MysqlExecutor implements GuardableExecutor {
   constructor(private readonly options: MysqlExecutorOptions) {}
+
+  /**
+   * Opens a transaction on ONE connection and returns an executor bound to it.
+   *
+   * The connection is checked out for the whole unit of work and released by
+   * whichever of `commit` or `rollback` ends it — released exactly once, in a
+   * `finally`, because a connection leaked on the error path exhausts the pool
+   * and the symptom is the whole application hanging rather than one request
+   * failing.
+   */
+  async begin(): Promise<TransactionalExecutor> {
+    const connection = await this.options.pool.getConnection();
+    await connection.beginTransaction();
+
+    let settled = false;
+    const finish = async (how: 'commit' | 'rollback'): Promise<void> => {
+      if (settled) return;
+      settled = true;
+      try {
+        await connection[how]();
+      } finally {
+        connection.release();
+      }
+    };
+
+    return {
+      query: async <T = Record<string, unknown>>(
+        sql: string,
+        parameters: readonly unknown[] = [],
+      ): Promise<T[]> => {
+        const [rows] = await connection.query(sql, parameters);
+        return Array.isArray(rows) ? (rows as T[]) : [];
+      },
+      execute: async (sql: string, parameters: readonly unknown[] = []): Promise<WriteResult> => {
+        const [result] = await connection.query(sql, parameters);
+        const header = result as { affectedRows?: number } | undefined;
+        return { affectedRows: Number(header?.affectedRows ?? 0) };
+      },
+      commit: () => finish('commit'),
+      rollback: () => finish('rollback'),
+    };
+  }
 
   /**
    * Runs a write and reports the affected-row count. Optimistic concurrency

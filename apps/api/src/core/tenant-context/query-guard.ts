@@ -154,6 +154,26 @@ export function guardExecutor<T extends GuardableExecutor>(executor: T, guard: Q
         };
       }
 
+      /**
+       * A transaction's session is guarded too, or it is a hole.
+       *
+       * `begin()` hands back a NEW executor bound to one connection. Without
+       * this branch it would fall through to the pass-through below and arrive
+       * unwrapped — so every statement inside a transaction would skip the
+       * tenant check, and a transaction is exactly where the multi-statement
+       * money writes live. The proxy that exists to make bypassing impossible
+       * would have shipped the one way to bypass it (R7).
+       */
+      if (property === 'begin' && typeof value === 'function') {
+        return async (...args: unknown[]) => {
+          const session = await (value as (...a: unknown[]) => Promise<GuardableExecutor>).apply(
+            target,
+            args,
+          );
+          return guardExecutor(session, guard);
+        };
+      }
+
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });

@@ -795,15 +795,37 @@ export const allRules = [
  * Nothing may be added. A new module or a new statement in an untouched file
  * has an adapter to use, and shipping dialect SQL instead is R30.
  */
+/**
+ * Where this rule looks.
+ *
+ * It used to be `modules/` alone, which left `auth/` and `storefront/` — 18
+ * files and the largest raw-SQL surface on the platform — entirely unguarded.
+ * The auth files migrated in Batch 28 had never been protected, so nothing
+ * would have stopped a new statement appearing beside them.
+ *
+ * `core/` is deliberately absent: the adapter, the executor, the guard, the
+ * dialects and the list compiler are the platform internals §4.10 allowlists,
+ * and SQL is exactly what they are for.
+ */
+const GUARDED_AREAS = [
+  'apps/api/src/modules/',
+  'apps/api/src/auth/',
+  'apps/api/src/storefront/',
+  'apps/api/src/apps/',
+  'apps/api/src/billing/',
+  'apps/api/src/functions/',
+];
+
 const RAW_SQL_DEBT = new Set([
-  // Migrated in Batch 27 — kept here as the shape of an entry, commented out:
-  //   modules/gift-cards/infrastructure/index.ts   ← moved to the adapter
-  //   modules/discounts/infrastructure/index.ts    ← moved to the adapter
+  // Migrated, and their lines deleted rather than commented out:
+  //   Batch 27 — gift-cards, discounts
+  //   Batch 28 — checkout, and the auth cluster (sessions, login flows,
+  //              staff, store profile) which never had entries because the
+  //              rule covers `modules/` only. See B28-005 for that gap.
   'apps/api/src/modules/ads/infrastructure/index.ts',
   'apps/api/src/modules/catalog/infrastructure/collection.repository.ts',
   'apps/api/src/modules/catalog/infrastructure/product.repository.ts',
   'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
-  'apps/api/src/modules/checkout/infrastructure/sql-checkout.repository.ts',
   'apps/api/src/modules/content/infrastructure/index.ts',
   'apps/api/src/modules/content/infrastructure/sql-seo.repository.ts',
   'apps/api/src/modules/customers/infrastructure/company.repository.ts',
@@ -814,15 +836,51 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/modules/orders/infrastructure/request.repository.ts',
   'apps/api/src/modules/orders/infrastructure/sql-order.repository.ts',
   'apps/api/src/modules/payments/infrastructure/sql-offline-method.repository.ts',
+  // --- outside modules/, newly GUARDED in Batch 28 -------------------------
+  //
+  // These are not new debt. They are files that were always raw and were never
+  // covered by this rule, so listing them is how the coverage widened without
+  // failing the build on day one. Every one is now blocked from growing, and
+  // the list only ever shrinks.
+  'apps/api/src/apps/infrastructure/app.repository.ts',
+  'apps/api/src/auth/infrastructure/identity.repository.ts',
+  'apps/api/src/auth/infrastructure/invitation.repository.ts',
+  'apps/api/src/auth/infrastructure/organization.repository.ts',
+  'apps/api/src/auth/infrastructure/partner.repository.ts',
+  'apps/api/src/auth/infrastructure/system-role-sync.ts',
+  'apps/api/src/auth/infrastructure/verification.repository.ts',
+  'apps/api/src/billing/infrastructure/index.ts',
+  'apps/api/src/functions/infrastructure/deployment.repository.ts',
+  'apps/api/src/storefront/infrastructure/message-status.ts',
+  'apps/api/src/storefront/infrastructure/sql-domains.ts',
+  'apps/api/src/storefront/infrastructure/sql-draft-store.ts',
+  'apps/api/src/storefront/infrastructure/sql-editor-resources.ts',
+  'apps/api/src/storefront/infrastructure/sql-redirects.ts',
+  'apps/api/src/storefront/infrastructure/sql-store-resolver.ts',
+  'apps/api/src/storefront/infrastructure/sql-storefront-data.ts',
+  'apps/api/src/storefront/infrastructure/storefront-submissions.ts',
+  'apps/api/src/storefront/infrastructure/theme-versions.ts',
 ]);
 
-/** SQL as AUTHORED — inside a template literal, not the word in a sentence. */
+/**
+ * SQL as AUTHORED — inside a template literal, at a statement position.
+ *
+ * Two false positives to avoid, both real. The word "UPDATE" in a sentence is
+ * prose, not a statement — a comment explaining a past bug must not fail the
+ * build. And `<select name="currency_code">` in an HTML template matched a
+ * naive `SELECT\s` and listed a Liquid filter as a SQL file.
+ *
+ * So the keyword has to START the literal or start a line inside it, which is
+ * how every statement in this codebase is actually written and is not how
+ * either false positive reads.
+ */
 function authoredSql(text) {
   const found = [];
-  // Template literals, which is how every statement in this codebase is written.
+  const statement = /(^|\n)\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i;
+
   for (const match of text.matchAll(/`([^`]*)`/gs)) {
     const body = match[1];
-    if (/\b(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i.test(body)) {
+    if (statement.test(body)) {
       found.push(body.trim().slice(0, 60).replace(/\s+/g, ' '));
     }
   }
@@ -845,7 +903,7 @@ export const moduleSqlGoesThroughAdapter = {
 
     for (const source of sources) {
       const path = source.relativePath;
-      if (!path.startsWith('apps/api/src/modules/')) continue;
+      if (!GUARDED_AREAS.some((area) => path.startsWith(area))) continue;
       if (path.includes('/tests/')) continue;
       if (RAW_SQL_DEBT.has(path)) continue;
 

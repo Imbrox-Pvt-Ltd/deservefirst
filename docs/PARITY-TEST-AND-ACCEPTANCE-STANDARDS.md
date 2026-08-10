@@ -61,7 +61,7 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R30 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money/**Query Adapter (§4.10)** — never via `@shopify/*`. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R32 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money/**Query Adapter (§4.10)** / vocabularies & error codes — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
@@ -158,10 +158,10 @@ For each SC screen / flow, record:
 | Permissions / scope behaviour | Yes if gated |
 | Empty / loading / error / success states | Yes — and **distinguish** “no records” vs “query/load failed” (§3.3.1) |
 | Keyboard / Enter path | Yes if forms — Enter submits create without data loss; edit handles Enter without wiping fields; primary actions keyboard-reachable |
-| **i18n / copy path** | Yes if UI — user-visible strings via translation keys (§4.9.1); new hardcoded literals = **R20** or gap debt |
+| **i18n / copy path** | Yes if UI — user-visible strings via translation keys (§4.9.1); new hardcoded literals = **R20** or gap debt; merchant refusals = **code + params** (§4.9.4 / **R32**) |
 | **Money / price presentation** | Yes if money shown — `Money` + formatter + store/market currency (§4.9.2); hardcoded `$`/currency = **R21** |
 | Bulk actions / import / export if SC has them | Yes |
-| **List / index chrome** (filters, search, saved views, sort, columns, pagination, empty vs filtered-empty) | Yes if list — match SC counterpart per **§3.10**; missing filter affordances are gaps, not “good enough search” |
+| **List / index chrome** (filters, search, saved views, sort, columns, pagination, empty vs filtered-empty) | Yes if list — match SC counterpart per **§3.10** (incl. manifest/facet-driven filters); missing filter affordances are gaps, not “good enough search” |
 | **Create IA** (one continuous create vs stub-then-force-second-hop) | Yes if create — match SC per **§3.11**; thin title-only create that dumps merchants onto detail for “the real form” is **PARTIAL** unless briefed as explicit debt |
 | Extensibility touchpoints (app blocks, webhooks, theme settings) | When relevant |
 | Resource / field coverage (detail screens) | Yes if detail — every displayed field declared on the API resource; PII behind scope (§5.15) |
@@ -333,7 +333,7 @@ When a batch touches admin shell, navigation composition, module manifests, or `
 2. **Proof:** enable or fixture a first-party module with `navigation` in its manifest → its rail entry appears **without** editing `AdminShell.tsx` / closed core lists (§4.6).  
 3. Same proof standard applies to Partner / Dev compose surfaces when those batches run.
 
-### 3.10 List / detail screen chrome parity (binding — human 2026-08-09)
+### 3.10 List / detail screen chrome parity (binding — human 2026-08-09; filters amd. 2026-08-10)
 
 When a batch touches a list or detail screen with an SC counterpart, **URL/route parity alone is not enough**. The merchant-visible chrome must match SC’s job for that screen:
 
@@ -341,6 +341,8 @@ When a batch touches a list or detail screen with an SC counterpart, **URL/route
 |---|---|
 | **Search** | Present and wired when SC has it; inert search box = **R5** |
 | **Facet / field filters** | Status, type, vendor, tagged-with, channel, date ranges, etc. that SC exposes on that list — real tokens in the URL (§24.3) **or** explicit gap-register debt. Search-only when SC has a filter popover is **PARTIAL** / **R17** if the batch claimed list parity |
+| **Filter depth (Products bar)** | For **Products** (and any list claiming SC product-index parity), match SC’s filter *job*: at minimum status, product type, vendor, and the other facets SC shows on that install (tagged-with, channel, collection, gift card, …) — or dated gap rows per missing facet. Page-local option lists (building vendors/types only from the **current page’s nodes**) are **PARTIAL** — facet values must come from a store-scoped facet/values API (or ListEngine metadata), not the current connection page |
+| **Manifest-driven filters** | Filter chrome is driven from the module **resource** (`filterable` fields + enum values / facet endpoint) through the shared list kit (`ListScreen` / `EntityList` or successor) — **not** a one-off hardcoded `filterChoices` array per screen that must be edited to add a field. A new module declaring `filterable` fields must surface filters without rewriting closed Products/Orders filter tables (**§4.6** / **R13** if it cannot) |
 | **Saved views / tabs** | Same primary views SC shows (All / Active / Draft / …) or documented intentional subset |
 | **Sort + columns** | Sortable headers / column picker when SC has them; dead sort affordances = **R5** |
 | **Bulk actions** | Only actions that work; no Export/Import that write unread query params |
@@ -348,7 +350,7 @@ When a batch touches a list or detail screen with an SC counterpart, **URL/route
 | **Detail sections** | Cards, side panels, tabs, timelines, SEO, media, variants — every SC section in scope is real, honest-empty, or gap-listed — not silently omitted |
 | **Empty vs filtered-empty** | Distinguish “no products yet” from “no products match these filters” (§3.3.1) |
 
-Analyst REJECT **R17** when a batch claims list/detail done but SC-matching filters or chrome are missing without recorded debt. REJECT **R16** still applies for sparse shell vs dense SC.
+Analyst REJECT **R17** when a batch claims list/detail done but SC-matching filters or chrome are missing without recorded debt. REJECT **R13** when adding a filterable field requires editing a closed per-screen filter list. REJECT **R16** still applies for sparse shell vs dense SC.
 
 ### 3.11 Create IA — one continuous step (binding — human 2026-08-09)
 
@@ -622,9 +624,11 @@ A change is not done when CI is green. It is done when:
 3. Adjacent regressions checked (e.g. fix delete does not break archive)  
 4. No new inert UI or hardcoded brand / host / tenant values  
 5. **Extensibility check (§4.6)** passes for the touched core path  
-6. **Domain correctness (§4.7)** holds for touched writes / money / state  
+6. **Domain correctness (§4.7)** holds for touched writes / money / state / vocabularies  
 7. **Migration safety (§4.8)** if schema changed  
-8. **i18n + Money presentation (§4.9)** for touched UI — no new hardcoded copy; prices via formatter  
+8. **i18n + Money presentation (§4.9)** for touched UI — no new hardcoded copy; prices via formatter; refusals use **code + params** (§4.9.4) when touched  
+9. **List filters (§3.10)** when list in scope — SC job + manifest/facets  
+10. Pre-handoff smoke §9.8.1 as applicable
 
 ### 4.6 Extensibility / injectability (binding — universal)
 
@@ -675,7 +679,7 @@ Before ACCEPT, both roles answer **yes**:
 
 **Prefer:** manifests, providers, hooks/filters-style events, UI slots, entitlement gates, OAuth/app scopes — over editing another module’s internals.
 
-### 4.7 Domain correctness (binding)
+### 4.7 Domain correctness (binding — vocab amd. human 2026-08-10)
 
 URL/IA parity is worthless if writes lie. Work-log class failures (archive that deletes, cart that cannot add, “store does not exist,” order UI missing stored fields) are **rejectable** even when URLs match.
 
@@ -684,11 +688,33 @@ URL/IA parity is worthless if writes lie. Work-log class failures (archive that 
 | Business rules live in the **domain layer** (not only API Zod/UI) | Yes — with a test that fails if the rule regresses |
 | Aggregate writes are **atomic** | Partial writes (e.g. membership without role) are bugs, not warnings |
 | State machines are **complete** | Every valid transition declared; invalid transitions refuse with a domain error — not silent 200 |
+| **Finite vocabularies (statuses / kinds)** | Lifecycle, payment, fulfilment, publish, and similar closed sets are declared **once per aggregate** in domain (const object + type, or equivalent) and **referenced** by application, metrics, contracts/manifests, and UI keys. Transitions go through domain helpers (`assertTransitionAllowed`, `canAccept`, …). Adding a value updates domain + transition table + contract/manifest + i18n in the **same** change. **Not** one app-wide global `Status` enum (orders ≠ gift cards ≠ pages). Magic string literals at call sites (`'accepted'` repeated in service/metrics) are debt when a domain const exists unused — **R31** |
 | **Money** uses the platform `Money` value object (bigint-safe) — never raw `number` for currency | Fitness/convention enforced; new `number` money is **R14** |
 | Soft delete ≠ archive ≠ hard delete | Deleted recoverable per product rules; archived reaches Archived views; actions must not silently swap behaviours (**R1** if archive deletes) |
 | Detail UI ↔ resource declaration | Every field shown is on the resource; missing declared fields that exist in storage are **R15**; PII fields scope-gated |
 
-Analyst REJECT when browser shows success but data/state is wrong — cite **R9** and/or **R14/R15**.
+Analyst REJECT when browser shows success but data/state is wrong — cite **R9** and/or **R14/R15**. REJECT **R31** when a batch invents or scatters status/kind strings outside the aggregate vocabulary.
+
+#### 4.7.1 Vocabulary shape (illustrative)
+
+```ts
+// domain — single source for this aggregate
+export const REQUEST_STATUS = {
+  draft: 'draft',
+  submitted: 'submitted',
+  quoted: 'quoted',
+  accepted: 'accepted',
+  declined: 'declined',
+  expired: 'expired',
+  cancelled: 'cancelled',
+} as const;
+export type RequestStatus = (typeof REQUEST_STATUS)[keyof typeof REQUEST_STATUS];
+
+// application — references the const, does not re-spell the literal
+await this.transitionAndSave(request, REQUEST_STATUS.accepted, …);
+```
+
+Manifest `enum` / resource `values` arrays must match the domain set (generated or asserted in tests) so OpenAPI, ListEngine filters, and domain cannot drift.
 
 ### 4.8 Migration safety (binding)
 
@@ -741,8 +767,40 @@ Analyst / coder verify:
 ```
 REJECT|DEBT R20: <file> hardcoded "<string>" → move to i18n key <suggested.key>
 REJECT|DEBT R21: <screen> price shown as <literal> → use formatMoney/Money + store currency
+REJECT|DEBT R32: <file> English detail "<string>" → code <suggested.code> + params {…}; catalogue "… {{param}} …"
+REJECT|DEBT R31: <file> status literal '<value>' → use <AGGREGATE>_STATUS.<member>
 ```
 
+#### 4.9.4 Domain / API errors — codes + placeholders (binding — human 2026-08-10)
+
+Merchant-visible refusals (validation, invariant, conflict) must be **localisable**. Finished English baked at throw time cannot flip with `users.locale`.
+
+| Rule | Required |
+|---|---|
+| **Stable message code** | Domain/application throws a **code** (e.g. `requests.error.statusImmutable`), not an English sentence used as the key |
+| **Structured params** | Variable parts are data: `{ status: REQUEST_STATUS.accepted }`, `{ max: 250 }`, `{ title }` — never pre-translated fragments |
+| **Catalogue templates** | en: `A {{status}} request cannot be changed`; fr: natural French with the same `{{status}}` (word order may differ — that is why the key is not the English sentence) |
+| **Enum params localised at the edge** | UI (or API localizer) does `t(code, { status: t('requests.status.' + status) })` so the status word is translated too |
+| **Wire contract** | API errors expose `code` + `params` (and may keep English `detail` for logs/dev). Merchant UI **must not** treat English `detail` as the only product path |
+| **Domain stays language-free** | `domain/` and pure application rules do not import i18n catalogues; they emit codes + params |
+
+Anti-pattern (reject **R32** on new/touched paths without debt):
+
+```ts
+throw new RequestInvariantError('status', `a ${request.status} request cannot be changed`);
+```
+
+Target shape:
+
+```ts
+throw new RequestInvariantError('status', {
+  code: 'requests.error.statusImmutable',
+  params: { status: request.status },
+});
+// en catalogue: 'requests.error.statusImmutable': 'A {{status}} request cannot be changed'
+```
+
+Standing debt: existing English `RequestInvariantError` / similar `detail` strings may remain until a migrate-on-touch or dedicated i18n-errors pack — list in the gap register; do not expand the pattern.
 ### 4.10 Data access / Query Adapter (binding — human 2026-08-10)
 
 **Problem (verified):** today most of `apps/api` persistence is **hand-written SQL strings** in module repositories (~48 files). Shared pieces already exist (`SqlDialect`, `QueryExecutor` + QueryGuard, `Binder`, `ListEngine` / list `query-compiler`, `SqlAggregateRepository`, manifest `schema-builder`) — but they are **not** a complete query API. Dialect leaks (`CURRENT_TIMESTAMP(3)`, hardcoded backticks/`?`, MySQL `SET` left-to-right semantics, shared param arrays) have already caused live bugs (B19-002 session revoke, B26-002 gift-card SET order). When MySQL is retired for Postgres + RLS (ADR 0002), rewriting every repository is unacceptable.
@@ -855,6 +913,9 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 32. **Rate limit / abuse (§3.5.7)** when auth/API touched — **R29**  
 33. **SC snapshot pin (§3.20)** on Track A briefs  
 34. **Query Adapter (§4.10):** new or substantially changed persistence uses the platform Query Adapter (or dated migrate-on-touch debt); no new dialect SQL in module repos; QueryGuard not bypassed — **R30** / **R7**  
+35. **Domain vocabularies (§4.7):** touched status/kind transitions use the aggregate’s domain const + transition helpers; no new scattered status literals — **R31**  
+36. **Error i18n (§4.9.4):** touched merchant-visible refusals use message **code + params** (`{{placeholders}}` in catalogues); no new interpolated English `detail` as the product path — **R32** / **R20**  
+37. **List filters (§3.10):** when list was in scope, SC filter job + manifest/facet-driven chrome (not page-local option lists / closed per-screen arrays) — **R17** / **R13**  
 
 Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
@@ -882,7 +943,7 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R14 | **Domain / money incorrectness** — business rule only in UI/API; silent 200 on invalid transition; non-atomic aggregate write; currency via raw `number` instead of `Money`; archive/delete/soft-delete behaviours swapped or no-op (§4.7) |
 | R15 | **Resource / projection gap** — detail UI needs fields that exist in storage but are missing from the resource declaration, or PII exposed without the required scope (§4.7 / §5.15) |
 | R16 | **Visual parity miss** — batch touched UI but DF chrome/density/styling clearly diverges from SC without recorded visual debt; or “fixed” look by depending on `@shopify/*` packages (then also **R8**) — violates ADR 0006 amd. 2026-08-08 / §4.4.1 |
-| R17 | **List/detail chrome miss** — batch claimed list or detail parity but SC-matching filters, saved-view depth, sort/columns, bulk, or detail sections are missing without gap-register debt — violates **§3.10** / §5.20 |
+| R17 | **List/detail chrome miss** — batch claimed list or detail parity but SC-matching filters, saved-view depth, sort/columns, bulk, or detail sections are missing without gap-register debt; or facet options are built only from the current page’s nodes; or filters are a closed per-screen array that blocks module `filterable` fields — violates **§3.10** / §5.20 / §5.37 (also **R13** when injectability fails) |
 | R18 | **Create IA miss** — batch claimed create done but DF uses thin stub create + forced second hop to detail while SC is one continuous editor (or SC-shaped modal) — violates **§3.11** / §5.21 |
 | R19 | **Looks-like theatre / inexact clone** — batch claimed UI done but DF is only approximate SC (“same family,” ~30–40% resemblance, missing labels/controls/modals/notices/spacing/copy) without per-element gap debt; analyst verified by glance instead of §4.4.2 depth — violates **§4.4.2** / §5.19 / human 2026-08-09 |
 | R20 | **Hardcoded user-visible copy** — new or touched UI ships staff/merchant strings as raw literals instead of the platform translation/catalogue path, without dated i18n gap debt — violates **§4.9.1** / §5.23 / REQUIREMENT §15 |
@@ -896,8 +957,10 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R28 | **Privacy / data-rights miss** — export/erasure/consent path in scope but fake, missing, or lies about deletion — violates **§3.18** / §5.31 |
 | R29 | **Rate-limit / abuse miss** — auth/API/sensitive write in scope with no throttle/quota behaviour and no gap debt — violates **§3.5.7** / §5.32 |
 | R30 | **Raw dialect SQL / Query Adapter bypass** — new or touched module persistence authors MySQL/Postgres SQL strings, hardcoded placeholders/quoting/timestamps, or a second DB client that skips the platform Query Adapter / QueryGuard, without dated §4.10 migrate debt — violates **§4.10** / §5.34 / ADR 0002 (also **R7** if Guard bypassed; **R10** if unmanageable later) |
+| R31 | **Domain vocabulary miss** — status/kind/lifecycle values invented or scattered as string literals outside the aggregate’s domain const + transition table; or a single app-wide “global Status” enum collapses unrelated aggregates; or manifest enum values drift from domain without a test — violates **§4.7** / §5.35 |
+| R32 | **Interpolated English error path** — new or touched merchant-visible refusal builds finished English in domain/application (`\`a ${status} request…\``) and ships it as the product UI path instead of a stable **code + params** with catalogue `{{placeholders}}` — violates **§4.9.4** / §5.36 (also **R20** when UI hardcodes the same prose) |
 
-When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, and name the SQL file/statement for **R30**.
+When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money/error rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, name the SQL file/statement for **R30**, and name the aggregate + status literal for **R31**.
 
 ---
 
@@ -919,13 +982,14 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 ## Proof required
 - [ ] Browser steps (incl. Enter on forms; storefront if §3.8 applies; create one-step if §3.11; list filters if §3.10)
 - [ ] **§4.4.2 depth checklist** for each touched SC screen (MATCH/PARTIAL/MISSING) — not glance-only
-- [ ] **§4.9** i18n keys for new copy; Money formatter for touched prices
+- [ ] **§4.9** i18n keys for new copy; Money formatter for touched prices; error **code + params** when refusals touched (§4.9.4)
 - [ ] **§3.5.2** store-switch / cross-store isolation (S1–S8) when multi-store or data batch
 - [ ] Tests + tenant isolation smoke if auth/QueryGuard touched
 - [ ] Extensibility note — tier-A inject without kernel edit (§4.6.3)
-- [ ] Domain / resource / Money checks if writes or detail screens touched (§4.7)
+- [ ] Domain / resource / Money / vocabulary checks if writes or detail screens touched (§4.7 / **R31**)
+- [ ] List filters from manifest/facets when list in scope (§3.10)
 ## Done when
-- Acceptance §5.1–§5.33 as applicable; none of §6 (incl. R13–R29)
+- Acceptance §5.1–§5.37 as applicable; none of §6 (incl. R13–R32)
 - Label streams `track: A` or `track: B` (§2.2)
 ```
 
@@ -943,7 +1007,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 4. Walk current batch screens with §3.3 checklist (incl. §3.10 filters/chrome and §3.11 create when in scope).  
 5. Write gap register rows + one agent batch brief sized for **≥~20h** (§3.6.1), citing REQUIREMENT/ADR.  
 6. Put the next work into `ACTIVE-AGENT-ISSUE.md` (do not expand scope mid-batch).  
-7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain, §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money** (R20/R21), **§3.5.2 store-switch isolation** (R22); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
+7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain (incl. vocabularies **R31**), §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money + error codes** (R20/R21/R32), **§3.5.2 store-switch isolation** (R22); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
 8. Note agent `started_at` / `ended_at` from BLOCK B when sizing the next pack.  
 9. Run instruction-quality loop (§9.8.2); upgrade this file when work-log bugs show a missing standard.  
 
@@ -999,6 +1063,9 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 - R19 looks-like theatre / inexact clone — §4.4.2 + §6  
 - R20 hardcoded user-visible copy (no i18n path) — §4.9.1 + §6  
 - R21 hardcoded / raw money presentation — §4.9.2 + §6  
+- R31 domain vocabulary miss — §4.7 + §6  
+- R32 interpolated English error path — §4.9.4 + §6  
+- R30 Query Adapter / raw dialect SQL — §4.10 + §6  
 - R22 store-context / cross-store leak (incl. after switch) — §3.5.2 + §6  
 - R23 differentiator track miss — §2.2 / §3.13 + §6  
 - R24 SEO miss — §3.14 + §6  
@@ -1028,7 +1095,7 @@ Speed comes from **fewer REJECT loops** and **clearer briefs**, never from skipp
 | Issue file = source of truth | Coding agent cannot invent next batch |
 | Browser ACCEPT (analyst) | Catches R5/R9 the coding agent misses |
 | Larger coherent packs (**≥~20h** planned) | Less context-loss than micro-batches; fewer ACCEPT loops on tiny wedges |
-| Rejection codes R1–R30 | Shared language; no “accept for now” (includes **R30** Query Adapter) |
+| Rejection codes R1–R32 | Shared language; no “accept for now” (includes **R30** Query Adapter, **R31** vocabularies, **R32** error i18n) |
 
 **What has leaked time (fix these)**
 
@@ -1082,7 +1149,9 @@ Never accelerate by:
 - Closed-core shortcuts that block later modules (R13)  
 - Reintroducing Shopify UI **packages** (R8) — owned copies inside `@deservefirst/ui` are the allowed path  
 - Accepting **looks-like / ~30–40% resemblance** as done (R19) — exact clone or explicit per-element debt only  
-- Shipping new hardcoded user copy or `"$" +` money UI (R20/R21)  
+- Shipping new hardcoded user copy or `"$" +` money UI (R20/R21)
+- Shipping new interpolated English domain/API errors as the merchant path (R32)
+- Scattering new status literals outside domain consts (R31)  
 - Skipping store-switch / cross-store proof when multi-store data is involved (R22)  
 
 **Done sooner** = better briefs + pre-handoff smoke + coherent batches. **Not** a lower accept bar.
@@ -1115,8 +1184,11 @@ Applies to Batch 17 verify onward and every later batch. Does not pause the in-f
 
 Product owner: user-visible text must not be hardcoded everywhere — use the **translation / catalogue path** so locales work. Prices must go through **Money + formatters** so currency/price changes present correctly.
 
-- §4.9.1 / **R20** — no new hardcoded staff/merchant copy in touched UI  
-- §4.9.2 / **R21** (and **R14** for domain) — no `"$" +` / raw currency UI; formatter + store currency  
+- §4.9.1 / **R20** — no new hardcoded staff/merchant copy in touched UI
+- §4.9.2 / **R21** (and **R14** for domain) — no `"$" +` / raw currency UI; formatter + store currency
+- §4.9.4 / **R32** — merchant refusals use code + `{{params}}`, not interpolated English detail
+- §4.7 / **R31** — per-aggregate status consts; no scattered literals / no global Status enum
+- §3.10 / **R17** — SC filter job + manifest/facet-driven list filters
 - Analyst verifies on every UI/money batch; list remaining literal/price debt in gap register  
 - Legacy hardcoded strings across the app are standing debt — migrate on touch; do not expand the debt  
 
@@ -1167,6 +1239,10 @@ Human asked to raise pack sizing from ~4.5–6h / ~5–6h to a **minimum ~20 hou
 
 Human: SQL currently lives in many files; later MySQL → Postgres (and ongoing security) make that unmanageable. **All database queries must route through a single adapter layer** with Laravel/Magento-grade standards (fluent/graph query API, fillable/guarded mass-assignment, dialect isolation) — TypeScript, not PHP. Binding detail is **§4.10**; rejection **R30**. Standing debt **B26-DB-001**.  
 **Decision locked 2026-08-10:** **owned Query Adapter only** — not Knex/Kysely/Prisma/Drizzle/TypeORM. Extend `MysqlExecutor` + QueryGuard + `SqlDialect` / Binder / ListEngine / AggregateRepository; do not discard tenant safety for a skeleton wrapper. Prefer a dedicated ≥~20h foundation pack after the current commerce pack unless human reorders.
+
+### 9.22 Domain vocabularies, error i18n, manifest filters (human 2026-08-10) — binding
+
+Human: statuses must not be magic strings scattered across application — use a **per-aggregate** domain const + type (not one global Status enum). Merchant-visible errors must use **message codes + `{{param}}` catalogues**, not `` `a ${status} request…` `` English baked at throw time. Admin list filters must match SC’s filter job (Products as the depth bar) and be **driven from module resource `filterable` fields** / facet APIs through the shared list kit — not page-local option lists or closed per-screen arrays. Binding: **§4.7 / R31**, **§4.9.4 / R32**, **§3.10 / R17** (and **R13** when injectability fails). Standing debt rows: **B28-STD-001** … **B28-STD-003**.
 
 ---
 

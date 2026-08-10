@@ -8,37 +8,27 @@
  * through ports instead, and the composition root supplies each from the module
  * that owns it.
  *
- * Every statement is built with `Binder`, and every value is added at the point
- * its placeholder appears in the SQL text. That is not style: a binder consumes
- * values in the order they are added and MySQL's `?` takes the next one, so a
- * value added out of text order lands in the wrong slot silently. It has bitten
- * this codebase four times, and here the wrong slot would be a price.
+ * Every statement goes through the Query Adapter (ADR 0007). This file used to
+ * build them with `Binder` by hand, with a comment explaining that a value
+ * added out of text order lands in the wrong slot silently — a bug that had
+ * bitten this codebase four times, and where the wrong slot would have been a
+ * price. The adapter removes the choice: a caller never writes a placeholder.
+ *
+ * It also removes the `'store'` literal that once went into a `char(3)`
+ * currency column and made every discount application a 500 (B25-007). Column
+ * references are expressions here, not strings.
  * Layer: infrastructure.
  */
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
-import type { QueryExecutor } from '../../../core/list-engine';
-import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { requireStoreContext } from '../../../core/tenant-context';
+import { as, col, compare, now, type Query, type Valued } from '../../../core/query';
 import type { Checkout, ChosenRate, ShippingAddress } from '../domain/checkout';
 
 interface Row extends Record<string, unknown> {}
 
 export class SqlCheckoutRepository {
-  constructor(
-    private readonly executor: QueryExecutor,
-    private readonly dialect: SqlDialect = postgresDialect,
-  ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private storeId(): string {
-    return requireStoreContext('checkout').storeId;
-  }
+  constructor(private readonly query: Query) {}
 
   /**
    * Opens a checkout from a draft request.
@@ -49,83 +39,93 @@ export class SqlCheckoutRepository {
    * merchant edited a price in another tab.
    */
   async openFromRequest(requestId: string, currency: string): Promise<string> {
-    const writer = writerFor(this.executor, 'opening a checkout');
     const token = randomUUID().replace(/-/g, '');
     const checkoutId = `chk_${randomUUID().replace(/-/g, '')}`;
 
-    const create = new Binder(this.dialect);
-    const createSql = `INSERT INTO ${this.q('checkouts')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('token')}, ${this.q('status')}, ${this.q('currency')},
-         ${this.q('request_id')}, ${this.q('published_channels')})
-      VALUES (${create.add(checkoutId)}, ${create.add(this.storeId())}, ${create.add(token)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${create.add(token)}, 'open', ${create.add(currency)},
-              ${create.add(requestId)}, '[]')`;
+    /**
+     * The checkout and its lines are ONE unit of work.
+     *
+     * This used to be a write followed by a loop of writes. A failure part-way
+     * through left a checkout holding some of its lines — a quote missing items,
+     * which a shopper would have paid for. There was no way to express the
+     * alternative before Batch 28 wired transactions; there is now, and this is
+     * the first path that needed it.
+     *
+     * The store predicate on every statement is injected, so none of them names
+     * a tenant any more.
+     */
+    await this.query.transaction(async (tx) => {
+      await tx.table('checkouts').insert([
+        {
+          id: checkoutId,
+          handle: token,
+          created_at: now(),
+          updated_at: now(),
+          version: 1,
+          token,
+          status: 'open',
+          currency,
+          request_id: requestId,
+          published_channels: '[]',
+        },
+      ]);
 
-    const created = create.finish(createSql);
-    await writer.execute(created.sql, created.parameters);
+      const rows = await tx
+        .table<Row>('request_lines', { alias: 'l' })
+        .select(as(col('l.product_id'), 'product_id'), as(col('l.variant_id'), 'variant_id'),
+          as(col('l.title'), 'title'), as(col('l.sku'), 'sku'), as(col('l.quantity'), 'quantity'),
+          as(col('l.list_price_amount_minor'), 'list_price_amount_minor'))
+        .where('l.request_id', requestId)
+        .whereNull('l.deleted_at')
+        .orderBy('l.position', 'ASC')
+        .get();
 
-    const lines = new Binder(this.dialect);
-    const linesSql = `SELECT l.*, p.${this.q('handle')} AS product_handle
-         FROM ${this.q('request_lines')} l
-         LEFT JOIN ${this.q('products')} p ON p.${this.q('id')} = l.${this.q('product_id')}
-        WHERE l.${this.q('store_id')} = ${lines.add(this.storeId())}
-          AND l.${this.q('request_id')} = ${lines.add(requestId)}
-          AND l.${this.q('deleted_at')} IS NULL
-        ORDER BY l.${this.q('position')} ASC`;
+      if (rows.length === 0) return;
 
-    const found = lines.finish(linesSql);
-    const rows = await this.executor.query<Row>(found.sql, found.parameters);
-
-    for (const row of rows) {
-      const line = new Binder(this.dialect);
-      const sql = `INSERT INTO ${this.q('checkout_lines')}
-          (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-           ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-           ${this.q('checkout_id')}, ${this.q('product_id')}, ${this.q('variant_id')},
-           ${this.q('title')}, ${this.q('sku')}, ${this.q('quantity')},
-           ${this.q('unit_price_amount_minor')}, ${this.q('unit_price_currency')},
-           ${this.q('published_channels')})
-        VALUES (${line.add(`chl_${randomUUID().replace(/-/g, '')}`)}, ${line.add(this.storeId())},
-                ${line.add(randomUUID().replace(/-/g, ''))},
-                CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-                ${line.add(checkoutId)}, ${line.add(String(row.product_id ?? ''))},
-                ${line.add(String(row.variant_id ?? ''))}, ${line.add(String(row.title ?? ''))},
-                ${line.add((row.sku as string | null) ?? '')}, ${line.add(Number(row.quantity ?? 0))},
-                ${line.add(Number(row.list_price_amount_minor ?? 0))}, ${line.add(currency)},
-                '[]')`;
-
-      const statement = line.finish(sql);
-      await writer.execute(statement.sql, statement.parameters);
-    }
+      /**
+       * One INSERT for every line rather than one per line.
+       *
+       * The adapter checks that every row names the same columns, so the
+       * multi-row form cannot shift a value into a neighbouring column — which
+       * is the failure that made the loop feel safer than it was.
+       */
+      await tx.table('checkout_lines').insert(
+        rows.map((row) => ({
+          id: `chl_${randomUUID().replace(/-/g, '')}`,
+          handle: randomUUID().replace(/-/g, ''),
+          created_at: now(),
+          updated_at: now(),
+          version: 1,
+          checkout_id: checkoutId,
+          product_id: String(row.product_id ?? ''),
+          variant_id: String(row.variant_id ?? ''),
+          title: String(row.title ?? ''),
+          sku: (row.sku as string | null) ?? '',
+          quantity: Number(row.quantity ?? 0),
+          unit_price_amount_minor: Number(row.list_price_amount_minor ?? 0),
+          unit_price_currency: currency,
+          published_channels: '[]',
+        })),
+      );
+    });
 
     return token;
   }
 
   /** The checkout behind a token, with its lines, or null. */
   async byToken(token: string): Promise<Checkout | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('checkouts')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('token')} = ${bind.add(token)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.query
+      .table<Row>('checkouts')
+      .where('token', token)
+      .whereNull('deleted_at')
+      .first();
     if (!row) return null;
 
-    const lines = new Binder(this.dialect);
-    const linesSql = `SELECT * FROM ${this.q('checkout_lines')}
-        WHERE ${this.q('store_id')} = ${lines.add(this.storeId())}
-          AND ${this.q('checkout_id')} = ${lines.add(String(row.id))}
-          AND ${this.q('deleted_at')} IS NULL`;
-
-    const found = lines.finish(linesSql);
-    const lineRows = await this.executor.query<Row>(found.sql, found.parameters);
+    const lineRows = await this.query
+      .table<Row>('checkout_lines')
+      .where('checkout_id', String(row.id))
+      .whereNull('deleted_at')
+      .get();
 
     const taxAmount = row.tax_total_amount_minor;
     const taxSource = String(row.tax_source ?? '').trim();
@@ -181,71 +181,52 @@ export class SqlCheckoutRepository {
       discount?: { code: string; amountMinor: number } | null;
     },
   ): Promise<void> {
-    const writer = writerFor(this.executor, 'updating a checkout');
-    const bind = new Binder(this.dialect);
-    const sets: string[] = [`${this.q('updated_at')} = CURRENT_TIMESTAMP(3)`];
+    const assignments: Record<string, Valued> = { updated_at: now() };
 
-    if (patch.email !== undefined) sets.push(`${this.q('email')} = ${bind.add(patch.email)}`);
+    if (patch.email !== undefined) assignments.email = patch.email;
     if (patch.shippingAddress !== undefined) {
-      sets.push(`${this.q('shipping_address')} = ${bind.add(JSON.stringify(patch.shippingAddress))}`);
+      assignments.shipping_address = JSON.stringify(patch.shippingAddress);
     }
     if (patch.chosenRate !== undefined) {
-      sets.push(`${this.q('chosen_rate')} = ${bind.add(JSON.stringify(patch.chosenRate))}`);
+      assignments.chosen_rate = JSON.stringify(patch.chosenRate);
     }
     if (patch.paymentProviderId !== undefined) {
-      sets.push(`${this.q('payment_provider_id')} = ${bind.add(patch.paymentProviderId)}`);
+      assignments.payment_provider_id = patch.paymentProviderId;
     }
     if (patch.tax !== undefined) {
-      sets.push(`${this.q('tax_total_amount_minor')} = ${bind.add(patch.tax.amountMinor)}`);
-      sets.push(`${this.q('tax_source')} = ${bind.add(patch.tax.source)}`);
+      assignments.tax_total_amount_minor = patch.tax.amountMinor;
+      assignments.tax_source = patch.tax.source;
     }
     if (patch.discount !== undefined) {
-      // Both columns move together, so a code can never outlive its amount.
-      sets.push(`${this.q('discount_code')} = ${bind.add(patch.discount?.code ?? null)}`);
-      sets.push(
-        `${this.q('discount_total_amount_minor')} = ${bind.add(patch.discount?.amountMinor ?? null)}`,
-      );
+      // All three columns move together, so a code can never outlive its amount.
+      assignments.discount_code = patch.discount?.code ?? null;
+      assignments.discount_total_amount_minor = patch.discount?.amountMinor ?? null;
       /**
-       * The checkout's own currency, read from the row being updated.
+       * The checkout's own currency, as a COLUMN REFERENCE.
        *
-       * This used to write the literal string `'store'` — meant as "whatever
-       * the store trades in", and never once executed, because the column is
-       * `char(3)` and MySQL refused all five characters. Applying a code on a
-       * real storefront returned a 500 every time.
-       *
-       * Taken from the column rather than passed in, so the amount and its
-       * currency cannot drift apart: they are, by definition, the same money
-       * as the rest of this checkout.
+       * This once wrote the literal string `'store'` — meant as "whatever the
+       * store trades in" — into a `char(3)` column, so applying a code on a
+       * real storefront returned a 500 every time (B25-007). Written as an
+       * expression it cannot be mistaken for a value again, and the amount and
+       * its currency cannot drift apart.
        */
-      sets.push(
-        patch.discount
-          ? `${this.q('discount_total_currency')} = ${this.q('currency')}`
-          : `${this.q('discount_total_currency')} = ${bind.add(null)}`,
-      );
+      assignments.discount_total_currency = patch.discount ? col('currency') : null;
     }
 
-    const sql = `UPDATE ${this.q('checkouts')} SET ${sets.join(', ')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('token')} = ${bind.add(token)}
-          AND ${this.q('status')} = 'open'`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.query
+      .table('checkouts')
+      .where('token', token)
+      .where('status', 'open')
+      .update(assignments);
   }
 
   /** Closes the checkout so it cannot be placed twice. */
   async markPlaced(checkoutId: string, orderId: string): Promise<void> {
-    const writer = writerFor(this.executor, 'closing a checkout');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('checkouts')}
-        SET ${this.q('status')} = 'placed', ${this.q('order_id')} = ${bind.add(orderId)},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-        AND ${this.q('id')} = ${bind.add(checkoutId)}
-        AND ${this.q('status')} = 'open'`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.query
+      .table('checkouts')
+      .where('id', checkoutId)
+      .where('status', 'open')
+      .update({ status: 'placed', order_id: orderId, updated_at: now() });
   }
 }
 

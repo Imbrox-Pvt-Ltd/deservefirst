@@ -86,6 +86,8 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
   private distinctRows = false;
+  /** The tenant this query is confined to, if its table is scoped. */
+  private scope: { readonly column: string; readonly value: string } | null = null;
 
   constructor(
     private readonly runner: QueryRunner,
@@ -113,6 +115,24 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
 
   private context(bind: Binder): CompileContext {
     return { dialect: this.dialect, bind, qualify: this.qualify };
+  }
+
+  /**
+   * Confines every statement this builder produces to one tenant.
+   *
+   * Called by `Query.table()`, never by a module. It is not the same thing as
+   * `where('store_id', …)`: a WHERE constrains a read, an update and a delete,
+   * and does **nothing at all** for an INSERT — which has no WHERE. That was a
+   * real hole: the first repository migrated onto the adapter tried to insert a
+   * checkout and the row simply had no tenant on it. The QueryGuard refused the
+   * statement, which is the system working, but the adapter should not have
+   * produced it. So the scope is held here and applied in whichever form the
+   * statement needs.
+   */
+  scopedBy(column: string, value: string): this {
+    this.scope = { column, value };
+    this.where(column, value);
+    return this;
   }
 
   // --- shaping ------------------------------------------------------------
@@ -372,8 +392,29 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      * shift values into the wrong columns — silently, because the counts still
      * match. Checked here rather than trusted.
      */
-    const columns = Object.keys(rows[0] as Record<string, Valued>);
-    for (const row of rows) {
+    /**
+     * The tenant goes into the VALUES, because an INSERT has no WHERE.
+     *
+     * A caller that names the scope column itself must name the SAME tenant:
+     * anything else is a write aimed at another shop, and quietly overwriting
+     * it would hide that rather than stop it.
+     */
+    const scoped = this.scope
+      ? rows.map((row) => {
+          const given = row[this.scope!.column];
+          if (given !== undefined && given !== this.scope!.value) {
+            throw new QueryAdapterError(
+              `This insert sets "${this.scope!.column}" to a different tenant than the one in ` +
+                `context. A row belongs to the caller's ${this.scope!.column}, not to one chosen ` +
+                'by the caller.',
+            );
+          }
+          return { ...row, [this.scope!.column]: this.scope!.value };
+        })
+      : rows;
+
+    const columns = Object.keys(scoped[0] as Record<string, Valued>);
+    for (const row of scoped) {
       const keys = Object.keys(row);
       const same = keys.length === columns.length && keys.every((key) => columns.includes(key));
       if (!same) {
@@ -386,7 +427,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     const bind = new Binder(this.dialect);
     const context = this.context(bind);
 
-    const tuples = rows
+    const tuples = scoped
       .map(
         (row) =>
           `(${columns.map((column) => valueOf(row[column] as Valued).compile(context)).join(', ')})`,

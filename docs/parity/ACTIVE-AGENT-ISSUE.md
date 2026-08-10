@@ -36,7 +36,7 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 ## Standing instructions (all roles)
 
-Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.9**, **§4.10 Query Adapter**, §4.6–§4.8, §5, §6 R1–R30, §9.11–§9.21:
+Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.7 vocabularies**, **§4.9 / §4.9.4**, **§4.10 Query Adapter**, §4.6–§4.8, §5, §6 R1–R32, §9.11–§9.22:
 
 1. **≥ ~20 hours** planned per pack from Batch **25** onward (§3.6.1 — raised 2026-08-09; Batches 18–24 undersized on ~15–45m walls). Analyst owns volume: hour-budget table must **total ≥20h**. Sub-hour ACCEPTs are an undersize miss, not a win.  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
@@ -44,33 +44,35 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 4. Browser proof: **Track A** exact clone (§4.4.2) when SC counterpart; **Track B** differentiator bar (§2.2) when DF-superset — never smother Track B with R19.  
 5. Injectability (R13).  
 6. **UI:** `@deservefirst/ui` only (R8). Track A: structure/UX exact (§4.4.3 copy boundary).  
-7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**).  
+7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**); merchant errors **code + `{{params}}`** (**R32**).  
 8. **Security:** §3.5; store-switch (**R22**); rate limits when API/auth (**R29**).  
-9. **Data access (§4.10 / R30):** **owned** Query Adapter only (not Knex/Kysely/ORM) — no new dialect SQL in module repos (standing debt **B26-DB-001** until foundation lands).  
-10. Pre-handoff smoke §9.8.1.  
-11. Instruction loop §9.8.2.  
-12. **Do not hand off early.**  
-13. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
+9. **Data access (§4.10 / R30):** **owned** Query Adapter only (not Knex/Kysely/ORM) — no new dialect SQL in module repos; migrate-on-touch + shrink `RAW_SQL_DEBT` (standing **B26-DB-001** sweeps).  
+10. **Domain vocabularies (§4.7 / R31):** per-aggregate status consts + transitions — no scattered literals; no app-wide Status enum.  
+11. **List filters (§3.10 / R17):** SC filter job; manifest/`filterable` + facet API through shared list kit — not page-local options / closed per-screen arrays.  
+12. Pre-handoff smoke §9.8.1.  
+13. Instruction loop §9.8.2.  
+14. **Do not hand off early.**  
+15. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
 
 ## Current batch (source of truth)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `27` |
-| **Title** | ≥20h: owned Query Adapter foundation (B26-DB-001 / §4.10) |
-| **Status** | `WAITING_ANALYST_VERIFY` — owned Query Adapter foundation landed (B27-001) with 39 both-dialect tests; B26-002's class made **unwritable** by assignment ordering (B27-002); tenant scope **injected** (B27-003); gift-cards + discounts migrated, module SQL 17 → 15 (B27-004); fitness refuses new raw SQL and the allowlist only shrinks (B27-005). Found a fourth silently-excluded test folder — 50 tests were never running (B27-006). Wall 7h22m. |
-| **Gaps in scope** | **B26-DB-001** Query Adapter foundation: fluent + graph + fillable/guarded + fitness + 2–3 pilot repos (gift-cards deduct + neighbour). Not full SQL extinction. |
-| **Detail brief** | `docs/parity/batches/BATCH-27-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `28` |
+| **Title** | ≥20h: Query Adapter sweep — transactions + shrink raw-SQL debt |
+| **Status** | `WAITING_ANALYST_VERIFY` — `query.transaction()` runs on MySQL (B28-001); a transaction's session was **unguarded** and is not (B28-002); INSERT silently dropped the tenant and does not (B28-003); auth + checkout islands migrated, module debt **15 → 14** (B28-004); the fitness rule only ever saw `modules/` and now guards **32 files instead of 15** (B28-005); the shared aggregate base moved onto the adapter, migrating every subclass at once (B28-006). Wall 7h48m. |
+| **Gaps in scope** | Wire MySQL `query.transaction()`; migrate ≥2 raw-SQL islands; ListEngine/Aggregate bridge progress; shrink `RAW_SQL_DEBT` (B26-DB-001 continue). |
+| **Detail brief** | `docs/parity/batches/BATCH-28-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, §4.9, §4.6, §5–§6 R1–R30 · ADR 0002 · §9.20–§9.21 |
-| **Out of scope** | Knex/Kysely/Prisma/Drizzle/TypeORM as app path; full module rewrite; Postgres cutover; fake §4.4.2; claiming all raw SQL gone |
+| **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§3.10 filters**, **§4.7 / R31**, **§4.9.4 / R32**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
+| **Out of scope** | Knex/Kysely/ORM; full SQL extinction; Postgres cutover; fake §4.4.2; padding with admin i18n |
 
-**Previous batch:** `26` — **ACCEPT** Gift cards product + B26-002 SET-order + discount↔order + catalog adoptions + Settings/partner Team/Payouts i18n. Wall ~7h04m (undersize, B–F complete). G still blocked (B25-005).  
-**Queued next after 27:** adapter migrate-on-touch / sweep; Gift-cards checkout apply; remaining Settings/operator/Themes i18n; SEO/migration.  
-**Human 2026-08-09 (sizing):** ≥~20h floor binding from Batch 25 onward.  
-**Human 2026-08-10:** owned Query Adapter only — start foundation now.
+**Previous batch:** `27` — **ACCEPT** owned Query Adapter foundation (B27-001–006). Wall ~7h22m (undersize, A–F complete; G partial honest).  
+**Queued next after 28:** further sweeps; Gift-cards checkout apply; remaining Settings/Themes i18n; SEO/migration.  
+**Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
+**Human 2026-08-10:** owned Query Adapter only.
 
-**Analyst 2026-08-10 Batch 26 ACCEPT:** ORD-0007 TENOFF −$4.50 / total $45.49; gift cards `•••• 46V5` + honesty; Settings/Partner `fr`; R22 + ads.decide 403. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-10 Batch 27 ACCEPT:** adapter surface + 46 focused tests; pilots zero SQL; quote + R22 + ads.decide 403; fitness PASS. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -81,26 +83,25 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-27-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-28-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.21**  
-4. ADR 0002  
-5. Gap **B26-DB-001**; keep Batch 26 gift-card SET-order + discount claim behaviour  
+4. ADR 0002 · ADR 0007  
+5. Gaps **B26-DB-001** (continue); do not regress B27-001–006  
 
-### Implementation rules (Batch 27)
+### Implementation rules (Batch 28)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Owned Query Adapter only** — no Knex/Kysely/Prisma/Drizzle/TypeORM.  
-3. Build on `MysqlExecutor` + `guardExecutor` + `SqlDialect` / Binder / ListEngine / AggregateRepository — do not discard tenant safety.  
-4. Completeness bar §4.10.2 — not a `SELECT *` skeleton (**R10/R30**).  
-5. Fitness refuses new raw dialect SQL in module infra; pilot gift-cards + ≥1 neighbour.  
-6. Preserve B26-002 SET-order semantics on deduct.  
-7. **Stream H:** store-isolation + ads.decide; QueryGuard on every store-scoped statement.  
-8. Do **not** claim full SQL extinction; remaining files = migrate-on-touch / later sweeps.  
-9. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. **Stream A:** real MySQL transactional runner for `query.transaction()`.  
+3. **Streams B–C:** migrate ≥2 raw-SQL islands; **`RAW_SQL_DEBT` must shrink**.  
+4. **Stream D:** ListEngine / AggregateRepository bridge progress.  
+5. Preserve pilots, `orderAssignments`, tenant injection, QueryGuard.  
+6. Do **not** expand the debt allowlist (**R30**).  
+7. **Stream H:** store-isolation + ads.decide.  
+8. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser/API proof of pilots.  
+1. Pre-handoff smoke + proof of transaction + debt shrink.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -116,21 +117,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 27: ≥~20h — owned Query Adapter foundation (B26-DB-001 / §4.10).
+Current batch = Batch 28: ≥~20h — Query Adapter sweep (transactions + shrink raw-SQL debt).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-27-AGENT-BRIEF.md.
-Build the owned fluent/graph Query Adapter on MysqlExecutor + QueryGuard + SqlDialect
-(not Knex/Kysely/ORM). Fillable/guarded writes; both-dialect tests; fitness ban on new
-raw SQL in module infra; pilot gift-cards deduct (+ neighbour). Keep store-isolation + ads.decide green.
-If wall < 10h, list skipped streams in BLOCK B. Skeleton SELECT* wrapper = fail.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-28-AGENT-BRIEF.md.
+Wire MySQL query.transaction(); migrate ≥2 raw-SQL islands; shrink RAW_SQL_DEBT;
+ListEngine/Aggregate bridge progress; keep pilots + Guard + isolation + ads.decide green.
+Do not expand the debt allowlist. Do not adopt Knex/Kysely/ORM.
+If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-27-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-28-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.21
-- docs/adr/0002-*.md (Postgres/RLS direction — adapter must stay Guard-compatible)
-- docs/parity/GAP-REGISTER.md (B26-DB-001)
+- docs/adr/0007-owned-query-adapter.md
+- docs/parity/GAP-REGISTER.md (B26-DB-001, B27-*)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -142,24 +143,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 27
+batch: 28
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. Query Adapter foundation; fitness; gift-cards pilot»
-gaps_not_fixed: «remaining raw-SQL islands / sweeps — or none in-scope»
+gaps_claimed_fixed: «e.g. transactional runner; N debt files removed; …»
+gaps_not_fixed: «remaining RAW_SQL_DEBT count — or none in-scope»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «pilot paths + isolation + ads.decide»
-2. «fitness falsify/restore»
-3. «both-dialect tests named»
-seed_credentials_used: «dev@acme.test / partner seed»
+1. «transaction commit/rollback»
+2. «pilots + isolation + ads.decide»
+3. «debt count before/after»
+seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «wall vs ≥20h; migrate-on-touch list; …»
-extensibility_note: «adapter surface / pilots»
-standards_self_check: «no R1–R30 — or list; especially R30 / R7 / R10; ≥20h wall honesty»
+risks_or_followups: «wall vs ≥20h; remaining islands; …»
+extensibility_note: «…»
+standards_self_check: «R1–R30 … especially R30 / R7 / R9»
 ### END_PARITY_HANDOFF
 ```
 
@@ -168,13 +169,13 @@ standards_self_check: «no R1–R30 — or list; especially R30 / R7 / R10; ≥2
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify adapter completeness vs §4.10.2; pilots; fitness; **≥~20h** wall honesty.  
-3. Confirm no Knex/Kysely/ORM path; QueryGuard not bypassed (**R7**).  
-4. Spot-check gift-cards SET-order still correct after pilot.  
+2. Verify transactional runner + debt **shrunk**; pilots unregressed; **≥~20h** wall honesty.  
+3. Confirm QueryGuard not bypassed; no debt growth (**R30**).  
+4. Spot-check gift-cards SET-order / discounts claim still correct.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 27 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 28 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -189,7 +190,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.21).
-Verify owned Query Adapter foundation — not a skeleton; fitness + pilots; wall honesty vs ≥20h brief.
+Verify Query Adapter sweep — transactional runner + RAW_SQL_DEBT shrink; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -205,20 +206,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 27
+batch: 28
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «adapter surface + fitness + pilots + isolation + wall vs ≥20h»
+- «transactions + debt shrink + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 27|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 28|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 27 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~7h22m undersize but A–F complete (G partial honest — not R9). Adapter foundation + orderAssignments + tenant inject; gift-cards/discounts zero SQL; quote 1000/4000; R22 + ads.decide 403; fitness PASS incl. module-sql + debt-current; B27-006 recursive glob. |
+| Feedback for coder | Batch **28** ≥20h: wire MySQL `query.transaction()`; shrink `RAW_SQL_DEBT` with ≥2 islands; ListEngine bridge. Do not expand allowlist. Do not re-break test globs. Soft outside pack: gift-card checkout apply; OrderDetail discount label key. |
 
 ---
 
@@ -299,6 +310,47 @@ gap_register_updated: yes
 ## Coding agent filled fields
 
 ## Coding agent filled fields
+
+**Batch 28 — Query Adapter sweep: transactions + shrink raw-SQL debt**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T15:41:03Z` |
+| ended_at | `2026-08-10T23:29:18Z` |
+| Wall | **7 hours 48 minutes** against a ≥21h pack. Short of the floor, reported as measured. **A–H all landed**; D is a deliberate partial and says so. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1904 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Transactions** | yes | B | `begin()` on one connection, released once in a `finally`; commit and rollback proven against real MySQL. |
+| **B · Auth island** | yes | B | Sessions, login flows, staff, store profile. Four files, zero SQL constructs left. |
+| **C · Checkout island** | yes | B | All four methods; `openFromRequest` is now one transaction. |
+| **D · ListEngine bridge** | **partial, deliberately** | B | `SqlAggregateRepository`'s five statements moved — which migrates every subclass at once. **`ListEngine` itself did not move** and is named debt, not a claim. |
+| **E · Fitness** | yes, and it found a hole | B | The rule only ever saw `modules/`. Coverage 15 → 32 files. |
+| **F · Pilot regression** | yes | B | Both Batch 27 pilots re-proved live after the base class moved under them. |
+| **G · Exact clone** | n/a | A | Still capture-blocked (B25-005). Hours went to B–E. |
+| **H · Security** | yes | B | Guard wraps the adapter AND its transaction sessions; isolation green; `ads.decide` 403. |
+
+### What this pass actually found
+
+**A transaction's session was unguarded** (B28-002). `guardExecutor` intercepts `query` and `execute`; `begin()` fell straight through, so every statement inside a transaction would have skipped the tenant check — in the one place multi-statement money writes live. Found while wiring the feature that would have used it.
+
+**INSERT silently dropped the tenant** (B28-003). Scope was injected as a WHERE, which does nothing for an INSERT. The QueryGuard refused the row, which is the system working — but the adapter should not have produced it.
+
+**The fitness rule only ever saw `modules/`** (B28-005). The largest raw-SQL surface on the platform — auth and storefront, 18 files — was never covered, including the files migrated this batch.
+
+### Debt left explicit
+
+- **32 files still author SQL**, all now guarded. Module entries went 15 → 14; the total rose because coverage widened, not because debt did.
+- **`ListEngine` did not move.** Its keyset pager, filters and facets are correct and drive every EntityList screen; rewriting them to reach the same answer under time pressure is not progress.
+- No Postgres server involved — dialect-tested only.
+- B25-005 still capture-blocked.
+
+---
+
+### Batch 27, kept for the record (ACCEPTed)
 
 **Batch 27 — owned Query Adapter foundation (B26-DB-001 / §4.10)**
 

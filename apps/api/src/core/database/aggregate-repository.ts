@@ -26,6 +26,7 @@ import {
 import { StaleWriteError } from '../entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../list-engine';
 import { type SqlDialect } from '../list-engine/dialect';
+import { Query, add, col, contains, now } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 /** The shape every aggregate exposes to the repository base. */
@@ -44,12 +45,43 @@ export abstract class SqlAggregateRepository<
   TRow extends Record<string, unknown>,
 > {
   private readonly listEngine: ListEngine;
+  /**
+   * This class's own Query Adapter.
+   *
+   * Built here rather than injected, because a `SqlAggregateRepository` is
+   * store-scoped BY CONSTRUCTION — every statement it has ever written carried
+   * `store_id`, and `storeId()` refuses without a store in context. So the one
+   * thing the adapter needs to know about this table is already true, and
+   * saying it here migrates every subclass at once instead of asking forty
+   * constructors to thread a parameter through.
+   *
+   * `list()` still goes through `ListEngine`: its keyset pager, filters and
+   * facets are correct and heavily used, and rewriting them under time pressure
+   * to reach the same answer is not progress (§4.10.3 — later sweep).
+   */
+  private adapterInstance: Query | null = null;
 
   constructor(
     protected readonly executor: QueryExecutor,
     protected readonly dialect: SqlDialect,
   ) {
     this.listEngine = new ListEngine(executor);
+  }
+
+  /**
+   * Built on first use, not in the constructor.
+   *
+   * `tableName` is abstract, and a subclass's field initialisers run AFTER
+   * `super()` — so reading it from the constructor gets `undefined`, and the
+   * adapter would be scoped to a table called "undefined". Which is to say the
+   * tenant predicate would silently never be injected. TypeScript catches this
+   * one; the lazy getter is the fix rather than the workaround.
+   */
+  protected get adapter(): Query {
+    this.adapterInstance ??= new Query(this.executor, this.dialect, {
+      storeScopedTables: [this.tableName],
+    });
+    return this.adapterInstance;
   }
 
   /** The physical table. */
@@ -76,16 +108,11 @@ export abstract class SqlAggregateRepository<
   }
 
   async findById(id: string): Promise<TDomain | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<TRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('id')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), id],
-    );
-    const row = rows[0];
+    const row = await this.adapter
+      .table<TRow>(this.tableName)
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
     return row ? this.toDomain(row) : null;
   }
 
@@ -100,19 +127,14 @@ export abstract class SqlAggregateRepository<
   }
 
   async insert(entity: TDomain): Promise<TDomain> {
-    const values: Record<string, unknown> = {
-      id: entity.id,
-      store_id: this.storeId(),
-      ...this.toColumns(entity),
-      version: entity.version,
-    };
-    const columns = Object.keys(values);
-
-    await this.executor.query(
-      `INSERT INTO ${this.q(this.tableName)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      Object.values(values),
-    );
+    /**
+     * `store_id` is no longer written here — the adapter puts it in the VALUES.
+     * This write also used to go through `query()`, which reports rows rather
+     * than an affected count, so it could not have told anybody it failed.
+     */
+    await this.adapter.table(this.tableName).insert([
+      { id: entity.id, ...(this.toColumns(entity) as Record<string, never>), version: entity.version },
+    ]);
     return entity;
   }
 
@@ -121,24 +143,18 @@ export abstract class SqlAggregateRepository<
    * rows the driver reports as changed — never by reading the version back.
    */
   async update(entity: TDomain, expectedVersion: number): Promise<TDomain> {
-    const values: Record<string, unknown> = { ...this.toColumns(entity), version: entity.version };
-    const columns = Object.keys(values);
-    const parameters = [...Object.values(values), this.storeId(), entity.id, expectedVersion];
-    const placeholders = this.args(parameters.length);
-
-    const setClause = columns
-      .map((column, index) => `${this.q(column)} = ${placeholders[index]}`)
-      .join(', ');
-    const [storeParam, idParam, versionParam] = placeholders.slice(columns.length);
-
-    const sql = `UPDATE ${this.q(this.tableName)}
-        SET ${setClause}, ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${storeParam}
-        AND ${this.q('id')} = ${idParam}
-        AND ${this.q('version')} = ${versionParam}
-        AND ${this.q('deleted_at')} IS NULL`;
-
-    const affected = await this.runWrite(sql, parameters);
+    const affected = await this.adapter
+      .table(this.tableName)
+      .where('id', entity.id)
+      // The version is the guard, in the WHERE. Re-reading it to decide would
+      // be unsound: by then the winner has stored the value the loser expected.
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({
+        ...(this.toColumns(entity) as Record<string, never>),
+        version: entity.version,
+        updated_at: now(),
+      });
 
     if (affected === 0) {
       throw new StaleWriteError(this.resource.name, entity.id, expectedVersion, entity.version);
@@ -155,23 +171,24 @@ export abstract class SqlAggregateRepository<
    * insert instead of quietly becoming "acme" and "acme-2".
    */
   async takenHandles(prefix: string): Promise<ReadonlySet<string>> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ handle: string }>(
-      `SELECT ${this.q('handle')} FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1} AND ${this.q('handle')} LIKE ${p2}`,
-      [this.storeId(), `${prefix}%`],
-    );
-    return new Set(rows.map((row) => row.handle));
+    const rows = await this.adapter
+      .table<{ handle: string }>(this.tableName)
+      .select('handle')
+      .whereContains('handle', prefix)
+      .get();
+    // `whereContains` is a containment match, so the prefix is re-checked here
+    // rather than trusting a LIKE pattern the adapter owns the shape of.
+    return new Set(rows.map((row) => row.handle).filter((handle) => handle.startsWith(prefix)));
   }
 
   async softDelete(id: string): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q(this.tableName)}
-          SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2}`,
-      [this.storeId(), id],
-    );
+    await this.adapter
+      .table(this.tableName)
+      .where('id', id)
+      // Already-deleted rows are left alone, so a second delete does not move
+      // the timestamp and rewrite when it happened.
+      .whereNull('deleted_at')
+      .update({ deleted_at: now() });
   }
 
   /** Rows actually changed. Postgres reports it via RETURNING, MySQL via the driver. */

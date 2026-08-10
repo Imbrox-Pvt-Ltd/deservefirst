@@ -74,9 +74,9 @@ export class Query {
     const name = table.toLowerCase();
 
     if (this.storeScoped.has(name)) {
-      query.where('store_id', this.requireScope('storeId', table));
+      query.scopedBy('store_id', this.requireScope('storeId', table));
     } else if (this.organizationScoped.has(name)) {
-      query.where('organization_id', this.requireScope('organizationId', table));
+      query.scopedBy('organization_id', this.requireScope('organizationId', table));
     }
 
     return query;
@@ -132,6 +132,14 @@ export class Query {
     };
 
     if (typeof transactional.begin !== 'function') {
+      /**
+       * A loud refusal rather than a quiet non-transaction.
+       *
+       * Kept for runners that genuinely cannot — a recording double in a test,
+       * a future read-only replica. A method that ran the body anyway and
+       * simply did not roll back would be worse than no method: the caller
+       * would believe in an atomicity that was never there.
+       */
       throw new QueryAdapterError(
         'This runner cannot open a transaction, so a multi-statement write cannot be made atomic. ' +
           'Use a claim-style conditional write instead, or supply a transactional runner.',

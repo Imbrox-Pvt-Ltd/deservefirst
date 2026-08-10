@@ -694,8 +694,8 @@ export async function bootstrap(): Promise<Platform> {
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
   });
-  const sessions = new SqlSessionRepository(executor, dialect);
-  const loginFlows = new SqlLoginFlowRepository(executor, dialect);
+  const sessions = new SqlSessionRepository(query);
+  const loginFlows = new SqlLoginFlowRepository(query);
   const verificationTokens = new SqlVerificationTokenRepository(executor, dialect);
 
   /**
@@ -1644,7 +1644,7 @@ export async function bootstrap(): Promise<Platform> {
          */
         checkoutFor: (storeId, currency) =>
           new SqlStorefrontCheckout(
-            new SqlCheckoutRepository(executor, dialect),
+            new SqlCheckoutRepository(query),
             new SqlOrderRepository(executor, dialect),
             storeOfferingFor(storeId, currency),
             // The same service the admin uses: one answer to "does this code
@@ -2404,7 +2404,7 @@ export async function bootstrap(): Promise<Platform> {
                 repricedCount: input.repricedCount,
               }),
             storeName: async (storeId) => {
-              const profile = await new SqlStoreProfileRepository(executor, dialect)
+              const profile = await new SqlStoreProfileRepository(query)
                 .get(storeId as never)
                 .catch(() => null);
               return profile?.name ?? null;
@@ -2434,8 +2434,8 @@ export async function bootstrap(): Promise<Platform> {
        * settings endpoint, which refused every one of these keys.
        */
       storeProfileController(
-        new SqlStoreProfileRepository(executor, dialect),
-        new SqlStaffRepository(executor, dialect),
+        new SqlStoreProfileRepository(query),
+        new SqlStaffRepository(query),
       ),
       partnerController({
         partners: partnerService,
