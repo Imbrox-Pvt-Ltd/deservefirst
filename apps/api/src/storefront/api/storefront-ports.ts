@@ -32,8 +32,10 @@ import type {
   SitemapEntry,
   StoreAvailabilityRow,
   ThemeSource,
+  SeoOwnerTable,
   VariantRow,
 } from '../domain';
+import type { SeoFields } from '../../core/entity-toolkit';
 
 /**
  * Everything one storefront request may read.
@@ -58,6 +60,15 @@ export interface StorefrontData {
    */
   allCollections(limit: number): Promise<readonly CollectionRow[]>;
   pageByHandle(handle: string): Promise<PageRow | null>;
+  /**
+   * The merchant's own SEO fields for one record, or `EMPTY_SEO` (**B40-007**).
+   *
+   * Optional on the port so a data source that predates this — the theme
+   * editor's preview, a test double — keeps working and simply has no merchant
+   * overrides. The caller treats absent and empty identically, which is the
+   * same thing from a page's point of view.
+   */
+  seoFor?(table: SeoOwnerTable, ownerId: string): Promise<SeoFields>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 

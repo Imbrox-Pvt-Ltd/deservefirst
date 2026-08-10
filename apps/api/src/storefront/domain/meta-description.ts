@@ -100,3 +100,18 @@ export function metaDescriptionFrom(
 
   return '';
 }
+
+/**
+ * The entities that carry a SEO satellite table (**B40-007**).
+ *
+ * A closed union rather than a string, because the table name is built by
+ * concatenation — `${table}_seo` — and a caller passing anything else would be
+ * naming a table the adapter has not been told about. The Query Adapter refuses
+ * an undeclared table (B32-002), but failing at the type is cheaper than
+ * failing at the request.
+ *
+ * Here rather than beside the query, because which entities are SEO-eligible is
+ * a fact about the product — the entity toolkit provisions the table from the
+ * same decision — and a port may not import from infrastructure.
+ */
+export type SeoOwnerTable = 'products' | 'collections' | 'pages' | 'blog_posts';

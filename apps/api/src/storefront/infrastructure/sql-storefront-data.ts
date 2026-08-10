@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { EMPTY_SEO, type SeoFields } from '../../core/entity-toolkit';
 import { requireStoreContext } from '../../core/tenant-context';
 import {
   add,
@@ -58,12 +59,13 @@ import {
   type Expression,
 } from '../../core/query';
 import {
-  allProductsCollection,
-  isAllProducts,
-  isRequestToken,
   DEFAULT_SORT,
   FILTER_PARAMS,
   NO_FILTERS,
+  allProductsCollection,
+  isAllProducts,
+  isRequestToken,
+  type SeoOwnerTable,
 } from '../domain';
 import type { StorefrontData } from '../api/storefront-ports';
 import type {
@@ -105,6 +107,12 @@ interface Row extends Record<string, unknown> {}
  * pages and wrong totals. The rule is the same one; this is where it has to be
  * enforced.
  */
+/** A column that is present but blank is the same as absent, for SEO. */
+function textOrNull(value: unknown): string | null {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text === '' ? null : text;
+}
+
 export const LIVE_ARTICLE = (alias?: string): SqlCondition => {
   const column = alias ? `${alias}.published_at` : 'published_at';
   return and(isNotNull(col(column)), compare(col(column), '<=', sqlNow()));
@@ -150,15 +158,19 @@ export class SqlStorefrontData implements StorefrontData {
     private readonly query: Query = new Query(executor, dialect, {
       storeScopedTables: [
         'blog_posts',
+        'blog_posts_seo',
         'blog_posts_tags',
         'blogs',
         'collections',
+        'collections_seo',
         'locations',
         'pages',
+        'pages_seo',
         'policies',
         'product_images',
         'product_variants',
         'products',
+        'products_seo',
         'products_tags',
         'request_lines',
         'requests',
@@ -1850,6 +1862,71 @@ export class SqlStorefrontData implements StorefrontData {
       .whereNull('deleted_at')
       .get();
     return rows.map((row) => ({ from: String(row.path), to: String(row.target) }));
+  }
+
+  /**
+   * What a merchant typed into the SEO panel for this record (**B40-007**).
+   *
+   * The satellite tables have existed since each entity declared
+   * `toolkit: { seo: true }` — the platform provisions `<table>_seo` with the
+   * columns core's `SeoFields` describes — and **the storefront had never read
+   * one**. So §3.14's "editable where admin SEO UI claims" was false: a
+   * merchant could tune a description in the admin, see the platform's own
+   * preview of it, save it, and have the page keep rendering something else.
+   *
+   * Returns `EMPTY_SEO` rather than null for a record with no row, so a caller
+   * cannot forget the case. Every field is nullable and the caller falls back
+   * per field: a merchant who set a title and not a description must get their
+   * title and the derived description, not one or the other wholesale.
+   */
+  async seoFor(table: SeoOwnerTable, ownerId: string): Promise<SeoFields> {
+    /**
+     * One branch per table, with the name written out.
+     *
+     * The obvious form is `.table(`${table}_seo`)`, and it was the first thing
+     * written here. `tenant-scope-declared.test.mjs` failed it: that guard
+     * compares the declared store-scoped list against every table this file
+     * NAMES, and a name built by concatenation is invisible to it — and to
+     * anyone grepping for `products_seo`. Four literals cost four lines and
+     * keep both the guard and the reader able to find them.
+     *
+     * `sitemapEntries` above takes the same shape for the same reason, and says
+     * so: clarity beats cleverness in a file where the alternative is a table
+     * nobody can search for.
+     */
+    const row = await this.seoRow(table, ownerId);
+    if (!row) return EMPTY_SEO;
+
+    return {
+      title: textOrNull(row.title),
+      description: textOrNull(row.description),
+      canonicalUrl: textOrNull(row.canonical_url),
+      ogImageUrl: textOrNull(row.og_image_url),
+      noIndex: Boolean(row.no_index),
+      noFollow: Boolean(row.no_follow),
+    };
+  }
+
+  /**
+   * The satellite row, from the table that belongs to this entity.
+   *
+   * A switch with the names written out. See the note in `seoFor`: the shorter
+   * `${table}_seo` is invisible to `tenant-scope-declared.test.mjs` and to
+   * anyone grepping for `products_seo`.
+   */
+  private async seoRow(table: SeoOwnerTable, ownerId: string): Promise<Row | null> {
+    const columns = ['title', 'description', 'canonical_url', 'og_image_url', 'no_index', 'no_follow'] as const;
+
+    switch (table) {
+      case 'products':
+        return this.query.table<Row>('products_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'collections':
+        return this.query.table<Row>('collections_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'pages':
+        return this.query.table<Row>('pages_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'blog_posts':
+        return this.query.table<Row>('blog_posts_seo').select(...columns).where('owner_id', ownerId).first();
+    }
   }
 
   async sitemapEntries(kind: string): Promise<readonly SitemapEntry[]> {

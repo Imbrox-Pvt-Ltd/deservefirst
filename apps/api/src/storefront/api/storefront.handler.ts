@@ -85,6 +85,7 @@ import {
   renderSitemapIndex,
   metaDescriptionFrom,
   requestDrop,
+  type SeoOwnerTable,
   SITEMAP_KINDS,
   shopDrop,
   templateDrop,
@@ -109,6 +110,7 @@ import {
 import { resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
 
+import { EMPTY_SEO } from '../../core/entity-toolkit';
 import { platformContext, storefrontContext, withRequestContext } from '../../core/tenant-context';
 import type {
   CachedPage,
@@ -1428,6 +1430,33 @@ export class StorefrontHandler {
       ),
     };
 
+    /**
+     * The merchant's own SEO fields, merged over what the record implies.
+     *
+     * **B40-007.** Per FIELD, not wholesale: somebody who set a title and left
+     * the description blank must get their title and the derived description.
+     * Taking the row as a unit would silently blank the half they did not fill.
+     *
+     * `noIndex` reaches the theme as `page_noindex` rather than being acted on
+     * here, because the layout is what writes the robots meta and a platform
+     * that injected its own would be a second source of a tag the theme
+     * already owns.
+     */
+    const withSeo = async (
+      table: SeoOwnerTable,
+      ownerId: string,
+      derived: { title: string; description: string },
+    ) => {
+      const seo = (await data.seoFor?.(table, ownerId)) ?? EMPTY_SEO;
+      return {
+        page_title: seo.title ?? derived.title,
+        page_description: seo.description ?? derived.description,
+        ...(seo.canonicalUrl ? { canonical_url: seo.canonicalUrl } : {}),
+        page_noindex: seo.noIndex,
+        page_nofollow: seo.noFollow,
+      };
+    };
+
     switch (match.pageType) {
       case 'product': {
         const row = await data.productByHandle(match.handle ?? '');
@@ -1436,8 +1465,10 @@ export class StorefrontHandler {
           scope: {
             ...base,
             product: productDrop(row, drops),
-            page_title: row.title,
-            page_description: metaDescriptionFrom(row.description),
+            ...(await withSeo('products', row.id, {
+              title: row.title,
+              description: metaDescriptionFrom(row.description),
+            })),
           },
           found: true,
         };
@@ -1522,8 +1553,10 @@ export class StorefrontHandler {
         return {
           scope: {
             ...base,
-            page_title: row.title,
-            page_description: metaDescriptionFrom(row.description),
+            ...(await withSeo('collections', row.id, {
+              title: row.title,
+              description: metaDescriptionFrom(row.description),
+            })),
             collection,
             paginate: paginateDrop(
               { currentPage: page, currentOffset: 0, items, pageSize: 24, basePath: input.path },
@@ -1570,8 +1603,10 @@ export class StorefrontHandler {
           scope: {
             ...base,
             page: pageDrop(row, drops),
-            page_title: row.title,
-            page_description: metaDescriptionFrom(row.body),
+            ...(await withSeo('pages', row.id, {
+              title: row.title,
+              description: metaDescriptionFrom(row.body),
+            })),
           },
           found: true,
         };
@@ -1600,13 +1635,16 @@ export class StorefrontHandler {
             ...base,
             article: articleDrop(row, drops),
             ...(blog ? { blog: blogDrop({ ...blog, currentArticleId: row.id }, drops) } : {}),
-            page_title: row.title,
             /**
              * The excerpt an author wrote for the purpose, then the body it
              * summarises. Never both — a description is one sentence, and
-             * concatenating them produces neither.
+             * concatenating them produces neither. A merchant's own SEO
+             * description wins over either.
              */
-            page_description: metaDescriptionFrom(row.excerpt, row.body),
+            ...(await withSeo('blog_posts', row.id, {
+              title: row.title,
+              description: metaDescriptionFrom(row.excerpt, row.body),
+            })),
           },
           found: true,
         };
