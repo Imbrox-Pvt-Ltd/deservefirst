@@ -82,6 +82,32 @@ function literal(value) {
  * failure for something that is not one. Every statement now starts from the
  * same state and leaves it unchanged.
  */
+/**
+ * Refuses a statement whose `$n` do not run left to right.
+ *
+ * Throws rather than returning a verdict, so it lands in the same failure
+ * report as a syntax error — an out-of-order binding IS the same class of
+ * defect, and separating them would suggest one is advisory.
+ */
+function assertPlaceholdersAscend(sql, parameters, label) {
+  const order = [...sql.matchAll(/\$(\d+)/g)].map((match) => Number(match[1]));
+  const ascending = [...order].sort((a, b) => a - b);
+
+  if (order.some((value, at) => value !== ascending[at])) {
+    throw new Error(
+      `${label}: placeholders are written ${order.join(', ')} — a value is bound at a ` +
+        'different moment than its slot is written, so it fills the wrong one (B37-001)',
+    );
+  }
+
+  const highest = order.length === 0 ? 0 : Math.max(...order);
+  if (highest !== parameters.length) {
+    throw new Error(
+      `${label}: highest placeholder is $${highest} but ${parameters.length} values were bound`,
+    );
+  }
+}
+
 function runStatement(sql, parameters, index) {
   const name = `dialect_check_${index}`;
   const args = parameters.map(literal).join(', ');
@@ -434,11 +460,51 @@ async function main() {
       ),
   );
 
+  /**
+   * Batch 37 — the faceted collection listing (**B36-007**).
+   *
+   * The statement whose placeholders ran backwards. It is here rather than only
+   * in a unit test because this is the one place a real parser sees it, and
+   * because the assertion above turns it into a permanent check on the shape:
+   * a subject expression carrying its own value, followed by an IN list.
+   */
+  const { SqlStorefrontData } = await import(`${DIST}/storefront/infrastructure/sql-storefront-data.js`);
+  const { parseFilterCriteria } = await import(`${DIST}/storefront/domain/facets.js`);
+
+  await collect(
+    'storefront.productsOfCollection (facet, B36-007)',
+    (runner) => new SqlStorefrontData(runner, 'stores.example', postgresDialect),
+    (data) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        data.productsOfCollection(
+          'all',
+          parseFilterCriteria('filter.p.product_type=Shirts&filter.p.vendor=Atelier'),
+        ),
+      ),
+  );
+
   let failed = 0;
   console.log(`\nRunning ${cases.length} adapter statements on Postgres (${DATABASE})\n`);
 
   for (const [index, { label, sql, parameters }] of cases.entries()) {
     try {
+      /**
+       * Placeholders ascend, checked on EVERY statement — **B37-001**.
+       *
+       * Postgres numbers its placeholders, so `$4` appearing before `$3` means
+       * a value was bound at a different moment than its slot was written. That
+       * is not a syntax error and Postgres will happily run it: B36-007 was a
+       * facet predicate reading `LOWER(COALESCE(product_type, 'Shirts')) IN
+       * (LOWER(''))`, which parses, runs, raises nothing and returns no rows.
+       * A checker that only asks "does this execute" says `ok` to it.
+       *
+       * Free to apply here because the statements are already collected, and it
+       * covers every construct any repository builds rather than the handful a
+       * unit test thought to enumerate. MySQL cannot be checked this way at all
+       * — every placeholder is `?` — which is the whole reason the bug survived
+       * six batches on a MySQL install.
+       */
+      assertPlaceholdersAscend(sql, parameters ?? [], label);
       runStatement(sql, parameters ?? [], index);
       console.log(`  ${green('ok')}    ${label}`);
     } catch (error) {

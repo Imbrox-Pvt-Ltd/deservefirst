@@ -141,3 +141,12 @@ CREATE TABLE checkouts (
   order_id TEXT, version INT DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
 );
+
+-- Batch 37: collections, for the faceted listing that B36-007 emptied.
+-- `products` already carries product_type and vendor above.
+CREATE TABLE collections (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, title TEXT,
+  type TEXT, match TEXT, conditions TEXT, exclusions TEXT, product_ids TEXT,
+  published_channels TEXT, sort_order TEXT, version INT DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
+);
