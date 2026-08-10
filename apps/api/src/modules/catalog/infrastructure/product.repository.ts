@@ -16,6 +16,7 @@ import { type Connection, type ListQuery, money, type StoreId } from '@deservefi
 import { StaleWriteError } from '../../../core/entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dialect';
+import { Query, col, escapeLikeTerm, like, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { productResource } from '../contracts';
 import type { ProductRepository } from '../application';
@@ -59,6 +60,14 @@ export class ProductRepositoryImpl implements ProductRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * Both tables declared, because the aggregate spans both: a variant row
+     * written without a tenant belongs to no store, and variants are only ever
+     * reached through their product (§14.3) so nothing else would notice.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [TABLE, VARIANT_TABLE],
+    }),
   ) {
     this.listEngine = new ListEngine(executor);
   }
@@ -68,32 +77,23 @@ export class ProductRepositoryImpl implements ProductRepository {
     return requireStoreContext('catalog.products').storeId;
   }
 
-  /** Renders placeholders in the dialect's style: `$1…$n` or `?`. */
-  private args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
+  private products() {
+    this.storeId();
+    return this.query.table<ProductRow>(TABLE);
   }
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private variants() {
+    this.storeId();
+    return this.query.table<VariantRow>(VARIANT_TABLE);
   }
 
   async findById(id: string): Promise<Product | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<ProductRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), id],
-    );
-    const row = rows[0];
+    const row = await this.products().where('id', id).whereNull('deleted_at').first();
     return row ? this.withVariants(toDomain(row)) : null;
   }
 
   async findByHandle(handle: string): Promise<Product | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<ProductRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('handle')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), handle],
-    );
-    const row = rows[0];
+    const row = await this.products().where('handle', handle).whereNull('deleted_at').first();
     return row ? this.withVariants(toDomain(row)) : null;
   }
 
@@ -110,15 +110,11 @@ export class ProductRepositoryImpl implements ProductRepository {
    * back and delete them.
    */
   private async withVariants(product: Product): Promise<Product> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<VariantRow>(
-      `SELECT * FROM ${this.q(VARIANT_TABLE)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('product_id')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('position')} ASC`,
-      [this.storeId(), product.id],
-    );
+    const rows = await this.variants()
+      .where('product_id', product.id)
+      .whereNull('deleted_at')
+      .orderBy('position', 'ASC')
+      .get();
 
     return { ...product, variants: rows.map(toVariant) };
   }
@@ -132,48 +128,44 @@ export class ProductRepositoryImpl implements ProductRepository {
    * (product, option values) refuse the combination if it were ever re-added.
    */
   async replaceVariants(productId: string, variants: readonly ProductVariant[]): Promise<void> {
-    const [d1, d2] = this.args(2);
-    await this.executor.query(
-      `DELETE FROM ${this.q(VARIANT_TABLE)}
-        WHERE ${this.q('store_id')} = ${d1} AND ${this.q('product_id')} = ${d2}`,
-      [this.storeId(), productId],
+    await this.variants().where('product_id', productId).delete();
+    if (variants.length === 0) return;
+
+    /**
+     * One INSERT for the whole matrix rather than one per row.
+     *
+     * A product with three options of four values each is 64 variants, which
+     * was 64 round trips — and 64 chances to be interrupted half-written, since
+     * the delete above has already happened. A single statement is one trip and
+     * one atomic write.
+     */
+    await this.variants().insert(
+      variants.map((variant, position) => ({
+        id: variant.id,
+        // Variants are addressed through their product, so the handle only has
+        // to be unique — it is never typed by anyone or shown in a URL.
+        handle: `${productId}-${position + 1}`,
+        product_id: productId,
+        sku: variant.sku,
+        option_values: JSON.stringify(variant.optionValues),
+        price_amount_minor: variant.price.amountMinor.toString(),
+        price_currency: variant.price.currency,
+        inventory_quantity: variant.inventoryQuantity,
+        position,
+        version: 1,
+      })),
     );
-
-    const columns = [
-      'id', 'store_id', 'handle', 'product_id', 'sku', 'option_values',
-      'price_amount_minor', 'price_currency', 'inventory_quantity', 'position', 'version',
-    ];
-
-    for (const [position, variant] of variants.entries()) {
-      await this.executor.query(
-        `INSERT INTO ${this.q(VARIANT_TABLE)} (${columns.map((c) => this.q(c)).join(', ')})
-         VALUES (${this.args(columns.length).join(', ')})`,
-        [
-          variant.id,
-          this.storeId(),
-          // Variants are addressed through their product, so the handle only has
-          // to be unique — it is never typed by anyone or shown in a URL.
-          `${productId}-${position + 1}`,
-          productId,
-          variant.sku,
-          JSON.stringify(variant.optionValues),
-          variant.price.amountMinor.toString(),
-          variant.price.currency,
-          variant.inventoryQuantity,
-          position,
-          1,
-        ],
-      );
-    }
   }
 
   async takenHandles(prefix: string): Promise<ReadonlySet<string>> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ handle: string }>(
-      `SELECT ${this.q('handle')} FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('handle')} LIKE ${p2}`,
-      [this.storeId(), `${prefix}%`],
-    );
-    return new Set(rows.map((row) => row.handle));
+    // Escaped before the wildcard — an unescaped `_` in a handle reads as "any
+    // character" and reports handles as taken that are not. Same fix as the
+    // collection repository next door.
+    const rows = await this.products()
+      .select('handle')
+      .whereCondition(like(col('handle'), `${escapeLikeTerm(prefix)}%`))
+      .get();
+    return new Set(rows.map((row) => String(row.handle)));
   }
 
   async list(query: ListQuery): Promise<Connection<Product>> {
@@ -187,37 +179,7 @@ export class ProductRepositoryImpl implements ProductRepository {
   }
 
   async insert(product: Product): Promise<Product> {
-    const columns = [
-      'id', 'store_id', 'handle', 'title', 'description', 'status', 'vendor', 'product_type',
-      'price_amount_minor', 'price_currency',
-      'compare_at_price_amount_minor', 'compare_at_price_currency',
-      'cost_per_item_amount_minor', 'cost_per_item_currency',
-      'published_channels', 'option_names', 'version',
-    ];
-
-    await this.executor.query(
-      `INSERT INTO ${this.q(TABLE)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        product.id,
-        this.storeId(),
-        product.handle,
-        product.title,
-        product.description,
-        product.status,
-        product.vendor,
-        product.productType,
-        product.price.amountMinor.toString(),
-        product.price.currency,
-        product.compareAtPrice?.amountMinor.toString() ?? null,
-        product.compareAtPrice?.currency ?? null,
-        product.costPerItem?.amountMinor.toString() ?? null,
-        product.costPerItem?.currency ?? null,
-        JSON.stringify(product.publishedChannels),
-        JSON.stringify(product.optionNames),
-        product.version,
-      ],
-    );
+    await this.products().insert([{ ...this.columnsOf(product), id: product.id }]);
     return product;
   }
 
@@ -227,50 +189,22 @@ export class ProductRepositoryImpl implements ProductRepository {
    * than silently discarding the other person's edit.
    */
   async update(product: Product, expectedVersion: number): Promise<Product> {
-    const assignments = [
-      'handle', 'title', 'description', 'status', 'vendor', 'product_type',
-      'price_amount_minor', 'price_currency',
-      'compare_at_price_amount_minor', 'compare_at_price_currency',
-      'cost_per_item_amount_minor', 'cost_per_item_currency',
-      'published_channels', 'option_names', 'version',
-    ];
-
-    const parameters: unknown[] = [
-      product.handle,
-      product.title,
-      product.description,
-      product.status,
-      product.vendor,
-      product.productType,
-      product.price.amountMinor.toString(),
-      product.price.currency,
-      product.compareAtPrice?.amountMinor.toString() ?? null,
-      product.compareAtPrice?.currency ?? null,
-      product.costPerItem?.amountMinor.toString() ?? null,
-      product.costPerItem?.currency ?? null,
-      JSON.stringify(product.publishedChannels),
-      JSON.stringify(product.optionNames),
-      product.version,
-      this.storeId(),
-      product.id,
-      expectedVersion,
-    ];
-
-    const placeholders = this.args(parameters.length);
-    const setClause = assignments
-      .map((column, index) => `${this.q(column)} = ${placeholders[index]}`)
-      .join(', ');
-    const [storeParam, idParam, versionParam] = placeholders.slice(assignments.length);
-
-    const affected = await this.executeUpdate(
-      `UPDATE ${this.q(TABLE)}
-          SET ${setClause}, ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('store_id')} = ${storeParam}
-          AND ${this.q('id')} = ${idParam}
-          AND ${this.q('version')} = ${versionParam}
-          AND ${this.q('deleted_at')} IS NULL`,
-      parameters,
-    );
+    /**
+     * `executeUpdate` used to live here: a dialect branch choosing between
+     * `RETURNING` and the driver's affected count, plus a refusal for an
+     * executor that could do neither. Its warning is the part worth keeping,
+     * because it is about correctness rather than plumbing — re-reading the row
+     * to decide whether the update landed is NOT equivalent. By the time the
+     * loser re-reads, the winner has already written the very version the loser
+     * expected, the check passes, and a lost update goes unnoticed. The adapter
+     * reports what the write touched, which is the only answer that means
+     * anything here.
+     */
+    const affected = await this.products()
+      .where('id', product.id)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({ ...this.columnsOf(product), updated_at: now() });
 
     if (affected === 0) {
       throw new StaleWriteError('Product', product.id, expectedVersion, product.version);
@@ -279,42 +213,34 @@ export class ProductRepositoryImpl implements ProductRepository {
   }
 
   /**
-   * How many rows the versioned UPDATE matched. Postgres answers with RETURNING;
-   * MySQL answers with affectedRows from the driver.
+   * The columns an insert and an update both write, in one place.
    *
-   * Re-reading the row to answer this is NOT equivalent and was wrong here
-   * before: by the time the loser re-reads, the winner has already written the
-   * very version the loser expected, so the check passes and a lost update goes
-   * unnoticed.
+   * They were two lists — a `columns` array and a `parameters` array, paired by
+   * position — in two methods. Four lists that had to agree, and the way they
+   * stop agreeing is a column added to one of them.
    */
-  private async executeUpdate(sql: string, parameters: unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(
-        `${sql} RETURNING ${this.q('id')}`,
-        parameters,
-      );
-      return rows.length;
-    }
-
-    const writable = this.executor as QueryExecutor & {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
+  private columnsOf(product: Product): Record<string, string | number | null> {
+    return {
+      handle: product.handle,
+      title: product.title,
+      description: product.description,
+      status: product.status,
+      vendor: product.vendor,
+      product_type: product.productType,
+      price_amount_minor: product.price.amountMinor.toString(),
+      price_currency: product.price.currency,
+      compare_at_price_amount_minor: product.compareAtPrice?.amountMinor.toString() ?? null,
+      compare_at_price_currency: product.compareAtPrice?.currency ?? null,
+      cost_per_item_amount_minor: product.costPerItem?.amountMinor.toString() ?? null,
+      cost_per_item_currency: product.costPerItem?.currency ?? null,
+      published_channels: JSON.stringify(product.publishedChannels),
+      option_names: JSON.stringify(product.optionNames),
+      version: product.version,
     };
-    if (typeof writable.execute !== 'function') {
-      throw new Error(
-        'This executor cannot report affected rows, so optimistic concurrency cannot be enforced. ' +
-          'Use MysqlExecutor, which implements execute().',
-      );
-    }
-    const result = await writable.execute(sql, parameters);
-    return result.affectedRows;
   }
 
   async softDelete(id: string): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q(TABLE)} SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3) WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2}`,
-      [this.storeId(), id],
-    );
+    await this.products().where('id', id).update({ deleted_at: now() });
   }
 }
 

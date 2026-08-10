@@ -11,6 +11,7 @@ import { type Connection, type ListQuery, type StoreId } from '@deservefirst/con
 import { StaleWriteError } from '../../../core/entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dialect';
+import { Query, escapeLikeTerm, like, col, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { collectionResource } from '../contracts';
 import type { Collection, Condition } from '../domain';
@@ -38,6 +39,13 @@ export class CollectionRepositoryImpl implements CollectionRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * `collections` is declared store-scoped, so no statement here names a
+     * tenant — including the insert, whose VALUES the adapter fills in.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [TABLE],
+    }),
   ) {
     this.listEngine = new ListEngine(executor);
   }
@@ -46,31 +54,33 @@ export class CollectionRepositoryImpl implements CollectionRepository {
     return requireStoreContext('catalog.collections').storeId;
   }
 
-  private args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
-  }
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private collections() {
+    // Kept so a call with no store in context fails here, naming this module,
+    // rather than inside the adapter.
+    this.storeId();
+    return this.query.table<CollectionRow>(TABLE);
   }
 
   async findById(id: string): Promise<Collection | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<CollectionRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), id],
-    );
-    const row = rows[0];
+    const row = await this.collections().where('id', id).whereNull('deleted_at').first();
     return row ? toDomain(row) : null;
   }
 
   async takenHandles(prefix: string): Promise<ReadonlySet<string>> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ handle: string }>(
-      `SELECT ${this.q('handle')} FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('handle')} LIKE ${p2}`,
-      [this.storeId(), `${prefix}%`],
-    );
-    return new Set(rows.map((row) => row.handle));
+    /**
+     * The prefix is escaped before the wildcard is appended.
+     *
+     * It was not, and a handle holding `_` — which `LIKE` reads as "any single
+     * character" — matched handles that merely resembled it. The effect was
+     * mild in the direction it failed: the generator saw more taken handles
+     * than there were and reached for a suffix it did not need. It is still a
+     * question answered wrongly, and it costs one call to fix.
+     */
+    const rows = await this.collections()
+      .select('handle')
+      .whereCondition(like(col('handle'), `${escapeLikeTerm(prefix)}%`))
+      .get();
+    return new Set(rows.map((row) => String(row.handle)));
   }
 
   async list(query: ListQuery): Promise<Connection<Collection>> {
@@ -84,61 +94,51 @@ export class CollectionRepositoryImpl implements CollectionRepository {
   }
 
   async insert(collection: Collection): Promise<Collection> {
-    const columns = [
-      'id', 'store_id', 'handle', 'title', 'description', 'type', 'match',
-      'conditions', 'exclusions', 'product_ids', 'sort_order', 'version',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q(TABLE)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        collection.id, this.storeId(), collection.handle, collection.title, collection.description,
-        collection.type, collection.match,
-        JSON.stringify(collection.conditions), JSON.stringify(collection.exclusions),
-        JSON.stringify(collection.productIds), collection.sortOrder, collection.version,
-      ],
-    );
+    await this.collections().insert([
+      {
+        id: collection.id,
+        handle: collection.handle,
+        title: collection.title,
+        description: collection.description,
+        type: collection.type,
+        match: collection.match,
+        conditions: JSON.stringify(collection.conditions),
+        exclusions: JSON.stringify(collection.exclusions),
+        product_ids: JSON.stringify(collection.productIds),
+        sort_order: collection.sortOrder,
+        version: collection.version,
+      },
+    ]);
     return collection;
   }
 
+  /**
+   * The version is in the WHERE, so a stale write touches nothing and says so.
+   *
+   * This method used to branch on the dialect to learn that: `RETURNING` on
+   * Postgres, the driver's affected count on MySQL, and a hand-written refusal
+   * for an executor that could report neither. All three were the adapter's job
+   * and are now gone — the same branch Batch 30 deleted from the partner
+   * repository, one module further in.
+   */
   async update(collection: Collection, expectedVersion: number): Promise<Collection> {
-    const assignments = [
-      'handle', 'title', 'description', 'type', 'match',
-      'conditions', 'exclusions', 'product_ids', 'sort_order', 'version',
-    ];
-    const parameters: unknown[] = [
-      collection.handle, collection.title, collection.description, collection.type, collection.match,
-      JSON.stringify(collection.conditions), JSON.stringify(collection.exclusions),
-      JSON.stringify(collection.productIds), collection.sortOrder, collection.version,
-      this.storeId(), collection.id, expectedVersion,
-    ];
-
-    const placeholders = this.args(parameters.length);
-    const setClause = assignments
-      .map((column, index) => `${this.q(column)} = ${placeholders[index]}`)
-      .join(', ');
-    const [storeParam, idParam, versionParam] = placeholders.slice(assignments.length);
-
-    const sql = `UPDATE ${this.q(TABLE)}
-        SET ${setClause}, ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${storeParam}
-        AND ${this.q('id')} = ${idParam}
-        AND ${this.q('version')} = ${versionParam}
-        AND ${this.q('deleted_at')} IS NULL`;
-
-    let affected: number;
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(`${sql} RETURNING ${this.q('id')}`, parameters);
-      affected = rows.length;
-    } else {
-      const writable = this.executor as QueryExecutor & {
-        execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-      };
-      if (typeof writable.execute !== 'function') {
-        throw new Error('This executor cannot report affected rows, so optimistic concurrency cannot be enforced.');
-      }
-      affected = (await writable.execute(sql, parameters)).affectedRows;
-    }
+    const affected = await this.collections()
+      .where('id', collection.id)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({
+        handle: collection.handle,
+        title: collection.title,
+        description: collection.description,
+        type: collection.type,
+        match: collection.match,
+        conditions: JSON.stringify(collection.conditions),
+        exclusions: JSON.stringify(collection.exclusions),
+        product_ids: JSON.stringify(collection.productIds),
+        sort_order: collection.sortOrder,
+        version: collection.version,
+        updated_at: now(),
+      });
 
     if (affected === 0) {
       throw new StaleWriteError('Collection', collection.id, expectedVersion, collection.version);
@@ -147,11 +147,7 @@ export class CollectionRepositoryImpl implements CollectionRepository {
   }
 
   async softDelete(id: string): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q(TABLE)} SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3) WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2}`,
-      [this.storeId(), id],
-    );
+    await this.collections().where('id', id).update({ deleted_at: now() });
   }
 }
 

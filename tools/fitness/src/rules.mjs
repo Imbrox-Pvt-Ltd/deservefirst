@@ -823,8 +823,6 @@ const RAW_SQL_DEBT = new Set([
   //              staff, store profile) which never had entries because the
   //              rule covers `modules/` only. See B28-005 for that gap.
   'apps/api/src/modules/ads/infrastructure/index.ts',
-  'apps/api/src/modules/catalog/infrastructure/collection.repository.ts',
-  'apps/api/src/modules/catalog/infrastructure/product.repository.ts',
   'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
   'apps/api/src/modules/content/infrastructure/index.ts',
   'apps/api/src/modules/content/infrastructure/sql-seo.repository.ts',
