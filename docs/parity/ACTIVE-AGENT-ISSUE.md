@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `39` |
 | **Title** | ≥20h: Products list filters (B28-STD-003) + web i18n residual |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
 | **Gaps in scope** | B28-STD-003 Products/EntityList filters; B38-004 web literal slice; request.ts REQUEST_STATUS literal cleanup; preserve Settings/Themes + B28-STD-001/002 + facets + gift-card. |
 | **Detail brief** | `docs/parity/batches/BATCH-39-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -433,6 +433,49 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 39 — Products list filters (B28-STD-003) + web i18n residual**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T00:20:00Z` |
+| ended_at | `2026-08-11T04:35:00Z` |
+| Wall | **4 hours 15 minutes** against a ≥20h pack. Ninth consecutive pack under the floor. |
+| CI | `pnpm check` **39 rules**, 803 files · `pnpm run ci` **1989 tests, 0 fail** · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · B28-STD-003 Products filters** | yes — **closed** | B | `GenericReader.facets` on the shared reader: store-scoped, filter-independent, enums from the declaration. `facetable` added to the field contract after the first run returned every product TITLE as an option. |
+| **B · web i18n residual** | yes | B | ProductDetail + ProductVariants + TwoStepSettings: **43 literals → 0**, 55 keys en and fr. Chosen to be coherent — two follow Stream A into Products, one finishes what Batch 38 measured and left. |
+| **C · Request literal cleanup** | yes — **and the Order aggregate** | B | Five comparisons onto `REQUEST_STATUS`; sweeping found the same shape in the Order's two vocabularies and migrated them on touch (**B39-003**). |
+| **D · Dialect / adapter** | yes | B | **28/28** on real Postgres. The facet query goes through the adapter — no new SQL, allowlist unmoved at 0/0/0. |
+| **E · Pilot regression** | yes | B | Collection facets **3/1/3/0**; gift-card apply end to end; request cancel **422 + reason + params**; Settings keys; paging **[3,3,3,3,2] 14 rows 0 dup**; blog 3; redirect 404. |
+| **F · Standards migrate-on-touch** | yes | B | The Order vocabulary (R31). §3.10 satisfied by A rather than by a checklist. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Facets **decisively** store-scoped; isolation smoke green; **R22 403** both ad routes; gift code **0×** in the API log. |
+
+### What this pass actually found
+
+**The filter chooser collapsed as you used it.** Filtering by a vendor left that vendor as the only option, so switching meant clearing first. Measured before the fix: 3 vendors offered, 1 after filtering. That is a defect nobody would find by reading the component — the code looks reasonable and is wrong about where its data comes from.
+
+**`filterable` and "worth a dropdown" are different questions**, and the endpoint's first run proved it by returning every product title. A title is legitimately filterable; whether a string is a classifier or free text is a domain fact no amount of inspecting the column settles.
+
+**A fitness rule read my prose as code for the third time** (B39-002). The pattern is now clear enough to state: any rule matching an unbounded span after a keyword will eventually match a comment.
+
+**One of my commit messages quoted numbers I had not run** (B39-004). Corrected by a follow-up, not a rewrite.
+
+### Debt left explicit
+
+- **apps/web is ~504 literals across 142 files**, down from ~547 — re-measured, an upper bound including scanner false positives.
+- **French is 596 of 757 keys (78.7%)**; the 161 pre-existing gaps stay untouched by instruction.
+- Two Themes strings remain in server components (B38-002).
+- **The gift-card seed baseline is 7 cards / 31000, not 5 / 25000** — two `b38-analyst-probe` rows remain from Batch 38 verification (B39-005). Everything **I** created is removed and verified removed.
+- API allowlist **0/0/0** and `dialect:check` **28** — neither moved.
+- **The wall is 4h15m.** No stream was skipped.
+
+---
 
 **Batch 38 — Settings/Themes i18n remainder + B28-STD vocabulary and error codes**
 
