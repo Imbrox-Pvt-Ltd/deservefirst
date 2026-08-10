@@ -281,6 +281,97 @@ async function main() {
     (repo) => repo.list({ kind: 'document', search: 'logo', sort: 'largest' }),
   );
 
+  // --- Batch 35: the core island ------------------------------------------
+
+  const { SqlWebhookSubscriptionRepository, SqlWebhookDeliveryRepository } = await import(
+    `${DIST}/core/webhooks/webhook.repository.js`
+  );
+  const { SettingsService } = await import(`${DIST}/core/platform-state/settings.service.js`);
+  const { countRows } = await import(`${DIST}/core/dashboard/index.js`);
+  const { createToolkitPorts } = await import(`${DIST}/core/entity-toolkit/toolkit-ports.js`);
+  const { col, compare } = await import(`${DIST}/core/query/index.js`);
+
+  const subs = (runner) => new SqlWebhookSubscriptionRepository(runner, postgresDialect);
+  const dels = (runner) => new SqlWebhookDeliveryRepository(runner, postgresDialect);
+
+  await collect('webhooks.insert', subs, (repo) =>
+    withRequestContext(storefrontContext('s1'), () =>
+      repo.insert({
+        id: 'w1', appId: 'a1', eventType: 'orders/create', url: 'https://x.test',
+        secret: 's', status: 'active', consecutiveFailures: 0, disabledReason: null, version: 1,
+      }),
+    ),
+  );
+  await collect('webhooks.listForStore', subs, (repo) =>
+    withRequestContext(storefrontContext('s1'), () => repo.listForStore()),
+  );
+
+  /**
+   * The timer's statements, which are the reason to bother.
+   *
+   * A request never runs these — they are what the delivery job does with no
+   * store in context — so they are also what a manual walk-through never
+   * reaches, and they are exactly where `scope: 'none'` lives.
+   */
+  await collect('webhooks.subscriptionsForAppAcrossStores (timer)', subs, (repo) =>
+    repo.subscriptionsForAppAcrossStores('a1', ['s1', 's2']),
+  );
+  await collect('webhooks.save (timer, no context)', subs, (repo) =>
+    repo.save({
+      id: 'w1', appId: 'a1', eventType: 'orders/create', url: 'https://x.test',
+      secret: 's', status: 'disabled', consecutiveFailures: 5, disabledReason: 'too many',
+      version: 2,
+    }),
+  );
+  await collect('webhooks.deliveries.create (forStore)', dels, (repo) =>
+    repo.create('s1', {
+      id: 'd1', subscriptionId: 'w1', eventId: 'e1', eventType: 'orders/create',
+      payload: '{}', status: 'pending', attempts: 0, responseStatus: null, error: null,
+      nextAttemptAt: new Date(), deliveredAt: null,
+    }),
+  );
+  await collect('webhooks.deliveries.due (timer)', dels, (repo) => repo.due(new Date(), 10));
+
+  await collect(
+    'settings.write (delete + insert, store-scoped)',
+    (runner) =>
+      new SettingsService({
+        executor: runner,
+        dialect: postgresDialect,
+        // The service refuses an undeclared key, so the check declares one.
+        defaults: () => new Map([['checkout.taxMode', 'automatic']]),
+      }),
+    (service) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        service.setForStore('s1', 'checkout.taxMode', 'manual'),
+      ),
+  );
+
+  await collect(
+    'dashboard.countRows (B35-002 condition)',
+    (runner) =>
+      countRows(runner, postgresDialect, 'products', {
+        where: { status: 'active' },
+        predicate: compare(col('price_amount_minor'), '>', 0),
+      }),
+    (count) => withRequestContext(storefrontContext('s1'), () => count()),
+  );
+
+  await collect(
+    'toolkit.recordTimeline',
+    (runner) =>
+      createToolkitPorts({
+        executor: runner,
+        events: { emit: async () => {} },
+        ownerEntity: 'Page',
+        dialect: postgresDialect,
+      }),
+    (ports) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        ports.recordTimeline({ ownerId: 'p1', message: 'edited', changes: [] }),
+      ),
+  );
+
   let failed = 0;
   console.log(`\nRunning ${cases.length} adapter statements on Postgres (${DATABASE})\n`);
 
