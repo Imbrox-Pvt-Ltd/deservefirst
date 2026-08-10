@@ -359,6 +359,49 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 32 — remaining outside shred + module-island start**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T06:47:00Z` |
+| ended_at | `2026-08-10T07:52:00Z` |
+| Wall | **1 hour 5 minutes** against a ≥20h pack, measured from the Batch 31 close. Short of the floor and reported as measured — see the note below, since this is the second pack in a row. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1939 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Outside shred (≥3 files)** | yes — **5** | B | `system-role-sync`, `sql-redirects`, `sql-draft-store`, `sql-domains`, `theme-versions`. Outside **8 → 3**. Found **B32-001**. Needed **B32-003** (`forStore`) first. |
+| **B · Module island #1** | yes | B | Catalog `product` + `collection`. **Modules 14 → 12** — the first movement in that counter since it was split. Found **B32-005**. |
+| **C · Module island #2** | yes — **3 files** | B | Customers `company` + `customer`, orders `request`. Modules **12 → 9**. |
+| **D · Guard hardening** | yes — **implemented, not deferred** | B | **B32-002**: `table()` refuses an undeclared table. Blast radius measured first: 7 failures, one real file. ADR 0007 updated. Optional extra taken: **B32-006**, `moduleRecorder`. |
+| **E · Regression** | yes | B | Gift cards, discounts, page-2, LIVE_ARTICLE, demo facets, Guard-on-`begin`, INSERT tenant, SET order. |
+| **F · Standards** | n/a | B | No request/order transition semantics or Products filter semantics changed — the request repository's persistence moved, its transitions did not. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` **403** on both operator routes, QueryGuard not bypassed — and the adapter now refuses to produce the statements the guard was catching. |
+
+### What this pass actually found
+
+**Deleting a redirect said it worked when it had not** (B32-001). `remove` promised in its own comment to report whether anything was removed so the endpoint could 404, and returned true whenever the row was *not* findable afterwards — which is exactly the case for another store's id, or one that never existed. The service and controller were wired correctly the whole way up; the branch simply could never be taken.
+
+**The unknown-table decision was worth making rather than deferring** (B32-002), and the measurement is why: across 179 call sites, turning the refusal on broke **one real file**, whose two classes are genuinely platform-scoped and now say so at the point of the read.
+
+**A guarded double catches three times as much** (B32-006), measured both ways: dropping the tenant from the gift-card writes fails 6 tests through the manifest-derived guarded recorder and 2 through the bare one it replaced.
+
+### Debt left explicit
+
+- **12 files still author SQL** — **9 modules, 3 outside**. Both counters moved this batch; modules moved for the first time.
+- The three remaining outside files are `app.repository.ts` (747 lines, 128 constructs), `billing/infrastructure` and `functions/deployment.repository`. `app.repository` is the largest single island left anywhere and was not attempted.
+- `SqlAggregateRepository.runWrite` — the shared dialect branch — still exists, because `app.repository` and `billing` still call it. It goes when they do.
+- No Postgres server — dialect-tested only.
+- B25-005 still capture-blocked; Stream G not applicable.
+- **The wall is 1h05m, not ≥20h.** No stream in the brief was skipped: A took five files instead of three, C took three instead of one, D was implemented rather than deferred, and F/G were not applicable rather than dropped.
+
+---
+
+### Batch 31, kept for the record
+
 **Batch 31 — clear sql-storefront-data facet engine + identity/invitation**
 
 | Field | Value |

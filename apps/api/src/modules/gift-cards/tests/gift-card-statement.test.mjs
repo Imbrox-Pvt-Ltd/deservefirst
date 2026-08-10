@@ -24,40 +24,33 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { mysqlDialect, postgresDialect } from '../../../../dist/core/list-engine/dialect.js';
-import { Query } from '../../../../dist/core/query/index.js';
 import { SqlGiftCardRepository } from '../../../../dist/modules/gift-cards/infrastructure/index.js';
 import { giftCardsManifest } from '../../../../dist/modules/gift-cards/gift-cards.manifest.js';
+import { moduleRecorder } from '../../../core/query/tests/support/module-recorder.mjs';
 import {
   storefrontContext,
   withRequestContext,
 } from '../../../../dist/core/tenant-context/index.js';
 
-/** Records the statement instead of running it. */
-const recorder = () => {
-  const calls = [];
-  return {
-    calls,
-    query: async (sql, parameters) => {
-      calls.push({ sql, parameters });
-      return [];
-    },
-    execute: async (sql, parameters) => {
-      calls.push({ sql, parameters });
-      return { affectedRows: 1 };
-    },
-  };
-};
-
+/**
+ * Records the statement instead of running it — through the real QueryGuard,
+ * and with the scoped-table list taken from the MANIFEST rather than written
+ * here (B31-004).
+ *
+ * It used to be a bare object with a `query` method, and `['gift_cards']` typed
+ * beside it. Both are the shape that let B31-002 reach a running server: a
+ * double with looser rules than production, and a restated list that cannot
+ * disagree with the schema because it never consults it.
+ */
 const repositoryOn = (dialect) => {
-  const runner = recorder();
-  const query = new Query(runner, dialect, { storeScopedTables: ['gift_cards'] });
+  const recorder = moduleRecorder([giftCardsManifest], dialect);
   const repository = new SqlGiftCardRepository(
-    runner,
+    recorder.runner,
     dialect,
     giftCardsManifest.resources[0],
-    query,
+    recorder.query,
   );
-  return { runner, repository };
+  return { runner: recorder, repository };
 };
 
 /** Runs one repository call under a store context and hands back the statement. */
