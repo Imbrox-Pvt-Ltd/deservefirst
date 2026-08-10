@@ -209,7 +209,11 @@ export function ordersController(services: OrdersServices): ModuleController {
 function parseMoney(value: unknown) {
   const candidate = value as { amount?: unknown; currency?: unknown } | undefined;
   if (!candidate || typeof candidate.amount !== 'string' || typeof candidate.currency !== 'string') {
-    throw new RequestInvariantError('price', 'must be { amount: "19.99", currency: "USD" }');
+    throw new RequestInvariantError(
+      'price',
+      'must be { amount: "19.99", currency: "USD" }',
+      'request.price.malformed',
+    );
   }
   return moneyFromDecimalString(candidate.amount, candidate.currency);
 }

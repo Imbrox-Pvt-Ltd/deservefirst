@@ -28,6 +28,22 @@ export interface ApiError {
   readonly status: number;
   /** JSON pointer to the offending field, for validation failures. */
   readonly pointer?: string;
+  /**
+   * What refused, and with what values (**R32** / §4.9.4).
+   *
+   * `code` above is the TRANSPORT class — `validation_failed`, `not_found` —
+   * and is far too coarse for a screen: eight different things about a
+   * request's lines all arrive as `validation_failed`. `reason` names the
+   * specific refusal and `params` carries its values, so a client can render
+   * "A {{status}} request cannot be changed" in its own language instead of
+   * matching on our English `detail`.
+   *
+   * Both optional. An endpoint that has not been migrated still sends a
+   * detail, and a client that does not recognise a reason still has one to
+   * show — the sentence is the fallback, not the contract.
+   */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 export interface ApiResponse<T> {
@@ -129,6 +145,8 @@ export function apiError(
   title: string,
   detail: string,
   pointer?: string,
+  reason?: string,
+  params?: Readonly<Record<string, string | number>>,
 ): ApiError {
   return {
     code,
@@ -136,5 +154,9 @@ export function apiError(
     detail,
     status: STATUS_BY_CODE[code],
     ...(pointer === undefined ? {} : { pointer }),
+    ...(reason === undefined ? {} : { reason }),
+    // Omitted when empty rather than sent as `{}`, so a reader can tell "no
+    // parameters" from "parameters nobody filled in".
+    ...(params === undefined || Object.keys(params).length === 0 ? {} : { params }),
   };
 }

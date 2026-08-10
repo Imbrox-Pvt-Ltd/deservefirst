@@ -5,12 +5,13 @@
  */
 
 import type { ResourceDefinition } from '@deservefirst/contracts';
+import { REQUEST_STATUSES, type RequestStatus } from '../domain';
 
 export interface RequestSummary {
   readonly id: string;
   readonly reference: string;
   readonly customerId: string | null;
-  readonly status: 'draft' | 'submitted' | 'quoted' | 'accepted' | 'declined' | 'expired' | 'cancelled';
+  readonly status: RequestStatus;
   readonly lineCount: number;
   readonly currency: string;
 }
@@ -127,7 +128,16 @@ export const requestResource: ResourceDefinition = {
     {
       name: 'status',
       type: 'enum',
-      values: ['draft', 'submitted', 'quoted', 'accepted', 'declined', 'expired', 'cancelled'],
+      /**
+       * Derived from the domain's vocabulary, not typed out again (**R31**).
+       *
+       * This list and the one in `domain/request.ts` were two copies of the
+       * same seven strings with nothing keeping them in step, which is the
+       * whole of B28-STD-001: the manifest is what a merchant's filters are
+       * built from, so a status added to the domain and forgotten here is one
+       * nobody can filter by.
+       */
+      values: [...REQUEST_STATUSES],
       filterable: true,
       sortable: true,
       indexed: true,

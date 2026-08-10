@@ -3685,9 +3685,23 @@ async function start(): Promise<void> {
     }
 
     if (error instanceof RequestInvariantError) {
-      return reply
-        .status(422)
-        .send(failure([apiError('validation_failed', 'Cannot do that', message, error.field)], { requestId }));
+      return reply.status(422).send(
+        failure(
+          [
+            apiError(
+              'validation_failed',
+              'Cannot do that',
+              message,
+              error.field,
+              // R32: the specific refusal and its values travel beside the
+              // sentence, so a screen can say this in its own language.
+              error.code,
+              error.params,
+            ),
+          ],
+          { requestId },
+        ),
+      );
     }
 
     if (name === 'RequestNotFoundError') {

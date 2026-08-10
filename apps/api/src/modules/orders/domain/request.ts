@@ -16,17 +16,42 @@
 import { addMoney, type Money, money, multiplyMoney } from '@deservefirst/contracts';
 
 /**
- * A request moves forward through quoting and ends in one of three terminal
+ * A request moves forward through quoting and ends in one of four terminal
  * states. There is no `paid` — taking money is Phase 2.
+ *
+ * **B28-STD-001 / §4.7 / R31.** A const object rather than a bare union, and
+ * the type is derived from it rather than written twice. The union alone gave
+ * the compiler everything it needed and gave a READER nothing: every caller
+ * spelled `'submitted'` as a literal, the manifest and the contract each
+ * repeated the seven values by hand, and nothing tied those three lists
+ * together. Renaming a status meant finding every string in the repository and
+ * hoping.
+ *
+ * Per aggregate, deliberately, and not one platform-wide `Status` enum. A
+ * request's `cancelled` and an order's `cancelled` are different facts about
+ * different things that happen to share a word — merging them is how a
+ * transition table starts permitting moves nobody designed.
  */
-export type RequestStatus =
-  | 'draft'
-  | 'submitted'
-  | 'quoted'
-  | 'accepted'
-  | 'declined'
-  | 'expired'
-  | 'cancelled';
+export const REQUEST_STATUS = {
+  draft: 'draft',
+  submitted: 'submitted',
+  quoted: 'quoted',
+  accepted: 'accepted',
+  declined: 'declined',
+  expired: 'expired',
+  cancelled: 'cancelled',
+} as const;
+
+export type RequestStatus = (typeof REQUEST_STATUS)[keyof typeof REQUEST_STATUS];
+
+/**
+ * Every status, in the order a request moves through them.
+ *
+ * Ordered rather than alphabetical because this list is what a manifest's
+ * `enum` values and a filter's options are built from, and a merchant reading
+ * a dropdown is reading a lifecycle.
+ */
+export const REQUEST_STATUSES: readonly RequestStatus[] = Object.values(REQUEST_STATUS);
 
 export interface RequestLine {
   readonly id: string;
@@ -63,11 +88,55 @@ export interface Request {
   readonly version: number;
 }
 
+/**
+ * Why a request refused, as a value a machine can read.
+ *
+ * **B28-STD-002 / §4.9.4 / R32.** Every refusal here used to carry an English
+ * sentence and nothing else, so the only way for a screen to say "the quote
+ * expired" in French was to match on the words — and the words are the thing
+ * most likely to be improved. The `code` is the contract; the sentence is a
+ * fallback for logs and for a client that has no catalogue.
+ *
+ * Named per refusal rather than per field: `lines` covers eight different
+ * problems, and telling a merchant which one is the entire point.
+ */
+export type RequestRefusal =
+  | 'request.contact.required'
+  | 'request.lines.required'
+  | 'request.lines.tooMany'
+  | 'request.lines.duplicateProduct'
+  | 'request.lines.quantityWhole'
+  | 'request.lines.quantityImplausible'
+  | 'request.lines.currencyMismatch'
+  | 'request.lines.quoteCurrencyMismatch'
+  | 'request.lines.negativePrice'
+  | 'request.lines.negativeQuote'
+  | 'request.lines.unknownLine'
+  | 'request.quoteExpiresAt.required'
+  | 'request.status.transitionNotAllowed'
+  | 'request.status.notMutable'
+  | 'request.status.cannotSendQuote'
+  | 'request.quote.blockedByApp'
+  | 'request.price.malformed';
+
+/** Values a catalogue interpolates into the message for a refusal. */
+export type RefusalParams = Readonly<Record<string, string | number>>;
+
 export class RequestInvariantError extends Error {
   readonly status = 422;
   constructor(
     readonly field: string,
     detail: string,
+    /**
+     * The code and its parameters.
+     *
+     * Optional so this could be introduced without rewriting every throw site
+     * in one commit — but every site in this module passes them, and a caller
+     * that omits them is visible because `code` is undefined rather than
+     * because a sentence looks slightly different.
+     */
+    readonly code?: RequestRefusal,
+    readonly params: RefusalParams = {},
   ) {
     super(`Request ${field}: ${detail}`);
     this.name = 'RequestInvariantError';
@@ -80,13 +149,23 @@ export const MAX_QUANTITY = 1_000_000;
 export function assertRequestValid(request: Request): void {
   // A request nobody can be reached about cannot be quoted.
   if (!request.customerId && !request.contactEmail) {
-    throw new RequestInvariantError('contact', 'needs a customer or a contact email address');
+    throw new RequestInvariantError(
+      'contact',
+      'needs a customer or a contact email address',
+      'request.contact.required',
+    );
   }
   if (request.lines.length === 0 && request.status !== 'draft') {
-    throw new RequestInvariantError('lines', 'a submitted request needs at least one line');
+    throw new RequestInvariantError(
+      'lines',
+      'a submitted request needs at least one line',
+      'request.lines.required',
+    );
   }
   if (request.lines.length > MAX_LINES) {
-    throw new RequestInvariantError('lines', `at most ${MAX_LINES} lines`);
+    throw new RequestInvariantError('lines', `at most ${MAX_LINES} lines`, 'request.lines.tooMany', {
+      max: MAX_LINES,
+    });
   }
 
   for (const line of request.lines) {
@@ -97,54 +176,106 @@ export function assertRequestValid(request: Request): void {
   for (const line of request.lines) {
     const key = `${line.productId}:${line.variantId ?? ''}`;
     if (references.has(key)) {
-      throw new RequestInvariantError('lines', 'the same product appears twice — merge the quantities instead');
+      throw new RequestInvariantError(
+        'lines',
+        'the same product appears twice — merge the quantities instead',
+        'request.lines.duplicateProduct',
+      );
     }
     references.add(key);
   }
 
   if (request.status === 'quoted' && request.quoteExpiresAt === null) {
-    throw new RequestInvariantError('quoteExpiresAt', 'a quote must have an expiry — an open-ended quote is a price list');
+    throw new RequestInvariantError(
+      'quoteExpiresAt',
+      'a quote must have an expiry — an open-ended quote is a price list',
+      'request.quoteExpiresAt.required',
+    );
   }
 }
 
 function assertLineValid(line: RequestLine, currency: string): void {
   if (!Number.isInteger(line.quantity) || line.quantity < 1) {
-    throw new RequestInvariantError('lines', `quantity for "${line.title}" must be a whole number of at least 1`);
+    throw new RequestInvariantError(
+      'lines',
+      `quantity for "${line.title}" must be a whole number of at least 1`,
+      'request.lines.quantityWhole',
+      { title: line.title },
+    );
   }
   if (line.quantity > MAX_QUANTITY) {
-    throw new RequestInvariantError('lines', `quantity for "${line.title}" is implausible`);
+    throw new RequestInvariantError(
+      'lines',
+      `quantity for "${line.title}" is implausible`,
+      'request.lines.quantityImplausible',
+      { title: line.title, max: MAX_QUANTITY },
+    );
   }
   if (line.listPrice.currency !== currency) {
-    throw new RequestInvariantError('lines', `"${line.title}" is priced in ${line.listPrice.currency}, not ${currency}`);
+    throw new RequestInvariantError(
+      'lines',
+      `"${line.title}" is priced in ${line.listPrice.currency}, not ${currency}`,
+      'request.lines.currencyMismatch',
+      { title: line.title, priced: line.listPrice.currency, expected: currency },
+    );
   }
   if (line.quotedPrice && line.quotedPrice.currency !== currency) {
-    throw new RequestInvariantError('lines', `the quote for "${line.title}" is in a different currency`);
+    throw new RequestInvariantError(
+      'lines',
+      `the quote for "${line.title}" is in a different currency`,
+      'request.lines.quoteCurrencyMismatch',
+      { title: line.title, expected: currency },
+    );
   }
   if (line.listPrice.amountMinor < 0n) {
-    throw new RequestInvariantError('lines', `"${line.title}" cannot have a negative price`);
+    throw new RequestInvariantError(
+      'lines',
+      `"${line.title}" cannot have a negative price`,
+      'request.lines.negativePrice',
+      { title: line.title },
+    );
   }
   if (line.quotedPrice && line.quotedPrice.amountMinor < 0n) {
-    throw new RequestInvariantError('lines', `the quote for "${line.title}" cannot be negative`);
+    throw new RequestInvariantError(
+      'lines',
+      `the quote for "${line.title}" cannot be negative`,
+      'request.lines.negativeQuote',
+      { title: line.title },
+    );
   }
 }
 
 const ALLOWED: Readonly<Record<RequestStatus, readonly RequestStatus[]>> = {
-  draft: ['submitted', 'cancelled'],
-  submitted: ['quoted', 'declined', 'cancelled'],
-  quoted: ['accepted', 'declined', 'expired', 'cancelled'],
+  [REQUEST_STATUS.draft]: [REQUEST_STATUS.submitted, REQUEST_STATUS.cancelled],
+  [REQUEST_STATUS.submitted]: [
+    REQUEST_STATUS.quoted,
+    REQUEST_STATUS.declined,
+    REQUEST_STATUS.cancelled,
+  ],
+  [REQUEST_STATUS.quoted]: [
+    REQUEST_STATUS.accepted,
+    REQUEST_STATUS.declined,
+    REQUEST_STATUS.expired,
+    REQUEST_STATUS.cancelled,
+  ],
   // Terminal. An accepted request becomes an order in Phase 2; it does not
   // reopen, because reopening after acceptance is how a quoted price silently
   // changes underneath a buyer.
-  accepted: [],
-  declined: [],
-  expired: [],
-  cancelled: [],
+  [REQUEST_STATUS.accepted]: [],
+  [REQUEST_STATUS.declined]: [],
+  [REQUEST_STATUS.expired]: [],
+  [REQUEST_STATUS.cancelled]: [],
 };
 
 export function assertTransitionAllowed(from: RequestStatus, to: RequestStatus): void {
   if (from === to) return;
   if (!ALLOWED[from].includes(to)) {
-    throw new RequestInvariantError('status', `cannot move from ${from} to ${to}`);
+    throw new RequestInvariantError(
+      'status',
+      `cannot move from ${from} to ${to}`,
+      'request.status.transitionNotAllowed',
+      { from, to },
+    );
   }
 }
 

@@ -511,6 +511,42 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Request refusals — **B28-STD-002 / R32**. The API sends a `reason` and
+  // `params`; these are what a screen renders from them. The English here is a
+  // TRANSLATION of the refusal, not the refusal itself, which is the whole
+  // point: improving this wording cannot break a client.
+  'request.status.notMutable': 'A {status} request cannot be changed.',
+  'request.status.transitionNotAllowed': 'A request cannot move from {from} to {to}.',
+  'request.status.cannotSendQuote': 'A {status} request cannot be quoted.',
+  'request.contact.required': 'Add a customer or a contact email address.',
+  'request.lines.required': 'A submitted request needs at least one line.',
+  'request.lines.tooMany': 'A request can hold at most {max} lines.',
+  'request.lines.duplicateProduct':
+    'That product is already on this request — change its quantity instead.',
+  'request.lines.unknownLine': 'That line is not on this request.',
+  'request.lines.quantityWhole': 'The quantity for “{title}” must be a whole number, at least 1.',
+  'request.lines.quantityImplausible': 'The quantity for “{title}” is larger than {max}.',
+  'request.lines.currencyMismatch': '“{title}” is priced in {priced}, not {expected}.',
+  'request.lines.quoteCurrencyMismatch': 'The quote for “{title}” must be in {expected}.',
+  'request.lines.negativePrice': '“{title}” cannot have a negative price.',
+  'request.lines.negativeQuote': 'The quote for “{title}” cannot be negative.',
+  'request.quoteExpiresAt.required':
+    'A quote needs an expiry date — an open-ended quote is a price list.',
+  'request.price.malformed': 'A price must look like { amount: "19.99", currency: "USD" }.',
+  // An app's own words, passed through. There is nothing to translate: a
+  // generic sentence here would replace the specific reason a merchant needs.
+  'request.quote.blockedByApp': '{reason}',
+
+  // The statuses themselves, so a screen can localise a `{status}` parameter
+  // rather than interpolating the raw value into a translated sentence.
+  'request.status.draft': 'draft',
+  'request.status.submitted': 'submitted',
+  'request.status.quoted': 'quoted',
+  'request.status.accepted': 'accepted',
+  'request.status.declined': 'declined',
+  'request.status.expired': 'expired',
+  'request.status.cancelled': 'cancelled',
+
   // Themes — the library and the editor. The strings that carry weight are the
   // ones about what CUSTOMERS see: a draft is invisible to them, and publishing
   // is the only action on either screen that changes a live shop.

@@ -25,6 +25,7 @@ import {
   isTerminal,
   type Request,
   RequestInvariantError,
+  REQUEST_STATUS,
   type RequestLine,
 } from '../domain';
 import { ORDER_EVENTS } from '../events';
@@ -100,7 +101,7 @@ export class RequestService {
     if (!request) throw new RequestNotFoundError(id);
 
     if (isQuoteExpired(request, this.ports.now())) {
-      return this.transition(request, 'expired', 'the quote expired');
+      return this.transition(request, REQUEST_STATUS.expired, 'the quote expired');
     }
     return request;
   }
@@ -121,7 +122,7 @@ export class RequestService {
       customerId: input.customerId ?? null,
       contactEmail: input.contactEmail ?? null,
       contactName: input.contactName ?? null,
-      status: 'draft',
+      status: REQUEST_STATUS.draft,
       currency: input.currency,
       lines: [],
       note: input.note ?? null,
@@ -178,7 +179,13 @@ export class RequestService {
     this.assertMutable(request);
 
     const line = request.lines.find((entry) => entry.id === lineId);
-    if (!line) throw new RequestInvariantError('lines', 'no such line on this request');
+    if (!line) {
+      throw new RequestInvariantError(
+        'lines',
+        'no such line on this request',
+        'request.lines.unknownLine',
+      );
+    }
 
     return this.saveLines(
       request,
@@ -194,14 +201,23 @@ export class RequestService {
     this.assertMutable(request);
 
     if (price.currency !== request.currency) {
-      throw new RequestInvariantError('lines', `the quote must be in ${request.currency}`);
+      throw new RequestInvariantError(
+        'lines',
+        `the quote must be in ${request.currency}`,
+        'request.lines.quoteCurrencyMismatch',
+        { expected: request.currency },
+      );
     }
 
     const lines = request.lines.map((line) =>
       line.id === lineId ? { ...line, quotedPrice: price } : line,
     );
     if (lines.every((line, index) => line === request.lines[index])) {
-      throw new RequestInvariantError('lines', 'no such line on this request');
+      throw new RequestInvariantError(
+        'lines',
+        'no such line on this request',
+        'request.lines.unknownLine',
+      );
     }
 
     return this.saveLines(request, lines, expectedVersion, 'priced a line');
@@ -267,11 +283,11 @@ export class RequestService {
 
   async submit(id: string, expectedVersion: number): Promise<Request> {
     const request = await this.get(id);
-    assertTransitionAllowed(request.status, 'submitted');
+    assertTransitionAllowed(request.status, REQUEST_STATUS.submitted);
 
     const next: Request = {
       ...request,
-      status: 'submitted',
+      status: REQUEST_STATUS.submitted,
       submittedAt: this.ports.now(),
       version: request.version + 1,
     };
@@ -292,7 +308,14 @@ export class RequestService {
   async sendQuote(id: string, expectedVersion: number): Promise<Request> {
     const request = await this.get(id);
     const verdict = canSendQuote(request);
-    if (!verdict.ok) throw new RequestInvariantError('status', verdict.reason);
+    if (!verdict.ok) {
+      throw new RequestInvariantError(
+        'status',
+        verdict.reason,
+        'request.status.cannotSendQuote',
+        { status: request.status },
+      );
+    }
 
     /**
      * Whatever the merchant's installed apps deployed at this point.
@@ -315,7 +338,18 @@ export class RequestService {
     });
 
     if (extensions && !extensions.allowed) {
-      throw new RequestInvariantError('quote', extensions.reasons.join(' '));
+      /**
+       * An APP's words, not ours, so they travel as a parameter rather than as
+       * a code we could translate. A merchant needs to read what the app that
+       * blocked them actually said — a catalogue entry here would replace a
+       * specific reason with a generic one.
+       */
+      throw new RequestInvariantError(
+        'quote',
+        extensions.reasons.join(' '),
+        'request.quote.blockedByApp',
+        { reason: extensions.reasons.join(' ') },
+      );
     }
 
     const validityDays = await this.ports.setting('quoteValidityDays', 14);
@@ -323,7 +357,7 @@ export class RequestService {
 
     const next: Request = {
       ...request,
-      status: 'quoted',
+      status: REQUEST_STATUS.quoted,
       quoteExpiresAt: expiresAt,
       respondedAt: this.ports.now(),
       version: request.version + 1,
@@ -354,7 +388,12 @@ export class RequestService {
     const verdict = canAccept(request, this.ports.now());
     if (!verdict.ok) throw new RequestInvariantError('status', verdict.reason);
 
-    const saved = await this.transitionAndSave(request, 'accepted', 'accepted the quote', expectedVersion);
+    const saved = await this.transitionAndSave(
+      request,
+      REQUEST_STATUS.accepted,
+      'accepted the quote',
+      expectedVersion,
+    );
     await this.ports.emit(ORDER_EVENTS.requestAccepted, {
       requestId: saved.id,
       reference: saved.reference,
@@ -366,7 +405,12 @@ export class RequestService {
 
   async decline(id: string, reason: string, expectedVersion: number): Promise<Request> {
     const request = await this.get(id);
-    const saved = await this.transitionAndSave(request, 'declined', `declined: ${reason}`, expectedVersion);
+    const saved = await this.transitionAndSave(
+      request,
+      REQUEST_STATUS.declined,
+      `declined: ${reason}`,
+      expectedVersion,
+    );
     await this.ports.emit(ORDER_EVENTS.requestDeclined, {
       requestId: saved.id,
       reference: saved.reference,
@@ -377,14 +421,24 @@ export class RequestService {
 
   async cancel(id: string, expectedVersion: number): Promise<Request> {
     const request = await this.get(id);
-    return this.transitionAndSave(request, 'cancelled', 'cancelled this request', expectedVersion);
+    return this.transitionAndSave(
+      request,
+      REQUEST_STATUS.cancelled,
+      'cancelled this request',
+      expectedVersion,
+    );
   }
 
   // --- helpers --------------------------------------------------------------
 
   private assertMutable(request: Request): void {
     if (isTerminal(request.status)) {
-      throw new RequestInvariantError('status', `a ${request.status} request cannot be changed`);
+      throw new RequestInvariantError(
+        'status',
+        `a ${request.status} request cannot be changed`,
+        'request.status.notMutable',
+        { status: request.status },
+      );
     }
   }
 
@@ -396,12 +450,12 @@ export class RequestService {
   ): Promise<Request> {
     // Changing the lines invalidates any quote already sent — otherwise the
     // buyer holds a price for a basket that no longer exists.
-    const reopened = request.status === 'quoted';
+    const reopened = request.status === REQUEST_STATUS.quoted;
 
     const next: Request = {
       ...request,
       lines,
-      ...(reopened ? { status: 'submitted' as const, quoteExpiresAt: null } : {}),
+      ...(reopened ? { status: REQUEST_STATUS.submitted, quoteExpiresAt: null } : {}),
       version: request.version + 1,
     };
     assertRequestValid(next);

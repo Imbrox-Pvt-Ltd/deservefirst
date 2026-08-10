@@ -290,6 +290,33 @@ export const FR: Catalogue = {
   'files.busy.deleting': 'Suppression…',
 
   // Cartes-cadeaux
+  'request.status.notMutable': 'Une demande {status} ne peut pas être modifiée.',
+  'request.status.transitionNotAllowed': 'Une demande ne peut pas passer de {from} à {to}.',
+  'request.status.cannotSendQuote': 'Une demande {status} ne peut pas être chiffrée.',
+  'request.contact.required': 'Ajoutez un client ou une adresse e-mail de contact.',
+  'request.lines.required': 'Une demande soumise doit comporter au moins une ligne.',
+  'request.lines.tooMany': 'Une demande peut contenir au plus {max} lignes.',
+  'request.lines.duplicateProduct':
+    'Ce produit figure déjà sur cette demande — modifiez plutôt sa quantité.',
+  'request.lines.unknownLine': 'Cette ligne ne figure pas sur cette demande.',
+  'request.lines.quantityWhole':
+    'La quantité pour « {title} » doit être un nombre entier, au moins 1.',
+  'request.lines.quantityImplausible': 'La quantité pour « {title} » dépasse {max}.',
+  'request.lines.currencyMismatch': '« {title} » est libellé en {priced}, et non en {expected}.',
+  'request.lines.quoteCurrencyMismatch': 'Le devis pour « {title} » doit être en {expected}.',
+  'request.lines.negativePrice': '« {title} » ne peut pas avoir un prix négatif.',
+  'request.lines.negativeQuote': 'Le devis pour « {title} » ne peut pas être négatif.',
+  'request.quoteExpiresAt.required':
+    'Un devis doit avoir une date d’expiration — un devis sans fin est un tarif.',
+  'request.price.malformed': 'Un prix doit ressembler à { amount: "19.99", currency: "USD" }.',
+  'request.quote.blockedByApp': '{reason}',
+  'request.status.draft': 'brouillon',
+  'request.status.submitted': 'soumise',
+  'request.status.quoted': 'chiffrée',
+  'request.status.accepted': 'acceptée',
+  'request.status.declined': 'refusée',
+  'request.status.expired': 'expirée',
+  'request.status.cancelled': 'annulée',
   'themes.title': 'Thèmes',
   'themes.add.title': 'Ajouter un thème',
   'themes.live': 'En ligne',
