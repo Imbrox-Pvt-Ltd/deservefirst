@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query, now } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import type { Catalog, CatalogItem, CatalogStatus } from '../domain';
@@ -23,10 +23,20 @@ export class SqlCatalogRepository {
     private readonly executor: QueryExecutor,
     private readonly organizationId: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * ORGANISATION-scoped, and declared as such: a catalog belongs to the
+     * partner agency that wrote it, never to a store. The adapter injects
+     * `organization_id` from this list exactly as it injects `store_id`
+     * elsewhere, so no statement below names the boundary by hand.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [],
+      organizationScopedTables: ['catalogs'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private catalogs() {
+    return this.query.forOrganization(this.organizationId).table<Row>('catalogs');
   }
 
   private toCatalog(row: Row): Catalog {
@@ -42,58 +52,39 @@ export class SqlCatalogRepository {
   }
 
   async list(options: { status?: CatalogStatus } = {}): Promise<readonly Catalog[]> {
-    const bind = new Binder(this.dialect);
-    const where = [
-      `${this.q('organization_id')} = ${bind.add(this.organizationId)}`,
-      `${this.q('deleted_at')} IS NULL`,
-    ];
-    if (options.status) where.push(`${this.q('status')} = ${bind.add(options.status)}`);
+    const query = this.catalogs().whereNull('deleted_at');
+    if (options.status) query.where('status', options.status);
 
-    const sql = `SELECT * FROM ${this.q('catalogs')}
-        WHERE ${where.join(' AND ')}
-        ORDER BY ${this.q('created_at')} DESC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await query.orderBy('created_at', 'DESC').get();
     return rows.map((row) => this.toCatalog(row));
   }
 
   async get(id: string): Promise<Catalog | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('catalogs')}
-        WHERE ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('organization_id')} = ${bind.add(this.organizationId)}
-          AND ${this.q('deleted_at')} IS NULL LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toCatalog(rows[0]) : null;
+    const row = await this.catalogs().where('id', id).whereNull('deleted_at').first();
+    return row ? this.toCatalog(row) : null;
   }
 
   /** Every handle already in use here, so a new one can avoid them. */
   async handles(): Promise<readonly string[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('handle')} FROM ${this.q('catalogs')}
-        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.catalogs().select('handle').get();
     // Deleted rows are included on purpose: their handle may still be in a link
     // somebody saved, so reusing it would point at a different catalog.
     return rows.map((row) => String(row.handle ?? '')).filter(Boolean);
   }
 
   async insert(catalog: Omit<Catalog, 'createdAt' | 'updatedAt'>): Promise<Catalog> {
-    const writer = writerFor(this.executor, 'creating a catalog');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('catalogs')}
-        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('name')}, ${this.q('description')}, ${this.q('status')})
-      VALUES (${bind.add(catalog.id)}, ${bind.add(this.organizationId)}, ${bind.add(catalog.handle)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(catalog.name)}, ${bind.add(catalog.description)}, ${bind.add(catalog.status)})`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.catalogs().insert([
+      {
+        id: catalog.id,
+        handle: catalog.handle,
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        name: catalog.name,
+        description: catalog.description,
+        status: catalog.status,
+      },
+    ]);
 
     const created = await this.get(catalog.id);
     if (!created) throw new Error('The catalog vanished immediately after it was written.');
@@ -104,21 +95,17 @@ export class SqlCatalogRepository {
     id: string,
     changes: { name?: string; description?: string; status?: CatalogStatus },
   ): Promise<void> {
-    const writer = writerFor(this.executor, 'updating a catalog');
-    const bind = new Binder(this.dialect);
+    /**
+     * Only the fields the caller sent. `undefined` means "not mentioned" and
+     * must not become a write of null — a PATCH that omitted `description`
+     * would otherwise erase it.
+     */
+    const assignments: Record<string, string | Date> = { updated_at: new Date() };
+    if (changes.name !== undefined) assignments.name = changes.name;
+    if (changes.description !== undefined) assignments.description = changes.description;
+    if (changes.status !== undefined) assignments.status = changes.status;
 
-    const sets: string[] = [`${this.q('updated_at')} = ${bind.add(new Date())}`];
-    if (changes.name !== undefined) sets.push(`${this.q('name')} = ${bind.add(changes.name)}`);
-    if (changes.description !== undefined) {
-      sets.push(`${this.q('description')} = ${bind.add(changes.description)}`);
-    }
-    if (changes.status !== undefined) sets.push(`${this.q('status')} = ${bind.add(changes.status)}`);
-
-    const sql = `UPDATE ${this.q('catalogs')} SET ${sets.join(', ')}
-        WHERE ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('organization_id')} = ${bind.add(this.organizationId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.catalogs().where('id', id).update(assignments);
   }
 
   /**
@@ -126,13 +113,7 @@ export class SqlCatalogRepository {
    * were told; the row stays so the history can still be read.
    */
   async softDelete(id: string): Promise<void> {
-    const writer = writerFor(this.executor, 'deleting a catalog');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('catalogs')} SET ${this.q('deleted_at')} = ${bind.add(new Date())}
-        WHERE ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('organization_id')} = ${bind.add(this.organizationId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.catalogs().where('id', id).update({ deleted_at: new Date() });
   }
 
   nextId(): string {
@@ -152,10 +133,14 @@ export class SqlCatalogItemRepository {
     private readonly executor: QueryExecutor,
     private readonly organizationId: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [],
+      organizationScopedTables: ['catalog_items'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private items() {
+    return this.query.forOrganization(this.organizationId).table<Row>('catalog_items');
   }
 
   private toItem(row: Row): CatalogItem {
@@ -174,33 +159,30 @@ export class SqlCatalogItemRepository {
   }
 
   async forCatalog(catalogId: string): Promise<readonly CatalogItem[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('catalog_items')}
-        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
-          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.items()
+      .where('catalog_id', catalogId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .get();
     return rows.map((row) => this.toItem(row));
   }
 
   async insert(item: CatalogItem): Promise<CatalogItem> {
-    const writer = writerFor(this.executor, 'adding a catalog line');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('catalog_items')}
-        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('catalog_id')}, ${this.q('title')}, ${this.q('sku')},
-         ${this.q('price_amount')}, ${this.q('price_currency')}, ${this.q('note')})
-      VALUES (${bind.add(item.id)}, ${bind.add(this.organizationId)}, ${bind.add(null)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(item.catalogId)}, ${bind.add(item.title)}, ${bind.add(item.sku)},
-              ${bind.add(item.priceAmount)}, ${bind.add(item.priceCurrency)}, ${bind.add(item.note)})`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.items().insert([
+      {
+        id: item.id,
+        handle: null,
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        catalog_id: item.catalogId,
+        title: item.title,
+        sku: item.sku,
+        price_amount: item.priceAmount,
+        price_currency: item.priceCurrency,
+        note: item.note,
+      },
+    ]);
     return item;
   }
 
@@ -211,18 +193,11 @@ export class SqlCatalogItemRepository {
    * organisation's catalog answers "not found" rather than reporting success.
    */
   async remove(catalogId: string, itemId: string): Promise<boolean> {
-    const writer = writerFor(this.executor, 'removing a catalog line');
-    const bind = new Binder(this.dialect);
-
-    const sql = `UPDATE ${this.q('catalog_items')}
-        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
-          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
-          AND ${this.q('id')} = ${bind.add(itemId)}
-          AND ${this.q('deleted_at')} IS NULL`;
-
-    const statement = bind.finish(sql);
-    const { affectedRows } = await writer.execute(statement.sql, statement.parameters);
+    const affectedRows = await this.items()
+      .where('catalog_id', catalogId)
+      .where('id', itemId)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now() });
     return affectedRows > 0;
   }
 }
@@ -240,10 +215,14 @@ export class SqlCatalogAdoptionRepository {
     private readonly executor: QueryExecutor,
     private readonly organizationId: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [],
+      organizationScopedTables: ['catalog_adoptions'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private adoptions() {
+    return this.query.forOrganization(this.organizationId).table<Row>('catalog_adoptions');
   }
 
   /**
@@ -263,24 +242,23 @@ export class SqlCatalogAdoptionRepository {
     skippedCount: number;
     repricedCount: number;
   }): Promise<void> {
-    const writer = writerFor(this.executor, 'recording a catalog adoption');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('catalog_adoptions')}
-        (${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('catalog_id')}, ${this.q('store_id')}, ${this.q('store_name')},
-         ${this.q('created_count')}, ${this.q('skipped_count')}, ${this.q('repriced_count')})
-      VALUES (${bind.add(`adopt_${randomUUID().replace(/-/g, '')}`)},
-              ${bind.add(this.organizationId)}, ${bind.add(randomUUID())},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(input.catalogId)}, ${bind.add(input.storeId)},
-              ${bind.add(input.storeName)},
-              ${bind.add(input.createdCount)}, ${bind.add(input.skippedCount)},
-              ${bind.add(input.repricedCount)})`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.adoptions().insert([
+      {
+        id: `adopt_${randomUUID().replace(/-/g, '')}`,
+        handle: randomUUID(),
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        catalog_id: input.catalogId,
+        // The merchant's store id is DATA here, not a scope: this row belongs
+        // to the partner's organisation and records which store accepted.
+        store_id: input.storeId,
+        store_name: input.storeName,
+        created_count: input.createdCount,
+        skipped_count: input.skippedCount,
+        repriced_count: input.repricedCount,
+      },
+    ]);
   }
 
   /** Every acceptance of one catalog, newest first. */
@@ -294,13 +272,10 @@ export class SqlCatalogAdoptionRepository {
       adoptedAt: string;
     }[]
   > {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('catalog_adoptions')}
-        WHERE ${this.q('organization_id')} = ${bind.add(this.organizationId)}
-          AND ${this.q('catalog_id')} = ${bind.add(catalogId)}
-        ORDER BY ${this.q('created_at')} DESC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.adoptions()
+      .where('catalog_id', catalogId)
+      .orderBy('created_at', 'DESC')
+      .get();
 
     return rows.map((row) => ({
       storeId: String(row.store_id),

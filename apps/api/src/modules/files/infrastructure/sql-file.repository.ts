@@ -13,7 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query, col, contains, like, not, now, or } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import type { FileKind, FileSort, FileStatus, StoredFile } from '../domain';
@@ -35,10 +35,18 @@ export class SqlFileRepository {
     private readonly executor: QueryExecutor,
     private readonly storeId: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * Built per store, so the tenant comes from the constructor rather than a
+     * request context — `forStore` supplies it to reads, updates and the
+     * insert's VALUES alike.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['files'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private files() {
+    return this.query.forStore(this.storeId).table<Row>('files');
   }
 
   private toFile(row: Row): StoredFile {
@@ -71,13 +79,9 @@ export class SqlFileRepository {
       sort?: FileSort;
     } = {},
   ): Promise<readonly StoredFile[]> {
-    const bind = new Binder(this.dialect);
-    const where = [
-      `${this.q('store_id')} = ${bind.add(this.storeId)}`,
-      `${this.q('deleted_at')} IS NULL`,
-    ];
+    const query = this.files().whereNull('deleted_at');
 
-    if (options.status) where.push(`${this.q('status')} = ${bind.add(options.status)}`);
+    if (options.status) query.where('status', options.status);
 
     /**
      * Images or everything else.
@@ -86,15 +90,15 @@ export class SqlFileRepository {
      * still an image and still draws a thumbnail, and the prefix is what the
      * screen already branches on when it decides between a picture and a badge.
      */
-    if (options.kind === 'image') where.push(`${this.q('mime_type')} LIKE 'image/%'`);
-    if (options.kind === 'document') where.push(`${this.q('mime_type')} NOT LIKE 'image/%'`);
+    const images = like(col('mime_type'), 'image/%');
+    if (options.kind === 'image') query.whereCondition(images);
+    if (options.kind === 'document') query.whereCondition(not(images));
+
     if (options.search && options.search.trim() !== '') {
       // Name and alt together: somebody searching "logo" means the picture,
       // and half the time the word they remember is in the description.
-      const like = `%${options.search.trim().toLowerCase()}%`;
-      where.push(
-        `(LOWER(${this.q('name')}) LIKE ${bind.add(like)} OR LOWER(${this.q('alt')}) LIKE ${bind.add(like)})`,
-      );
+      const term = options.search.trim();
+      query.whereCondition(or(contains('name', term), contains('alt', term)));
     }
 
     /**
@@ -105,48 +109,39 @@ export class SqlFileRepository {
      * injection point with a friendly name.
      */
     const order = {
-      newest: `${this.q('created_at')} DESC`,
-      oldest: `${this.q('created_at')} ASC`,
-      name: `${this.q('name')} ASC`,
-      largest: `${this.q('size_bytes')} DESC`,
-    }[options.sort ?? 'newest'];
+      newest: ['created_at', 'DESC'],
+      oldest: ['created_at', 'ASC'],
+      name: ['name', 'ASC'],
+      largest: ['size_bytes', 'DESC'],
+    }[options.sort ?? 'newest'] as [string, 'ASC' | 'DESC'];
 
-    const sql = `SELECT * FROM ${this.q('files')}
-        WHERE ${where.join(' AND ')}
-        ORDER BY ${order}`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await query.orderBy(order[0], order[1]).get();
     return rows.map((row) => this.toFile(row));
   }
 
   async get(id: string): Promise<StoredFile | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('files')}
-        WHERE ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('store_id')} = ${bind.add(this.storeId)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    const [row] = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const row = await this.files().where('id', id).whereNull('deleted_at').first();
     return row ? this.toFile(row) : null;
   }
 
   async insert(id: string, file: NewFileRow): Promise<StoredFile> {
-    const writer = writerFor(this.executor, 'saving a file');
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('files')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('name')}, ${this.q('alt')}, ${this.q('mime_type')}, ${this.q('size_bytes')},
-         ${this.q('storage_key')}, ${this.q('width')}, ${this.q('height')}, ${this.q('status')})
-      VALUES (${bind.add(id)}, ${bind.add(this.storeId)}, ${bind.add(file.storageKey)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(file.name)}, ${bind.add(file.alt)}, ${bind.add(file.mimeType)},
-              ${bind.add(file.sizeBytes)}, ${bind.add(file.storageKey)},
-              ${bind.add(file.width)}, ${bind.add(file.height)}, 'ready')`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.files().insert([
+      {
+        id,
+        handle: file.storageKey,
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        name: file.name,
+        alt: file.alt,
+        mime_type: file.mimeType,
+        size_bytes: file.sizeBytes,
+        storage_key: file.storageKey,
+        width: file.width,
+        height: file.height,
+        status: 'ready',
+      },
+    ]);
 
     const created = await this.get(id);
     if (!created) throw new Error('The file row vanished immediately after it was written.');
@@ -155,24 +150,12 @@ export class SqlFileRepository {
 
   /** Alt text, and nothing else — the bytes are immutable once uploaded. */
   async setAlt(id: string, alt: string): Promise<void> {
-    const writer = writerFor(this.executor, 'updating alt text');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('files')}
-        SET ${this.q('alt')} = ${bind.add(alt)}, ${this.q('updated_at')} = ${bind.add(new Date())}
-        WHERE ${this.q('id')} = ${bind.add(id)} AND ${this.q('store_id')} = ${bind.add(this.storeId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.files().where('id', id).update({ alt, updated_at: new Date() });
   }
 
   /** Archive and restore are the same write in two directions, so one method. */
   async setStatus(id: string, status: FileStatus): Promise<void> {
-    const writer = writerFor(this.executor, 'archiving a file');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('files')}
-        SET ${this.q('status')} = ${bind.add(status)}, ${this.q('updated_at')} = ${bind.add(new Date())}
-        WHERE ${this.q('id')} = ${bind.add(id)} AND ${this.q('store_id')} = ${bind.add(this.storeId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.files().where('id', id).update({ status, updated_at: new Date() });
   }
 
   /**
@@ -183,13 +166,7 @@ export class SqlFileRepository {
    * explain it. The row is what lets the admin say "this was deleted" later.
    */
   async softDelete(id: string): Promise<void> {
-    const writer = writerFor(this.executor, 'deleting a file');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('files')}
-        SET ${this.q('deleted_at')} = ${bind.add(new Date())}
-        WHERE ${this.q('id')} = ${bind.add(id)} AND ${this.q('store_id')} = ${bind.add(this.storeId)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.files().where('id', id).update({ deleted_at: new Date() });
   }
 
   /** For the service, which needs an id before it writes bytes. */

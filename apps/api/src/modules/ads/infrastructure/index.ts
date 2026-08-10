@@ -2,7 +2,7 @@
  * Ads · infrastructure/index.ts
  * A partner organisation's campaign requests.
  *
- * Scoped by `organization_id` on every statement, like the catalogs beside it
+ * Scope: organization. Scoped by `organization_id` on every statement, like the catalogs beside it
  * and for the same reason: an unscoped read here would show one agency
  * another's requests — including which apps they are trying to promote and
  * when, which is commercially the most interesting thing on the row.
@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query, add, as, col, compare, now, star } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import type { AdCampaign, CampaignStatus, Placement } from '../domain';
@@ -21,10 +21,25 @@ export class SqlAdCampaignRepository {
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
     private readonly newId: () => string = () => randomUUID(),
+    /**
+     * `ad_campaigns` is ORGANISATION-scoped, and every method here is handed
+     * the organisation explicitly rather than reading one from context — a
+     * partner's campaigns are asked for on their behalf. So the predicate is
+     * written at each call, exactly as before, and the table is declared
+     * `scope: 'none'` because the adapter would otherwise demand an ambient
+     * organisation this path does not have.
+     *
+     * The one genuine crossing, `submittedForOperator`, says so where it
+     * happens rather than by being the only method that forgot.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private campaigns(alias?: string) {
+    return this.query.table<Record<string, unknown>>('ad_campaigns', {
+      scope: 'none',
+      ...(alias ? { alias } : {}),
+    });
   }
 
   private toDomain(row: Record<string, unknown>): AdCampaign {
@@ -48,64 +63,62 @@ export class SqlAdCampaignRepository {
   }
 
   async list(organizationId: string): Promise<readonly AdCampaign[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('ad_campaigns')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.campaigns()
+      .where('organization_id', organizationId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 
   async find(organizationId: string, id: string): Promise<AdCampaign | null> {
-    const bind = new Binder(this.dialect);
     /**
      * The organisation is part of the WHERE, not checked afterwards. A campaign
      * id is a guessable string, and "find it then compare" is one early return
      * away from being a read of somebody else's row.
      */
-    const sql = `SELECT * FROM ${this.q('ad_campaigns')}
-        WHERE ${this.q('organization_id')} = ${bind.add(organizationId)}
-          AND ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
-    return rows[0] ? this.toDomain(rows[0]) : null;
+    const row = await this.campaigns()
+      .where('organization_id', organizationId)
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toDomain(row) : null;
   }
 
   async insert(campaign: AdCampaign): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('ad_campaigns')} (
-        ${this.q('id')}, ${this.q('organization_id')}, ${this.q('handle')}, ${this.q('name')},
-        ${this.q('app_id')}, ${this.q('placement')}, ${this.q('status')},
-        ${this.q('starts_on')}, ${this.q('ends_on')}, ${this.q('note')}
-      ) VALUES (${bind.add(campaign.id)}, ${bind.add(campaign.organizationId)},
-        ${bind.add(campaign.id)}, ${bind.add(campaign.name)}, ${bind.add(campaign.appId)},
-        ${bind.add(campaign.placement)}, ${bind.add(campaign.status)},
-        ${bind.add(campaign.startsOn)}, ${bind.add(campaign.endsOn)}, ${bind.add(campaign.note)})`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'ads.campaigns.insert').execute(statement.sql, statement.parameters);
+    await this.campaigns().insert([
+      {
+        id: campaign.id,
+        organization_id: campaign.organizationId,
+        handle: campaign.id,
+        name: campaign.name,
+        app_id: campaign.appId,
+        placement: campaign.placement,
+        status: campaign.status,
+        starts_on: campaign.startsOn,
+        ends_on: campaign.endsOn,
+        note: campaign.note,
+      },
+    ]);
   }
 
   async update(campaign: AdCampaign): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('ad_campaigns')}
-        SET ${this.q('name')} = ${bind.add(campaign.name)},
-            ${this.q('placement')} = ${bind.add(campaign.placement)},
-            ${this.q('status')} = ${bind.add(campaign.status)},
-            ${this.q('starts_on')} = ${bind.add(campaign.startsOn)},
-            ${this.q('ends_on')} = ${bind.add(campaign.endsOn)},
-            ${this.q('note')} = ${bind.add(campaign.note)},
-            ${this.q('decision_reason')} = ${bind.add(campaign.decisionReason)},
-            ${this.q('decided_at')} = ${bind.add(campaign.decidedAt)},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('id')} = ${bind.add(campaign.id)}
-          AND ${this.q('organization_id')} = ${bind.add(campaign.organizationId)}`;
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'ads.campaigns.update').execute(statement.sql, statement.parameters);
+    await this.campaigns()
+      .where('id', campaign.id)
+      // The organisation stays in the WHERE for the same reason `find` keeps it.
+      .where('organization_id', campaign.organizationId)
+      .update({
+        name: campaign.name,
+        placement: campaign.placement,
+        status: campaign.status,
+        starts_on: campaign.startsOn,
+        ends_on: campaign.endsOn,
+        note: campaign.note,
+        decision_reason: campaign.decisionReason,
+        decided_at: campaign.decidedAt,
+        updated_at: now(),
+        version: add(col('version'), 1),
+      });
   }
 
   /**
@@ -117,7 +130,6 @@ export class SqlAdCampaignRepository {
    * platform permission.
    */
   async submittedForOperator(): Promise<readonly (AdCampaign & { organizationName: string })[]> {
-    const bind = new Binder(this.dialect);
     /**
      * Joined to `partners`, not `organizations`.
      *
@@ -126,14 +138,13 @@ export class SqlAdCampaignRepository {
      * operator's queue showed every request with a blank name, which is a
      * queue nobody can triage.
      */
-    const sql = `SELECT c.*, p.${this.q('name')} AS ${this.q('organization_name')}
-        FROM ${this.q('ad_campaigns')} c
-        LEFT JOIN ${this.q('partners')} p ON p.${this.q('id')} = c.${this.q('organization_id')}
-        WHERE c.${this.q('status')} = ${bind.add('submitted')}
-          AND c.${this.q('deleted_at')} IS NULL
-        ORDER BY c.${this.q('created_at')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Record<string, unknown>>(statement.sql, statement.parameters);
+    const rows = await this.campaigns('c')
+      .select(star('c'), as(col('p.name'), 'organization_name'))
+      .leftJoin('partners', compare(col('p.id'), '=', col('c.organization_id')), 'p')
+      .where('c.status', 'submitted')
+      .whereNull('c.deleted_at')
+      .orderBy('c.created_at', 'ASC')
+      .get();
     return rows.map((row) => ({
       ...this.toDomain(row),
       organizationName: String(row.organization_name ?? ''),

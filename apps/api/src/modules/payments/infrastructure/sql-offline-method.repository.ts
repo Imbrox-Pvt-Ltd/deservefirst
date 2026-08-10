@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query, add, col, now } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import type { OfflineMethodService } from '../api/payments.controller';
@@ -23,10 +23,20 @@ export class SqlOfflineMethodRepository implements OfflineMethodService {
     private readonly executor: QueryExecutor,
     private readonly storeId: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The store is a CONSTRUCTOR argument here, not an ambient one — this
+     * service is built per store by the composition root — so the adapter is
+     * told which tenant with `forStore` rather than reading a request context
+     * that may not exist. Same predicate, same INSERT VALUES, on the caller's
+     * word.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['offline_payment_methods'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private methods() {
+    return this.query.forStore(this.storeId).table<Row>('offline_payment_methods');
   }
 
   private toMethod(row: Row): OfflineMethod {
@@ -40,75 +50,53 @@ export class SqlOfflineMethodRepository implements OfflineMethodService {
   }
 
   async list(): Promise<readonly OfflineMethod[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('offline_payment_methods')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('name')} ASC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.methods().whereNull('deleted_at').orderBy('name', 'ASC').get();
     return rows.map((row) => this.toMethod(row));
   }
 
   async get(id: string): Promise<OfflineMethod | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT * FROM ${this.q('offline_payment_methods')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId)}
-          AND ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('deleted_at')} IS NULL LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toMethod(rows[0]) : null;
+    const row = await this.methods().where('id', id).whereNull('deleted_at').first();
+    return row ? this.toMethod(row) : null;
   }
 
   async create(method: Omit<OfflineMethod, 'id'>): Promise<OfflineMethod> {
-    const writer = writerFor(this.executor, 'creating a payment method');
     const id = `opm_${randomUUID().replace(/-/g, '')}`;
-    const bind = new Binder(this.dialect);
-
-    const sql = `INSERT INTO ${this.q('offline_payment_methods')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('name')}, ${this.q('instructions')}, ${this.q('requires_approval')},
-         ${this.q('active')}, ${this.q('published_channels')})
-      VALUES (${bind.add(id)}, ${bind.add(this.storeId)}, ${bind.add(id.slice(-12))},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(method.name)}, ${bind.add(method.instructions)},
-              ${bind.add(method.requiresApproval ? 1 : 0)}, ${bind.add(method.active ? 1 : 0)},
-              '[]')`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.methods().insert([
+      {
+        id,
+        handle: id.slice(-12),
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        published_channels: '[]',
+        ...this.columnsOf(method),
+      },
+    ]);
     return { id, ...method };
   }
 
   async update(id: string, method: Omit<OfflineMethod, 'id'>): Promise<OfflineMethod> {
-    const writer = writerFor(this.executor, 'updating a payment method');
-    const bind = new Binder(this.dialect);
-
-    const sql = `UPDATE ${this.q('offline_payment_methods')}
-        SET ${this.q('name')} = ${bind.add(method.name)},
-            ${this.q('instructions')} = ${bind.add(method.instructions)},
-            ${this.q('requires_approval')} = ${bind.add(method.requiresApproval ? 1 : 0)},
-            ${this.q('active')} = ${bind.add(method.active ? 1 : 0)},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3),
-            ${this.q('version')} = ${this.q('version')} + 1
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId)}
-        AND ${this.q('id')} = ${bind.add(id)}`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.methods()
+      .where('id', id)
+      .update({
+        ...this.columnsOf(method),
+        updated_at: now(),
+        version: add(col('version'), 1),
+      });
     return { id, ...method };
   }
 
+  /** The columns a create and an update both write — one list, not two. */
+  private columnsOf(method: Omit<OfflineMethod, 'id'>): Record<string, string | number> {
+    return {
+      name: method.name,
+      instructions: method.instructions,
+      requires_approval: method.requiresApproval ? 1 : 0,
+      active: method.active ? 1 : 0,
+    };
+  }
+
   async remove(id: string): Promise<void> {
-    const writer = writerFor(this.executor, 'removing a payment method');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('offline_payment_methods')}
-        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId)}
-        AND ${this.q('id')} = ${bind.add(id)}`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.methods().where('id', id).update({ deleted_at: now() });
   }
 }

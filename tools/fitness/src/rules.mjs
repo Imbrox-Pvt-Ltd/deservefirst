@@ -337,14 +337,31 @@ export const tenantScope = {
        */
       const declaresPlatformScope = /Scope:\s*platform/i.test(source.text);
 
-      if (!mentionsScope && !declaresPlatformScope && !usesAdapter) {
+      /**
+       * And some belong to an ORGANISATION rather than to a store or to nobody.
+       *
+       * Ad campaigns are the case that showed this rule had only two boxes: a
+       * campaign is a partner agency's, scoped by `organization_id` on every
+       * statement, and neither "mentions store_id" nor "Scope: platform" is
+       * true of it. Writing "platform" to satisfy the rule would have been a
+       * lie in a header whose whole purpose is to be checked by a reader, which
+       * is worse than the rule missing a case.
+       *
+       * Held to the same standard as the platform claim: a written declaration
+       * a reviewer can disagree with, not a path exemption.
+       */
+      const declaresOrganizationScope =
+        /Scope:\s*organi[sz]ation/i.test(source.text) || /organization_id/.test(source.text);
+
+      if (!mentionsScope && !declaresPlatformScope && !declaresOrganizationScope && !usesAdapter) {
         violations.push(
           violation(
             source.relativePath,
             1,
             'tenant-scope',
-            'repository issues queries but never references the store boundary — ' +
-              'scope them, or state "Scope: platform" in the header if the entity has no store',
+            'repository issues queries but never references a tenant boundary — ' +
+              'scope them, or state "Scope: platform" / "Scope: organization" in the header ' +
+              'if the entity has no store',
           ),
         );
       }
@@ -822,11 +839,6 @@ const RAW_SQL_DEBT = new Set([
   //   Batch 28 — checkout, and the auth cluster (sessions, login flows,
   //              staff, store profile) which never had entries because the
   //              rule covers `modules/` only. See B28-005 for that gap.
-  'apps/api/src/modules/ads/infrastructure/index.ts',
-  'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
-  'apps/api/src/modules/delivery/infrastructure/sql-offline-rate.repository.ts',
-  'apps/api/src/modules/files/infrastructure/sql-file.repository.ts',
-  'apps/api/src/modules/payments/infrastructure/sql-offline-method.repository.ts',
   // --- outside modules/, newly GUARDED in Batch 28 -------------------------
   //
   // These are not new debt. They are files that were always raw and were never

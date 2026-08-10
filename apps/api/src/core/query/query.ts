@@ -46,6 +46,8 @@ export interface QueryOptions {
    * which is the case for every statement a request produces.
    */
   readonly storeId?: string;
+  /** The same, for organisation-scoped work. Set only by `forOrganization`. */
+  readonly organizationId?: string;
 }
 
 export class Query {
@@ -53,6 +55,7 @@ export class Query {
   private readonly organizationScoped: ReadonlySet<string>;
 
   private readonly storeId: string | undefined;
+  private readonly organizationId: string | undefined;
 
   constructor(
     private readonly runner: QueryRunner,
@@ -64,6 +67,7 @@ export class Query {
       (options.organizationScopedTables ?? []).map((name) => name.toLowerCase()),
     );
     this.storeId = options.storeId;
+    this.organizationId = options.organizationId;
   }
 
   /**
@@ -93,6 +97,26 @@ export class Query {
       storeScopedTables: [...this.storeScoped],
       organizationScopedTables: [...this.organizationScoped],
       storeId,
+      organizationId: this.organizationId,
+    });
+  }
+
+  /**
+   * The same, for an ORGANISATION the caller names.
+   *
+   * Partner-facing services are built per organisation by the composition root
+   * — `catalogsFor(organizationId)` — rather than reading one from a request,
+   * because a partner's session is not scoped to a store and there is no
+   * ambient organisation to take. Symmetric with `forStore` on purpose: the
+   * two cases are the same claim about a different boundary, and giving them
+   * different shapes would be an invitation to write one of them by hand.
+   */
+  forOrganization(organizationId: string): Query {
+    return new Query(this.runner, this.dialect, {
+      storeScopedTables: [...this.storeScoped],
+      organizationScopedTables: [...this.organizationScoped],
+      storeId: this.storeId,
+      organizationId,
     });
   }
 
@@ -158,8 +182,12 @@ export class Query {
    * is the cross-tenant leak the guard exists to prevent.
    */
   private requireScope(field: 'storeId' | 'organizationId', table: string): string {
-    // `forStore` wins over the ambient context, and only for the store.
+    // A named tenant wins over the ambient context, for whichever boundary
+    // was named. Neither one reaches across to the other.
     if (field === 'storeId' && this.storeId !== undefined) return this.storeId;
+    if (field === 'organizationId' && this.organizationId !== undefined) {
+      return this.organizationId;
+    }
 
     const context = getRequestContext();
     const value = context?.[field];
@@ -224,6 +252,7 @@ export class Query {
       // Carried through: a transaction opened by a job belongs to the job's
       // store, not to an ambient context the job does not have.
       storeId: this.storeId,
+      organizationId: this.organizationId,
     });
 
     try {
