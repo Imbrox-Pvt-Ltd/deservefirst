@@ -28,6 +28,13 @@ import {
   statusFor,
 } from '../../../../dist/modules/gift-cards/domain/index.js';
 
+/**
+ * The `over` spread is not decoration — it was declared and then never applied,
+ * so `card({ status: 'disabled' })` quietly returned an ACTIVE card. Nothing
+ * depended on it yet, which is exactly why it was worth fixing before something
+ * did: a fixture that ignores its overrides turns every test written against it
+ * into one that passes without testing anything.
+ */
 const card = (over = {}) => ({
   id: 'gc1',
   lastFour: 'K7Q2',
@@ -40,6 +47,7 @@ const card = (over = {}) => ({
   customerId: null,
   note: null,
   version: 1,
+  ...over,
 });
 
 // ------------------------------------------------------ the code is the money
@@ -205,4 +213,50 @@ test('status follows the balance, except when a merchant turned it off', () => {
   assert.equal(statusFor({ status: 'active', balanceMinor: 0 }), 'used');
   // But "off" is a decision about the card, not a fact about its balance.
   assert.equal(statusFor({ status: 'disabled', balanceMinor: 5000 }), 'disabled');
+});
+
+// ------------------------------------------- why a card was refused (R32)
+
+/**
+ * **B36-003.** Every refusal carried a sentence and nothing a machine could
+ * read, so the storefront collapsed all five into one `gift_card.refused` code
+ * — which satisfies R32's letter and defeats its purpose. A translation cannot
+ * key off English, and "expired" and "wrong currency" are different words in
+ * every language a shop sells in.
+ *
+ * Pinned as a MAP rather than one case each, so adding a sixth refusal without
+ * a `why` fails here instead of silently becoming untranslatable.
+ */
+test('each refusal carries a distinct machine-readable reason', () => {
+  const at = new Date('2026-08-10T00:00:00Z');
+  const due = { amountDueMinor: 1000, currency: 'GBP', at };
+
+  const cases = [
+    ['disabled', card({ status: 'disabled' })],
+    ['no_balance', card({ balanceMinor: 0 })],
+    ['expired', card({ expiresAt: new Date('2026-01-01T00:00:00Z') })],
+    ['currency', card({ currency: 'USD' })],
+  ];
+
+  for (const [why, subject] of cases) {
+    const result = spend(subject, due);
+    assert.equal(result.ok, false, why);
+    assert.equal(result.why, why);
+    // The sentence is still there — the code is in addition to it, not instead.
+    assert.match(result.reason, /^That gift card .*\.$/, why);
+  }
+
+  const nothingDue = spend(card(), { amountDueMinor: 0, currency: 'GBP', at });
+  assert.equal(nothingDue.why, 'nothing_due');
+
+  // Distinct, which is the whole point.
+  const whys = cases.map(([why]) => why);
+  assert.equal(new Set(whys).size, whys.length);
+});
+
+test('a card that pays still reports no refusal reason', () => {
+  const result = spend(card(), { amountDueMinor: 1000, currency: 'GBP', at: new Date() });
+  assert.equal(result.ok, true);
+  assert.equal(result.why, undefined);
+  assert.equal(result.amountMinor, 1000);
 });

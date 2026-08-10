@@ -43,6 +43,17 @@ export interface OrderTotals {
   readonly shippingMinor: number;
   readonly taxMinor: number;
   readonly totalMinor: number;
+  /**
+   * What a gift card paid, and which card — the same pair as the discount, for
+   * a related but distinct reason.
+   *
+   * A discount's amount is missing from `subtotal + delivery + tax = total`. A
+   * gift card's is missing from something else: the gap between the total and
+   * what a payment provider was actually asked for. Both are money the order
+   * would otherwise fail to account for.
+   */
+  readonly giftCardMinor?: number;
+  readonly giftCardLastFour?: string | null;
   readonly currency: string;
 }
 
@@ -120,6 +131,11 @@ export class SqlOrderRepository {
         tax_total_currency: currency,
         total_amount_minor: input.totals.totalMinor,
         total_currency: currency,
+        // Written together with its currency, the same way every other money
+        // pair here is — B25-007 was one half of a pair going in alone.
+        gift_card_total_amount_minor: input.totals.giftCardMinor ?? 0,
+        gift_card_total_currency: currency,
+        gift_card_last_four: input.totals.giftCardLastFour ?? null,
         tax_source: input.draft.taxSource,
         payment_status: 'unpaid',
         fulfilment_status: 'unfulfilled',

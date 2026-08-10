@@ -40,9 +40,13 @@ CREATE TABLE function_deployments (
 );
 
 CREATE TABLE gift_cards (
-  id TEXT PRIMARY KEY, store_id TEXT, last_four TEXT, code_hash TEXT,
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, last_four TEXT, code_hash TEXT,
   initial_balance_minor BIGINT, balance_minor BIGINT, currency TEXT, status TEXT,
-  expires_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ, version INT DEFAULT 1
+  expires_at TIMESTAMPTZ, customer_id TEXT, note TEXT, published_channels TEXT,
+  version INT DEFAULT 1,
+  -- Batch 36: the deduct and refund writes stamp `updated_at`, so the check
+  -- schema needs it. It was absent, and the statements had never been run here.
+  created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
 );
 
 CREATE TABLE products (
@@ -120,4 +124,20 @@ CREATE TABLE pages_timeline (
 
 CREATE TABLE stores (
   id TEXT PRIMARY KEY, handle TEXT, base_currency TEXT
+);
+
+-- Batch 36: the checkout, for the gift-card write.
+-- Only the columns the checked statements touch. A full mirror of the real
+-- schema would be a second schema to keep in step, and the point here is to run
+-- the ADAPTER's SQL against a real parser, not to reproduce db:sync.
+CREATE TABLE checkouts (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, token TEXT,
+  status TEXT, currency TEXT, email TEXT,
+  shipping_address TEXT, chosen_rate TEXT, payment_provider_id TEXT,
+  tax_determined BOOLEAN, tax_amount_minor BIGINT, tax_currency TEXT, tax_source TEXT,
+  discount_code TEXT, discount_total_amount_minor BIGINT, discount_total_currency TEXT,
+  gift_card_id TEXT, gift_card_last_four TEXT,
+  gift_card_total_amount_minor BIGINT, gift_card_total_currency TEXT,
+  order_id TEXT, version INT DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
 );

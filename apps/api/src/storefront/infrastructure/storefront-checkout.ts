@@ -103,7 +103,7 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
     private readonly giftCards?: {
       quote(input: { code: string; amountDueMinor: number; currency: string }): Promise<
         | { ok: true; amountMinor: number; remainingMinor: number; cardId?: string; lastFour?: string }
-        | { ok: false; reason: string }
+        | { ok: false; why: string; reason: string }
       >;
       redeem(cardId: string, amountMinor: number): Promise<boolean>;
       refund(cardId: string, amountMinor: number): Promise<void>;
@@ -197,6 +197,13 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
        * figure on the screen. Before the total is knowable there is no honest
        * number to insert, so the instruction is withheld rather than shown with
        * a placeholder or a partial sum.
+       *
+       * Zero is withheld for a different reason than null, and both are right.
+       * Null means the amount is not knowable yet. Zero means a gift card has
+       * covered the order outright and there is nothing to hand over — and
+       * "Please have $0.00 ready for the courier" is not an instruction anyone
+       * can follow. Only the sentence carrying the amount goes; a method whose
+       * instructions say something else useful keeps saying it.
        */
       methods: methods
         .filter((method) => method.active)
@@ -206,7 +213,7 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
           instructions:
             method.instructions === null || method.instructions === undefined
               ? null
-              : payableMinor === null
+              : payableMinor === null || payableMinor === 0
                 ? withoutAmountSentence(method.instructions)
                 : instructionsFor(method, {
                     formatted: formatMoney(payableMinor, checkout.currency),
@@ -394,10 +401,16 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
              * left" are different things to be told, and a single "that did not
              * work" would send a shopper to support for all three.
              */
-            refusal = {
-              code: 'gift_card.refused',
-              message: quote.ok ? 'That gift card could not be applied.' : quote.reason,
-            };
+            refusal = quote.ok
+              ? { code: 'gift_card.refused', message: 'That gift card could not be applied.' }
+              : /**
+                 * The specific reason travels as the CODE, not only inside the
+                 * sentence. A flat `gift_card.refused` for all five would have
+                 * met the letter of R32 and none of its purpose — a translation
+                 * cannot key off English, and "expired" and "wrong currency"
+                 * need different words in every language the shop sells in.
+                 */
+                { code: `gift_card.${quote.why}`, message: quote.reason };
           }
         }
       }
@@ -485,7 +498,17 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
            * and the order needs both, or it records a reduction nobody can
            * attribute.
            */
-          totals: { ...totals, discountCode: current.discount?.code ?? null },
+          totals: {
+            ...totals,
+            discountCode: current.discount?.code ?? null,
+            /**
+             * The card's last four travels the same way the code does, and for
+             * the same reason: the totals are arithmetic, and which card this
+             * was is a fact the order has to keep or the money is
+             * unattributable.
+             */
+            giftCardLastFour: current.giftCard?.lastFour ?? null,
+          },
           email: current.email ?? '',
           customerId: null,
           lineDetails: details,
@@ -502,16 +525,68 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
     });
 
     const total = await this.orders.totalFor(placed.orderId);
+    const giftCardMinor = checkout.giftCard?.amountMinor ?? 0;
 
-    return {
+    return this.placedView({
       reference: placed.reference,
       email: checkout.email ?? '',
       totalMinor: total,
+      giftCardMinor,
       currency: checkout.currency,
-      instructions: chosen
-        ? instructionsFor(chosen, { formatted: formatMoney(total, checkout.currency) })
-        : null,
+      chosen,
       paid: placed.paymentStatus === 'resolved',
+    });
+  }
+
+  /**
+   * One placed view, built once.
+   *
+   * `place` and `confirmation` are two answers to the same question — what did
+   * this customer buy and what do they still owe — and they had drifted into
+   * two copies of the arithmetic, both wrong in the same way. The instruction's
+   * amount is derived HERE so there is one place it can be wrong, and the tests
+   * only have to pin one.
+   */
+  private placedView(input: {
+    reference: string;
+    email: string;
+    totalMinor: number;
+    giftCardMinor: number;
+    currency: string;
+    chosen: OfflineMethod | undefined;
+    paid: boolean;
+  }): PlacedView {
+    /**
+     * Never below zero, for the reason `totalsFor` clamps: a card is capped at
+     * the total when it is applied, and a negative amount owed would render as
+     * "have −$5.00 ready", which is not a sentence.
+     */
+    const amountDueMinor = Math.max(input.totalMinor - input.giftCardMinor, 0);
+
+    return {
+      reference: input.reference,
+      email: input.email,
+      totalMinor: input.totalMinor,
+      giftCardMinor: input.giftCardMinor,
+      amountDueMinor,
+      currency: input.currency,
+      /**
+       * The amount OWED, not the order's total.
+       *
+       * "Please have $49.99 ready for the courier" on an order where a gift
+       * card already paid $20.00 asks a customer for money twice, and it is the
+       * courier who has the argument about it.
+       */
+      instructions: !input.chosen
+        ? null
+        : // Nothing owed, so no sentence telling somebody what to have ready —
+          // the same withholding the chooser does, for the same reason.
+          amountDueMinor === 0
+          ? withoutAmountSentence(input.chosen.instructions ?? '') || null
+          : instructionsFor(input.chosen, {
+              formatted: formatMoney(amountDueMinor, input.currency),
+            }),
+      paid: input.paid,
     };
   }
 
@@ -525,16 +600,22 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
     const methods = await this.offering.methods();
     const chosen = methods.find((method) => method.id === checkout.paymentProviderId);
 
-    return {
+    return this.placedView({
       reference: order.reference,
       email: order.email,
       totalMinor: order.totalMinor,
+      /**
+       * From the CHECKOUT, which keeps what the shopper agreed to even after
+       * placing. The order now records this too, and a later reader should
+       * prefer that — but the order repository's read model does not carry it
+       * yet, and inventing a second source here is how the two start
+       * disagreeing.
+       */
+      giftCardMinor: checkout.giftCard?.amountMinor ?? 0,
       currency: order.currency,
-      instructions: chosen
-        ? instructionsFor(chosen, { formatted: formatMoney(order.totalMinor, order.currency) })
-        : null,
+      chosen,
       paid: order.paymentStatus === 'paid',
-    };
+    });
   }
 
   /**

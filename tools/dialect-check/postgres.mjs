@@ -117,22 +117,25 @@ async function main() {
   }
 
   /**
-   * Create the tables if they are not there.
+   * Apply the schema, EVERY run.
    *
-   * So `pnpm dialect:check` works against an empty database rather than
-   * needing a documented setup step nobody performs. `schema.sql` drops and
-   * recreates the schema, which is safe because this database exists for
-   * nothing else — its name says so.
+   * **B36-006.** This used to be guarded by `if (tables === 0)`, so the file was
+   * applied once and never again — and a table added to `schema.sql` afterwards
+   * simply never appeared. Batch 36 added `checkouts`, ran the checker, and got
+   * `relation "checkouts" does not exist` against a schema file that plainly
+   * declares it. The comment here even said the file "drops and recreates the
+   * schema", which was true of the FILE and false of the code beside it: the
+   * guard meant it did so exactly once in the database's lifetime.
+   *
+   * `schema.sql` opens with `DROP SCHEMA public CASCADE`, so applying it every
+   * run is idempotent by construction, and the database exists for nothing else
+   * — its name says so, and `DIALECT_CHECK_DB` is the only way to point this at
+   * anything different.
    */
-  const tables = Number(
-    psql("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'").trim(),
-  );
-  if (tables === 0) {
-    execFileSync('psql', ['-d', DATABASE, '-q', '-v', 'ON_ERROR_STOP=1', '-f', join(HERE, 'schema.sql')], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    console.log(dim(`  created the check schema in "${DATABASE}"`));
-  }
+  execFileSync('psql', ['-d', DATABASE, '-q', '-v', 'ON_ERROR_STOP=1', '-f', join(HERE, 'schema.sql')], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  console.log(dim(`  applied the check schema to "${DATABASE}"`));
 
   /**
    * Start from empty, whatever a previous run or a previous VERSION of this
@@ -369,6 +372,65 @@ async function main() {
     (ports) =>
       withRequestContext(storefrontContext('s1'), () =>
         ports.recordTimeline({ ownerId: 'p1', message: 'edited', changes: [] }),
+      ),
+  );
+
+  /**
+   * Batch 36 — the gift-card and checkout writes.
+   *
+   * These go through `Query` rather than a bare runner, so the checker builds
+   * one the way the composition root does. The scoped-table lists are passed
+   * explicitly because `table()` refuses a table that is neither declared
+   * scoped nor `scope: 'none'` (B32-002), and a checker that worked around that
+   * refusal would be testing a Query the server never builds.
+   */
+  const { Query } = await import(`${DIST}/core/query/index.js`);
+  const { SqlGiftCardRepository } = await import(
+    `${DIST}/modules/gift-cards/infrastructure/index.js`
+  );
+  const { SqlCheckoutRepository } = await import(
+    `${DIST}/modules/checkout/infrastructure/index.js`
+  );
+  const { giftCardsManifest } = await import(`${DIST}/modules/gift-cards/gift-cards.manifest.js`);
+
+  const queryFor = (runner) =>
+    new Query(runner, postgresDialect, {
+      storeScopedTables: ['gift_cards', 'checkouts', 'checkout_lines'],
+      organizationScopedTables: [],
+    });
+
+  const cards = (runner) =>
+    new SqlGiftCardRepository(runner, postgresDialect, giftCardsManifest.resources[0], queryFor(runner));
+
+  /**
+   * The statement the whole module turns on: subtract conditional on there
+   * being enough, with the status derived from the balance BEFORE the spend.
+   * It carries a CASE, an arithmetic assignment, a comparison between two
+   * columns and a `now()` — four things two dialects spell differently, in one
+   * write that decides whether a shop is paid twice.
+   */
+  await collect('giftCards.deduct (conditional balance)', cards, (repo) =>
+    withRequestContext(storefrontContext('s1'), () => repo.deduct('gc1', 2000)),
+  );
+  await collect('giftCards.refund (bounded by face value)', cards, (repo) =>
+    withRequestContext(storefrontContext('s1'), () => repo.refund('gc1', 2000)),
+  );
+  await collect('giftCards.findByHash', cards, (repo) =>
+    withRequestContext(storefrontContext('s1'), () => repo.findByHash('deadbeef')),
+  );
+
+  /**
+   * The four gift-card columns written together — B25-007's lesson, which was
+   * one half of a money pair going in without the other.
+   */
+  await collect(
+    'checkout.update (gift card, four columns)',
+    (runner) => new SqlCheckoutRepository(queryFor(runner)),
+    (repo) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        repo.update('tok1', {
+          giftCard: { cardId: 'gc1', lastFour: 'PN5W', amountMinor: 2000 },
+        }),
       ),
   );
 

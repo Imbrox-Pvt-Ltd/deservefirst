@@ -163,9 +163,21 @@ export class GiftCardService {
   }): Promise<Redemption & { cardId?: string; lastFour?: string }> {
     const card = await this.ports.findByHash(hashCode(input.code));
     if (!card) {
-      // The same answer for "no such card" and "disabled", so the endpoint
-      // cannot be used to find out which codes exist.
-      return { ok: false, reason: 'That gift card code is not valid.' };
+      /**
+       * A card nobody can find, and that is all this says.
+       *
+       * It deliberately does NOT name the store. The lookup is by hash within
+       * the tenant, so a code belonging to another shop is simply not found
+       * here — and telling a shopper "that card is for a different store" would
+       * confirm the card exists to anybody holding a stolen code.
+       *
+       * A disabled card answers differently ("turned off"), which is a real
+       * distinction rather than an oversight: somebody holding a genuine card
+       * that a merchant switched off needs to be told that, and enumerating
+       * 32^16 codes to discover it is not a threat worth degrading the answer
+       * for.
+       */
+      return { ok: false, why: 'not_valid', reason: 'That gift card code is not valid.' };
     }
 
     const result = spend(card, {

@@ -6,10 +6,10 @@
  *
  * Ported from the donor codebase and adapted to store-first terminology and the
  * platform's own context store.
- * Layer: core/infrastructure (type-only dependency on TypeORM).
+ * Layer: core/infrastructure.
  */
 
-import type { DataSource, QueryRunner } from 'typeorm';
+import type { PooledDataSource, PooledQueryRunner } from './data-source';
 
 import { getRequestContext } from './request-context.store';
 
@@ -33,7 +33,7 @@ const SET_CONTEXT_SQL = `
     set_config('app.current_request_id', $6, false)
 `;
 
-type PatchedQueryRunner = QueryRunner & {
+type PatchedQueryRunner = PooledQueryRunner & {
   [QUERY_RUNNER_PATCHED]?: boolean;
   [APPLYING_CONTEXT]?: boolean;
   [LAST_CONTEXT_SIGNATURE]?: string | null;
@@ -48,7 +48,7 @@ interface ContextSnapshot {
   readonly requestId: string;
 }
 
-export function isPostgresDataSource(dataSource: Pick<DataSource, 'options'>): boolean {
+export function isPostgresDataSource(dataSource: Pick<PooledDataSource, 'options'>): boolean {
   return dataSource.options.type === 'postgres';
 }
 
@@ -57,21 +57,21 @@ export function isPostgresDataSource(dataSource: Pick<DataSource, 'options'>): b
  * current context before its first real statement. Idempotent — installing twice
  * is a no-op rather than a double-patch.
  */
-export function installPostgresRlsContext(dataSource: DataSource): DataSource {
+export function installPostgresRlsContext(dataSource: PooledDataSource): PooledDataSource {
   if (!isPostgresDataSource(dataSource)) return dataSource;
 
-  const marked = dataSource as DataSource & { [DATA_SOURCE_PATCHED]?: boolean };
+  const marked = dataSource as PooledDataSource & { [DATA_SOURCE_PATCHED]?: boolean };
   if (marked[DATA_SOURCE_PATCHED]) return dataSource;
 
   const originalCreateQueryRunner = dataSource.createQueryRunner.bind(dataSource);
   dataSource.createQueryRunner = ((mode?: 'master' | 'slave') =>
-    patchQueryRunner(originalCreateQueryRunner(mode))) as DataSource['createQueryRunner'];
+    patchQueryRunner(originalCreateQueryRunner(mode))) as PooledDataSource['createQueryRunner'];
 
   marked[DATA_SOURCE_PATCHED] = true;
   return dataSource;
 }
 
-function patchQueryRunner<T extends QueryRunner>(queryRunner: T): T {
+function patchQueryRunner<T extends PooledQueryRunner>(queryRunner: T): T {
   const runner = queryRunner as PatchedQueryRunner;
   if (runner[QUERY_RUNNER_PATCHED]) return queryRunner;
 
@@ -84,14 +84,14 @@ function patchQueryRunner<T extends QueryRunner>(queryRunner: T): T {
       await applyContext(runner, originalQuery);
     }
     return originalQuery(query, parameters);
-  }) as QueryRunner['query'];
+  }) as PooledQueryRunner['query'];
 
   // A released connection returns to the pool; forget the signature so the next
   // borrower re-applies its own context rather than inheriting ours.
   queryRunner.release = (async () => {
     runner[LAST_CONTEXT_SIGNATURE] = null;
     return originalRelease();
-  }) as QueryRunner['release'];
+  }) as PooledQueryRunner['release'];
 
   runner[QUERY_RUNNER_PATCHED] = true;
   return queryRunner;
@@ -99,7 +99,7 @@ function patchQueryRunner<T extends QueryRunner>(queryRunner: T): T {
 
 async function applyContext(
   runner: PatchedQueryRunner,
-  executeQuery: QueryRunner['query'],
+  executeQuery: PooledQueryRunner['query'],
 ): Promise<void> {
   const snapshot = snapshotContext();
   const signature = JSON.stringify(snapshot);

@@ -84,6 +84,23 @@ export const ordersManifest: ModuleManifest = {
         { name: 'shippingTotal', type: 'money' },
         { name: 'taxTotal', type: 'money' },
         { name: 'total', type: 'money', sortable: true },
+        /**
+         * What a gift card paid towards this order, and which card.
+         *
+         * Recorded for a reason the discount's amount is NOT: this one does not
+         * change the total. An order with a $49.99 total and a $29.99 payment
+         * session, and nothing saying where the other $20.00 came from, is one
+         * nobody can reconcile — not the merchant chasing an unpaid balance,
+         * not the customer reading their own receipt.
+         *
+         * `giftCardLastFour` rather than the card id, and never the code: the
+         * order is a record a merchant reads, and four characters are enough to
+         * match it to the card in the list. Storing the id would tie a
+         * permanent record to a row a merchant may later delete; storing the
+         * code would put spendable money in every order export.
+         */
+        { name: 'giftCardTotal', type: 'money' },
+        { name: 'giftCardLastFour', type: 'string' },
         // Zero because a provider said so, and zero because nobody looked, are
         // the same number and different facts. Only one is defensible.
         { name: 'taxSource', type: 'string' },

@@ -377,6 +377,17 @@ export interface PlacedView {
   readonly reference: string;
   readonly email: string;
   readonly totalMinor: number;
+  /**
+   * What a gift card paid, and what is therefore still owed.
+   *
+   * Both, rather than leaving the reader to subtract. The confirmation was
+   * telling a customer to have the ORDER TOTAL ready for the courier while a
+   * card had already paid part of it — B33-002's defect exactly, reappearing on
+   * the next page along, because a total and an amount owed had been allowed to
+   * be one number again.
+   */
+  readonly giftCardMinor: number;
+  readonly amountDueMinor: number;
   readonly currency: string;
   readonly instructions: string | null;
   readonly paid: boolean;

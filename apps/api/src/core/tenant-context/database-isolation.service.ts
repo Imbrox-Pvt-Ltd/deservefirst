@@ -12,7 +12,7 @@
  * Layer: core/infrastructure (type-only dependency on TypeORM).
  */
 
-import type { DataSource } from 'typeorm';
+import type { PooledDataSource } from './data-source';
 
 import { isPostgresDataSource } from './postgres-rls-context';
 
@@ -44,7 +44,7 @@ interface PolicyRow {
 
 export class DatabaseIsolationService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly dataSource: PooledDataSource,
     /**
      * Every store-scoped table, collected from the manifests of the loaded
      * modules. Passing it in keeps this service honest as the platform grows.

@@ -352,11 +352,31 @@ export function renderOrderConfirmationPage(view: {
   readonly reference: string;
   readonly email: string;
   readonly totalMinor: number;
+  readonly giftCardMinor: number;
+  readonly amountDueMinor: number;
   readonly currency: string;
   readonly instructions: string | null;
   readonly paid: boolean;
 }): string {
   const platform = escapeHtml(branding.platformName);
+
+  /**
+   * The card and what it left owing, shown only when there was one.
+   *
+   * A receipt reading "Total $49.99" beside "have $29.99 ready for the courier"
+   * and nothing explaining the £20 difference is a receipt that invites a
+   * dispute. The same two conditional rows as the checkout, so the page the
+   * customer agreed to and the page they keep say the same thing.
+   */
+  const giftCardRows =
+    view.giftCardMinor > 0
+      ? `<div class="row"><span>Paid by gift card</span><span>−${escapeHtml(
+          money(view.giftCardMinor, view.currency),
+        )}</span></div>
+    <div class="row total"><span>Left to pay</span><span>${escapeHtml(
+      money(view.amountDueMinor, view.currency),
+    )}</span></div>`
+      : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -373,6 +393,7 @@ export function renderOrderConfirmationPage(view: {
   <section>
     <div class="row"><span>Order reference</span><strong>${escapeHtml(view.reference)}</strong></div>
     <div class="row"><span>Total</span><span>${escapeHtml(money(view.totalMinor, view.currency))}</span></div>
+    ${giftCardRows}
     <div class="row"><span>Confirmation sent to</span><span>${escapeHtml(view.email)}</span></div>
   </section>
   ${

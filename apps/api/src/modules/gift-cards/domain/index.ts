@@ -178,9 +178,28 @@ export function assertIssuable(input: {
   }
 }
 
+/**
+ * Why a card would not pay — as a value, not only as a sentence.
+ *
+ * **R32.** `reason` is English written for a shopper; `why` is what a theme, a
+ * translation or an analytics counter keys off. Without it every caller that
+ * wants to treat "expired" differently from "wrong currency" has to match on
+ * prose, which breaks the first time somebody improves the wording.
+ *
+ * `not_valid` is raised by the application rather than here, because a card
+ * that does not exist never reaches `spend`.
+ */
+export type RedemptionRefusal =
+  | 'not_valid'
+  | 'disabled'
+  | 'no_balance'
+  | 'expired'
+  | 'currency'
+  | 'nothing_due';
+
 export type Redemption =
   | { readonly ok: true; readonly amountMinor: number; readonly remainingMinor: number }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly why: RedemptionRefusal; readonly reason: string };
 
 /**
  * What this card would pay towards an amount due, or why it would not.
@@ -199,10 +218,10 @@ export function spend(
   input: { amountDueMinor: number; currency: string; at: Date },
 ): Redemption {
   if (card.status === 'disabled') {
-    return { ok: false, reason: 'That gift card has been turned off.' };
+    return { ok: false, why: 'disabled', reason: 'That gift card has been turned off.' };
   }
   if (card.balanceMinor <= 0) {
-    return { ok: false, reason: 'That gift card has no balance left.' };
+    return { ok: false, why: 'no_balance', reason: 'That gift card has no balance left.' };
   }
   if (card.expiresAt && input.at >= card.expiresAt) {
     /**
@@ -210,15 +229,23 @@ export function spend(
      * reverts to the shop is a question of local law and the merchant's own
      * terms, not something to settle by zeroing a column.
      */
-    return { ok: false, reason: `That gift card expired on ${card.expiresAt.toISOString().slice(0, 10)}.` };
+    return {
+      ok: false,
+      why: 'expired',
+      reason: `That gift card expired on ${card.expiresAt.toISOString().slice(0, 10)}.`,
+    };
   }
   if (card.currency !== input.currency) {
     // The same refusal a fixed-amount discount makes: converting would mean
     // inventing a rate this platform is not entitled to invent.
-    return { ok: false, reason: 'That gift card is in a different currency from this order.' };
+    return {
+      ok: false,
+      why: 'currency',
+      reason: 'That gift card is in a different currency from this order.',
+    };
   }
   if (!Number.isInteger(input.amountDueMinor) || input.amountDueMinor <= 0) {
-    return { ok: false, reason: 'There is nothing left to pay on this order.' };
+    return { ok: false, why: 'nothing_due', reason: 'There is nothing left to pay on this order.' };
   }
 
   // Pays what it has, never more than is owed.

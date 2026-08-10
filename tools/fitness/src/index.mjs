@@ -11,6 +11,7 @@ import { routeRules } from './routes.mjs';
 import {
   allRules,
   moduleSqlGoesThroughAdapter,
+  noExternalQueryBuilder,
   rawSqlDebtIsCurrent,
 } from './rules.mjs';
 import { moduleSkeleton, runtimeIsPinned } from './structure.mjs';
@@ -23,6 +24,7 @@ const RULES = [
   // inside an array that is built before them.
   moduleSqlGoesThroughAdapter,
   rawSqlDebtIsCurrent,
+  noExternalQueryBuilder,
   moduleSkeleton,
   runtimeIsPinned,
   ...routeRules,

@@ -6,6 +6,7 @@
  * Layer: tooling.
  */
 
+import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
 import { classify, extractImports, lineOf, violation } from './context.mjs';
@@ -862,6 +863,18 @@ const SQL_LAYER = new Set([
  *
  * `core/` joined them in Batch 35, with `SQL_LAYER` above carrying the
  * exemption that used to be granted to the whole directory.
+ *
+ * `packages/` and `apps/web` joined in Batch 36, closing the unknown B35 left
+ * open in writing. They were MEASURED before they were added, because B34-005
+ * named five files by hand and the rule then found eight: 347 source files,
+ * **zero** authored statements, **zero** dialect tells and **zero** forbidden
+ * ORM imports. No debt entries were needed, which is the answer that makes this
+ * widen free — and the reason to do it now rather than after somebody has
+ * written the first one.
+ *
+ * The three apparent statements the measurement did surface were accessibility
+ * labels, and they are why the detector changed rather than the labels — see
+ * `authoredSql` and B36-004.
  */
 const GUARDED_AREAS = [
   'apps/api/src/',
@@ -872,6 +885,8 @@ const GUARDED_AREAS = [
   'apps/api/src/apps/',
   'apps/api/src/billing/',
   'apps/api/src/functions/',
+  'packages/',
+  'apps/web/',
 ];
 
 const RAW_SQL_DEBT = new Set([
@@ -937,11 +952,44 @@ function withoutComments(text) {
 
 function authoredSql(text) {
   const found = [];
-  const statement = /(^|\n)\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i;
+  /**
+   * A bare `SELECT` is not enough, and that is **B36-004**.
+   *
+   * Widening this rule into `packages/` found three "statements", all of them
+   * screen-reader labels: `` `Select all ${resourceName.plural}` `` on a table's
+   * check-all box. "Select" is an ordinary English verb and the most natural
+   * word for that control, so flagging it would leave an author choosing
+   * between an accessible label and a green build — the same tax B35-004
+   * removed when the detector stopped reading comments.
+   *
+   * A SELECT that touches a table has a FROM, and — the part that actually
+   * separates code from copy — real SQL writes that FROM in capitals. Every
+   * statement in this repository does; the only lowercase "select … from" in
+   * the tree is a sentence in a comment about a `<select>` element. Requiring
+   * the capital lets `Select a delivery method from the list` through, which a
+   * FROM-alone test does not.
+   *
+   * Two misses are accepted knowingly. A real `SELECT` with no FROM reads no
+   * table and carries none of the tenant risk this rule exists for. And SQL
+   * authored in lower case would pass — a tripwire on template literals was
+   * never a proof, `platform dialect:check` is what executes statements against
+   * a real server, and the cost of the alternative is authors rewording
+   * accessible labels to please a regular expression.
+   *
+   * The other three shapes stay case-INSENSITIVE and are listed separately for
+   * exactly that reason. "insert into", "update … set" and "delete from" are
+   * not phrases that appear in interface copy, so they need neither the FROM
+   * nor the capitals, and folding all four into one expression would have
+   * quietly relaxed three of them to buy the fix for one.
+   */
+  const statements = [
+    /(^|\n)\s*SELECT\s[\s\S]*?\sFROM\s/,
+    /(^|\n)\s*(INSERT\s+INTO\s|UPDATE\s+\S+\s+SET|DELETE\s+FROM\s)/i,
+  ];
 
   for (const match of withoutComments(text).matchAll(/`([^`]*)`/gs)) {
     const body = match[1];
-    if (statement.test(body)) {
+    if (statements.some((pattern) => pattern.test(body))) {
       found.push(body.trim().slice(0, 60).replace(/\s+/g, ' '));
     }
   }
@@ -1077,3 +1125,122 @@ export const rawSqlDebtIsCurrent = {
     return violations;
   },
 };
+
+/**
+ * The query builders and ORMs this platform does not use (§4.10 / ADR 0007 / R30).
+ *
+ * `sequelize` and `mikro-orm` are here alongside the five the ADR names, because
+ * the decision is "we own our query layer", not "we avoid those five brands".
+ */
+const FORBIDDEN_DATA_PACKAGES = [
+  'knex',
+  'kysely',
+  'prisma',
+  '@prisma/client',
+  'drizzle-orm',
+  'typeorm',
+  'sequelize',
+  '@mikro-orm/core',
+  'mikro-orm',
+];
+
+/**
+ * Nobody adopts an ORM without deciding to (§4.10 / ADR 0007 / **R30**).
+ *
+ * **B36-005.** This guarantee has been re-stated in every batch hand-off since
+ * Batch 31 and verified each time by running `pnpm why knex kysely prisma
+ * drizzle typeorm` by hand. That is a habit, not a law: it holds exactly as long
+ * as somebody remembers to run it, and it was never going to survive the batch
+ * where somebody did not.
+ *
+ * Two surfaces, because they fail at different times. A DEPENDENCY appears the
+ * moment somebody runs `pnpm add`, before a line of code uses it, which is the
+ * cheapest possible moment to have the conversation. An IMPORT catches the case
+ * where a package arrives transitively or a workspace manifest is edited by
+ * hand.
+ *
+ * The rule is not that these packages are bad — several are excellent. It is
+ * that the platform owns a query adapter deliberately (ADR 0007), and adding a
+ * second way to reach the database is an architectural decision that belongs in
+ * a diff somebody argued about, not in a lockfile.
+ */
+export const noExternalQueryBuilder = {
+  name: 'no-external-query-builder',
+  description: 'No ORM or query builder — the platform owns its adapter (§4.10 / ADR 0007 / R30)',
+  run(sources) {
+    const violations = [];
+
+    for (const source of sources) {
+      for (const specifier of extractImports(source.text)) {
+        const bare = specifier.startsWith('.')
+          ? null
+          : FORBIDDEN_DATA_PACKAGES.find(
+              (name) => specifier === name || specifier.startsWith(`${name}/`),
+            );
+        if (!bare) continue;
+
+        violations.push(
+          violation(
+            source.relativePath,
+            lineOf(source.text, source.text.indexOf(specifier)),
+            'no-external-query-builder',
+            `imports "${specifier}". The platform owns its query layer (core/query, ` +
+              'ADR 0007): it binds parameters in textual order, quotes for the running ' +
+              'dialect and injects the tenant predicate. A second route to the database ' +
+              'is a decision to argue in a diff, not to arrive in a lockfile (R30)',
+          ),
+        );
+      }
+    }
+
+    /**
+     * The manifests, read from disk rather than from `sources`, because
+     * `package.json` is not a source extension — and it is the file that
+     * changes first when somebody adopts one of these.
+     */
+    for (const manifestPath of WORKSPACE_MANIFESTS) {
+      let manifest;
+      try {
+        manifest = JSON.parse(readFileSync(new URL(`../../../${manifestPath}`, import.meta.url), 'utf8'));
+      } catch {
+        // A workspace that has moved or gone is not this rule's business to
+        // report — `pnpm` will say so far more clearly.
+        continue;
+      }
+
+      const declared = {
+        ...(manifest.dependencies ?? {}),
+        ...(manifest.devDependencies ?? {}),
+        ...(manifest.optionalDependencies ?? {}),
+      };
+
+      for (const name of FORBIDDEN_DATA_PACKAGES) {
+        if (!(name in declared)) continue;
+        violations.push(
+          violation(
+            manifestPath,
+            1,
+            'no-external-query-builder',
+            `declares "${name}" as a dependency. The platform owns its query layer ` +
+              '(core/query, ADR 0007) — adopting a builder is an architectural change ' +
+              'that needs an ADR, not a package install (R30)',
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};
+
+/** Every workspace whose dependencies this rule reads. */
+const WORKSPACE_MANIFESTS = [
+  'package.json',
+  'apps/api/package.json',
+  'apps/web/package.json',
+  'packages/config/package.json',
+  'packages/contracts/package.json',
+  'packages/ui/package.json',
+  'tools/fitness/package.json',
+  'tools/platform-cli/package.json',
+];

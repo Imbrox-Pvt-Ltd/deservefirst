@@ -27,7 +27,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { renderCheckoutPage } from '../../../dist/storefront/application/checkout-page.js';
+import {
+  renderCheckoutPage,
+  renderOrderConfirmationPage,
+} from '../../../dist/storefront/application/checkout-page.js';
 import { SqlStorefrontCheckout } from '../../../dist/storefront/infrastructure/storefront-checkout.js';
 import { instructionsFor } from '../../../dist/modules/payments/domain/index.js';
 
@@ -116,6 +119,70 @@ test('no gift card means no gift-card row and no second total', () => {
   const html = renderCheckoutPage(viewWith());
   assert.ok(!html.includes('Left to pay'), html);
   assert.ok(!/Gift card —/.test(html));
+});
+
+// ------------------------------------- the confirmation, where it came back
+
+/**
+ * **B36-002.** The same defect as B33-002, one page along.
+ *
+ * The checkout was fixed to show what is owed; the CONFIRMATION was still
+ * telling a customer to have the order's total ready for the courier while a
+ * gift card had already paid part of it. Found by placing a real order and
+ * reading the receipt — the page is valid HTML and renders a true number, it is
+ * just not the number the customer owes.
+ *
+ * The receipt is also the document somebody argues from later, which is why the
+ * card gets a row rather than only being subtracted.
+ */
+const placedWith = (overrides = {}) => ({
+  reference: 'ORD-0011',
+  email: 'buyer@example.test',
+  totalMinor: 4999,
+  giftCardMinor: 0,
+  amountDueMinor: 4999,
+  currency: 'USD',
+  instructions: 'Please have $49.99 ready for the courier.',
+  paid: false,
+  ...overrides,
+});
+
+test('the receipt tells the customer what is OWED, not the order total', () => {
+  const html = renderOrderConfirmationPage(
+    placedWith({
+      giftCardMinor: 2000,
+      amountDueMinor: 2999,
+      instructions: 'Please have $29.99 ready for the courier.',
+    }),
+  );
+
+  assert.match(html, /<span>Total<\/span>\s*<span>\$49\.99<\/span>/);
+  assert.match(html, /Paid by gift card<\/span>\s*<span>−\$20\.00<\/span>/);
+  assert.match(html, /Left to pay<\/span>\s*<span>\$29\.99<\/span>/);
+  assert.match(html, /Please have \$29\.99 ready for the courier\./);
+  assert.ok(!html.includes('$49.99 ready'), 'the total must not be presented as the amount to hand over');
+});
+
+test('a receipt with no gift card gains no extra rows', () => {
+  const html = renderOrderConfirmationPage(placedWith());
+  assert.ok(!html.includes('Paid by gift card'));
+  assert.ok(!html.includes('Left to pay'));
+  assert.match(html, /<span>Total<\/span>\s*<span>\$49\.99<\/span>/);
+});
+
+test('the receipt figures reconcile: total − gift card = left to pay', () => {
+  /**
+   * Stated as arithmetic rather than as three fixed strings, because the way
+   * this breaks is one of the three moving independently of the others.
+   */
+  const html = renderOrderConfirmationPage(
+    placedWith({ totalMinor: 12345, giftCardMinor: 5000, amountDueMinor: 7345, instructions: null }),
+  );
+
+  const [total, card, due] = [...html.matchAll(/<span>(?:Total|Paid by gift card|Left to pay)<\/span>\s*<span>−?(\$[\d,]+\.\d\d)<\/span>/g)]
+    .map((match) => Number(match[1].replace(/[$,]/g, '')) * 100);
+
+  assert.equal(Math.round(total - card), Math.round(due));
 });
 
 test('no Total is shown while the payable is unknown', () => {
