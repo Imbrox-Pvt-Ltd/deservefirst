@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-10 (analyst — Batch 37 **ACCEPT**) |
-| **Batch** | `38` — ≥~20h: Settings/Themes i18n remainder + B28-STD vocab/errors |
-| **Phase** | **READY** — coding agent; read `BATCH-38-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 37 **ACCEPT** (facets via `inList` bind order; gift-card admin honest; dialect:check 28/28) |
+| **Updated** | 2026-08-11 (analyst — Batch 38 **ACCEPT**) |
+| **Batch** | `39` — ≥~20h: Products list filters (B28-STD-003) + web i18n residual |
+| **Phase** | **READY** — coding agent; read `BATCH-39-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 38 **ACCEPT** (Settings/Themes i18n; B28-STD-001/002 closed; dialect:check 28/28) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 38.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 39.

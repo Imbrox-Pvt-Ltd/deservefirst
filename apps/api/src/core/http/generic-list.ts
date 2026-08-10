@@ -59,6 +59,15 @@ export function bindResources(registry: ModuleRegistry): Map<string, ResourceBin
   return bindings;
 }
 
+/**
+ * How many distinct values one facet may offer.
+ *
+ * Past this a dropdown stops being a chooser, and the honest answer is search
+ * rather than a longer list. The number is here rather than inline so the
+ * decision is greppable.
+ */
+const MAX_FACET_VALUES = 200;
+
 export class GenericReader {
   private readonly listEngine: ListEngine;
 
@@ -76,6 +85,89 @@ export class GenericReader {
       query,
       dialect: this.dialect,
     });
+  }
+
+  /**
+   * The values a merchant may filter this resource by (**B28-STD-003** / §3.10 / R17).
+   *
+   * The Products list used to build its own vendor and type options from
+   * `connection.nodes` — the rows on the CURRENT PAGE. That is wrong in two
+   * ways, and the second is the one merchants hit:
+   *
+   *   · a catalogue longer than one page offers only the values that happen to
+   *     be on it, so a vendor on page 3 is unreachable; and
+   *   · once a filter is applied, the only rows left carry the value that was
+   *     filtered for — so the chooser COLLAPSES to the thing already chosen and
+   *     there is no way to switch vendors without clearing first.
+   *
+   * Measured on the seed store before this existed: unfiltered offered three
+   * vendors, and filtering by one left exactly one on offer.
+   *
+   * So the values come from the store, not from the page, and deliberately NOT
+   * from the current filter — a facet list that narrows as you use it is the
+   * defect, not the feature. Counts are a separate question and are not
+   * answered here: the storefront's faceting computes per-value counts with the
+   * OTHER filters applied, which is a different and more expensive query, and
+   * an admin chooser does not need it to be correct.
+   */
+  async facets(binding: ResourceBinding): Promise<Record<string, readonly string[]>> {
+    requireStoreContext(`${binding.resource.name}.facets`);
+
+    const facets: Record<string, readonly string[]> = {};
+
+    for (const field of binding.resource.fields) {
+      if (!field.filterable) continue;
+
+      /**
+       * An enum already knows its values, so asking the database would be both
+       * slower and WRONG: a status nobody has used yet must still be offered,
+       * or a merchant cannot find the empty state they are looking for.
+       */
+      if (field.type === 'enum') {
+        facets[field.name] = [...(field.values ?? [])];
+        continue;
+      }
+
+      /**
+       * A string has to say it is a facet.
+       *
+       * Only strings are askable at all — booleans, dates and numbers are
+       * toggles and ranges, and a distinct scan over them would offer a
+       * merchant every timestamp in their catalogue. But `filterable` alone is
+       * not enough: `title` is filterable and produced a dropdown holding every
+       * product name on the first run of this endpoint. `facetable` is the
+       * resource saying "these values are a short list worth choosing from".
+       */
+      if (field.type !== 'string' || !field.facetable) continue;
+
+      const column = snakeCase(field.name);
+
+      const rows = await new Query(this.executor, this.dialect, {
+        storeScopedTables: [binding.tableName],
+      })
+        .table<Record<string, unknown>>(binding.tableName)
+        .distinct()
+        .select(column)
+        .whereNotNull(column)
+        .whereNull('deleted_at')
+        .orderBy(column, 'ASC')
+        /**
+         * Bounded, and the bound is visible rather than silent. A store with
+         * ten thousand vendors would otherwise send ten thousand options into a
+         * dropdown; a merchant with more than this many needs search, which is
+         * a different feature and is not pretended at here.
+         */
+        .limit(MAX_FACET_VALUES)
+        .get();
+
+      const values = rows
+        .map((row) => String(row[column] ?? '').trim())
+        .filter((value) => value !== '');
+
+      if (values.length > 0) facets[field.name] = values;
+    }
+
+    return facets;
   }
 
   async get(binding: ResourceBinding, id: string): Promise<Record<string, unknown> | null> {

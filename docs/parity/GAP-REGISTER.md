@@ -237,5 +237,5 @@ Append-only. One row per finding. Fix in batches; re-verify before the next batc
 - [`batches/BATCH-35-AGENT-BRIEF.md`](./batches/BATCH-35-AGENT-BRIEF.md) — Batch 35 **ACCEPT**: apps/api 0/0/0; dialect:check 23/23; B34-005 closed
 - [`batches/BATCH-36-AGENT-BRIEF.md`](./batches/BATCH-36-AGENT-BRIEF.md) — Batch 36 **ACCEPT**: gift-card checkout apply; packages/web measured; R30 made law
 - [`batches/BATCH-37-AGENT-BRIEF.md`](./batches/BATCH-37-AGENT-BRIEF.md) — Batch 37 **ACCEPT**: facets via `inList` (B37-001); B36-008 admin copy; dialect:check 28/28
-- [`batches/BATCH-38-AGENT-BRIEF.md`](./batches/BATCH-38-AGENT-BRIEF.md) — Batch 38 **READY**: Settings/Themes i18n remainder + B28-STD-001/002
-- [`batches/BATCH-38-AGENT-BRIEF.md`](./batches/BATCH-38-AGENT-BRIEF.md) — Batch 38 **WAITING_ANALYST_VERIFY**: Settings 83→4 and Themes 33→2 on keys; B28-STD-001/002 closed
+- [`batches/BATCH-38-AGENT-BRIEF.md`](./batches/BATCH-38-AGENT-BRIEF.md) — Batch 38 **ACCEPT**: Settings/Themes i18n; B28-STD-001/002 closed
+- [`batches/BATCH-39-AGENT-BRIEF.md`](./batches/BATCH-39-AGENT-BRIEF.md) — Batch 39 **READY**: B28-STD-003 Products filters + web i18n residual

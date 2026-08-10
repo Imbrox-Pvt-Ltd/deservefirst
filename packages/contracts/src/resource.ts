@@ -27,6 +27,24 @@ export interface FieldDefinition {
   readonly unique?: boolean;
   readonly indexed?: boolean;
   readonly filterable?: boolean;
+  /**
+   * Whether this field's VALUES should be offered as a chooser (§3.10 / R17).
+   *
+   * Distinct from `filterable`, and the distinction is the whole of
+   * **B28-STD-003**. A product title is legitimately filterable — a merchant
+   * can ask for one exact title — but a dropdown of every title in the
+   * catalogue is not a filter, it is the catalogue. `filterable` says the field
+   * can be narrowed by; this says the platform knows a short list of values
+   * worth showing.
+   *
+   * An `enum` is a facet without saying so: its values are declared, finite and
+   * known before any row exists. A `string` has to opt in, because whether it
+   * is a classifier ("vendor") or free text ("title") is a fact about the
+   * domain that no amount of inspecting the column will settle — a catalogue
+   * with six products has six distinct titles and three distinct vendors, and
+   * both look like classifiers from there.
+   */
+  readonly facetable?: boolean;
   readonly sortable?: boolean;
   readonly searchable?: boolean;
   readonly translatable?: boolean;

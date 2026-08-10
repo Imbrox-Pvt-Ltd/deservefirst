@@ -3260,6 +3260,33 @@ async function start(): Promise<void> {
       });
     });
 
+    /**
+     * The values this resource can be filtered by (**B28-STD-003**).
+     *
+     * Registered BEFORE `/:id`, because `/facets` would otherwise be read as an
+     * id and answer 404 — the route table is ordered, and a literal segment
+     * that collides with a parameter has to win.
+     *
+     * Same permission as reading the list: the values are drawn from rows the
+     * caller may already read, so a separate permission would be ceremony that
+     * protects nothing.
+     */
+    app.get(`${base}/facets`, async (request, reply) => {
+      const context = await guardStore(request as never, reply as never);
+      if (!context) return reply;
+
+      await enforceAppBudget(context, binding.moduleId);
+      await platform.access.assert({
+        context,
+        permission: binding.resource.permissions.read,
+        moduleId: binding.moduleId,
+      });
+
+      return withRequestContext(context, async () =>
+        success(await reader.facets(binding), { requestId: context.requestId }),
+      );
+    });
+
     app.get(`${base}/:id`, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;

@@ -26,6 +26,24 @@ const VIEWS: SavedView[] = [
   { id: 'archived', entity: 'Product', name: 'products.views.archived', query: 'status:archived', sort: null, columns: [], shared: true, position: 3 },
 ];
 
+/**
+ * The store's filter values, or none. Which store comes from the session,
+ * not from an argument — `apiFetch` carries it.
+ *
+ * A failure here must not take the Products page down: the list is the point
+ * and the chooser is an aid, so a facets call that fails leaves a list with
+ * fewer filters rather than an error page. That is the opposite of how the list
+ * itself is treated a few lines below, and deliberately so.
+ */
+async function facetsFor(): Promise<Record<string, readonly string[]>> {
+  try {
+    const response = await apiFetch<Record<string, readonly string[]>>('/catalog/products/facets');
+    return response.data ?? {};
+  } catch {
+    return {};
+  }
+}
+
 export default async function ProductsPage({
   params,
   searchParams,
@@ -63,7 +81,20 @@ export default async function ProductsPage({
       },
     };
 
-    return <ProductsList handle={handle} connection={connection} views={VIEWS} />;
+    /**
+     * The filter values, asked for separately and deliberately (**B28-STD-003**).
+     *
+     * Not derived from `response.data`, which is one page of a filtered list —
+     * that is the defect this replaces. `/facets` answers for the whole store
+     * and ignores the current filter, so the chooser still offers every vendor
+     * after a merchant has picked one.
+     *
+     * A second round trip, and worth it: the alternative is a chooser that
+     * silently loses options as it is used.
+     */
+    const facets = await facetsFor();
+
+    return <ProductsList handle={handle} connection={connection} facets={facets} views={VIEWS} />;
   } catch (error) {
     return (
       <ErrorState

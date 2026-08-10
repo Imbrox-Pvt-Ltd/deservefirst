@@ -77,12 +77,22 @@ export const productResource: ResourceDefinition = {
       sortable: true,
       indexed: true,
     },
-    { name: 'vendor', type: 'string', writable: true, filterable: true, sortable: true, searchable: true },
+    {
+      name: 'vendor',
+      type: 'string',
+      writable: true,
+      filterable: true,
+      // A classifier a merchant groups by, so its values are worth offering.
+      facetable: true,
+      sortable: true,
+      searchable: true,
+    },
     {
       name: 'productType',
       type: 'string',
       writable: true,
       filterable: true,
+      facetable: true,
       sortable: true,
       searchable: true,
     },

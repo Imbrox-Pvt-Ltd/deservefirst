@@ -35,12 +35,23 @@ const STATUS_TONE: Record<string, 'success' | 'info' | undefined> = {
 export function ProductsList({
   handle,
   connection,
+  facets,
   views,
 }: {
   handle: string;
   connection: Connection<ProductDto>;
+  /**
+   * The store's filter values, keyed by field (**B28-STD-003**).
+   *
+   * Supplied by the page from `/catalog/products/facets` rather than computed
+   * here, because this component only ever sees one page of rows and a chooser
+   * built from those is a chooser that changes as you use it. Defaulted to
+   * empty so a facets call that failed costs filters, not the whole screen.
+   */
+  facets?: Record<string, readonly string[]>;
   views: readonly SavedView[];
 }) {
+  const facetValues = facets ?? {};
   const t = useTranslate();
   const router = useRouter();
   const pathname = usePathname();
@@ -107,23 +118,36 @@ export function ProductsList({
   const [archiving, startArchiving] = useTransition();
   const count = pendingArchive?.length ?? 0;
 
+  /**
+   * The filter chooser, built from the STORE's values (**B28-STD-003**).
+   *
+   * `facets` comes from `/catalog/products/facets`, which answers for the whole
+   * store and ignores the current filter. It used to be derived from
+   * `connection.nodes` — one page of an already-filtered list — and that failed
+   * twice over: a vendor on page three was unreachable, and picking a vendor
+   * left that vendor as the only option, so switching meant clearing first.
+   *
+   * `status` is an enum, so its values arrive declared rather than discovered,
+   * and a status with no products is still offered — a merchant looking for
+   * "why is nothing archived" needs to be able to ask.
+   */
   const filterChoices = useMemo(() => {
-    const types = Array.from(
-      new Set(
-        connection.nodes
-          .map((node) => node.productType)
-          .filter((value): value is string => Boolean(value)),
-      ),
-    );
-    const vendors = Array.from(
-      new Set(
-        connection.nodes
-          .map((node) => node.vendor)
-          .filter((value): value is string => Boolean(value)),
-      ),
-    );
+    const values = (field: string) => facetValues[field] ?? [];
 
-    const choices: {
+    /**
+     * An enum value's label is a key; a merchant's own vendor name is not.
+     *
+     * `products.status.active` is ours to translate. "Hydrogen Vendor" is a
+     * name the merchant typed, and running it through `t()` would either return
+     * it unchanged or, worse, hit a key by accident.
+     */
+    const statusLabel = (value: string) => {
+      const key = `products.status.${value}`;
+      const label = t(key);
+      return label === key ? value : label;
+    };
+
+    const declared: {
       key: string;
       label: string;
       options: { label: string; value: string }[];
@@ -132,36 +156,28 @@ export function ProductsList({
       {
         key: 'status',
         label: t('products.filters.status'),
-        options: [
-          { label: t('products.status.active'), value: 'active' },
-          { label: t('products.status.draft'), value: 'draft' },
-          { label: t('products.status.archived'), value: 'archived' },
-        ],
-        onSelect: (value: string) => state.setFilter({ field: 'status', operator: ':', value }),
+        options: values('status').map((value) => ({ label: statusLabel(value), value })),
       },
-    ];
-
-    if (types.length > 0) {
-      choices.push({
+      {
         key: 'productType',
         label: t('products.filters.type'),
-        options: types.map((value) => ({ label: value, value })),
-        onSelect: (value: string) =>
-          state.setFilter({ field: 'productType', operator: ':', value }),
-      });
-    }
-
-    if (vendors.length > 0) {
-      choices.push({
+        options: values('productType').map((value) => ({ label: value, value })),
+      },
+      {
         key: 'vendor',
         label: t('products.filters.vendor'),
-        options: vendors.map((value) => ({ label: value, value })),
-        onSelect: (value: string) => state.setFilter({ field: 'vendor', operator: ':', value }),
-      });
-    }
+        options: values('vendor').map((value) => ({ label: value, value })),
+      },
+    ].map((choice) => ({
+      ...choice,
+      onSelect: (value: string) =>
+        state.setFilter({ field: choice.key, operator: ':', value }),
+    }));
 
-    return choices;
-  }, [connection.nodes, state]);
+    // A facet the store has no values for is not shown at all, rather than
+    // shown empty — an open dropdown with nothing in it reads as broken.
+    return declared.filter((choice) => choice.options.length > 0);
+  }, [facetValues, state, t]);
 
   return (
     <>

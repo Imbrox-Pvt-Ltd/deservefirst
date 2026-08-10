@@ -16,6 +16,19 @@ import { lineOf, violation } from './context.mjs';
 const require = createRequire(import.meta.url);
 
 /**
+ * Source with its comments removed.
+ *
+ * Same idea as the one in `rules.mjs`, and the same reason: a rule that flags
+ * prose makes authors write worse prose. Deliberately simple — a comment marker
+ * inside a string literal would fool it, which errs toward leniency in a case
+ * nobody has hit.
+ */
+function withoutComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+
+/**
  * Reads the built manifests. Compiled output is used deliberately: it is what
  * the runtime actually loads, so a check against source could pass while the
  * running platform disagrees.
@@ -277,9 +290,28 @@ export const urlStateOnly = {
       // The template itself is where URL state is implemented.
       if (source.relativePath.startsWith('packages/ui/')) continue;
 
-      const holdsListState = /useState[^)]*\b(filters?|sortOrder|sorting|pageIndex|cursor|currentPage)\b/i.exec(
-        source.text,
-      );
+      /**
+       * The DESTRUCTURED NAME, not "useState followed by the word filter".
+       *
+       * **B39-002.** The old expression was `useState[^)]*\b(filters?|…)\b`,
+       * and `[^)]*` runs forward across newlines until the first `)` — so a
+       * `useState` in an IMPORT statement matched any later mention of
+       * "filter", including one in a comment. Batch 39 added a prop doc reading
+       * "costs filters, not the whole screen" and the rule failed a file that
+       * holds no list state at all.
+       *
+       * That is the third time a fitness rule has read prose as code (B35-004
+       * comments, B36-004 accessibility labels), and the answer is the same
+       * one: make the rule match the shape it is actually about. List state
+       * held locally looks like `const [filters, setFilters] = useState(…)`,
+       * so that is what this matches — a binding whose NAME is list state.
+       * Comments are stripped first, because a rule that taxes explanation
+       * teaches authors to explain less.
+       */
+      const holdsListState =
+        /const\s*\[\s*(filters?|sortOrder|sorting|pageIndex|cursor|currentPage)\s*,[^\]]*\]\s*=\s*useState/i.exec(
+          withoutComments(source.text),
+        );
       if (holdsListState) {
         violations.push(
           violation(

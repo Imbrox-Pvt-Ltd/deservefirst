@@ -1,25 +1,22 @@
 ### PARITY_VERDICT
-batch: 37
+batch: 38
 verdict: ACCEPT
-gaps_accepted: B36-007 collection facets (closed via B37-001); B37-001 `inList` subject-before-values bind order; B36-008 gift-card admin copy en+fr; B37-002 `translation-keys-resolve`; Settings Shipping+Payments i18n (Stream C partial, measured residual)
-gaps_rejected: none (French 161 / Settings~103 / Themes~33 named soft inventory — not claimed fixed)
+gaps_accepted: B38-001 Settings chrome onto keys (83→~0 real literals); B38-002 Themes chrome (33→2 server-component residual, reason given); B28-STD-001 REQUEST_STATUS const + derived type/contract; B28-STD-002 request refusals code+params + envelope reason/params
+gaps_rejected: none (B38-003 French 161 and B38-004 web ~547 named open inventory — not claimed fixed)
 reject_codes: none
 evidence:
-- **Wall honesty:** `2026-08-10T14:35:00Z`–`18:05:00Z` (~3h30m) vs ≥20h — seventh consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; facets green → **not R9**. Human must revisit §3.6.1.
-- **Stream A / B36-007 (re-verify):** `?filter.p.product_type=Shirts` → **cotton-tee, linen-shirt, linen-trousers** (3); Outerwear **1**; Atelier **3**; Other Co **1**; Shirts∩Atelier **2**; unfiltered **5**. Agree root cause is **adapter `inList`**, not storefront — subject must compile before values because `compile` binds.
-- **B37-001:** Spot-checked `expression.ts` — subject-first with B37-001 comment; bind-order tests + dialect ascending-`$n` on all statements. Correct class of fix for a MySQL-invisible defect.
-- **Stream B / B36-008:** `giftCards.how.body` en+fr state shopper **can** spend; payment≠discount; false “cannot spend yet” gone from string values. Absence in `giftCards.how.notYet`. Residual “cannot spend” only in comments (not rendered).
-- **Gift-card apply not regressed:** Total **$49.99** / Gift **−$25.00** / Left **$24.99**; COD/bank instruction **$24.99**; code not in HTML.
-- **R30 / debt:** `rawSqlDebtCounts()` = `{0,0,0}`; fitness PASS; `translation-keys-resolve` PASS (39 rules).
-- **Stream D:** Analyst re-ran path → **28/28** dialect:check claimed; facet statement included.
-- **Pilots:** ads.decide **403** both stores; redirect DELETE **404**; blog **3**; page-2 honest (`[3,3,2]`/8 on demo catalog in analyst probe; coder `[3,3,3,3,2]`/14 on larger store — both show paging, not empty page-2); payableMinor intact.
-- **Security (H):** facet path tenant-scoped + refuses without store context (coder); gift code cleartext **0×** on quote HTML (analyst).
-- **Stream C honesty:** Shipping+Payments migrated; residual Settings/Themes **measured** — correct preferred shape, not a fake complete.
-- **B37-003:** Agree probe-URL discipline finding; process soft, not product REJECT.
+- **Wall honesty:** `2026-08-10T18:20:00Z`–`2026-08-11T00:05:00Z` (~5h45m) vs ≥20h — eighth consecutive short pack, longest of the eight, named. Brief R9 = “&lt;10h with **A incomplete**”; Settings migrated → **not R9**. Human must revisit §3.6.1.
+- **Stream A (re-verify):** `/store/acme-us/settings/{locations,domains,notifications,general,policies}` **200**; h1 chrome English; **no raw keys** (`settings.section.` / `locations.count` absent). FR resolves (Emplacements / Général).
+- **Stream B (re-verify):** `/store/demo/themes` **200** — Themes, Add a theme, Live / Not live from keys; no raw `themes.*` chrome. Agree two server-component residuals named with reason (honest, not hidden).
+- **B28-STD-001:** `REQUEST_STATUS` → derived `RequestStatus` / `REQUEST_STATUSES` / transition keys / contract enum spread — correct R31 shape. Soft: a few `'draft'`/`'quoted'`/`'submitted'` **comparisons** remain in `request.ts` (not a second vocab list) — Batch 39 Stream C cleanup.
+- **B28-STD-002 (re-verify):** cancel accepted request → **422** `reason: request.status.transitionNotAllowed` `params: {from: accepted, to: cancelled}`. Cross-store `X-Store-Id` → **409** (session authority) — R22-class.
+- **Regressions:** Shirts facets **3**; gift quote Total **$49.99** / Gift **−$30.00** / Left **$19.99**, code **0×** in HTML; page-2 no overlap; blog **3**; ads.decide **403**; redirect DELETE **404**.
+- **R30:** debt `{0,0,0}`; fitness PASS; dialect:check **28/28**.
+- **B38-003/004:** Agree deliberate French lag + re-measured web inventory — correct honesty.
 rework_required:
-- none for Batch 37 ACCEPT
-- **Batch 38:** Settings/Themes remainder + B28-STD-001/002; do not machine-fill fr; do not re-break `inList`/facets/gift-card
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **38**, `BATCH-38-AGENT-BRIEF.md`, **≥~20h** Settings/Themes i18n + B28-STD)
+- none for Batch 38 ACCEPT
+- **Batch 39 must:** B28-STD-003 Products filters; optional web i18n slice + REQUEST_STATUS literal cleanup; do not re-break Settings/Themes keys or request envelope
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **39**, `BATCH-39-AGENT-BRIEF.md`, **≥~20h** B28-STD-003 Products filters)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
