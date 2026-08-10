@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-10 (coding agent — Batch 32 handoff written) |
-| **Batch** | `32` — ≥~20h: remaining outside shred + module-island start |
-| **Phase** | **WAITING_ANALYST_VERIFY** — `BLOCK-B.md` is Batch 32 |
-| **Last verdict** | Batch 31 **ACCEPT**. Batch 32 delivered: ten more files cleared — **modules 14 → 9** (first movement in that counter) and **outside 8 → 3** — plus B31-002's unknown-table hole closed in the adapter (B32-002) |
+| **Updated** | 2026-08-10 (analyst — Batch 32 **ACCEPT**) |
+| **Batch** | `33` — ≥~20h: `app.repository` + finish outside + module deepen |
+| **Phase** | **READY** — coding agent; read `BATCH-33-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 32 **ACCEPT** (refuse-unknown; outside 8→3; modules 14→9; forStore) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK C to the analyst, or point them at `docs/parity/handoff/BLOCK-B.md`.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 33.

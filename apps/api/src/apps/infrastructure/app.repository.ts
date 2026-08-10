@@ -16,6 +16,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import { Query, add, as, col, compare, count, scalar, star } from '../../core/query';
 import type { App, AppInstallation, AppToken, AuthorizationCode } from '../domain/app';
 import type { AppVersion } from '../domain/version';
 import type { AutomationToken } from '../domain/automation-token';
@@ -102,6 +103,20 @@ function toList(value: unknown): readonly string[] {
   return [];
 }
 
+/** The columns an insert and an update both write for a version. */
+function versionColumns(version: AppVersion): Record<string, string | Date | null> {
+  return {
+    name: version.name,
+    message: version.message,
+    status: version.status,
+    scopes: JSON.stringify(version.scopes),
+    redirect_uris: JSON.stringify(version.redirectUris),
+    app_url: version.appUrl,
+    webhook_api_version: version.webhookApiVersion,
+    released_at: version.releasedAt,
+  };
+}
+
 function toApp(row: AppRow): App {
   return {
     id: row.id,
@@ -170,110 +185,111 @@ export class SqlAppRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * Nothing declared scoped, and every read below says `scope: 'none'`.
+     *
+     * All eight tables are platform-scoped — see the file header. `apps` is the
+     * clear case (an app exists above any store), and `app_installations` and
+     * `app_tokens` are the sharp one: they carry a `store_id` and are still not
+     * store-scoped, because they are the rows that DECIDE which store a caller
+     * may touch. Putting them behind the store guard would be circular.
+     *
+     * Since Batch 32 the adapter refuses a table it has never heard of, so this
+     * is stated at each site rather than arrived at by leaving a list short —
+     * which is the whole point of B32-002. A `store_id` column that does not
+     * mean "scoped by store" is exactly the case that used to look identical to
+     * a forgotten declaration.
+     */
+    private readonly query: Query = new Query(executor, dialect, { storeScopedTables: [] }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
-
-  private async runWrite(sql: string, parameters: readonly unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(`${sql} RETURNING 1 AS ${this.q('id')}`, parameters);
-      return rows.length;
-    }
-    const writable = this.executor as unknown as {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-    };
-    if (typeof writable.execute !== 'function') {
-      throw new Error('This executor cannot report affected rows.');
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
+  /** See the constructor: the apps tables are platform-scoped, deliberately. */
+  private table<TRow extends Record<string, unknown> = Record<string, unknown>>(
+    name: string,
+    alias?: string,
+  ) {
+    return this.query.table<TRow>(name, { scope: 'none', ...(alias ? { alias } : {}) });
   }
 
   // --- apps ------------------------------------------------------------------
 
   async findApp(id: string): Promise<App | null> {
-    const rows = await this.executor.query<AppRow>(
-      `SELECT * FROM ${this.q('apps')} WHERE ${this.q('id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [id],
-    );
-    return rows[0] ? toApp(rows[0]) : null;
+    const row = await this.table<AppRow>('apps').where('id', id).whereNull('deleted_at').first();
+    return row ? toApp(row) : null;
   }
 
   async findAppByClientId(clientId: string): Promise<App | null> {
-    const rows = await this.executor.query<AppRow>(
-      `SELECT * FROM ${this.q('apps')} WHERE ${this.q('client_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [clientId],
-    );
-    return rows[0] ? toApp(rows[0]) : null;
+    const row = await this.table<AppRow>('apps')
+      .where('client_id', clientId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? toApp(row) : null;
   }
 
   async appsForPartner(partnerId: string): Promise<readonly App[]> {
-    const rows = await this.executor.query<AppRow>(
-      `SELECT * FROM ${this.q('apps')}
-        WHERE ${this.q('partner_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [partnerId],
-    );
+    const rows = await this.table<AppRow>('apps')
+      .where('partner_id', partnerId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map(toApp);
   }
 
   async insertApp(app: App): Promise<void> {
-    const columns = [
-      'id', 'partner_id', 'name', 'handle', 'status', 'distribution', 'app_url',
-      'redirect_uris', 'requested_scopes', 'client_id', 'client_secret_hash',
-      'webhook_url', 'webhook_secret', 'suspended_reason', 'version',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('apps')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        app.id, app.partnerId, app.name, app.handle, app.status, app.distribution, app.appUrl,
-        JSON.stringify(app.redirectUris), JSON.stringify(app.requestedScopes),
-        app.clientId, app.clientSecretHash, app.webhookUrl, app.webhookSecret,
-        app.suspendedReason, app.version,
-      ],
-    );
+    await this.table('apps').insert([
+      {
+        id: app.id,
+        partner_id: app.partnerId,
+        name: app.name,
+        handle: app.handle,
+        status: app.status,
+        distribution: app.distribution,
+        app_url: app.appUrl,
+        redirect_uris: JSON.stringify(app.redirectUris),
+        requested_scopes: JSON.stringify(app.requestedScopes),
+        client_id: app.clientId,
+        client_secret_hash: app.clientSecretHash,
+        webhook_url: app.webhookUrl,
+        webhook_secret: app.webhookSecret,
+        suspended_reason: app.suspendedReason,
+        version: app.version,
+      },
+    ]);
   }
 
+  /**
+   * The version is the optimistic lock, in the WHERE — a stale write touches
+   * nothing and `false` says so.
+   */
   async updateApp(app: App): Promise<boolean> {
-    const affected = await this.runWrite(
-      `UPDATE ${this.q('apps')} SET
-         ${this.q('name')} = ${this.p(1)},
-         ${this.q('status')} = ${this.p(2)},
-         ${this.q('distribution')} = ${this.p(3)},
-         ${this.q('app_url')} = ${this.p(4)},
-         ${this.q('redirect_uris')} = ${this.p(5)},
-         ${this.q('requested_scopes')} = ${this.p(6)},
-         ${this.q('webhook_url')} = ${this.p(7)},
-         ${this.q('suspended_reason')} = ${this.p(8)},
-         ${this.q('version')} = ${this.q('version')} + 1
-       WHERE ${this.q('id')} = ${this.p(9)} AND ${this.q('version')} = ${this.p(10)}`,
-      [
-        app.name, app.status, app.distribution, app.appUrl,
-        JSON.stringify(app.redirectUris), JSON.stringify(app.requestedScopes),
-        app.webhookUrl, app.suspendedReason,
-        app.id, app.version,
-      ],
-    );
+    const affected = await this.table('apps')
+      .where('id', app.id)
+      .where('version', app.version)
+      .update({
+        name: app.name,
+        status: app.status,
+        distribution: app.distribution,
+        app_url: app.appUrl,
+        redirect_uris: JSON.stringify(app.redirectUris),
+        requested_scopes: JSON.stringify(app.requestedScopes),
+        webhook_url: app.webhookUrl,
+        suspended_reason: app.suspendedReason,
+        version: add(col('version'), 1),
+      });
     return affected > 0;
   }
 
   // --- installations ---------------------------------------------------------
 
   async findInstallation(appId: string, storeId: StoreId): Promise<AppInstallation | null> {
-    const rows = await this.executor.query<InstallationRow>(
-      `SELECT * FROM ${this.q('app_installations')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('store_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [appId, storeId],
-    );
-    return rows[0] ? toInstallation(rows[0]) : null;
+    const row = await this.table<InstallationRow>('app_installations')
+      .where('app_id', appId)
+      // Named explicitly, because this table is NOT store-scoped — the install
+      // row is what decides store access, so it cannot sit behind that access.
+      .where('store_id', storeId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? toInstallation(row) : null;
   }
 
   /**
@@ -285,12 +301,12 @@ export class SqlAppRepository {
    * first turns "everything for this app" into "these stores, for this app".
    */
   async storesWithApp(appId: string): Promise<readonly string[]> {
-    const rows = await this.executor.query<{ store_id: string }>(
-      `SELECT DISTINCT ${this.q('store_id')} FROM ${this.q('app_installations')}
-        WHERE ${this.q('app_id')} = ${this.p(1)}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [appId],
-    );
+    const rows = await this.table<{ store_id: string }>('app_installations')
+      .distinct()
+      .select('store_id')
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .get();
     return rows.map((row) => String(row.store_id));
   }
 
@@ -306,22 +322,26 @@ export class SqlAppRepository {
       suspendedReason: string | null;
     }[]
   > {
-    const rows = await this.executor.query<
+    const rows = await this.table<
       InstallationRow & {
         app_name: string;
         app_handle: string;
         app_status: string;
         suspended_reason: string | null;
       }
-    >(
-      `SELECT i.*, a.${this.q('name')} AS app_name, a.${this.q('handle')} AS app_handle,
-              a.${this.q('status')} AS app_status, a.${this.q('suspended_reason')} AS suspended_reason
-         FROM ${this.q('app_installations')} i
-         JOIN ${this.q('apps')} a ON a.${this.q('id')} = i.${this.q('app_id')}
-        WHERE i.${this.q('store_id')} = ${this.p(1)} AND i.${this.q('deleted_at')} IS NULL
-        ORDER BY i.${this.q('installed_at')} DESC`,
-      [storeId],
-    );
+    >('app_installations', 'i')
+      .select(
+        star('i'),
+        as(col('a.name'), 'app_name'),
+        as(col('a.handle'), 'app_handle'),
+        as(col('a.status'), 'app_status'),
+        as(col('a.suspended_reason'), 'suspended_reason'),
+      )
+      .join('apps', compare(col('a.id'), '=', col('i.app_id')), 'a')
+      .where('i.store_id', storeId)
+      .whereNull('i.deleted_at')
+      .orderBy('i.installed_at', 'DESC')
+      .get();
     return rows.map((row) => ({
       installation: toInstallation(row),
       appName: row.app_name,
@@ -332,69 +352,57 @@ export class SqlAppRepository {
   }
 
   async insertInstallation(installation: AppInstallation): Promise<void> {
-    const columns = [
-      'id', 'app_id', 'store_id', 'status', 'granted_scopes', 'version_id',
-      'installed_at', 'uninstalled_at',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_installations')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        installation.id, installation.appId, installation.storeId, installation.status,
-        JSON.stringify(installation.grantedScopes), installation.versionId,
-        installation.installedAt, installation.uninstalledAt,
-      ],
-    );
+    await this.table('app_installations').insert([
+      {
+        id: installation.id,
+        app_id: installation.appId,
+        store_id: installation.storeId,
+        status: installation.status,
+        granted_scopes: JSON.stringify(installation.grantedScopes),
+        version_id: installation.versionId,
+        installed_at: installation.installedAt,
+        uninstalled_at: installation.uninstalledAt,
+      },
+    ]);
   }
 
   async saveInstallation(installation: AppInstallation): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('app_installations')} SET
-         ${this.q('status')} = ${this.p(1)},
-         ${this.q('granted_scopes')} = ${this.p(2)},
-         ${this.q('version_id')} = ${this.p(3)},
-         ${this.q('installed_at')} = ${this.p(4)},
-         ${this.q('uninstalled_at')} = ${this.p(5)}
-       WHERE ${this.q('id')} = ${this.p(6)}`,
-      [
-        installation.status,
-        JSON.stringify(installation.grantedScopes),
-        installation.versionId,
-        installation.installedAt,
-        installation.uninstalledAt,
-        installation.id,
-      ],
-    );
+    await this.table('app_installations').where('id', installation.id).update({
+      status: installation.status,
+      granted_scopes: JSON.stringify(installation.grantedScopes),
+      version_id: installation.versionId,
+      installed_at: installation.installedAt,
+      uninstalled_at: installation.uninstalledAt,
+    });
   }
 
   // --- authorization codes ---------------------------------------------------
 
   async insertCode(code: AuthorizationCode): Promise<void> {
-    const columns = [
-      'id', 'code', 'app_id', 'store_id', 'user_id', 'redirect_uri', 'scopes',
-      'token_type', 'state', 'code_challenge', 'code_challenge_method',
-      'expires_at', 'used_at',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_authorization_codes')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
+    await this.table('app_authorization_codes').insert([
+      {
         // The code doubles as the row id: it is unique, unguessable, and this
         // removes a second identifier that would have to be kept in step.
-        code.code, code.code, code.appId, code.storeId, code.userId, code.redirectUri,
-        JSON.stringify(code.scopes), code.tokenType,
-        code.state, code.codeChallenge, code.codeChallengeMethod,
-        code.expiresAt, code.usedAt,
-      ],
-    );
+        id: code.code,
+        code: code.code,
+        app_id: code.appId,
+        store_id: code.storeId,
+        user_id: code.userId,
+        redirect_uri: code.redirectUri,
+        scopes: JSON.stringify(code.scopes),
+        token_type: code.tokenType,
+        state: code.state,
+        code_challenge: code.codeChallenge,
+        code_challenge_method: code.codeChallengeMethod,
+        expires_at: code.expiresAt,
+        used_at: code.usedAt,
+      },
+    ]);
   }
 
   async findCode(code: string): Promise<AuthorizationCode | null> {
-    const rows = await this.executor.query<CodeRow>(
-      `SELECT * FROM ${this.q('app_authorization_codes')} WHERE ${this.q('code')} = ${this.p(1)} LIMIT 1`,
-      [code],
-    );
-    return rows[0] ? toCode(rows[0]) : null;
+    const row = await this.table<CodeRow>('app_authorization_codes').where('code', code).first();
+    return row ? toCode(row) : null;
   }
 
   /**
@@ -405,90 +413,81 @@ export class SqlAppRepository {
    * write check, and exactly one can win this UPDATE.
    */
   async claimCode(code: string, at: Date): Promise<boolean> {
-    const affected = await this.runWrite(
-      `UPDATE ${this.q('app_authorization_codes')} SET ${this.q('used_at')} = ${this.p(1)}
-        WHERE ${this.q('code')} = ${this.p(2)} AND ${this.q('used_at')} IS NULL`,
-      [at, code],
-    );
+    const affected = await this.table('app_authorization_codes')
+      .where('code', code)
+      // The single-use guarantee, in the WHERE. Two exchanges arriving together
+      // would both pass a read-then-write check; exactly one wins this UPDATE.
+      .whereNull('used_at')
+      .update({ used_at: at });
     return affected > 0;
   }
 
   // --- tokens ----------------------------------------------------------------
 
   async insertToken(token: AppToken): Promise<void> {
-    const columns = [
-      'id', 'app_id', 'store_id', 'token_type', 'user_id', 'token_hash', 'scopes',
-      'expires_at', 'revoked_at',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_tokens')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        token.id, token.appId, token.storeId, token.tokenType, token.userId,
-        token.tokenHash, JSON.stringify(token.scopes), token.expiresAt, token.revokedAt,
-      ],
-    );
+    await this.table('app_tokens').insert([
+      {
+        id: token.id,
+        app_id: token.appId,
+        store_id: token.storeId,
+        token_type: token.tokenType,
+        user_id: token.userId,
+        token_hash: token.tokenHash,
+        scopes: JSON.stringify(token.scopes),
+        expires_at: token.expiresAt,
+        revoked_at: token.revokedAt,
+      },
+    ]);
   }
 
   async findTokenByHash(hash: string): Promise<AppToken | null> {
-    const rows = await this.executor.query<TokenRow>(
-      `SELECT * FROM ${this.q('app_tokens')} WHERE ${this.q('token_hash')} = ${this.p(1)} LIMIT 1`,
-      [hash],
-    );
-    return rows[0] ? toToken(rows[0]) : null;
+    const row = await this.table<TokenRow>('app_tokens').where('token_hash', hash).first();
+    return row ? toToken(row) : null;
   }
 
   // --- automation tokens -----------------------------------------------------
 
   async insertAutomationToken(token: AutomationToken): Promise<void> {
-    const columns = [
-      'id', 'handle', 'app_id', 'partner_id', 'name', 'token_hash',
-      'capabilities', 'last_used_at', 'expires_at', 'revoked_at',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_automation_tokens')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        token.id, token.id, token.appId, token.partnerId, token.name, token.tokenHash,
-        JSON.stringify(token.capabilities), token.lastUsedAt, token.expiresAt, token.revokedAt,
-      ],
-    );
+    await this.table('app_automation_tokens').insert([
+      {
+        id: token.id,
+        handle: token.id,
+        app_id: token.appId,
+        partner_id: token.partnerId,
+        name: token.name,
+        token_hash: token.tokenHash,
+        capabilities: JSON.stringify(token.capabilities),
+        last_used_at: token.lastUsedAt,
+        expires_at: token.expiresAt,
+        revoked_at: token.revokedAt,
+      },
+    ]);
   }
 
   async findAutomationTokenByHash(hash: string): Promise<AutomationToken | null> {
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT * FROM ${this.q('app_automation_tokens')}
-        WHERE ${this.q('token_hash')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [hash],
-    );
-    return rows[0] ? this.toAutomationToken(rows[0]) : null;
+    const row = await this.table('app_automation_tokens')
+      .where('token_hash', hash)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toAutomationToken(row) : null;
   }
 
   async automationTokensFor(appId: string): Promise<readonly AutomationToken[]> {
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT * FROM ${this.q('app_automation_tokens')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [appId],
-    );
+    const rows = await this.table('app_automation_tokens')
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toAutomationToken(row));
   }
 
   async revokeAutomationToken(id: string, at: Date): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('app_automation_tokens')} SET ${this.q('revoked_at')} = ${this.p(1)}
-        WHERE ${this.q('id')} = ${this.p(2)}`,
-      [at, id],
-    );
+    await this.table('app_automation_tokens').where('id', id).update({ revoked_at: at });
   }
 
   /** Recorded so a leaked token that is being used shows up as being used. */
   async touchAutomationToken(id: string, at: Date): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('app_automation_tokens')} SET ${this.q('last_used_at')} = ${this.p(1)}
-        WHERE ${this.q('id')} = ${this.p(2)}`,
-      [at, id],
-    );
+    await this.table('app_automation_tokens').where('id', id).update({ last_used_at: at });
   }
 
   private toAutomationToken(row: Record<string, unknown>): AutomationToken {
@@ -508,21 +507,17 @@ export class SqlAppRepository {
   // --- versions --------------------------------------------------------------
 
   async versionsFor(appId: string): Promise<readonly AppVersion[]> {
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT * FROM ${this.q('app_versions')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [appId],
-    );
+    const rows = await this.table('app_versions')
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toVersion(row));
   }
 
   async findVersion(id: string): Promise<AppVersion | null> {
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT * FROM ${this.q('app_versions')} WHERE ${this.q('id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [id],
-    );
-    return rows[0] ? this.toVersion(rows[0]) : null;
+    const row = await this.table('app_versions').where('id', id).whereNull('deleted_at').first();
+    return row ? this.toVersion(row) : null;
   }
 
   private toVersion(row: Record<string, unknown>): AppVersion {
@@ -542,39 +537,13 @@ export class SqlAppRepository {
   }
 
   async insertVersion(version: AppVersion): Promise<void> {
-    const columns = [
-      'id', 'handle', 'app_id', 'name', 'message', 'status', 'scopes',
-      'redirect_uris', 'app_url', 'webhook_api_version', 'released_at',
-    ];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_versions')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        version.id, version.id, version.appId, version.name, version.message, version.status,
-        JSON.stringify(version.scopes), JSON.stringify(version.redirectUris),
-        version.appUrl, version.webhookApiVersion, version.releasedAt,
-      ],
-    );
+    await this.table('app_versions').insert([
+      { id: version.id, handle: version.id, app_id: version.appId, ...versionColumns(version) },
+    ]);
   }
 
   async saveVersion(version: AppVersion): Promise<void> {
-    await this.runWrite(
-      `UPDATE ${this.q('app_versions')} SET
-         ${this.q('name')} = ${this.p(1)},
-         ${this.q('message')} = ${this.p(2)},
-         ${this.q('status')} = ${this.p(3)},
-         ${this.q('scopes')} = ${this.p(4)},
-         ${this.q('redirect_uris')} = ${this.p(5)},
-         ${this.q('app_url')} = ${this.p(6)},
-         ${this.q('webhook_api_version')} = ${this.p(7)},
-         ${this.q('released_at')} = ${this.p(8)}
-       WHERE ${this.q('id')} = ${this.p(9)}`,
-      [
-        version.name, version.message, version.status,
-        JSON.stringify(version.scopes), JSON.stringify(version.redirectUris),
-        version.appUrl, version.webhookApiVersion, version.releasedAt, version.id,
-      ],
-    );
+    await this.table('app_versions').where('id', version.id).update(versionColumns(version));
   }
 
   // --- request logs ----------------------------------------------------------
@@ -583,32 +552,39 @@ export class SqlAppRepository {
   async writeLogs(logs: readonly import('../domain/monitoring').AppRequestLog[]): Promise<void> {
     if (logs.length === 0) return;
 
-    const columns = [
-      'id', 'app_id', 'store_id', 'type', 'method', 'path', 'status',
-      'duration_ms', 'api_version', 'deprecation', 'at',
-    ];
-    const rowSql = `(${columns.map(() => '?').join(', ')})`;
-    const parameters = logs.flatMap((log) => [
-      log.id, log.appId, log.storeId, log.type, log.method, log.path, log.status,
-      log.durationMs, log.apiVersion, log.deprecation, log.at,
-    ]);
-
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_request_logs')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES ${logs.map(() => rowSql).join(', ')}`,
-      parameters,
+    /**
+     * Still one statement per flush. It was hand-assembled — a row template
+     * repeated and a flat parameter list built beside it, which is the shape
+     * that has to stay in step by hand. The adapter takes the rows.
+     *
+     * Note the `?` in that template: it was a MySQL placeholder written
+     * directly, so this statement could never have run on Postgres at all.
+     */
+    await this.table('app_request_logs').insert(
+      logs.map((log) => ({
+        id: log.id,
+        app_id: log.appId,
+        store_id: log.storeId,
+        type: log.type,
+        method: log.method,
+        path: log.path,
+        status: log.status,
+        duration_ms: log.durationMs,
+        api_version: log.apiVersion,
+        deprecation: log.deprecation,
+        at: log.at,
+      })),
     );
   }
 
   /** One app's calls in a window, for its health page. */
   async logsFor(appId: string, since: Date, limit = 5000) {
-    const rows = await this.executor.query<Record<string, unknown>>(
-      `SELECT * FROM ${this.q('app_request_logs')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('at')} >= ${this.p(2)}
-        ORDER BY ${this.q('at')} DESC
-        LIMIT ${this.p(3)}`,
-      [appId, since, limit],
-    );
+    const rows = await this.table('app_request_logs')
+      .where('app_id', appId)
+      .where('at', '>=', since)
+      .orderBy('at', 'DESC')
+      .limit(limit)
+      .get();
     return rows.map((row) => ({
       id: String(row.id),
       appId: String(row.app_id),
@@ -628,25 +604,24 @@ export class SqlAppRepository {
 
   /** The scopes an operator has approved for this app. */
   async approvedScopesFor(appId: string): Promise<readonly string[]> {
-    const rows = await this.executor.query<{ scope: string }>(
-      `SELECT ${this.q('scope')} FROM ${this.q('app_scope_approvals')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('status')} = 'approved'
-          AND ${this.q('deleted_at')} IS NULL`,
-      [appId],
-    );
-    return rows.map((row) => row.scope);
+    const rows = await this.table<{ scope: string }>('app_scope_approvals')
+      .select('scope')
+      .where('app_id', appId)
+      .where('status', 'approved')
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => String(row.scope));
   }
 
   /** Every decision on this app, approved and denied, for the review screen. */
   async decisionsFor(appId: string) {
-    const rows = await this.executor.query<{
+    const rows = await this.table<{
       id: string; scope: string; status: string; reason: string | null; decided_at: Date | null;
-    }>(
-      `SELECT * FROM ${this.q('app_scope_approvals')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('decided_at')} DESC`,
-      [appId],
-    );
+    }>('app_scope_approvals')
+      .where('app_id', appId)
+      .whereNull('deleted_at')
+      .orderBy('decided_at', 'DESC')
+      .get();
     return rows.map((row) => ({
       id: row.id,
       scope: row.scope,
@@ -673,21 +648,23 @@ export class SqlAppRepository {
     reason: string | null;
     decidedAt: Date;
   }): Promise<void> {
-    await this.runWrite(
-      `DELETE FROM ${this.q('app_scope_approvals')}
-        WHERE ${this.q('app_id')} = ${this.p(1)} AND ${this.q('scope')} = ${this.p(2)}`,
-      [input.appId, input.scope],
-    );
+    await this.table('app_scope_approvals')
+      .where('app_id', input.appId)
+      .where('scope', input.scope)
+      .delete();
 
-    const columns = ['id', 'handle', 'app_id', 'scope', 'status', 'decided_by', 'reason', 'decided_at'];
-    await this.executor.query(
-      `INSERT INTO ${this.q('app_scope_approvals')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, index) => this.p(index + 1)).join(', ')})`,
-      [
-        input.id, input.id, input.appId, input.scope, input.status,
-        input.decidedBy, input.reason, input.decidedAt,
-      ],
-    );
+    await this.table('app_scope_approvals').insert([
+      {
+        id: input.id,
+        handle: input.id,
+        app_id: input.appId,
+        scope: input.scope,
+        status: input.status,
+        decided_by: input.decidedBy,
+        reason: input.reason,
+        decided_at: input.decidedAt,
+      },
+    ]);
   }
 
   /**
@@ -699,29 +676,35 @@ export class SqlAppRepository {
    * they click.
    */
   async allApps(): Promise<readonly (App & { installCount: number })[]> {
-    const rows = await this.executor.query<AppRow & { install_count: number }>(
-      `SELECT a.*, (
-                SELECT COUNT(*) FROM ${this.q('app_installations')} i
-                 WHERE i.${this.q('app_id')} = a.${this.q('id')}
-                   AND i.${this.q('status')} = 'installed'
-                   AND i.${this.q('deleted_at')} IS NULL
-              ) AS install_count
-         FROM ${this.q('apps')} a
-        WHERE a.${this.q('deleted_at')} IS NULL
-        ORDER BY a.${this.q('created_at')} DESC`,
-      [],
+    /**
+     * The install count is a correlated subquery compiled into THIS statement's
+     * binder, so its `installed` binds in the order the SELECT list reaches it
+     * — ahead of anything in the outer WHERE. That ordering is why `scalar`
+     * takes a builder rather than a string.
+     */
+    const installCount = scalar(
+      this.table('app_installations', 'i')
+        .select(count())
+        .whereCondition(compare(col('i.app_id'), '=', col('a.id')))
+        .where('i.status', 'installed')
+        .whereNull('i.deleted_at'),
     );
+
+    const rows = await this.table<AppRow & { install_count: number }>('apps', 'a')
+      .select(star('a'), as(installCount, 'install_count'))
+      .whereNull('a.deleted_at')
+      .orderBy('a.created_at', 'DESC')
+      .get();
     return rows.map((row) => ({ ...toApp(row), installCount: Number(row.install_count ?? 0) }));
   }
 
   /** Apps with at least one restricted scope and no decision yet. */
   async awaitingReview(restricted: readonly string[]): Promise<readonly App[]> {
     if (restricted.length === 0) return [];
-    const rows = await this.executor.query<AppRow>(
-      `SELECT * FROM ${this.q('apps')} WHERE ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`,
-      [],
-    );
+    const rows = await this.table<AppRow>('apps')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     const wanted = new Set(restricted);
     const pending: App[] = [];
     for (const row of rows) {
@@ -737,11 +720,12 @@ export class SqlAppRepository {
 
   /** Kills every token an app holds for one store. Used by uninstall. */
   async revokeTokensFor(appId: string, storeId: StoreId, at: Date): Promise<number> {
-    return this.runWrite(
-      `UPDATE ${this.q('app_tokens')} SET ${this.q('revoked_at')} = ${this.p(1)}
-        WHERE ${this.q('app_id')} = ${this.p(2)} AND ${this.q('store_id')} = ${this.p(3)}
-          AND ${this.q('revoked_at')} IS NULL`,
-      [at, appId, storeId],
-    );
+    return this.table('app_tokens')
+      .where('app_id', appId)
+      .where('store_id', storeId)
+      // Already-revoked tokens are left alone, so the count is what THIS call
+      // killed rather than everything the app ever held here.
+      .whereNull('revoked_at')
+      .update({ revoked_at: at });
   }
 }

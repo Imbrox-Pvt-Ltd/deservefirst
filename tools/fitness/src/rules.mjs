@@ -837,7 +837,6 @@ const RAW_SQL_DEBT = new Set([
   // covered by this rule, so listing them is how the coverage widened without
   // failing the build on day one. Every one is now blocked from growing, and
   // the list only ever shrinks.
-  'apps/api/src/apps/infrastructure/app.repository.ts',
   'apps/api/src/billing/infrastructure/index.ts',
   'apps/api/src/functions/infrastructure/deployment.repository.ts',
 ]);

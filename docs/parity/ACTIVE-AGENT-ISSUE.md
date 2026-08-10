@@ -58,21 +58,21 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `32` |
-| **Title** | ≥20h: remaining outside shred + module-island start |
+| **Batch ID** | `33` |
+| **Title** | ≥20h: `app.repository` + finish outside + module deepen |
 | **Status** | `READY` — coding agent |
-| **Gaps in scope** | Shrink remaining outside debt (8); start module islands (14); Stream D decide `Query.table` unknown-refuse vs dated deferral; preserve B31-002/004. |
-| **Detail brief** | `docs/parity/batches/BATCH-32-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Gaps in scope** | Clear `app.repository.ts`; finish outside (billing + functions); migrate ≥2 module files; extend guarded doubles; preserve B32-002/003. |
+| **Detail brief** | `docs/parity/batches/BATCH-33-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
-| **Out of scope** | Knex/Kysely/ORM; full SQL extinction; Postgres cutover; fake §4.4.2; expanding debt without migrations |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; expanding debt without migrations |
 
-**Previous batch:** `31` — **ACCEPT** `sql-storefront-data` cleared (B30-003 closed); identity+invitation; outside **13→8**; B31-002 Guard catch; B31-004 guarded doubles; B31-003 editor `active`. Wall ~1h50m (A complete → not R9).  
-**Queued next after 32:** more module islands; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration.  
+**Previous batch:** `32` — **ACCEPT** refuse-unknown + `forStore`; outside **8→3**, modules **14→9**; redirect honesty; `moduleRecorder`. Wall ~1h05m (A–B complete → not R9).  
+**Queued next after 33:** remaining module islands; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.
 
-**Analyst 2026-08-10 Batch 31 ACCEPT:** demo collections all/auto-linen/sale/under-50 match; invitations 7; login 3 stores; debt `{14,8,22}`; R22 + ads.decide 403; page-2 OK. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-10 Batch 32 ACCEPT:** debt `{9,3,12}`; redirect 201/200/404; demo facets + LIVE_ARTICLE; B32-DB-001 closed by implement; R22 + ads.decide 403; page-2 OK. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -83,24 +83,24 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-32-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-33-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B26-DB-001**; do not regress B31-001–005  
+5. Gaps **B26-DB-001**; do not regress B32-001–006  
 
-### Implementation rules (Batch 32)
+### Implementation rules (Batch 33)
 
-1. Follow **hour-budget streams A–H** — planned work **≥ ~20h** (Batch 31 was ~1h50m — do not undersize again).  
-2. **Stream A:** migrate ≥3 remaining outside debt files.  
-3. **Stream B:** migrate ≥1–2 module debt files — **modules counter must move** unless honest blocker.  
-4. **Stream D:** implement `Query.table()` refuse-unknown **or** dated ADR/gap deferral.  
-5. Preserve B31 storeScopedTables / guarded doubles / LIVE_ARTICLE / page-2 / Guard-on-begin / INSERT tenant.  
+1. Follow **hour-budget streams A–H** — planned work **≥ ~20h** (Batches 31–32 were ~1–2h — this pack centers on `app.repository`).  
+2. **Stream A:** clear `app.repository.ts` from `RAW_SQL_DEBT`.  
+3. **Stream B:** migrate billing + functions deployment (prefer outside → 0).  
+4. **Stream C:** migrate ≥2 module debt files; modules counter must move.  
+5. Preserve refuse-unknown, `forStore`, redirect honesty, guarded doubles, page-2, LIVE_ARTICLE, Guard-on-begin, INSERT tenant.  
 6. **Stream H:** store-isolation + ads.decide.  
 7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + debt shrink proof.  
+1. Pre-handoff smoke + debt shrink proof (`app.repository` off allowlist).  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -116,22 +116,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 32: ≥~20h — remaining outside shred + module-island start.
+Current batch = Batch 33: ≥~20h — app.repository + finish outside + module deepen.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-32-AGENT-BRIEF.md.
-Shrink remaining outside RAW_SQL_DEBT; migrate ≥1–2 module islands (modules counter must move);
-decide Query.table unknown-refuse vs dated deferral (Stream D); keep B31 tenant/guard lessons,
-ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-33-AGENT-BRIEF.md.
+Clear app.repository.ts; finish remaining outside debt (billing + functions);
+migrate ≥2 module islands; keep refuse-unknown, forStore, ListEngine page-2,
+LIVE_ARTICLE, pilots, isolation + ads.decide green.
 Do not expand debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-32-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-33-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B26-DB-001, B31-*)
+- docs/parity/GAP-REGISTER.md (B26-DB-001, B32-*)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -143,22 +143,22 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 32
+batch: 33
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. N outside files; M module files; Stream D decision; debt …»
+gaps_claimed_fixed: «e.g. app.repository cleared; outside→0; N modules; …»
 gaps_not_fixed: «remaining RAW_SQL_DEBT modules=X outside=Y — or none in-scope»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «debt counters before/after»
-2. «touched surfaces + demo storefront»
-3. «ListEngine page-2 + pilots + isolation + ads.decide»
+1. «app surfaces + debt counters»
+2. «refuse-unknown / forStore intact»
+3. «ListEngine page-2 + LIVE_ARTICLE + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
-risks_or_followups: «wall vs ≥20h; Stream D; …»
+risks_or_followups: «wall vs ≥20h; …»
 extensibility_note: «…»
 standards_self_check: «R1–R32 … especially R30 / R7 / R9 / R10»
 ### END_PARITY_HANDOFF
@@ -169,13 +169,13 @@ standards_self_check: «R1–R32 … especially R30 / R7 / R9 / R10»
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify outside + module debt shrink; Stream D decided; page-2 + LIVE_ARTICLE + pilots; **≥~20h** wall honesty.  
+2. Verify `app.repository` cleared + outside/module shrink; refuse-unknown intact; page-2 + LIVE_ARTICLE + pilots; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; no unjustified debt growth (**R30**).  
 4. Spot-check gift-cards / discounts / checkout discount path.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 32 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 33 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -190,7 +190,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.22).
-Verify outside + module debt shrink; Stream D decision; ListEngine page-2; LIVE_ARTICLE; pilots; wall honesty vs ≥20h brief.
+Verify app.repository CLEARED + outside/module debt shrink; refuse-unknown; ListEngine page-2; LIVE_ARTICLE; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -206,20 +206,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 32
+batch: 33
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «debt counters + Stream D + pilots + isolation + wall vs ≥20h»
+- «app.repository + debt counters + refuse-unknown + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 32|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 33|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 32 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~1h05m but A–B+D complete (not R9). Debt `{9,3,12}`; refuse-unknown implemented; redirect 201/200/404; demo facets + blog 3; modules counter moved; R22 + ads.decide 403. |
+| Feedback for coder | Batch **33** ≥20h centered on `app.repository` (do not undersize again); finish outside billing/functions; ≥2 module files; keep B32-002/003. Soft: more moduleRecorder coverage; B28-STD-*; gift-card checkout apply. |
 
 ---
 
