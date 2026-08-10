@@ -29,7 +29,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
 
-import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField } from '@deservefirst/ui';
+import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { searchThemeResources, type ResourceMatch } from '../../app/actions/theme-resources';
 
@@ -60,6 +60,7 @@ export function ResourcePicker({
   disabled,
   helpText,
 }: ResourcePickerProps) {
+  const t = useTranslate();
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
   const [matches, setMatches] = useState<readonly ResourceMatch[]>([]);
@@ -176,7 +177,7 @@ export function ResourcePicker({
                         {match.subtitle ? ` · ${match.subtitle}` : ''}
                       </Text>
                     </BlockStack>
-                    {!match.published && <Badge tone="warning">Not published</Badge>}
+                    {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
                   </InlineStack>
                 </button>
               ))}

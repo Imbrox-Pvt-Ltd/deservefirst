@@ -24,7 +24,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
 
-import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField } from '@deservefirst/ui';
+import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import {
   resolveThemeResources,
@@ -62,6 +62,7 @@ export function ResourceListPicker({
   helpText,
   limit,
 }: ResourceListPickerProps) {
+  const t = useTranslate();
   const element = ELEMENT_TYPE[type] ?? 'product';
 
   const [chosen, setChosen] = useState<readonly ResourceMatch[]>([]);
@@ -183,7 +184,7 @@ export function ResourceListPicker({
               </BlockStack>
 
               <InlineStack gap="100" blockAlign="center">
-                {!match.published && <Badge tone="warning">Not published</Badge>}
+                {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
                 <Button
                   size="slim"
                   disabled={disabled || index === 0}
@@ -208,7 +209,7 @@ export function ResourceListPicker({
                   onClick={() => onChange(value.filter((_, at) => at !== index))}
                   accessibilityLabel={`Remove ${match.title}`}
                 >
-                  Remove
+                  {t('themes.remove')}
                 </Button>
               </InlineStack>
             </InlineStack>
@@ -269,7 +270,7 @@ export function ResourceListPicker({
                         {match.handle}
                       </Text>
                     </BlockStack>
-                    {!match.published && <Badge tone="warning">Not published</Badge>}
+                    {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
                   </InlineStack>
                 </button>
               ))}

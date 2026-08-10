@@ -15,21 +15,22 @@
  * Layer: web.
  */
 
-import { BlockStack, Card, EmptyState, Page } from '@deservefirst/ui';
+import { BlockStack, Card, EmptyState, Page, useTranslate } from '@deservefirst/ui';
 
 export interface PartnerThemesProps {
   readonly partnerId: string;
 }
 
 export function PartnerThemes(_props: PartnerThemesProps) {
+  const t = useTranslate();
   return (
-    <Page title="Themes" subtitle="Themes this organisation offers to merchants">
+    <Page title={t('themes.title')} subtitle={t('themes.partner.subtitle')}>
       <BlockStack gap="400">
         <Card padding="0">
           <EmptyState
             art="layout"
-            heading="No theme listings"
-            description="Theme listing is not part of this install yet. Nothing has been submitted, and there is no review queue for it to sit in."
+            heading={t('themes.partner.empty.title')}
+            description={t('themes.partner.empty.body')}
             detail="This page is about the themes you sell. The theme a merchant is running lives in that store’s own admin, under its Online store section, and is not managed from here."
           />
         </Card>

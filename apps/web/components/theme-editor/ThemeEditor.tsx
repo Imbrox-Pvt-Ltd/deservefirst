@@ -36,6 +36,7 @@ import {
   Select,
   Spinner,
   Text,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -87,6 +88,7 @@ export interface ThemeEditorProps {
 type EditAction = Record<string, unknown> & { kind: string };
 
 export function ThemeEditor(props: ThemeEditorProps) {
+  const t = useTranslate();
   const [sections, setSections] = useState(props.sections);
   const [version, setVersion] = useState(props.version);
   const [selectedId, setSelectedId] = useState<string | null>(props.sections[0]?.id ?? null);
@@ -149,7 +151,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
       <Box padding="400">
         <Banner
           tone="warning"
-          title="Someone else edited this template"
+          title={t('themes.editor.conflict')}
           action={{ content: 'Reload the editor', onAction: () => window.location.reload() }}
         >
           <Text as="p">
@@ -173,7 +175,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
 
       {(props.unusable?.length ?? 0) > 0 ? (
         <Box padding="300">
-          <Banner tone="warning" title="Some sections could not be read">
+          <Banner tone="warning" title={t('themes.editor.unreadable')}>
             <Text as="p">
               {props.unusable?.map((entry) => entry.type).join(', ')} — their schema is not valid
               JSON, so they cannot be configured here. The rest of the theme is unaffected.
@@ -194,7 +196,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <Box borderInlineEndWidth="025" borderColor="border" overflowY="scroll" padding="300">
           <BlockStack gap="300">
             <Select
-              label="Template"
+              label={t('themes.editor.template')}
               options={props.templates.map((path) => ({ value: path, label: readableTemplate(path) }))}
               value={props.templatePath}
               onChange={(path) => {
@@ -249,7 +251,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
           <div style={{ position: 'relative', height: '100%' }}>
             {pending ? (
               <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 2 }}>
-                <Spinner accessibilityLabel="Updating the preview" size="small" />
+                <Spinner accessibilityLabel={t('themes.editor.updatingPreview')} size="small" />
               </div>
             ) : null}
             {!props.preview.url ? (
@@ -275,7 +277,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
             <iframe
               key={previewNonce}
               src={props.preview.url}
-              title="Storefront preview"
+              title={t('themes.editor.preview')}
               style={{
                 width: '100%',
                 height: '100%',
@@ -310,7 +312,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <Box borderInlineStartWidth="025" borderColor="border" overflowY="scroll" padding="300">
           {!selected ? (
             <Text as="p" tone="subdued">
-              Choose a section on the left to configure it.
+              {t('themes.editor.chooseSection')}
             </Text>
           ) : (
             <BlockStack gap="400">
@@ -326,8 +328,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
               {!schema ? (
                 <Banner tone="warning">
                   <Text as="p">
-                    This theme has no schema for <code>{selected.type}</code>, so there is nothing to
-                    configure.
+                    {t('themes.editor.noSchema.lead')} <code>{selected.type}</code>{' '}
+                    {t('themes.editor.noSchema.tail')}
                   </Text>
                 </Banner>
               ) : (
@@ -368,7 +370,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <Box padding="300" background="surfaceSecondary" borderBlockStartWidth="025" borderColor="border">
           <InlineStack align="space-between" blockAlign="center">
             <Text as="p" tone="subdued">
-              Unsaved changes. Customers still see the published theme.
+              {t('themes.editor.dirty')}
             </Text>
             <InlineStack gap="200">
               <Button
@@ -376,11 +378,11 @@ export function ThemeEditor(props: ThemeEditorProps) {
                   startTransition(async () => {
                     const result = await discardThemeDraft(props.themeId, props.templatePath);
                     if (result.ok) window.location.reload();
-                    else setError(result.error ?? 'Those changes could not be discarded.');
+                    else setError(result.error ?? t('themes.editor.discardFailed'));
                   })
                 }
               >
-                Discard
+                {t('themes.editor.discard')}
               </Button>
               <Button
                 variant="primary"
@@ -391,12 +393,12 @@ export function ThemeEditor(props: ThemeEditorProps) {
                     if (result.ok) window.location.reload();
                     else
                       setError(
-                        result.error ?? 'Publishing failed. Your changes are still saved as a draft.',
+                        result.error ?? t('themes.editor.publishFailed'),
                       );
                   })
                 }
               >
-                Publish
+                {t('themes.publish')}
               </Button>
             </InlineStack>
           </InlineStack>
@@ -429,6 +431,7 @@ function SectionRow({
   onToggle: () => void;
   onRemove: () => void;
 }) {
+  const t = useTranslate();
   return (
     <Box
       padding="200"
@@ -451,7 +454,7 @@ function SectionRow({
             <Text as="span" variant="bodyMd" truncate>
               {schemaName}
             </Text>
-            {section.disabled ? <Badge>Hidden</Badge> : null}
+            {section.disabled ? <Badge>{t('themes.editor.hidden')}</Badge> : null}
           </InlineStack>
         </button>
 
@@ -489,12 +492,13 @@ function AddSection({
   busy: boolean;
   onAdd: (type: string) => void;
 }) {
+  const t = useTranslate();
   const [choice, setChoice] = useState('');
 
   if (addable.length === 0) {
     return (
       <Text as="p" tone="subdued" variant="bodySm">
-        This theme offers no sections for this template.
+        {t('themes.editor.noSections')}
       </Text>
     );
   }
@@ -503,7 +507,7 @@ function AddSection({
     <BlockStack gap="200">
       <Divider />
       <Select
-        label="Add a section"
+        label={t('themes.editor.addSection')}
         options={[{ value: '', label: `Choose from ${addable.length}…` }, ...addable.map((entry) => ({
           value: entry.type,
           label: entry.name,
@@ -536,6 +540,7 @@ function Blocks({
   busy: boolean;
   onSend: (action: EditAction) => void;
 }) {
+  const t = useTranslate();
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const block = section.blocks.find((entry) => entry.id === selectedBlock) ?? null;
   const definition = block ? schema.blocks?.find((entry) => entry.type === block.type) : undefined;
@@ -548,7 +553,7 @@ function Blocks({
       <Divider />
       <InlineStack align="space-between" blockAlign="center">
         <Text as="h3" variant="headingSm">
-          Blocks
+          {t('themes.editor.blocks')}
         </Text>
         <Text as="span" tone="subdued" variant="bodySm">
           {section.blocks.length}
@@ -571,13 +576,13 @@ function Blocks({
             <InlineStack gap="50" wrap={false}>
               <Button size="slim" disabled={index === 0 || busy}
                 onClick={() => onSend({ kind: 'move_block', sectionId: section.id, blockId: entry.id, toIndex: index - 1 })}
-                accessibilityLabel="Move block up">↑</Button>
+                accessibilityLabel={t('themes.editor.moveUp')}>↑</Button>
               <Button size="slim" disabled={index === section.blocks.length - 1 || busy}
                 onClick={() => onSend({ kind: 'move_block', sectionId: section.id, blockId: entry.id, toIndex: index + 1 })}
-                accessibilityLabel="Move block down">↓</Button>
+                accessibilityLabel={t('themes.editor.moveDown')}>↓</Button>
               <Button size="slim" tone="critical" disabled={busy}
                 onClick={() => onSend({ kind: 'remove_block', sectionId: section.id, blockId: entry.id })}
-                accessibilityLabel="Remove block">×</Button>
+                accessibilityLabel={t('themes.editor.removeBlock')}>×</Button>
             </InlineStack>
           </InlineStack>
         ))}
@@ -614,7 +619,7 @@ function Blocks({
         </Text>
       ) : (
         <Select
-          label="Add a block"
+          label={t('themes.editor.addBlock')}
           labelHidden
           options={[
             { value: '', label: 'Add a block…' },

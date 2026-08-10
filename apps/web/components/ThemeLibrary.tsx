@@ -30,6 +30,7 @@ import {
   Card,
   InlineStack,
   Text,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { installTheme, publishTheme, type InstallResult } from '../app/actions/themes';
@@ -49,6 +50,7 @@ export interface ThemeLibraryProps {
 export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
   const [result, setResult] = useState<InstallResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const t = useTranslate();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const live = themes.find((theme) => theme.role === 'main');
@@ -85,7 +87,7 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
     <Box padding="400">
       <BlockStack gap="400">
         <Text as="h1" variant="headingLg">
-          Themes
+          {t('themes.title')}
         </Text>
 
         {result?.ok && (
@@ -125,7 +127,7 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
           <BlockStack gap="300">
             <BlockStack gap="100">
               <Text as="h2" variant="headingMd">
-                Add a theme
+                {t('themes.add.title')}
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
                 Upload a theme archive. It is checked before anything is stored, and installing it
@@ -158,13 +160,15 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
                 <Text as="h2" variant="headingMd">
                   {live.name}
                 </Text>
-                <Badge tone="success">Live</Badge>
+                <Badge tone="success">{t('themes.live')}</Badge>
               </InlineStack>
               <Text as="p" tone="subdued" variant="bodySm">
                 What customers see now · {live.versionRef}
               </Text>
               <InlineStack gap="200">
-                <Button url={`/store/${handle}/themes/editor?theme=${live.id}`}>Customise</Button>
+                <Button url={`/store/${handle}/themes/editor?theme=${live.id}`}>
+                  {t('themes.customise')}
+                </Button>
               </InlineStack>
             </BlockStack>
           </Card>
@@ -172,12 +176,12 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
 
         <BlockStack gap="200">
           <Text as="h2" variant="headingMd">
-            Not live
+            {t('themes.notLive')}
           </Text>
 
           {others.length === 0 && (
             <Text as="p" tone="subdued" variant="bodySm">
-              Every theme on this store is live or there are no others yet.
+              {t('themes.onlyOne')}
             </Text>
           )}
 
@@ -194,7 +198,9 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
                 </BlockStack>
 
                 <InlineStack gap="200">
-                  <Button url={`/store/${handle}/themes/editor?theme=${theme.id}`}>Customise</Button>
+                  <Button url={`/store/${handle}/themes/editor?theme=${theme.id}`}>
+                    {t('themes.customise')}
+                  </Button>
                   {/**
                    * The one action that changes what customers see, and the
                    * only one on this screen that cannot be undone by pressing
@@ -209,7 +215,7 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
                       })
                     }
                   >
-                    Publish
+                    {t('themes.publish')}
                   </Button>
                 </InlineStack>
               </InlineStack>

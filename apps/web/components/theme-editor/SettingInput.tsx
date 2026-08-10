@@ -37,6 +37,7 @@ import {
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { isPickableListType, ResourceListPicker } from './ResourceListPicker';
@@ -99,6 +100,7 @@ const PICKER_TYPES: Readonly<Record<string, string>> = {
 const LIST_TYPES = new Set(['product_list', 'collection_list', 'metaobject_list']);
 
 export function SettingInput({ setting, value, onChange, disabled }: SettingInputProps) {
+  const t = useTranslate();
   const label = setting.label ?? setting.id ?? '';
   const help = setting.info;
 
@@ -387,8 +389,8 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
         autoComplete="off"
       />
       <Text as="p" tone="subdued" variant="bodySm">
-        This theme uses a <code>{setting.type}</code> setting, which this editor shows as plain
-        text for now.
+        {t('themes.editor.unknownSetting.lead')} <code>{setting.type}</code>{' '}
+        {t('themes.editor.unknownSetting.tail')}
       </Text>
     </BlockStack>
   );

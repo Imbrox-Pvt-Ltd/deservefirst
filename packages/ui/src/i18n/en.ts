@@ -511,6 +511,49 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Themes — the library and the editor. The strings that carry weight are the
+  // ones about what CUSTOMERS see: a draft is invisible to them, and publishing
+  // is the only action on either screen that changes a live shop.
+  'themes.title': 'Themes',
+  'themes.add.title': 'Add a theme',
+  'themes.live': 'Live',
+  'themes.notLive': 'Not live',
+  'themes.customise': 'Customise',
+  'themes.publish': 'Publish',
+  'themes.onlyOne': 'Every theme on this store is live or there are no others yet.',
+  'themes.loadFailed': 'Could not load themes',
+  'themes.editor.openFailed': 'The editor could not open',
+  'themes.editor.chooseSection': 'Choose a section on the left to configure it.',
+  'themes.editor.noSchema.lead': 'This theme has no schema for',
+  'themes.editor.noSchema.tail': 'so there is nothing to configure.',
+  'themes.editor.dirty': 'Unsaved changes. Customers still see the published theme.',
+  'themes.editor.discard': 'Discard',
+  'themes.editor.discardFailed': 'Those changes could not be discarded.',
+  'themes.editor.hidden': 'Hidden',
+  'themes.editor.noSections': 'This theme offers no sections for this template.',
+  'themes.editor.blocks': 'Blocks',
+  'themes.editor.publishFailed':
+    'Publishing failed. Your changes are still saved as a draft.',
+  'themes.editor.conflict': 'Someone else edited this template',
+  'themes.editor.unreadable': 'Some sections could not be read',
+  'themes.editor.template': 'Template',
+  'themes.editor.preview': 'Storefront preview',
+  'themes.editor.updatingPreview': 'Updating the preview',
+  'themes.editor.addSection': 'Add a section',
+  'themes.editor.addBlock': 'Add a block',
+  'themes.editor.moveUp': 'Move block up',
+  'themes.editor.moveDown': 'Move block down',
+  'themes.editor.removeBlock': 'Remove block',
+  'themes.notPublished': 'Not published',
+  'themes.remove': 'Remove',
+  'themes.editor.unknownSetting.lead': 'This theme uses a',
+  'themes.editor.unknownSetting.tail':
+    'setting, which this editor shows as plain text for now.',
+  'themes.partner.subtitle': 'Themes this organisation offers to merchants',
+  'themes.partner.empty.title': 'No theme listings',
+  'themes.partner.empty.body':
+    'Theme listing is not part of this install yet. Nothing has been submitted, and there is no review queue for it to sit in.',
+
   // Settings sections — the heading of every settings page, and the nav that
   // reaches them. Keyed by SECTION rather than assembled from the URL slug, so
   // a translator sees a list of page names instead of guessing at identifiers.
