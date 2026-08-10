@@ -19,9 +19,20 @@
  * Layer: infrastructure.
  */
 
-import { Binder } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import {
+  type Expression,
+  Query,
+  as,
+  caseWhen,
+  col,
+  compare,
+  isNotNull,
+  like,
+  or,
+  valueOf,
+} from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
 import {
   normaliseSearchTerm,
@@ -47,12 +58,29 @@ const SOURCES: Readonly<
       readonly table: string;
       /** How this kind decides whether customers can see it. */
       readonly publishedWhen: 'status' | 'published-at' | 'always';
+      /**
+       * The value of `status` that means public — because it is NOT the same
+       * word for every kind, and assuming it was is B31-003.
+       *
+       * A page and an article are `published`. A product is `active`, and
+       * nothing in the products table has ever held the string `published`. So
+       * a single hard-coded comparison marked every product in the theme
+       * editor's picker as unpublished, on a screen whose entire job is to say
+       * which records a merchant can safely put on a page.
+       */
+      readonly publishedValue?: string;
       /** An extra column worth showing beside the title. */
       readonly context: string | null;
     }
   >
 > = {
-  product: { table: 'products', publishedWhen: 'status', context: 'product_type' },
+  product: {
+    table: 'products',
+    publishedWhen: 'status',
+    // `active`, not `published` — see `publishedValue` above (B31-003).
+    publishedValue: 'active',
+    context: 'product_type',
+  },
   collection: { table: 'collections', publishedWhen: 'always', context: null },
   page: { table: 'pages', publishedWhen: 'status', context: null },
   blog: { table: 'blogs', publishedWhen: 'always', context: null },
@@ -60,15 +88,27 @@ const SOURCES: Readonly<
   link_list: { table: 'menus', publishedWhen: 'always', context: null },
 };
 
+/** Every table `SOURCES` can name. All store-scoped, so all injected. */
+const SCOPED_TABLES = [...new Set(Object.values(SOURCES).map((source) => source.table))];
+
 export class SqlEditorResources {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The Query Adapter. Every table `SOURCES` names is declared here, so the
+     * tenant predicate is injected rather than written — which is what makes
+     * `storeId` disappear from both statements below.
+     *
+     * The list is DERIVED from `SOURCES` rather than typed out beside it. A
+     * second list would be a second thing to keep in step, and a table added to
+     * `SOURCES` and forgotten here would read across every store on the
+     * platform. That is B31-002, exactly.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: SCOPED_TABLES,
+    }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
 
   /**
    * The records a list setting already names.
@@ -85,35 +125,47 @@ export class SqlEditorResources {
   async resolve(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]> {
     if (handles.length === 0) return [];
 
-    const storeId = requireStoreContext('storefront.editor.resources').storeId;
+    // The tenant is injected, but a call with none in context is still a bug
+    // in the caller and says so here rather than failing further down.
+    requireStoreContext('storefront.editor.resources');
     const source = SOURCES[type];
-    const bind = new Binder(this.dialect);
 
-    const sql = `SELECT ${this.q('handle')} AS handle, ${this.q('title')} AS title,
-                        ${this.contextColumn(source)} AS context,
-                        ${this.publishedExpression(source)} AS published
-                   FROM ${this.q(source.table)}
-                  WHERE ${this.q('store_id')} = ${bind.add(storeId)}
-                    AND ${this.q('deleted_at')} IS NULL
-                    AND ${this.q('handle')} IN (${bind.addAll(handles)})`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.query
+      .table<Row>(source.table)
+      .select(
+        as(col('handle'), 'handle'),
+        as(col('title'), 'title'),
+        as(this.contextColumn(source), 'context'),
+        as(this.publishedExpression(source), 'published'),
+      )
+      .whereNull('deleted_at')
+      .whereIn('handle', handles)
+      .get();
 
     const found = new Map(rows.map((row) => [String(row.handle), this.toMatch(row)]));
     return handles.map((handle) => found.get(handle)).filter((match): match is ResourceMatch => !!match);
   }
 
-  private contextColumn(source: (typeof SOURCES)[SearchableType]): string {
-    return source.context ? this.q(source.context) : `''`;
+  /** The secondary line, or a bound empty string when the source has none. */
+  private contextColumn(source: (typeof SOURCES)[SearchableType]): Expression {
+    return source.context ? col(source.context) : valueOf('');
   }
 
-  private publishedExpression(source: (typeof SOURCES)[SearchableType]): string {
-    return source.publishedWhen === 'status'
-      ? `CASE WHEN ${this.q('status')} = 'published' THEN 1 ELSE 0 END`
-      : source.publishedWhen === 'published-at'
-        ? `CASE WHEN ${this.q('published_at')} IS NOT NULL THEN 1 ELSE 0 END`
-        : '1';
+  /**
+   * Whether the record is public, as 1 or 0.
+   *
+   * `always` is a bound 1 rather than a literal, so this projection never puts
+   * a value into the statement text — the property the adapter is for.
+   */
+  private publishedExpression(source: (typeof SOURCES)[SearchableType]): Expression {
+    if (source.publishedWhen === 'status') {
+      const live = source.publishedValue ?? 'published';
+      return caseWhen([{ when: compare(col('status'), '=', live), then: 1 }], 0);
+    }
+    if (source.publishedWhen === 'published-at') {
+      return caseWhen([{ when: isNotNull(col('published_at')), then: 1 }], 0);
+    }
+    return valueOf(1);
   }
 
   private toMatch(row: Row): ResourceMatch {
@@ -128,26 +180,31 @@ export class SqlEditorResources {
   }
 
   async search(type: SearchableType, term: string): Promise<readonly ResourceMatch[]> {
-    const storeId = requireStoreContext('storefront.editor.resources').storeId;
+    requireStoreContext('storefront.editor.resources');
     const source = SOURCES[type];
     const search = normaliseSearchTerm(term);
 
-    const bind = new Binder(this.dialect);
-
-    const published = this.publishedExpression(source);
-    const context = this.contextColumn(source);
-
     /**
-     * Bound in the order the placeholders appear in the finished statement.
-     *
-     * The store predicate comes first in the SQL, so it is added first here.
-     * Building the filter above the statement read naturally and was wrong: its
-     * values were bound before the store id, so on MySQL — where each `?` takes
-     * the NEXT value — the store predicate would have been compared against the
-     * merchant's search term. `Binder` caught it on the count; the ordering was
-     * the real defect underneath.
+     * The bind ORDER used to be this method's whole problem, and it is now
+     * nobody's. Building the filter above the statement read naturally and was
+     * wrong: its values were bound before the store id, so on MySQL — where
+     * each `?` takes the NEXT value — the store predicate was compared against
+     * the merchant's search term. Conditions are values now and the adapter
+     * compiles them in the order it emits them, so writing them in a different
+     * order than they appear cannot arise.
      */
-    const store = bind.add(storeId);
+    const query = this.query
+      .table<Row>(source.table)
+      .select(
+        as(col('handle'), 'handle'),
+        as(col('title'), 'title'),
+        as(this.contextColumn(source), 'context'),
+        as(this.publishedExpression(source), 'published'),
+      )
+      .whereNull('deleted_at')
+      .whereNotNull('handle')
+      .orderBy('title', 'ASC')
+      .limit(SEARCH_LIMIT);
 
     /**
      * Matched on title AND handle, because merchants search for both.
@@ -156,31 +213,16 @@ export class SqlEditorResources {
      * somebody pasting from a URL has the handle. Matching only the title would
      * fail the second, which is the case the picker exists to fix.
      *
-     * No `ESCAPE` clause: backslash is already the default for `LIKE` in both
-     * MySQL and Postgres, and `normaliseSearchTerm` has escaped the wildcards
-     * with it. Spelling it out put a quoted backslash inside the statement,
-     * which is exactly the shape that confuses anything scanning SQL for
-     * placeholders — including our own placeholder count.
+     * `normaliseSearchTerm` has already escaped the merchant's wildcards with a
+     * backslash, which is the default escape on both engines — so the pattern
+     * arrives finished and `like` takes it as it is.
      */
-    const filter =
-      search === ''
-        ? ''
-        : `AND (${this.q('title')} LIKE ${bind.add(`%${search}%`)}
-             OR ${this.q('handle')} LIKE ${bind.add(`%${search}%`)})`;
+    if (search !== '') {
+      const pattern = `%${search}%`;
+      query.whereCondition(or(like(col('title'), pattern), like(col('handle'), pattern)));
+    }
 
-    const sql = `SELECT ${this.q('handle')} AS handle, ${this.q('title')} AS title,
-                        ${context} AS context, ${published} AS published
-                   FROM ${this.q(source.table)}
-                  WHERE ${this.q('store_id')} = ${store}
-                    AND ${this.q('deleted_at')} IS NULL
-                    AND ${this.q('handle')} IS NOT NULL
-                    ${filter}
-                  ORDER BY ${this.q('title')} ASC
-                  LIMIT ${SEARCH_LIMIT}`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-
+    const rows = await query.get();
     return rows.map((row) => this.toMatch(row));
   }
 }

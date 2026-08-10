@@ -352,7 +352,46 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
-## Coding agent filled fields
+**Batch 31 — clear sql-storefront-data facet engine + identity/invitation**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T04:56:43Z` |
+| ended_at | `2026-08-10T06:47:00Z` |
+| Wall | **1 hour 50 minutes** against a ≥20h pack, measured from the Batch 30 commit. Well short of the floor and reported as measured — skipped streams listed below. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1922 tests, 0 fail** · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Clear `sql-storefront-data`** | **yes — file cleared** | B | The facet/criteria engine is on the adapter; the allowlist entry is gone. Closes B30-003. Found and fixed **B31-002** and **B31-004** on the way. |
+| **B · Auth identity + invitation** | yes | B | Both cleared, 1061 lines and 247 constructs to zero. B17-006 filters preserved and falsified live. |
+| **C · Adjacent neighbour** | yes — **two** | B | `storefront-submissions` and `sql-editor-resources`. The second surfaced **B31-003**. |
+| **D · Counters** | yes | B | outside **13 → 8**; modules 14 (no module file in scope). |
+| **E · Regression** | yes | B | Gift-card partial spend + contention, discount claim/release, ListEngine page-2, `LIVE_ARTICLE`, collection facets, Guard-on-`begin`, INSERT tenant, SET order. |
+| **F · Standards** | n/a | B | No request/order transition or Products filter semantics touched. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` **403** on both operator routes, QueryGuard not bypassed — and now not bypassable by the tests either. |
+
+### What this pass actually found
+
+**The migration broke tenant isolation, and the guard is what caught it** (B31-002). Twelve tables migrated onto the adapter without being declared store-scoped, so they were read with no tenant term. That did not leak: the QueryGuard refused every one of them and the storefront returned **500 on every path**. The boundary held by the layer built for it, and not by the list that was wrong. Omission is the only way out of tenant scope nobody has to type — `scope: 'none'` is a word in the source, a missing list entry looks exactly like a table that is fine.
+
+**1917 tests passed green against a completely broken storefront** (B31-004). The doubles were bare objects with a `query` method while the server's executor is wrapped by the guard. That gap is now closed, and closing it is worth more than the migration it caught: reintroducing B31-002 fails 20 tests instead of none.
+
+**Every product in the theme editor read as unpublished** (B31-003), because the picker compared `status` to `'published'` for every kind and a product is `active`. Pre-existing, surfaced by migrating the file, fixed under migrate-on-touch. 0 of 8 before, 5 of 8 after.
+
+### Debt left explicit
+
+- **22 files still author SQL** — **14 modules, 8 outside**. The modules counter did not move: no module file was in scope this batch.
+- No Postgres server — dialect-tested only.
+- B25-005 still capture-blocked; Stream G not applicable.
+- **The wall is 1h50m, not ≥20h.** Streams F and G were not applicable rather than skipped; nothing else in the brief was left undone, and Stream C was taken twice rather than once.
+
+---
+
+### Batch 30, kept for the record
 
 **Batch 30 — sql-storefront-data + auth identity cluster**
 

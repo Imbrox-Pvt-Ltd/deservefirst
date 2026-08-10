@@ -491,6 +491,15 @@ test('the contact insert has one placeholder per value', async () => {
    * Reusing a placeholder for both timestamps produced seven placeholders and
    * six values, which MariaDB reported as a syntax error near the end of the
    * statement. Found by submitting a real form, so it is pinned here.
+   *
+   * **Batch 31 moved this insert onto the Query Adapter**, which changes two
+   * things this test now asserts rather than the one it used to. The store is
+   * INJECTED from the ambient context instead of being passed as the second
+   * value, so it is no longer at a fixed position — the property is that it is
+   * bound at all and never came from the caller. And the double needs an
+   * `execute`: the adapter refuses a runner that cannot report affected rows,
+   * because an insert nobody counted is an insert nobody can say happened. The
+   * old code went through `query` and could not tell.
    */
   const { SqlStorefrontSubmissions } = await import(
     '../../../dist/storefront/infrastructure/index.js'
@@ -503,7 +512,10 @@ test('the contact insert has one placeholder per value', async () => {
   const submissions = new SqlStorefrontSubmissions(
     {}, {},
     contacts,
-    { query: async (sql, params) => { captured = { sql, params }; return []; } },
+    {
+      query: async (sql, params) => { captured = { sql, params }; return []; },
+      execute: async (sql, params) => { captured = { sql, params }; return { affectedRows: 1 }; },
+    },
     () => 'msg_1', 'USD',
   );
 
@@ -513,5 +525,11 @@ test('the contact insert has one placeholder per value', async () => {
 
   const placeholders = (captured.sql.match(/\$\d+|\?/g) ?? []).length;
   assert.equal(placeholders, captured.params.length, `${placeholders} placeholders, ${captured.params.length} values`);
-  assert.equal(captured.params[1], 'store_1', 'the store comes from the context, not an argument');
+
+  // The tenant is in the statement, and it came from the context — the method
+  // is never handed a store and never writes the column itself.
+  // Quote-agnostic: this double runs the default (Postgres) dialect, and the
+  // column is the assertion — not how the engine happens to spell it.
+  assert.match(captured.sql, /["`]store_id["`]/, captured.sql);
+  assert.ok(captured.params.includes('store_1'), JSON.stringify(captured.params));
 });

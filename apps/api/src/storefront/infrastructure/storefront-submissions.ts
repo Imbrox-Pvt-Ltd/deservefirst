@@ -22,6 +22,7 @@ import { money } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { Query } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
 import type { StorefrontSubmissions } from '../api/storefront-ports';
 
@@ -92,15 +93,15 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     private readonly newId: () => string,
     private readonly currency: string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * The Query Adapter. `contact_messages` is declared store-scoped, so the
+     * tenant predicate is injected into the INSERT's VALUES rather than being
+     * one more column this method has to remember (B28-003).
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['contact_messages'],
+    }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
 
   /**
    * Sends a draft the shopper assembled themselves.
@@ -216,25 +217,36 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     readonly body: string;
     readonly sourcePath?: string | null;
   }): Promise<void> {
-    const storeId = requireStoreContext('storefront.contact').storeId;
-
     /**
-     * One placeholder per value, and the timestamp passed twice.
+     * The store is no longer named here.
      *
-     * Reusing `p(6)` for both timestamps produced seven placeholders and six
-     * values — which a positional dialect would have caught and a `?` dialect
-     * reported as a syntax error near the end of the statement. Found by
-     * submitting a real form, not by reading.
+     * `contact_messages` is store-scoped, so the adapter takes the tenant from
+     * the ambient context and writes it into the VALUES itself — and refuses a
+     * row that names a different one. `requireStoreContext` stays because a
+     * contact form submitted with no store in context is a bug worth a loud
+     * failure rather than an insert the adapter would refuse later.
+     *
+     * The comment this replaces is worth keeping in mind rather than in code:
+     * the hand-built version reused `p(6)` for both timestamps and produced
+     * seven placeholders for six values, which a `?` dialect reported as a
+     * syntax error near the end of the statement. Counting placeholders is
+     * exactly the clerical work the adapter exists to take away.
      */
+    requireStoreContext('storefront.contact');
+
     const now = new Date();
-    await this.executor.query(
-      `INSERT INTO ${this.q('contact_messages')}
-         (${this.q('id')}, ${this.q('store_id')}, ${this.q('email')}, ${this.q('name')},
-          ${this.q('body')}, ${this.q('source_path')}, ${this.q('status')}, ${this.q('version')},
-          ${this.q('created_at')}, ${this.q('updated_at')})
-       VALUES (${this.p(1)}, ${this.p(2)}, ${this.p(3)}, ${this.p(4)}, ${this.p(5)}, ${this.p(6)},
-               'new', 1, ${this.p(7)}, ${this.p(8)})`,
-      [this.newId(), storeId, input.email, input.name, input.body, input.sourcePath ?? null, now, now],
-    );
+    await this.query.table('contact_messages').insert([
+      {
+        id: this.newId(),
+        email: input.email,
+        name: input.name,
+        body: input.body,
+        source_path: input.sourcePath ?? null,
+        status: 'new',
+        version: 1,
+        created_at: now,
+        updated_at: now,
+      },
+    ]);
   }
 }
