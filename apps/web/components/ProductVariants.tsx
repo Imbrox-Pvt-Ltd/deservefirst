@@ -26,6 +26,7 @@ import {
   Tag,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { saveVariants, setProductOptions } from '../app/actions/products';
@@ -37,6 +38,7 @@ interface OptionDraft {
 }
 
 export function ProductVariants({ handle, product }: { handle: string; product: ProductDto }) {
+  const t = useTranslate();
   const router = useRouter();
 
   const [options, setOptions] = useState<OptionDraft[]>(() => optionsFrom(product));
@@ -95,7 +97,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
   return (
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not save">
+        <Banner tone="critical" title={t('variants.failed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
@@ -104,14 +106,14 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
         <Box padding="400">
           <BlockStack gap="400">
             <InlineStack align="space-between" blockAlign="center">
-              <Text as="h2" variant="headingSm">Options</Text>
+              <Text as="h2" variant="headingSm">{t('variants.options.title')}</Text>
               {options.length < 3 ? (
                 <Button
                   size="slim"
                   disabled={pending}
                   onClick={() => setOptions((current) => [...current, { name: '', values: [] }])}
                 >
-                  Add option
+                  {t('variants.options.add')}
                 </Button>
               ) : null}
             </InlineStack>
@@ -148,10 +150,10 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
             {optionsDirty ? (
               <InlineStack gap="200">
                 <Button variant="primary" loading={pending} onClick={applyOptions}>
-                  Save options
+                  {t('variants.options.save')}
                 </Button>
                 <Button disabled={pending} onClick={() => setOptions(optionsFrom(product))}>
-                  Discard
+                  {t('variants.options.discard')}
                 </Button>
               </InlineStack>
             ) : null}
@@ -164,11 +166,11 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
               <Text as="h2" variant="headingSm">
-                Variants <Badge>{String(product.variants.length)}</Badge>
+                {t('variants.title')} <Badge>{String(product.variants.length)}</Badge>
               </Text>
               {rowsDirty ? (
                 <Button size="slim" variant="primary" loading={pending} onClick={applyRows}>
-                  Save variants
+                  {t('variants.save')}
                 </Button>
               ) : null}
             </InlineStack>
@@ -177,10 +179,10 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
           {/* Column headings once, rather than a label on all six rows. */}
           <Box padding="300" paddingInlineStart="400" paddingInlineEnd="400" background="surfaceSecondary">
             <div style={VARIANT_GRID}>
-              <Text as="span" variant="bodySm" tone="subdued">Variant</Text>
+              <Text as="span" variant="bodySm" tone="subdued">{t('variants.column.variant')}</Text>
               <Text as="span" variant="bodySm" tone="subdued">SKU</Text>
-              <Text as="span" variant="bodySm" tone="subdued">Price</Text>
-              <Text as="span" variant="bodySm" tone="subdued">Available</Text>
+              <Text as="span" variant="bodySm" tone="subdued">{t('variants.column.price')}</Text>
+              <Text as="span" variant="bodySm" tone="subdued">{t('variants.column.available')}</Text>
             </div>
           </Box>
 
@@ -207,7 +209,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
                 />
 
                 <TextField
-                  label="Price"
+                  label={t('variants.column.price')}
                   labelHidden
                   type="number"
                   prefix={row.price.currency}
@@ -224,7 +226,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
                 />
 
                 <TextField
-                  label="Available"
+                  label={t('variants.column.available')}
                   labelHidden
                   type="number"
                   value={String(row.inventoryQuantity)}
@@ -258,6 +260,7 @@ function OptionRow({
   onChange: (next: OptionDraft) => void;
   onRemove: () => void;
 }) {
+  const t = useTranslate();
   const [entry, setEntry] = useState('');
 
   const add = () => {
@@ -279,16 +282,16 @@ function OptionRow({
         <InlineStack gap="300" blockAlign="end">
           <Box minWidth="220px">
             <TextField
-              label="Option name"
+              label={t('variants.options.name')}
               value={option.name}
-              placeholder="Size"
+              placeholder={t('variants.options.namePlaceholder')}
               autoComplete="off"
               disabled={disabled}
               onChange={(value) => onChange({ ...option, name: value })}
             />
           </Box>
           <Button variant="tertiary" tone="critical" disabled={disabled} onClick={onRemove}>
-            Remove
+            {t('variants.remove')}
           </Button>
         </InlineStack>
 
@@ -310,10 +313,10 @@ function OptionRow({
         <InlineStack gap="200" blockAlign="end">
           <Box minWidth="220px">
             <TextField
-              label="Add a value"
+              label={t('variants.options.addValue')}
               labelHidden
               value={entry}
-              placeholder="Small"
+              placeholder={t('variants.options.valuePlaceholder')}
               autoComplete="off"
               disabled={disabled}
               onChange={setEntry}

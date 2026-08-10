@@ -23,6 +23,7 @@ import {
   Text,
   TextField,
   useAction,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -41,6 +42,7 @@ import {
 type Phase = 'idle' | 'enrolling' | 'codes' | 'disabling' | 'regenerating';
 
 export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolean }) {
+  const t = useTranslate();
   const [enabled, setEnabled] = useState(initiallyEnabled);
   const [phase, setPhase] = useState<Phase>('idle');
   const [secret, setSecret] = useState('');
@@ -91,13 +93,13 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
         <InlineStack align="space-between" blockAlign="start">
           <BlockStack gap="100">
             <Text as="h2" variant="headingMd">
-              Two-step authentication
+              {t('twoStep.title')}
             </Text>
             <Text as="p" variant="bodyMd" tone="subdued">
-              A code from your phone as well as your password.
+              {t('twoStep.subtitle')}
             </Text>
           </BlockStack>
-          <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? 'On' : 'Off'}</Badge>
+          <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? t('twoStep.on') : t('twoStep.off')}</Badge>
         </InlineStack>
 
         {error ? <Banner tone="critical">{error}</Banner> : null}
@@ -105,9 +107,8 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
         {phase === 'codes' ? (
           <BlockStack gap="300">
             {/* Said BEFORE the list, not under it. */}
-            <Banner tone="warning" title="Save these now">
-              This is the only time these codes are shown. Each one works once, and they are
-              how you get in if you lose your phone.
+            <Banner tone="warning" title={t('twoStep.codes.saveNow')}>
+              {t('twoStep.codes.warning')}
             </Banner>
             <Box background="surfaceSecondary" padding="400" borderRadius="200">
               <BlockStack gap="100">
@@ -120,7 +121,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
             </Box>
             <InlineStack>
               <Button variant="primary" onClick={() => setPhase('idle')}>
-                I have saved them
+                {t('twoStep.codes.saved')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -129,7 +130,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
         {phase === 'enrolling' ? (
           <BlockStack gap="400">
             <Text as="p" variant="bodyMd">
-              Add this key to your authenticator app, then enter the six-digit code it shows.
+              {t('twoStep.enrol.help')}
             </Text>
             {/**
              * The key as text rather than only a QR image. Somebody setting this
@@ -142,7 +143,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
               </Text>
             </Box>
             <TextField
-              label="Six-digit code"
+              label={t('twoStep.field.code')}
               value={code}
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -150,9 +151,9 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
             />
             <InlineStack gap="200">
               <Button variant="primary" loading={confirm.pending} onClick={() => void confirm.run()}>
-                Turn on
+                {t('twoStep.turnOn')}
               </Button>
-              <Button onClick={() => { setPhase('idle'); setError(null); }}>Cancel</Button>
+              <Button onClick={() => { setPhase('idle'); setError(null); }}>{t('twoStep.cancel')}</Button>
             </InlineStack>
           </BlockStack>
         ) : null}
@@ -165,7 +166,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
                 : 'Enter your password to issue new recovery codes. The old ones stop working.'}
             </Text>
             <TextField
-              label="Current password"
+              label={t('twoStep.field.password')}
               type="password"
               value={password}
               autoComplete="current-password"
@@ -174,7 +175,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
             <InlineStack gap="200">
               {phase === 'disabling' ? (
                 <Button tone="critical" loading={turnOff.pending} onClick={() => void turnOff.run()}>
-                  Turn off
+                  {t('twoStep.turnOff')}
                 </Button>
               ) : (
                 <Button
@@ -182,11 +183,11 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
                   loading={newCodes.pending}
                   onClick={() => void newCodes.run()}
                 >
-                  Issue new codes
+                  {t('twoStep.codes.issue')}
                 </Button>
               )}
               <Button onClick={() => { setPhase('idle'); setError(null); setPassword(''); }}>
-                Cancel
+                {t('twoStep.cancel')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -197,13 +198,13 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
             {enabled ? (
               <>
                 <Button tone="critical" onClick={() => setPhase('disabling')}>
-                  Turn off
+                  {t('twoStep.turnOff')}
                 </Button>
-                <Button onClick={() => setPhase('regenerating')}>New recovery codes</Button>
+                <Button onClick={() => setPhase('regenerating')}>{t('twoStep.codes.new')}</Button>
               </>
             ) : (
               <Button variant="primary" loading={begin.pending} onClick={() => void begin.run()}>
-                Turn on
+                {t('twoStep.turnOn')}
               </Button>
             )}
           </InlineStack>

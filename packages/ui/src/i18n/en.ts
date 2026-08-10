@@ -511,6 +511,59 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Product detail — the fields a merchant edits. `handle` carries the warning
+  // about redirects because changing a URL silently is how links die.
+  'product.field.title': 'Title',
+  'product.field.description': 'Description',
+  'product.field.price': 'Price',
+  'product.field.compareAt': 'Compare-at price',
+  'product.field.productType': 'Product type',
+  'product.field.vendor': 'Vendor',
+  'product.field.handle': 'Handle',
+  'product.field.handle.help':
+    'Changing this records a 301 automatically, so existing links keep working.',
+  'product.field.status': 'Status',
+  'product.field.onlineStore': 'Online Store',
+  'product.metafields.category': 'Category metafields',
+
+  // Variants — options and the combinations they produce.
+  'variants.options.title': 'Options',
+  'variants.options.add': 'Add option',
+  'variants.options.save': 'Save options',
+  'variants.options.discard': 'Discard',
+  'variants.options.name': 'Option name',
+  'variants.options.namePlaceholder': 'Size',
+  'variants.options.addValue': 'Add a value',
+  'variants.options.valuePlaceholder': 'Small',
+  'variants.title': 'Variants',
+  'variants.save': 'Save variants',
+  'variants.column.variant': 'Variant',
+  'variants.column.price': 'Price',
+  'variants.column.available': 'Available',
+  'variants.remove': 'Remove',
+  'variants.failed': 'Could not save',
+
+  // Two-step authentication. Every string here is about a moment that cannot be
+  // repeated: recovery codes are shown once, and a merchant who dismisses them
+  // without saving is locked out of their own shop.
+  'twoStep.title': 'Two-step authentication',
+  'twoStep.subtitle': 'A code from your phone as well as your password.',
+  'twoStep.enrol.help':
+    'Add this key to your authenticator app, then enter the six-digit code it shows.',
+  'twoStep.codes.saved': 'I have saved them',
+  'twoStep.codes.new': 'New recovery codes',
+  'twoStep.codes.saveNow': 'Save these now',
+  'twoStep.codes.warning':
+    'This is the only time these codes are shown. Each one works once, and they are how you get in if you lose your phone.',
+  'twoStep.on': 'On',
+  'twoStep.off': 'Off',
+  'twoStep.codes.issue': 'Issue new codes',
+  'twoStep.turnOn': 'Turn on',
+  'twoStep.turnOff': 'Turn off',
+  'twoStep.cancel': 'Cancel',
+  'twoStep.field.code': 'Six-digit code',
+  'twoStep.field.password': 'Current password',
+
   // Request refusals — **B28-STD-002 / R32**. The API sends a `reason` and
   // `params`; these are what a screen renders from them. The English here is a
   // TRANSLATION of the refusal, not the refusal itself, which is the whole

@@ -32,12 +32,14 @@ import {
   TimelinePanel,
   TranslationsPanel,
   type DetailSection,
+  useTranslate,
 } from '@deservefirst/ui';
 
 /** Panels this entity earned, in the order detailPanelsFor() returns them. */
 const PANELS = ['tags', 'metafields', 'seo', 'translations', 'timeline'] as const;
 
 export function ProductDetail({ handle, product }: { handle: string; product: ProductDto }) {
+  const t = useTranslate();
   const router = useRouter();
 
   const [saved, setSaved] = useState(product);
@@ -99,13 +101,13 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
       content: (
         <BlockStack gap="300">
           <TextField
-            label="Title"
+            label={t('product.field.title')}
             autoComplete="off"
             value={draft.title}
             onChange={(value) => set('title', value)}
           />
           <TextField
-            label="Description"
+            label={t('product.field.description')}
             autoComplete="off"
             multiline={5}
             value={draft.description}
@@ -129,14 +131,14 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
         <BlockStack gap="300">
           <FieldPair>
             <TextField
-              label="Price"
+              label={t('product.field.price')}
               autoComplete="off"
               prefix={draft.price.currency}
               value={draft.price.amount}
               onChange={(value) => set('price', { ...draft.price, amount: value })}
             />
             <TextField
-              label="Compare-at price"
+              label={t('product.field.compareAt')}
               autoComplete="off"
               prefix={draft.price.currency}
               value={draft.compareAtPrice?.amount ?? ''}
@@ -159,21 +161,21 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
       content: (
         <BlockStack gap="300">
           <TextField
-            label="Product type"
+            label={t('product.field.productType')}
             autoComplete="off"
             value={draft.productType ?? ''}
             onChange={(value) => set('productType', value || null)}
           />
           <TextField
-            label="Vendor"
+            label={t('product.field.vendor')}
             autoComplete="off"
             value={draft.vendor ?? ''}
             onChange={(value) => set('vendor', value || null)}
           />
           <TextField
-            label="Handle"
+            label={t('product.field.handle')}
             autoComplete="off"
-            helpText="Changing this records a 301 automatically, so existing links keep working."
+            helpText={t('product.field.handle.help')}
             value={draft.handle}
             onChange={(value) => set('handle', value)}
           />
@@ -187,7 +189,7 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
       content: (
         <BlockStack gap="300">
           <Select
-            label="Status"
+            label={t('product.field.status')}
             options={[
               { label: 'Draft', value: 'draft' },
               { label: 'Active', value: 'active' },
@@ -201,7 +203,7 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
             and a product with no price cannot go live.
           </Text>
           <Checkbox
-            label="Online Store"
+            label={t('product.field.onlineStore')}
             checked={draft.publishedChannels.includes('online-store')}
             onChange={(checked) =>
               set(
@@ -271,7 +273,7 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
         tabs: (
           <BlockStack gap="400">
             <MetafieldsPanel
-              title="Category metafields"
+              title={t('product.metafields.category')}
               fields={[
                 {
                   definitionId: 'color',
