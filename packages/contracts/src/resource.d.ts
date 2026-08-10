@@ -25,6 +25,12 @@ export interface FieldDefinition {
     readonly searchable?: boolean;
     readonly translatable?: boolean;
     readonly visibility?: Visibility;
+    /**
+     * Mass-assignment allow-list for HTTP create/patch (§4.10 / §13.2).
+     * Only fields marked writable are accepted from a request body; id, timestamps,
+     * computed inventory, and internal notes stay out unless explicitly opted in.
+     */
+    readonly writable?: boolean;
     /** For `enum`. */
     readonly values?: readonly string[];
     /** For `reference` — the target entity name. */

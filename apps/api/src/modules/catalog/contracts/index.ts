@@ -8,12 +8,16 @@
 
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
+import { PRODUCT_STATUS_VALUES, type ProductStatus } from '../domain';
+
+export { PRODUCT_STATUS, PRODUCT_STATUS_VALUES, type ProductStatus } from '../domain';
+
 /** Published shape of a product, as other modules see it. */
 export interface ProductSummary {
   readonly id: string;
   readonly handle: string;
   readonly title: string;
-  readonly status: 'draft' | 'active' | 'archived';
+  readonly status: ProductStatus;
   readonly vendor: string | null;
   readonly priceAmountMinor: string;
   readonly currency: string;
@@ -48,25 +52,42 @@ export const productResource: ResourceDefinition = {
       name: 'title',
       type: 'string',
       required: true,
+      writable: true,
       filterable: true,
       sortable: true,
       searchable: true,
       translatable: true,
     },
-    { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true, translatable: true },
-    { name: 'description', type: 'richtext', translatable: true },
+    {
+      name: 'handle',
+      type: 'handle',
+      writable: true,
+      unique: true,
+      indexed: true,
+      filterable: true,
+      translatable: true,
+    },
+    { name: 'description', type: 'richtext', writable: true, translatable: true },
     {
       name: 'status',
       type: 'enum',
-      values: ['draft', 'active', 'archived'],
+      values: PRODUCT_STATUS_VALUES,
+      writable: true,
       filterable: true,
       sortable: true,
       indexed: true,
     },
-    { name: 'vendor', type: 'string', filterable: true, sortable: true, searchable: true },
-    { name: 'productType', type: 'string', filterable: true, sortable: true, searchable: true },
+    { name: 'vendor', type: 'string', writable: true, filterable: true, sortable: true, searchable: true },
+    {
+      name: 'productType',
+      type: 'string',
+      writable: true,
+      filterable: true,
+      sortable: true,
+      searchable: true,
+    },
     { name: 'sku', type: 'string', filterable: true, searchable: true, indexed: true },
-    { name: 'price', type: 'money', filterable: true, sortable: true },
+    { name: 'price', type: 'money', required: true, writable: true, filterable: true, sortable: true },
     { name: 'compareAtPrice', type: 'money' },
     { name: 'costPerItem', type: 'money', visibility: 'private' },
     { name: 'inventoryQuantity', type: 'integer', filterable: true, sortable: true },

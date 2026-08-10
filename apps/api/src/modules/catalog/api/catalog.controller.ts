@@ -13,7 +13,9 @@
 import { moneyFromDecimalString } from '@deservefirst/contracts';
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
-import type { CollectionService, ProductService } from '../application';
+import { parseResourceBody } from '../../../core/http/resource-body';
+import type { CollectionService, CreateProductInput, ProductService } from '../application';
+import { productResource } from '../contracts';
 import { ProductInvariantError, type Collection, type Condition } from '../domain';
 import { toProductDto } from './product.controller';
 
@@ -56,18 +58,11 @@ export function catalogController(services: CatalogServices): ModuleController {
       permission: 'catalog.write',
       status: 201,
       handle: async (request) => {
-        const { body } = request;
-        return toProductDto(
-          await products(request).create({
-            title: String(body.title ?? ''),
-            description: body.description === undefined ? undefined : String(body.description),
-            handle: body.handle === undefined ? undefined : String(body.handle),
-            vendor: (body.vendor ?? null) as string | null,
-            productType: (body.productType ?? null) as string | null,
-            price: parseMoney(body.price),
-            status: body.status as 'draft' | 'active' | 'archived' | undefined,
-          }),
-        );
+        const fields = parseResourceBody(productResource, request.body, {
+          mode: 'create',
+          parseMoney: (value) => parseMoney(value),
+        }) as unknown as CreateProductInput;
+        return toProductDto(await products(request).create(fields));
       },
     },
     {
@@ -83,22 +78,16 @@ export function catalogController(services: CatalogServices): ModuleController {
       path: '/products/:id',
       permission: 'catalog.write',
       handle: async (request) => {
-        const { body } = request;
+        const fields = parseResourceBody(productResource, request.body, {
+          mode: 'patch',
+          parseMoney: (value) => parseMoney(value),
+        }) as unknown as Omit<CreateProductInput, 'title' | 'price'> &
+          Partial<Pick<CreateProductInput, 'title' | 'price'>>;
         return toProductDto(
           await products(request).update({
             id: request.params.id!,
             expectedVersion: expectedVersion(request),
-            ...(body.title === undefined ? {} : { title: String(body.title) }),
-            ...(body.description === undefined ? {} : { description: String(body.description) }),
-            ...(body.handle === undefined ? {} : { handle: String(body.handle) }),
-            ...(body.status === undefined
-              ? {}
-              : { status: body.status as 'draft' | 'active' | 'archived' }),
-            ...(body.vendor === undefined ? {} : { vendor: body.vendor as string | null }),
-            ...(body.productType === undefined
-              ? {}
-              : { productType: body.productType as string | null }),
-            ...(body.price === undefined ? {} : { price: parseMoney(body.price) }),
+            ...fields,
           }),
         );
       },

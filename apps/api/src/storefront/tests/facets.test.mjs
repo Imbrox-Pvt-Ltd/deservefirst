@@ -191,3 +191,115 @@ test('the current sort is the one marked active', async () => {
   assert.equal(options.filter((option) => option.active).length, 1);
   assert.equal(options.find((option) => option.active).value, 'price-descending');
 });
+
+// ------------------------------------ from the URL to the statement (B36-007)
+
+/**
+ * **B36-007.** Everything above this line passed while the feature was broken.
+ *
+ * Fifteen green tests covered parsing, bounds, sorting and cache keys — every
+ * step from the query string up to `FilterCriteria` — and the collection page
+ * still answered "no products" for a value it had just offered the shopper. The
+ * gap was one layer down: nothing asserted that a parsed criteria becomes a
+ * predicate which SELECTS the right rows.
+ *
+ * The cause was in the Query Adapter (`inList` bound its list before its
+ * subject, so `LOWER(COALESCE(product_type, ''))` and `'shirts'` swapped
+ * places) and is pinned at that level in `core/query/tests/bind-order.test.mjs`.
+ * It is pinned again HERE, from the shopper's end, because the adapter is not
+ * where somebody debugging an empty collection page will look — and because
+ * this is the fourth time values arriving out of textual order have emptied a
+ * collection. `collection-membership.test.mjs` says "that has now happened
+ * three times; this pins it", and it did pin the shape it could see.
+ */
+
+import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
+import { withRequestContext, storefrontContext } from '../../../dist/core/tenant-context/index.js';
+import { mysqlDialect, postgresDialect } from '../../../dist/core/list-engine/dialect.js';
+import { guardedRecorder } from './support/guarded-recorder.mjs';
+
+const FACET_STORE = 'store_1';
+
+/** The "all products" collection, so membership adds no predicate of its own. */
+const ALL_PRODUCTS = {
+  type: 'automated', match: 'all', conditions: '[]', exclusions: '[]', product_ids: '[]',
+};
+
+/** Runs one filtered listing and hands back the statement it produced. */
+async function statementFor(criteria, dialect = mysqlDialect) {
+  const { seen, executor } = guardedRecorder((call) => (call === 0 ? [ALL_PRODUCTS] : []));
+  const data = new SqlStorefrontData(executor, 'stores.example', dialect);
+
+  await withRequestContext(storefrontContext(FACET_STORE), () =>
+    data.productsOfCollection('all', criteria),
+  );
+
+  // The first statement reads the collection rule; the second is the listing.
+  return seen[seen.length - 1];
+}
+
+test('a product-type filter reaches the SQL with its values in the right slots', async () => {
+  const criteria = parseFilterCriteria('filter.p.product_type=Shirts');
+  const { sql, parameters } = await statementFor(criteria);
+
+  /**
+   * Both sides are lower-cased by the DATABASE, not in JavaScript, so the
+   * shopper's term is bound exactly as typed: `LOWER(COALESCE(product_type,
+   * ?)) IN (LOWER(?))`. That matters for the assertion below — the value to
+   * look for is `Shirts`, not `shirts`.
+   */
+  assert.match(sql, /LOWER\(COALESCE\(.+?, \?\)\) IN \(LOWER\(\?\)\)/, sql);
+
+  /**
+   * The assertion that fails when the bug is back. `''` is the COALESCE default
+   * and is written first; the shopper's value is written second. Swapped, the
+   * predicate reads `COALESCE(product_type, 'Shirts') IN (LOWER(''))` — valid,
+   * silent, and empty.
+   */
+  const term = parameters.indexOf('Shirts');
+  const blank = parameters.indexOf('');
+  assert.ok(term > -1 && blank > -1, JSON.stringify(parameters));
+  assert.ok(blank < term, `the COALESCE default must bind first: ${JSON.stringify(parameters)}`);
+});
+
+test('the same filter on Postgres numbers its placeholders in order', async () => {
+  /**
+   * Postgres shows this bug in the SQL itself — the numbers go backwards — and
+   * MySQL hides it, because every placeholder is `?`. Both engines are checked
+   * for the same reason the adapter exists.
+   */
+  const criteria = parseFilterCriteria('filter.p.vendor=Atelier');
+  const { sql, parameters } = await statementFor(criteria, postgresDialect);
+
+  const order = [...sql.matchAll(/\$(\d+)/g)].map((match) => Number(match[1]));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), sql);
+  assert.equal(order.length, parameters.length);
+});
+
+test('two facets at once each keep their own value', async () => {
+  const criteria = parseFilterCriteria('filter.p.product_type=Shirts&filter.p.vendor=Atelier');
+  const { parameters } = await statementFor(criteria);
+
+  // Narrowing, so both predicates are present and neither has eaten the other's
+  // value — the failure mode when two nested subjects bind out of turn.
+  assert.ok(parameters.includes('Shirts'), JSON.stringify(parameters));
+  assert.ok(parameters.includes('Atelier'), JSON.stringify(parameters));
+  assert.equal(
+    parameters.filter((value) => value === '').length,
+    2,
+    'one COALESCE default per facet, each before its own value',
+  );
+});
+
+test('a filter nobody offers still narrows to nothing rather than widening', async () => {
+  /**
+   * The honest-empty case, kept beside the others because the fix for an empty
+   * page must never be "drop the predicate" — that turns a filter matching
+   * nothing into one matching everything.
+   */
+  const criteria = parseFilterCriteria('filter.p.product_type=NoSuchType');
+  const { sql, parameters } = await statementFor(criteria);
+
+  assert.match(sql, /IN \(/, sql);
+  assert.ok(parameters.includes('NoSuchType'), JSON.stringify(parameters));
+});

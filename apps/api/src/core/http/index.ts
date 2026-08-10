@@ -10,5 +10,6 @@ export * from './response-envelope';
 export * from './route-composer';
 export * from './generic-list';
 export * from './controller';
+export * from './resource-body';
 
 export * from './store-header';

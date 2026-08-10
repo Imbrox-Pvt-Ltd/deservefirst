@@ -207,8 +207,30 @@ export function inList(left: Valued, values: readonly Valued[]): Condition {
        * is a filter that leaks every row it was meant to exclude.
        */
       if (values.length === 0) return context.dialect.booleanLiteral(false);
+
+      /**
+       * The SUBJECT compiles first, and that line is load-bearing — **B37-001**.
+       *
+       * `compile` has a side effect: it binds. So the order sub-expressions are
+       * compiled in has to be the order they appear in the statement, or the
+       * binder hands a value to the wrong placeholder. This function used to
+       * render the values into a `const` and then compile the target inside the
+       * template literal — values bound first, subject written first — and
+       * `caseWhen` twenty lines above carries a comment about exactly this
+       * hazard, so the rule was known and this was the one that slipped it.
+       *
+       * It was invisible while every subject was a bare column, because a
+       * column binds nothing and there was no order to get wrong. The moment a
+       * subject carried a value of its own — `LOWER(COALESCE(p.product_type,
+       * ''))`, the storefront's case-insensitive facet — the empty string and
+       * the shopper's term swapped places and the predicate became
+       * `LOWER(COALESCE(product_type, 'shirts')) IN ('')`. Valid SQL, no error,
+       * no rows: a collection page that offered "Shirts" and answered "no
+       * products". That is B36-007.
+       */
+      const subject = target.compile(context);
       const rendered = values.map((value) => valueOf(value).compile(context)).join(', ');
-      return `${target.compile(context)} IN (${rendered})`;
+      return `${subject} IN (${rendered})`;
     },
   };
 }

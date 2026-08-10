@@ -8,7 +8,18 @@
 
 import type { Money } from '@deservefirst/contracts';
 
-export type ProductStatus = 'draft' | 'active' | 'archived';
+/** Single vocabulary for product status (R31) — resource enum, API, and domain share this. */
+export const PRODUCT_STATUS = {
+  DRAFT: 'draft',
+  ACTIVE: 'active',
+  ARCHIVED: 'archived',
+} as const;
+
+export type ProductStatus = (typeof PRODUCT_STATUS)[keyof typeof PRODUCT_STATUS];
+
+export const PRODUCT_STATUS_VALUES: readonly ProductStatus[] = Object.freeze(
+  Object.values(PRODUCT_STATUS),
+);
 
 export interface ProductVariant {
   readonly id: string;

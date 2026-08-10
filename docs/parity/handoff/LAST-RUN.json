@@ -1,12 +1,6 @@
 {
-  "updatedAt": "2026-08-09T03:30:26.640Z",
-  "phase": "ACCEPT",
-  "batchId": "11",
-  "title": "Store Settings tree depth (B01-007 debt)",
-  "loop": 1,
-  "maxLoops": 1,
-  "lastVerdict": "ACCEPT",
-  "coderAgentId": "resumed-from-handoff",
-  "analystAgentId": "dry-analyst",
-  "note": "ACCEPT session 1. max-loops reached."
+  "batch": 36,
+  "verdict": "ACCEPT",
+  "updatedAt": "2026-08-10T18:30:00Z",
+  "nextBatch": 37
 }
