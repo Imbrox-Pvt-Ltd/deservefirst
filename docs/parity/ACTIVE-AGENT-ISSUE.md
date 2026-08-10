@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `41` |
 | **Title** | ≥20h: admin SEO → storefront (B40-007) + redirect/facet peers |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
 | **Gaps in scope** | B40-007 storefront reads `*_seo`; B40-006 redirect target honesty; B40-008 facet-peer slice; preserve header/footer + sitemap + Products facets + gift-card. |
 | **Detail brief** | `docs/parity/batches/BATCH-41-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -455,6 +455,50 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 41 — admin SEO → storefront (B40-007) + redirect/facet peers**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T11:45:00Z` |
+| ended_at | `2026-08-11T17:05:00Z` |
+| Wall | **5 hours 20 minutes** against a ≥20h pack. Eleventh consecutive pack under the floor. |
+| CI | `pnpm check` **39 rules**, 804 files · `pnpm run ci` **2007 tests, 0 fail** · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Admin SEO → storefront** | yes — **B40-007 closed** | B | The storefront reads `*_seo` for all four SEO-eligible entities, merged **per field** over the derived values. Proved end to end through the real admin endpoint, both directions of the fallback. |
+| **B · Redirect target honesty** | **measured, corrected, dated** | B | B40-006 was framed wrongly — including by me. Write-time validation cannot catch it: redirects are created only on rename, so the target resolved by construction. Chains, loops and write-time refusals are all already met and now **executed** rather than assumed. |
+| **C · Facet peers** | 2 of 10 | B | `EntityList` takes facets; Articles and Pages migrated as the pattern. `facetsFor` shared. |
+| **D · Dialect / adapter** | yes | B | **28/28**; the SEO read goes through the adapter, allowlist unmoved at 0/0/0. |
+| **E · Pilot regression** | yes | B | Header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** with banana and page-99 **404**; Products facets 3/3/4 stable after a filter; Shirts **3**; gift-card apply; request R32; blog 3; redirect 404. |
+| **F · Standards** | yes | B | No new i18n literals; touched UI keeps its keys. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | The SEO read is **decisively** tenant-scoped; isolation smoke green; **R22 403** both ad routes; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**The edit went nowhere, and the platform showed the merchant a preview of it.** `pages_seo` already held five rows from real edits. The admin had a panel, an endpoint and a server-rendered preview of exactly what the page would say — and the page said something else. That is a worse shape than a missing feature, because everything visible to the merchant said it worked.
+
+**A guard caught my first version** (B41-002). Building the table name as `${table}_seo` defeated `tenant-scope-declared.test.mjs`, and the guard was right: a name assembled at runtime is one nobody can grep for.
+
+**I corrected a gap I helped file** (B41-003). B40-006 asked for write-time redirect validation; measuring showed write-time validation is structurally incapable of catching that case, and that the properties §3.14 actually asks for were already met.
+
+**A dead control turned up next door** (B41-005): the product SEO panel is local state with no save.
+
+### Debt left explicit
+
+- **B41-003**: stale redirect targets need a merchant surface before detection is worth building. **Deliberately not built as an uncalled method** — that is the defect this batch keeps finding.
+- **B41-005**: the product SEO panel saves nothing. Only pages has a write endpoint.
+- **B41-004**: 8 peer lists still type their options by hand.
+- **French 653 of 814 (80.2%)**; the 161 pre-existing gaps untouched by instruction.
+- **The gift-card baseline is 8 cards / 32000**, not 5 / 25000 — three `analyst-verify-disposable` rows from Batches 39 and 40 remain. Everything **I** created is removed and verified removed.
+- API allowlist **0/0/0** and `dialect:check` **28** — neither moved.
+- **The wall is 5h20m.** No stream was skipped.
+
+---
 
 **Batch 40 — storefront SEO checklist (B17-008) + web i18n residual**
 
