@@ -295,7 +295,9 @@ export const FR: Catalogue = {
   'giftCards.failed': 'Cela n’a pas fonctionné',
   'giftCards.how.title': 'Comment cela fonctionne aujourd’hui',
   'giftCards.how.body':
-    'Vous pouvez émettre des cartes et suivre leurs soldes ici, et le code d’une carte s’affiche une seule fois à sa création. Le paiement ne peut pas encore dépenser une carte — lorsqu’il le pourra, les utilisations apparaîtront sur chaque carte. Rien sur cette page n’est une estimation.',
+    'Vous pouvez émettre des cartes et suivre leurs soldes ici, et le code d’une carte s’affiche une seule fois à sa création. Un client peut dépenser une carte au paiement : elle règle ce qu’elle peut sur la commande et le solde affiché ici diminue d’autant. La commande conserve son total complet, car une carte-cadeau est un moyen de paiement et non une remise. Rien sur cette page n’est une estimation.',
+  'giftCards.how.notYet':
+    'Il n’existe pas encore d’historique d’utilisation ni de total des soldes en circulation. Chaque carte indique ce qu’il reste sur son montant d’émission.',
   'giftCards.list.title': 'Cartes',
   'giftCards.list.empty': 'Aucune carte-cadeau pour l’instant.',
   'giftCards.status.active': 'Active',

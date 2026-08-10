@@ -511,14 +511,21 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
-  // Gift cards — a balance the shop was already paid for. The screen says
-  // what it cannot do yet rather than letting a merchant find out at a checkout.
+  // Gift cards — a balance the shop was already paid for. The screen says what
+  // it can and cannot do, and both halves have to stay true: this copy went on
+  // claiming the checkout could not spend a card for a whole batch after it
+  // could (B36-008), which is worse than saying nothing.
   'giftCards.title': 'Gift cards',
   'giftCards.subtitle': 'Balances your shop has already been paid for',
   'giftCards.failed': 'That did not work',
   'giftCards.how.title': 'How this works today',
   'giftCards.how.body':
-    'You can issue cards and keep their balances here, and a card’s code is shown once when you create it. The checkout cannot spend a card yet — when it can, redemptions will appear against each card. Nothing on this page is an estimate.',
+    'You can issue cards and keep their balances here, and a card’s code is shown once when you create it. A shopper can spend a card at checkout: it pays what it can towards the order and the balance here goes down by that much. The order still records its full total, because a gift card is a payment rather than a discount. Nothing on this page is an estimate.',
+  // Named apart from the body so the absence is a statement rather than a
+  // silence — a merchant looking for a redemption history should be told it is
+  // not here, not left to conclude the feature is broken (R5).
+  'giftCards.how.notYet':
+    'There is no redemption history or outstanding-balance total yet. Each card shows what is left of what it was issued for.',
   'giftCards.list.title': 'Cards',
   'giftCards.list.empty': 'No gift cards yet.',
   'giftCards.status.active': 'Active',

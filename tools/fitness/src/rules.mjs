@@ -1244,3 +1244,104 @@ const WORKSPACE_MANIFESTS = [
   'tools/fitness/package.json',
   'tools/platform-cli/package.json',
 ];
+
+/** Where the admin's translation catalogues live. `en` is the complete one. */
+const I18N_DIR = 'packages/ui/src/i18n';
+const BASE_CATALOGUE = `${I18N_DIR}/en.ts`;
+
+/** The keys a catalogue file defines, as `'some.key':` at one indent level. */
+function catalogueKeys(text) {
+  return new Set([...text.matchAll(/^\s{2}'([a-zA-Z0-9._]+)':/gm)].map((match) => match[1]));
+}
+
+/**
+ * Every translation key a screen asks for exists (§4.9.1 / **R20**).
+ *
+ * **B37-002.** `createTranslator` ends its fallback chain by returning the KEY
+ * itself, which is the right behaviour — a screen rendering
+ * `orders.filters.payment` is visibly broken, where a screen rendering nothing
+ * looks finished. But "visibly broken" still means shipped, and it is only
+ * visible to somebody who happens to open that screen in that state.
+ *
+ * `en` is the locale the chain is defined to end at, so a key missing THERE is
+ * a raw identifier on a merchant's screen in every language. That is what this
+ * checks. Measured before it was written, the way B35-001 says to: **410 `t()`
+ * calls with a literal key, 512 keys defined, 0 missing** — so this is added at
+ * zero cost, which is the only cheap moment to add a rule.
+ *
+ * The reverse direction is checked too: a key defined in another locale but not
+ * in `en` is a translation of something that no longer exists, which is how a
+ * rename leaves a catalogue quietly carrying dead weight.
+ *
+ * What it deliberately does NOT check is whether every locale is complete.
+ * French is at 351 of 512 keys, and a rule failing on that would either block
+ * the build or invite somebody to machine-fill 161 strings to make it green —
+ * both worse than the honest gap. Untranslated keys fall through to English by
+ * design; a MISSING key falls through to nothing.
+ */
+export const translationKeysResolve = {
+  name: 'translation-keys-resolve',
+  description: 'Every t() key exists in the base catalogue (§4.9.1 / R20)',
+  run(sources) {
+    const violations = [];
+
+    const base = sources.find((source) => source.relativePath === BASE_CATALOGUE);
+    if (!base) {
+      return [
+        violation(BASE_CATALOGUE, 1, 'translation-keys-resolve', 'the base catalogue is missing'),
+      ];
+    }
+
+    const defined = catalogueKeys(base.text);
+
+    for (const source of sources) {
+      // The catalogues themselves, and the translator that reads them, are
+      // where keys are DEFINED and described — not where they are asked for.
+      if (source.relativePath.startsWith(I18N_DIR)) continue;
+
+      for (const match of source.text.matchAll(/\bt\(\s*['"`]([a-zA-Z0-9._]+)['"`]/g)) {
+        const key = match[1];
+        if (defined.has(key)) continue;
+
+        violations.push(
+          violation(
+            source.relativePath,
+            lineOf(source.text, match.index),
+            'translation-keys-resolve',
+            `asks for the translation key "${key}", which ${BASE_CATALOGUE} does not define. ` +
+              'The fallback chain ends at `en` and returns the key itself, so this renders the ' +
+              'raw identifier on a merchant\'s screen in every language (§4.9.1 / R20)',
+          ),
+        );
+      }
+    }
+
+    /**
+     * A translation with nothing left to translate.
+     *
+     * Harmless to a user and a reliable sign that a key was renamed and one
+     * catalogue was not brought along — which is exactly the state in which the
+     * next rename silently drops a real string.
+     */
+    for (const source of sources) {
+      if (!source.relativePath.startsWith(`${I18N_DIR}/`)) continue;
+      if (source.relativePath === BASE_CATALOGUE) continue;
+      if (!/\/[a-z]{2}(-[A-Z]{2})?\.ts$/.test(source.relativePath)) continue;
+
+      for (const key of catalogueKeys(source.text)) {
+        if (defined.has(key)) continue;
+        violations.push(
+          violation(
+            source.relativePath,
+            1,
+            'translation-keys-resolve',
+            `translates "${key}", which no longer exists in ${BASE_CATALOGUE} — remove it, or ` +
+              'restore the key it was translating',
+          ),
+        );
+      }
+    }
+
+    return violations;
+  },
+};

@@ -13,6 +13,7 @@ import {
   moduleSqlGoesThroughAdapter,
   noExternalQueryBuilder,
   rawSqlDebtIsCurrent,
+  translationKeysResolve,
 } from './rules.mjs';
 import { moduleSkeleton, runtimeIsPinned } from './structure.mjs';
 import { webRules } from './web.mjs';
@@ -25,6 +26,7 @@ const RULES = [
   moduleSqlGoesThroughAdapter,
   rawSqlDebtIsCurrent,
   noExternalQueryBuilder,
+  translationKeysResolve,
   moduleSkeleton,
   runtimeIsPinned,
   ...routeRules,

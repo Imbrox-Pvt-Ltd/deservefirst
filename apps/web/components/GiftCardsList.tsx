@@ -7,12 +7,20 @@
  * `B24-004` recorded Gift cards as a missing product. The screen that would have
  * been easy to build is a table of codes with a redemption chart above it; both
  * halves of that would be wrong. There are no codes to list — the platform
- * hashes them and cannot show them again — and there is nothing to chart, because
- * no order has spent a card yet.
+ * hashes them and cannot show them again — and there is still nothing to chart,
+ * because a redemption history is a record this module does not keep yet (R5).
  *
  * So this screen does three honest things: it shows what each card is worth now
  * against what it was issued for, it shows a code exactly once at the moment it
- * is created, and it says plainly that the checkout cannot spend one yet.
+ * is created, and it says what is and is not here.
+ *
+ * **B36-008.** That last sentence used to read "and it says plainly that the
+ * checkout cannot spend one yet", and the copy said so too — for a whole batch
+ * after Batch 36 made the checkout spend one. A screen that under-claims is not
+ * the safe direction: a merchant reading it would have told a customer their
+ * card was unusable while the storefront was quietly accepting it. The lesson is
+ * that "what this cannot do yet" copy is a dated claim, and the batch that
+ * changes the capability owns the sentence describing it.
  *
  * The code banner is the part to be careful with. It is dismissible, it is never
  * re-fetched, and nothing on this screen can bring it back — which is the whole
@@ -153,11 +161,24 @@ export function GiftCardsList({
             <BlockStack gap="200">
               <Text as="h2" variant="headingSm">{t('giftCards.how.title')}</Text>
               {/*
-                * Said here rather than discovered at a checkout. A list of
-                * balances nothing can spend is the dead control R5 is about,
-                * and the honest fix is to say so while it is true.
+                * What this screen DOES, said here rather than discovered at a
+                * checkout — including that a card is a payment and leaves the
+                * order's total alone, which is the part a merchant reconciling
+                * an order will otherwise have to work out for themselves.
                 */}
               <Text as="p" tone="subdued">{t('giftCards.how.body')}</Text>
+              {/*
+                * And what it does NOT do, as its own line.
+                *
+                * R5 is about dead controls, but a missing one that a merchant
+                * expects is the same problem wearing different clothes: they go
+                * looking for a redemption history, do not find it, and cannot
+                * tell whether it is absent or broken. Saying so costs a
+                * sentence. This one must be deleted by the batch that builds
+                * the history — see B36-008 in the header for what happens when
+                * a "not yet" outlives the thing it described.
+                */}
+              <Text as="p" tone="subdued">{t('giftCards.how.notYet')}</Text>
             </BlockStack>
           </Box>
         </Card>
