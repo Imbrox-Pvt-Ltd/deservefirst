@@ -53,7 +53,9 @@ import {
   SettingsScreen,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
+import type { Translator } from '@deservefirst/ui';
 
 export interface StoreSettingsProps {
   readonly handle: string;
@@ -199,6 +201,7 @@ export function StoreSettings({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const t = useTranslate();
   const [values, setValues] = useState<Record<string, string | boolean>>({});
 
   // Core fields first, then whatever modules contributed into the same group —
@@ -238,7 +241,7 @@ export function StoreSettings({
   const commit = (field: SettingDto, value: string | boolean) =>
     startTransition(async () => {
       const result = await saveSetting(handle, field.key, value);
-      setError(result.ok ? null : (result.error ?? 'Could not save this setting'));
+      setError(result.ok ? null : (result.error ?? t('settings.saveFailed')));
       if (result.ok) {
         setValues((current) => {
           const next = { ...current };
@@ -266,7 +269,7 @@ export function StoreSettings({
   return (
     <SettingsScreen
       activeSection={section}
-      title={sectionTitle(section)}
+      title={sectionTitle(t, section)}
       storeName={storeName}
       storeCount={storeCount}
       organizationName={organizationName}
@@ -276,7 +279,7 @@ export function StoreSettings({
       onNavigate={(next) => router.push(`/store/${handle}/settings/${next}`)}
     >
       {error ? (
-        <Banner tone="critical" title="Could not save">
+        <Banner tone="critical" title={t('settings.saveFailed.title')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
@@ -323,7 +326,7 @@ export function StoreSettings({
       ) : null}
 
       {section === 'notifications' ? (
-        <SettingsCard title="Notifications">
+        <SettingsCard title={t('settings.section.notifications')}>
           {/**
             * What a merchant came here for, and what is actually here.
             *
@@ -379,7 +382,7 @@ export function StoreSettings({
       ) : null}
 
       {bySection.size === 0 && !SECTIONS_WITH_THEIR_OWN_SCREEN.has(section) ? (
-        <SettingsCard title={sectionTitle(section)}>
+        <SettingsCard title={sectionTitle(t, section)}>
           <BlockStack gap="200">
             {/**
               * What this section is FOR, and that it is not built.
@@ -434,10 +437,10 @@ export function StoreSettings({
  * from every store that assumed the value was theirs.
  */
 const SOURCE_NOTE: Record<SettingSource, string> = {
-  store: 'Set for this store',
-  platform: 'Inherited from the platform default',
-  environment: 'Set by this deployment',
-  default: 'The module default',
+  store: 'settings.source.store',
+  platform: 'settings.source.platform',
+  environment: 'settings.source.environment',
+  default: 'settings.source.default',
 };
 
 function SettingField({
@@ -457,6 +460,7 @@ function SettingField({
   onCommit(value: string | boolean): void;
   onReset(): void;
 }) {
+  const t = useTranslate();
   const contributedBy =
     field.moduleId === 'core' ? undefined : `Contributed by the ${field.moduleId} module`;
   const source = resolved?.source ?? 'default';
@@ -468,16 +472,16 @@ function SettingField({
 
   const origin = managed ? (
     <InlineStack gap="200" blockAlign="center">
-      <Badge tone={source === 'store' ? 'success' : undefined}>{SOURCE_NOTE[source]}</Badge>
+      <Badge tone={source === 'store' ? 'success' : undefined}>{t(SOURCE_NOTE[source])}</Badge>
       {source === 'store' ? (
         <Button variant="tertiary" disabled={pending} onClick={onReset}>
-          Reset to inherited
+          {t('settings.resetInherited')}
         </Button>
       ) : null}
     </InlineStack>
   ) : (
     <Text as="span" tone="subdued" variant="bodySm">
-      Not stored yet — no module declares this setting.
+      {t('settings.notStored')}
     </Text>
   );
 
@@ -540,30 +544,18 @@ function SettingField({
   );
 }
 
-const TITLES: Record<string, string> = {
-  general: 'General',
-  plan: 'Plan',
-  billing: 'Billing',
-  payments: 'Payments',
-  checkout: 'Checkout',
-  customer_accounts: 'Customer accounts',
-  shipping: 'Shipping and delivery',
-  taxes: 'Taxes and duties',
-  locations: 'Locations',
-  markets: 'Markets',
-  apps: 'Apps',
-  sales_channels: 'Sales channels',
-  domains: 'Domains',
-  customer_events: 'Customer events',
-  notifications: 'Notifications',
-  custom_data: 'Metafields and metaobjects',
-  languages: 'Languages',
-  privacy: 'Customer privacy',
-  policies: 'Policies',
-  'organization-details': 'Organization',
-  'organization-account': 'Users',
-};
-
-function sectionTitle(section: string): string {
-  return TITLES[section] ?? section;
+/**
+ * The heading of a settings page.
+ *
+ * Keyed by SECTION rather than assembled from the slug, so a translator sees a
+ * list of page names. The fallback is the slug itself, unchanged from before:
+ * an unrecognised section shows a visible identifier rather than a blank
+ * heading, which is the same argument `createTranslator` makes for returning
+ * the key when a translation is missing.
+ */
+function sectionTitle(t: Translator, section: string): string {
+  const key = `settings.section.${section}`;
+  const title = t(key);
+  return title === key ? section : title;
 }
+

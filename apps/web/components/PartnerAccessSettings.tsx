@@ -26,6 +26,7 @@ import {
   SettingsCard,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { decidePartnerAccess } from '../app/actions/partners';
@@ -54,6 +55,18 @@ export function PartnerAccessSettings({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
+
+  /**
+   * The access level as a phrase, not a word.
+   *
+   * It is interpolated into two different sentences ("Asking for …", "They
+   * asked for …"), so it has to be a translatable unit rather than a switch in
+   * the JSX — French wants "un accès complet" with its article, and a bare
+   * adjective glued into a sentence cannot carry one.
+   */
+  const levelLabel = (level: string) =>
+    level === 'full' ? t('partnerAccess.level.full') : t('partnerAccess.level.limited');
   /** Which request is being answered, and with what. Null means none is open. */
   const [answering, setAnswering] = useState<string | null>(null);
   const [chosen, setChosen] = useState<readonly string[]>([]);
@@ -81,22 +94,20 @@ export function PartnerAccessSettings({
   return (
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not complete that">
+        <Banner tone="critical" title={t('partnerAccess.failed.title')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
-      <SettingsCard title="Partner access">
+      <SettingsCard title={t('partnerAccess.title')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued">
-            Agencies and developers you have let into this store. Access is granted by you, at the
-            level you choose, and you can remove it at any time — a partner cannot change what they
-            were given.
+            {t('partnerAccess.subtitle')}
           </Text>
 
           {access.length === 0 ? (
             <Text as="p" tone="subdued">
-              No partner has access to this store, and none has asked.
+              {t('partnerAccess.empty')}
             </Text>
           ) : (
             access.map((entry) => (
@@ -108,19 +119,27 @@ export function PartnerAccessSettings({
                         {entry.partnerName}
                       </Text>
                       <Badge tone={STATUS_TONE[entry.status]}>
-                        {entry.status === 'pending' ? 'Requested' : entry.status}
+                        {entry.status === 'pending'
+                          ? t('partnerAccess.status.requested')
+                          : entry.status}
                       </Badge>
-                      {entry.createdByPartner ? <Badge>Built this store</Badge> : null}
+                      {entry.createdByPartner ? (
+                        <Badge>{t('partnerAccess.builtThisStore')}</Badge>
+                      ) : null}
                     </InlineStack>
 
                     <Text as="span" tone="subdued" variant="bodySm">
                       {entry.status === 'pending'
-                        ? `Asking for ${entry.accessLevel === 'full' ? 'full access' : 'limited access'}`
+                        ? t('partnerAccess.asking', { level: levelLabel(entry.accessLevel) })
                         : entry.status === 'revoked'
-                          ? (entry.revokedReason ?? 'Access removed')
+                          ? (entry.revokedReason ?? t('partnerAccess.removed'))
                           : entry.accessLevel === 'full'
-                            ? 'Full access to this store'
-                            : `${entry.permissions.length} permission${entry.permissions.length === 1 ? '' : 's'}`}
+                            ? t('partnerAccess.hasFull')
+                            : entry.permissions.length === 1
+                              ? t('partnerAccess.permissions.one')
+                              : t('partnerAccess.permissions.many', {
+                                  count: entry.permissions.length,
+                                })}
                     </Text>
                   </BlockStack>
 
@@ -134,7 +153,7 @@ export function PartnerAccessSettings({
                             setChosen([]);
                           }}
                         >
-                          Choose what they can reach
+                          {t('partnerAccess.choose')}
                         </Button>
                       ) : null}
                       <Button
@@ -145,12 +164,12 @@ export function PartnerAccessSettings({
                           run(() =>
                             decidePartnerAccess(handle, entry.id, {
                               grant: false,
-                              reason: reason.trim() || 'Access removed by the store.',
+                              reason: reason.trim() || t('partnerAccess.removedByStore'),
                             }),
                           )
                         }
                       >
-                        Remove
+                        {t('partnerAccess.remove')}
                       </Button>
                     </ButtonGroup>
                   ) : null}
@@ -159,8 +178,7 @@ export function PartnerAccessSettings({
                 {answering === entry.id ? (
                   <BlockStack gap="300">
                     <Text as="p" tone="subdued" variant="bodySm">
-                      They asked for {entry.accessLevel === 'full' ? 'full access' : 'limited access'}. You
-                      decide what they actually get — granting less than was asked for is normal.
+                      {t('partnerAccess.theyAsked', { level: levelLabel(entry.accessLevel) })}
                     </Text>
 
                     {grantable.map((permission) => (
@@ -186,7 +204,9 @@ export function PartnerAccessSettings({
                           )
                         }
                       >
-                        Grant these {chosen.length ? `(${chosen.length})` : ''}
+                        {chosen.length
+                          ? t('partnerAccess.grantThese.counted', { count: chosen.length })
+                          : t('partnerAccess.grantThese')}
                       </Button>
                       <Button
                         disabled={pending}
@@ -199,10 +219,10 @@ export function PartnerAccessSettings({
                           )
                         }
                       >
-                        Grant full access
+                        {t('partnerAccess.grantFull')}
                       </Button>
                       <Button variant="tertiary" disabled={pending} onClick={() => setAnswering(null)}>
-                        Cancel
+                        {t('partnerAccess.cancel')}
                       </Button>
                     </InlineStack>
                   </BlockStack>
@@ -213,11 +233,11 @@ export function PartnerAccessSettings({
 
           {canManage && access.some((entry) => entry.status !== 'revoked') ? (
             <TextField
-              label="Reason for removing access"
+              label={t('partnerAccess.reason')}
               value={reason}
               onChange={setReason}
               autoComplete="off"
-              helpText="Recorded against the partner, so a later question about why they lost access has an answer."
+              helpText={t('partnerAccess.reason.help')}
             />
           ) : null}
         </BlockStack>

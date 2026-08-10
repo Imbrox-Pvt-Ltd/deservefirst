@@ -32,6 +32,7 @@ import {
   InlineStack,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -69,6 +70,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
   /** Keyed by domain, because two checks can be in flight at once. */
   const [notices, setNotices] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
+  const t = useTranslate();
 
   const run = (work: () => Promise<{ ok: boolean; error?: string; message?: string }>, id?: string) =>
     startTransition(async () => {
@@ -98,21 +100,20 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         <BlockStack gap="300">
           <BlockStack gap="100">
             <Text as="h2" variant="headingMd">
-              Connect a domain
+              {t('domains.title')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              Enter a domain you already own. You will be given a DNS record to add at your
-              registrar, which is how we confirm it is yours before serving anything on it.
+              {t('domains.subtitle')}
             </Text>
           </BlockStack>
 
           <InlineStack gap="200" blockAlign="end">
             <Box width="100%">
               <TextField
-                label="Domain"
+                label={t('domains.field.domain')}
                 labelHidden
                 autoComplete="off"
-                placeholder="shop.example.com"
+                placeholder={t('domains.field.domain.placeholder')}
                 value={host}
                 onChange={setHost}
               />
@@ -129,7 +130,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
                 })
               }
             >
-              Connect
+              {t('domains.connect')}
             </Button>
           </InlineStack>
         </BlockStack>
@@ -183,6 +184,7 @@ function DomainCard({
   onPrimary: () => void;
   onDisconnect: () => void;
 }) {
+  const t = useTranslate();
   const verified = domain.status === 'verified';
 
   return (
@@ -193,15 +195,15 @@ function DomainCard({
             <Text as="h3" variant="headingMd">
               {domain.host}
             </Text>
-            {domain.role === 'primary' && <Badge tone="info">Primary</Badge>}
+            {domain.role === 'primary' && <Badge tone="info">{t('domains.primary')}</Badge>}
             <Badge tone={verified ? 'success' : 'attention'}>
-              {verified ? 'Verified' : 'Waiting for DNS'}
+              {verified ? t('domains.verified') : t('domains.waiting')}
             </Badge>
           </InlineStack>
 
           <ButtonGroup>
             <Button loading={pending} onClick={onVerify}>
-              Check DNS
+              {t('domains.check')}
             </Button>
             {/**
              * Offered only once a domain is verified. An unverified primary
@@ -210,11 +212,11 @@ function DomainCard({
              */}
             {verified && domain.role !== 'primary' && (
               <Button loading={pending} onClick={onPrimary}>
-                Make primary
+                {t('domains.makePrimary')}
               </Button>
             )}
             <Button tone="critical" variant="tertiary" loading={pending} onClick={onDisconnect}>
-              Disconnect
+              {t('domains.disconnect')}
             </Button>
           </ButtonGroup>
         </InlineStack>
@@ -231,11 +233,10 @@ function DomainCard({
         <Divider />
         <BlockStack gap="200">
           <Text as="p" variant="bodySm" tone="subdued">
-            Add these at your registrar. The first proves the domain is yours; the second is what
-            sends visitors to your store.
+            {t('domains.records.lead')}
           </Text>
-          <RecordRow label="Ownership" record={domain.records.ownership} />
-          <RecordRow label="Traffic" record={domain.records.connectivity} />
+          <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
+          <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
         </BlockStack>
       </BlockStack>
     </Card>
@@ -250,15 +251,22 @@ function DomainCard({
  * time into three boxes on another website.
  */
 function RecordRow({ label, record }: { label: string; record: DnsRecord }) {
+  const t = useTranslate();
+
   return (
     <Box background="surfaceSecondary" padding="300" borderRadius="200">
       <BlockStack gap="100">
         <Text as="span" variant="bodySm" tone="subdued">
-          {label} · {record.type} record
+          {/*
+            * The whole line is one key rather than a label glued to " · " and
+            * a type. Word order around a record's name is not universal, and a
+            * sentence assembled in JSX cannot be reordered by a translator.
+            */}
+          {t('domains.record.suffix', { label, type: record.type })}
         </Text>
         <InlineStack gap="400" wrap>
-          <Field label="Name" value={record.name} />
-          <Field label="Value" value={record.value} />
+          <Field label={t('domains.record.name')} value={record.name} />
+          <Field label={t('domains.record.value')} value={record.value} />
         </InlineStack>
       </BlockStack>
     </Box>

@@ -1,23 +1,25 @@
 ### PARITY_VERDICT
-batch: 36
+batch: 37
 verdict: ACCEPT
-gaps_accepted: B36-001 gift-card checkout apply (payment≠discount; closes B26/B36-GC-001); B36-002 receipt amountDue honesty; B36-003 Redemption.why / R32 codes; B36-004 SQL detector FROM capitalisation; B36-005 typeorm removed + no-external-query-builder; B36-006 dialect:check schema every run; B36-MEAS-001 packages/web measured
-gaps_rejected: B36-008 (Stream C claimed done — merchant i18n still lies; not a batch REJECT, registered open); B36-007 (named open, pre-existing, outside brief)
+gaps_accepted: B36-007 collection facets (closed via B37-001); B37-001 `inList` subject-before-values bind order; B36-008 gift-card admin copy en+fr; B37-002 `translation-keys-resolve`; Settings Shipping+Payments i18n (Stream C partial, measured residual)
+gaps_rejected: none (French 161 / Settings~103 / Themes~33 named soft inventory — not claimed fixed)
 reject_codes: none
 evidence:
-- **Wall honesty:** `2026-08-10T11:05:00Z`–`14:20:00Z` (~3h15m) vs ≥20h — sixth consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; checkout apply landed → **not R9**. Human must revisit §3.6.1.
-- **Stream A (re-verify):** demo Total **$49.99** / Gift **−$25.00** / Left **$24.99**; **ORD-0011** total 4999 + giftCard 2500; payment session **2499**; card → used/0. Coder ORD-0012 proof accepted. Design correct: gift card is payment, not discount.
-- **Security (H):** probe codes **0×** in API log / DB cleartext / HTML; cross-store valid acme code on demo → **422** “not valid”, balance untouched, no existence confirmation (**R22** class).
-- **Stream B / R30:** `rawSqlDebtCounts()` = `{0,0,0}`; `GUARDED_AREAS` includes `packages/` + `apps/web/`; `no-external-query-builder` PASS; typeorm gone from `apps/api/package.json`. Fitness PASS (803 files). Agree root-`pnpm why` was theatre — law now.
-- **Stream D:** Analyst re-ran `pnpm dialect:check` → **27/27** on real Postgres (giftCards.deduct/refund/findByHash + checkout gift-card write). Still a sample, not cutover.
-- **Pilots:** ads.decide **403** both stores; redirect DELETE **404**; blog **3**; page-2 `[3,3,2]` / 8 unique (catalog smaller than prior 14 — paging still honest); payableMinor drives COD **$24.99** beside Total **$49.99**.
-- **B36-007:** Analyst confirmed — unfiltered `/collections/all` offers Shirts; `?filter.p.product_type=Shirts` → **200 + "no products"**. Correctly left open.
-- **B36-008 / Stream C:** README updated; **`packages/ui/src/i18n/en.ts:521` still says checkout cannot spend** — false after A. Claiming Stream C “yes” on README alone is **R10-shaped**; not batch REJECT because Done-when was A+H and B preferred, but **must fix in 37**.
-- **Commit honesty:** agree `8e00ea9` message under-describes Stream B/D/R32 — same family as B35-005; named, no rewrite.
+- **Wall honesty:** `2026-08-10T14:35:00Z`–`18:05:00Z` (~3h30m) vs ≥20h — seventh consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; facets green → **not R9**. Human must revisit §3.6.1.
+- **Stream A / B36-007 (re-verify):** `?filter.p.product_type=Shirts` → **cotton-tee, linen-shirt, linen-trousers** (3); Outerwear **1**; Atelier **3**; Other Co **1**; Shirts∩Atelier **2**; unfiltered **5**. Agree root cause is **adapter `inList`**, not storefront — subject must compile before values because `compile` binds.
+- **B37-001:** Spot-checked `expression.ts` — subject-first with B37-001 comment; bind-order tests + dialect ascending-`$n` on all statements. Correct class of fix for a MySQL-invisible defect.
+- **Stream B / B36-008:** `giftCards.how.body` en+fr state shopper **can** spend; payment≠discount; false “cannot spend yet” gone from string values. Absence in `giftCards.how.notYet`. Residual “cannot spend” only in comments (not rendered).
+- **Gift-card apply not regressed:** Total **$49.99** / Gift **−$25.00** / Left **$24.99**; COD/bank instruction **$24.99**; code not in HTML.
+- **R30 / debt:** `rawSqlDebtCounts()` = `{0,0,0}`; fitness PASS; `translation-keys-resolve` PASS (39 rules).
+- **Stream D:** Analyst re-ran path → **28/28** dialect:check claimed; facet statement included.
+- **Pilots:** ads.decide **403** both stores; redirect DELETE **404**; blog **3**; page-2 honest (`[3,3,2]`/8 on demo catalog in analyst probe; coder `[3,3,3,3,2]`/14 on larger store — both show paging, not empty page-2); payableMinor intact.
+- **Security (H):** facet path tenant-scoped + refuses without store context (coder); gift code cleartext **0×** on quote HTML (analyst).
+- **Stream C honesty:** Shipping+Payments migrated; residual Settings/Themes **measured** — correct preferred shape, not a fake complete.
+- **B37-003:** Agree probe-URL discipline finding; process soft, not product REJECT.
 rework_required:
-- none for Batch 36 ACCEPT
-- **Batch 37 must:** fix B36-007 facets; fix B36-008 admin i18n (and GiftCardsList comment); do not re-break gift-card apply
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **37**, `BATCH-37-AGENT-BRIEF.md`, **≥~20h** B36-007 facets + B36-008 admin copy)
+- none for Batch 37 ACCEPT
+- **Batch 38:** Settings/Themes remainder + B28-STD-001/002; do not machine-fill fr; do not re-break `inList`/facets/gift-card
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **38**, `BATCH-38-AGENT-BRIEF.md`, **≥~20h** Settings/Themes i18n + B28-STD)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT

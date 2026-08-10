@@ -28,6 +28,7 @@ import {
   SettingsCard,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { registerWebhook, removeWebhook, replayDelivery } from '../app/actions/webhooks';
@@ -64,6 +65,7 @@ export function WebhookSettings({
 }: WebhookSettingsProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const t = useTranslate();
   const [eventType, setEventType] = useState(eventTypes[0] ?? '');
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -93,25 +95,24 @@ export function WebhookSettings({
     startTransition(async () => {
       setError(null);
       const result = await action();
-      if (!result.ok) setError(result.error ?? 'The request failed');
+      if (!result.ok) setError(result.error ?? t('webhooks.failed'));
       router.refresh();
     });
 
   return (
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not complete that">
+        <Banner tone="critical" title={t('webhooks.failed.title')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
       {issuedSecret ? (
-        <Banner tone="warning" title="Copy this signing secret now">
+        <Banner tone="warning" title={t('webhooks.secret.title')}>
           <BlockStack gap="200">
             <Text as="p">
-              This is the only time it will be shown. Use it to verify the{' '}
-              <code>df-webhook-signature</code> header on every request we send. If it is lost,
-              remove the endpoint and register it again.
+              {t('webhooks.secret.lead')} <code>df-webhook-signature</code>{' '}
+              {t('webhooks.secret.tail')}
             </Text>
             <Box background="surfaceSecondary" padding="300" borderRadius="200">
               <Text as="p" fontWeight="medium" breakWord>
@@ -122,27 +123,26 @@ export function WebhookSettings({
         </Banner>
       ) : null}
 
-      <SettingsCard title="Webhook endpoints">
+      <SettingsCard title={t('webhooks.title')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued">
-            We send a signed POST when one of these events happens. Delivery is at-least-once, so
-            the same event can arrive twice — each request carries a stable{' '}
-            <code>df-webhook-event-id</code> so your side can ignore one it has already handled.
+            {t('webhooks.subtitle.lead')} <code>df-webhook-event-id</code>{' '}
+            {t('webhooks.subtitle.tail')}
           </Text>
 
           {subscriptions.length === 0 ? (
             <Text as="p" tone="subdued">
-              No endpoints yet. Nothing is being sent anywhere.
+              {t('webhooks.empty')}
             </Text>
           ) : (
             <IndexTable
-              resourceName={{ singular: 'endpoint', plural: 'endpoints' }}
+              resourceName={{ singular: t('webhooks.singular'), plural: t('webhooks.plural') }}
               itemCount={subscriptions.length}
               selectable={false}
               headings={[
-                { title: 'Event' },
-                { title: 'Endpoint' },
-                { title: 'Status' },
+                { title: t('webhooks.column.event') },
+                { title: t('webhooks.column.endpoint') },
+                { title: t('webhooks.column.status') },
                 { title: '' },
               ]}
             >
@@ -178,7 +178,7 @@ export function WebhookSettings({
                         disabled={pending}
                         onClick={() => run(() => removeWebhook(handle, subscription.id))}
                       >
-                        Remove
+                        {t('webhooks.remove')}
                       </Button>
                     ) : null}
                   </IndexTable.Cell>
@@ -190,7 +190,7 @@ export function WebhookSettings({
           {canManage ? (
             <BlockStack gap="300">
               <Text as="h3" variant="headingSm">
-                Add an endpoint
+                {t('webhooks.add.title')}
               </Text>
               {/*
                 * A closed list, not free text. The options come from the
@@ -200,19 +200,19 @@ export function WebhookSettings({
                 * from the far side of an integration.
                 */}
               <Select
-                label="Event"
+                label={t('webhooks.field.event')}
                 value={eventType}
                 onChange={setEventType}
                 options={eventTypes.map((type) => ({ value: type, label: type }))}
-                helpText="Published by one of the modules enabled for this store."
+                helpText={t('webhooks.field.event.help')}
               />
               <TextField
-                label="Endpoint URL"
+                label={t('webhooks.field.url')}
                 value={url}
                 onChange={setUrl}
                 autoComplete="off"
-                placeholder="https://example.com/webhooks/deservefirst"
-                helpText="Must be https, except on localhost while you are developing."
+                placeholder={t('webhooks.field.url.placeholder')}
+                helpText={t('webhooks.field.url.help')}
               />
               <InlineStack>
                 <Button
@@ -220,7 +220,7 @@ export function WebhookSettings({
                   disabled={pending || !url.trim() || !eventType.trim()}
                   onClick={submit}
                 >
-                  Add endpoint
+                  {t('webhooks.add.action')}
                 </Button>
               </InlineStack>
             </BlockStack>
@@ -228,21 +228,24 @@ export function WebhookSettings({
         </BlockStack>
       </SettingsCard>
 
-      <SettingsCard title="Recent deliveries">
+      <SettingsCard title={t('webhooks.deliveries.title')}>
         {deliveries.length === 0 ? (
           <Text as="p" tone="subdued">
-            Nothing has been sent yet.
+            {t('webhooks.deliveries.empty')}
           </Text>
         ) : (
           <IndexTable
-            resourceName={{ singular: 'delivery', plural: 'deliveries' }}
+            resourceName={{
+              singular: t('webhooks.deliveries.singular'),
+              plural: t('webhooks.deliveries.plural'),
+            }}
             itemCount={deliveries.length}
             selectable={false}
             headings={[
-              { title: 'Event' },
-              { title: 'Status' },
-              { title: 'Attempts' },
-              { title: 'Response' },
+              { title: t('webhooks.column.event') },
+              { title: t('webhooks.column.status') },
+              { title: t('webhooks.deliveries.column.attempts') },
+              { title: t('webhooks.deliveries.column.response') },
               { title: '' },
             ]}
           >
@@ -267,7 +270,7 @@ export function WebhookSettings({
                 <IndexTable.Cell>
                   <Text as="span" tone={delivery.error ? 'critical' : undefined}>
                     {delivery.error ?? (delivery.responseStatus === null
-                      ? 'Not attempted yet'
+                      ? t('webhooks.deliveries.notAttempted')
                       : String(delivery.responseStatus))}
                   </Text>
                 </IndexTable.Cell>
@@ -278,7 +281,7 @@ export function WebhookSettings({
                       disabled={pending}
                       onClick={() => run(() => replayDelivery(handle, delivery.id))}
                     >
-                      Send again
+                      {t('webhooks.deliveries.replay')}
                     </Button>
                   ) : null}
                 </IndexTable.Cell>

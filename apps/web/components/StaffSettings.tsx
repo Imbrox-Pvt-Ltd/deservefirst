@@ -14,7 +14,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, InlineStack, SettingsCard, Text } from '@deservefirst/ui';
+import { Badge, BlockStack, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 export interface StaffMemberDto {
   readonly userId: string;
@@ -26,16 +26,18 @@ export interface StaffMemberDto {
 }
 
 export function StaffSettings({ staff }: { readonly staff: readonly StaffMemberDto[] }) {
+  const t = useTranslate();
+
   return (
-    <SettingsCard title="Staff">
+    <SettingsCard title={t('staff.title')}>
       <BlockStack gap="400">
         <Text as="p" tone="subdued" variant="bodySm">
-          People with a login for this store. What each can do comes from their roles.
+          {t('staff.subtitle')}
         </Text>
 
         {staff.length === 0 ? (
           <Text as="p" tone="subdued">
-            Nobody has been given access to this store yet.
+            {t('staff.empty')}
           </Text>
         ) : (
           <BlockStack gap="300">

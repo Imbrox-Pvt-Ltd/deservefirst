@@ -26,6 +26,7 @@ import {
   SettingsCard,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
@@ -62,6 +63,7 @@ export function LocationSettings({
   const [editing, setEditing] = useState<string | null>(null);
   const [edit, setEdit] = useState(BLANK);
   const [pending, startTransition] = useTransition();
+  const t = useTranslate();
 
   const live = locations.filter((location) => location.archivedAt === null);
 
@@ -70,7 +72,7 @@ export function LocationSettings({
       setError(null);
       const result = await work();
       if (!result.ok) {
-        setError(result.error ?? 'That did not work.');
+        setError(result.error ?? t('locations.failed'));
         return;
       }
       done?.();
@@ -87,22 +89,21 @@ export function LocationSettings({
   };
 
   return (
-    <SettingsCard title="Locations">
+    <SettingsCard title={t('locations.title')}>
       <BlockStack gap="400">
         <Text as="p" tone="subdued" variant="bodySm">
-          Stock is counted per location, and only locations that fulfil orders can be picked
-          from at checkout.
+          {t('locations.subtitle')}
         </Text>
 
         {error ? (
-          <Banner tone="critical" title="That did not work" onDismiss={() => setError(null)}>
+          <Banner tone="critical" title={t('locations.failed')} onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         {locations.length === 0 ? (
           <Text as="p" tone="subdued">
-            No locations yet. Stock has nowhere to live until there is one.
+            {t('locations.empty')}
           </Text>
         ) : (
           <BlockStack gap="400">
@@ -114,7 +115,7 @@ export function LocationSettings({
                       <Text as="h3" variant="headingSm">
                         {location.name}
                       </Text>
-                      {location.archivedAt ? <Badge>Archived</Badge> : null}
+                      {location.archivedAt ? <Badge>{t('locations.badge.archived')}</Badge> : null}
                       {/**
                         * The distinction that decides whether stock here can be
                         * sold. A location that holds inventory but fulfils
@@ -122,13 +123,13 @@ export function LocationSettings({
                         * which is which cannot explain why an order failed.
                         */}
                       {location.fulfilsOrders ? (
-                        <Badge tone="success">Fulfils orders</Badge>
+                        <Badge tone="success">{t('locations.badge.fulfils')}</Badge>
                       ) : (
-                        <Badge>Stock only</Badge>
+                        <Badge>{t('locations.badge.stockOnly')}</Badge>
                       )}
                     </InlineStack>
                     <Text as="p" tone="subdued" variant="bodySm">
-                      {location.address ?? 'No address'} · {location.countryCode}
+                      {location.address ?? t('locations.noAddress')} · {location.countryCode}
                     </Text>
                   </BlockStack>
 
@@ -139,7 +140,7 @@ export function LocationSettings({
                         disabled={pending}
                         onClick={() => (editing === location.id ? setEditing(null) : startEdit(location))}
                       >
-                        {editing === location.id ? 'Close' : 'Edit'}
+                        {editing === location.id ? t('locations.close') : t('locations.edit')}
                       </Button>
                       <Button
                         size="slim"
@@ -155,7 +156,7 @@ export function LocationSettings({
                           )
                         }
                       >
-                        {location.archivedAt ? 'Restore' : 'Archive'}
+                        {location.archivedAt ? t('locations.restore') : t('locations.archive')}
                       </Button>
                     </InlineStack>
                   ) : null}
@@ -164,32 +165,32 @@ export function LocationSettings({
                 {editing === location.id ? (
                   <BlockStack gap="300">
                     <TextField
-                      label="Name"
+                      label={t('locations.field.name')}
                       value={edit.name}
                       autoComplete="off"
                       disabled={pending}
                       onChange={(value: string) => setEdit((c) => ({ ...c, name: value }))}
                     />
                     <TextField
-                      label="Address"
+                      label={t('locations.field.address')}
                       value={edit.address}
                       autoComplete="off"
                       disabled={pending}
                       onChange={(value: string) => setEdit((c) => ({ ...c, address: value }))}
                     />
                     <Select
-                      label="Country"
+                      label={t('locations.field.country')}
                       options={countries as { label: string; value: string }[]}
                       value={edit.countryCode}
                       disabled={pending}
                       onChange={(value: string) => setEdit((c) => ({ ...c, countryCode: value }))}
                     />
                     <Checkbox
-                      label="Fulfils orders"
+                      label={t('locations.field.fulfils')}
                       checked={edit.fulfilsOrders}
                       disabled={pending}
                       onChange={(value: boolean) => setEdit((c) => ({ ...c, fulfilsOrders: value }))}
-                      helpText="Turn this off for a location that holds stock but never ships it."
+                      helpText={t('locations.field.fulfils.help')}
                     />
                     <InlineStack gap="200">
                       <Button
@@ -208,7 +209,7 @@ export function LocationSettings({
                           )
                         }
                       >
-                        Save
+                        {t('locations.save')}
                       </Button>
                     </InlineStack>
                   </BlockStack>
@@ -219,38 +220,40 @@ export function LocationSettings({
         )}
 
         <Text as="p" tone="subdued" variant="bodySm">
-          {live.length === 1 ? '1 active location' : `${live.length} active locations`}.
+          {live.length === 1
+            ? t('locations.count.one')
+            : t('locations.count.many', { count: live.length })}
         </Text>
 
         {canManage ? (
           adding ? (
             <BlockStack gap="300">
               <Text as="h3" variant="headingSm">
-                Add a location
+                {t('locations.add.title')}
               </Text>
               <TextField
-                label="Name"
+                label={t('locations.field.name')}
                 value={draft.name}
                 autoComplete="off"
                 disabled={pending}
                 onChange={(value: string) => setDraft((c) => ({ ...c, name: value }))}
               />
               <TextField
-                label="Address"
+                label={t('locations.field.address')}
                 value={draft.address}
                 autoComplete="off"
                 disabled={pending}
                 onChange={(value: string) => setDraft((c) => ({ ...c, address: value }))}
               />
               <Select
-                label="Country"
+                label={t('locations.field.country')}
                 options={countries as { label: string; value: string }[]}
                 value={draft.countryCode}
                 disabled={pending}
                 onChange={(value: string) => setDraft((c) => ({ ...c, countryCode: value }))}
               />
               <Checkbox
-                label="Fulfils orders"
+                label={t('locations.field.fulfils')}
                 checked={draft.fulfilsOrders}
                 disabled={pending}
                 onChange={(value: boolean) => setDraft((c) => ({ ...c, fulfilsOrders: value }))}
@@ -276,21 +279,21 @@ export function LocationSettings({
                     )
                   }
                 >
-                  Add location
+                  {t('locations.add.action')}
                 </Button>
                 <Button disabled={pending} onClick={() => setAdding(false)}>
-                  Cancel
+                  {t('locations.add.cancel')}
                 </Button>
               </InlineStack>
             </BlockStack>
           ) : (
             <InlineStack gap="200">
-              <Button onClick={() => setAdding(true)}>Add location</Button>
+              <Button onClick={() => setAdding(true)}>{t('locations.add.action')}</Button>
             </InlineStack>
           )
         ) : (
           <Text as="p" tone="subdued" variant="bodySm">
-            Your seat can see locations but not change them.
+            {t('locations.readOnly')}
           </Text>
         )}
       </BlockStack>

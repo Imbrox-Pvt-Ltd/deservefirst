@@ -511,6 +511,177 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Settings sections — the heading of every settings page, and the nav that
+  // reaches them. Keyed by SECTION rather than assembled from the URL slug, so
+  // a translator sees a list of page names instead of guessing at identifiers.
+  // An unknown section still falls back to its slug, which is a visible
+  // identifier rather than a blank heading.
+  'settings.section.general': 'General',
+  'settings.section.plan': 'Plan',
+  'settings.section.billing': 'Billing',
+  'settings.section.payments': 'Payments',
+  'settings.section.checkout': 'Checkout',
+  'settings.section.customer_accounts': 'Customer accounts',
+  'settings.section.shipping': 'Shipping and delivery',
+  'settings.section.taxes': 'Taxes and duties',
+  'settings.section.locations': 'Locations',
+  'settings.section.markets': 'Markets',
+  'settings.section.apps': 'Apps',
+  'settings.section.sales_channels': 'Sales channels',
+  'settings.section.domains': 'Domains',
+  'settings.section.customer_events': 'Customer events',
+  'settings.section.notifications': 'Notifications',
+  'settings.section.custom_data': 'Metafields and metaobjects',
+  'settings.section.languages': 'Languages',
+  'settings.section.privacy': 'Customer privacy',
+  'settings.section.policies': 'Policies',
+  'settings.section.organization-details': 'Organization',
+  'settings.section.organization-account': 'Users',
+
+  // Where a setting's value came from. The distinction is the point of the
+  // badge: "set for this store" and "the module default" look identical on
+  // screen until something changes underneath one of them.
+  'settings.source.store': 'Set for this store',
+  'settings.source.platform': 'Inherited from the platform default',
+  'settings.source.environment': 'Set by this deployment',
+  'settings.source.default': 'The module default',
+  'settings.notStored': 'Not stored yet — no module declares this setting.',
+  'settings.resetInherited': 'Reset to inherited',
+  'settings.saveFailed.title': 'Could not save',
+  'settings.saveFailed': 'Could not save this setting',
+
+  // Partner access — an agency inside a merchant's store. Every string here is
+  // about WHO decided: access is granted by the merchant, at the level they
+  // choose, and the removal reason is kept so a later argument has a record.
+  'partnerAccess.title': 'Partner access',
+  'partnerAccess.failed.title': 'Could not complete that',
+  'partnerAccess.subtitle':
+    'Agencies and developers you have let into this store. Access is granted by you, at the level you choose, and you can remove it at any time — a partner cannot change what they were given.',
+  'partnerAccess.empty': 'No partner has access to this store, and none has asked.',
+  'partnerAccess.status.requested': 'Requested',
+  'partnerAccess.builtThisStore': 'Built this store',
+  'partnerAccess.level.full': 'full access',
+  'partnerAccess.level.limited': 'limited access',
+  'partnerAccess.asking': 'Asking for {level}',
+  'partnerAccess.removed': 'Access removed',
+  'partnerAccess.hasFull': 'Full access to this store',
+  'partnerAccess.permissions.one': '1 permission',
+  'partnerAccess.permissions.many': '{count} permissions',
+  'partnerAccess.choose': 'Choose what they can reach',
+  'partnerAccess.remove': 'Remove',
+  'partnerAccess.removedByStore': 'Access removed by the store.',
+  'partnerAccess.theyAsked':
+    'They asked for {level}. You decide what they actually get — granting less than was asked for is normal.',
+  'partnerAccess.grantThese': 'Grant these',
+  'partnerAccess.grantThese.counted': 'Grant these ({count})',
+  'partnerAccess.grantFull': 'Grant full access',
+  'partnerAccess.cancel': 'Cancel',
+  'partnerAccess.reason': 'Reason for removing access',
+  'partnerAccess.reason.help':
+    'Recorded against the partner, so a later question about why they lost access has an answer.',
+
+  // Staff
+  'staff.title': 'Staff',
+  'staff.subtitle':
+    'People with a login for this store. What each can do comes from their roles.',
+  'staff.empty': 'Nobody has been given access to this store yet.',
+
+  // Store settings shell
+  'storeSettings.notifications': 'Notifications',
+  'storeSettings.resetInherited': 'Reset to inherited',
+  'storeSettings.saveFailed': 'Could not save',
+
+  // Webhooks — the merchant's side of an integration. The strings that matter
+  // are the ones about SILENCE: a subscription to an event nothing emits, and
+  // a signing secret shown once, both fail quietly on the far side.
+  'webhooks.title': 'Webhook endpoints',
+  'webhooks.subtitle.lead': 'We send a signed POST when one of these events happens. Delivery is at-least-once, so the same event can arrive twice — each request carries a stable',
+  'webhooks.subtitle.tail': 'so your side can ignore one it has already handled.',
+  'webhooks.failed.title': 'Could not complete that',
+  'webhooks.failed': 'The request failed',
+  'webhooks.secret.title': 'Copy this signing secret now',
+  'webhooks.secret.lead': 'This is the only time it will be shown. Use it to verify the',
+  'webhooks.secret.tail': 'header on every request we send. If it is lost, remove the endpoint and register it again.',
+  'webhooks.empty': 'No endpoints yet. Nothing is being sent anywhere.',
+  'webhooks.singular': 'endpoint',
+  'webhooks.plural': 'endpoints',
+  'webhooks.column.event': 'Event',
+  'webhooks.column.endpoint': 'Endpoint',
+  'webhooks.column.status': 'Status',
+  'webhooks.remove': 'Remove',
+  'webhooks.add.title': 'Add an endpoint',
+  'webhooks.add.action': 'Add endpoint',
+  'webhooks.field.event': 'Event',
+  'webhooks.field.event.help': 'Published by one of the modules enabled for this store.',
+  'webhooks.field.url': 'Endpoint URL',
+  'webhooks.field.url.placeholder': 'https://example.com/webhooks/deservefirst',
+  'webhooks.field.url.help': 'Must be https, except on localhost while you are developing.',
+  'webhooks.deliveries.title': 'Recent deliveries',
+  'webhooks.deliveries.empty': 'Nothing has been sent yet.',
+  'webhooks.deliveries.singular': 'delivery',
+  'webhooks.deliveries.plural': 'deliveries',
+  'webhooks.deliveries.column.attempts': 'Attempts',
+  'webhooks.deliveries.column.response': 'Response',
+  'webhooks.deliveries.notAttempted': 'Not attempted yet',
+  'webhooks.deliveries.replay': 'Send again',
+
+  // Domains — a store's own hostname, and the two DNS answers that decide
+  // whether it works. Ownership and Traffic are separate on purpose: one can
+  // be right while the other is not, and a single "verified" hides that.
+  'domains.title': 'Connect a domain',
+  'domains.subtitle':
+    'Enter a domain you already own. You will be given a DNS record to add at your registrar, which is how we confirm it is yours before serving anything on it.',
+  'domains.verified': 'Verified',
+  'domains.waiting': 'Waiting for DNS',
+  'domains.records.lead':
+    'Add these at your registrar. The first proves the domain is yours; the second is what sends visitors to your store.',
+  'domains.record.suffix': '{label} · {type} record',
+  'domains.connect': 'Connect',
+  'domains.primary': 'Primary',
+  'domains.check': 'Check DNS',
+  'domains.makePrimary': 'Make primary',
+  'domains.disconnect': 'Disconnect',
+  'domains.field.domain': 'Domain',
+  'domains.field.domain.placeholder': 'shop.example.com',
+  'domains.ownership': 'Ownership',
+  'domains.traffic': 'Traffic',
+  'domains.record.name': 'Name',
+  'domains.record.value': 'Value',
+
+  // Locations — where stock lives and what may ship from it. The two badges
+  // are the point of the screen: a location holding inventory that fulfils
+  // nothing is a warehouse, and a merchant who cannot tell which is which
+  // cannot explain why an order could not be filled.
+  'locations.title': 'Locations',
+  'locations.subtitle':
+    'Stock is counted per location, and only locations that fulfil orders can be picked from at checkout.',
+  'locations.failed': 'That did not work',
+  'locations.empty': 'No locations yet. Stock has nowhere to live until there is one.',
+  'locations.badge.archived': 'Archived',
+  'locations.badge.fulfils': 'Fulfils orders',
+  'locations.badge.stockOnly': 'Stock only',
+  'locations.noAddress': 'No address',
+  'locations.edit': 'Edit',
+  'locations.close': 'Close',
+  'locations.archive': 'Archive',
+  'locations.restore': 'Restore',
+  'locations.save': 'Save',
+  'locations.field.name': 'Name',
+  'locations.field.address': 'Address',
+  'locations.field.country': 'Country',
+  'locations.field.fulfils': 'Fulfils orders',
+  'locations.field.fulfils.help':
+    'Turn this off for a location that holds stock but never ships it.',
+  // Counted with two keys rather than one interpolated string: `interpolate`
+  // fills placeholders and does not pluralise, and a language that needs a
+  // different word for one is not served by appending an "s".
+  'locations.count.one': '1 active location.',
+  'locations.count.many': '{count} active locations.',
+  'locations.add.title': 'Add a location',
+  'locations.add.action': 'Add location',
+  'locations.add.cancel': 'Cancel',
+  'locations.readOnly': 'Your seat can see locations but not change them.',
+
   // Commerce settings — the two screens that decide whether a checkout can
   // complete at all. Both empty states say what the CONSEQUENCE is rather than
   // just that a list is empty, because "no rates configured" reads as tidy and
