@@ -27,6 +27,7 @@ import {
   Select,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { createDevStore, requestStoreAccess, transferStore } from '../app/actions/partners';
@@ -42,6 +43,7 @@ export interface PartnerStoresProps {
 }
 
 export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresProps) {
+  const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [storeRef, setStoreRef] = useState('');
@@ -84,16 +86,16 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
     });
 
   return (
-    <Page title="Client stores">
+    <Page title={t('partnerStores.title')}>
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not send that">
+        <Banner tone="critical" title={t('partnerStores.failed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
       {sent ? (
-        <Banner tone="info" title="Request sent">
+        <Banner tone="info" title={t('partnerStores.requestSent')}>
           <Text as="p">
             The store&rsquo;s owner decides whether to accept it, and what to give you. You will see
             it here as soon as they answer.
@@ -105,10 +107,10 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         {stores.length === 0 ? (
           <BlockStack gap="200">
             <Text as="h2" variant="headingMd">
-              No client stores yet
+              {t('partnerStores.empty.title')}
             </Text>
             <Text as="p" tone="subdued">
-              Ask a merchant for access below, or create a development store to build in.
+              {t('partnerStores.empty.body')}
             </Text>
           </BlockStack>
         ) : (
@@ -132,7 +134,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                     </Text>
                     {entry.createdByPartner ? (
                       <Text as="span" tone="subdued" variant="bodySm">
-                        You built this store
+                        {t('partnerStores.builtByYou')}
                       </Text>
                     ) : null}
                   </BlockStack>
@@ -160,12 +162,12 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                         variant="tertiary"
                         onClick={() => router.push(`/store/${entry.storeHandle}`)}
                       >
-                        Open
+                        {t('partnerStores.open')}
                       </Button>
                     ) : null}
                     {entry.createdByPartner && canRequest ? (
                       <Button variant="tertiary" onClick={() => setTransferring(entry.storeId)}>
-                        Hand to client
+                        {t('partnerStores.hand')}
                       </Button>
                     ) : null}
                   </InlineStack>
@@ -180,14 +182,14 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              Hand this store to your client
+              {t('partnerStores.hand.title')}
             </Text>
             {/*
               * Said before the click. This is the one action on the screen a
               * partner cannot undo on their own — after it, they are waiting on
               * the client like any other agency.
               */}
-            <Banner tone="warning" title="You lose standing access">
+            <Banner tone="warning" title={t('partnerStores.hand.warning')}>
               <Text as="p">
                 The store stops being yours. You keep working in it only if the new owner grants
                 you access, exactly as they would for any agency they had not worked with.
@@ -210,10 +212,10 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                   })
                 }
               >
-                Hand it over
+                {t('partnerStores.hand.confirm')}
               </Button>
               <Button variant="tertiary" disabled={pending} onClick={() => setTransferring(null)}>
-                Cancel
+                {t('partnerStores.cancel')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -224,18 +226,18 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              Build a development store
+              {t('partnerStores.dev.title')}
             </Text>
             <Text as="p" tone="subdued">
-              Yours to work in without asking anybody. Hand it to the client when it is ready.
+              {t('partnerStores.dev.body')}
             </Text>
-            <TextField label="Store name" value={devName} onChange={setDevName} autoComplete="off" />
+            <TextField label={t('partnerStores.dev.name')} value={devName} onChange={setDevName} autoComplete="off" />
             <TextField
-              label="Address"
+              label={t('partnerStores.dev.address')}
               value={devHandle}
               onChange={setDevHandle}
               autoComplete="off"
-              helpText="Lowercase letters, digits and hyphens. This is the store's URL."
+              helpText={t('partnerStores.dev.address.help')}
             />
             <InlineStack>
               <Button
@@ -257,7 +259,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                   })
                 }
               >
-                Create development store
+                {t('partnerStores.dev.action')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -268,22 +270,22 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              Ask a merchant for access
+              {t('partnerStores.ask.title')}
             </Text>
             <Text as="p" tone="subdued">
               They decide whether to accept, and what to give you. Asking for less makes it an
               easier yes.
             </Text>
             <TextField
-              label="Store address"
+              label={t('partnerStores.ask.address')}
               value={storeRef}
               onChange={setStoreRef}
               autoComplete="off"
-              placeholder="acme-us"
-              helpText="The handle their shop answers on — the merchant knows this one. A store ID works too."
+              placeholder={t('partnerStores.ask.address.placeholder')}
+              helpText={t('partnerStores.ask.address.help')}
             />
             <Select
-              label="Access you are asking for"
+              label={t('partnerStores.ask.access')}
               value={level}
               onChange={(value) => setLevel(value as 'full' | 'limited')}
               options={[
@@ -293,7 +295,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
             />
             <InlineStack>
               <Button variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
-                Send request
+                {t('partnerStores.ask.action')}
               </Button>
             </InlineStack>
           </BlockStack>

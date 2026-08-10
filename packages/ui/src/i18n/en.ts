@@ -511,6 +511,80 @@ export const EN: Catalogue = {
   'files.busy.restoring': 'Restoring…',
   'files.busy.deleting': 'Deleting…',
 
+  // Partner · client stores. An agency's own view of the merchants it works
+  // for, plus the two ways it gets access: a development store it builds and
+  // hands over, or a request a merchant approves. The handover copy carries the
+  // consequence, because "hand to client" sounds reversible and is not.
+  'partnerStores.title': 'Client stores',
+  'partnerStores.empty.title': 'No client stores yet',
+  'partnerStores.empty.body':
+    'Ask a merchant for access below, or create a development store to build in.',
+  'partnerStores.builtByYou': 'You built this store',
+  'partnerStores.open': 'Open',
+  'partnerStores.hand': 'Hand to client',
+  'partnerStores.hand.title': 'Hand this store to your client',
+  'partnerStores.hand.warning': 'You lose standing access',
+  'partnerStores.hand.confirm': 'Hand it over',
+  'partnerStores.cancel': 'Cancel',
+  'partnerStores.failed': 'Could not send that',
+  'partnerStores.requestSent': 'Request sent',
+  'partnerStores.dev.title': 'Build a development store',
+  'partnerStores.dev.body':
+    'Yours to work in without asking anybody. Hand it to the client when it is ready.',
+  'partnerStores.dev.action': 'Create development store',
+  'partnerStores.dev.name': 'Store name',
+  'partnerStores.dev.address': 'Address',
+  'partnerStores.dev.address.help':
+    'Lowercase letters, digits and hyphens. This is the store’s URL.',
+  'partnerStores.ask.title': 'Ask a merchant for access',
+  'partnerStores.ask.action': 'Send request',
+  'partnerStores.ask.address': 'Store address',
+  'partnerStores.ask.address.placeholder': 'acme-us',
+  'partnerStores.ask.address.help':
+    'The handle their shop answers on — the merchant knows this one. A store ID works too.',
+  'partnerStores.ask.access': 'Access you are asking for',
+
+  // Partner · apps. The client secret line matters most: it is shown once and
+  // a partner who dismisses it unsaved has to register the app again.
+  'partnerApps.title': 'Apps',
+  'partnerApps.empty.title': 'No apps yet',
+  'partnerApps.empty.body':
+    'An app is software you write that merchants install into their store.',
+  'partnerApps.health': 'API health',
+  'partnerApps.versions': 'Versions',
+  'partnerApps.functions': 'Functions',
+  'partnerApps.publish': 'Publish',
+  'partnerApps.register.title': 'Register an app',
+  'partnerApps.register.action': 'Register',
+  'partnerApps.register.scopes': 'What it asks merchants for',
+  'partnerApps.failed': 'Could not register that',
+  'partnerApps.secret.title': 'Copy the client secret now',
+  'partnerApps.field.name': 'Name',
+  'partnerApps.field.handle': 'Handle',
+  'partnerApps.field.handle.help': 'Lowercase letters, digits and hyphens.',
+  'partnerApps.field.redirect': 'Redirect URL',
+  'partnerApps.field.redirect.help':
+    'Matched exactly, so register every callback you use. https, except on localhost.',
+
+  // Partner · creating the organization. A signup flow, so every label is the
+  // first thing a new partner reads about this platform.
+  'createOrg.title': 'Create partner organization',
+  'createOrg.back': 'Back',
+  'createOrg.next': 'Next',
+  'createOrg.notOwner': 'Not a business owner or manager?',
+  'createOrg.joinTeam': 'Join an existing team',
+  'createOrg.agree': 'I have read and agree to the Partner Program Agreement',
+  'createOrg.focus': 'Main focus',
+  'createOrg.location': 'Where is your business located?',
+  'createOrg.country': 'Country/region',
+  'createOrg.state': 'State or region',
+  'createOrg.state.help': 'Optional. Some countries need it for tax.',
+  'createOrg.contact': 'Add your business contact information',
+  'createOrg.businessName': 'Business name',
+  'createOrg.jobTitle': 'Job title',
+  'createOrg.website': 'Website',
+  'createOrg.website.placeholder': 'https://',
+
   // Product detail — the fields a merchant edits. `handle` carries the warning
   // about redirects because changing a URL silently is how links die.
   'product.field.title': 'Title',

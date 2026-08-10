@@ -26,6 +26,7 @@ import {
   Page,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { registerApp, setAppStatus } from '../app/actions/apps';
@@ -38,6 +39,7 @@ export interface PartnerAppsProps {
 }
 
 export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
+  const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState('');
@@ -81,16 +83,16 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
   }
 
   return (
-    <Page title="Apps">
+    <Page title={t('partnerApps.title')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not register that">
+          <Banner tone="critical" title={t('partnerApps.failed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         {issued ? (
-          <Banner tone="warning" title="Copy the client secret now">
+          <Banner tone="warning" title={t('partnerApps.secret.title')}>
             <BlockStack gap="200">
               <Text as="p">
                 This is the only time it will be shown. There is no endpoint that returns it — if
@@ -114,10 +116,10 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
           {apps.length === 0 ? (
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                No apps yet
+                {t('partnerApps.empty.title')}
               </Text>
               <Text as="p" tone="subdued">
-                An app is software you write that merchants install into their store.
+                {t('partnerApps.empty.body')}
               </Text>
             </BlockStack>
           ) : (
@@ -148,19 +150,19 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                         router.push(`/partners/${partnerId}/apps/${entry.id}/monitoring/api_health`)
                       }
                     >
-                      API health
+                      {t('partnerApps.health')}
                     </Button>
                     <Button
                       variant="tertiary"
                       onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/versions`)}
                     >
-                      Versions
+                      {t('partnerApps.versions')}
                     </Button>
                     <Button
                       variant="tertiary"
                       onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/functions`)}
                     >
-                      Functions
+                      {t('partnerApps.functions')}
                     </Button>
                   {entry.status === 'draft' ? (
                     <Button
@@ -178,7 +180,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                         })
                       }
                     >
-                      Publish
+                      {t('partnerApps.publish')}
                     </Button>
                   ) : null}
                   </InlineStack>
@@ -191,26 +193,26 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              Register an app
+              {t('partnerApps.register.title')}
             </Text>
-            <TextField label="Name" value={name} onChange={setName} autoComplete="off" />
+            <TextField label={t('partnerApps.field.name')} value={name} onChange={setName} autoComplete="off" />
             <TextField
-              label="Handle"
+              label={t('partnerApps.field.handle')}
               value={handle}
               onChange={setHandle}
               autoComplete="off"
-              helpText="Lowercase letters, digits and hyphens."
+              helpText={t('partnerApps.field.handle.help')}
             />
             <TextField
-              label="Redirect URL"
+              label={t('partnerApps.field.redirect')}
               value={redirect}
               onChange={setRedirect}
               autoComplete="off"
-              helpText="Matched exactly, so register every callback you use. https, except on localhost."
+              helpText={t('partnerApps.field.redirect.help')}
             />
 
             <Text as="h3" variant="headingSm">
-              What it asks merchants for
+              {t('partnerApps.register.scopes')}
             </Text>
             {[...byFeature.entries()].map(([feature, entries]) => (
               <BlockStack key={feature} gap="100">
@@ -235,7 +237,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                 disabled={pending || !name.trim() || !handle.trim() || !redirect.trim()}
                 onClick={create}
               >
-                Register
+                {t('partnerApps.register.action')}
               </Button>
             </InlineStack>
           </BlockStack>

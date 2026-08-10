@@ -34,6 +34,7 @@ import {
   TextField,
   themeMeta,
   useAction,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import { createPartner } from '../../app/actions/partners';
@@ -53,6 +54,7 @@ const FOCUS_OPTIONS = [
 type Step = 'focus' | 'location' | 'details';
 
 export function CreateOrganization() {
+  const t = useTranslate();
   const router = useRouter();
   const [step, setStep] = useState<Step>('focus');
 
@@ -76,7 +78,7 @@ export function CreateOrganization() {
   });
 
   const back = (to: Step) => (
-    <Link onClick={() => { setStep(to); setError(null); }}>Back</Link>
+    <Link onClick={() => { setStep(to); setError(null); }}>{t('createOrg.back')}</Link>
   );
 
   if (step === 'focus') {
@@ -87,7 +89,8 @@ export function CreateOrganization() {
         subtitle="We use this to suggest resources and training."
         pageNote={
           <>
-            Not a business owner or manager? <Link url="/partners/signup">Join an existing team</Link>
+            {t('createOrg.notOwner')}{' '}
+            <Link url="/partners/signup">{t('createOrg.joinTeam')}</Link>
           </>
         }
       >
@@ -98,14 +101,14 @@ export function CreateOrganization() {
            * choice, not a branch — and a select stays one line on a phone.
            */}
           <Select
-            label="Main focus"
+            label={t('createOrg.focus')}
             options={[...FOCUS_OPTIONS]}
             value={focus}
             onChange={setFocus}
           />
 
           <Button variant="primary" size="large" fullWidth onClick={() => setStep('location')}>
-            Next
+            {t('createOrg.next')}
           </Button>
         </BlockStack>
       </AuthShell>
@@ -116,28 +119,28 @@ export function CreateOrganization() {
     return (
       <AuthShell
         brandName={BRAND}
-        title="Where is your business located?"
+        title={t('createOrg.location')}
         subtitle="This sets your payout region and the tax rules that apply."
       >
         <BlockStack gap="400">
           <Select
-            label="Country/region"
+            label={t('createOrg.country')}
             options={[...COUNTRIES]}
             value={country}
             onChange={setCountry}
           />
 
           <TextField
-            label="State or region"
+            label={t('createOrg.state')}
             value={region}
             onChange={setRegion}
-            helpText="Optional. Some countries need it for tax."
+            helpText={t('createOrg.state.help')}
           />
 
           <InlineStack align="space-between">
             {back('focus')}
             <Button variant="primary" onClick={() => setStep('details')}>
-              Next
+              {t('createOrg.next')}
             </Button>
           </InlineStack>
         </BlockStack>
@@ -148,7 +151,7 @@ export function CreateOrganization() {
   return (
     <AuthShell
       brandName={BRAND}
-      title="Add your business contact information"
+      title={t('createOrg.contact')}
       subtitle="We use this to create your organization. You can change it later in settings."
     >
       <form
@@ -170,7 +173,7 @@ export function CreateOrganization() {
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField
-            label="Business name"
+            label={t('createOrg.businessName')}
             value={name}
             autoFocus
             onChange={setName}
@@ -178,13 +181,13 @@ export function CreateOrganization() {
           />
 
           <InlineGrid columns={2} gap="300">
-            <TextField label="Job title" value={jobTitle} onChange={setJobTitle} />
+            <TextField label={t('createOrg.jobTitle')} value={jobTitle} onChange={setJobTitle} />
             <TextField
-              label="Website"
+              label={t('createOrg.website')}
               type="url"
               value={websiteUrl}
               onChange={setWebsiteUrl}
-              placeholder="https://"
+              placeholder={t('createOrg.website.placeholder')}
             />
           </InlineGrid>
 
@@ -194,7 +197,7 @@ export function CreateOrganization() {
            * negotiates; a partner agreement is a commercial contract.
            */}
           <Checkbox
-            label={<>I have read and agree to the Partner Program Agreement</>}
+            label={<>{t('createOrg.agree')}</>}
             checked={agreed}
             onChange={setAgreed}
           />
@@ -202,7 +205,7 @@ export function CreateOrganization() {
           <InlineStack align="space-between">
             {back('location')}
             <Button submit variant="primary" loading={pending}>
-              Create partner organization
+              {t('createOrg.title')}
             </Button>
           </InlineStack>
         </BlockStack>
