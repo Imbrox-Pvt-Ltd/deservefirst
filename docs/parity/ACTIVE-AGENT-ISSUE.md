@@ -390,6 +390,48 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 35 — close B34-005: guard + migrate `core/` SQL**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T09:55:00Z` |
+| ended_at | `2026-08-10T11:30:00Z` |
+| Wall | **1 hour 35 minutes** against a ≥20h pack. Fifth consecutive pack far under the floor. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1947 tests, 0 fail** (3 consecutive runs) · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **23/23 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Widen fitness into `core/`** | yes | B | `SQL_LAYER` replaces the directory-wide exemption; a third `core` counter. Found **two more files than B34-005 counted**, then a whole file at the API root. |
+| **B · `webhook.repository.ts`** | yes — **cleared** | B | 368 lines, 57 constructs, three kinds of caller including the delivery timer. |
+| **C · platform-state + the rest** | yes — **and composition-root** | B | Six core files, then the wiring file nothing had ever measured. Found **B35-002**. **All three counters 0.** |
+| **D · Extend `dialect:check`** | yes — 13 → **23** | B | The timer's statements especially. Found **B35-005** in my own work. |
+| **E · Regression** | yes | B | Pilots, page-2, LIVE_ARTICLE, facets, `payableMinor`, redirect 404, refuse-unknown, `forStore`, SEO upsert. |
+| **F · Standards** | n/a | B | No request/order transition semantics and no Products filter semantics changed. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` **403**, QueryGuard not bypassed, **no adapter refusal logged**. |
+
+### What this pass actually found
+
+**The measurement gap was bigger than B34-005 said.** That row named five files, counted by hand. The rule found eight — two build SQL through local helpers rather than the `this.q(` shape the count grepped for — and then widening to the API root found `composition-root.ts`, 2498 lines that no guarded area had ever covered, with four statements written in MySQL backticks and literal `?`. The lesson is the one the widen was for: measure with the rule, not with a person.
+
+**Three dashboard cards could not have rendered on Postgres** (B35-002), because `countRows` took a raw predicate string and every caller wrote MySQL.
+
+**A commit of mine described work it did not contain** (B35-005). Restoring a falsification with `git checkout --` discarded an uncommitted extension, and I committed the reverted file under a message claiming more than it did. Found by reading the check's count rather than its exit code.
+
+### Debt left explicit
+
+- **0 / 0 / 0**, and this time measured across **all of `apps/api/src`** rather than six sub-directories. `SQL_LAYER` lists the 13 files that are exempt and why.
+- `packages/` and `apps/web` are **still unmeasured** by this rule. I have not looked; the same argument that produced B34-005 applies until somebody does.
+- `dialect:check` is 23 statements, not all of them, and still cannot see B33-004's class.
+- B25-005 still capture-blocked; Stream G not applicable.
+- **The wall is 1h35m.** No stream was skipped.
+
+---
+
+### Batch 34, kept for the record
+
 **Batch 34 — content kills `runWrite` + remaining modules + Postgres honesty**
 
 | Field | Value |
