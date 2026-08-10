@@ -1,0 +1,89 @@
+-- Minimal Postgres schema for the dialect check.
+--
+-- NOT the platform's schema: only the columns the checked statements touch,
+-- because the question here is "does this SQL parse and run on Postgres", not
+-- "is the schema identical". Types are deliberately loose for the same reason —
+-- a column that is TEXT here and VARCHAR(64) in MySQL still proves the
+-- statement's SYNTAX and its placeholder style are right, which is the class of
+-- bug this exists for (B33-001, B33-004, B34-001).
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public;
+
+CREATE TABLE app_request_logs (
+  id TEXT PRIMARY KEY, app_id TEXT, store_id TEXT, type TEXT, method TEXT,
+  path TEXT, status INT, duration_ms INT, api_version TEXT, deprecation TEXT, at TIMESTAMPTZ
+);
+
+CREATE TABLE apps (
+  id TEXT PRIMARY KEY, partner_id TEXT, name TEXT, handle TEXT, status TEXT,
+  distribution TEXT, app_url TEXT, redirect_uris TEXT, requested_scopes TEXT,
+  client_id TEXT, client_secret_hash TEXT, webhook_url TEXT, webhook_secret TEXT,
+  suspended_reason TEXT, version INT DEFAULT 1, created_at TIMESTAMPTZ DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE app_installations (
+  id TEXT PRIMARY KEY, app_id TEXT, store_id TEXT, status TEXT, granted_scopes TEXT,
+  version_id TEXT, installed_at TIMESTAMPTZ, uninstalled_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE pages_seo (
+  id TEXT PRIMARY KEY, store_id TEXT, owner_id TEXT, title TEXT, description TEXT,
+  canonical_url TEXT, og_image_url TEXT, no_index INT, no_follow INT,
+  CONSTRAINT pages_seo_owner UNIQUE (store_id, owner_id)
+);
+
+CREATE TABLE function_deployments (
+  id TEXT PRIMARY KEY, handle TEXT, app_id TEXT, point TEXT, name TEXT,
+  wasm_base64 TEXT, timeout_ms INT, memory_pages INT, status TEXT,
+  disabled_reason TEXT, created_at TIMESTAMPTZ DEFAULT now(), deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE gift_cards (
+  id TEXT PRIMARY KEY, store_id TEXT, last_four TEXT, code_hash TEXT,
+  initial_balance_minor BIGINT, balance_minor BIGINT, currency TEXT, status TEXT,
+  expires_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ, version INT DEFAULT 1
+);
+
+CREATE TABLE products (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, title TEXT, description TEXT,
+  status TEXT, vendor TEXT, product_type TEXT,
+  price_amount_minor BIGINT, price_currency TEXT,
+  compare_at_price_amount_minor BIGINT, compare_at_price_currency TEXT,
+  cost_per_item_amount_minor BIGINT, cost_per_item_currency TEXT,
+  published_channels TEXT, option_names TEXT, version INT DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE product_variants (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, product_id TEXT, sku TEXT,
+  option_values TEXT, price_amount_minor BIGINT, price_currency TEXT,
+  inventory_quantity INT, position INT, version INT DEFAULT 1, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE order_lines (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ, version INT, order_id TEXT, product_id TEXT, variant_id TEXT,
+  title TEXT, sku TEXT, quantity INT, unit_price_amount_minor BIGINT,
+  unit_price_currency TEXT, published_channels TEXT, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE offline_shipping_rates (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ, version INT, code TEXT, name TEXT, description TEXT,
+  basis TEXT, price_amount_minor BIGINT, price_currency TEXT, countries TEXT,
+  min_value INT, max_value INT, active INT, published_channels TEXT, deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE catalogs (
+  id TEXT PRIMARY KEY, organization_id TEXT, handle TEXT, created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ, version INT, name TEXT, description TEXT, status TEXT,
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE files (
+  id TEXT PRIMARY KEY, store_id TEXT, handle TEXT, created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ, version INT, name TEXT, alt TEXT, mime_type TEXT,
+  size_bytes BIGINT, storage_key TEXT, width INT, height INT, status TEXT,
+  deleted_at TIMESTAMPTZ
+);

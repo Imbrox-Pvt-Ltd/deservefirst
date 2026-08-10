@@ -7,7 +7,7 @@
  * Layer: tooling.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +93,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('seed')}                  Seed deterministic development data
   ${cyan('routes')}                Print the composed route registry
   ${cyan('smoke')}                 Open every navigation destination against a running admin
+  ${cyan('dialect:check')}         Run the adapter's own statements against a real Postgres
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
@@ -294,6 +295,23 @@ switch (command) {
   case 'ci':
     ci();
     break;
+  /**
+   * The dialect claim, executed rather than compiled.
+   *
+   * Separate from `check` and `ci` on purpose: it needs a Postgres server, and
+   * a rule that cannot run on a laptop without one would either be skipped
+   * silently in the place everyone looks or block people who are not working
+   * on it. It skips loudly here and fails hard under DIALECT_CHECK_REQUIRED=1,
+   * which is what a pipeline sets.
+   */
+  case 'dialect:check': {
+    const child = spawnSync(
+      process.execPath,
+      [join(ROOT, 'tools', 'dialect-check', 'postgres.mjs')],
+      { stdio: 'inherit' },
+    );
+    process.exit(child.status ?? 1);
+  }
   case 'db:sync': {
     const urlArg = args.find((arg) => arg.startsWith('--url='));
     dbSync(ROOT, urlArg ? { url: urlArg.slice('--url='.length) } : {})

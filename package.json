@@ -18,6 +18,7 @@
     "ci": "node tools/platform-cli/bin/platform.mjs ci",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "smoke:browser": "node tools/smoke/browser-sweep.mjs",
+    "dialect:check": "node tools/platform-cli/bin/platform.mjs dialect:check",
     "parity:paste": "node tools/parity/paste.mjs",
     "parity:a": "node tools/parity/paste.mjs a --copy",
     "parity:c": "node tools/parity/paste.mjs c --copy",

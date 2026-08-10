@@ -111,6 +111,36 @@ envelope. It scopes the same two places (a read's WHERE, an insert's VALUES),
 survives `transaction()`, still refuses a row naming a different tenant, and
 does **not** make an undeclared table scoped.
 
+### The dialect claim is executed, not asserted (added Batch 34, 2026-08-10)
+
+**`platform dialect:check` runs the adapter's own statements against a real
+Postgres server.** It asks each migrated repository for its SQL with the
+Postgres dialect, then `PREPARE`s and `EXECUTE`s every statement — `PREPARE`
+being the point, because it forces Postgres to parse and plan the text with its
+`$n` placeholders.
+
+Until Batch 34 "the adapter renders for both engines" was a compile-level claim:
+nothing executed a single statement on Postgres, and three bugs came through
+that gap in two batches, every one of them invisible to a green suite —
+**B33-001** (a literal `?` where `$1` belongs), **B33-004** (a Postgres arm
+using `query`, which cannot report a row count) and **B34-001** (an upsert
+ending in `ON DUPLICATE KEY UPDATE`). The first and third are syntax errors on
+Postgres. Nothing but running them there could have found them, and the check
+was falsified against both: reintroduce either and it fails with Postgres's own
+error.
+
+What it deliberately does **not** claim: that the platform runs on Postgres. The
+schema is minimal and loosely typed, and migrations, transactions and the driver
+are untouched. It answers one question — does the SQL this adapter emits parse
+and run on Postgres — which is the question those bugs were on the wrong side
+of. **B33-004's class is out of its reach**, because that bug is about which
+method reports a row count rather than about SQL text.
+
+It is not part of `check` or `ci`: it needs a server, and a rule that cannot run
+without one would be skipped silently in the place everyone looks. It skips
+loudly on its own and fails hard under `DIALECT_CHECK_REQUIRED=1`, which is what
+a pipeline sets.
+
 ### Mass assignment
 
 A model declares `fillable` (allow-list) or `guarded` (deny-list), and

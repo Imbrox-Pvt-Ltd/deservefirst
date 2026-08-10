@@ -1,0 +1,312 @@
+/**
+ * Tools · dialect-check/postgres.mjs
+ * Runs adapter-produced statements against a REAL Postgres server.
+ *
+ * **Why this exists.** ADR 0002 targets Postgres; the platform runs MySQL. For
+ * eight batches the dialect claim has been compile-level — "the adapter renders
+ * for both engines" — and never executed. Three bugs came out of that gap in
+ * two batches, all the same shape and all invisible to a green suite:
+ *
+ *   · **B33-001** `writeLogs` wrote a literal `?` where `$1` belongs.
+ *   · **B33-004** a Postgres arm used `query`, which cannot report a row count.
+ *   · **B34-001** an upsert ended in `ON DUPLICATE KEY UPDATE`.
+ *
+ * The first and third are SYNTAX errors on Postgres. Nothing could have caught
+ * them except running them there, which is what this does.
+ *
+ * **How.** The repositories are asked for their statements with the Postgres
+ * dialect — through a runner that records instead of executing — and each one
+ * is then `PREPARE`d and `EXECUTE`d on a real server. `PREPARE` is what makes
+ * this meaningful: it forces Postgres to parse and plan the statement with its
+ * `$n` placeholders, which is precisely what a literal `?` fails.
+ *
+ * **What it is not.** Not a claim that the platform runs on Postgres. The
+ * schema here is minimal and loosely typed, and nothing about migrations,
+ * transactions or the driver is covered. It answers exactly one question — does
+ * the SQL this adapter emits parse and run on Postgres — and that is the
+ * question the three bugs above were on the wrong side of.
+ *
+ * Skips with a message, and exit code 0, when no server is reachable: a
+ * developer without Postgres should not be blocked, and CI that wants this
+ * enforced sets `DIALECT_CHECK_REQUIRED=1`.
+ */
+
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..');
+const DIST = join(ROOT, 'apps', 'api', 'dist');
+const DATABASE = process.env.DIALECT_CHECK_DB ?? 'deservefirst_dialect_check';
+
+const green = (text) => `[32m${text}[0m`;
+const red = (text) => `[31m${text}[0m`;
+const dim = (text) => `[2m${text}[0m`;
+
+function psql(sql) {
+  return execFileSync('psql', ['-d', DATABASE, '-v', 'ON_ERROR_STOP=1', '-qtAc', sql], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function serverReachable() {
+  try {
+    psql('SELECT 1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A Postgres literal for a bound value — test data only, never user input. */
+function literal(value) {
+  if (value === null || value === undefined) return 'NULL';
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (value instanceof Date) return `'${value.toISOString()}'::timestamptz`;
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+/**
+ * Prepares and executes one statement, then throws the effect away.
+ *
+ * `PREPARE` is the point: it makes Postgres parse and plan the text with its
+ * placeholders, so a MySQL spelling fails here rather than passing a string
+ * comparison somewhere.
+ *
+ * `ROLLBACK` is the other half, and it is not tidiness. Without it the first
+ * run leaves rows behind and the second fails on a primary key — a check that
+ * only passes once is a check nobody will run twice, and it reports a dialect
+ * failure for something that is not one. Every statement now starts from the
+ * same state and leaves it unchanged.
+ */
+function runStatement(sql, parameters, index) {
+  const name = `dialect_check_${index}`;
+  const args = parameters.map(literal).join(', ');
+  const execute = parameters.length > 0 ? `EXECUTE ${name}(${args})` : `EXECUTE ${name}`;
+  psql(`BEGIN; PREPARE ${name} AS ${sql}; ${execute}; ROLLBACK;`);
+}
+
+/** Records what a repository would run, without running it. */
+function recorder() {
+  const calls = [];
+  return {
+    calls,
+    async query(sql, parameters) {
+      calls.push({ sql, parameters });
+      return [];
+    },
+    async execute(sql, parameters) {
+      calls.push({ sql, parameters });
+      return { affectedRows: 1 };
+    },
+  };
+}
+
+async function main() {
+  if (!serverReachable()) {
+    const required = process.env.DIALECT_CHECK_REQUIRED === '1';
+    const message = `no Postgres server on "${DATABASE}" — dialect check skipped`;
+    console.log(required ? red(message) : dim(message));
+    if (!required) {
+      console.log(dim('  set DIALECT_CHECK_REQUIRED=1 to make this a failure instead'));
+    }
+    process.exit(required ? 1 : 0);
+  }
+
+  /**
+   * Create the tables if they are not there.
+   *
+   * So `pnpm dialect:check` works against an empty database rather than
+   * needing a documented setup step nobody performs. `schema.sql` drops and
+   * recreates the schema, which is safe because this database exists for
+   * nothing else — its name says so.
+   */
+  const tables = Number(
+    psql("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'").trim(),
+  );
+  if (tables === 0) {
+    execFileSync('psql', ['-d', DATABASE, '-q', '-v', 'ON_ERROR_STOP=1', '-f', join(HERE, 'schema.sql')], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    console.log(dim(`  created the check schema in "${DATABASE}"`));
+  }
+
+  /**
+   * Start from empty, whatever a previous run or a previous VERSION of this
+   * checker left behind. Each statement rolls back now, but a checker that
+   * depended on that having always been true would be a checker whose result
+   * varied with its own history — which is what it is here to rule out.
+   */
+  psql(
+    "DO $$DECLARE t text; BEGIN FOR t IN SELECT tablename FROM pg_tables " +
+      "WHERE schemaname='public' LOOP EXECUTE format('TRUNCATE TABLE %I', t); END LOOP; END$$;",
+  );
+
+  const { postgresDialect } = await import(`${DIST}/core/list-engine/dialect.js`);
+  const { withRequestContext, storefrontContext } = await import(
+    `${DIST}/core/tenant-context/index.js`
+  );
+
+  const cases = [];
+
+  /** Registers every statement one repository call produces. */
+  const collect = async (label, build, act) => {
+    const runner = recorder();
+    await act(build(runner));
+    for (const [at, call] of runner.calls.entries()) {
+      cases.push({
+        label: runner.calls.length > 1 ? `${label} [${at + 1}]` : label,
+        ...call,
+      });
+    }
+  };
+
+  const { SqlAppRepository } = await import(`${DIST}/apps/infrastructure/app.repository.js`);
+  const { SqlSeoRepository } = await import(
+    `${DIST}/modules/content/infrastructure/sql-seo.repository.js`
+  );
+  const { SqlDeploymentRepository } = await import(
+    `${DIST}/functions/infrastructure/deployment.repository.js`
+  );
+  const { ProductRepositoryImpl } = await import(
+    `${DIST}/modules/catalog/infrastructure/product.repository.js`
+  );
+  const { SqlOrderRepository } = await import(
+    `${DIST}/modules/orders/infrastructure/sql-order.repository.js`
+  );
+  const { SqlOfflineRateRepository } = await import(
+    `${DIST}/modules/delivery/infrastructure/sql-offline-rate.repository.js`
+  );
+  const { SqlCatalogRepository } = await import(
+    `${DIST}/modules/catalogs/infrastructure/sql-catalog.repository.js`
+  );
+  const { SqlFileRepository } = await import(
+    `${DIST}/modules/files/infrastructure/sql-file.repository.js`
+  );
+
+  const app = (runner) => new SqlAppRepository(runner, postgresDialect);
+
+  // B33-001: the batched log insert, which emitted a literal `?`.
+  await collect('apps.writeLogs (B33-001)', app, (repo) =>
+    repo.writeLogs([
+      {
+        id: 'log-1', appId: 'a1', storeId: 's1', type: 'api', method: 'GET', path: '/x',
+        status: 200, durationMs: 5, apiVersion: '2026-01', deprecation: null, at: new Date(),
+      },
+      {
+        id: 'log-2', appId: 'a1', storeId: 's1', type: 'api', method: 'GET', path: '/y',
+        status: 200, durationMs: 6, apiVersion: '2026-01', deprecation: null, at: new Date(),
+      },
+    ]),
+  );
+
+  await collect('apps.allApps (correlated subquery)', app, (repo) => repo.allApps());
+  await collect('apps.installationsForStore (join)', app, (repo) =>
+    repo.installationsForStore('s1'),
+  );
+  await collect('apps.updateApp (optimistic lock)', app, (repo) =>
+    repo.updateApp({
+      id: 'a1', name: 'N', status: 'active', distribution: 'public', appUrl: null,
+      redirectUris: [], requestedScopes: [], webhookUrl: null, suspendedReason: null, version: 1,
+    }),
+  );
+
+  // B34-001: the upsert, which ended in `ON DUPLICATE KEY UPDATE`.
+  await collect(
+    'content.seo.put (B34-001 upsert)',
+    (runner) => new SqlSeoRepository(runner, 'pages_seo', postgresDialect),
+    (repo) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        repo.put('owner-1', {
+          title: 'T', description: 'D', canonicalUrl: null, ogImageUrl: null,
+          noIndex: false, noFollow: false,
+        }),
+      ),
+  );
+
+  // B33-004: the write whose Postgres arm could not report a row count.
+  await collect(
+    'functions.save (B33-004)',
+    (runner) => new SqlDeploymentRepository(runner, postgresDialect),
+    (repo) => repo.save({ id: 'f1', status: 'disabled', disabledReason: 'because' }),
+  );
+  await collect(
+    'functions.forPoint',
+    (runner) => new SqlDeploymentRepository(runner, postgresDialect),
+    (repo) => repo.forPoint('orders.quote.validate'),
+  );
+
+  await collect(
+    'catalog.replaceVariants (multi-row insert)',
+    (runner) => new ProductRepositoryImpl(runner, postgresDialect),
+    (repo) =>
+      withRequestContext(storefrontContext('s1'), () =>
+        repo.replaceVariants('p1', [
+          {
+            id: 'v1', sku: 'A', optionValues: { Size: 'S' },
+            price: { amountMinor: 100n, currency: 'USD' }, inventoryQuantity: 1,
+          },
+          {
+            id: 'v2', sku: 'B', optionValues: { Size: 'M' },
+            price: { amountMinor: 200n, currency: 'USD' }, inventoryQuantity: 2,
+          },
+        ]),
+      ),
+  );
+
+  await collect(
+    'orders.linesOf',
+    (runner) => new SqlOrderRepository(runner, postgresDialect),
+    (repo) => withRequestContext(storefrontContext('s1'), () => repo.linesOf('ord-1')),
+  );
+
+  await collect(
+    'delivery.rates.list',
+    (runner) => new SqlOfflineRateRepository(runner, 's1', postgresDialect),
+    (repo) => repo.list(),
+  );
+
+  await collect(
+    'catalogs.list (forOrganization)',
+    (runner) => new SqlCatalogRepository(runner, 'org-1', postgresDialect),
+    (repo) => repo.list({ status: 'published' }),
+  );
+
+  await collect(
+    'files.list (LIKE + search + sort)',
+    (runner) => new SqlFileRepository(runner, 's1', postgresDialect),
+    (repo) => repo.list({ kind: 'document', search: 'logo', sort: 'largest' }),
+  );
+
+  let failed = 0;
+  console.log(`\nRunning ${cases.length} adapter statements on Postgres (${DATABASE})\n`);
+
+  for (const [index, { label, sql, parameters }] of cases.entries()) {
+    try {
+      runStatement(sql, parameters ?? [], index);
+      console.log(`  ${green('ok')}    ${label}`);
+    } catch (error) {
+      failed += 1;
+      const detail = String(error.stderr ?? error.message)
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .slice(0, 2)
+        .join(' / ');
+      console.log(`  ${red('FAIL')}  ${label}`);
+      console.log(`        ${dim(sql.replace(/\s+/g, ' ').slice(0, 160))}`);
+      console.log(`        ${red(detail)}`);
+    }
+  }
+
+  console.log(
+    failed === 0
+      ? green(`\nAll ${cases.length} statements parse and run on Postgres.\n`)
+      : red(`\n${failed} of ${cases.length} statements failed on Postgres.\n`),
+  );
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+await main();
