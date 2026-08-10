@@ -11,6 +11,7 @@ import { type Connection, type ListQuery, money, type StoreId } from '@deservefi
 import { StaleWriteError } from '../../../core/entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dialect';
+import { Query, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { customerResource } from '../contracts';
 import type { Address, Customer } from '../domain';
@@ -43,6 +44,9 @@ export class CustomerRepositoryImpl implements CustomerRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [TABLE],
+    }),
   ) {
     this.listEngine = new ListEngine(executor);
   }
@@ -51,19 +55,14 @@ export class CustomerRepositoryImpl implements CustomerRepository {
     return requireStoreContext('customers').storeId;
   }
 
-  private args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
-  }
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private customers() {
+    this.storeId();
+    return this.query.table<CustomerRow>(TABLE);
   }
 
   async findById(id: string): Promise<Customer | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<CustomerRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), id],
+    const rows = [await this.customers().where('id', id).whereNull('deleted_at').first()].filter(
+      (row): row is CustomerRow => row !== null,
     );
     const row = rows[0];
     return row ? toDomain(row) : null;
@@ -71,11 +70,9 @@ export class CustomerRepositoryImpl implements CustomerRepository {
 
   /** Email is how a shopper is deduplicated, so the lookup must be exact. */
   async findByEmail(email: string): Promise<Customer | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<CustomerRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('email')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), email],
-    );
+    const rows = [
+      await this.customers().where('email', email).whereNull('deleted_at').first(),
+    ].filter((row): row is CustomerRow => row !== null);
     const row = rows[0];
     return row ? toDomain(row) : null;
   }
@@ -91,84 +88,26 @@ export class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   async insert(customer: Customer): Promise<Customer> {
-    const columns = [
-      'id', 'store_id', 'handle', 'first_name', 'last_name', 'email', 'phone', 'state',
-      'email_consent', 'sms_consent', 'locale', 'tax_exempt', 'orders_count',
-      'total_spent_amount_minor', 'total_spent_currency', 'default_address', 'note', 'version',
-    ];
-
-    await this.executor.query(
-      `INSERT INTO ${this.q(TABLE)} (${columns.map((column) => this.q(column)).join(', ')})
-       VALUES (${this.args(columns.length).join(', ')})`,
-      [
-        customer.id,
-        this.storeId(),
+    await this.customers().insert([
+      {
+        id: customer.id,
         // Customers have no public URL, so the handle is the id — the unique
         // (store, handle) index still needs a value.
-        customer.id,
-        customer.firstName,
-        customer.lastName,
-        customer.email,
-        customer.phone,
-        customer.state,
-        customer.emailConsent,
-        customer.smsConsent,
-        customer.locale,
-        customer.taxExempt ? 1 : 0,
-        customer.ordersCount,
-        customer.totalSpent.amountMinor.toString(),
-        customer.totalSpent.currency,
-        JSON.stringify(customer.defaultAddress),
-        customer.note,
-        customer.version,
-      ],
-    );
+        handle: customer.id,
+        ...this.columnsOf(customer),
+      },
+    ]);
     return customer;
   }
 
   async update(customer: Customer, expectedVersion: number): Promise<Customer> {
-    const assignments = [
-      'first_name', 'last_name', 'email', 'phone', 'state', 'email_consent', 'sms_consent',
-      'locale', 'tax_exempt', 'orders_count', 'total_spent_amount_minor',
-      'total_spent_currency', 'default_address', 'note', 'version',
-    ];
-
-    const parameters: unknown[] = [
-      customer.firstName,
-      customer.lastName,
-      customer.email,
-      customer.phone,
-      customer.state,
-      customer.emailConsent,
-      customer.smsConsent,
-      customer.locale,
-      customer.taxExempt ? 1 : 0,
-      customer.ordersCount,
-      customer.totalSpent.amountMinor.toString(),
-      customer.totalSpent.currency,
-      JSON.stringify(customer.defaultAddress),
-      customer.note,
-      customer.version,
-      this.storeId(),
-      customer.id,
-      expectedVersion,
-    ];
-
-    const placeholders = this.args(parameters.length);
-    const setClause = assignments
-      .map((column, index) => `${this.q(column)} = ${placeholders[index]}`)
-      .join(', ');
-    const [storeParam, idParam, versionParam] = placeholders.slice(assignments.length);
-
-    const affected = await this.executeUpdate(
-      `UPDATE ${this.q(TABLE)}
-          SET ${setClause}, ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('store_id')} = ${storeParam}
-          AND ${this.q('id')} = ${idParam}
-          AND ${this.q('version')} = ${versionParam}
-          AND ${this.q('deleted_at')} IS NULL`,
-      parameters,
-    );
+    const affected = await this.customers()
+      .where('id', customer.id)
+      // The version is the lock, and it is read from the WHERE's own result —
+      // never by reading the row back, which would pass for the loser of a race.
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({ ...this.columnsOf(customer), updated_at: now() });
 
     if (affected === 0) {
       throw new StaleWriteError('Customer', customer.id, expectedVersion, customer.version);
@@ -176,28 +115,29 @@ export class CustomerRepositoryImpl implements CustomerRepository {
     return customer;
   }
 
-  /** Same shape as the catalog repository: RETURNING on Postgres, affectedRows on MySQL. */
-  private async executeUpdate(sql: string, parameters: unknown[]): Promise<number> {
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(`${sql} RETURNING ${this.q('id')}`, parameters);
-      return rows.length;
-    }
-
-    const writable = this.executor as QueryExecutor & {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
+  /** The columns an insert and an update both write — one list, not two pairs. */
+  private columnsOf(customer: Customer): Record<string, string | number | boolean | null> {
+    return {
+      first_name: customer.firstName,
+      last_name: customer.lastName,
+      email: customer.email,
+      phone: customer.phone,
+      state: customer.state,
+      email_consent: customer.emailConsent,
+      sms_consent: customer.smsConsent,
+      locale: customer.locale,
+      tax_exempt: customer.taxExempt ? 1 : 0,
+      orders_count: customer.ordersCount,
+      total_spent_amount_minor: customer.totalSpent.amountMinor.toString(),
+      total_spent_currency: customer.totalSpent.currency,
+      default_address: JSON.stringify(customer.defaultAddress),
+      note: customer.note,
+      version: customer.version,
     };
-    if (typeof writable.execute !== 'function') {
-      throw new Error('This executor cannot report affected rows, so optimistic concurrency cannot be enforced.');
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
   }
 
   async softDelete(id: string): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `UPDATE ${this.q(TABLE)} SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3) WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2}`,
-      [this.storeId(), id],
-    );
+    await this.customers().where('id', id).update({ deleted_at: now() });
   }
 }
 

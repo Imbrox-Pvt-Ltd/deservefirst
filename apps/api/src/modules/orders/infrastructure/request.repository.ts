@@ -12,6 +12,7 @@ import { type Connection, type ListQuery, money, type StoreId } from '@deservefi
 import { StaleWriteError } from '../../../core/entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dialect';
+import { Query, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { requestResource } from '../contracts';
 import { subtotal, type Request, type RequestLine } from '../domain';
@@ -58,6 +59,14 @@ export class SqlRequestRepository implements RequestRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * Both tables declared. A line row without a tenant is money attached to no
+     * store, and lines are only reached through their request — so nothing
+     * downstream would have noticed.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [TABLE, LINES],
+    }),
   ) {
     this.listEngine = new ListEngine(executor);
   }
@@ -66,29 +75,26 @@ export class SqlRequestRepository implements RequestRepository {
     return requireStoreContext('orders.requests').storeId;
   }
 
-  private args(count: number): string[] {
-    return Array.from({ length: count }, (_, index) => this.dialect.placeholder(index + 1));
+  private requests() {
+    this.storeId();
+    return this.query.table<RequestRow>(TABLE);
   }
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private lines() {
+    this.storeId();
+    return this.query.table<LineRow>(LINES);
   }
 
   async findById(id: string): Promise<Request | null> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<RequestRow>(
-      `SELECT * FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('id')} = ${p2} AND ${this.q('deleted_at')} IS NULL LIMIT 1`,
-      [this.storeId(), id],
-    );
-    const row = rows[0];
+    const row = await this.requests().where('id', id).whereNull('deleted_at').first();
     if (!row) return null;
 
     // Lines always travel with their request. Loading them separately is how a
     // caller ends up holding a line with no currency and no status.
-    const lineRows = await this.executor.query<LineRow>(
-      `SELECT * FROM ${this.q(LINES)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('request_id')} = ${p2} ORDER BY ${this.q('position')} ASC`,
-      [this.storeId(), id],
-    );
+    const lineRows = await this.lines()
+      .where('request_id', id)
+      .orderBy('position', 'ASC')
+      .get();
 
     return toDomain(row, lineRows);
   }
@@ -110,15 +116,14 @@ export class SqlRequestRepository implements RequestRepository {
    * existing reference rather than a counter table, so the two cannot drift.
    */
   async nextSequence(): Promise<number> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<{ reference: string }>(
-      `SELECT ${this.q('reference')} FROM ${this.q(TABLE)} WHERE ${this.q('store_id')} = ${p1}
-       ORDER BY ${this.q('created_at')} DESC LIMIT 50`,
-      [this.storeId()],
-    );
+    const rows = await this.requests()
+      .select('reference')
+      .orderBy('created_at', 'DESC')
+      .limit(50)
+      .get();
 
     const highest = rows.reduce((max, row) => {
-      const digits = /(\d+)\s*$/.exec(row.reference ?? '');
+      const digits = /(\d+)\s*$/.exec(String(row.reference ?? ''));
       const value = digits ? Number(digits[1]) : 0;
       return value > max ? value : max;
     }, 1000);
@@ -147,66 +152,49 @@ export class SqlRequestRepository implements RequestRepository {
     expectedVersion?: number,
   ): Promise<number> {
     const total = subtotal(request);
-    const values = [
-      request.reference,
-      request.customerId,
-      request.contactEmail,
-      request.contactName,
-      request.status,
-      request.currency,
-      request.lines.length,
-      total.amountMinor.toString(),
-      total.currency,
-      request.note,
-      request.internalNote,
-      request.quoteExpiresAt,
-      request.submittedAt,
-      request.respondedAt,
-      request.version,
-    ];
 
-    const columns = [
-      'reference', 'customer_id', 'contact_email', 'contact_name', 'status', 'currency',
-      'line_count', 'subtotal_amount_minor', 'subtotal_currency', 'note', 'internal_note',
-      'quote_expires_at', 'submitted_at', 'responded_at', 'version',
-    ];
+    /**
+     * One map, where there were a `values` array and a `columns` array paired
+     * by position — and a third slice for the WHERE's three parameters. The way
+     * that arrangement fails is a column added to one list and not the other,
+     * which shifts every value after it and still counts correctly.
+     */
+    const values = {
+      reference: request.reference,
+      customer_id: request.customerId,
+      contact_email: request.contactEmail,
+      contact_name: request.contactName,
+      status: request.status,
+      currency: request.currency,
+      line_count: request.lines.length,
+      subtotal_amount_minor: total.amountMinor.toString(),
+      subtotal_currency: total.currency,
+      note: request.note,
+      internal_note: request.internalNote,
+      quote_expires_at: request.quoteExpiresAt,
+      submitted_at: request.submittedAt,
+      responded_at: request.respondedAt,
+      version: request.version,
+    };
 
     if (mode === 'insert') {
-      const all = ['id', 'store_id', 'handle', ...columns];
-      await this.executor.query(
-        `INSERT INTO ${this.q(TABLE)} (${all.map((column) => this.q(column)).join(', ')})
-         VALUES (${this.args(all.length).join(', ')})`,
-        [request.id, this.storeId(), request.id, ...values],
-      );
+      await this.requests().insert([
+        {
+          id: request.id,
+          // No public URL for a request, so the handle is the id — the unique
+          // (store, handle) index still wants a value.
+          handle: request.id,
+          ...values,
+        },
+      ]);
       return 1;
     }
 
-    const parameters = [...values, this.storeId(), request.id, expectedVersion];
-    const placeholders = this.args(parameters.length);
-    const setClause = columns
-      .map((column, index) => `${this.q(column)} = ${placeholders[index]}`)
-      .join(', ');
-    const [storeParam, idParam, versionParam] = placeholders.slice(columns.length);
-
-    const sql = `UPDATE ${this.q(TABLE)}
-        SET ${setClause}, ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${storeParam}
-        AND ${this.q('id')} = ${idParam}
-        AND ${this.q('version')} = ${versionParam}
-        AND ${this.q('deleted_at')} IS NULL`;
-
-    if (this.dialect.name === 'postgres') {
-      const rows = await this.executor.query<{ id: string }>(`${sql} RETURNING ${this.q('id')}`, parameters);
-      return rows.length;
-    }
-
-    const writable = this.executor as QueryExecutor & {
-      execute?: (sql: string, parameters: readonly unknown[]) => Promise<{ affectedRows: number }>;
-    };
-    if (typeof writable.execute !== 'function') {
-      throw new Error('This executor cannot report affected rows, so optimistic concurrency cannot be enforced.');
-    }
-    return (await writable.execute(sql, parameters)).affectedRows;
+    return this.requests()
+      .where('id', request.id)
+      .where('version', expectedVersion as number)
+      .whereNull('deleted_at')
+      .update({ ...values, updated_at: now() });
   }
 
   /**
@@ -215,33 +203,34 @@ export class SqlRequestRepository implements RequestRepository {
    * line-level merge bugs live.
    */
   private async replaceLines(request: Request): Promise<void> {
-    const [p1, p2] = this.args(2);
-    await this.executor.query(
-      `DELETE FROM ${this.q(LINES)} WHERE ${this.q('store_id')} = ${p1} AND ${this.q('request_id')} = ${p2}`,
-      [this.storeId(), request.id],
+    await this.lines().where('request_id', request.id).delete();
+    if (request.lines.length === 0) return;
+
+    /**
+     * One statement for the whole set. It was one INSERT per line, so a
+     * 250-line quote — the bound the comment above refers to — was 250 round
+     * trips after a DELETE had already emptied the table. Anything failing part
+     * way through left a request whose lines were half its own.
+     */
+    await this.lines().insert(
+      request.lines.map((line, position) => ({
+        id: line.id,
+        handle: line.id,
+        request_id: request.id,
+        product_id: line.productId,
+        variant_id: line.variantId,
+        title: line.title,
+        sku: line.sku,
+        quantity: line.quantity,
+        list_price_amount_minor: line.listPrice.amountMinor.toString(),
+        list_price_currency: line.listPrice.currency,
+        quoted_price_amount_minor: line.quotedPrice?.amountMinor.toString() ?? null,
+        quoted_price_currency: line.quotedPrice?.currency ?? null,
+        position,
+        note: line.note,
+        version: 1,
+      })),
     );
-
-    const columns = [
-      'id', 'store_id', 'handle', 'request_id', 'product_id', 'variant_id', 'title', 'sku',
-      'quantity', 'list_price_amount_minor', 'list_price_currency',
-      'quoted_price_amount_minor', 'quoted_price_currency', 'position', 'note', 'version',
-    ];
-
-    let position = 0;
-    for (const line of request.lines) {
-      await this.executor.query(
-        `INSERT INTO ${this.q(LINES)} (${columns.map((column) => this.q(column)).join(', ')})
-         VALUES (${this.args(columns.length).join(', ')})`,
-        [
-          line.id, this.storeId(), line.id, request.id, line.productId, line.variantId,
-          line.title, line.sku, line.quantity,
-          line.listPrice.amountMinor.toString(), line.listPrice.currency,
-          line.quotedPrice?.amountMinor.toString() ?? null, line.quotedPrice?.currency ?? null,
-          position, line.note, 1,
-        ],
-      );
-      position += 1;
-    }
   }
 }
 

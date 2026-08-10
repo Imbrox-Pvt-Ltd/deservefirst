@@ -81,14 +81,11 @@ export class SqlCompanyRepository
 
   /** Companies this person is a contact of — for the customer detail screen. */
   async findByContact(customerId: string): Promise<readonly Company[]> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<CompanyRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('deleted_at')} IS NULL
-          AND ${this.q('contacts')} LIKE ${p2}`,
-      [this.storeId(), `%${customerId}%`],
-    );
+    const rows = await this.adapter
+      .table<CompanyRow>(this.tableName)
+      .whereNull('deleted_at')
+      .whereContains('contacts', customerId)
+      .get();
 
     // The LIKE narrows the scan; the real check is on the parsed aggregate,
     // because a substring match would also hit an id that merely contains this

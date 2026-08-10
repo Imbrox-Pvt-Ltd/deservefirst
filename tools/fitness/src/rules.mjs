@@ -826,12 +826,9 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/modules/catalogs/infrastructure/sql-catalog.repository.ts',
   'apps/api/src/modules/content/infrastructure/index.ts',
   'apps/api/src/modules/content/infrastructure/sql-seo.repository.ts',
-  'apps/api/src/modules/customers/infrastructure/company.repository.ts',
-  'apps/api/src/modules/customers/infrastructure/customer.repository.ts',
   'apps/api/src/modules/delivery/infrastructure/sql-offline-rate.repository.ts',
   'apps/api/src/modules/files/infrastructure/sql-file.repository.ts',
   'apps/api/src/modules/inventory/infrastructure/index.ts',
-  'apps/api/src/modules/orders/infrastructure/request.repository.ts',
   'apps/api/src/modules/orders/infrastructure/sql-order.repository.ts',
   'apps/api/src/modules/payments/infrastructure/sql-offline-method.repository.ts',
   // --- outside modules/, newly GUARDED in Batch 28 -------------------------
