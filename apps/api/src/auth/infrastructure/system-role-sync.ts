@@ -11,12 +11,19 @@
  * once, and modules are installed and enabled continuously. A store that gains
  * a module next month would be back in the same hole the day after the
  * migration ran.
+ *
+ * Scope: platform. Deliberately so, and it is the point rather than an
+ * omission: a permission a module has just declared has to reach the system
+ * roles of EVERY organisation, not the one whose request happened to boot the
+ * process — and there is no request here at all. `roles` is organisation-scoped
+ * everywhere else, so the crossing is written out with `scope: 'none'` at the
+ * one place it happens rather than left implicit (B31-002).
  * Layer: infrastructure.
  */
 
-import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { Query } from '../../core/query';
 import { reconcileSystemRoles, type DeclaredPermission, type RoleSnapshot } from '../domain';
 
 interface Row extends Record<string, unknown> {}
@@ -42,14 +49,20 @@ export async function syncSystemRoles(
   declared: readonly DeclaredPermission[],
   dialect: SqlDialect = postgresDialect,
 ): Promise<SystemRoleSyncResult> {
-  const q = (name: string) => dialect.quoteIdentifier(name);
+  /**
+   * Nothing declared scoped: this runs at BOOT, before any request, so there is
+   * no ambient tenant to inject and `roles` is organisation-scoped anyway. The
+   * reconciliation is deliberately platform-wide — a permission a module just
+   * declared has to reach every organisation's system roles, not one.
+   */
+  const query = new Query(executor, dialect, { storeScopedTables: [] });
+  const table = () => query.table<Row>('roles', { scope: 'none' });
 
-  const read = new Binder(dialect);
-  const sql = `SELECT ${q('id')}, ${q('name')}, ${q('category')}, ${q('system')}, ${q('permissions')}
-      FROM ${q('roles')}
-      WHERE ${q('system')} = ${read.add(1)} AND ${q('deleted_at')} IS NULL`;
-  const statement = read.finish(sql);
-  const rows = await executor.query<Row>(statement.sql, statement.parameters);
+  const rows = await table()
+    .select('id', 'name', 'category', 'system', 'permissions')
+    .where('system', 1)
+    .whereNull('deleted_at')
+    .get();
 
   const snapshots: RoleSnapshot[] = rows.map((row) => ({
     id: String(row.id),
@@ -62,17 +75,13 @@ export async function syncSystemRoles(
   const changes = reconcileSystemRoles(snapshots, declared);
   if (changes.length === 0) return { rolesUpdated: 0, permissionsGranted: [] };
 
-  const writer = writerFor(executor, 'granting newly declared permissions to system roles');
   const granted = new Set<string>();
 
   for (const change of changes) {
-    const bind = new Binder(dialect);
-    const update = `UPDATE ${q('roles')}
-        SET ${q('permissions')} = ${bind.add(JSON.stringify(change.permissions))},
-            ${q('updated_at')} = ${bind.add(new Date())}
-        WHERE ${q('id')} = ${bind.add(change.roleId)}`;
-    const written = bind.finish(update);
-    await writer.execute(written.sql, written.parameters);
+    await table().where('id', change.roleId).update({
+      permissions: JSON.stringify(change.permissions),
+      updated_at: new Date(),
+    });
     for (const key of change.added) granted.add(key);
   }
 

@@ -39,11 +39,20 @@ export interface QueryOptions {
   readonly storeScopedTables: readonly string[];
   /** Tables carrying `organization_id`. */
   readonly organizationScopedTables?: readonly string[];
+  /**
+   * The tenant to scope to, when there is no ambient one to read.
+   *
+   * Set only by `forStore`. Absent means "take it from the request context",
+   * which is the case for every statement a request produces.
+   */
+  readonly storeId?: string;
 }
 
 export class Query {
   private readonly storeScoped: ReadonlySet<string>;
   private readonly organizationScoped: ReadonlySet<string>;
+
+  private readonly storeId: string | undefined;
 
   constructor(
     private readonly runner: QueryRunner,
@@ -54,6 +63,37 @@ export class Query {
     this.organizationScoped = new Set(
       (options.organizationScopedTables ?? []).map((name) => name.toLowerCase()),
     );
+    this.storeId = options.storeId;
+  }
+
+  /**
+   * The same adapter, scoped to a store the caller names rather than the one in
+   * context.
+   *
+   * For work that happens OUTSIDE a request, where there is no ambient tenant
+   * to read: a job paging through one store's rows, an event subscriber acting
+   * on the store named in the envelope. That case is real and recurring —
+   * `ListEngine.listForStore` exists for it, and renaming a product from a
+   * subscriber is what made storefront redirects need it.
+   *
+   * It is a named method rather than an argument on `table()` because the two
+   * are different claims. `table('x')` says "scope this the normal way";
+   * `forStore(id).table('x')` says "I am outside a request and this is the
+   * tenant, on my word". The second deserves to be visible at the call site,
+   * and the tables it names still get the predicate injected into WHERE **and**
+   * into INSERT VALUES — which is the part a hand-written `store_id` column
+   * keeps forgetting (B28-003).
+   *
+   * What it is NOT is a way around scope. An unknown table is still unscoped
+   * here exactly as it is anywhere else, and a row naming a different tenant is
+   * still refused.
+   */
+  forStore(storeId: string): Query {
+    return new Query(this.runner, this.dialect, {
+      storeScopedTables: [...this.storeScoped],
+      organizationScopedTables: [...this.organizationScoped],
+      storeId,
+    });
   }
 
   /**
@@ -90,6 +130,9 @@ export class Query {
    * is the cross-tenant leak the guard exists to prevent.
    */
   private requireScope(field: 'storeId' | 'organizationId', table: string): string {
+    // `forStore` wins over the ambient context, and only for the store.
+    if (field === 'storeId' && this.storeId !== undefined) return this.storeId;
+
     const context = getRequestContext();
     const value = context?.[field];
     if (!value) {
@@ -150,6 +193,9 @@ export class Query {
     const scoped = new Query(session, this.dialect, {
       storeScopedTables: [...this.storeScoped],
       organizationScopedTables: [...this.organizationScoped],
+      // Carried through: a transaction opened by a job belongs to the job's
+      // store, not to an ambient context the job does not have.
+      storeId: this.storeId,
     });
 
     try {

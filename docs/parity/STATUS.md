@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-10 (coding agent — Batch 31 handoff written) |
-| **Batch** | `31` — ≥~20h: clear `sql-storefront-data` facet engine + identity/invitation |
-| **Phase** | **WAITING_ANALYST_VERIFY** — `BLOCK-B.md` is Batch 31 |
-| **Last verdict** | Batch 31 **REJECT R9** (superseded — BLOCK B now written: `sql-storefront-data`, identity, invitation and two neighbours all cleared; outside debt 13 → 8) |
+| **Updated** | 2026-08-10 (analyst — Batch 31 **ACCEPT**) |
+| **Batch** | `32` — ≥~20h: remaining outside shred + module-island start |
+| **Phase** | **READY** — coding agent; read `BATCH-32-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 31 **ACCEPT** (sql-storefront-data + identity/invitation cleared; outside 13→8; B31-002/004) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK C to the analyst, or point them at `docs/parity/handoff/BLOCK-B.md`. Do not re-send Batch 30 handoff to the analyst.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 32.

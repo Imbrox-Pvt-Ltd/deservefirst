@@ -17,7 +17,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 
-import { Binder, writerFor } from '../../core/database/bind';
+import { Query, add, caseWhen, col, compare } from '../../core/query';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { requireStoreContext } from '../../core/tenant-context';
@@ -115,19 +115,29 @@ export class SqlThemeRepository implements ThemeRepository {
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
     private readonly newId: () => string = () => `tv_${Date.now()}`,
+    /**
+     * Both tables declared store-scoped, so neither the publish nor the history
+     * row names a tenant. `theme_versions` matters as much as `themes` here: a
+     * history row written without one is a rollback target that belongs to
+     * nobody.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['themes', 'theme_versions'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private themes() {
+    requireStoreContext('storefront.themes');
+    return this.query.table<Row>('themes');
   }
 
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
+  private versions() {
+    requireStoreContext('storefront.themes');
+    return this.query.table<Row>('theme_versions');
   }
 
-  private storeId(): string {
-    return requireStoreContext('storefront.themes').storeId;
-  }
+  /** The four columns a `ThemeRecord` is built from. */
+  private static readonly COLUMNS = ['id', 'name', 'role', 'source_ref'] as const;
 
   private toRecord(row: Row): ThemeRecord {
     return {
@@ -153,43 +163,38 @@ export class SqlThemeRepository implements ThemeRepository {
    * succeeded, and the storefront went dark.
    */
   async create(input: { id: string; name: string; versionRef: string }): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const now = new Date();
-
-    const sql = `INSERT INTO ${this.q('themes')} (
-        ${this.q('id')}, ${this.q('store_id')}, ${this.q('name')}, ${this.q('role')},
-        ${this.q('source_kind')}, ${this.q('source_ref')},
-        ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')}
-      ) VALUES (${bind.add(input.id)}, ${bind.add(this.storeId())}, ${bind.add(input.name)},
-        ${bind.add('unpublished')}, ${bind.add('filesystem')}, ${bind.add(input.versionRef)},
-        ${bind.add(now)}, ${bind.add(now)}, 1)`;
-
-    const statement = bind.finish(sql);
-    await writerFor(this.executor, 'installing a theme').execute(statement.sql, statement.parameters);
+    const at = new Date();
+    await this.themes().insert([
+      {
+        id: input.id,
+        name: input.name,
+        // Written here, never taken as an argument — see the note above.
+        role: 'unpublished',
+        source_kind: 'filesystem',
+        source_ref: input.versionRef,
+        created_at: at,
+        updated_at: at,
+        version: 1,
+      },
+    ]);
   }
 
   async byId(themeId: string): Promise<ThemeRecord | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('role')}, ${this.q('source_ref')}
-         FROM ${this.q('themes')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), themeId],
-    );
-    return rows[0] ? this.toRecord(rows[0]) : null;
+    const row = await this.themes()
+      .select(...SqlThemeRepository.COLUMNS)
+      .where('id', themeId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toRecord(row) : null;
   }
 
   async mainTheme(): Promise<ThemeRecord | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('role')}, ${this.q('source_ref')}
-         FROM ${this.q('themes')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('role')} = 'main'
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId()],
-    );
-    return rows[0] ? this.toRecord(rows[0]) : null;
+    const row = await this.themes()
+      .select(...SqlThemeRepository.COLUMNS)
+      .where('role', 'main')
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toRecord(row) : null;
   }
 
   /**
@@ -201,33 +206,31 @@ export class SqlThemeRepository implements ThemeRepository {
    * open on every publish, and it is the window a customer would land in.
    */
   async applyRoleChange(change: RoleChange): Promise<void> {
-    const storeId = this.storeId();
-    const writable = writerFor(this.executor, 'a publish');
-
     const targets = [change.promote.themeId, ...(change.demote ? [change.demote.themeId] : [])];
-    const now = new Date();
+    const at = new Date();
+    const promoted = compare(col('id'), '=', change.promote.themeId);
 
     /**
-     * Built through a `Binder`, so the parameters cannot fall out of order.
+     * Still ONE statement, and still for the reason above: MySQL applies one
+     * UPDATE wholly or not at all, so no customer can land in a moment where
+     * the store has two live themes or none.
      *
-     * The first version reused `p(1)` for the three `id = ?` comparisons, which
-     * is correct on Postgres and wrong on MySQL — there every `?` consumes the
-     * NEXT value, so a timestamp landed in `source_ref`. The counts matched, so
-     * nothing complained. See `core/database/bind.ts`.
+     * The comment this replaces was about building through a `Binder` so the
+     * parameters could not fall out of order — the first version reused `p(1)`
+     * for the three `id = ?` comparisons, which is right on Postgres and wrong
+     * on MySQL, and put a timestamp in `source_ref` with matching counts and no
+     * complaint. Three `CASE` expressions over one compiled statement is the
+     * same guarantee without the discipline.
      */
-    const bind = new Binder(this.dialect);
-    const sql =
-      `UPDATE ${this.q('themes')}
-          SET ${this.q('role')} = CASE WHEN ${this.q('id')} = ${bind.add(change.promote.themeId)} THEN 'main' ELSE 'unpublished' END,
-              ${this.q('source_ref')} = CASE WHEN ${this.q('id')} = ${bind.add(change.promote.themeId)} THEN ${bind.add(change.promote.versionRef)} ELSE ${this.q('source_ref')} END,
-              ${this.q('published_at')} = CASE WHEN ${this.q('id')} = ${bind.add(change.promote.themeId)} THEN ${bind.add(now)} ELSE ${this.q('published_at')} END,
-              ${this.q('updated_at')} = ${bind.add(now)},
-              ${this.q('version')} = ${this.q('version')} + 1
-        WHERE ${this.q('store_id')} = ${bind.add(storeId)}
-          AND ${this.q('id')} IN (${bind.addAll(targets)})`;
-
-    const statement = bind.finish(sql);
-    const { affectedRows } = await writable.execute(statement.sql, statement.parameters);
+    const affectedRows = await this.themes()
+      .whereIn('id', targets)
+      .update({
+        role: caseWhen([{ when: promoted, then: 'main' }], 'unpublished'),
+        source_ref: caseWhen([{ when: promoted, then: change.promote.versionRef }], col('source_ref')),
+        published_at: caseWhen([{ when: promoted, then: at }], col('published_at')),
+        updated_at: at,
+        version: add(col('version'), 1),
+      });
 
     if (affectedRows === 0) {
       throw new Error('No theme was published — the theme may belong to another store.');
@@ -235,27 +238,26 @@ export class SqlThemeRepository implements ThemeRepository {
 
     // The history row is what a rollback reads. Written after the pointer moved,
     // so a failed publish leaves no record of one.
-    const insert = new Binder(this.dialect);
-    const insertSql =
-      `INSERT INTO ${this.q('theme_versions')}
-         (${this.q('id')}, ${this.q('store_id')}, ${this.q('theme_id')}, ${this.q('version_ref')},
-          ${this.q('published_at')}, ${this.q('version')}, ${this.q('created_at')}, ${this.q('updated_at')})
-       VALUES (${insert.add(this.newId())}, ${insert.add(storeId)}, ${insert.add(change.promote.themeId)},
-               ${insert.add(change.promote.versionRef)}, ${insert.add(now)}, 1, ${insert.add(now)}, ${insert.add(now)})`;
-
-    const insertStatement = insert.finish(insertSql);
-    await this.executor.query(insertStatement.sql, insertStatement.parameters);
+    await this.versions().insert([
+      {
+        id: this.newId(),
+        theme_id: change.promote.themeId,
+        version_ref: change.promote.versionRef,
+        published_at: at,
+        version: 1,
+        created_at: at,
+        updated_at: at,
+      },
+    ]);
   }
 
   async history(themeId: string): Promise<readonly { versionRef: string; publishedAt: string }[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('version_ref')}, ${this.q('published_at')}
-         FROM ${this.q('theme_versions')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('theme_id')} = ${this.p(2)}
-        ORDER BY ${this.q('published_at')} DESC
-        LIMIT 50`,
-      [this.storeId(), themeId],
-    );
+    const rows = await this.versions()
+      .select('version_ref', 'published_at')
+      .where('theme_id', themeId)
+      .orderBy('published_at', 'DESC')
+      .limit(50)
+      .get();
 
     return rows.map((row) => ({
       versionRef: String(row.version_ref),
@@ -265,13 +267,18 @@ export class SqlThemeRepository implements ThemeRepository {
 
   /** Every theme this store has, for the editor's theme picker. */
   async all(): Promise<readonly ThemeRecord[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('id')}, ${this.q('name')}, ${this.q('role')}, ${this.q('source_ref')}
-         FROM ${this.q('themes')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('role')} = 'main' DESC, ${this.q('updated_at')} DESC`,
-      [this.storeId()],
-    );
+    const rows = await this.themes()
+      .select(...SqlThemeRepository.COLUMNS)
+      .whereNull('deleted_at')
+      /**
+       * The live theme first. This was `ORDER BY role = 'main' DESC`, which is
+       * a MySQL spelling — a bare comparison used as a sort key. A `CASE` says
+       * the same thing in the vocabulary both engines share, which is the whole
+       * reason ordering goes through the adapter.
+       */
+      .orderByExpression(caseWhen([{ when: compare(col('role'), '=', 'main'), then: 0 }], 1), 'ASC')
+      .orderBy('updated_at', 'DESC')
+      .get();
     return rows.map((row) => this.toRecord(row));
   }
 }

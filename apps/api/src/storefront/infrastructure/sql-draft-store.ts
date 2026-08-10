@@ -14,6 +14,7 @@
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { Query, add, col } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
 import type { DraftStore } from '../application';
 import type { TemplateDocument } from '../domain';
@@ -25,31 +26,30 @@ export class SqlDraftStore implements DraftStore {
     private readonly executor: QueryExecutor,
     private readonly newId: () => string,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * `theme_drafts` is declared store-scoped, so the tenant reaches the WHERE
+     * of every read, update and delete here — and the VALUES of the insert,
+     * which is the one a hand-written repository forgets (B28-003).
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['theme_drafts'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private p(index: number): string {
-    return this.dialect.placeholder(index);
-  }
-
-  private storeId(): string {
-    return requireStoreContext('storefront.drafts').storeId;
+  private drafts() {
+    // The context read stays: a draft written with no store in context is a bug
+    // in the caller, and this says so at the call rather than at the database.
+    requireStoreContext('storefront.drafts');
+    return this.query.table<Row>('theme_drafts');
   }
 
   async read(themeId: string, templatePath: string): Promise<TemplateDocument | null> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('document')}, ${this.q('document_version')}
-         FROM ${this.q('theme_drafts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('theme_id')} = ${this.p(2)}
-          AND ${this.q('template_path')} = ${this.p(3)} AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      [this.storeId(), themeId, templatePath],
-    );
-
-    const row = rows[0];
+    const row = await this.drafts()
+      .select('document', 'document_version')
+      .where('theme_id', themeId)
+      .where('template_path', templatePath)
+      .whereNull('deleted_at')
+      .first();
     if (!row) return null;
 
     const document = parseJson<{ sections: TemplateDocument['sections'] }>(row.document);
@@ -72,59 +72,62 @@ export class SqlDraftStore implements DraftStore {
    * drafts for one template and no way to tell which the editor will read.
    */
   async write(themeId: string, document: TemplateDocument): Promise<void> {
-    const storeId = this.storeId();
-    const now = new Date();
+    const at = new Date();
     const payload = JSON.stringify({ sections: document.sections });
 
-    const existing = await this.executor.query<Row>(
-      `SELECT ${this.q('id')} FROM ${this.q('theme_drafts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('theme_id')} = ${this.p(2)}
-          AND ${this.q('template_path')} = ${this.p(3)}
-        LIMIT 1`,
-      [storeId, themeId, document.templatePath],
-    );
+    /**
+     * Deliberately NOT filtered on `deleted_at`: a discarded draft for the same
+     * template is the row to revive, and the update below clears the tombstone.
+     * Skipping it would insert a second row for one template — the duplicate
+     * this upsert exists to prevent.
+     */
+    const existing = await this.drafts()
+      .select('id')
+      .where('theme_id', themeId)
+      .where('template_path', document.templatePath)
+      .first();
 
-    if (existing[0]) {
-      await this.executor.query(
-        `UPDATE ${this.q('theme_drafts')}
-            SET ${this.q('document')} = ${this.p(1)},
-                ${this.q('document_version')} = ${this.p(2)},
-                ${this.q('updated_at')} = ${this.p(3)},
-                ${this.q('deleted_at')} = NULL,
-                ${this.q('version')} = ${this.q('version')} + 1
-          WHERE ${this.q('id')} = ${this.p(4)} AND ${this.q('store_id')} = ${this.p(5)}`,
-        [payload, document.version, now, String(existing[0].id), storeId],
-      );
+    if (existing) {
+      await this.drafts()
+        .where('id', String(existing.id))
+        .update({
+          document: payload,
+          document_version: document.version,
+          updated_at: at,
+          deleted_at: null,
+          version: add(col('version'), 1),
+        });
       return;
     }
 
-    await this.executor.query(
-      `INSERT INTO ${this.q('theme_drafts')}
-         (${this.q('id')}, ${this.q('store_id')}, ${this.q('theme_id')}, ${this.q('template_path')},
-          ${this.q('document')}, ${this.q('document_version')}, ${this.q('version')},
-          ${this.q('created_at')}, ${this.q('updated_at')})
-       VALUES (${this.p(1)}, ${this.p(2)}, ${this.p(3)}, ${this.p(4)}, ${this.p(5)}, ${this.p(6)}, 1, ${this.p(7)}, ${this.p(8)})`,
-      [this.newId(), storeId, themeId, document.templatePath, payload, document.version, now, now],
-    );
+    await this.drafts().insert([
+      {
+        id: this.newId(),
+        theme_id: themeId,
+        template_path: document.templatePath,
+        document: payload,
+        document_version: document.version,
+        version: 1,
+        created_at: at,
+        updated_at: at,
+      },
+    ]);
   }
 
   async discard(themeId: string, templatePath: string): Promise<void> {
-    await this.executor.query(
-      `DELETE FROM ${this.q('theme_drafts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('theme_id')} = ${this.p(2)}
-          AND ${this.q('template_path')} = ${this.p(3)}`,
-      [this.storeId(), themeId, templatePath],
-    );
+    await this.drafts()
+      .where('theme_id', themeId)
+      .where('template_path', templatePath)
+      .delete();
   }
 
   async pending(themeId: string): Promise<readonly string[]> {
-    const rows = await this.executor.query<Row>(
-      `SELECT ${this.q('template_path')} FROM ${this.q('theme_drafts')}
-        WHERE ${this.q('store_id')} = ${this.p(1)} AND ${this.q('theme_id')} = ${this.p(2)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('template_path')} ASC`,
-      [this.storeId(), themeId],
-    );
+    const rows = await this.drafts()
+      .select('template_path')
+      .where('theme_id', themeId)
+      .whereNull('deleted_at')
+      .orderBy('template_path', 'ASC')
+      .get();
     return rows.map((row) => String(row.template_path));
   }
 }

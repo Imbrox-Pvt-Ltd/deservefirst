@@ -1,17 +1,22 @@
 ### PARITY_VERDICT
 batch: 31
-verdict: REJECT
-gaps_accepted: none
-gaps_rejected: entire Batch 31 scope — `sql-storefront-data` clear; identity + invitation migrate; B30-003 close (nothing delivered to verify)
-reject_codes: R9
+verdict: ACCEPT
+gaps_accepted: B31-001 sql-storefront-data cleared (closes B30-003); B31-002 storeScopedTables omission caught by QueryGuard; B31-003 editor publishedValue per-source (products `active`); B31-004 storefront doubles run real QueryGuard; B31-005 identity + invitation cleared
+gaps_rejected: none
+reject_codes: none
 evidence:
-- **No Batch 31 handoff.** Preferred `docs/parity/handoff/BLOCK-B.md` is still **batch: 30** (Stream A named partial; outside 15→13). `BLOCK-D.md` already **ACCEPT**ed Batch 30. ACTIVE/STATUS show Batch **31 READY**, not `WAITING_ANALYST_VERIFY`. Latest commit is Batch 30 (`3d4d78d`); no Batch 31 commit.
-- **Proof targets unmet (live):** `rawSqlDebtCounts()` still `{ modules: 14, outside: 13, total: 27 }`. Still on `RAW_SQL_DEBT`: `sql-storefront-data.ts`, `identity.repository.ts`, `invitation.repository.ts`. File **not** cleared → brief Stream A incomplete; wall for Batch 31 is **zero** → **R9**.
-- **Not re-litigating Batch 30.** Do not treat the stale Batch 30 BLOCK B as a Batch 31 submission.
+- **Wall honesty:** `2026-08-10T04:56:43Z`–`06:47:00Z` (~1h50m) vs ≥21h — far under floor, named. Brief R9 = “&lt;10h with **A incomplete** (file still on allowlist)”; **A cleared** (file off debt) + B + C×2 + H → **not R9**. Undersize is a sizing miss for Batch **32** (≥20h), not a reject of delivered A–H.
+- **Debt (R30):** `rawSqlDebtCounts()` = `{ modules: 14, outside: 8, total: 22 }` — outside **13→8**; `sql-storefront-data` / identity / invitation / storefront-submissions / sql-editor-resources **off** allowlist. Fitness PASS (`module-sql` + `raw-sql-debt-is-current`). Residual “SELECT/UPDATE” hits are **comments only**.
+- **Facet engine (B31-001):** demo Host `:5100` — `/collections/all` **5**, `auto-linen` **2**, `sale` **2**, `under-50` **3** unique product handles; pages **200**, no `UnscopedQueryError`.
+- **Tenant (B31-002 / R7/R22):** agree — Guard refused unscoped reads (500) rather than leaking. Full `storeScopedTables` (14) present. Soft product call: `Query.table()` refuse-unknown vs silent unscoped — schedule as explicit ADR/gap, not silent in-pack.
+- **LIVE_ARTICLE:** `/blogs/news` lists **3** article URLs (+ index). ListEngine page-2 `[3,3,3,3,2]` / 14 unique IDs.
+- **Auth (B31-005):** login returns **3** stores; acme invitations **7** with `invitedByName`; invite roles **Content lead** + **Organization owner** only (B17-006 shape).
+- **B31-003:** agree merchant-visible fix — products use `active`; keep.
+- **B31-004:** agree — unguarded doubles are a second implementation; soft: audit other modules’ doubles next packs.
+- **H / pilots:** R22 Portland≠Jaipur; ads.decide **403**; gift `•••• 46V5` 5000/active.
 rework_required:
-- Coding agent must execute Batch **31** per `BATCH-31-AGENT-BRIEF.md` (≥~20h): **clear** `sql-storefront-data.ts` off allowlist (facet/criteria engine on adapter); migrate `identity` + `invitation`; shrink outside debt; keep page-2 / LIVE_ARTICLE / EXISTS binder / Guard-on-begin / INSERT tenant / pilots / R22 / ads.decide green.
-- Overwrite `docs/parity/handoff/BLOCK-B.md` with **batch: 31** handoff; set ACTIVE status → `WAITING_ANALYST_VERIFY`.
-next_action_for_coding_agent: START Batch 31 — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (`BATCH-31-AGENT-BRIEF.md`, **≥~20h**). Do not paste Batch 30 BLOCK B again.
+- none
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **32**, `BATCH-32-AGENT-BRIEF.md`, **≥~20h** remaining outside shred + start module islands; optional `Query.table` unknown-refuse decision; preserve B31-002/004 class)
 active_issue_file_updated: yes
-gap_register_updated: no
+gap_register_updated: yes
 ### END_PARITY_VERDICT

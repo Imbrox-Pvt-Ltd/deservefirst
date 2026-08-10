@@ -19,11 +19,11 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../core/database/bind';
 import { requireStoreContext } from '../../core/tenant-context';
 import type { UrlRedirect } from '../../core/entity-toolkit';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { Query, now } from '../../core/query';
 import { normaliseRedirectPath } from '../domain/redirects';
 
 interface Row extends Record<string, unknown> {}
@@ -40,6 +40,15 @@ export class SqlUrlRedirects {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * `url_redirects` is declared store-scoped, so the tenant predicate is
+     * injected — into the WHERE of every read and update, and into the VALUES
+     * of the insert. This class used to write `store_id` into all six
+     * statements by hand.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['url_redirects'],
+    }),
   ) {}
 
   /**
@@ -51,8 +60,14 @@ export class SqlUrlRedirects {
     return requireStoreContext('storefront.redirects').storeId as string;
   }
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  /**
+   * The table, scoped to the ambient request's store.
+   *
+   * `forStore` is the other entry point — see `recordFor`, which runs where
+   * there is no request to read a tenant from.
+   */
+  private redirects() {
+    return this.query.table<Row>('url_redirects');
   }
 
   /**
@@ -77,16 +92,19 @@ export class SqlUrlRedirects {
    * it while renaming a page did not.
    */
   async recordFor(storeId: string, redirect: UrlRedirect): Promise<void> {
-    const writer = writerFor(this.executor, 'recording a redirect');
+    /**
+     * `forStore` rather than the ambient context, and that is the whole reason
+     * this method exists separately from `record`. The tenant still reaches the
+     * WHERE and the INSERT VALUES the same way — it just comes from the
+     * envelope instead of from a request nobody is in.
+     */
+    const scoped = this.query.forStore(storeId);
+    const table = () => scoped.table<Row>('url_redirects');
 
-    const retire = new Binder(this.dialect);
-    const retireSql = `UPDATE ${this.q('url_redirects')}
-        SET ${this.q('deleted_at')} = ${retire.add(redirect.createdAt)}
-        WHERE ${this.q('store_id')} = ${retire.add(storeId)}
-          AND ${this.q('path')} = ${retire.add(redirect.fromPath)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const retired = retire.finish(retireSql);
-    await writer.execute(retired.sql, retired.parameters);
+    await table()
+      .where('path', redirect.fromPath)
+      .whereNull('deleted_at')
+      .update({ deleted_at: redirect.createdAt });
 
     /**
      * Anything that pointed AT the old path now points at the new one.
@@ -96,17 +114,12 @@ export class SqlUrlRedirects {
      * Repointing keeps one hop, which is what a search engine follows and what
      * a person pasting an old link needs.
      */
-    const repoint = new Binder(this.dialect);
-    const repointSql = `UPDATE ${this.q('url_redirects')}
-        SET ${this.q('target')} = ${repoint.add(redirect.toPath)},
-            ${this.q('updated_at')} = ${repoint.add(redirect.createdAt)}
-        WHERE ${this.q('store_id')} = ${repoint.add(storeId)}
-          AND ${this.q('target')} = ${repoint.add(redirect.fromPath)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const repointed = repoint.finish(repointSql);
-    await writer.execute(repointed.sql, repointed.parameters);
+    await table()
+      .where('target', redirect.fromPath)
+      .whereNull('deleted_at')
+      .update({ target: redirect.toPath, updated_at: redirect.createdAt });
 
-    await this.insert(redirect.fromPath, redirect.toPath, true, storeId);
+    await this.insertInto(table(), redirect.fromPath, redirect.toPath, true);
   }
 
   /**
@@ -119,43 +132,47 @@ export class SqlUrlRedirects {
    */
   async create(from: string, to: string): Promise<RedirectRecord> {
     const path = normaliseRedirectPath(from);
-    const id = await this.insert(path, to.trim(), false);
+    const id = await this.insertInto(this.redirects(), path, to.trim(), false);
     return { id, from: path, to: to.trim(), bySystem: false };
   }
 
-  private async insert(
+  /**
+   * The insert, given whichever scoped table the caller is working through.
+   *
+   * Taking the builder rather than a store id is what lets `record` and
+   * `recordFor` share one insert while differing in where the tenant came from
+   * — and neither of them names `store_id`, because the adapter puts it in.
+   */
+  private async insertInto(
+    table: ReturnType<SqlUrlRedirects['redirects']>,
     path: string,
     target: string,
     bySystem: boolean,
-    storeId: string = this.storeId(),
   ): Promise<string> {
-    const writer = writerFor(this.executor, 'recording a redirect');
     const id = randomUUID();
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('url_redirects')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('path')}, ${this.q('target')}, ${this.q('created_by_system')})
-      VALUES (${bind.add(id)}, ${bind.add(storeId)}, ${bind.add(null)},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(path)}, ${bind.add(target)}, ${bind.add(bySystem ? 1 : 0)})`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await table.insert([
+      {
+        id,
+        handle: null,
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        path,
+        target,
+        created_by_system: bySystem ? 1 : 0,
+      },
+    ]);
     return id;
   }
 
   /** The live rule for a path, or null. Used to refuse a duplicate source. */
   async findByPath(path: string): Promise<RedirectRecord | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('path')}, ${this.q('target')}, ${this.q('created_by_system')}
-        FROM ${this.q('url_redirects')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('path')} = ${bind.add(normaliseRedirectPath(path))}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toRecord(rows[0]) : null;
+    const row = await this.redirects()
+      .select('id', 'path', 'target', 'created_by_system')
+      .where('path', normaliseRedirectPath(path))
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toRecord(row) : null;
   }
 
   /**
@@ -169,29 +186,17 @@ export class SqlUrlRedirects {
    * report success for an id in someone else's store.
    */
   async remove(id: string): Promise<boolean> {
-    const writer = writerFor(this.executor, 'removing a redirect');
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('url_redirects')}
-        SET ${this.q('deleted_at')} = CURRENT_TIMESTAMP(3)
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('deleted_at')} IS NULL`;
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
-    return (await this.findById(id)) === null;
-  }
-
-  private async findById(id: string): Promise<RedirectRecord | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('path')}, ${this.q('target')}, ${this.q('created_by_system')}
-        FROM ${this.q('url_redirects')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toRecord(rows[0]) : null;
+    /**
+     * The adapter reports how many rows it touched, so this is the answer
+     * rather than a second query asking whether the first one worked. The row
+     * being in another store is exactly the case that returns 0 — which is what
+     * lets the endpoint 404 instead of reporting a success it did not have.
+     */
+    const removed = await this.redirects()
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now() });
+    return removed > 0;
   }
 
   private toRecord(row: Row): RedirectRecord {
@@ -205,14 +210,11 @@ export class SqlUrlRedirects {
 
   /** Live rules, newest first — for the tests and for anything not paginating. */
   async list(): Promise<readonly RedirectRecord[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('path')}, ${this.q('target')}, ${this.q('created_by_system')}
-        FROM ${this.q('url_redirects')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('created_at')} DESC`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.redirects()
+      .select('id', 'path', 'target', 'created_by_system')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .get();
     return rows.map((row) => this.toRecord(row));
   }
 }

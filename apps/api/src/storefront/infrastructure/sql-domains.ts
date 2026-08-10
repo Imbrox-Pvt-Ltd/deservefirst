@@ -15,9 +15,9 @@
  * Layer: infrastructure.
  */
 
-import { Binder, writerFor } from '../../core/database/bind';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
+import { Query, caseWhen, col, compare } from '../../core/query';
 import { platformContext, requireStoreContext, withRequestContext } from '../../core/tenant-context';
 import type { DomainRepository } from '../application/domain-service';
 import type { DomainStatus, StoreDomain } from '../domain';
@@ -30,19 +30,23 @@ export class SqlDomainRepository implements DomainRepository {
     private readonly dialect: SqlDialect = postgresDialect,
     private readonly newId: () => string = () => `dom_${Date.now()}`,
     private readonly now: () => Date = () => new Date(),
+    /**
+     * `store_domains` is declared store-scoped: the tenant reaches the WHERE of
+     * every statement here and the VALUES of the insert, which used to be a
+     * hand-written column.
+     *
+     * `findAnyStoreClaiming` is the one read that must NOT be scoped, and it
+     * says so with `scope: 'none'` inside a platform context rather than by
+     * being left off this list. That distinction is B31-002's whole lesson.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['store_domains'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
-
-  private storeId(): string {
-    return requireStoreContext('storefront.domains').storeId;
-  }
-
-  /** Writes go through an executor that can say what they touched. */
-  private writer() {
-    return writerFor(this.executor, 'a domain change');
+  private domains() {
+    requireStoreContext('storefront.domains');
+    return this.query.table<Row>('store_domains');
   }
 
   private toRecord(row: Row): StoreDomain {
@@ -56,40 +60,32 @@ export class SqlDomainRepository implements DomainRepository {
     };
   }
 
-  private get columns(): string {
-    return [
-      this.q('id'),
-      this.q('host'),
-      this.q('role'),
-      this.q('status'),
-      this.q('verification_token'),
-      this.q('verified_at'),
-    ].join(', ');
-  }
+  private static readonly COLUMNS = [
+    'id',
+    'host',
+    'role',
+    'status',
+    'verification_token',
+    'verified_at',
+  ] as const;
 
   async all(): Promise<readonly StoreDomain[]> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.columns} FROM ${this.q('store_domains')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('role')} ASC, ${this.q('host')} ASC`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.domains()
+      .select(...SqlDomainRepository.COLUMNS)
+      .whereNull('deleted_at')
+      .orderBy('role', 'ASC')
+      .orderBy('host', 'ASC')
+      .get();
     return rows.map((row) => this.toRecord(row));
   }
 
   async byId(id: string): Promise<StoreDomain | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.columns} FROM ${this.q('store_domains')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('id')} = ${bind.add(id)}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return rows[0] ? this.toRecord(rows[0]) : null;
+    const row = await this.domains()
+      .select(...SqlDomainRepository.COLUMNS)
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toRecord(row) : null;
   }
 
   /**
@@ -105,16 +101,6 @@ export class SqlDomainRepository implements DomainRepository {
   async findAnyStoreClaiming(
     host: string,
   ): Promise<{ storeId: string; status: DomainStatus } | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('store_id')}, ${this.q('status')}
-         FROM ${this.q('store_domains')}
-        WHERE ${this.q('host')} = ${bind.add(host)}
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY CASE WHEN ${this.q('status')} = 'verified' THEN 0 ELSE 1 END ASC
-        LIMIT 1`;
-
-    const statement = bind.finish(sql);
-
     /**
      * Run in a PLATFORM context, which is the sanctioned way to cross stores.
      *
@@ -131,11 +117,19 @@ export class SqlDomainRepository implements DomainRepository {
      * returns a store id and a status and nothing that could describe anyone's
      * business.
      */
-    const rows = await withRequestContext(platformContext(), () =>
-      this.executor.query<Row>(statement.sql, statement.parameters),
+    const row = await withRequestContext(platformContext(), () =>
+      this.query
+        .table<Row>('store_domains', { scope: 'none' })
+        .select('store_id', 'status')
+        .where('host', host)
+        .whereNull('deleted_at')
+        .orderByExpression(
+          caseWhen([{ when: compare(col('status'), '=', 'verified'), then: 0 }], 1),
+          'ASC',
+        )
+        .first(),
     );
 
-    const row = rows[0];
     if (!row) return null;
 
     return { storeId: String(row.store_id), status: String(row.status ?? 'pending') as DomainStatus };
@@ -149,17 +143,19 @@ export class SqlDomainRepository implements DomainRepository {
     const id = this.newId();
     const at = this.now();
 
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('store_domains')} (
-        ${this.q('id')}, ${this.q('store_id')}, ${this.q('host')}, ${this.q('role')},
-        ${this.q('status')}, ${this.q('verification_token')}, ${this.q('reaches_us')},
-        ${this.q('created_at')}, ${this.q('updated_at')}
-      ) VALUES (${bind.add(id)}, ${bind.add(this.storeId())}, ${bind.add(input.host)},
-        ${bind.add(input.role)}, ${bind.add('pending')}, ${bind.add(input.verificationToken)},
-        ${bind.add(false)}, ${bind.add(at)}, ${bind.add(at)})`;
-
-    const statement = bind.finish(sql);
-    await this.writer().execute(statement.sql, statement.parameters);
+    await this.domains().insert([
+      {
+        id,
+        host: input.host,
+        role: input.role,
+        // Never anything else — see the return value below.
+        status: 'pending',
+        verification_token: input.verificationToken,
+        reaches_us: false,
+        created_at: at,
+        updated_at: at,
+      },
+    ]);
 
     return {
       id,
@@ -176,19 +172,17 @@ export class SqlDomainRepository implements DomainRepository {
     id: string,
     result: { readonly status: DomainStatus; readonly reachesUs: boolean; readonly verifiedAt: Date | null },
   ): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('store_domains')}
-        SET ${this.q('status')} = ${bind.add(result.status)},
-            ${this.q('reaches_us')} = ${bind.add(result.reachesUs)},
-            ${this.q('verified_at')} = ${bind.add(result.verifiedAt)},
-            ${this.q('last_checked_at')} = ${bind.add(this.now())},
-            ${this.q('updated_at')} = ${bind.add(this.now())}
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-        AND ${this.q('id')} = ${bind.add(id)}
-        AND ${this.q('deleted_at')} IS NULL`;
-
-    const statement = bind.finish(sql);
-    await this.writer().execute(statement.sql, statement.parameters);
+    const at = this.now();
+    await this.domains()
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({
+        status: result.status,
+        reaches_us: result.reachesUs,
+        verified_at: result.verifiedAt,
+        last_checked_at: at,
+        updated_at: at,
+      });
   }
 
   /**
@@ -204,30 +198,31 @@ export class SqlDomainRepository implements DomainRepository {
   ): Promise<void> {
     if (changes.length === 0) return;
 
-    const bind = new Binder(this.dialect);
-
     /**
-     * Built by appending to ONE binder, so each placeholder consumes the value
-     * that was added beside it.
+     * One `CASE` per change, as an expression rather than assembled text.
      *
-     * Written this way because the alternative has bitten this codebase twice:
-     * reusing a placeholder index reads correctly on Postgres, where `$1` names
-     * a value, and silently shifts every parameter on MySQL, where each `?`
-     * takes the next one.
+     * The comment this replaces was about appending to a single binder so each
+     * placeholder consumed the value added beside it — a discipline needed
+     * because reusing a placeholder index reads correctly on Postgres and
+     * silently shifts every parameter on MySQL. The adapter compiles the whole
+     * `CASE` in one pass over one binder, so the discipline is now structural.
      */
-    const roleCases = changes
-      .map((change) => `WHEN ${this.q('id')} = ${bind.add(change.id)} THEN ${bind.add(change.role)}`)
-      .join(' ');
-
-    const sql = `UPDATE ${this.q('store_domains')}
-        SET ${this.q('role')} = CASE ${roleCases} ELSE ${this.q('role')} END,
-            ${this.q('updated_at')} = ${bind.add(this.now())}
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-        AND ${this.q('id')} IN (${bind.addAll(changes.map((change) => change.id))})
-        AND ${this.q('deleted_at')} IS NULL`;
-
-    const statement = bind.finish(sql);
-    await this.writer().execute(statement.sql, statement.parameters);
+    await this.domains()
+      .whereIn(
+        'id',
+        changes.map((change) => change.id),
+      )
+      .whereNull('deleted_at')
+      .update({
+        role: caseWhen(
+          changes.map((change) => ({
+            when: compare(col('id'), '=', change.id),
+            then: change.role,
+          })),
+          col('role'),
+        ),
+        updated_at: this.now(),
+      });
   }
 
   /**
@@ -238,14 +233,7 @@ export class SqlDomainRepository implements DomainRepository {
    * this hostname and when" is exactly what a dispute over one needs.
    */
   async remove(id: string): Promise<void> {
-    const bind = new Binder(this.dialect);
-    const sql = `UPDATE ${this.q('store_domains')}
-        SET ${this.q('deleted_at')} = ${bind.add(this.now())},
-            ${this.q('updated_at')} = ${bind.add(this.now())}
-      WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-        AND ${this.q('id')} = ${bind.add(id)}`;
-
-    const statement = bind.finish(sql);
-    await this.writer().execute(statement.sql, statement.parameters);
+    const at = this.now();
+    await this.domains().where('id', id).update({ deleted_at: at, updated_at: at });
   }
 }
