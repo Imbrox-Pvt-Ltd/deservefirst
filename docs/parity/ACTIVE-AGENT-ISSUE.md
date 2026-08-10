@@ -58,22 +58,22 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `34` |
-| **Title** | ≥20h: content kills `runWrite` + remaining modules + Postgres honesty |
+| **Batch ID** | `35` |
+| **Title** | ≥20h: guard + migrate `core/` SQL (close B34-005) |
 | **Status** | `READY` — coding agent |
-| **Gaps in scope** | Migrate content (+ SEO); clear remaining module debt; decide Postgres CI vs dated deferral; kill `runWrite` if last caller; outside stays 0. |
-| **Detail brief** | `docs/parity/batches/BATCH-34-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Gaps in scope** | Widen fitness into `core/` (honest debt list); migrate webhooks + platform-state/setup-guide; extend `dialect:check`; preserve allowlist 0/0 for modules/outside. |
+| **Detail brief** | `docs/parity/batches/BATCH-35-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
-| **Out of scope** | Knex/Kysely/ORM; fake §4.4.2; expanding debt; claiming Postgres without a server |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover claim from sample check; fake §4.4.2; expanding debt without listing pre-existing files |
 
-**Previous batch:** `33` — **ACCEPT** `app.repository` cleared; outside **→0**; modules **9→7**; B33-002 `payableMinor`; B33-001/004 dialect bugs. Wall ~48m (A complete → not R9).  
-**Queued next after 34:** any residual modules; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration product; Postgres if deferred.  
+**Previous batch:** `34` — **ACCEPT** allowlist **0/0**; `runWrite` deleted; `dialect:check` 13/13; B34-001 upsert; B34-002 flake fix; **B34-005** core/ unmeasured named. Wall ~1h15m (A complete → not R9).  
+**Queued next after 35:** residual core; Gift-cards checkout apply; Settings/Themes i18n; B28-STD-*; SEO/migration product.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
-**Analyst note:** Batches 31–33 walls all ≪20h with full briefs — human may revisit §3.6.1; coder must still plan ≥20h depth and name skips.
+**Analyst note:** Batches 31–34 walls all ≪20h — human should revisit §3.6.1; coder still plans ≥20h depth.
 
-**Analyst 2026-08-10 Batch 33 ACCEPT:** debt `{7,0,7}`; partners/apps 14; page-2 + LIVE_ARTICLE; R22 + ads.decide 403; B33-002 keep withhold. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-10 Batch 34 ACCEPT:** debt `{0,0,0}`; dialect:check 13/13 re-proved; SEO upsert overwrite; payments/shipping 2/2; catalogs 2; B34-005 → Batch 35. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -84,24 +84,24 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-34-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-35-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B26-DB-001**; do not regress B32–B33 accepted rows  
+5. Gaps **B34-005**, **B26-DB-001**; do not regress B32–B34 accepted rows  
 
-### Implementation rules (Batch 34)
+### Implementation rules (Batch 35)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** clear content + SEO; prefer delete `runWrite` if last caller.  
-3. **Stream B:** migrate ≥3 remaining module debt files; modules counter must move; **outside stays 0**.  
-4. **Stream D:** Postgres CI **or** dated ADR/gap deferral.  
-5. Preserve refuse-unknown, `forStore`, `payableMinor` withhold, page-2, LIVE_ARTICLE, Guard-on-begin, INSERT tenant.  
+2. **Stream A:** widen fitness into `core/` with honest pre-existing debt listing (coverage ≠ silent growth).  
+3. **Stream B:** migrate `webhook.repository.ts` off the new debt list.  
+4. **Stream C:** migrate platform-state + setup-guide (+ residual aggregate RETURNING).  
+5. Preserve `dialect:check`, upsert, refuse-unknown, `payableMinor`, page-2, LIVE_ARTICLE, Guard-on-begin.  
 6. **Stream H:** store-isolation + ads.decide.  
 7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + debt shrink proof (content off allowlist; outside 0).  
+1. Pre-handoff smoke + core-debt shrink proof after coverage widen.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,22 +117,22 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 34: ≥~20h — content kills runWrite + remaining modules + Postgres honesty.
+Current batch = Batch 35: ≥~20h — guard + migrate core/ SQL (B34-005).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-34-AGENT-BRIEF.md.
-Clear content (+ SEO) and kill runWrite if last caller; migrate ≥3 remaining module islands;
-decide Postgres CI vs dated deferral; keep outside at 0; keep refuse-unknown, forStore,
-payableMinor withhold, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
-Do not expand debt without migrations. Do not adopt Knex/Kysely/ORM.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-35-AGENT-BRIEF.md.
+Widen fitness into core/ with an honest debt list; migrate webhooks + platform-state;
+extend dialect:check; keep modules/outside allowlist at 0; keep upsert, refuse-unknown,
+payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
+Do not expand debt without listing pre-existing files. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-34-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-35-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B26-DB-001, B33-*)
+- docs/parity/GAP-REGISTER.md (B34-005, B34-PG-001)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -144,18 +144,18 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 34
+batch: 35
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. content cleared; runWrite gone; N modules; Stream D …»
-gaps_not_fixed: «remaining RAW_SQL_DEBT modules=X outside=0 — or none»
+gaps_claimed_fixed: «e.g. GUARDED_AREAS+core debt; webhooks migrated; …»
+gaps_not_fixed: «remaining core debt — or none»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «content/Pages + debt counters»
-2. «Stream D decision evidence»
-3. «page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
+1. «fitness coverage + debt counters»
+2. «webhooks / platform-state surfaces»
+3. «dialect:check + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
@@ -170,13 +170,13 @@ standards_self_check: «R1–R32 … especially R30 / R7 / R9 / R10»
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify content cleared + module shrink; outside 0; Stream D decided; page-2 + LIVE_ARTICLE + payableMinor + pilots; **≥~20h** wall honesty.  
+2. Verify core fitness widen + webhooks/platform-state migrate; debt honesty; `dialect:check`; page-2 + LIVE_ARTICLE + payableMinor + pilots; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; no unjustified debt growth (**R30**).  
 4. Spot-check gift-cards / discounts / checkout path.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 34 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 35 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -191,7 +191,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.10 / R30, §4.6, §9.20–§9.22).
-Verify content CLEARED + module debt shrink; outside 0; Stream D Postgres decision; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Verify core/ fitness widen + webhooks/platform-state debt shrink; dialect:check; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -207,20 +207,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 34
+batch: 35
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R30, R10, R7, R9, R22 — or none»
 evidence:
-- «content + debt + Stream D + pilots + isolation + wall vs ≥20h»
+- «core fitness + migrations + dialect:check + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 34|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 35|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 34 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Wall ~1h15m but A complete (not R9). Allowlist 0/0; dialect:check 13/13 re-proved; SEO upsert; payments/shipping 2/2; B34-005 named → Batch 35. |
+| Feedback for coder | Batch **35** ≥20h: widen GUARDED_AREAS into `core/` with honest debt list; migrate webhooks (+ platform-state). Keep dialect:check; do not claim cutover. Soft: human revisit §3.6.1; gift-card checkout apply; B28-STD-*. |
 
 ---
 

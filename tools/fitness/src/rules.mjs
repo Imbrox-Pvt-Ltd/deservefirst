@@ -813,6 +813,46 @@ export const allRules = [
  * has an adapter to use, and shipping dialect SQL instead is R30.
  */
 /**
+ * The SQL layer: the files whose JOB is to author SQL.
+ *
+ * These are exempt because exempting them is the only coherent position — the
+ * adapter that renders statements, the dialects that spell them, the binder
+ * that binds them, the guard that reads them and the DDL builder that emits
+ * schema cannot themselves go "through the adapter". A rule that flagged them
+ * would be a rule everybody learns to ignore.
+ *
+ * Listed file by file rather than by directory, and that is the whole of
+ * B34-005. `core/` used to be excluded WHOLESALE with this same argument, and
+ * the argument was true of these six and false of everything beside them:
+ * `core/webhooks` is an ordinary repository with 63 hand-built constructs,
+ * and `core/platform-state` is two more. They were never measured, never
+ * guarded, and would never have been noticed — the exemption a directory-wide
+ * rule bought for the adapter was quietly extended to code that merely lives
+ * near it.
+ */
+const SQL_LAYER = new Set([
+  'apps/api/src/core/query/builder.ts',
+  'apps/api/src/core/query/expression.ts',
+  'apps/api/src/core/query/graph.ts',
+  'apps/api/src/core/query/model.ts',
+  'apps/api/src/core/query/query.ts',
+  'apps/api/src/core/database/bind.ts',
+  'apps/api/src/core/database/mysql-executor.ts',
+  'apps/api/src/core/database/schema-builder.ts',
+  'apps/api/src/core/list-engine/dialect.ts',
+  'apps/api/src/core/list-engine/query-compiler.ts',
+  'apps/api/src/core/tenant-context/query-guard.ts',
+  'apps/api/src/core/tenant-context/postgres-rls-context.ts',
+  /**
+   * Reads `pg_roles` and `pg_tables` to verify that row-level security is
+   * actually on. There is no adapter call for "ask Postgres about itself", and
+   * the file is engine-specific by its nature rather than by neglect — it
+   * exists to check one engine's isolation feature.
+   */
+  'apps/api/src/core/tenant-context/database-isolation.service.ts',
+]);
+
+/**
  * Where this rule looks.
  *
  * It used to be `modules/` alone, which left `auth/` and `storefront/` — 18
@@ -820,11 +860,11 @@ export const allRules = [
  * The auth files migrated in Batch 28 had never been protected, so nothing
  * would have stopped a new statement appearing beside them.
  *
- * `core/` is deliberately absent: the adapter, the executor, the guard, the
- * dialects and the list compiler are the platform internals §4.10 allowlists,
- * and SQL is exactly what they are for.
+ * `core/` joined them in Batch 35, with `SQL_LAYER` above carrying the
+ * exemption that used to be granted to the whole directory.
  */
 const GUARDED_AREAS = [
+  'apps/api/src/core/',
   'apps/api/src/modules/',
   'apps/api/src/auth/',
   'apps/api/src/storefront/',
@@ -834,6 +874,28 @@ const GUARDED_AREAS = [
 ];
 
 const RAW_SQL_DEBT = new Set([
+  /**
+   * Batch 35 — `core/`, measured for the first time (B34-005).
+   *
+   * None of these is new. They were written before the adapter and were never
+   * counted, because `core/` was excluded wholesale on an argument that was
+   * only ever true of the SQL layer — see `SQL_LAYER`. Listing them is the
+   * coverage widening, not a regression: the `core` counter starts at seven and
+   * shrinks from there, exactly as `modules` and `outside` did.
+   *
+   * B34-005 said five. It was counted by hand and it was wrong — `core/http/
+   * generic-list.ts` and `core/dashboard/counting.ts` build SQL through local
+   * helpers rather than the `this.q(` shape that count grepped for, which is
+   * the argument for measuring with the rule rather than with a person.
+   */
+  'apps/api/src/core/dashboard/counting.ts',
+  'apps/api/src/core/entity-toolkit/toolkit-ports.ts',
+  'apps/api/src/core/http/generic-list.ts',
+  'apps/api/src/core/platform-state/module-state.service.ts',
+  'apps/api/src/core/platform-state/settings.service.ts',
+  'apps/api/src/core/platform/setup-guide.ts',
+  'apps/api/src/core/webhooks/webhook.repository.ts',
+
   // Migrated, and their lines deleted rather than commented out:
   //   Batch 27 — gift-cards, discounts
   //   Batch 28 — checkout, and the auth cluster (sessions, login flows,
@@ -890,6 +952,7 @@ export const moduleSqlGoesThroughAdapter = {
       const path = source.relativePath;
       if (!GUARDED_AREAS.some((area) => path.startsWith(area))) continue;
       if (path.includes('/tests/')) continue;
+      if (SQL_LAYER.has(path)) continue;
       if (RAW_SQL_DEBT.has(path)) continue;
 
       for (const statement of authoredSql(source.text)) {
@@ -938,14 +1001,28 @@ export const moduleSqlGoesThroughAdapter = {
  * one says how much is left inside modules, the other how much outside, and
  * both only ever go down.
  */
+/**
+ * Today's debt, split three ways.
+ *
+ * `core` is its own number rather than folded into `outside`, for the reason
+ * Batch 29 split the first two: a coverage widen that lands in one bucket must
+ * not read as a regression in another. Batch 35 brought `core/` into scope and
+ * the files it found were **already there** — the counter went from measuring
+ * part of the codebase to measuring more of it, which is progress that looks
+ * exactly like debt if the number is a single total.
+ *
+ * All three shrink only.
+ */
 export function rawSqlDebtCounts() {
   let modules = 0;
+  let core = 0;
   let outside = 0;
   for (const path of RAW_SQL_DEBT) {
     if (path.startsWith('apps/api/src/modules/')) modules += 1;
+    else if (path.startsWith('apps/api/src/core/')) core += 1;
     else outside += 1;
   }
-  return { modules, outside, total: modules + outside };
+  return { modules, core, outside, total: modules + core + outside };
 }
 
 export const rawSqlDebtIsCurrent = {
@@ -976,7 +1053,8 @@ export const rawSqlDebtIsCurrent = {
             'this file no longer authors SQL — delete its line from RAW_SQL_DEBT so the ' +
               'next statement written here is caught rather than permitted. ' +
               `Debt today: ${rawSqlDebtCounts().modules} in modules, ` +
-              `${rawSqlDebtCounts().outside} outside — both only ever shrink`,
+              `${rawSqlDebtCounts().core} in core, ` +
+              `${rawSqlDebtCounts().outside} outside — all three only ever shrink`,
           ),
         );
       }
