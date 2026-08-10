@@ -17,6 +17,7 @@ import { type ResourceDefinition } from '@deservefirst/contracts';
 import { SqlAggregateRepository, parseJsonArray } from '../../../core/database';
 import { type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect } from '../../../core/list-engine/dialect';
+import { Query, as, col, sum } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import {
   inventoryLevelResource,
@@ -84,15 +85,12 @@ export class SqlLocationRepository
   }
 
   async active(): Promise<readonly StoredLocation[]> {
-    const [p1] = this.args(1);
-    const rows = await this.executor.query<LocationRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('archived_at')} IS NULL
-          AND ${this.q('deleted_at')} IS NULL
-        ORDER BY ${this.q('name')} ASC`,
-      [this.storeId()],
-    );
+    const rows = await this.adapter
+      .table<LocationRow>(this.tableName)
+      .whereNull('archived_at')
+      .whereNull('deleted_at')
+      .orderBy('name', 'ASC')
+      .get();
     return rows.map((row) => this.toDomain(row));
   }
 }
@@ -119,15 +117,13 @@ export class SqlLevelRepository
   protected readonly tableName = 'inventory_levels';
 
   async unitsAtLocation(locationId: string): Promise<number> {
-    const [p1, p2] = this.args(2);
-    const rows = await this.executor.query<{ total: number | string | null }>(
-      `SELECT SUM(${this.q('on_hand')}) AS total FROM ${this.q('inventory_levels')}
-        WHERE ${this.q('store_id')} = ${p1}
-          AND ${this.q('location_id')} = ${p2}
-          AND ${this.q('deleted_at')} IS NULL`,
-      [this.storeId(), locationId],
-    );
-    return Number(rows[0]?.total ?? 0);
+    const row = await this.adapter
+      .table<{ total: number | string | null }>('inventory_levels')
+      .select(as(sum(col('on_hand')), 'total'))
+      .where('location_id', locationId)
+      .whereNull('deleted_at')
+      .first();
+    return Number(row?.total ?? 0);
   }
 
   protected readonly resource: ResourceDefinition = inventoryLevelResource;
@@ -171,21 +167,23 @@ export class SqlLevelRepository
     productId: string,
     variantId: string | null,
   ): Promise<StoredLevel | null> {
-    const parameters: unknown[] = [this.storeId(), locationId, productId];
-    if (variantId !== null) parameters.push(variantId);
-    const p = this.args(parameters.length);
+    const query = this.adapter
+      .table<LevelRow>(this.tableName)
+      .where('location_id', locationId)
+      .where('product_id', productId)
+      .whereNull('deleted_at');
 
-    const rows = await this.executor.query<LevelRow>(
-      `SELECT * FROM ${this.q(this.tableName)}
-        WHERE ${this.q('store_id')} = ${p[0]}
-          AND ${this.q('location_id')} = ${p[1]}
-          AND ${this.q('product_id')} = ${p[2]}
-          AND ${this.q('variant_id')} ${variantId === null ? 'IS NULL' : `= ${p[3]}`}
-          AND ${this.q('deleted_at')} IS NULL
-        LIMIT 1`,
-      parameters,
-    );
-    const row = rows[0];
+    /**
+     * A null variant is matched with IS NULL, never `= NULL`, which is never
+     * true — a product without variants would otherwise miss its own level and
+     * get a fresh row on every adjustment. The branch stays; what has gone is
+     * the parameter list whose length changed with it, and the placeholder
+     * indices that had to be counted by hand to match.
+     */
+    if (variantId === null) query.whereNull('variant_id');
+    else query.where('variant_id', variantId);
+
+    const row = await query.first();
     return row ? this.toDomain(row) : null;
   }
 }
@@ -213,33 +211,32 @@ export class SqlAdjustmentRepository implements AdjustmentRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect,
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: ['inventory_adjustments'],
+    }),
   ) {}
 
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
+  private adjustments() {
+    requireStoreContext('inventory.adjustments');
+    return this.query.table<AdjustmentRow>('inventory_adjustments');
   }
 
   async append(adjustment: Omit<InventoryAdjustment, 'id'>): Promise<InventoryAdjustment> {
     const stored: InventoryAdjustment = { ...adjustment, id: randomUUID() };
-    const values: Record<string, unknown> = {
-      id: stored.id,
-      store_id: requireStoreContext('inventory.adjustments').storeId,
-      location_id: stored.locationId,
-      product_id: stored.productId,
-      variant_id: stored.variantId,
-      delta: stored.delta,
-      reason: stored.reason,
-      reference: stored.reference,
-      occurred_at: stored.occurredAt,
-      version: 1,
-    };
-    const columns = Object.keys(values);
 
-    await this.executor.query(
-      `INSERT INTO ${this.q('inventory_adjustments')} (${columns.map((c) => this.q(c)).join(', ')})
-       VALUES (${columns.map((_, i) => this.dialect.placeholder(i + 1)).join(', ')})`,
-      Object.values(values),
-    );
+    await this.adjustments().insert([
+      {
+        id: stored.id,
+        location_id: stored.locationId,
+        product_id: stored.productId,
+        variant_id: stored.variantId,
+        delta: stored.delta,
+        reason: stored.reason,
+        reference: stored.reference,
+        occurred_at: stored.occurredAt,
+        version: 1,
+      },
+    ]);
     return stored;
   }
 
@@ -248,16 +245,12 @@ export class SqlAdjustmentRepository implements AdjustmentRepository {
     productId: string,
     limit = 50,
   ): Promise<readonly InventoryAdjustment[]> {
-    const p = (n: number) => this.dialect.placeholder(n);
-    const rows = await this.executor.query<AdjustmentRow>(
-      `SELECT * FROM ${this.q('inventory_adjustments')}
-        WHERE ${this.q('store_id')} = ${p(1)}
-          AND ${this.q('location_id')} = ${p(2)}
-          AND ${this.q('product_id')} = ${p(3)}
-        ORDER BY ${this.q('occurred_at')} DESC
-        LIMIT ${p(4)}`,
-      [requireStoreContext('inventory.adjustments').storeId, locationId, productId, limit],
-    );
+    const rows = await this.adjustments()
+      .where('location_id', locationId)
+      .where('product_id', productId)
+      .orderBy('occurred_at', 'DESC')
+      .limit(limit)
+      .get();
 
     return rows.map((row) => ({
       id: row.id,
@@ -387,10 +380,9 @@ async function nextReference(
   tableName: string,
   prefix: string,
 ): Promise<string> {
-  const rows = await executor.query<{ total: number | string }>(
-    `SELECT COUNT(*) AS total FROM ${dialect.quoteIdentifier(tableName)}
-      WHERE ${dialect.quoteIdentifier('store_id')} = ${dialect.placeholder(1)}`,
-    [requireStoreContext(`inventory.${tableName}`).storeId],
-  );
-  return `${prefix}-${1001 + Number(rows[0]?.total ?? 0)}`;
+  requireStoreContext(`inventory.${tableName}`);
+  const total = await new Query(executor, dialect, { storeScopedTables: [tableName] })
+    .table(tableName)
+    .count();
+  return `${prefix}-${1001 + total}`;
 }

@@ -345,6 +345,12 @@ export interface CheckoutView {
   readonly methods: readonly { id: string; name: string; instructions: string | null }[];
   readonly chosenMethodId: string | null;
   readonly taxMinor: number | null;
+  /**
+   * The payable total, or null while a rate or the tax is still unknown.
+   * One value for the Total row and for `{{ amount }}` in payment
+   * instructions, so the two cannot disagree (B33-002).
+   */
+  readonly payableMinor: number | null;
   readonly missing: readonly string[];
   /** Set once placed, so the page can redirect instead of rendering a form. */
   readonly placedReference: string | null;

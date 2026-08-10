@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Binder, writerFor } from '../../../core/database/bind';
+import { Query, as, col, compare, now } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import { requireStoreContext } from '../../../core/tenant-context';
@@ -46,18 +46,31 @@ export interface OrderTotals {
   readonly currency: string;
 }
 
+const TABLES = ['orders', 'order_lines', 'payment_sessions', 'checkouts'] as const;
+
 export class SqlOrderRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
+    /**
+     * All four tables declared. `order_lines` and `payment_sessions` matter as
+     * much as `orders`: a line is what the customer bought and a session is
+     * what they paid, and either written without a tenant is money belonging to
+     * no store — which nothing downstream would notice, because both are only
+     * ever reached through their order.
+     */
+    private readonly query: Query = new Query(executor, dialect, {
+      storeScopedTables: [...TABLES],
+    }),
   ) {}
-
-  private q(name: string): string {
-    return this.dialect.quoteIdentifier(name);
-  }
 
   private storeId(): string {
     return requireStoreContext('orders').storeId;
+  }
+
+  private table<TRow extends Record<string, unknown> = Row>(name: string, alias?: string) {
+    this.storeId();
+    return this.query.table<TRow>(name, alias ? { alias } : {});
   }
 
   /**
@@ -76,72 +89,74 @@ export class SqlOrderRepository {
     customerId: string | null;
     lineDetails: readonly { variantId: string; productId: string; title: string; sku: string | null }[];
   }): Promise<{ id: string; reference: string }> {
-    const writer = writerFor(this.executor, 'creating an order');
     const orderId = `ord_${randomUUID().replace(/-/g, '')}`;
 
-    const counting = new Binder(this.dialect);
-    const countSql = `SELECT COUNT(*) AS n FROM ${this.q('orders')}
-        WHERE ${this.q('store_id')} = ${counting.add(this.storeId())}`;
-    const counted = counting.finish(countSql);
-    const countRows = await this.executor.query<Row>(counted.sql, counted.parameters);
-    const reference = buildOrderReference('ORD-', Number(countRows[0]?.n ?? 0) + 1);
+    const placed = await this.table('orders').count();
+    const reference = buildOrderReference('ORD-', placed + 1);
+    const currency = input.totals.currency;
 
-        const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('orders')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('reference')}, ${this.q('customer_id')}, ${this.q('email')},
-         ${this.q('currency')}, ${this.q('shipping_address')},
-         ${this.q('shipping_code')}, ${this.q('shipping_name')},
-         ${this.q('subtotal_amount_minor')}, ${this.q('subtotal_currency')},
-         ${this.q('discount_total_amount_minor')}, ${this.q('discount_total_currency')},
-         ${this.q('discount_code')},
-         ${this.q('shipping_total_amount_minor')}, ${this.q('shipping_total_currency')},
-         ${this.q('tax_total_amount_minor')}, ${this.q('tax_total_currency')},
-         ${this.q('total_amount_minor')}, ${this.q('total_currency')},
-         ${this.q('tax_source')}, ${this.q('payment_status')}, ${this.q('fulfilment_status')},
-         ${this.q('placed_at')}, ${this.q('published_channels')})
-      VALUES (${bind.add(orderId)}, ${bind.add(this.storeId())}, ${bind.add(reference.toLowerCase())},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(reference)}, ${bind.add(input.customerId)}, ${bind.add(input.email)},
-              ${bind.add(input.totals.currency)},
-              ${bind.add(JSON.stringify(input.draft.shippingAddress))},
-              ${bind.add(input.draft.shippingCode)}, ${bind.add(input.draft.shippingName)},
-              ${bind.add(input.totals.subtotalMinor)}, ${bind.add(input.totals.currency)},
-              ${bind.add(input.totals.discountMinor ?? 0)}, ${bind.add(input.totals.currency)},
-              ${bind.add(input.totals.discountCode ?? null)},
-              ${bind.add(input.totals.shippingMinor)}, ${bind.add(input.totals.currency)},
-              ${bind.add(input.totals.taxMinor)}, ${bind.add(input.totals.currency)},
-              ${bind.add(input.totals.totalMinor)}, ${bind.add(input.totals.currency)},
-              ${bind.add(input.draft.taxSource)}, 'unpaid', 'unfulfilled',
-              CURRENT_TIMESTAMP(3), '[]')`;
-
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
+    await this.table('orders').insert([
+      {
+        id: orderId,
+        handle: reference.toLowerCase(),
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        reference,
+        customer_id: input.customerId,
+        email: input.email,
+        currency,
+        shipping_address: JSON.stringify(input.draft.shippingAddress),
+        shipping_code: input.draft.shippingCode,
+        shipping_name: input.draft.shippingName,
+        subtotal_amount_minor: input.totals.subtotalMinor,
+        subtotal_currency: currency,
+        discount_total_amount_minor: input.totals.discountMinor ?? 0,
+        discount_total_currency: currency,
+        discount_code: input.totals.discountCode ?? null,
+        shipping_total_amount_minor: input.totals.shippingMinor,
+        shipping_total_currency: currency,
+        tax_total_amount_minor: input.totals.taxMinor,
+        tax_total_currency: currency,
+        total_amount_minor: input.totals.totalMinor,
+        total_currency: currency,
+        tax_source: input.draft.taxSource,
+        payment_status: 'unpaid',
+        fulfilment_status: 'unfulfilled',
+        placed_at: now(),
+        published_channels: '[]',
+      },
+    ]);
 
     const byVariant = new Map(input.lineDetails.map((detail) => [detail.variantId, detail]));
 
-    for (const line of input.draft.lines) {
-      const detail = byVariant.get(line.variantId);
-      const item = new Binder(this.dialect);
-      const itemSql = `INSERT INTO ${this.q('order_lines')}
-          (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-           ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-           ${this.q('order_id')}, ${this.q('product_id')}, ${this.q('variant_id')},
-           ${this.q('title')}, ${this.q('sku')}, ${this.q('quantity')},
-           ${this.q('unit_price_amount_minor')}, ${this.q('unit_price_currency')},
-           ${this.q('published_channels')})
-        VALUES (${item.add(`orl_${randomUUID().replace(/-/g, '')}`)}, ${item.add(this.storeId())},
-                ${item.add(randomUUID().replace(/-/g, ''))},
-                CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-                ${item.add(orderId)}, ${item.add(detail?.productId ?? '')},
-                ${item.add(line.variantId)}, ${item.add(detail?.title ?? '')},
-                ${item.add(detail?.sku ?? '')}, ${item.add(line.quantity)},
-                ${item.add(line.unitPriceMinor)}, ${item.add(input.totals.currency)},
-                '[]')`;
-
-      const written = item.finish(itemSql);
-      await writer.execute(written.sql, written.parameters);
+    /**
+     * The lines in ONE statement. They were an insert each, immediately after
+     * the order row was already written — so a failure part way through left an
+     * order holding some of what the customer bought and charged for all of it.
+     */
+    if (input.draft.lines.length > 0) {
+      await this.table('order_lines').insert(
+        input.draft.lines.map((line) => {
+          const detail = byVariant.get(line.variantId);
+          return {
+            id: `orl_${randomUUID().replace(/-/g, '')}`,
+            handle: randomUUID().replace(/-/g, ''),
+            created_at: now(),
+            updated_at: now(),
+            version: 1,
+            order_id: orderId,
+            product_id: detail?.productId ?? '',
+            variant_id: line.variantId,
+            title: detail?.title ?? '',
+            sku: detail?.sku ?? '',
+            quantity: line.quantity,
+            unit_price_amount_minor: line.unitPriceMinor,
+            unit_price_currency: currency,
+            published_channels: '[]',
+          };
+        }),
+      );
     }
 
     return { id: orderId, reference };
@@ -161,48 +176,42 @@ export class SqlOrderRepository {
     currency: string;
     status: string;
   }): Promise<{ id: string }> {
-    const writer = writerFor(this.executor, 'opening a payment session');
     const sessionId = `ps_${randomUUID().replace(/-/g, '')}`;
 
-    const bind = new Binder(this.dialect);
-    const sql = `INSERT INTO ${this.q('payment_sessions')}
-        (${this.q('id')}, ${this.q('store_id')}, ${this.q('handle')},
-         ${this.q('created_at')}, ${this.q('updated_at')}, ${this.q('version')},
-         ${this.q('provider_id')}, ${this.q('kind')}, ${this.q('status')},
-         ${this.q('amount_amount_minor')}, ${this.q('amount_currency')},
-         ${this.q('request_id')}, ${this.q('published_channels')})
-      VALUES (${bind.add(sessionId)}, ${bind.add(this.storeId())},
-              ${bind.add(randomUUID().replace(/-/g, ''))},
-              CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1,
-              ${bind.add(input.providerId)}, 'payment', ${bind.add(input.status)},
-              ${bind.add(input.amountMinor)}, ${bind.add(input.currency)},
-              ${bind.add(input.orderId)}, '[]')`;
+    await this.table('payment_sessions').insert([
+      {
+        id: sessionId,
+        handle: randomUUID().replace(/-/g, ''),
+        created_at: now(),
+        updated_at: now(),
+        version: 1,
+        provider_id: input.providerId,
+        kind: 'payment',
+        status: input.status,
+        amount_amount_minor: input.amountMinor,
+        amount_currency: input.currency,
+        request_id: input.orderId,
+        published_channels: '[]',
+      },
+    ]);
 
-    const statement = bind.finish(sql);
-    await writer.execute(statement.sql, statement.parameters);
-
-    const order = new Binder(this.dialect);
-    const orderSql = `UPDATE ${this.q('orders')}
-        SET ${this.q('payment_session_id')} = ${order.add(sessionId)},
-            ${this.q('payment_status')} = ${order.add(paymentStatusFor(input.status as never))},
-            ${this.q('updated_at')} = CURRENT_TIMESTAMP(3)
-      WHERE ${this.q('store_id')} = ${order.add(this.storeId())}
-        AND ${this.q('id')} = ${order.add(input.orderId)}`;
-
-    const updated = order.finish(orderSql);
-    await writer.execute(updated.sql, updated.parameters);
+    await this.table('orders').where('id', input.orderId).update({
+      payment_session_id: sessionId,
+      // Written FROM the session's status rather than assumed: cash on delivery
+      // opens `pending`, and an order that said `unpaid` is one nobody ships.
+      payment_status: paymentStatusFor(input.status as never),
+      updated_at: now(),
+    });
 
     return { id: sessionId };
   }
   /** The total of one order, for the confirmation page. */
   async totalFor(orderId: string): Promise<number> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('total_amount_minor')} AS total FROM ${this.q('orders')}
-        WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-          AND ${this.q('id')} = ${bind.add(orderId)} LIMIT 1`;
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    return Number(rows[0]?.total ?? 0);
+    const row = await this.table('orders')
+      .select(as(col('total_amount_minor'), 'total'))
+      .where('id', orderId)
+      .first();
+    return Number(row?.total ?? 0);
   }
 
   /**
@@ -225,18 +234,19 @@ export class SqlOrderRepository {
       currency: string;
     }[]
   > {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT ${this.q('id')}, ${this.q('title')}, ${this.q('sku')},
-                        ${this.q('quantity')}, ${this.q('unit_price_amount_minor')} AS unit_price,
-                        ${this.q('unit_price_currency')} AS currency
-                   FROM ${this.q('order_lines')}
-                  WHERE ${this.q('store_id')} = ${bind.add(this.storeId())}
-                    AND ${this.q('order_id')} = ${bind.add(orderId)}
-                    AND ${this.q('deleted_at')} IS NULL
-                  ORDER BY ${this.q('created_at')} ASC`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
+    const rows = await this.table('order_lines')
+      .select(
+        'id',
+        'title',
+        'sku',
+        'quantity',
+        as(col('unit_price_amount_minor'), 'unit_price'),
+        as(col('unit_price_currency'), 'currency'),
+      )
+      .where('order_id', orderId)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .get();
 
     return rows.map((row) => ({
       id: String(row.id),
@@ -262,19 +272,17 @@ export class SqlOrderRepository {
     currency: string;
     paymentStatus: string;
   } | null> {
-    const bind = new Binder(this.dialect);
-    const sql = `SELECT o.${this.q('reference')} AS reference, o.${this.q('email')} AS email,
-                        o.${this.q('total_amount_minor')} AS total, o.${this.q('total_currency')} AS currency,
-                        o.${this.q('payment_status')} AS payment_status
-           FROM ${this.q('checkouts')} c
-           JOIN ${this.q('orders')} o ON o.${this.q('id')} = c.${this.q('order_id')}
-          WHERE c.${this.q('store_id')} = ${bind.add(this.storeId())}
-            AND c.${this.q('id')} = ${bind.add(checkoutId)}
-          LIMIT 1`;
-
-    const statement = bind.finish(sql);
-    const rows = await this.executor.query<Row>(statement.sql, statement.parameters);
-    const row = rows[0];
+    const row = await this.table('checkouts', 'c')
+      .select(
+        as(col('o.reference'), 'reference'),
+        as(col('o.email'), 'email'),
+        as(col('o.total_amount_minor'), 'total'),
+        as(col('o.total_currency'), 'currency'),
+        as(col('o.payment_status'), 'payment_status'),
+      )
+      .join('orders', compare(col('o.id'), '=', col('c.order_id')), 'o')
+      .where('c.id', checkoutId)
+      .first();
     if (!row) return null;
 
     return {

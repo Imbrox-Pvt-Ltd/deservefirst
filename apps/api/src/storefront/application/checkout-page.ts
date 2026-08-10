@@ -57,6 +57,15 @@ export interface CheckoutPageView {
   readonly methods: readonly CheckoutMethodView[];
   readonly chosenMethodId: string | null;
   readonly taxMinor: number | null;
+  /**
+   * What the customer will actually pay, or null while it is still unknowable.
+   *
+   * Computed ONCE, by whoever builds this view, and used by both the Total row
+   * and the payment instructions. It used to be computed here for the row while
+   * the instructions carried their own number — two places that can disagree,
+   * which is B25-006's exact shape: money shown that is not money charged.
+   */
+  readonly payableMinor: number | null;
   readonly missing: readonly string[];
   /** Shown above the form when a step was refused. */
   readonly error: string | null;
@@ -167,14 +176,9 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
       : '';
 
   const total =
-    chosenRate && view.taxMinor !== null
+    view.payableMinor !== null
       ? `<div class="row total"><span>Total</span>
-         <span>${escapeHtml(
-           money(
-             view.subtotalMinor - view.discountMinor + chosenRate.totalMinor + view.taxMinor,
-             view.currency,
-           ),
-         )}</span></div>`
+         <span>${escapeHtml(money(view.payableMinor, view.currency))}</span></div>`
       : '';
 
   const rates = view.rates

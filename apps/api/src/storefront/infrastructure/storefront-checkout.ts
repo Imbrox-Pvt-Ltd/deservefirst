@@ -41,6 +41,29 @@ export interface StoreOffering {
   ): Promise<readonly { variantId: string; productId: string; title: string; sku: string | null }[]>;
 }
 
+/**
+ * A merchant's payment instructions with the amount-bearing sentence removed.
+ *
+ * Used only before a total is knowable — no delivery rate chosen yet, or tax
+ * still undetermined. Three things could go there and two of them are wrong:
+ * the raw `{{ amount }}` is a placeholder shown to a shopper, and a partial sum
+ * is a number they would be told to have ready and then charged differently.
+ * The third is this: keep every sentence that still stands on its own and drop
+ * the one that cannot be completed yet. "Pay by transfer. Send {{ amount }} to
+ * 123." becomes "Pay by transfer."
+ *
+ * Null when nothing survives, so the caller renders no instruction at all
+ * rather than an empty line under the method's name.
+ */
+function withoutAmountSentence(instructions: string): string | null {
+  const kept = instructions
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !/\{\{\s*amount\s*\}\}/.test(sentence))
+    .join(' ')
+    .trim();
+  return kept === '' ? null : kept;
+}
+
 export class SqlStorefrontCheckout implements StorefrontCheckout {
   constructor(
     private readonly checkouts: SqlCheckoutRepository,
@@ -87,6 +110,21 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
       0,
     );
 
+    /**
+     * What the customer will pay, once it is knowable at all.
+     *
+     * Null until a delivery rate is chosen and tax is determined, because a
+     * "total" missing either is a number nobody should be shown or told to have
+     * ready. One value, used for the Total row AND for the `{{ amount }}` in a
+     * payment method's instructions — see below.
+     */
+    const discountMinor = checkout.discount?.amountMinor ?? 0;
+    const chosenRate = rates.find((rate) => rate.code === checkout.chosenRate?.code);
+    const payableMinor =
+      chosenRate && checkout.tax.determined
+        ? subtotal - discountMinor + chosenRate.totalMinor + checkout.tax.amountMinor
+        : null;
+
     return {
       token,
       discountCode: checkout.discount?.code ?? null,
@@ -109,11 +147,38 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
         totalMinor: rate.totalMinor,
       })),
       chosenRateCode: checkout.chosenRate?.code ?? null,
+      /**
+       * Instructions are SUBSTITUTED here, not passed through raw.
+       *
+       * `instructionsFor` exists precisely so a merchant can write "have
+       * {{ amount }} ready" once and never keep a number in step by hand — and
+       * the confirmation page has always called it. The chooser did not, so a
+       * shopper picking cash on delivery was shown the literal text
+       * "Please have {{ amount }} ready for the courier." That is B33-002.
+       *
+       * The amount used is `payableMinor`, the same value the Total row above
+       * renders, so the figure in the instructions cannot disagree with the
+       * figure on the screen. Before the total is knowable there is no honest
+       * number to insert, so the instruction is withheld rather than shown with
+       * a placeholder or a partial sum.
+       */
       methods: methods
         .filter((method) => method.active)
-        .map((method) => ({ id: method.id, name: method.name, instructions: method.instructions })),
+        .map((method) => ({
+          id: method.id,
+          name: method.name,
+          instructions:
+            method.instructions === null || method.instructions === undefined
+              ? null
+              : payableMinor === null
+                ? withoutAmountSentence(method.instructions)
+                : instructionsFor(method, {
+                    formatted: formatMoney(payableMinor, checkout.currency),
+                  }),
+        })),
       chosenMethodId: checkout.paymentProviderId,
       taxMinor: checkout.tax.determined ? checkout.tax.amountMinor : null,
+      payableMinor,
       missing: readyToPlace(checkout),
       placedReference: checkout.status === 'placed' ? await this.referenceFor(checkout.id) : null,
     };
