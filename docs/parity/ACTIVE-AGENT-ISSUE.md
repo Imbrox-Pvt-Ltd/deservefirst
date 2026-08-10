@@ -380,6 +380,49 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 34 — content kills `runWrite` + remaining modules + Postgres honesty**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T08:40:00Z` |
+| ended_at | `2026-08-10T09:55:00Z` |
+| Wall | **1 hour 15 minutes** against a ≥20h pack, measured from the Batch 33 close. Fourth consecutive pack far under the floor. |
+| CI | `pnpm check` **37 rules**, 801 files · `pnpm run ci` **1947 tests, 0 fail** (and **12 consecutive runs** — see B34-002) · `parity:visual` clean · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **13/13 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Content island** | yes — **cleared**, `runWrite` **deleted** | B | Content + SEO. Found **B34-001** and **B34-002**. |
+| **B · Module cluster (≥3)** | yes — **all 5** | B | ads, delivery, payments, files, catalogs. **Both counters 0.** Needed `forOrganization`. Found **B34-004**. |
+| **C · Remaining or deepen** | folded into B | B | There was nothing left to take: B cleared the list. |
+| **D · Postgres honesty** | yes — **implemented, not deferred** | B | `platform dialect:check` executes 13 adapter statements on a real server; falsified against B33-001 and B34-001. |
+| **E · Regression** | yes | B | Gift cards, discounts, page-2, LIVE_ARTICLE, demo facets, B33-002 withhold, redirect 404, Guard-on-`begin`, INSERT tenant, SET order, refuse-unknown, `forStore`. |
+| **F · Standards** | n/a | B | No request/order transition semantics and no Products filter semantics changed. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Isolation green, `ads.decide` **403** both routes, outside still 0, **no adapter refusal logged** anywhere. |
+
+### What this pass actually found
+
+**The suite was not deterministic** (B34-002), and that is the finding I would put first because it undercuts the evidence in four previous handoffs, three of them mine. A test failed about one run in four under load and passed every time alone; every "N tests, 0 fail" since Batch 30 was one sample of that. **Two tests, not one** — the second surfaced only when I re-ran after fixing the first, which is the actual lesson: one green run proves nothing about determinism, and neither does one fix.
+
+**A third MySQL-only statement** (B34-001): the SEO upsert ended in `ON DUPLICATE KEY UPDATE`, a syntax error on Postgres. So Stream D stopped being a promise — `dialect:check` runs the adapter's own SQL on a real server and is falsified against two of the three bugs that motivated it.
+
+**"Debt is 0" is true of the allowlist and not of the codebase** (B34-005). `core/` was never a guarded area; five files there author SQL and have never been on either counter, one of them 59 constructs. Named rather than quietly migrated into the number.
+
+### Debt left explicit
+
+- **0 modules, 0 outside** — and **5 files in `core/`** that neither counter has ever seen (B34-005). Batch 35's obvious first move.
+- `dialect:check` covers 13 statements, not every statement, and cannot see B33-004's class at all.
+- No migrations, transactions or driver are exercised on Postgres. The platform still runs MySQL.
+- B25-005 still capture-blocked; Stream G not applicable.
+- **package.json changed** — one script line for `dialect:check`. Previous handoffs of mine said it had not; this one says it has.
+- **The wall is 1h15m.** No stream was skipped; C had nothing left to do because B finished the list.
+
+---
+
+### Batch 33, kept for the record
+
 **Batch 33 — `app.repository` + finish outside + module deepen**
 
 | Field | Value |

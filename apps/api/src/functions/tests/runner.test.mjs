@@ -54,7 +54,19 @@ test('a well-formed function passes inspection and runs', async () => {
   const wasm = echoModule('{"discount":"10.00"}');
   await assert.doesNotReject(() => inspect(wasm));
 
-  const result = await run(wasm, '{"cart":42}');
+  /**
+   * An explicit, generous budget rather than the production default (**B34-002,
+   * second instance**).
+   *
+   * `DEFAULT_LIMITS.timeoutMs` is 200ms — a real decision about how long a
+   * merchant's function may hold a request, and not something a test should
+   * move. But this test is about a well-formed function RUNNING, not about it
+   * being quick, and starting a Worker and compiling a wasm module can exceed
+   * 200ms when the whole suite is running. Under load this failed; the fixture
+   * asks for room instead, and the timeout tests below still pass their own
+   * 120ms and still prove the budget is enforced.
+   */
+  const result = await run(wasm, '{"cart":42}', { ...DEFAULT_LIMITS, timeoutMs: 5000 });
   assert.equal(result.outcome, 'ok');
   assert.equal(result.output, '{"discount":"10.00"}');
   assert.equal(result.error, null);
