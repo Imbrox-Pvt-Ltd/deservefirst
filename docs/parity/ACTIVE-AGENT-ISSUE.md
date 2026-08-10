@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `40` |
 | **Title** | ≥20h: storefront SEO checklist (B17-008) + web i18n residual |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
 | **Gaps in scope** | B17-008 SEO §3.14/R24; B38-004 web literal residual (~504); B38-002 Theme 2 strings; preserve Products facets + gift-card + request R32. |
 | **Detail brief** | `docs/parity/batches/BATCH-40-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -443,6 +443,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 40 — storefront SEO checklist (B17-008) + web i18n residual**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T04:50:00Z` |
+| ended_at | `2026-08-11T11:30:00Z` |
+| Wall | **6 hours 40 minutes** against a ≥20h pack. Tenth consecutive pack under the floor, and the longest of the ten. |
+| CI | `pnpm check` **39 rules**, 804 files · `pnpm run ci` **2001 tests, 0 fail** · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · SEO checklist (B17-008)** | yes — **every row walked** | B | Five defects fixed, one of them far bigger than the checklist item that found it. hreflang **N/A** (no markets/locales exist); two rows dated. |
+| **B · web i18n residual** | yes | B | The partner cluster: PartnerStores, PartnerApps, CreateOrganization — **58 literals → 0**, 57 keys en and fr. |
+| **C · Theme residual (B38-002)** | yes — **closed** | B | The two "stuck" strings could move: `ErrorState` is already a client component, so it translates the keys the server page passes. |
+| **D · Facet peers** | dated inventory | B | **10 lists, 52 filters, ~88 options** typed by hand — but **none has the collapse defect** and **none has drifted today**, both measured. |
+| **E · Pilot regression** | yes | B | Products facets 3/3/4 stable after a filter; Shirts **3**; gift-card apply; request R32; paging; blog 3; redirect 404. |
+| **F · Standards** | yes | B | `LIVE_ARTICLE` applied to the new sitemap query — an existing guard caught it. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Sitemaps per-store (5 locs, all on the requesting host); isolation smoke green; **R22 403** both ad routes; gift code **0×** in the API log. |
+
+### What this pass actually found
+
+**No storefront page has ever rendered its header or footer.** The §3.14 JSON-LD row asked whether Organization was present; the theme ships one in `sections/header.liquid` and the home page had none. `{% sections %}` read a scope key nothing populated, while `renderSectionGroup` — which does the job — was called only by its own two tests. Two green tests, and every store shipped with no navigation.
+
+**The checklist worked as a checklist.** Four of the five fixes came from walking rows nobody had walked: an empty meta description on every page, published posts advertised and unlisted, `sitemap_banana_1.xml` answering 200, a price with no currency.
+
+**A guard caught me.** The new sitemap query listed `published` posts without the date rule, and `article-visibility.test.mjs` failed immediately — a scheduled post would have been announced early.
+
+### Debt left explicit
+
+- **B40-006**: a 301 whose target is a draft product — 301 then 404. No chains, no loops; the platform never checks a redirect target.
+- **B40-007**: the storefront reads **no `*_seo` table**, so the admin SEO UI's meta descriptions never reach a page. What shipped is derivation, not the admin field.
+- **B40-008**: 10 peer lists still type filter options by hand — measured, and neither collapsed nor drifted today.
+- **apps/web ~446 literals** across 142 files, down from ~504. **French 653 of 814 (80.2%)**; the 161 pre-existing gaps stay untouched by instruction.
+- **The gift-card baseline is 6 cards / 28000, not 5 / 25000** — one `b39-analyst-verify-disposable` row remains. Everything **I** created is removed and verified removed.
+- API allowlist **0/0/0** and `dialect:check` **28** — neither moved.
+- **The wall is 6h40m.** No stream was skipped.
+
+---
 
 **Batch 39 — Products list filters (B28-STD-003) + web i18n residual**
 
