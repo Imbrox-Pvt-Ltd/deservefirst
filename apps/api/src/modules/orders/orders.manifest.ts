@@ -14,6 +14,7 @@
 import type { ModuleManifest } from '@deservefirst/contracts';
 
 import { orderResource, requestResource } from './contracts';
+import { FULFILMENT_STATUSES, PAYMENT_STATUSES } from './domain';
 
 export const ordersManifest: ModuleManifest = {
   id: 'orders',
@@ -105,8 +106,13 @@ export const ordersManifest: ModuleManifest = {
         // the same number and different facts. Only one is defensible.
         { name: 'taxSource', type: 'string' },
         // No refunded state until the refund flow that sets it exists (ADR 0004).
-        { name: 'paymentStatus', type: 'enum', values: ['unpaid', 'pending', 'paid', 'failed'], filterable: true },
-        { name: 'fulfilmentStatus', type: 'enum', values: ['unfulfilled', 'partial', 'fulfilled', 'cancelled'], filterable: true },
+        { name: 'paymentStatus', type: 'enum', values: [...PAYMENT_STATUSES], filterable: true },
+        {
+          name: 'fulfilmentStatus',
+          type: 'enum',
+          values: [...FULFILMENT_STATUSES],
+          filterable: true,
+        },
         { name: 'paymentSessionId', type: 'string', indexed: true },
         { name: 'placedAt', type: 'datetime', sortable: true, filterable: true },
       ],

@@ -155,7 +155,7 @@ export function assertRequestValid(request: Request): void {
       'request.contact.required',
     );
   }
-  if (request.lines.length === 0 && request.status !== 'draft') {
+  if (request.lines.length === 0 && request.status !== REQUEST_STATUS.draft) {
     throw new RequestInvariantError(
       'lines',
       'a submitted request needs at least one line',
@@ -185,7 +185,7 @@ export function assertRequestValid(request: Request): void {
     references.add(key);
   }
 
-  if (request.status === 'quoted' && request.quoteExpiresAt === null) {
+  if (request.status === REQUEST_STATUS.quoted && request.quoteExpiresAt === null) {
     throw new RequestInvariantError(
       'quoteExpiresAt',
       'a quote must have an expiry — an open-ended quote is a price list',
@@ -316,7 +316,7 @@ export function isFullyQuoted(request: Request): boolean {
 }
 
 export function canSendQuote(request: Request): { ok: true } | { ok: false; reason: string } {
-  if (request.status !== 'submitted') {
+  if (request.status !== REQUEST_STATUS.submitted) {
     return { ok: false, reason: `Only a submitted request can be quoted; this one is ${request.status}.` };
   }
   if (!isFullyQuoted(request)) {
@@ -331,12 +331,12 @@ export function canSendQuote(request: Request): { ok: true } | { ok: false; reas
  * never be able to accept a stale price because a job had not run yet.
  */
 export function isQuoteExpired(request: Request, now: Date): boolean {
-  if (request.status !== 'quoted' || !request.quoteExpiresAt) return false;
+  if (request.status !== REQUEST_STATUS.quoted || !request.quoteExpiresAt) return false;
   return request.quoteExpiresAt.getTime() <= now.getTime();
 }
 
 export function canAccept(request: Request, now: Date): { ok: true } | { ok: false; reason: string } {
-  if (request.status !== 'quoted') {
+  if (request.status !== REQUEST_STATUS.quoted) {
     return { ok: false, reason: 'Only a quoted request can be accepted.' };
   }
   if (isQuoteExpired(request, now)) {

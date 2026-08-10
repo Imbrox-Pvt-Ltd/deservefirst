@@ -39,8 +39,38 @@ export interface OrderLine {
  * declares but can never reach is a promise it does not keep. It arrives with
  * the refund flow that sets it.
  */
-export type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed';
-export type FulfilmentStatus = 'unfulfilled' | 'partial' | 'fulfilled' | 'cancelled';
+export const PAYMENT_STATUS = {
+  unpaid: 'unpaid',
+  pending: 'pending',
+  paid: 'paid',
+  failed: 'failed',
+} as const;
+
+export type PaymentStatus = (typeof PAYMENT_STATUS)[keyof typeof PAYMENT_STATUS];
+
+/** Every payment status, in the order money moves through them. */
+export const PAYMENT_STATUSES: readonly PaymentStatus[] = Object.values(PAYMENT_STATUS);
+
+/**
+ * How much of the order has shipped.
+ *
+ * **B28-STD-001's shape, one aggregate over** — found by sweeping for status
+ * literals after the Request vocabulary was closed, and migrated on touch
+ * (§4.7 / R31). The four values were written out three times: here, in the
+ * manifest, and in the contract. `cancelled` appearing in both this list and
+ * the Request's is exactly why these are per-aggregate consts and not one
+ * platform-wide enum — the word is shared and the meaning is not.
+ */
+export const FULFILMENT_STATUS = {
+  unfulfilled: 'unfulfilled',
+  partial: 'partial',
+  fulfilled: 'fulfilled',
+  cancelled: 'cancelled',
+} as const;
+
+export type FulfilmentStatus = (typeof FULFILMENT_STATUS)[keyof typeof FULFILMENT_STATUS];
+
+export const FULFILMENT_STATUSES: readonly FulfilmentStatus[] = Object.values(FULFILMENT_STATUS);
 
 export interface OrderAddress {
   readonly name: string;

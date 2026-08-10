@@ -157,3 +157,51 @@ function readDomainSource() {
 // distract from the assertions.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+
+// ------------------------------- the Order aggregate's vocabularies (R31)
+
+/**
+ * **Batch 39, migrate-on-touch.** Sweeping for status literals after the
+ * Request vocabulary was closed found the same shape one aggregate over: the
+ * Order's payment and fulfilment statuses were each written out three times —
+ * in the domain, the manifest and the contract.
+ *
+ * `cancelled` appears in the Request's vocabulary AND the Order's, which is the
+ * clearest argument there is for per-aggregate consts rather than one
+ * platform-wide `Status`: the word is shared and the meaning is not. A request
+ * that is cancelled was never agreed; an order that is cancelled was.
+ */
+test('the order’s status vocabularies are also single lists', async () => {
+  const { FULFILMENT_STATUS, FULFILMENT_STATUSES, PAYMENT_STATUS, PAYMENT_STATUSES } =
+    await import('../../../../dist/modules/orders/domain/index.js');
+
+  assert.deepEqual([...PAYMENT_STATUSES], Object.values(PAYMENT_STATUS));
+  assert.deepEqual([...FULFILMENT_STATUSES], Object.values(FULFILMENT_STATUS));
+
+  const order = ordersManifest.entities?.find((entity) => entity.name === 'Order');
+  assert.ok(order, 'the manifest declares an Order entity');
+
+  const enumValues = (name) =>
+    order.fields.find((field) => field.name === name && field.type === 'enum')?.values ?? [];
+
+  assert.deepEqual(
+    [...enumValues('paymentStatus')].sort(),
+    [...PAYMENT_STATUSES].sort(),
+    'the manifest enum and the domain vocabulary must be the same set',
+  );
+  assert.deepEqual(
+    [...enumValues('fulfilmentStatus')].sort(),
+    [...FULFILMENT_STATUSES].sort(),
+  );
+});
+
+test('no order status promises a state the platform cannot reach', () => {
+  /**
+   * `refunded` is deliberately absent until the refund flow exists (ADR 0004).
+   * A status a merchant can filter by and never see is a promise the platform
+   * does not keep, and this is the list a filter chooser is now built from —
+   * so an aspirational value here would appear in their dropdown.
+   */
+  const { PAYMENT_STATUSES } = require('../../../../dist/modules/orders/domain/index.js');
+  assert.ok(!PAYMENT_STATUSES.includes('refunded'), 'refunds are Phase 3');
+});

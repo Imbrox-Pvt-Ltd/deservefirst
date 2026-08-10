@@ -5,7 +5,12 @@
  */
 
 import type { ResourceDefinition } from '@deservefirst/contracts';
-import { REQUEST_STATUSES, type RequestStatus } from '../domain';
+import {
+  FULFILMENT_STATUSES,
+  PAYMENT_STATUSES,
+  REQUEST_STATUSES,
+  type RequestStatus,
+} from '../domain';
 
 export interface RequestSummary {
   readonly id: string;
@@ -95,8 +100,13 @@ export const orderResource: ResourceDefinition = {
      * this the screen could only ever guess which it was showing.
      */
     { name: 'taxSource', type: 'string' },
-    { name: 'paymentStatus', type: 'enum', values: ['unpaid', 'pending', 'paid', 'failed'], filterable: true },
-    { name: 'fulfilmentStatus', type: 'enum', values: ['unfulfilled', 'partial', 'fulfilled', 'cancelled'], filterable: true },
+    { name: 'paymentStatus', type: 'enum', values: [...PAYMENT_STATUSES], filterable: true },
+    {
+      name: 'fulfilmentStatus',
+      type: 'enum',
+      values: [...FULFILMENT_STATUSES],
+      filterable: true,
+    },
     { name: 'placedAt', type: 'datetime', filterable: true, sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'public' },
