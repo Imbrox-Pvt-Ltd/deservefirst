@@ -894,7 +894,6 @@ const RAW_SQL_DEBT = new Set([
   'apps/api/src/core/platform-state/module-state.service.ts',
   'apps/api/src/core/platform-state/settings.service.ts',
   'apps/api/src/core/platform/setup-guide.ts',
-  'apps/api/src/core/webhooks/webhook.repository.ts',
 
   // Migrated, and their lines deleted rather than commented out:
   //   Batch 27 — gift-cards, discounts
