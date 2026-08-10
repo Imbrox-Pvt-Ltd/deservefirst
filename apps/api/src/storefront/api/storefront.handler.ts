@@ -83,7 +83,9 @@ import {
   renderRobots,
   renderSitemap,
   renderSitemapIndex,
+  metaDescriptionFrom,
   requestDrop,
+  SITEMAP_KINDS,
   shopDrop,
   templateDrop,
   validateSubmission,
@@ -1343,6 +1345,14 @@ export class StorefrontHandler {
        * canonical pointing nowhere, which is worse than omitting the tag.
        */
       canonical_url: `https://${shop.domain}${canonicalPath(match)}`,
+      /**
+       * Empty here and filled per page below, the same shape `page_title` has.
+       *
+       * The home page and the blog index keep it empty on purpose: neither has
+       * a description of its own, and the theme's `default: shop.description |
+       * default: shop.name` chain is the right answer for them. Inventing one
+       * would put a sentence nobody wrote into a search result.
+       */
       page_description: '',
       /**
        * Where things live, which themes never hardcode.
@@ -1423,7 +1433,12 @@ export class StorefrontHandler {
         const row = await data.productByHandle(match.handle ?? '');
         if (!row) return { scope: base, found: false };
         return {
-          scope: { ...base, product: productDrop(row, drops), page_title: row.title },
+          scope: {
+            ...base,
+            product: productDrop(row, drops),
+            page_title: row.title,
+            page_description: metaDescriptionFrom(row.description),
+          },
           found: true,
         };
       }
@@ -1508,6 +1523,7 @@ export class StorefrontHandler {
           scope: {
             ...base,
             page_title: row.title,
+            page_description: metaDescriptionFrom(row.description),
             collection,
             paginate: paginateDrop(
               { currentPage: page, currentOffset: 0, items, pageSize: 24, basePath: input.path },
@@ -1550,7 +1566,15 @@ export class StorefrontHandler {
             ? await policyAsPage(data, match.handle ?? '')
             : await data.pageByHandle(match.handle ?? '');
         if (!row) return { scope: base, found: false };
-        return { scope: { ...base, page: pageDrop(row, drops), page_title: row.title }, found: true };
+        return {
+          scope: {
+            ...base,
+            page: pageDrop(row, drops),
+            page_title: row.title,
+            page_description: metaDescriptionFrom(row.body),
+          },
+          found: true,
+        };
       }
       case 'blog': {
         const row = await data.blogByHandle(match.handle ?? '');
@@ -1577,6 +1601,12 @@ export class StorefrontHandler {
             article: articleDrop(row, drops),
             ...(blog ? { blog: blogDrop({ ...blog, currentArticleId: row.id }, drops) } : {}),
             page_title: row.title,
+            /**
+             * The excerpt an author wrote for the purpose, then the body it
+             * summarises. Never both — a description is one sentence, and
+             * concatenating them produces neither.
+             */
+            page_description: metaDescriptionFrom(row.excerpt, row.body),
           },
           found: true,
         };
@@ -2271,18 +2301,49 @@ export class StorefrontHandler {
 
   private async sitemapIndex(store: ResolvedStore, host: string): Promise<StorefrontResponse> {
     const origin = `https://${normaliseHost(host)}`;
-    const kinds = Object.keys(DEFAULT_PRIORITY).filter((kind) => kind !== 'policy');
 
     const body = renderSitemapIndex(
-      kinds.map((kind) => ({ loc: `${origin}/sitemap_${kind}_1.xml` })),
+      SITEMAP_KINDS.map((kind) => ({ loc: `${origin}/sitemap_${kind}_1.xml` })),
     );
     return text(200, body, { 'content-type': 'application/xml; charset=utf-8' }, '/sitemap.xml');
   }
 
   private async sitemap(store: ResolvedStore, path: string): Promise<StorefrontResponse> {
-    // `/sitemap_products_1.xml` — the kind is what decides the query.
-    const kind = /^\/sitemap_([a-z-]+)_\d+\.xml$/.exec(path)?.[1];
-    if (!kind) return text(404, 'Not found');
+    // `/sitemap_product_1.xml` — the kind decides the query, the page decides
+    // the slice. Both were read and only one was used (**B40-003**).
+    const parsed = /^\/sitemap_([a-z-]+)_(\d+)\.xml$/.exec(path);
+    const kind = parsed?.[1];
+    const page = Number(parsed?.[2] ?? 0);
+
+    /**
+     * A kind nobody publishes is a 404, not an empty sitemap.
+     *
+     * `sitemap_banana_1.xml` used to answer **200** with a valid, empty
+     * `<urlset>`, because the regex accepted any lowercase word and
+     * `sitemapEntries` returned `[]` for anything it did not recognise. A
+     * crawler following a mistyped link was told the page exists and holds
+     * nothing, which is a claim; 404 is the truth.
+     *
+     * Checked against the same list the INDEX advertises, so the two cannot
+     * disagree — an index entry with no handler is what B40-002 was.
+     */
+    if (!kind || !SITEMAP_KINDS.includes(kind)) return text(404, 'Not found');
+
+    /**
+     * Page 1 is the only page, and every other number is a 404.
+     *
+     * `sitemap_product_99.xml` used to return page one's URLs — the number was
+     * captured by the regex and then dropped. That is duplicate content at
+     * every URL a crawler cares to invent, and it would become a real hole the
+     * day a store passed the 50,000-entry cap `urlsFrom` applies: the index
+     * would still advertise one page and the extra entries would be
+     * unreachable.
+     *
+     * Refusing the rest is honest today and visible tomorrow. Paginating
+     * properly is a real feature — the index has to know the count — and it is
+     * dated rather than half-built here.
+     */
+    if (page !== 1) return text(404, 'Not found');
 
     const entries = await store.data.sitemapEntries(kind);
     return text(

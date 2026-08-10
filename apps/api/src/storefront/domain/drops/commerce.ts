@@ -24,6 +24,7 @@
  */
 
 import { defineDrop, dropList, pending } from './define';
+import { currencyDrop } from './localization';
 import { unitPriceOf, type UnitPricing } from '../unit-pricing';
 
 export interface LineItemRow {
@@ -278,7 +279,22 @@ export const cartDrop = defineDrop<CartRow>('cart', {
   original_total_price: (cart) =>
     cart.items.reduce((total, line) => total + minorUnits(line.unitPriceMinor) * line.quantity, 0),
   total_weight: () => 0,
-  currency: (cart) => cart.currency,
+  /**
+   * A currency OBJECT, not the code as a string (**B40-004**).
+   *
+   * Every theme writes `{{ cart.currency.iso_code }}` — it is what the
+   * reference platform exposes and what Broadcast's `social-meta.liquid` uses
+   * for `og:price:currency`. Returning the bare string meant `.iso_code` on a
+   * string, which resolves to nothing, so every product page shipped
+   *
+   *     <meta property="og:price:amount" content="45.00">
+   *     <meta property="og:price:currency" content="">
+   *
+   * A price with no currency is worse than no price: a shopping crawler reads
+   * 45.00 of something unspecified. `{{ cart.currency }}` still renders the
+   * code, because a drop stringifies to its handle.
+   */
+  currency: (cart, context) => currencyDrop({ isoCode: cart.currency }, context),
   empty: (cart) => cart.items.length === 0,
   note: (cart) => cart.customerMessage ?? '',
   attributes: (cart) => cart.attributes ?? {},

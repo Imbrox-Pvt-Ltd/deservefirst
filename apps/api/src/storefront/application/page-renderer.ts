@@ -19,6 +19,7 @@
 import {
   parseJsonTemplate,
   parseSectionGroup,
+  sectionGroupNames,
   resolveTemplate,
   type PageType,
   type TemplateSection,
@@ -185,12 +186,39 @@ export class PageRenderer {
       return this.done(body, choice, failures);
     }
 
+    /**
+     * The section GROUPS the layout asks for, rendered before it is (**B40-005**).
+     *
+     * `{% sections 'group-header' %}` read `section_groups.<name>` out of the
+     * scope and returned `''` when it was absent — and nothing in the platform
+     * ever put anything there. `renderSectionGroup` below was written, tested
+     * and called by nobody but its two tests.
+     *
+     * So every storefront page shipped with **no header, no navigation, no
+     * announcement bar and no footer**: the layout's `{% sections %}` calls all
+     * rendered empty, silently, on every store. Two green tests said the
+     * mechanism worked — B31-004's shape exactly, a unit test proving a method
+     * nothing calls.
+     *
+     * The names come from the LAYOUT rather than a list kept somewhere else,
+     * because the layout is what decides which groups a theme has. Reading them
+     * out of the source it has already loaded means a theme that adds a group
+     * gets it without the platform being told.
+     */
+    const groups: Record<string, string> = {};
+    for (const name of sectionGroupNames(layoutSource)) {
+      const group = await this.renderSectionGroup(name, request.scope);
+      groups[name] = group.html;
+      failures.push(...group.failures);
+    }
+
     const html = await this.renderOne(
       () =>
         this.engine.renderFile(layoutPath as string, {
           ...request.scope,
           content_for_layout: body,
           content_for_header: request.scope.content_for_header ?? '',
+          section_groups: groups,
         }),
       { id: layoutPath, type: 'layout' },
       failures,

@@ -258,6 +258,22 @@ function parseBlocks(
  * parser: a group that parsed differently from a template would be a second set
  * of rules for the same file format.
  */
+/**
+ * The section groups a layout asks for, in the order it asks.
+ *
+ * `{% sections 'group-header' %}` — the quoted name only. Deduplicated because
+ * a layout may render the same group twice (a sticky header and a mobile one is
+ * the usual reason) and rendering it twice would be work done twice for
+ * identical output.
+ */
+export function sectionGroupNames(layout: string): readonly string[] {
+  const names = new Set<string>();
+  for (const match of layout.matchAll(/\{%-?\s*sections\s+['"]([^'"]+)['"]\s*-?%\}/g)) {
+    if (match[1]) names.add(match[1]);
+  }
+  return [...names];
+}
+
 export function parseSectionGroup(path: string, source: string): readonly TemplateSection[] {
   return parseJsonTemplate(path, source).sections;
 }

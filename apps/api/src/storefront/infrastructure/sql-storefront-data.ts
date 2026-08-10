@@ -1872,9 +1872,61 @@ export class SqlStorefrontData implements StorefrontData {
         return this.urlsFrom('pages', `/pages/`, origin, [compare(col('status'), '=', 'published')], 0.5);
       case 'index':
         return [{ loc: `${origin}/`, priority: 1.0, changefreq: 'daily' }];
+      /**
+       * **B40-002.** These two were advertised by the sitemap index and
+       * answered by `default: return []`, so every published post on every
+       * store was announced to crawlers and then listed nowhere. The demo
+       * store had three of them.
+       *
+       * The condition matches what the storefront actually serves: a draft
+       * post 404s, so listing one would be pointing a crawler at a 404.
+       */
+      case 'article':
+        return this.articleUrls(origin);
+      case 'blog':
+        return this.urlsFrom('blogs', `/blogs/`, origin, [], 0.5);
       default:
         return [];
     }
+  }
+
+  /**
+   * Published posts, as the URLs a visitor actually reaches.
+   *
+   * A post lives at `/blogs/<blog>/<post>`, so this needs the blog's handle and
+   * cannot go through `urlsFrom`'s flat prefix. Written as a join rather than a
+   * post-query lookup per row: a store with two thousand posts would otherwise
+   * make two thousand-and-one queries to build one sitemap a crawler reads
+   * twice a day.
+   */
+  private async articleUrls(origin: string): Promise<readonly SitemapEntry[]> {
+    const rows = await this.query
+      .table<Row>('blog_posts', { alias: 'p' })
+      .select(col('p.handle'), as(col('b.handle'), 'blog_handle'), col('p.updated_at'))
+      .join('blogs', compare(col('b.id'), '=', col('p.blog_id')), 'b')
+      .where('p.status', 'published')
+      /**
+       * `published` is not the same as LIVE, and a sitemap is the worst place
+       * to confuse them.
+       *
+       * A post can be published with a future `published_at` — scheduled — and
+       * the storefront 404s it until that moment. Listing one here would hand a
+       * crawler a URL that answers 404 today and announce an embargoed post
+       * early. `article-visibility.test.mjs` caught this the moment the query
+       * was written, which is what it exists for.
+       */
+      .whereCondition(LIVE_ARTICLE('p'))
+      .whereNull('p.deleted_at')
+      .whereNull('b.deleted_at')
+      .orderBy('p.updated_at', 'DESC')
+      .limit(50000)
+      .get();
+
+    return rows.map((row) => ({
+      loc: `${origin}/blogs/${String(row.blog_handle)}/${String(row.handle)}`,
+      lastmod: row.updated_at as string | null,
+      priority: 0.6,
+    }));
   }
 
   private async urlsFrom(

@@ -58,22 +58,22 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `39` |
-| **Title** | ≥20h: Products list filters (B28-STD-003) + web i18n residual |
-| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
-| **Gaps in scope** | B28-STD-003 Products/EntityList filters; B38-004 web literal slice; request.ts REQUEST_STATUS literal cleanup; preserve Settings/Themes + B28-STD-001/002 + facets + gift-card. |
-| **Detail brief** | `docs/parity/batches/BATCH-39-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `40` |
+| **Title** | ≥20h: storefront SEO checklist (B17-008) + web i18n residual |
+| **Status** | `READY` — coding agent |
+| **Gaps in scope** | B17-008 SEO §3.14/R24; B38-004 web literal residual (~504); B38-002 Theme 2 strings; preserve Products facets + gift-card + request R32. |
+| **Detail brief** | `docs/parity/batches/BATCH-40-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2, §3.10 / R17, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.7 / R31**, **§4.9 / R20 / R32**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
+| **Standards** | §2.2, §3.14 / R24, §3.5–§3.20, **§3.6.1 ≥~20h**, **§3.10 / R17**, **§4.9 / R20**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
 | **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; gift-card liability charts |
 
-**Previous batch:** `38` — **ACCEPT** Settings 83→keys; Themes 33→2; **B28-STD-001/002 closed**; dialect:check **28/28**; debt 0/0/0. Wall ~5h45m (A–D complete → not R9).  
-**Queued next after 39:** French human-authored (B38-003); SEO/migration; Theme server-component residual.  
+**Previous batch:** `39` — **ACCEPT** B28-STD-003 (`GenericReader.facets` + `facetable`); Order PAYMENT/FULFILMENT consts; ProductDetail i18n slice; B39-005 probes cleaned. Wall ~4h15m (A complete → not R9).  
+**Queued next after 40:** French human-authored (B38-003); B17-009 migration/import; residual lists.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
-**Analyst note:** Batches 31–38 walls all ≪20h — human should revisit §3.6.1.
+**Analyst note:** Batches 31–39 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-11 Batch 38 ACCEPT:** Settings/Themes keys live; request cancel `reason`+`params`; facets=3; gift apply Left $19.99; soft B38-003/004. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-11 Batch 39 ACCEPT:** facets 3/3/4 stable after filter; Shirts=3; gift Left $19.99; debt 0/0/0; dialect 28/28; seed gift cards 5/25000. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -84,24 +84,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-39-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
-3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.10 / R17**, **§4.7 / R31**, **§4.9 / R20 / R32**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
+2. `docs/parity/batches/BATCH-40-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.14 / R24**, **§3.10**, **§4.9 / R20**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gap **B28-STD-003**; B38-004 inventory; do not regress Batch 38  
+5. Gap **B17-008**; B38-004; do not regress Batch 39 facets  
 
-### Implementation rules (Batch 39)
+### Implementation rules (Batch 40)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** B28-STD-003 — Products filters from resource/facets, not page-local nodes.  
+2. **Stream A:** Walk/fix storefront SEO checklist (§3.14 / R24) with browser proof or dated inventory.  
 3. **Stream B:** web i18n residual slice preferred.  
-4. **Stream C:** `REQUEST_STATUS.*` instead of leftover string compares in `request.ts`.  
-5. Preserve Settings/Themes keys, request R32 envelope, facets, gift-card apply, allowlist 0/0/0.  
-6. Do **not** machine-fill French.  
-7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+4. Preserve Products `/facets`, gift-card apply, request R32, collection facets, allowlist 0/0/0.  
+5. Do **not** machine-fill French.  
+6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser proof of Products filters + pilots.  
+1. Pre-handoff smoke + browser proof of SEO items + pilots.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,24 +116,24 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 39: ≥~20h — Products list filters (B28-STD-003) + web i18n residual.
+Current batch = Batch 40: ≥~20h — storefront SEO checklist (B17-008) + web i18n residual.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-39-AGENT-BRIEF.md.
-Drive Products admin filters from resource filterable + facet/values (not page-local options);
-migrate a coherent apps/web i18n residual slice if budget allows; clean request.ts
-REQUEST_STATUS literals; keep Settings/Themes keys, request reason/params, collection facets,
-gift-card apply, apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve,
-payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-40-AGENT-BRIEF.md.
+Walk §3.14/R24 SEO on demo (sitemap, canonical, meta/OG, JSON-LD, hreflang, 301s) — fix or date each gap;
+migrate a coherent apps/web i18n residual slice if budget allows; keep Products facets
+filter-independent, gift-card apply, request reason/params, collection facets,
+apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve, payableMinor,
+ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
 Do not machine-fill French. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-39-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.10, §4.7, §4.9, §4.10, §4–§6, §9.20–§9.22
+- docs/parity/batches/BATCH-40-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.14, §4.9, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B28-STD-003, B38-004)
+- docs/parity/GAP-REGISTER.md (B17-008, B38-004)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -146,24 +145,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 39
+batch: 40
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B28-STD-003 Products filters; …»
+gaps_claimed_fixed: «e.g. B17-008 SEO items; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «Products admin filters use facet/values, not page-local only»
+1. «SEO checklist item-by-item on demo»
 2. «web i18n slice or dated inventory»
-3. «facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
+3. «Products facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «wall vs ≥20h; …»
 extensibility_note: «…»
-standards_self_check: «R1–R32 … especially R17 / R20 / R22 / R30 / R9»
+standards_self_check: «R1–R32 … especially R24 / R20 / R22 / R30 / R9»
 ### END_PARITY_HANDOFF
 ```
 
@@ -171,14 +170,14 @@ standards_self_check: «R1–R32 … especially R17 / R20 / R22 / R30 / R9»
 
 ## ANALYST — START HERE
 
-1. Read Current batch + **§3.5.2 / R22** + **§3.10 / R17** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify B28-STD-003 Products filters; web i18n claims; facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
+1. Read Current batch + **§3.5.2 / R22** + **§3.14 / R24** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Verify SEO checklist claims; web i18n; Products facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; `translation-keys-resolve` green.  
-4. Spot-check facet/values vs page-local options.  
+4. Spot-check public HTML for canonical/meta/JSON-LD/sitemap as claimed.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 39 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 40 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -192,8 +191,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.10 / R17, §4.10 / R30, §4.6, §4.7, §4.9, §9.20–§9.22).
-Verify Products list filters (B28-STD-003); web i18n residual if claimed; collection facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.14 / R24, §4.10 / R30, §4.6, §4.9, §9.20–§9.22).
+Verify storefront SEO checklist (B17-008); web i18n residual if claimed; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -209,16 +208,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 39
+batch: 40
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R17, R30, R10, R7, R9, R22 — or none»
+reject_codes: «e.g. R24, R30, R10, R7, R9, R22 — or none»
 evidence:
-- «Products filters + i18n + facets/gift-card/request regression + pilots + isolation + wall vs ≥20h»
+- «SEO checklist + i18n + facets/gift-card/request regression + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 39|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 40|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -226,6 +225,17 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 39 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Facets 3/3/4 stable after filter; UI same; Shirts=3; gift Left $19.99; R32 cancel; debt 0/0/0; dialect 28/28; B39-005 cleaned to 5/25000; wall ~4h15m not R9. |
+| Feedback for coder | Batch **40**: **B17-008 SEO** checklist (centerpiece) + web i18n residual. Keep Products facets + gift-card. Soft: human revisit §3.6.1; French human-only; B17-009. |
+
+---
+
+## Analyst filled fields (Batch 38 — ACCEPT)
 ## Analyst filled fields (Batch 38 — ACCEPT)
 
 | Field | Value |

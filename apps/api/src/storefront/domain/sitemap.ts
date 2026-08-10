@@ -155,6 +155,29 @@ export function splitIntoSitemaps(
  * because they are what a store is for; policy pages are present so they are
  * indexed, and low so they are not preferred over the catalogue.
  */
+/**
+ * The kinds the sitemap index advertises, and the only ones a URL may name.
+ *
+ * **B40-002 / B40-003.** These were two lists that looked like one. The index
+ * was built from `Object.keys(DEFAULT_PRIORITY)` minus `policy`, and the
+ * handler accepted any lowercase word — so `article` and `blog` were announced
+ * with no query behind them (every published post invisible to crawlers), and
+ * `sitemap_banana_1.xml` answered 200 with an empty urlset.
+ *
+ * One list now, used by the index AND the validator, so an entry that is
+ * advertised is an entry that answers. `policy` is excluded here rather than
+ * filtered at the call site: policies are reachable as pages and listing them
+ * twice would be the duplicate content §3.14 exists to prevent.
+ */
+export const SITEMAP_KINDS: readonly string[] = [
+  'index',
+  'product',
+  'collection',
+  'page',
+  'article',
+  'blog',
+];
+
 export const DEFAULT_PRIORITY: Readonly<Record<string, number>> = {
   index: 1.0,
   product: 0.8,

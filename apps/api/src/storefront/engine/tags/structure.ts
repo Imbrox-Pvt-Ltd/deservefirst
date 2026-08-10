@@ -281,18 +281,21 @@ const sectionsTag: TagDefinition = {
     const name = asLiteral(args.trim()) ?? args.trim();
     if (name === '') return '';
 
-    const group = context.get(`section_groups.${name}`) as
-      | { order?: readonly string[]; sections?: Record<string, unknown> }
-      | undefined;
-    if (!group?.order) return '';
-
-    const rendered: string[] = [];
-    for (const id of group.order) {
-      const state = group.sections?.[id] as { type?: string } | undefined;
-      if (!state?.type) continue;
-      rendered.push(await context.renderFile(`sections/${state.type}`, { section: state }));
-    }
-    return rendered.join('');
+    /**
+     * The group's HTML, rendered before the layout was (**B40-005**).
+     *
+     * This tag used to read `section_groups.<name>` as raw group DATA and
+     * render each section itself — a second implementation of what
+     * `PageRenderer.renderSectionGroup` already did, reading a shape nothing
+     * ever produced. It returned `''` on every page of every store, so no
+     * theme has ever shown its header or footer.
+     *
+     * Rendering here would also be rendering in the wrong place: a section
+     * needs the page's scope and the renderer's failure collection, and this
+     * tag has neither. So the renderer does it and this emits the result.
+     */
+    const html = context.get(`section_groups.${name}`);
+    return typeof html === 'string' ? html : '';
   },
 };
 
