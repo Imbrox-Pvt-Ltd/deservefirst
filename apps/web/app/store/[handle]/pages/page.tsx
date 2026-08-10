@@ -9,7 +9,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -63,6 +63,15 @@ export default async function PagesPage({
       withSearch('/content/pages', query),
     );
 
+    /**
+     * The store's own filter values (**B40-008**).
+     *
+     * Asked for separately, and a failure here costs the chooser rather than
+     * the list — `facetsFor` returns `{}` and the screen falls back to the
+     * options it declares.
+     */
+    const facets = await facetsFor('/content/pages');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -81,6 +90,7 @@ export default async function PagesPage({
         resourceName={{ singular: 'pages.singular', plural: 'pages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
         createLabel="pages.add"

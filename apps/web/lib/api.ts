@@ -115,3 +115,23 @@ async function sessionHeader(): Promise<Record<string, string>> {
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'unauthenticated';
 }
+
+/**
+ * The values a resource's list may be filtered by (**B28-STD-003 / B40-008**).
+ *
+ * Shared rather than re-declared per screen, because every screen wants the
+ * same three lines and the interesting part is the failure: a facets call that
+ * fails costs a merchant their filter chooser, not their list. Returning `{}`
+ * leaves the screen with whatever it declares statically and a working table,
+ * which is the right trade — the list is the point and the chooser is an aid.
+ *
+ * Which store comes from the session, not from an argument.
+ */
+export async function facetsFor(path: string): Promise<Record<string, readonly string[]>> {
+  try {
+    const response = await apiFetch<Record<string, readonly string[]>>(`${path}/facets`);
+    return response.data ?? {};
+  } catch {
+    return {};
+  }
+}

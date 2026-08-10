@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { ProductsList } from '../../../../components/ProductsList';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import type { ProductDto } from '../../../../lib/types';
 
 /** Saved views come from the toolkit's saved_views table; these are the defaults. */
@@ -25,24 +25,6 @@ const VIEWS: SavedView[] = [
   { id: 'draft', entity: 'Product', name: 'products.views.draft', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
   { id: 'archived', entity: 'Product', name: 'products.views.archived', query: 'status:archived', sort: null, columns: [], shared: true, position: 3 },
 ];
-
-/**
- * The store's filter values, or none. Which store comes from the session,
- * not from an argument — `apiFetch` carries it.
- *
- * A failure here must not take the Products page down: the list is the point
- * and the chooser is an aid, so a facets call that fails leaves a list with
- * fewer filters rather than an error page. That is the opposite of how the list
- * itself is treated a few lines below, and deliberately so.
- */
-async function facetsFor(): Promise<Record<string, readonly string[]>> {
-  try {
-    const response = await apiFetch<Record<string, readonly string[]>>('/catalog/products/facets');
-    return response.data ?? {};
-  } catch {
-    return {};
-  }
-}
 
 export default async function ProductsPage({
   params,
@@ -92,7 +74,7 @@ export default async function ProductsPage({
      * A second round trip, and worth it: the alternative is a chooser that
      * silently loses options as it is used.
      */
-    const facets = await facetsFor();
+    const facets = await facetsFor('/catalog/products');
 
     return <ProductsList handle={handle} connection={connection} facets={facets} views={VIEWS} />;
   } catch (error) {

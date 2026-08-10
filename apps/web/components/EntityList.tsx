@@ -42,6 +42,24 @@ export interface DeclaredColumn {
   readonly defaultVisible: boolean;
 }
 
+/**
+ * A facet value's label, from what the screen declared.
+ *
+ * The declared options carry the i18n key for each value, so a live facet is
+ * matched back to its declaration by VALUE. A value the screen never declared —
+ * a status added to the resource since — falls back to the raw value, which is
+ * a visible identifier rather than a blank row. The same argument
+ * `createTranslator` makes for returning the key it was given.
+ */
+function labelFor(
+  filter: DeclaredFilter,
+  value: string,
+  t: (key: string) => string,
+): string {
+  const declared = filter.options.find((option) => option.value === value);
+  return declared ? t(declared.label) : value;
+}
+
 export interface EntityListProps<T extends { id: string }> {
   readonly title: string;
   readonly handle: string;
@@ -55,6 +73,14 @@ export interface EntityListProps<T extends { id: string }> {
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
   /** Facet choosers for this entity — §3.10. Empty means search and tabs only. */
   readonly filters?: readonly DeclaredFilter[];
+  /**
+   * The store's live filter values, keyed by field (**B40-008**).
+   *
+   * Optional: a screen that has not been migrated keeps its declared options,
+   * and a screen whose facets call failed does too. Absent and empty are the
+   * same thing here.
+   */
+  readonly facets?: Record<string, readonly string[]>;
 }
 
 /**
@@ -117,6 +143,7 @@ export function EntityList<T extends { id: string }>({
   createLabel,
   renderers = {},
   filters = [],
+  facets,
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -162,14 +189,41 @@ export function EntityList<T extends { id: string }>({
    */
   const filterChoices = useMemo(
     () =>
-      filters.map((filter) => ({
-        key: filter.field,
-        label: t(filter.label),
-        options: filter.options.map((option) => ({ ...option, label: t(option.label) })),
-        onSelect: (value: string) =>
-          state.setFilter({ field: filter.field, operator: ':', value }),
-      })),
-    [filters, state, t],
+      filters
+        .map((filter) => {
+          /**
+           * The store's own values when the resource offers them (**B40-008**).
+           *
+           * A declared `options` array is the same set the resource already
+           * declares as `values`, typed a second time — nothing keeps the two
+           * in step, which is B28-STD-001's shape in the UI layer. When
+           * `/facets` answers for this field, its values win and the declared
+           * list becomes the fallback for a screen that has not been migrated
+           * or a call that failed.
+           *
+           * Labels stay the screen's business. A facet returns `draft`; only
+           * the screen knows it should read "Drafts", and only it knows the key.
+           */
+          const live = facets?.[filter.field];
+          const options = live
+            ? live.map((value) => ({
+                value,
+                label: labelFor(filter, value, t),
+              }))
+            : filter.options.map((option) => ({ ...option, label: t(option.label) }));
+
+          return {
+            key: filter.field,
+            label: t(filter.label),
+            options,
+            onSelect: (value: string) =>
+              state.setFilter({ field: filter.field, operator: ':', value }),
+          };
+        })
+        // A facet the store has no values for is not shown at all: an open
+        // dropdown with nothing in it reads as broken.
+        .filter((choice) => choice.options.length > 0),
+    [facets, filters, state, t],
   );
 
   /** Whether the merchant narrowed the list themselves — a search counts. */
