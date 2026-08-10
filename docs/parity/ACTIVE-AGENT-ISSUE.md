@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `37` |
 | **Title** | ≥20h: collection facets (B36-007) + gift-card admin copy (B36-008) |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
 | **Gaps in scope** | B36-007 collection facets empty; B36-008 admin “cannot spend” lie; Settings/Themes i18n preferred; preserve gift-card apply + allowlist 0/0/0 + dialect:check. |
 | **Detail brief** | `docs/parity/batches/BATCH-37-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -409,6 +409,47 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 37 — collection facets (B36-007) + gift-card admin honesty (B36-008)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-10T14:35:00Z` |
+| ended_at | `2026-08-10T18:05:00Z` |
+| Wall | **3 hours 30 minutes** against a ≥20h pack. Seventh consecutive pack far under the floor. |
+| CI | `pnpm check` **39 rules**, 803 files · `pnpm run ci` **1973 tests, 0 fail** (3 consecutive runs) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** (was 27) |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Collection facets (B36-007)** | yes | B | Root cause was **one line in the Query Adapter**, not the storefront: `inList` compiled its values before its subject, so `LOWER(COALESCE(product_type, ''))` and the shopper's term swapped placeholders. Live: Shirts **3**, Outerwear **1**, Atelier **3**, Other Co **1**, Shirts∩Atelier **2**, bogus value **0**. |
+| **B · Gift-card admin copy (B36-008)** | yes | B | Both locales said the checkout could not spend a card. Fixed, plus what is still absent moved to its own key so the gap is stated. New rule `translation-keys-resolve` (**B37-002**). |
+| **C · Settings/Themes i18n** | partial — **and measured** | B | Shipping + Payments migrated (17 keys, en + fr), verified live. Dated inventory for the rest rather than a rushed sweep. |
+| **D · Dialect / adapter** | yes — 27 → **28** | B | Every checked statement now asserts **ascending `$n`**, which is the general form of B37-001. The faceted listing joined the set. |
+| **E · Regression** | yes | B | Gift-card apply re-proved end to end; ListEngine **5 pages [3,3,3,3,2], 14 rows, 0 duplicates**; discount claim increments live; LIVE_ARTICLE; blog 3; redirect 404; R22 403 both. |
+| **F · Standards** | n/a | B | No filter manifest, status vocabulary or error contract changed. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Facet path carries its tenant predicate and **refuses without context** (`MissingStoreContextError`); isolation smoke green; gift code **0×** in log and HTML. |
+
+### What this pass actually found
+
+**The facets were never the bug.** B36-007 was filed against the storefront and the fix is one line in `core/query/expression.ts`. Six batches of adapter work, a fitness rule named `bound-parameters-are-ordered`, and a test file whose header says values-out-of-order "has now happened three times; this pins it" — and it happened a fourth, one layer below where any of them were looking. The reason it hid is worth keeping: **the property only becomes observable when a subject expression carries its own value**, and until the storefront needed a case-insensitive compare, none did.
+
+**The rule named for this property could not have caught it.** `bound-parameters-are-ordered` only inspects files containing `this.p(`, which is hand-authored SQL — and debt is 0/0/0, so there is almost none left. The property is now the adapter's to keep, and had no test at all until this batch.
+
+**I nearly reported five regressions that were my own wrong URLs** (**B37-003**). Each was checked before reporting, so nothing false shipped, but the near-miss rate is the finding.
+
+### Debt left explicit
+
+- **0 / 0 / 0** unchanged; `packages/` and `apps/web` still guarded at 0.
+- `dialect:check` is **28** statements, still not all, still no migrations/transactions/driver.
+- **French is 368 of 529 keys (69.6%)**; 161 fall through to English. Not attempted — machine-filling them would ship copy nobody has read.
+- Settings ~103 and Themes ~33 hardcoded literals remain, measured and listed.
+- No redemption history for gift cards (R5), now stated on the screen rather than implied.
+- **The wall is 3h30m.** No stream was skipped.
+
+---
 
 **Batch 36 — gift-card checkout apply + measure `packages/` and `apps/web`**
 
