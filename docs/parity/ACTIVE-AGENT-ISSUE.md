@@ -524,6 +524,48 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 46 — catalog import depth + soft-delete handle (B44-001 / B44-005)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-12T18:35:00Z` |
+| ended_at | `2026-08-13T00:15:00Z` |
+| Wall | **5 hours 40 minutes** against a ≥20h pack. Sixteenth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 816 files · `pnpm run ci` **2095 tests, 0 fail** (was 2085) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Import depth** | yes — **two columns** | B | **Tags** land in `products_tags` — a table the storefront has read since it was built and nothing in the API ever wrote — so an imported tag is a live facet a shopper can filter by. **Collection membership** goes through `CollectionService`, so an automated collection refuses manual members and a name the store lacks is reported rather than created. |
+| **B · Soft-delete handle** | yes — **B44-005 closed** | B | The import asks who **owns** an address, deleted products included, and refuses with its own sentence. Live: import → soft-delete → re-import gives **1 row, no `-2`**. |
+| **C · One-off job** | **measured, and the cap was the guess** | B | 500 rows **0.56s** · 2,000 **3.1s** · 5,000 **4.8s**. The request was never the constraint, so the cap moved **500 → 5,000**; the runner stays unbuilt for a measured reason (**B46-002**). |
+| **D · Dialect / adapter** | yes | B | **28/28**; the tag write goes through the adapter; API allowlist measured **empty**. |
+| **E · Pilot regression** | yes | B | HookManager nav **26 / 20 / 4 / 2** and the catalogue still only `admin.menu`; four SEO writers; redirect map **1 saved / 1 refused**; stale-redirect report; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** after cleanup; acme-us facets **3/3/4**; Shirts **3**; gift card **−$10.00 → $39.99**, order 4999, card 0/used; request R32; page-2; blog 3; redirect DELETE 404; another partner's ads **404/404**. |
+| **F · Standards** | yes | B | 1 new key, **English and French both**; the import help text names the new columns in both. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | The QueryGuard **refused** the first tag write because the satellite was undeclared — the guard doing its job, and the fix derives satellites from the function that creates them (**B46-001**). Isolation smoke green; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**A test that proved nothing** (**B46-003**). The B44-005 test passed against the fix — and against the defect. Falsifying in `dist` left all 30 green, because the double answered `byHandle` with soft-deleted rows, which the real repository never does. The test read well and pinned nothing. It now fails exactly once when the fix is reverted.
+
+**The cap was the guess, not the runner** (**B46-002**). Batch 44 wrote "a real bound, not a guess dressed as one" about `IMPORT_MAX_ROWS = 500`. Nobody had timed an import. Five thousand rows take under five seconds, so merchants were being told to split files for nothing.
+
+**The guard caught the satellite** (**B46-001**). Only an entity's own table was declared store-scoped, so the first tag write was refused at runtime with a message naming both fixes — B31-002 paying for itself.
+
+### Debt left explicit
+
+- **B44-001 remainder**: images, variants, metafields and inventory are still not imported — each named in the report's `ignoredColumns` rather than dropped silently.
+- **B46-002**: the one-off runner, with the numbers and the one hard question (a half-finished import) written down.
+- **B45-001**: hook lifecycle/form/list keys stay undeclared until a call site and a contract exist.
+- **French 677 of 838 (80.8%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards, by store as asked: acme-us 5 active / 25000; demo 0 active.** The all-null `products_seo` row on `untitled-product` (created 2026-08-11 07:53) is still the analyst's Batch 44 artefact and is left alone.
+- **The wall is 5h40m.** No stream was skipped.
+
+---
+
 **Batch 45 — HookManager foundation (B-HOOK-001 / §4.11)**
 
 | Field | Value |
