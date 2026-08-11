@@ -147,8 +147,11 @@ test('a file with no title or price column is recognised as the wrong file', () 
 });
 
 test('columns this import does not read are listed rather than dropped quietly', () => {
-  // `Tags` moved out of this list in Batch 46 — the import reads it now.
-  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src', 'Tags']), ['Image Src']);
+  // `Tags` moved out of this list in Batch 46 and `Image Src` in Batch 48 —
+  // the import reads both now, which is why the example is a metafield.
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Metafield: custom.x', 'Tags']), [
+    'Metafield: custom.x',
+  ]);
   assert.deepEqual(ignoredColumns(['Title', 'Body (HTML)', 'Variant Price']), []);
 });
 
@@ -401,7 +404,8 @@ test('Category names the product type and does not also invent a collection', ()
 
 test('tags and collections are no longer reported as columns this import ignores', () => {
   assert.deepEqual(ignoredColumns(['Title', 'Price', 'Tags', 'Collections']), []);
-  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src']), ['Image Src']);
+  // `Image Src` joined the read columns in Batch 48 (**B47-002**).
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src']), []);
 });
 
 /** A product service that records tag writes as well as creates. */
@@ -815,4 +819,81 @@ test('a product with no option columns still imports as a plain product', async 
 
   assert.equal(report.created, 1);
   assert.equal(report.variants, 0);
+});
+
+// --- images (B47-002) --------------------------------------------------------
+
+test('Image Src is read, and is no longer a column this import ignores', () => {
+  const outcome = mapProductRow(
+    { Title: 'Shirt', Price: '19.00', 'Image Src': 'https://old.example/shirt.png' },
+    2,
+  );
+
+  assert.equal(outcome.row.imageSrc, 'https://old.example/shirt.png');
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src']), []);
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Metafield: custom.x']), ['Metafield: custom.x']);
+});
+
+test('a dead image does NOT fail the row, and the reason reaches the report', async () => {
+  /**
+   * **The asymmetry with tags, and it is deliberate.** A tag is part of the
+   * product the merchant described and this platform writes it; an image lives
+   * on somebody else's server, which by import time may be gone, slow, or
+   * refusing robots. Losing a two-hundred-product catalogue to one dead link
+   * would be the all-or-nothing failure this path exists to avoid — and
+   * swallowing it would be the silent drop B44-004 named.
+   */
+  const products = taggingProducts();
+  const report = await new ProductImportService(
+    products,
+    async () => 'USD',
+    undefined,
+    undefined,
+    {
+      attach: async () => {
+        throw new Error('that address answered 404');
+      },
+    },
+  ).importCsv('Title,Variant Price,Image Src\nShirt,19.00,https://old.example/gone.png');
+
+  assert.equal(report.created, 1, 'the product still imports');
+  assert.equal(report.imaged, 0);
+  assert.equal(report.rows[0].imaged, false);
+  assert.match(report.rows[0].imageError, /404/);
+});
+
+test('an image that lands is counted', async () => {
+  const attached = [];
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    {
+      attach: async (input) => {
+        attached.push(input);
+      },
+    },
+  ).importCsv('Title,Variant Price,Image Src\nShirt,19.00,https://old.example/shirt.png');
+
+  assert.equal(report.imaged, 1);
+  assert.equal(report.rows[0].imaged, true);
+  assert.equal(report.rows[0].imageError, null);
+  assert.deepEqual(attached, [
+    { productId: 'prd_1', url: 'https://old.example/shirt.png', alt: 'Shirt' },
+  ]);
+});
+
+test('a store with no image port reports nothing rather than failing rows', async () => {
+  /**
+   * The same honesty every absent capability gets: `Image Src` is listed as a
+   * column that was not read, and the rows import.
+   */
+  const report = await new ProductImportService(taggingProducts(), async () => 'USD').importCsv(
+    'Title,Variant Price,Image Src\nShirt,19.00,https://old.example/shirt.png',
+  );
+
+  assert.equal(report.created, 1);
+  assert.equal(report.imaged, 0);
+  assert.equal(report.rows[0].imageError, null);
 });

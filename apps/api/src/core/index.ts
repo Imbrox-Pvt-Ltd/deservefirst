@@ -10,6 +10,7 @@ export * from './module-registry/registry';
 export * from './platform-state';
 export * from './event-bus/event-bus';
 export * from './hooks';
+export * from './net';
 export * from './cache/cache.service';
 export * from './entitlements/entitlements.service';
 export * from './rate-limit/rate-limiter';

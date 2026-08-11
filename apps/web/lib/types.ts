@@ -94,6 +94,9 @@ export type ProductImportRowDto =
       readonly tags: number;
       readonly variants: number;
       readonly variantsNotPriced: number;
+      /** Whether its photograph came across, and why not when it did not. */
+      readonly imaged: boolean;
+      readonly imageError: string | null;
     }
   | {
       /** A row that added a variant to the product a previous line created. */
@@ -116,6 +119,8 @@ export interface ProductImportReportDto {
   readonly redirects: number;
   /** Products that got at least one tag (**B44-001**). */
   readonly tagged: number;
+  /** Products whose photograph came across (**B47-002**). */
+  readonly imaged: number;
   /** Variants created across every product, and how many the file never priced. */
   readonly variants: number;
   readonly variantsNotPriced: number;

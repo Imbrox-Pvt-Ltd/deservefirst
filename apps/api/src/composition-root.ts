@@ -249,6 +249,7 @@ import {
   ProductImportService,
   ProductService,
 } from './modules/catalog/application';
+import { ProductImageWriter } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
 /**
@@ -2366,6 +2367,24 @@ export async function bootstrap(): Promise<Platform> {
               },
               addProducts: (input) => makeCollectionService(storeId).setProducts(input),
             },
+            /**
+             * The product's photograph (**B47-002**).
+             *
+             * Built from the same `FileService` the media library uses, so an
+             * imported image is an ordinary file in the merchant's library
+             * rather than a second kind of storage — and the URL the row
+             * carries is this platform's, so the storefront stops depending on
+             * the store being left.
+             */
+            new ProductImageWriter(executor, dialect, {
+              upload: (command) =>
+                new FileService(
+                  storeId as StoreId,
+                  new SqlFileRepository(executor, storeId, dialect),
+                  storageProvider,
+                  (store, key) => storageUrlFor(store, key),
+                ).upload(command),
+            }),
           ),
       }),
       customersController({

@@ -7,3 +7,4 @@
 
 export * from './product.repository';
 export * from './collection.repository';
+export * from './product-image.writer';

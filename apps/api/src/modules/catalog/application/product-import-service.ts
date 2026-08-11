@@ -87,6 +87,16 @@ export type ImportRowResult =
       readonly redirectFrom: string | null;
       /** How many tags landed on it (**B44-001**). */
       readonly tags: number;
+      /**
+       * Whether its photograph came across, and why not when it did not.
+       *
+       * A failed image does NOT fail the row (**B47-002**): the product is
+       * correct and complete apart from a picture, and refusing it would lose
+       * a catalogue to one dead link on somebody else's server. The reason is
+       * carried so the merchant is told rather than left to notice.
+       */
+      readonly imaged: boolean;
+      readonly imageError: string | null;
       /** How many variants it has, and how many of them the file never priced. */
       readonly variants: number;
       readonly variantsNotPriced: number;
@@ -119,6 +129,8 @@ export interface ImportReport {
   readonly redirects: number;
   /** Products that got at least one tag (**B44-001**). */
   readonly tagged: number;
+  /** Products that got their photograph (**B47-002**). */
+  readonly imaged: number;
   /** Variants created across every product (**B44-001**). */
   readonly variants: number;
   /**
@@ -178,6 +190,23 @@ export interface ImportRedirectPort {
  * Optional, so every existing construction keeps working; absent means a file's
  * `Collections` column is reported as not read rather than silently dropped.
  */
+/**
+ * Bringing a product's photograph across (**B47-002**).
+ *
+ * A port, and a narrow one, because the import must not decide any of this for
+ * itself: WHERE the bytes are fetched from is a security decision that lives in
+ * `core/net`, and where they are stored is the files module's. What the import
+ * knows is that a row named a URL and a product needs a picture.
+ *
+ * Optional, so a store without it reports `Image Src` as a column it does not
+ * read rather than failing rows — the same honesty every other absent
+ * capability gets.
+ */
+export interface ImportImagePort {
+  /** Fetches, stores and attaches. Throws with a merchant-readable reason. */
+  attach(input: { productId: string; url: string; alt: string }): Promise<void>;
+}
+
 export interface ImportCollectionPort {
   /** A manual collection with this handle or title, creating nothing. */
   findByName(name: string): Promise<{ id: string; version: number; productIds: readonly string[]; automated: boolean } | null>;
@@ -190,6 +219,7 @@ export class ProductImportService {
     private readonly storeCurrency: () => Promise<string>,
     private readonly redirects?: ImportRedirectPort,
     private readonly collections?: ImportCollectionPort,
+    private readonly images?: ImportImagePort,
   ) {}
 
   /**
@@ -378,6 +408,7 @@ export class ProductImportService {
     return {
       ignoredColumns: ignoredColumns(headers),
       tagged: results.filter((result) => result.status === 'created' && result.tags > 0).length,
+      imaged: results.filter((result) => result.status === 'created' && result.imaged).length,
       variants: results.reduce(
         (total, result) => total + (result.status === 'created' ? result.variants : 0),
         0,
@@ -546,6 +577,7 @@ export class ProductImportService {
       const applied = await this.applyVariants(created.id, variantRows, currency);
 
       const redirectFrom = await this.preserveUrl(row.redirectFrom, created.handle);
+      const image = await this.attachImage(created.id, row.imageSrc, created.title);
 
       return {
         line: row.line,
@@ -555,6 +587,8 @@ export class ProductImportService {
         title: created.title,
         redirectFrom,
         tags: row.tags.length,
+        imaged: image.attached,
+        imageError: image.error,
         variants: applied.total,
         variantsNotPriced: applied.notPriced,
       };
@@ -659,6 +693,39 @@ export class ProductImportService {
     }
 
     return { total: withOptions.variants.length, notPriced: withOptions.variants.length - patches.length };
+  }
+
+  /**
+   * The product's photograph, or the reason it has none (**B47-002**).
+   *
+   * A failure here does **not** fail the row, and that is a deliberate
+   * asymmetry with tags. A tag is part of the product the merchant described
+   * and is written by this platform; an image lives on somebody else's server,
+   * and by the time an import runs that server may be gone, slow, or refusing
+   * robots. Losing a two-hundred-product catalogue to one dead link would be
+   * the all-or-nothing failure this whole path exists to avoid.
+   *
+   * The reason is carried into the report rather than swallowed, because a
+   * product silently missing its picture is the silent-drop shape B44-004
+   * named — the merchant finds out when the storefront shows a placeholder.
+   */
+  private async attachImage(
+    productId: string,
+    url: string | null,
+    title: string,
+  ): Promise<{ attached: boolean; error: string | null }> {
+    if (!url) return { attached: false, error: null };
+    if (!this.images) return { attached: false, error: null };
+
+    try {
+      await this.images.attach({ productId, url, alt: title });
+      return { attached: true, error: null };
+    } catch (error) {
+      return {
+        attached: false,
+        error: error instanceof Error ? error.message : 'that image could not be fetched',
+      };
+    }
   }
 
   /**

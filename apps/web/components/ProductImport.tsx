@@ -39,9 +39,9 @@ import { importProducts } from '../app/actions/products';
 import type { ProductImportReportDto } from '../lib/types';
 
 /** What a file has to say for this import to read it. Shown, not assumed. */
-const EXAMPLE = `Handle,Title,Price,Status,Option1 Name,Option1 Value,Variant SKU,Variant Inventory Qty,Tags
-field-shirt,Field Shirt,60.00,active,Size,Small,SHIRT-S,4,"Sale, Linen"
-field-shirt,,60.00,,Size,Medium,SHIRT-M,7,`;
+const EXAMPLE = `Handle,Title,Price,Status,Option1 Name,Option1 Value,Variant SKU,Image Src,Tags
+field-shirt,Field Shirt,60.00,active,Size,Small,SHIRT-S,https://old-store.example/shirt.jpg,"Sale, Linen"
+field-shirt,,60.00,,Size,Medium,SHIRT-M,,`;
 
 export function ProductImport({ handle }: { handle: string }) {
   const t = useTranslate();
@@ -189,7 +189,7 @@ export function ProductImport({ handle }: { handle: string }) {
             >
               <BlockStack gap="100">
                 <Text as="p">
-                  {`${report.created} created · ${report.variants} variants · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
+                  {`${report.created} created · ${report.variants} variants · ${report.imaged} with images · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
                 </Text>
                 {report.created > 0 ? (
                   <Text as="p" tone="subdued" variant="bodySm">
@@ -271,11 +271,24 @@ export function ProductImport({ handle }: { handle: string }) {
                       ) : row.status === 'created' ? (
                         <InlineStack gap="100" blockAlign="center">
                           <Badge tone="success">{t('products.import.created')}</Badge>
-                          <Text as="span" tone="subdued" variant="bodySm">
-                            {row.redirectFrom
-                              ? `/${row.handle} · ${row.redirectFrom} now points here`
-                              : `/${row.handle}`}
-                          </Text>
+                          <BlockStack gap="50">
+                            <Text as="span" tone="subdued" variant="bodySm">
+                              {row.redirectFrom
+                                ? `/${row.handle} · ${row.redirectFrom} now points here`
+                                : `/${row.handle}`}
+                            </Text>
+                            {/**
+                              * A product whose photograph did not come across
+                              * (**B47-002**). Said out loud rather than left
+                              * for the merchant to notice on the storefront —
+                              * the row imported, and the picture did not.
+                              */}
+                            {row.imageError ? (
+                              <Text as="span" tone="caution" variant="bodySm">
+                                {`${t('products.import.image.failed')} — ${row.imageError}`}
+                              </Text>
+                            ) : null}
+                          </BlockStack>
                         </InlineStack>
                       ) : (
                         <BlockStack gap="50">

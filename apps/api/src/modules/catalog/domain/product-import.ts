@@ -61,6 +61,8 @@ export interface MappedProductRow {
   readonly tags: readonly string[];
   /** Manual collections this product joins, by handle or title. */
   readonly collections: readonly string[];
+  /** The product's photograph on the old store, if the file names one. */
+  readonly imageSrc: string | null;
 }
 
 export type ImportRowOutcome =
@@ -94,6 +96,13 @@ const COLUMNS = {
    * the FILE's commas would have made it two columns long ago.
    */
   tags: ['tags', 'tag'],
+  /**
+   * Where the product's photograph lives on the store being left (**B47-002**).
+   *
+   * A URL on somebody else's server, which is why fetching it is a security
+   * decision rather than a mapping one — see `core/net/fetch-remote-file`.
+   */
+  imageSrc: ['imagesrc', 'image', 'imageurl', 'featuredimage'],
   /**
    * `category` is deliberately NOT an alias here — `productType` already claims
    * it. One header must mean one thing: a file with a `Category` column would
@@ -259,6 +268,7 @@ export function mapProductRow(row: Record<string, string>, line: number): Import
       redirectFrom: (redirect as { path: string | null }).path,
       tags: listOf(valueOf(row, COLUMNS.tags)),
       collections: listOf(valueOf(row, COLUMNS.collections)),
+      imageSrc: valueOf(row, COLUMNS.imageSrc) || null,
     },
   };
 }
