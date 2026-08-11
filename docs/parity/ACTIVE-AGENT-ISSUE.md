@@ -543,6 +543,45 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 48 — Image Src, SSRF-safe (B47-002)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T06:00:00Z` |
+| ended_at | `2026-08-13T11:40:00Z` |
+| Wall | **5 hours 40 minutes** against a ≥20h pack. Eighteenth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 821 files · `pnpm run ci` **2130 tests, 0 fail** (was 2107) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Image Src, SSRF-safe** | yes — **all seven checks** | B | http/https only; the resolved **address** judged rather than the hostname; judged **inside the socket's own lookup** so a name cannot change between check and connection; every redirect hop re-checked; the byte cap enforced **while streaming**; a content-type allowlist narrower than the media library's; a timeout. 19 tests, against **real sockets**. |
+| **B · Attach + report** | yes | B | The bytes go through the same `FileService` the media library uses, and `product_images` — read by the storefront since the drops were written, never written by anything — gets its first row. The stored URL is **this platform's**, so a storefront stops depending on the shop being left. |
+| **C · Import / soft-delete regression** | yes | B | Variants **4 with signature match**; B44-005 refuse (**0 created / 1 refused**); tags + collections; B47-001 pickers **4 values** on the imported shirt and **2** on the array-form seed product. |
+| **D · Dialect / adapter** | yes | B | **28/28**; allowlist measured **empty**; `product_images` declared store-scoped in its writer. |
+| **E · Pilot regression** | yes | B | HookManager nav **26 / 20 / 4 / 2**, catalogue still only `admin.menu`; four SEO writers; stale-redirect; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** after cleanup; acme-us facets **3/3/4**; Shirts **3**; gift card **−$10.00 → $39.99**, order 4999, card 0/used; request R32; page-2; blog 3; ads **404/404**. |
+| **F · Standards** | yes | B | 1 new key, **English and French both**; the help text names Image Src in both. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes — **the whole batch** | B | Every refusal proved live through the import: the metadata service, loopback, `file:`, and a 404, each with its own sentence and **none of them costing a row**. No fetched URL in the log. Isolation smoke green; gift code **0×**. |
+
+### What this pass actually found
+
+**An IP literal skipped the guard completely** (**B48-001**). The address check was put inside the socket's own DNS lookup — the right place, because it closes the rebinding window — and Node does not call that lookup when the host is already an address. So `http://169.254.169.254/` would have gone out unchecked. It was found the first time the tests pointed the fetch at a **real server on loopback** and the request went through. A mocked `http.request` would have proved the lookup path and missed the case that skips it.
+
+**One of three v4-in-v6 spellings was matched** (**B48-002**). `new URL()` rewrites `::ffff:127.0.0.1` to `::ffff:7f00:1`, and by the time the URL was parsed the dots were gone.
+
+### Debt left explicit
+
+- **B44-001 remainder**: metafields only — they need a definition to map onto.
+- **B46-002 / B45-001**: the one-off runner and the hook lifecycle keys stay dated.
+- **French 680 of 841 (80.9%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: acme-us 5 active / 25000; demo none active.** Not mine and left alone: six `products_tags` rows belonging to soft-deleted `b47-*` verification products, and two all-null `products_seo` rows — all created after my Batch 47 cleanup. Soft-deleting a product deliberately leaves its satellites so a restore is whole, which is the same rule `takenHandles` follows.
+- **The wall is 5h40m.** No stream was skipped.
+
+---
+
 **Batch 47 — catalog import variants + the option values the storefront could not read**
 
 | Field | Value |
