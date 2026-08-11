@@ -554,6 +554,47 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 49 — metafield import against real definitions (B44-001, closed)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T12:00:00Z` |
+| ended_at | `2026-08-13T17:20:00Z` |
+| Wall | **5 hours 20 minutes** against a ≥20h pack. Nineteenth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 823 files · `pnpm run ci` **2139 tests, 0 fail** (was 2130) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Centerpiece — metafields** | yes — **B44-001 closed** | B | `Metafield: namespace.key` columns matched against the **store's own definitions**, converted to the declared type, validated by the platform's own validator, written in the shape the storefront's reader expects. **The import never creates a definition** — a column without one is named in the report. Chose this over a hook call site because I had no genuine consumer for a lifecycle/form key, and a catalogue entry with no caller is the shape I removed in B45-003. |
+| **B · Companion** | **dated, with evidence** | B | The product screen's Metafields panel is **hardcoded fake fields that save nowhere** (**B49-003**) — found while wiring this, recorded rather than half-fixed. |
+| **C · Import / SSRF regression** | yes | B | Image Src: the metadata service **refused by name**, a real photograph **stored**; variants **2 matched by signature**; B44-005 **0 created / 1 refused**; tags + collections; B47-001 pickers **2 values**. |
+| **D · Dialect / adapter** | yes | B | **28/28**; allowlist measured **empty**; `products_metafields` and `metafield_definitions` declared store-scoped in the writer. |
+| **E · Pilot regression** | yes — **including the three the analyst flagged** | B | **acme-us facets 3/3/4** (named by store), **demo header ×8 / footer ×2**, and the stale report **does** name `/products/paper-notebook`. All three measure green now; the drift was transient. HookManager nav **26 / 20 / 4 / 2**, catalogue still only `admin.menu`; four SEO writers; sitemap **1/5/7/2/3/1**; Shirts **3**; gift card **−$10.00 → $39.99**; R32; page-2; blog 3; ads **404/404**. |
+| **F · Standards** | yes | B | 1 new key, **English and French both**. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | The Image Src guard still refuses a literal metadata address; gift code **0×** in the log; no hook regressions and no new catalogue keys. |
+
+### What this pass actually found
+
+**A report that contradicted itself** (**B49-001**). The first live run said three custom fields written and, two lines later, listed those same three columns as ignored. Both halves were individually correct and together they were a lie.
+
+**A writer that would have shipped quotation marks to a theme** (**B49-002**). `JSON.stringify` on every value reads as the tidy choice; the storefront returns `String(raw)` for text types, so `Wash cool.` would have rendered as `"Wash cool."`. Found by reading the reader — the same class as B47-001.
+
+**The product metafields panel is fake** (**B49-003**). Two hardcoded fields with invented choices and `onChange: () => {}` — B41-005's shape, still live, on the screen this batch's data now feeds.
+
+### Debt left explicit
+
+- **B49-003**: the metafields panel — a definitions read, a values read and a save path. A stream, not a tail.
+- **B45-001 / B46-002**: the next hook call site and the one-off runner stay dated. No new hook keys were declared.
+- **French 681 of 842 (80.9%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: acme-us 5 active / 25000; demo none active.** Not mine and left: a `product_images` row on the soft-deleted `b48-img-ok` and a `pages_seo` row titled **"B48 SEO PROBE"**, both from the Batch 48 verification; plus the `b47-*` tag satellites already dated.
+- **The wall is 5h20m.** No stream was skipped.
+
+---
+
 **Batch 48 — Image Src, SSRF-safe (B47-002)**
 
 | Field | Value |
