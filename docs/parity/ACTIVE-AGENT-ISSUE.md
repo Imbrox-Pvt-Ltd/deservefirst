@@ -60,7 +60,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 |---|---|
 | **Batch ID** | `42` |
 | **Title** | ≥20h: product SEO write path (B41-005) + facet peers |
-| **Status** | `READY` — coding agent |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent finished Batch 42 |
 | **Gaps in scope** | B41-005 ProductDetail SeoPanel dead control; B40-008 remainder (8 lists); preserve page SEO merge + header/footer + sitemap + Products facets + gift-card. |
 | **Detail brief** | `docs/parity/batches/BATCH-42-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
@@ -465,6 +465,45 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 42 — product SEO write path (B41-005) + facet peers**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T17:20:00Z` |
+| ended_at | `2026-08-11T22:35:00Z` |
+| Wall | **5 hours 15 minutes** against a ≥20h pack. Twelfth consecutive pack under the floor. |
+| CI | `pnpm check` **39 rules**, 804 files · `pnpm run ci` **2013 tests, 0 fail** (was 2007) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Product SEO write path** | yes — **B41-005 closed** | B | `GET`/`PATCH /catalog/products/:id/seo`, mirroring pages exactly. The panel is seeded from the stored row, saves, reads back from the response, and the storefront renders the merchant's words in `<title>`, `meta description` and the three `og`/`twitter` tags. `SeoPort` and `assertSeoValid` moved to core so catalog need not import across a module boundary (**B42-001**). |
+| **B · Facet peers remainder** | yes — **10 of 10** | B | The remaining 8 lists take `facets` from the shared `facetsFor(path)`. **B40-008 closed**; no list types its filter options by hand. |
+| **C · Collection/article SEO** | **dated inventory** | B | Neither has a panel, so neither has B41-005's shape — nothing lies to a merchant, the feature is simply absent. Measured across all four SEO-eligible entities (**B42-003**). Building two panels and two endpoints inside a write-path batch is how half-built surfaces happen. |
+| **D · Dialect / adapter** | yes | B | **28/28**; the SEO write goes through the adapter; allowlist unmoved at **0/0/0**. |
+| **E · Pilot regression** | yes | B | Page SEO merge both directions; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** with banana and page-99 **404**; Products facets 3/3/4; Shirts **3**; gift-card apply; request R32; blog 3; redirect 404; ads **403/403**. |
+| **F · Standards** | yes | B | 3 new keys, **English and French both**, so the 161-key French gap did not grow. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | `saveSeo` proves ownership before it touches the satellite table — a table keyed by a guessable owner id has no other guard. Isolation smoke green; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**The save returned 200 and stored nothing** (**B42-002**). `productServiceFor` is constructed in **two** places and I wired one, so the routes ran without a satellite table — and `saveSeo` treated a missing port as "nothing to do" and returned the fields it had been handed. The PATCH answered **200 with the merchant's text** while `products_seo` stayed empty. That is B41-005 one layer down, and it survived a live request returning 200: only checking the database disagreed. The fix is not the second wire — it is that a service with nowhere to save now **refuses**, so the next mis-wiring is loud.
+
+**A rule caught the thing the response could not.** `api-reference-current` failed the moment two routes existed without the reference, which is the fitness function doing exactly its job. Nothing caught the silent 200, which is why the test that pins it exists.
+
+### Debt left explicit
+
+- **B42-003**: collections and blog posts have no SEO panel and no write path. The storefront reads their tables already, so each works the day a panel exists.
+- **B41-003**: stale redirect targets still need a merchant surface before detection is worth building.
+- **French 657 of 818 (80.3%)** — **161 absent, unchanged**; the new keys carry French, the pre-existing gap untouched by instruction.
+- API allowlist **0/0/0** and `dialect:check` **28** — neither moved.
+- **The gift-card baseline is 9 cards / 34500**, not 5 / 25000 — four `analyst-verify-disposable` rows from Batches 39, 40 and 41 remain and are not mine to delete. Everything **I** created is removed and verified removed.
+- **The wall is 5h15m.** No stream was skipped.
+
+---
 
 **Batch 41 — admin SEO → storefront (B40-007) + redirect/facet peers**
 
