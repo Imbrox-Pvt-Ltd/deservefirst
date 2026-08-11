@@ -565,6 +565,44 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 50 — the product Metafields panel stops lying (B49-003)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T17:35:00Z` |
+| ended_at | `2026-08-13T22:50:00Z` |
+| Wall | **5 hours 15 minutes** against a ≥20h pack. Twentieth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 823 files · `pnpm run ci` **2145 tests, 0 fail** (was 2139) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Metafields panel** | yes — **B49-003 closed** | B | `GET`/`PATCH /catalog/products/:id/metafields` answer with the store's definitions **and** the product's values together, because the screen needs both to draw one field. The panel renders the merchant's own definitions with their own labels; the hardcoded `taxonomy.color` / `taxonomy.fabric` stubs and their `onChange: () => {}` are **gone**. |
+| **B · Companion — empty state** | yes | B | A store with no Product definitions gets a panel that says so, not an empty form. Proved on **acme-us**, which has none. |
+| **C · Import / SSRF regression** | yes | B | Metafield import **2 written / `custom.nope` named / `ignoredColumns` empty**; Image Src **metadata service refused**, a real PNG **stored**; variants **2 by signature**; B44-005 **0 created / 1 refused**; tags + collections; B47-001 pickers **2**. |
+| **D · Dialect / adapter** | yes | B | **28/28**; allowlist measured **empty**; `products_metafields` and `metafield_definitions` store-scoped in the writer. |
+| **E · Pilot regression** | yes | B | HookManager nav **26 / 20 / 4 / 2**, catalogue still only `admin.menu`; four SEO writers **4 of 4**; header **×8** / footer **×2**; sitemap **1/5/7/2/3/1**; **acme-us facets 3/3/4** (store named); Shirts **3**; stale **1**; gift card **−$10.00 → $39.99**; R32; page-2; blog 3; ads **404/404**. |
+| **F · Standards** | yes | B | 5 new keys, **English and French both**. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Ownership proved before the satellite is touched, both read and write; SSRF guard intact; gift code **0×** in the log; no new hook keys. |
+
+### What this pass actually found
+
+**The panel and the import needed the same code, and nearly got two copies** (**B50-001**). Converting `12.50` for a `number_decimal` and validating it already existed inline in the import; the screen needed it too. Two implementations of "what does this cell mean" is two answers the first time one is edited, so the conversion moved into the writer and both callers go through it.
+
+**A blank has to clear, not store an empty string** (**B50-002**). The storefront's reader hands a theme whatever is in the column, so `''` becomes an empty label on a product page instead of a field the theme skips — the same distinction the SEO merge turns on.
+
+### Debt left explicit
+
+- **B45-001 / B46-002**: the next hook call site and the one-off runner stay dated. No new catalogue keys were declared.
+- **French 686 of 847 (81.0%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: acme-us 5 active / 25000; demo none active.** Not mine and left: four all-null `pages_seo` rows and a `w3c_home.png` file, all created **2026-08-11 21:41–21:42**, after my Batch 49 close-out — Batch 49's verification. Earlier verification leftovers (`b47-*` tags, the `b48-img-ok` image, "B48 SEO PROBE") are still dated and untouched.
+- **The wall is 5h15m.** No stream was skipped.
+
+---
+
 **Batch 49 — metafield import against real definitions (B44-001, closed)**
 
 | Field | Value |
