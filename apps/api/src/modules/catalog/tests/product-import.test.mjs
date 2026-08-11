@@ -26,8 +26,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  addressOf,
   ignoredColumns,
   mapProductRow,
+  optionPairsOf,
+  optionsOf,
+  parseInventory,
   parsePriceAmount,
   recognisedColumns,
   titleForReport,
@@ -550,4 +554,265 @@ test('a live owner and a deleted one get different sentences', async () => {
 
   assert.match(report.rows[0].errors[0].message, /already there/);
   assert.doesNotMatch(report.rows[0].errors[0].message, /deleted/);
+});
+
+// --- variants: several rows are one product (B44-001) ------------------------
+
+test('rows sharing a handle are one product, and the first row wins its fields', () => {
+  /**
+   * A shirt in three sizes is three rows in every real export: one carries the
+   * product and the rest carry only the handle and their own option value. The
+   * address is what joins them.
+   */
+  assert.equal(addressOf({ Handle: 'b47-shirt', Title: 'Field Shirt' }), 'b47-shirt');
+  assert.equal(addressOf({ Handle: 'b47-shirt', Title: '' }), 'b47-shirt');
+  // No handle: the title is the address, slugged the way `create` will slug it.
+  assert.equal(addressOf({ Title: 'Field Shirt' }), 'field-shirt');
+  // Neither: this row names no product, not even by implication.
+  assert.equal(addressOf({ Title: '', 'Variant Price': '9.00' }), '');
+});
+
+test('option pairs come from the numbered columns a real export writes', () => {
+  const pairs = optionPairsOf({
+    'Option1 Name': 'Size',
+    'Option1 Value': 'Small',
+    'Option2 Name': 'Colour',
+    'Option2 Value': 'Ecru',
+    // A name with no value is the column an export always writes and this row
+    // does not use — the third option on a product that has two.
+    'Option3 Name': 'Material',
+    'Option3 Value': '',
+  });
+
+  assert.deepEqual(pairs, [
+    { name: 'Size', value: 'Small' },
+    { name: 'Colour', value: 'Ecru' },
+  ]);
+});
+
+test('an option keeps the order the merchant wrote, not alphabetical order', () => {
+  /**
+   * The matrix is generated from this and the order is what they see on the
+   * product screen. Small / Medium / Large sorted alphabetically is
+   * Large / Medium / Small, which reads as a mistake.
+   */
+  const options = optionsOf([
+    { line: 2, optionValues: { Size: 'Small' }, priceAmount: '1', sku: null, inventoryQuantity: null },
+    { line: 3, optionValues: { Size: 'Medium' }, priceAmount: '1', sku: null, inventoryQuantity: null },
+    { line: 4, optionValues: { Size: 'Large' }, priceAmount: '1', sku: null, inventoryQuantity: null },
+  ]);
+
+  assert.deepEqual(options, [{ name: 'Size', values: ['Small', 'Medium', 'Large'] }]);
+});
+
+test('a value repeated across rows is one value, because that is what a matrix looks like', () => {
+  /**
+   * `Small` appears once per colour in a full matrix. `buildVariantMatrix`
+   * refuses an option that repeats a value, so collapsing here is what lets a
+   * complete file through at all.
+   */
+  const options = optionsOf([
+    { line: 2, optionValues: { Size: 'Small', Colour: 'Ecru' }, priceAmount: '1', sku: null, inventoryQuantity: null },
+    { line: 3, optionValues: { Size: 'Small', Colour: 'Indigo' }, priceAmount: '1', sku: null, inventoryQuantity: null },
+  ]);
+
+  assert.deepEqual(options, [
+    { name: 'Size', values: ['Small'] },
+    { name: 'Colour', values: ['Ecru', 'Indigo'] },
+  ]);
+});
+
+test('inventory must be a whole number of units', () => {
+  /**
+   * `12.5` in a stock column means the file is not what this import thinks it
+   * is. Rounding would put a number nobody wrote onto a shelf.
+   */
+  assert.deepEqual(parseInventory('7'), { quantity: 7 });
+  assert.equal(parseInventory(''), null, 'blank is "not stated", not zero');
+  assert.match(parseInventory('12.5').error, /whole number/);
+  assert.match(parseInventory('-3').error, /negative/);
+});
+
+/** A product service that also records options and variant patches. */
+function variantProducts() {
+  const created = [];
+  const options = new Map();
+  const patches = new Map();
+  const variantsById = new Map();
+
+  return {
+    created,
+    options,
+    patches,
+    byHandle: async () => null,
+    handleOwner: async () => null,
+    setTags: async () => {},
+    create: async (input) => {
+      created.push(input);
+      const id = `prd_${created.length}`;
+      variantsById.set(id, { id, handle: 'p', title: input.title, version: 1, optionNames: [], variants: [] });
+      return variantsById.get(id);
+    },
+    get: async (id) => variantsById.get(id),
+    setOptions: async (id, _version, sets) => {
+      options.set(id, sets);
+      // The real matrix: a cartesian product of the option values, in order.
+      const names = sets.map((set) => set.name);
+      let combinations = [{}];
+      for (const set of sets) {
+        combinations = combinations.flatMap((base) =>
+          set.values.map((value) => ({ ...base, [set.name]: value })),
+        );
+      }
+      const variants = combinations.map((optionValues, index) => ({
+        id: `${id}_v${index + 1}`,
+        sku: null,
+        optionValues,
+        price: { amountMinor: 0n, currency: 'USD' },
+        inventoryQuantity: 0,
+      }));
+      const next = { ...variantsById.get(id), optionNames: names, variants, version: 2 };
+      variantsById.set(id, next);
+      return next;
+    },
+    updateVariants: async (id, _version, list) => {
+      patches.set(id, list);
+      return variantsById.get(id);
+    },
+  };
+}
+
+const SHIRT = [
+  'Handle,Title,Variant Price,Option1 Name,Option1 Value,Option2 Name,Option2 Value,Variant SKU,Variant Inventory Qty',
+  'shirt,Field Shirt,60.00,Size,Small,Colour,Ecru,S-EC,4',
+  'shirt,,60.00,Size,Medium,Colour,Ecru,M-EC,7',
+  'shirt,,65.00,Size,Small,Colour,Indigo,S-IN,2',
+  'shirt,,65.00,Size,Medium,Colour,Indigo,M-IN,0',
+].join('\n');
+
+test('four rows become one product with four variants', async () => {
+  const products = variantProducts();
+  const report = await new ProductImportService(products, async () => 'USD').importCsv(SHIRT);
+
+  assert.equal(report.created, 1, 'one product, not four');
+  assert.equal(report.variants, 4);
+  assert.equal(products.created.length, 1);
+  assert.deepEqual(products.options.get('prd_1'), [
+    { name: 'Size', values: ['Small', 'Medium'] },
+    { name: 'Colour', values: ['Ecru', 'Indigo'] },
+  ]);
+});
+
+test('every line is reported, and the continuation rows are variants rather than products', async () => {
+  /**
+   * A merchant reads this table in file order. Reporting three products for a
+   * shirt in three sizes is exactly the miscount the grouping removes, and
+   * reporting nothing for lines 3–5 would be the silent drop B44-004 named.
+   */
+  const report = await new ProductImportService(variantProducts(), async () => 'USD').importCsv(SHIRT);
+
+  assert.deepEqual(
+    report.rows.map((row) => [row.line, row.status]),
+    [
+      [2, 'created'],
+      [3, 'variant'],
+      [4, 'variant'],
+      [5, 'variant'],
+    ],
+  );
+});
+
+test('each variant is priced by its own option combination, not by position', async () => {
+  /**
+   * The matrix generates combinations in its own order, which is not the file's.
+   * Matching by signature is what keeps the Indigo price off the Ecru shirt.
+   */
+  const products = variantProducts();
+  await new ProductImportService(products, async () => 'USD').importCsv(SHIRT);
+
+  const variants = await products.get('prd_1');
+  const bySku = new Map(
+    products.patches.get('prd_1').map((patch) => {
+      const variant = variants.variants.find((entry) => entry.id === patch.id);
+      return [patch.sku, { values: variant.optionValues, minor: patch.price.amountMinor, qty: patch.inventoryQuantity }];
+    }),
+  );
+
+  /**
+   * Every SKU against its OWN combination — not just against its price.
+   *
+   * The first version of this test asserted prices and the S-EC combination
+   * only, and it passed when the matching was swapped to positional: the
+   * matrix builds Small/Ecru, Small/Indigo, Medium/Ecru, Medium/Indigo while
+   * the file lists Small/Ecru, Medium/Ecru, Small/Indigo, Medium/Indigo, so
+   * two SKUs land on the wrong shirt and the prices still look right. Found by
+   * falsifying against `dist` — the same shape as B46-003.
+   */
+  assert.deepEqual(bySku.get('S-EC').values, { Size: 'Small', Colour: 'Ecru' });
+  assert.deepEqual(bySku.get('M-EC').values, { Size: 'Medium', Colour: 'Ecru' });
+  assert.deepEqual(bySku.get('S-IN').values, { Size: 'Small', Colour: 'Indigo' });
+  assert.deepEqual(bySku.get('M-IN').values, { Size: 'Medium', Colour: 'Indigo' });
+
+  assert.equal(bySku.get('S-EC').minor, 6000n);
+  assert.equal(bySku.get('S-IN').minor, 6500n);
+  assert.equal(bySku.get('M-IN').qty, 0, 'zero stock is a number, not a missing value');
+  assert.equal(bySku.get('S-EC').qty, 4);
+});
+
+test('a combination the file never listed is counted, not hidden', async () => {
+  /**
+   * The matrix is a cartesian product: Small/Ecru and Medium/Indigo imply four
+   * combinations, and the two nobody wrote a row for exist at the product's own
+   * price. A merchant who is not told is selling something they never described.
+   */
+  const partial = [
+    'Handle,Title,Variant Price,Option1 Name,Option1 Value,Option2 Name,Option2 Value',
+    'shirt,Field Shirt,60.00,Size,Small,Colour,Ecru',
+    'shirt,,65.00,Size,Medium,Colour,Indigo',
+  ].join('\n');
+
+  const report = await new ProductImportService(variantProducts(), async () => 'USD').importCsv(partial);
+
+  assert.equal(report.variants, 4);
+  assert.equal(report.variantsNotPriced, 2);
+});
+
+test('a row that names no product at all is refused where it stands', async () => {
+  /**
+   * Attaching it to whatever came before is a guess that puts a price on the
+   * wrong product.
+   */
+  const orphan = [
+    'Handle,Title,Variant Price,Option1 Name,Option1 Value',
+    'shirt,Field Shirt,60.00,Size,Small',
+    ',,65.00,Size,Medium',
+  ].join('\n');
+
+  const report = await new ProductImportService(variantProducts(), async () => 'USD').importCsv(orphan);
+
+  assert.equal(report.created, 1);
+  assert.equal(report.rows[1].status, 'refused');
+});
+
+test('when the lead row is refused, its variant rows say why rather than vanishing', async () => {
+  const badLead = [
+    'Handle,Title,Variant Price,Option1 Name,Option1 Value',
+    'shirt,Field Shirt,,Size,Small',
+    'shirt,,65.00,Size,Medium',
+  ].join('\n');
+
+  const report = await new ProductImportService(variantProducts(), async () => 'USD').importCsv(badLead);
+
+  assert.equal(report.created, 0);
+  assert.equal(report.refused, 2);
+  assert.match(report.rows[1].errors[0].message, /belongs to the product on line 2, which was refused/);
+});
+
+test('a product with no option columns still imports as a plain product', async () => {
+  /** The single-row case every earlier batch handled must not have changed. */
+  const plain = 'Title,Variant Price\nEnamel Mug,12.00';
+  const report = await new ProductImportService(variantProducts(), async () => 'USD').importCsv(plain);
+
+  assert.equal(report.created, 1);
+  assert.equal(report.variants, 0);
 });

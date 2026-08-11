@@ -92,6 +92,16 @@ export type ProductImportRowDto =
       readonly title: string;
       readonly redirectFrom: string | null;
       readonly tags: number;
+      readonly variants: number;
+      readonly variantsNotPriced: number;
+    }
+  | {
+      /** A row that added a variant to the product a previous line created. */
+      readonly line: number;
+      readonly status: 'variant';
+      readonly title: string | null;
+      readonly productId: string;
+      readonly handle: string;
     }
   | {
       readonly line: number;
@@ -106,6 +116,9 @@ export interface ProductImportReportDto {
   readonly redirects: number;
   /** Products that got at least one tag (**B44-001**). */
   readonly tagged: number;
+  /** Variants created across every product, and how many the file never priced. */
+  readonly variants: number;
+  readonly variantsNotPriced: number;
   readonly collectionsJoined: readonly string[];
   /** Collection names the file mentioned and the store does not have. */
   readonly collectionsNotFound: readonly string[];

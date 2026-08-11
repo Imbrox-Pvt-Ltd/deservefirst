@@ -264,6 +264,28 @@ export function mapProductRow(row: Record<string, string>, line: number): Import
 }
 
 /**
+ * The address a row claims: its handle, or the slug of its title.
+ *
+ * The grouping key (**B44-001**). Two rows of a real export belong to one
+ * product when they name the same handle — which is how a variant row, whose
+ * title cell is empty, finds the product it belongs to.
+ */
+export function addressOf(row: Record<string, string>): string {
+  const handle = valueOf(row, COLUMNS.handle);
+  const source = handle !== '' ? handle : valueOf(row, COLUMNS.title);
+  return source
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** The price cell a row carries, unparsed — the grouping reads it per variant. */
+export function priceCellOf(row: Record<string, string>): string {
+  return valueOf(row, COLUMNS.price);
+}
+
+/**
  * A comma-separated cell as a list.
  *
  * Empty entries are dropped rather than stored: `Sale, ,Linen` is two tags and
@@ -308,7 +330,27 @@ export function titleForReport(row: Record<string, string>): string | null {
  */
 export function ignoredColumns(headers: readonly string[]): string[] {
   const known = new Set(Object.values(COLUMNS).flat() as readonly string[]);
-  return headers.filter((header) => header.trim() !== '' && !known.has(normalise(header)));
+
+  /**
+   * The variant columns live in their own module because they are read per
+   * ROW-GROUP rather than per product (**B44-001**), and they must not be
+   * reported as ignored now that Batch 47 reads them. Listed by their
+   * normalised spelling, which is what `normalise` produces for
+   * `Option1 Name`, `Variant SKU` and `Variant Inventory Qty`.
+   */
+  const variantColumns = new Set([
+    'option1name', 'option1value', 'option2name', 'option2value', 'option3name', 'option3value',
+    'option1', 'option2', 'option3',
+    'variantsku', 'sku',
+    'variantinventoryqty', 'inventoryqty', 'inventoryquantity', 'quantity', 'stock',
+  ]);
+
+  return headers.filter(
+    (header) =>
+      header.trim() !== '' &&
+      !known.has(normalise(header)) &&
+      !variantColumns.has(normalise(header)),
+  );
 }
 
 /**

@@ -1,22 +1,23 @@
 ### PARITY_VERDICT
-batch: 45
+batch: 46
 verdict: ACCEPT
-gaps_accepted: B-HOOK-001 HookManager foundation (structured targets, HookContext, scope expansion, actions/filters, catalogue, tier gate checked vs module registry); B45-002 `admin.menu` production call site (`GET /platform/navigation?shell=` — store 20 / partner 4 / developer 2); B45-003 refused undeclared catalogue entry before ship; fitness `hook-tiers-and-vocabularies` (rule 40)
-gaps_rejected: none claimed falsely (B45-001 correctly dated — no aspirational lifecycle/form/list keys)
+gaps_accepted: B44-001 tags + collection membership (storefront tag facet proved; CollectionService membership; ignoredColumns honest for images/variants/inventory); B44-005 soft-delete handle honesty (`handleOwner` + refuse sentence; no `-2`); B46-001 toolkit satellites derived into `storeScopedTables`; B46-003 import test double corrected; B44-002 reframed (cap 500→5000 measured; one-off runner still dated)
+gaps_rejected: none claimed falsely
 reject_codes: none
 evidence:
-- **Wall honesty:** `2026-08-12T13:00:00Z`–`18:20:00Z` (~5h20m) vs ≥20h — fifteenth consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; HookManager + live call site → **not R9**. Human must revisit §3.6.1.
-- **Stream A / engine:** files present; tests **20/20** (scope chain + partner refuse + claim-vs-registry); `wouldOpenCoreVocabulary('order.statuses')` true and key **not** in catalogue.
-- **Stream B / call site:** `GET /platform/hooks` → only `admin.menu` filter platform `[core@0]`; navigation unscoped **26**; `?shell=store` **20** with **0** `/partners/…`; partner **4**; developer **2**. Falsify claim (handler defeat → 26 including partner) credible.
-- **R33:** partner-tier registration refused; unknown module claiming platform refused; no open core status hooks.
-- **Pilots:** import **1/2/1** + 301; SEO PATCH→SF; stale paper-notebook; header **×8** footer **×2**; sitemap **1/5/7/2/3/1**; banana **404**; acme facets **3/3/4**; Shirts **3**; gift quote ok; cancel **422** reason+params; page-2; blog **3**; ads **403**; redirect DELETE **404**.
-- **R30:** debt `{0,0,0}`; `pnpm check` **40** rules; dialect:check **28/28**.
-- **Gift note:** acme-us live **5**; demo live **0** (soft-deleted probes) — do not claim a single global 5/25000 without naming store.
-- **Coder feedback:** Tier-checked-not-declared and catalogue-only-what-is-wired are correct altitude. Next call sites need contracts before catalogue entries (B45-001). Soft: B44-001/002/005 still queued.
+- **Wall honesty:** `2026-08-12T18:35:00Z`–`2026-08-13T00:15:00Z` (~5h40m) vs ≥20h — sixteenth consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; tags+collections + soft-delete refuse landed → **not R9**. Human must revisit §3.6.1.
+- **Stream A / B44-001:** import tags → `products_tags`; SF `?filter.p.tag=` filters; collectionsJoined Linen + collectionsNotFound; ignoredColumns still name Image Src / options / inventory.
+- **Stream B / B44-005:** import → soft-delete → re-import **0 created / 1 refused** (“still belongs… deleted”); **no** `-2` row.
+- **B46-001:** agree QueryGuard refusal → derive satellites from `toolkitTablesFor` (altitude correct).
+- **HookManager unbroken:** nav **26/20/4/2**; hooks catalogue only `admin.menu`.
+- **Pilots:** SEO PATCH→SF; stale paper-notebook; header **×8** footer **×2**; sitemap **1/5/7/2/3/1**; banana **404**; acme facets **3/3/4**; Shirts **3**; gift Total/Left; cancel **422** reason+params; page-2; blog **3**; ads **403**; redirect DELETE **404**.
+- **R30:** debt `{0,0,0}`; check green; dialect:check **28/28**.
+- **Gift hygiene:** name store — coder acme-us **5**/demo **0**; analyst probe left acme **6** live briefly (cleanup note for next pack — soft-delete leftovers).
+- **Coder feedback:** Separating `byHandle` vs `handleOwner` is the right rule. Keep falsifying the **test** when falsifying the code (B46-003). Cap measurement honest. Next: images/variants/metafields or HookManager next call site (B45-001) with a contract — do not declare undeclared keys.
 rework_required:
-- none for Batch 45 ACCEPT
-- **Batch 46 must:** prefer import depth / one-off jobs (B44-001/002) or next hook call site with a real contract — preserve HookManager + import + SEO + stale-redirect
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **46**, `BATCH-46-AGENT-BRIEF.md`, **≥~20h** catalog import depth + soft-delete handle)
+- none for Batch 46 ACCEPT
+- **Batch 47 must:** prefer B44-001 remainder (images/variants) or B45-001 next hook call site; preserve tags/collections + soft-delete refuse + HookManager
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **47**, `BATCH-47-AGENT-BRIEF.md`, **≥~20h** import images/variants slice)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT

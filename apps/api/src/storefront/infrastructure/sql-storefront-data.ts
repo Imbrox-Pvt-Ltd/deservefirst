@@ -2095,7 +2095,8 @@ function toVariant(row: Row): VariantRow {
     // price rendered as nothing, with no error anywhere.
     priceAmountMinor: row.price_amount_minor as string | null,
     compareAtPriceAmountMinor: row.compare_at_price_amount_minor as string | null,
-    optionValues: parseJson<string[]>(row.option_values) ?? [],
+    // Both shapes — see `parseStringList` (**B47-001**).
+    optionValues: parseStringList(row.option_values),
     inventoryQuantity: row.inventory_quantity as number | null,
     barcode: row.barcode as string | null,
     imageId: row.image_id as string | null,
@@ -2227,9 +2228,40 @@ function toPolicy(row: Row): PolicyRow {
 
 /** A JSON array column as strings, ignoring anything that is not one. */
 function parseStringList(value: unknown): string[] {
-  const parsed = parseJson<unknown[]>(value);
-  if (!Array.isArray(parsed)) return [];
-  return parsed.map((entry) => String(entry ?? '').trim()).filter(Boolean);
+  const parsed = parseJson<unknown>(value);
+  if (Array.isArray(parsed)) {
+    return parsed.map((entry) => String(entry ?? '').trim()).filter(Boolean);
+  }
+
+  /**
+   * `option_values` is an OBJECT keyed by option name (**B47-001**).
+   *
+   * The catalog module has always stored it that way — `buildVariantMatrix`
+   * produces `{ Size: 'Small', Colour: 'Ecru' }` and the repository
+   * `JSON.stringify`s it — and this reader has always expected a positional
+   * array, so it returned `[]` for every variant the platform itself created.
+   * A merchant who added options in the admin got a product page with the
+   * option NAMES and no values to pick: the picker rendered and could not be
+   * used.
+   *
+   * It went unnoticed because the demo seed writes the array form by hand, so
+   * the only products with working option values were the ones no code had
+   * touched. Batch 47's variant import made it visible by creating the first
+   * multi-option product through the real path.
+   *
+   * Both shapes are read rather than the rows being migrated: the array form is
+   * in seeds and in any store seeded the same way, and a reader that accepts
+   * what it is given is cheaper and safer than a data migration to make one
+   * writer's opinion win. Insertion order is the option order — the same order
+   * `optionNames` carries — because that is the order the matrix built them in.
+   */
+  if (parsed && typeof parsed === 'object') {
+    return Object.values(parsed as Record<string, unknown>)
+      .map((entry) => String(entry ?? '').trim())
+      .filter(Boolean);
+  }
+
+  return [];
 }
 
 /** The ids of a manual collection, ignoring anything that is not one. */
@@ -2267,9 +2299,10 @@ function parseConditions(value: unknown): Condition[] {
  */
 function titleFor(variant: Row): string {
   const product = String(variant.product_title ?? '');
-  const options = parseJson<unknown[]>(variant.option_values);
-  if (!Array.isArray(options) || options.length === 0) return product;
-  const labels = options.map((value) => String(value ?? '').trim()).filter(Boolean);
+  // Both shapes — see `parseStringList` (**B47-001**). Before that, a line for a
+  // variant the platform created read as the bare product title, so a cart with
+  // a Small and a Medium in it showed the same name twice.
+  const labels = parseStringList(variant.option_values);
   return labels.length > 0 ? `${product} · ${labels.join(' / ')}` : product;
 }
 

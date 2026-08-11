@@ -58,23 +58,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `46` |
-| **Title** | ≥20h: catalog import depth + soft-delete handle (B44-001 / B44-005) |
-| **Status** | `READY` — coding agent starts Batch 46 |
-| **Gaps in scope** | B44-001 import depth (≥2 columns); B44-005 soft-delete handle honesty; B44-002 one-off job preferred; preserve HookManager + SEO + stale-redirect. |
-| **Detail brief** | `docs/parity/batches/BATCH-46-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `47` |
+| **Title** | ≥20h: catalog import images + variants (B44-001 remainder) |
+| **Status** | `READY` — coding agent starts Batch 47 |
+| **Gaps in scope** | B44-001 images and/or multi-row variants (+ inventory if variants); preserve tags/collections + soft-delete refuse + HookManager. |
+| **Detail brief** | `docs/parity/batches/BATCH-47-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.23 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; undeclared hook catalogue entries; gift-card liability charts |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; undeclared hook keys; gift-card liability charts |
 
-**Previous batch:** `45` — **ACCEPT** B-HOOK-001 HookManager + `admin.menu` call site; B45-002 nav rule; B45-001 dated. Wall ~5h20m (A+B complete → not R9).  
-**Queued next after 46:** B45-001 next hook call site (with contract); French human-authored (B38-003); residual B44-002 if not closed.  
+**Previous batch:** `46` — **ACCEPT** tags + collections; B44-005 soft-delete handle; B46-001 satellites; cap 5000 measured. Wall ~5h40m (A+B complete → not R9).  
+**Queued next after 47:** B45-001 next hook call site (with contract); French human-authored (B38-003); B46-002 durable import jobs if still needed.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
 **Human 2026-08-11:** hooks §4.11 / R33.  
-**Analyst note:** Batches 31–45 walls all ≪20h — human should revisit §3.6.1.
+**Analyst note:** Batches 31–46 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-12 Batch 45 ACCEPT:** HookManager + nav shells 26/20/4/2; debt 0/0/0; dialect 28/28; fitness 40. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-13 Batch 46 ACCEPT:** tags→facet; soft-delete refuse no `-2`; debt 0/0/0; dialect 28/28. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -85,23 +85,22 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-46-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-47-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.23**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B44-001**, **B44-005**; do not regress Batch 45 HookManager / Batch 44 import  
+5. Gap **B44-001** remainder; do not regress Batch 46 tags/collections / soft-delete / HookManager  
 
-### Implementation rules (Batch 46)
+### Implementation rules (Batch 47)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Import depth — at least two previously ignored columns end-to-end (B44-001).  
-3. **Stream B:** Soft-delete handle honesty — no `-2` mint on re-import (B44-005).  
-4. Preserve HookManager catalogue honesty, import/SEO/stale-redirect, facets, gift-card, request R32, allowlist 0/0/0.  
-5. Do **not** machine-fill French. Do **not** declare hook keys without call sites.  
-6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. **Stream A:** Images and/or multi-row variants end-to-end (B44-001).  
+3. Preserve tags/collections, soft-delete handle refuse, HookManager catalogue honesty, SEO, stale-redirect, facets, gift-card, request R32, allowlist 0/0/0.  
+4. Do **not** machine-fill French. Do **not** declare hook keys without call sites.  
+5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + proof new import columns + soft-delete re-import.  
+1. Pre-handoff smoke + proof images and/or variants import.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,27 +116,25 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 46: ≥~20h — catalog import depth + soft-delete handle (B44-001 / B44-005).
+Current batch = Batch 47: ≥~20h — catalog import images + variants (B44-001 remainder).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-46-AGENT-BRIEF.md.
-Advance catalog import depth (≥2 of tags/collections/inventory/images/variants);
-fix soft-delete handle re-import minting -2/-3 (B44-005); prefer one-off job runner
-(B44-002) or date it; keep HookManager admin.menu + tier gate, four-entity SEO,
-stale-redirect, catalog/redirect import baseline, header/footer, sitemap, Products facets,
-gift-card apply, request reason/params, apps/api allowlist 0/0/0, dialect:check,
-translation-keys-resolve, payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots,
-isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-47-AGENT-BRIEF.md.
+Land Image Src → files and/or multi-row variant grouping (options + prices/SKU/inventory);
+keep tags/collections import, soft-delete handle refuse (B44-005), HookManager admin.menu,
+four-entity SEO, stale-redirect, header/footer, sitemap, Products facets, gift-card apply,
+request reason/params, apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve,
+payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
 Do not machine-fill French. Do not declare undeclared hook keys. Do not open core status filters.
 Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-46-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-47-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.10, §4–§6, §9.20–§9.23
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B44-001, B44-005)
+- docs/parity/GAP-REGISTER.md (B44-001)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -149,17 +146,17 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 46
+batch: 47
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B44-001 tags+…; B44-005 soft-delete handle; …»
+gaps_claimed_fixed: «e.g. B44-001 images and/or variants; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «import carries new columns»
-2. «soft-delete re-import refuses or restores (no -2)»
+1. «images and/or variants import end-to-end»
+2. «tags/collections + soft-delete refuse still green»
 3. «HookManager nav 26/20/4/2 + SEO + stale-redirect + facets + gift-card + request R32 + pilots»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
@@ -175,13 +172,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R9�
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify import depth + soft-delete handle; HookManager nav + SEO + stale-redirect + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
+2. Verify images/variants import; tags/collections + soft-delete refuse + HookManager + SEO + stale-redirect + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; import store-scoped.  
 4. Spot-check ignoredColumns honesty; no undeclared hook keys.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 46 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 47 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -196,7 +193,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9, §9.20–§9.23).
-Verify catalog import depth (B44-001); soft-delete handle (B44-005); one-off job if claimed; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Verify catalog import images/variants (B44-001); tags/collections + soft-delete handle; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -212,16 +209,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 46
+batch: 47
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R5, R25, R33, R30, R9, R22 — or none»
 evidence:
-- «import depth + soft-delete handle + HookManager/SEO regression + pilots + wall vs ≥20h»
+- «images/variants + tags/soft-delete/HookManager regression + pilots + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 46|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 47|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -229,6 +226,17 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 46 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Tags→products_tags + SF facet; collections membership; soft-delete refuse no `-2`; debt 0/0/0; dialect 28/28; HookManager 26/20/4/2; wall ~5h40m not R9. |
+| Feedback for coder | Batch **47**: **B44-001** images and/or variants (centerpiece). Keep tags/collections + soft-delete refuse + HookManager. Soft: human revisit §3.6.1; French human-only; name gift counts by store. |
+
+---
+
+## Analyst filled fields (Batch 45 — ACCEPT)
 ## Analyst filled fields (Batch 45 — ACCEPT)
 
 | Field | Value |

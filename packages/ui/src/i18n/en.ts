@@ -84,7 +84,7 @@ export const EN: Catalogue = {
   'products.import.choose': 'Choose a file',
   'products.import.contents': 'File contents',
   'products.import.columns':
-    'Understood: title, description, price, vendor, product type, status, tags, collections, and an old URL to keep working. Other columns are listed after the import rather than dropped quietly.',
+    'Understood: title, description, price, vendor, product type, status, tags, collections, an old URL to keep working, and Option/Variant columns — rows sharing a handle become one product with its variants. Other columns are listed after the import rather than dropped quietly.',
   'products.import.run': 'Import',
   'products.import.failed': 'That file could not be imported',
   'products.import.done.all': 'Everything imported',
@@ -94,6 +94,8 @@ export const EN: Catalogue = {
   'products.import.collections.missing': 'Collections this store does not have',
   'products.import.created': 'Created',
   'products.import.refused': 'Refused',
+  'products.import.variant': 'Variant',
+  'products.import.variants.unpriced': 'Combinations the file did not price',
   'products.import.view': 'View products',
   'products.add': 'Add product',
   'products.column.product': 'Product',

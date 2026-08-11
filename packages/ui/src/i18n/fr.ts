@@ -149,7 +149,7 @@ export const FR: Catalogue = {
   'products.import.choose': 'Choisir un fichier',
   'products.import.contents': 'Contenu du fichier',
   'products.import.columns':
-    'Colonnes lues : titre, description, prix, fournisseur, type de produit, statut, étiquettes, collections, et une ancienne adresse à conserver. Les autres colonnes sont signalées après l’import plutôt qu’ignorées en silence.',
+    'Colonnes lues : titre, description, prix, fournisseur, type de produit, statut, étiquettes, collections, une ancienne adresse à conserver, et les colonnes Option/Déclinaison — les lignes partageant un identifiant forment un seul produit avec ses déclinaisons. Les autres colonnes sont signalées après l’import plutôt qu’ignorées en silence.',
   'products.import.run': 'Importer',
   'products.import.failed': 'Ce fichier n’a pas pu être importé',
   'products.import.done.all': 'Tout a été importé',
@@ -159,6 +159,8 @@ export const FR: Catalogue = {
   'products.import.collections.missing': 'Collections que cette boutique ne possède pas',
   'products.import.created': 'Créé',
   'products.import.refused': 'Refusé',
+  'products.import.variant': 'Déclinaison',
+  'products.import.variants.unpriced': 'Combinaisons dont le fichier ne donne pas le prix',
   'products.import.view': 'Voir les produits',
   'products.add': 'Ajouter un produit',
   'products.column.product': 'Produit',

@@ -39,8 +39,9 @@ import { importProducts } from '../app/actions/products';
 import type { ProductImportReportDto } from '../lib/types';
 
 /** What a file has to say for this import to read it. Shown, not assumed. */
-const EXAMPLE = `Title,Description,Price,Vendor,Product Type,Status,Tags,Collections,Old URL
-Cedar Desk Tidy,Turned from offcuts.,34.00,Northbound,Homeware,active,"Sale, Wood",Homeware,/products/desk-tidy`;
+const EXAMPLE = `Handle,Title,Price,Status,Option1 Name,Option1 Value,Variant SKU,Variant Inventory Qty,Tags
+field-shirt,Field Shirt,60.00,active,Size,Small,SHIRT-S,4,"Sale, Linen"
+field-shirt,,60.00,,Size,Medium,SHIRT-M,7,`;
 
 export function ProductImport({ handle }: { handle: string }) {
   const t = useTranslate();
@@ -188,7 +189,7 @@ export function ProductImport({ handle }: { handle: string }) {
             >
               <BlockStack gap="100">
                 <Text as="p">
-                  {`${report.created} created · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
+                  {`${report.created} created · ${report.variants} variants · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
                 </Text>
                 {report.created > 0 ? (
                   <Text as="p" tone="subdued" variant="bodySm">
@@ -220,6 +221,21 @@ export function ProductImport({ handle }: { handle: string }) {
               * merchant with a collection to find and delete. Either they meant
               * an existing one and misspelled it, or they have one to make.
               */}
+            {/**
+              * Combinations the option matrix produced that the file never
+              * priced. A file listing Small/Ecru and Medium/Indigo implies four
+              * shirts, and the two nobody wrote a row for are on sale at the
+              * product's own price — which a merchant should hear from us
+              * rather than from an order.
+              */}
+            {report.variantsNotPriced > 0 ? (
+              <Banner tone="warning" title={t('products.import.variants.unpriced')}>
+                <Text as="p">
+                  {`${report.variantsNotPriced} — they exist at the product's own price until you set one.`}
+                </Text>
+              </Banner>
+            ) : null}
+
             {report.collectionsNotFound.length > 0 ? (
               <Banner tone="info" title={t('products.import.collections.missing')}>
                 <Text as="p">{report.collectionsNotFound.join(', ')}</Text>
@@ -245,7 +261,14 @@ export function ProductImport({ handle }: { handle: string }) {
                       </Text>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
-                      {row.status === 'created' ? (
+                      {row.status === 'variant' ? (
+                        <InlineStack gap="100" blockAlign="center">
+                          <Badge>{t('products.import.variant')}</Badge>
+                          <Text as="span" tone="subdued" variant="bodySm">
+                            {`/${row.handle}`}
+                          </Text>
+                        </InlineStack>
+                      ) : row.status === 'created' ? (
                         <InlineStack gap="100" blockAlign="center">
                           <Badge tone="success">{t('products.import.created')}</Badge>
                           <Text as="span" tone="subdued" variant="bodySm">

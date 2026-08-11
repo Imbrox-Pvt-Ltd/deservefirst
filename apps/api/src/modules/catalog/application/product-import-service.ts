@@ -32,11 +32,19 @@ import { moneyFromDecimalString } from '@deservefirst/contracts';
 
 import { parseCsv } from '../../../core/entity-toolkit';
 import {
+  addressOf,
   ignoredColumns,
   mapProductRow,
+  mapVariantRow,
+  optionPairsOf,
+  optionsOf,
+  parsePriceAmount,
+  priceCellOf,
   recognisedColumns,
   titleForReport,
+  variantSignature,
   type ImportRowError,
+  type ImportVariantRow,
   type MappedProductRow,
 } from '../domain';
 import type { ProductService } from './product-service';
@@ -79,6 +87,24 @@ export type ImportRowResult =
       readonly redirectFrom: string | null;
       /** How many tags landed on it (**B44-001**). */
       readonly tags: number;
+      /** How many variants it has, and how many of them the file never priced. */
+      readonly variants: number;
+      readonly variantsNotPriced: number;
+    }
+  | {
+      /**
+       * A row that added a VARIANT to the product a previous line created
+       * (**B44-001**).
+       *
+       * Its own outcome rather than "created", because the merchant did not get
+       * a new product from it — reporting three products for a shirt in three
+       * sizes would be exactly the miscount this grouping exists to remove.
+       */
+      readonly line: number;
+      readonly status: 'variant';
+      readonly title: string | null;
+      readonly productId: string;
+      readonly handle: string;
     }
   | {
       readonly line: number;
@@ -93,6 +119,17 @@ export interface ImportReport {
   readonly redirects: number;
   /** Products that got at least one tag (**B44-001**). */
   readonly tagged: number;
+  /** Variants created across every product (**B44-001**). */
+  readonly variants: number;
+  /**
+   * Combinations the option matrix produced that the file never priced.
+   *
+   * Reported because the matrix is a CARTESIAN product: a file listing
+   * Small/Red and Medium/Blue implies four combinations, and the two nobody
+   * wrote a row for exist at the product's own price. Silence there is a
+   * merchant discovering a Small/Blue shirt they never meant to sell.
+   */
+  readonly variantsNotPriced: number;
   /**
    * Collections joined, and the names that matched nothing.
    *
@@ -209,27 +246,121 @@ export class ProductImportService {
      */
     const memberships = new Map<string, string[]>();
 
+    /**
+     * Rows that belong to the same product, before anything is validated
+     * (**B44-001**).
+     *
+     * A shirt in three sizes is three rows: one carries the product and the
+     * rest carry only its handle and their own option value. Validating first
+     * would refuse the continuation rows for having no title — which is exactly
+     * what this import did before Batch 47, so every variant row was reported
+     * as a nameless failure and the shirt arrived with one size.
+     */
+    const groups = new Map<string, { line: number; row: Record<string, string> }[]>();
+    const ungrouped: { line: number; row: Record<string, string> }[] = [];
+
     for (const [index, row] of rows.entries()) {
       // +2: the header is line 1, so the first data row is line 2 — which is
       // the number the merchant's spreadsheet shows them.
       const line = index + 2;
+      const address = addressOf(row);
+
+      if (address === '') {
+        // No handle and no title: this row names no product, not even by
+        // implication. Attaching it to whatever came before would put a price
+        // on the wrong thing.
+        ungrouped.push({ line, row });
+        continue;
+      }
+
+      const group = groups.get(address) ?? [];
+      group.push({ line, row });
+      groups.set(address, group);
+    }
+
+    for (const { line, row } of ungrouped) {
       const outcome = mapProductRow(row, line);
+      results.push({
+        line,
+        status: 'refused',
+        title: titleForReport(row),
+        /**
+         * `mapProductRow` will already have said "title is missing" — a row
+         * with no address has no title and no handle by definition. Its own
+         * errors are used rather than a second sentence, so the merchant reads
+         * one reason per problem.
+         */
+        errors: outcome.ok
+          ? [{ line, column: 'title', message: 'is missing — a product needs a title' }]
+          : outcome.errors,
+      });
+    }
+
+    for (const members of groups.values()) {
+      const [lead, ...rest] = members;
+      // A group exists because a row created it, so it always has a lead; the
+      // check is for the type system, not for a case that can happen.
+      if (!lead) continue;
+      const outcome = mapProductRow(lead.row, lead.line);
 
       if (!outcome.ok) {
         results.push({
-          line,
+          line: lead.line,
           status: 'refused',
           // Through the column map, not `row.title` — a file with a `Title`
           // header has no `title` key, and the first live report came back with
           // every refused row nameless because of it.
-          title: titleForReport(row),
+          title: titleForReport(lead.row),
           errors: outcome.errors,
         });
+        /**
+         * The rest of the group goes with it, each named.
+         *
+         * Not silently: a merchant whose lead row has a bad price would
+         * otherwise see one refusal and two variants that simply never appeared,
+         * which is the silent-drop shape B44-004 named.
+         */
+        for (const member of rest) {
+          results.push({
+            line: member.line,
+            status: 'refused',
+            title: titleForReport(member.row),
+            errors: [
+              {
+                line: member.line,
+                column: 'row',
+                message: `belongs to the product on line ${lead.line}, which was refused`,
+              },
+            ],
+          });
+        }
         continue;
       }
 
-      const result = await this.create(outcome.row, currency);
+      const variants = this.variantsOf(members, outcome.row.priceAmount);
+      const result = await this.create(outcome.row, currency, variants.rows);
       results.push(result);
+
+      // Every other row of the group reports what happened to IT, so a merchant
+      // reading the table in file order sees each line accounted for.
+      for (const member of rest) {
+        results.push({
+          line: member.line,
+          status: result.status === 'created' ? 'variant' : 'refused',
+          title: titleForReport(member.row),
+          ...(result.status === 'created'
+            ? { productId: result.productId, handle: result.handle }
+            : {
+                errors: [
+                  {
+                    line: member.line,
+                    column: 'row',
+                    message: `belongs to the product on line ${lead.line}, which was refused`,
+                  },
+                ],
+              }),
+        } as ImportRowResult);
+      }
 
       if (result.status === 'created') {
         for (const name of outcome.row.collections) {
@@ -240,11 +371,21 @@ export class ProductImportService {
       }
     }
 
+    results.sort((left, right) => left.line - right.line);
+
     const { joined, notFound } = await this.joinCollections(memberships);
 
     return {
       ignoredColumns: ignoredColumns(headers),
       tagged: results.filter((result) => result.status === 'created' && result.tags > 0).length,
+      variants: results.reduce(
+        (total, result) => total + (result.status === 'created' ? result.variants : 0),
+        0,
+      ),
+      variantsNotPriced: results.reduce(
+        (total, result) => total + (result.status === 'created' ? result.variantsNotPriced : 0),
+        0,
+      ),
       collectionsJoined: joined,
       collectionsNotFound: notFound,
       created: results.filter((result) => result.status === 'created').length,
@@ -266,7 +407,52 @@ export class ProductImportService {
    * hundred and ninety-nine products to it would be the all-or-nothing failure
    * this whole path exists to avoid.
    */
-  private async create(row: MappedProductRow, currency: string): Promise<ImportRowResult> {
+  /**
+   * The variant lines a group carries, and the errors they carry with them.
+   *
+   * The lead row is included: in a real export the first row of a shirt is
+   * itself the Small, not a header for the sizes that follow.
+   */
+  private variantsOf(
+    members: readonly { line: number; row: Record<string, string> }[],
+    leadPrice: string,
+  ): { rows: ImportVariantRow[]; errors: ImportRowError[] } {
+    const rows: ImportVariantRow[] = [];
+    const errors: ImportRowError[] = [];
+
+    for (const member of members) {
+      if (optionPairsOf(member.row).length === 0) continue;
+
+      /**
+       * A variant row's own price, falling back to the product's.
+       *
+       * A file that prices only the first row means every size costs that;
+       * a file that prices each row means each size costs its own. Falling back
+       * rather than refusing, because "same price for every size" is the common
+       * case and demanding a repeated cell would refuse valid files.
+       */
+      const cell = priceCellOf(member.row);
+      const price = cell === '' ? leadPrice : (parsePriceAmount(cell) as { amount?: string }).amount;
+
+      if (cell !== '' && price === undefined) {
+        const parsed = parsePriceAmount(cell) as { error: string };
+        errors.push({ line: member.line, column: 'variant price', message: parsed.error });
+        continue;
+      }
+
+      const mapped = mapVariantRow(member.row, member.line, price ?? leadPrice);
+      if (mapped.ok) rows.push(mapped.variant);
+      else errors.push(...mapped.errors);
+    }
+
+    return { rows, errors };
+  }
+
+  private async create(
+    row: MappedProductRow,
+    currency: string,
+    variantRows: readonly ImportVariantRow[] = [],
+  ): Promise<ImportRowResult> {
     try {
       /**
        * A row that would land on top of a product already here is refused.
@@ -347,6 +533,18 @@ export class ProductImportService {
        */
       if (row.tags.length > 0) await this.products.setTags(created.id, row.tags);
 
+      /**
+       * Options, then prices — the order the product screen uses.
+       *
+       * `setOptions` generates the matrix (which combinations exist follows
+       * from the option values, and this import does not get to invent one),
+       * and `updateVariants` prices the combinations the file actually listed.
+       * Going through both rather than writing variant rows directly is what
+       * keeps an imported product the same kind of thing as a typed one — the
+       * invariants, the timeline and the matrix rules all run.
+       */
+      const applied = await this.applyVariants(created.id, variantRows, currency);
+
       const redirectFrom = await this.preserveUrl(row.redirectFrom, created.handle);
 
       return {
@@ -357,6 +555,8 @@ export class ProductImportService {
         title: created.title,
         redirectFrom,
         tags: row.tags.length,
+        variants: applied.total,
+        variantsNotPriced: applied.notPriced,
       };
     } catch (error) {
       return {
@@ -397,6 +597,68 @@ export class ProductImportService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Turns the file's variant lines into a real option matrix and prices it.
+   *
+   * Two calls, because the platform has two decisions here and they are not the
+   * same: which combinations EXIST comes from the options, and what each one
+   * costs comes from the rows. `setOptions` owns the first — including refusing
+   * more than three options or more than the allowed number of combinations —
+   * and this import does not get a private path around either.
+   *
+   * A combination the matrix produced and the file never mentioned keeps the
+   * product's own price and is COUNTED, not hidden: a file listing Small/Red
+   * and Medium/Blue implies four combinations, and the two nobody wrote a row
+   * for are a merchant selling something they did not describe.
+   */
+  private async applyVariants(
+    productId: string,
+    variantRows: readonly ImportVariantRow[],
+    currency: string,
+  ): Promise<{ total: number; notPriced: number }> {
+    if (variantRows.length === 0) return { total: 0, notPriced: 0 };
+
+    const options = optionsOf(variantRows);
+    if (options.length === 0) return { total: 0, notPriced: 0 };
+
+    const withOptions = await this.products.setOptions(
+      productId,
+      // The product was created moments ago and nothing else has touched it, so
+      // its version is 1 — read from the record rather than assumed, because a
+      // create that starts versioning differently would be a silent conflict.
+      (await this.products.get(productId)).version,
+      options,
+    );
+
+    const names = withOptions.optionNames;
+    const bySignature = new Map(
+      variantRows.map((variant) => [variantSignature(names, variant.optionValues), variant]),
+    );
+
+    const patches = withOptions.variants.flatMap((variant) => {
+      const line = bySignature.get(variantSignature(names, variant.optionValues));
+      if (!line) return [];
+      return [
+        {
+          id: variant.id,
+          ...(line.sku === null ? {} : { sku: line.sku }),
+          ...(line.priceAmount === null
+            ? {}
+            : { price: moneyFromDecimalString(line.priceAmount, currency) }),
+          ...(line.inventoryQuantity === null
+            ? {}
+            : { inventoryQuantity: line.inventoryQuantity }),
+        },
+      ];
+    });
+
+    if (patches.length > 0) {
+      await this.products.updateVariants(productId, withOptions.version, patches);
+    }
+
+    return { total: withOptions.variants.length, notPriced: withOptions.variants.length - patches.length };
   }
 
   /**

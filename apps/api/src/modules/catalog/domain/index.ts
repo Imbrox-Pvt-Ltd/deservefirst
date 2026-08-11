@@ -9,3 +9,4 @@
 export * from './product';
 export * from './collection';
 export * from './product-import';
+export * from './product-import-variants';
