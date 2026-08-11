@@ -159,6 +159,10 @@ export function catalogController(services: CatalogServices): ModuleController {
        * and no more. The limit above this one is the row count, which reports
        * a number the merchant can act on; this is the blunt guard that stops
        * somebody sending a gigabyte before the row count is ever read.
+       *
+       * Measured against the raised cap (**B44-002**): 5,000 rows of a real
+       * file with tags is about 220KB, so 1MB leaves room for wide columns
+       * rather than being the thing a merchant hits first.
        */
       bodyLimit: 1024 * 1024,
       handle: async (request) => {

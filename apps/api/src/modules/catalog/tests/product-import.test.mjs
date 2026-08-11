@@ -299,18 +299,18 @@ test('a file this import cannot read is refused as a FILE, with one reason', asy
 
 test('a file longer than one request can take says so, with the number', async () => {
   /**
-   * A real bound, not a guess dressed as one: this import runs inside the
-   * request, and `JobRunner` schedules by cron — it can say "every night at
-   * two" and cannot say "this file, once". Refusing with a number and a way
-   * forward is honest; accepting ten thousand rows and timing out at three
-   * thousand is not.
+   * The bound is measured, not asserted (**B44-002**): 500 rows take 0.56s,
+   * 2,000 take 3.1s and 5,000 take 4.8s on the demo store with tags written
+   * per row, so the cap sits at 5,000 rather than at the 500 the first version
+   * guessed. Above it the file is refused with the number and a way forward,
+   * because unbounded input is a different problem from a slow one.
    */
-  const rows = Array.from({ length: 501 }, (_, index) => `Product ${index},,19.00,,`);
+  const rows = Array.from({ length: 5001 }, (_, index) => `Product ${index},,19.00,,`);
   const service = new ProductImportService(products(), async () => 'USD');
 
   await assert.rejects(
     () => service.importCsv(['Title,Body (HTML),Variant Price,Status,Old URL', ...rows].join('\n')),
-    (error) => error.status === 422 && /501 rows/.test(error.message),
+    (error) => error.status === 422 && /5001 rows/.test(error.message),
   );
 });
 

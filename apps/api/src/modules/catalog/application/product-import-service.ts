@@ -44,17 +44,28 @@ import type { ProductService } from './product-service';
 /**
  * How many rows one request will take.
  *
- * A real bound, not a guess dressed as one. This import runs inside the
- * request that carried the file: the merchant waits, and the work is a create
- * per row. `JobRunner` exists but schedules by cron expression — it can say
- * "every night at two" and cannot say "this file, once" — so there is nowhere
- * to hand a longer import to yet. Refusing above the line with a message that
- * says what to do is honest; accepting ten thousand rows and timing out at
- * three thousand is not, and neither is a progress bar over a job that does not
- * exist. Raising this needs a one-off runner, which is a batch of its own
- * (**B44-002**).
+ * **5,000, measured rather than guessed (B44-002).** The first version of this
+ * said 500 and called itself "a real bound, not a guess dressed as one" — which
+ * was not true: nobody had timed an import. Batch 46 did, on the demo store,
+ * with tags being written per row:
+ *
+ *     500 rows → 0.56s     2,000 rows → 3.1s     5,000 rows → 4.8s
+ *
+ * So the request was never the binding constraint at 500, and a merchant with a
+ * 3,000-product catalogue was being told to split their file for no reason. At
+ * 5,000 the body is about 220KB against a 1MB limit, and the work is under five
+ * seconds — inside any sane timeout with room to spare.
+ *
+ * The cap still exists, because unbounded input is a different problem from a
+ * slow one. Above it the file is refused with the number and a way forward.
+ *
+ * A one-off job runner would remove the ceiling entirely, and is deliberately
+ * NOT built: at these numbers nothing is waiting on it, and the design question
+ * it raises has no answer yet — an import that dies at row 3,000 of 5,000 has
+ * created 3,000 products, and resuming means per-row durable state, not a
+ * progress bar. See **B46-002**.
  */
-export const IMPORT_MAX_ROWS = 500;
+export const IMPORT_MAX_ROWS = 5000;
 
 /** What one line of the file turned into. */
 export type ImportRowResult =
