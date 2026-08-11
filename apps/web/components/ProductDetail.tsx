@@ -12,15 +12,22 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { archiveProduct, publishProduct, saveProduct, saveProductSeo } from '../app/actions/products';
+import {
+  archiveProduct,
+  publishProduct,
+  saveProduct,
+  saveProductMetafields,
+  saveProductSeo,
+} from '../app/actions/products';
 
 
 import { ProductVariants } from './ProductVariants';
-import type { ProductDto } from '../lib/types';
+import type { ProductDto, ProductMetafieldsDto } from '../lib/types';
 import {
   Banner,
   BlockStack,
   Button,
+  Card,
   Checkbox,
   DetailScreen,
   FieldPair,
@@ -44,6 +51,7 @@ export function ProductDetail({
   handle,
   product,
   seo,
+  metafields,
 }: {
   handle: string;
   product: ProductDto;
@@ -58,6 +66,15 @@ export function ProductDetail({
     readonly title: string | null;
     readonly description: string | null;
   } | null;
+  /**
+   * The store's custom-field definitions and this product's values
+   * (**B49-003**), or null when they could not be read.
+   *
+   * Null rather than empty: "this store has no custom fields" and "we could not
+   * ask" look identical once both are empty, and only the first should show an
+   * empty state rather than nothing at all.
+   */
+  metafields?: ProductMetafieldsDto | null;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -118,6 +135,53 @@ export function ProductDetail({
       setSeoDescription(stored.description);
       setBanner({ tone: 'success', message: t('product.seo.saved') });
     });
+  /**
+   * The custom fields, seeded from what the server sent (**B49-003**).
+   *
+   * This panel used to render two hardcoded fields — `taxonomy.color` and
+   * `taxonomy.fabric` — with invented choice lists and `onChange: () => {}`.
+   * They were not this store's definitions and they saved nowhere: B41-005's
+   * dead control, on the screen whose data Batch 49's import made real.
+   */
+  const [customValues, setCustomValues] = useState<Record<string, string>>(
+    () => ({ ...(metafields?.values ?? {}) }),
+  );
+  const [customSaved, setCustomSaved] = useState<Record<string, string>>(
+    () => ({ ...(metafields?.values ?? {}) }),
+  );
+
+  const customDirty = (metafields?.definitions ?? []).some((definition) => {
+    const name = `${definition.namespace}.${definition.key}`;
+    return (customValues[name] ?? '') !== (customSaved[name] ?? '');
+  });
+
+  const saveCustomFields = () =>
+    startTransition(async () => {
+      /**
+       * Only the fields this store defines. A value whose definition was
+       * deleted is still in the table — deliberately, so removing a definition
+       * is survivable — and posting it back would be refused, because the API
+       * will not store a value it cannot describe.
+       */
+      const payload = Object.fromEntries(
+        (metafields?.definitions ?? []).map((definition) => {
+          const name = `${definition.namespace}.${definition.key}`;
+          return [name, customValues[name] ?? ''];
+        }),
+      );
+
+      const result = await saveProductMetafields(handle, product.id, payload);
+      if (!result.ok || !result.data) {
+        setBanner({ tone: 'critical', message: result.error ?? t('product.metafields.failed') });
+        return;
+      }
+
+      // From the response, so a value the platform normalised is what shows.
+      setCustomValues({ ...result.data.values });
+      setCustomSaved({ ...result.data.values });
+      setBanner({ tone: 'success', message: t('product.metafields.saved') });
+    });
+
   const [locale, setLocale] = useState('fr-CA');
 
   // "Dirty" is a comparison against what was loaded, not a flag someone sets —
@@ -341,33 +405,62 @@ export function ProductDetail({
         ) : null,
         tabs: (
           <BlockStack gap="400">
-            <MetafieldsPanel
-              title={t('product.metafields.category')}
-              fields={[
-                {
-                  definitionId: 'color',
-                  label: 'Color',
-                  namespace: 'taxonomy',
-                  key: 'color',
-                  type: 'single_line_text',
-                  source: 'category',
-                  value: '',
-                  choices: ['Navy', 'Geometric', 'Green', 'Striped', 'Grey'],
-                  onChange: () => {},
-                },
-                {
-                  definitionId: 'fabric',
-                  label: 'Fabric',
-                  namespace: 'taxonomy',
-                  key: 'fabric',
-                  type: 'single_line_text',
-                  source: 'category',
-                  value: '',
-                  choices: ['Bamboo', 'Canvas', 'Cashmere', 'Corduroy'],
-                  onChange: () => {},
-                },
-              ]}
-            />
+            {/**
+              * The store's own custom fields (**B49-003**).
+              *
+              * Two hardcoded fields with invented choices and a no-op onChange
+              * used to live here. What replaced them is the merchant's own
+              * definitions, their own labels, and a save button — and when a
+              * store has defined none, an empty state that says so rather than
+              * a panel that implies there is something to fill in.
+              */}
+            {metafields && metafields.definitions.length > 0 ? (
+              <BlockStack gap="200">
+                <MetafieldsPanel
+                  title={t('product.metafields.title')}
+                  fields={metafields.definitions.map((definition) => {
+                    const name = `${definition.namespace}.${definition.key}`;
+                    return {
+                      definitionId: definition.id,
+                      label: definition.name ?? definition.key,
+                      namespace: definition.namespace,
+                      key: definition.key,
+                      type: definition.valueType,
+                      // Every definition a store holds is the merchant's own;
+                      // `category` is for taxonomy fields this platform does
+                      // not have yet, and claiming it would be the old lie in
+                      // a new place.
+                      source: 'merchant' as const,
+                      description: definition.description ?? null,
+                      value: customValues[name] ?? '',
+                      onChange: (value: string) =>
+                        setCustomValues((current) => ({ ...current, [name]: value })),
+                    };
+                  })}
+                />
+                <InlineStack>
+                  <Button
+                    variant="primary"
+                    loading={pending}
+                    disabled={!customDirty}
+                    onClick={saveCustomFields}
+                  >
+                    {t('product.metafields.save')}
+                  </Button>
+                </InlineStack>
+              </BlockStack>
+            ) : (
+              <Card>
+                <BlockStack gap="100">
+                  <Text as="h2" variant="headingMd">
+                    {t('product.metafields.title')}
+                  </Text>
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {t('product.metafields.none')}
+                  </Text>
+                </BlockStack>
+              </Card>
+            )}
 
             <SeoPanel
               preview={{

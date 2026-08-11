@@ -540,6 +540,11 @@ export const EN: Catalogue = {
   // Shared chrome.
   'common.back': 'Back',
 
+  'product.metafields.title': 'Custom fields',
+  'product.metafields.none': 'This store has not defined any custom fields for products yet.',
+  'product.metafields.save': 'Save custom fields',
+  'product.metafields.saved': 'Custom fields saved',
+  'product.metafields.failed': 'Those custom fields could not be saved.',
   'product.seo.save': 'Save search listing',
   'product.seo.saved': 'Search listing saved',
   'product.seo.failed': 'Could not save the search listing.',

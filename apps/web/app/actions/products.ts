@@ -11,7 +11,12 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { ProductDto, ProductImportReportDto, ProductSeoDto } from '../../lib/types';
+import type {
+  ProductDto,
+  ProductImportReportDto,
+  ProductMetafieldsDto,
+  ProductSeoDto,
+} from '../../lib/types';
 
 export interface ActionResult<T> {
   readonly ok: boolean;
@@ -246,5 +251,32 @@ export async function importProducts(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'That file could not be imported.' };
+  }
+}
+
+/**
+ * Saves a product's custom fields (**B49-003**).
+ *
+ * Every value the panel holds, not just the changed ones: the API decides what
+ * a blank means — clear the value rather than store an empty string — and
+ * sending only the dirty ones would make "cleared" indistinguishable from
+ * "not sent". The response is the STORED state, so a value the platform
+ * normalised (`12.50` → `12.5`) is what the panel shows next.
+ */
+export async function saveProductMetafields(
+  handle: string,
+  productId: string,
+  values: Record<string, string>,
+): Promise<ActionResult<ProductMetafieldsDto>> {
+  try {
+    const response = await apiFetch<ProductMetafieldsDto>(
+      `/catalog/products/${productId}/metafields`,
+      { method: 'PATCH', body: JSON.stringify({ values }) },
+    );
+    revalidatePath(`/store/${handle}/products/${productId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Those custom fields could not be saved.' };
   }
 }

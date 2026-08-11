@@ -18,6 +18,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { StoreId } from '@deservefirst/contracts';
 
+import { validateMetafieldValue } from '../../../core/entity-toolkit';
+import { metafieldTypeOf, metafieldValueOf } from '../domain';
 import { Query } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
@@ -33,6 +35,15 @@ export interface MetafieldDefinitionRow {
   readonly key: string;
   /** As stored — `single_line_text_field`. Mapped by the domain, not here. */
   readonly valueType: string;
+  /**
+   * What the merchant called it, and what they wrote about it.
+   *
+   * Read for the screen (**B49-003**): a panel labelled `directions` is a panel
+   * showing this platform's storage key, and the merchant already named the
+   * field "Care guide" when they defined it.
+   */
+  readonly name?: string;
+  readonly description?: string | null;
 }
 
 export class ProductMetafieldWriter {
@@ -51,8 +62,15 @@ export class ProductMetafieldWriter {
    */
   async definitions(): Promise<MetafieldDefinitionRow[]> {
     const rows = await this.query
-      .table<{ id: string; namespace: string; metafield_key: string; value_type: string }>(DEFINITIONS)
-      .select('id', 'namespace', 'metafield_key', 'value_type')
+      .table<{
+        id: string;
+        namespace: string;
+        metafield_key: string;
+        value_type: string;
+        name: string | null;
+        description: string | null;
+      }>(DEFINITIONS)
+      .select('id', 'namespace', 'metafield_key', 'value_type', 'name', 'description')
       .where('owner_entity', 'Product')
       .whereNull('deleted_at')
       .get();
@@ -62,7 +80,100 @@ export class ProductMetafieldWriter {
       namespace: String(row.namespace),
       key: String(row.metafield_key),
       valueType: String(row.value_type),
+      name: String(row.name ?? row.metafield_key),
+      description: (row.description as string | null) ?? null,
     }));
+  }
+
+  /**
+   * The values a product holds, keyed by `namespace.key` (**B49-003**).
+   *
+   * Read alongside the definitions rather than joined onto them: a value whose
+   * definition has since been deleted still exists in the table, and a join
+   * would hide it. The screen shows the definitions, so such a value is simply
+   * not offered — but it is not destroyed either, which is what makes deleting
+   * a definition survivable.
+   */
+  async valuesOf(productId: string): Promise<Record<string, string>> {
+    const rows = await this.query
+      .table<{ namespace: string; metafield_key: string; value: string | null }>(TABLE)
+      .select('namespace', 'metafield_key', 'value')
+      .where('owner_id', productId)
+      .get();
+
+    return Object.fromEntries(
+      rows.map((row) => [`${row.namespace}.${row.metafield_key}`, String(row.value ?? '')]),
+    );
+  }
+
+  /**
+   * Removes a value.
+   *
+   * Clearing a field is a real thing a merchant does, and it is not the same as
+   * storing an empty string: the storefront's reader would hand a theme `''`
+   * and the theme would render an empty label rather than skipping the field.
+   * Absent means absent.
+   */
+  async clear(productId: string, namespace: string, key: string): Promise<void> {
+    await this.query
+      .table(TABLE)
+      .where('owner_id', productId)
+      .where('namespace', namespace)
+      .where('metafield_key', key)
+      .delete();
+  }
+
+  /**
+   * Converts a raw cell, validates it, and stores it (**B49-003**).
+   *
+   * One implementation for both callers. The import had this logic inline and
+   * the product screen would have needed it too — two copies of "what does
+   * `12.50` mean for a `number_decimal`" is two answers the first time one of
+   * them is edited. The refusals are the platform's own: the type map for a
+   * definition this platform cannot validate, and `validateMetafieldValue` for
+   * a value the definition itself refuses.
+   */
+  async save(
+    productId: string,
+    definition: MetafieldDefinitionRow,
+    raw: string,
+  ): Promise<void> {
+    const type = metafieldTypeOf(definition.valueType);
+    if (!type) {
+      throw Object.assign(
+        new Error(`"${definition.namespace}.${definition.key}" has a type this platform cannot validate.`),
+        { status: 422, code: 'validation_failed' },
+      );
+    }
+
+    const parsed = metafieldValueOf(type, raw);
+    if ('error' in parsed) {
+      throw Object.assign(new Error(parsed.error), {
+        status: 422,
+        code: 'validation_failed',
+        pointer: `${definition.namespace}.${definition.key}`,
+      });
+    }
+
+    validateMetafieldValue(
+      {
+        id: definition.id,
+        storeId: '' as never,
+        ownerEntity: 'Product',
+        namespace: definition.namespace,
+        key: definition.key,
+        name: definition.key,
+        description: null,
+        type,
+        validation: {},
+        storefrontAccess: 'none',
+        adminAccess: 'read_write',
+        translatable: false,
+      } as never,
+      parsed.value,
+    );
+
+    await this.write({ productId, definition, value: parsed.value });
   }
 
   /**

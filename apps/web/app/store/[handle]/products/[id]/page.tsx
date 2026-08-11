@@ -9,7 +9,7 @@
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { ProductDto, ProductSeoDto } from '../../../../../lib/types';
+import type { ProductDto, ProductSeoDto, ProductMetafieldsDto } from '../../../../../lib/types';
 
 export default async function ProductDetailPage({
   params,
@@ -37,7 +37,25 @@ export default async function ProductDetailPage({
       .then((result) => result.data)
       .catch(() => null);
 
-    return <ProductDetail handle={handle} product={response.data} seo={seo} />;
+    /**
+     * The store's custom-field definitions and this product's values
+     * (**B49-003**). A failure leaves the screen working without the panel
+     * rather than turning the product page into an error.
+     */
+    const metafields = await apiFetch<ProductMetafieldsDto>(
+      `/catalog/products/${id}/metafields`,
+    )
+      .then((result) => result.data)
+      .catch(() => null);
+
+    return (
+      <ProductDetail
+        handle={handle}
+        product={response.data}
+        seo={seo}
+        metafields={metafields}
+      />
+    );
   } catch (error) {
     const notFound = isNotFound(error);
     return (

@@ -792,6 +792,23 @@ export async function bootstrap(): Promise<Platform> {
     }),
   );
   const products = new ProductRepositoryImpl(executor, dialect);
+  /**
+   * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
+   *
+   * One writer shared by the import and the product screen, so the conversion
+   * and the validation have one implementation rather than two that agree until
+   * one is edited.
+   */
+  const productMetafields = new ProductMetafieldWriter(executor, dialect);
+  /**
+   * Attached to the repository rather than passed as a fifth service argument.
+   *
+   * Metafields are storage for the product aggregate the way tags are, so they
+   * belong on the port that owns the product's storage — and `ProductService`
+   * is constructed in one place (**B42-002** / B43-003), which is the thing
+   * that must stay true.
+   */
+  products.metafields = productMetafields;
 
   const toolkitPorts = createToolkitPorts({
     executor,

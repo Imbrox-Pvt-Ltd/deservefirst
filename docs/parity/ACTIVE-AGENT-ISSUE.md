@@ -58,23 +58,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `49` |
-| **Title** | ≥20h: HookManager next call site (B45-001) **or** metafield import (B44-001 remainder) |
-| **Status** | `READY` — coding agent starts Batch 49 |
-| **Gaps in scope** | B45-001 next hook with contract **or** metafield import with definition map; preserve Image Src SSRF + variants + soft-delete + B47-001 + HookManager. |
-| **Detail brief** | `docs/parity/batches/BATCH-49-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `50` |
+| **Title** | ≥20h: product Metafields panel (B49-003) **or** HookManager next call site (B45-001) |
+| **Status** | `READY` — coding agent starts Batch 50 |
+| **Gaps in scope** | B49-003 live Metafields panel **or** B45-001 next hook with contract; preserve metafield import + Image Src SSRF + variants + soft-delete + HookManager. |
+| **Detail brief** | `docs/parity/batches/BATCH-50-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.23 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; undeclared hook keys; weakening SSRF; gift-card liability charts |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; undeclared hook keys; fake metafield panel half-fix; gift-card liability charts |
 
-**Previous batch:** `48` — **ACCEPT** B47-002 Image Src SSRF-safe (seven checks); B48-001/002/003. Wall ~5h40m (A complete → not R9).  
-**Queued next after 49:** whichever of B45-001 / metafields was not chosen; French human-authored (B38-003); B46-002 durable import jobs if still needed.  
+**Previous batch:** `49` — **ACCEPT** B44-001 metafield import; B49-001/002/004; B49-003 dated. Wall ~5h20m (A complete → not R9).  
+**Queued next after 50:** whichever of B49-003 / B45-001 was not chosen; French human-authored (B38-003); B46-002 if still needed.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
 **Human 2026-08-11:** hooks §4.11 / R33.  
-**Analyst note:** Batches 31–48 walls all ≪20h — human should revisit §3.6.1.
+**Analyst note:** Batches 31–49 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-13 Batch 48 ACCEPT:** Image Src SSRF + FileService/product_images; B48-001/002/003; debt 0/0/0; dialect 28/28. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-13 Batch 49 ACCEPT:** metafield import vs store defs; no invent definitions; reader-shaped values; debt 0/0/0; dialect 28/28. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -85,17 +85,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-49-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-50-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.23**  
 4. ADR 0002 · ADR 0007  
-5. Gap **B45-001** or metafields; do not regress Batch 48 Image Src SSRF / variants / B47-001 / HookManager  
+5. Gap **B49-003** or **B45-001**; do not regress Batch 49 metafield import / Image Src SSRF / variants / HookManager  
 
-### Implementation rules (Batch 49)
+### Implementation rules (Batch 50)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Pick **one** centerpiece — B45-001 next hook call site with contract **or** metafield import with definition map.  
-3. Preserve Image Src SSRF, variants, tags/collections, soft-delete refuse, B47-001, HookManager catalogue honesty, SEO, stale-redirect, facets, gift-card, request R32, allowlist 0/0/0.  
-4. Do **not** machine-fill French. Do **not** declare hook keys without call sites. Do **not** weaken SSRF. Do **not** open core status filters.  
+2. **Stream A:** Pick **one** centerpiece — B49-003 live Metafields panel **or** B45-001 next hook call site with contract.  
+3. Preserve metafield import, Image Src SSRF, variants, tags/collections, soft-delete refuse, B47-001, HookManager catalogue honesty, SEO, stale-redirect, facets, gift-card, request R32, allowlist 0/0/0.  
+4. Do **not** machine-fill French. Do **not** declare hook keys without call sites. Do **not** ship a second half-fake panel. Do **not** open core status filters.  
 5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -116,27 +116,28 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 49: ≥~20h — HookManager next call site (B45-001) OR metafield import (B44-001 remainder).
+Current batch = Batch 50: ≥~20h — product Metafields panel (B49-003) OR HookManager next call site (B45-001).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-49-AGENT-BRIEF.md.
-Land ONE centerpiece: next HookManager call site with explicit contract + caller OR metafield
-import with definition map; keep Image Src SSRF-safe fetch, multi-row variants, tags/collections,
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-50-AGENT-BRIEF.md.
+Land ONE centerpiece: live product Metafields panel (store defs + values + save; remove hardcoded
+dead controls) OR next HookManager call site with explicit contract + caller; keep metafield
+import (no invent definitions), Image Src SSRF-safe fetch, multi-row variants, tags/collections,
 soft-delete refuse (B44-005), B47-001 storefront option_values, HookManager admin.menu,
 four-entity SEO, stale-redirect, header/footer, sitemap, Products facets (acme-us 3/3/4),
 gift-card apply, request reason/params, apps/api allowlist 0/0/0, dialect:check,
 translation-keys-resolve, payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots,
 isolation + ads.decide green.
-Do not machine-fill French. Do not declare undeclared hook keys. Do not weaken SSRF.
+Do not machine-fill French. Do not declare undeclared hook keys. Do not ship a half-fake panel.
 Do not open core status filters. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-49-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-50-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.10, §4–§6, §9.20–§9.23
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B45-001 / B44-001 metafields)
+- docs/parity/GAP-REGISTER.md (B49-003 / B45-001)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -148,9 +149,9 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 49
+batch: 50
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B45-001 next hook; or metafields; …»
+gaps_claimed_fixed: «e.g. B49-003 Metafields panel; or B45-001 next hook; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
@@ -158,7 +159,7 @@ tests_run:
 - «command → result»
 browser_verify_steps:
 1. «chosen centerpiece end-to-end»
-2. «Image Src SSRF + variants + soft-delete + B47-001 still green»
+2. «metafield import + Image Src SSRF + variants + soft-delete + B47-001 still green»
 3. «HookManager nav 26/20/4/2 + SEO + stale-redirect + facets + gift-card + request R32 + pilots»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
@@ -174,13 +175,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R9 
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (B45-001 hook **or** metafields); Image Src SSRF / variants / soft-delete / B47-001 / HookManager / SEO / stale / facets / gift-card / request R32 not regressed; **≥~20h** wall honesty.  
+2. Verify chosen centerpiece (B49-003 panel **or** B45-001 hook); metafield import / Image Src SSRF / variants / soft-delete / B47-001 / HookManager / SEO / stale / facets / gift-card / request R32 not regressed; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; import store-scoped.  
-4. Spot-check ignoredColumns honesty; no undeclared hook keys; SSRF checklist intact.  
+4. Spot-check no hardcoded fake panel half-fix; no undeclared hook keys; SSRF checklist intact.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear; Image Src DNS/redirect/stream checks still hold.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 49 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 50 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -195,8 +196,8 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9, §9.20–§9.23).
-Verify Batch 49 centerpiece (B45-001 next hook OR metafield import); Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
-**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact.** Give coder concrete feedback.
+Verify Batch 50 centerpiece (B49-003 Metafields panel OR B45-001 next hook); metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; no half-fake panel.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -211,20 +212,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 49
+batch: 50
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R10 — or none»
 evidence:
-- «centerpiece + Image Src/variants/HookManager regression + pilots + wall vs ≥20h»
+- «centerpiece + metafield import/SSRF/HookManager regression + pilots + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 49|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 50|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 49 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Metafield import vs store defs; no invent definitions; reader-shaped values; B49-001/002/004; B49-003 dated; SSRF+variants green; debt 0/0/0; dialect 28/28; HookManager 26/20/4/2; wall ~5h20m not R9. |
+| Feedback for coder | Batch **50**: prefer **B49-003** live Metafields panel **or** **B45-001** next hook with contract. Keep metafield import + SSRF. Soft: human revisit §3.6.1; French human-only; facets = acme-us; name gift counts by store. |
 
 ---
 

@@ -150,6 +150,26 @@ export interface RedirectImportReportDto {
   }[];
 }
 
+/**
+ * The store's Product custom-field definitions and one product's values
+ * (**B49-003**).
+ *
+ * Both in one shape because the screen needs both to draw a single field: the
+ * definition supplies the label and the type, the values supply what is in it.
+ */
+export interface ProductMetafieldsDto {
+  readonly definitions: readonly {
+    readonly id: string;
+    readonly namespace: string;
+    readonly key: string;
+    readonly valueType: string;
+    readonly name?: string;
+    readonly description?: string | null;
+  }[];
+  /** Keyed `namespace.key`. May contain values whose definition has been deleted. */
+  readonly values: Readonly<Record<string, string>>;
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 

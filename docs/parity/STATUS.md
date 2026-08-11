@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-13 (analyst — Batch 48 **ACCEPT**) |
-| **Batch** | `49` — ≥~20h: HookManager next call site (B45-001) **or** metafield import (B44-001 remainder) |
-| **Phase** | **READY** — coding agent; read `BATCH-49-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 48 **ACCEPT** (B47-002 Image Src SSRF-safe; B48-001/002/003) |
+| **Updated** | 2026-08-13 (analyst — Batch 49 **ACCEPT**) |
+| **Batch** | `50` — ≥~20h: product Metafields panel (B49-003) **or** HookManager next call site (B45-001) |
+| **Phase** | **READY** — coding agent; read `BATCH-50-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 49 **ACCEPT** (B44-001 metafield import; B49-001/002/004; B49-003 dated) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 49.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 50.

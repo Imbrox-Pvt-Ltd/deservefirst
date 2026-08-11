@@ -21,7 +21,7 @@ import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dial
 import { Query, col, escapeLikeTerm, like, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { productResource } from '../contracts';
-import type { ProductRepository } from '../application';
+import type { ProductMetafieldPort, ProductRepository } from '../application';
 import type { Product, ProductVariant } from '../domain';
 
 const TABLE = 'products';
@@ -84,6 +84,16 @@ export class ProductRepositoryImpl implements ProductRepository {
   ) {
     this.listEngine = new ListEngine(executor);
   }
+
+  /**
+   * Where this product's custom fields live (**B49-003**).
+   *
+   * Set by the composition root rather than constructed here: the writer needs
+   * the metafield DEFINITIONS table too, which is not this repository's, and
+   * one writer shared with the import is what keeps the conversion and the
+   * validation single-implementation.
+   */
+  metafields?: ProductMetafieldPort;
 
   /** Reads the boundary from context so no caller can widen it. */
   private storeId(): StoreId {

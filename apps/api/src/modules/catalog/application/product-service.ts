@@ -55,12 +55,38 @@ export interface ProductRepository {
   ownerOfHandle?(handle: string): Promise<{ id: string; title: string; deleted: boolean } | null>;
   /** Replaces a product's tags (**B44-001**). Optional so test doubles need not. */
   setTags?(productId: string, tags: readonly string[]): Promise<void>;
+  /** Custom fields: the store's definitions, this product's values (**B49-003**). */
+  metafields?: ProductMetafieldPort;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
   list(query: ListQuery): Promise<Connection<Product>>;
   insert(product: Product): Promise<Product>;
   update(product: Product, expectedVersion: number): Promise<Product>;
   replaceVariants(productId: string, variants: readonly ProductVariant[]): Promise<void>;
   softDelete(id: string): Promise<void>;
+}
+
+/** A definition as the product screen and the save path need it (**B49-003**). */
+export interface ProductMetafieldDefinition {
+  readonly id: string;
+  readonly namespace: string;
+  readonly key: string;
+  readonly valueType: string;
+  readonly name?: string;
+  readonly description?: string | null;
+}
+
+/**
+ * Where a product's custom fields live.
+ *
+ * `save` takes the RAW cell and does the conversion and validation itself, so
+ * the screen and the import cannot drift apart about what `12.50` means for a
+ * `number_decimal` — one implementation, two callers.
+ */
+export interface ProductMetafieldPort {
+  definitions(): Promise<readonly ProductMetafieldDefinition[]>;
+  valuesOf(productId: string): Promise<Record<string, string>>;
+  save(productId: string, definition: ProductMetafieldDefinition, raw: string): Promise<void>;
+  clear(productId: string, namespace: string, key: string): Promise<void>;
 }
 
 export interface CreateProductInput {
@@ -184,6 +210,77 @@ export class ProductService {
    * refusal for the same reason `saveSeo` refuses (**B42-002**): a writer that
    * cannot write must not report success.
    */
+  /**
+   * The store's Product metafield definitions, and this product's values.
+   *
+   * **B49-003.** The product screen has shown a Metafields panel since it was
+   * written — with two hardcoded fields, `taxonomy.color` and `taxonomy.fabric`,
+   * invented choice lists, and `onChange: () => {}`. They were not the store's
+   * definitions and they saved nowhere: B41-005's dead control, on the screen
+   * whose data Batch 49's import made real.
+   *
+   * `get` first, so a product in another store 404s before its satellite table
+   * is touched — the same order every other satellite reader uses, and for the
+   * same reason: the table is keyed by owner id and an id is guessable.
+   */
+  async metafieldsFor(id: string): Promise<{
+    definitions: readonly ProductMetafieldDefinition[];
+    values: Readonly<Record<string, string>>;
+  }> {
+    await this.get(id);
+    if (!this.repository.metafields) return { definitions: [], values: {} };
+
+    const [definitions, values] = await Promise.all([
+      this.repository.metafields.definitions(),
+      this.repository.metafields.valuesOf(id),
+    ]);
+    return { definitions, values };
+  }
+
+  /**
+   * Saves this product's custom fields.
+   *
+   * Only definitions the store actually has: a value posted for a key with no
+   * definition is refused rather than stored, which is the same rule the import
+   * follows (**B44-001**) and for the same reason — a metafield without a
+   * definition has no type, no validation and nothing to render it.
+   *
+   * A blank clears rather than storing an empty string. The storefront's reader
+   * would hand a theme `''` and the theme would print an empty label, so
+   * "cleared" and "empty" have to be different things in the table.
+   */
+  async saveMetafields(id: string, values: Readonly<Record<string, string>>): Promise<void> {
+    await this.get(id);
+
+    const port = this.repository.metafields;
+    if (!port) {
+      throw Object.assign(new Error('This store cannot store custom fields for products.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+
+    const definitions = await port.definitions();
+
+    for (const [name, raw] of Object.entries(values)) {
+      const definition = definitions.find((entry) => `${entry.namespace}.${entry.key}` === name);
+      if (!definition) {
+        throw Object.assign(new Error(`This store has no custom field called "${name}".`), {
+          status: 422,
+          code: 'validation_failed',
+          pointer: name,
+        });
+      }
+
+      if (raw.trim() === '') {
+        await port.clear(id, definition.namespace, definition.key);
+        continue;
+      }
+
+      await port.save(id, definition, raw);
+    }
+  }
+
   async setTags(id: string, tags: readonly string[]): Promise<void> {
     await this.get(id);
     if (!this.repository.setTags) {

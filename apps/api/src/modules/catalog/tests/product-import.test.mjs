@@ -39,7 +39,10 @@ import {
   recognisedColumns,
   titleForReport,
 } from '../../../../dist/modules/catalog/domain/index.js';
-import { ProductImportService } from '../../../../dist/modules/catalog/application/index.js';
+import {
+  ProductImportService,
+  ProductService,
+} from '../../../../dist/modules/catalog/application/index.js';
 
 // --- the mapping ------------------------------------------------------------
 
@@ -1062,4 +1065,115 @@ test('a definition whose type this platform cannot validate is refused, not writ
 
   assert.deepEqual(report.metafieldsWithoutDefinition, ['Metafield: custom.thing']);
   assert.deepEqual(port.written, []);
+});
+
+// --- the product screen's custom fields (B49-003) ----------------------------
+
+/** A metafield port with definitions, values, and a record of what it stored. */
+function panelPort(definitions, values = {}) {
+  const stored = { ...values };
+  const cleared = [];
+  return {
+    stored,
+    cleared,
+    definitions: async () => definitions,
+    valuesOf: async () => ({ ...stored }),
+    save: async (_productId, definition, raw) => {
+      stored[`${definition.namespace}.${definition.key}`] = raw;
+    },
+    clear: async (_productId, namespace, key) => {
+      cleared.push(`${namespace}.${key}`);
+      delete stored[`${namespace}.${key}`];
+    },
+  };
+}
+
+const PANEL_DEFS = [
+  { id: 'd1', namespace: 'information', key: 'directions', valueType: 'single_line_text_field' },
+  { id: 'd2', namespace: 'internal', key: 'cost_price', valueType: 'number_decimal' },
+];
+
+const productWithMetafields = (port) => {
+  const repository = {
+    findById: async (id) => (id === 'prd_1' ? { id: 'prd_1', title: 'Shirt', handle: 'shirt' } : null),
+    findByHandle: async () => null,
+    takenHandles: async () => new Set(),
+    list: async () => ({ nodes: [], pageInfo: {} }),
+    insert: async (product) => product,
+    update: async (product) => product,
+    replaceVariants: async () => {},
+    softDelete: async () => {},
+    metafields: port,
+  };
+  return new ProductService(repository, { slugify: (v) => v, newId: () => 'x', disambiguate: (b) => b, recordTimeline: async () => {}, emit: async () => {} }, 'store_1');
+};
+
+test('the panel is offered the store’s definitions and the product’s values', async () => {
+  const port = panelPort(PANEL_DEFS, { 'information.directions': 'Wash cool.' });
+  const answer = await productWithMetafields(port).metafieldsFor('prd_1');
+
+  assert.equal(answer.definitions.length, 2);
+  assert.equal(answer.values['information.directions'], 'Wash cool.');
+});
+
+test('a value whose definition was deleted is kept, and simply not offered', async () => {
+  /**
+   * Deleting a definition must be survivable: the value stays in the table so
+   * restoring the definition brings it back, and the screen shows definitions
+   * rather than values, so it is not rendered in the meantime.
+   */
+  const port = panelPort(PANEL_DEFS, { 'orphan.secret': 'still here' });
+  const answer = await productWithMetafields(port).metafieldsFor('prd_1');
+
+  assert.equal(answer.values['orphan.secret'], 'still here');
+  assert.ok(!answer.definitions.some((entry) => entry.namespace === 'orphan'));
+});
+
+test('a save writes only fields this store defines', async () => {
+  /**
+   * **The rule this batch shares with the import (B44-001).** A value posted
+   * for a key with no definition is refused rather than stored: a metafield
+   * without a definition has no type, no validation and nothing to render it.
+   */
+  const port = panelPort(PANEL_DEFS);
+  const service = productWithMetafields(port);
+
+  await service.saveMetafields('prd_1', { 'information.directions': 'Line dry.' });
+  assert.equal(port.stored['information.directions'], 'Line dry.');
+
+  await assert.rejects(
+    () => service.saveMetafields('prd_1', { 'invented.field': 'x' }),
+    (error) => error.status === 422 && /no custom field called/.test(error.message),
+  );
+});
+
+test('a blank CLEARS the value rather than storing an empty string', async () => {
+  /**
+   * The storefront's reader would hand a theme `''` and the theme would print
+   * an empty label instead of skipping the field, so "cleared" and "empty" have
+   * to be different things in the table.
+   */
+  const port = panelPort(PANEL_DEFS, { 'information.directions': 'Wash cool.' });
+
+  await productWithMetafields(port).saveMetafields('prd_1', { 'information.directions': '   ' });
+
+  assert.deepEqual(port.cleared, ['information.directions']);
+  assert.equal(port.stored['information.directions'], undefined);
+});
+
+test('a product in another store is refused before its custom fields are touched', async () => {
+  const port = panelPort(PANEL_DEFS);
+  const service = productWithMetafields(port);
+
+  await assert.rejects(() => service.metafieldsFor('prd_somebody_else'));
+  await assert.rejects(() => service.saveMetafields('prd_somebody_else', { 'information.directions': 'x' }));
+});
+
+test('a store that cannot store custom fields REFUSES rather than reporting success', async () => {
+  /** The B42-002 rule: a writer that cannot write must say so. */
+  const service = productWithMetafields(undefined);
+  await assert.rejects(
+    () => service.saveMetafields('prd_1', { 'information.directions': 'x' }),
+    (error) => error.status === 500,
+  );
 });

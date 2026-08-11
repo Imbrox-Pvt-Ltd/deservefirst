@@ -137,6 +137,43 @@ export function catalogController(services: CatalogServices): ModuleController {
     },
     {
       /**
+       * The store's custom fields and this product's values (**B49-003**).
+       *
+       * Definitions and values in one answer, because the screen needs both to
+       * render a single field and asking twice would let it draw a form for
+       * definitions that no longer exist. Read separately from the product for
+       * the reason the SEO pair is: the panel saves on its own button, and a
+       * price edit must not carry a half-typed custom field with it.
+       */
+      method: 'GET',
+      path: '/products/:id/metafields',
+      permission: 'catalog.read',
+      handle: async (request) => products(request).metafieldsFor(request.params.id!),
+    },
+    {
+      method: 'PATCH',
+      path: '/products/:id/metafields',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        const body = request.body.values;
+        const values =
+          body && typeof body === 'object' && !Array.isArray(body)
+            ? Object.fromEntries(
+                Object.entries(body as Record<string, unknown>).map(([name, value]) => [
+                  name,
+                  value === null || value === undefined ? '' : String(value),
+                ]),
+              )
+            : {};
+
+        await products(request).saveMetafields(request.params.id!, values);
+        // The stored state, not the posted one: a value the platform normalised
+        // — `12.50` becoming `12.5` — is what the panel should show next.
+        return products(request).metafieldsFor(request.params.id!);
+      },
+    },
+    {
+      /**
        * Importing a catalogue from a file (**B17-009 / B43-005**).
        *
        * The CSV arrives as a string in a JSON body rather than as a multipart
