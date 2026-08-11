@@ -92,19 +92,21 @@ export default async function StoreLayout({
 
   let contributed: NavigationDto[] = [];
   try {
-    const response = await apiFetch<NavigationDto[]>('/platform/navigation');
     /**
-     * This shell's own entries only.
+     * This shell's own entries only — asked for, not filtered afterwards.
      *
-     * The partner surface filters to `partner`; nothing filtered here, so every
-     * `surface: 'partner'` contribution reached the MERCHANT's rail — Sales and
-     * Themes rendered in a shop's admin, pointing at `/partners/:partnerId/…`
-     * with the placeholder never substituted. Absent means `store`, because
-     * every declaration written before surfaces existed meant this one.
+     * The rule used to live here, in all three shells, because of the day it
+     * was missing from this one: every `surface: 'partner'` contribution
+     * reached the MERCHANT's rail, so Sales and Themes rendered in a shop's
+     * admin pointing at `/partners/:partnerId/…` with the placeholder never
+     * substituted. Three copies of a rule is three chances to lose it, and a
+     * fourth consumer would have started from the broken default.
+     *
+     * The API answers for one shell now, through a registered `admin.menu`
+     * filter (**B-HOOK-001**). Absent still means `store` — decided there.
      */
-    contributed = response.data.filter(
-      (item) => item.surface === undefined || item.surface === 'store',
-    );
+    const response = await apiFetch<NavigationDto[]>('/platform/navigation?shell=store');
+    contributed = response.data;
   } catch {
     // The shell must render even when the API is down — a merchant seeing an
     // empty nav is better than a merchant seeing a stack trace.

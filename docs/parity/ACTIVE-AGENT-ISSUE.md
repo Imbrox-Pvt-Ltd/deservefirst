@@ -58,23 +58,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `44` |
-| **Title** | ≥20h: catalog import foundation (B17-009 / B43-005) |
-| **Status** | `READY` — coding agent starts Batch 44 |
-| **Gaps in scope** | B17-009 / B43-005 real catalog import (not theatre); CSV kit callers+tests or quarantine; URL/301 slice preferred; preserve four SEO writers + stale-redirect surface. |
-| **Detail brief** | `docs/parity/batches/BATCH-44-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `45` |
+| **Title** | ≥20h: HookManager foundation (B-HOOK-001 / §4.11) |
+| **Status** | `READY` — coding agent must deliver Batch 45 (analyst REJECT: stale BLOCK-B = 44) |
+| **Gaps in scope** | B-HOOK-001 HookManager + one real call site; platform vs partner tier; preserve import + four SEO writers + stale-redirect. |
+| **Detail brief** | `docs/parity/batches/BATCH-45-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2, §3.14 / R24, **§3.15 / R25**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.9 / R20**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.23 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; gift-card liability charts; half HookManager (B-HOOK-001) |
+| **Standards** | §2.2, **§4.11 / R33**, §4.6, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.7 / R31**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.23 |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; open core status filters; gift-card liability charts |
 
-**Previous batch:** `43` — **ACCEPT** B42-003 all four SEO writers; B41-003 stale-redirect surface; B43-001 `writeSeo` altitude; B43-005 CSV dated. Wall ~5h55m (A complete → not R9).  
-**Queued next after 44:** French human-authored (B38-003); B-HOOK-001 HookManager foundation; residual import/301 depth.  
+**Previous batch:** `44` — **ACCEPT** B17-009 import foundation + 301 map; B43-005 CSV honesty; B44-001/002 dated. Wall ~7h35m (A complete → not R9).  
+**Queued next after 45:** B44-001 import depth; B44-002 one-off jobs; French human-authored (B38-003); B44-005 soft-delete handle.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
 **Human 2026-08-11:** hooks §4.11 / R33 / B-HOOK-001 standing.  
-**Analyst note:** Batches 31–43 walls all ≪20h — human should revisit §3.6.1.
+**Analyst note:** Batches 31–44 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-12 Batch 43 ACCEPT:** collection+article SEO PATCH → storefront; stale paper-notebook; debt 0/0/0; dialect 28/28. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-12 Batch 44 ACCEPT:** mixed CSV import + 301s; debt 0/0/0; dialect 28/28; header×8; acme facets 3/3/4. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -85,23 +85,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-44-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
-3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§3.14 / R24**, **§4.9 / R20**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.23**  
+2. `docs/parity/batches/BATCH-45-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§4.11 / R33**, **§4.6**, **§4.7 / R31**, **§4.10 / R30**, §4.9, §5–§6, **§9.20–§9.23**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B17-009**, **B43-005**; do not regress Batch 43 SEO / stale-redirect  
+5. Gap **B-HOOK-001**; do not regress Batch 44 import / SEO / stale-redirect  
 
-### Implementation rules (Batch 44)
+### Implementation rules (Batch 45)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Real catalog import foundation — file → rows, per-row refusal, merchant report (B17-009 / B43-005). No dead Import button.  
-3. **Stream B:** URL/301 preservation slice preferred.  
-4. Preserve four SEO writers, stale-redirect honesty, header/footer, sitemap, facets, gift-card, request R32, allowlist 0/0/0.  
-5. Do **not** machine-fill French. Do **not** half-build HookManager.  
+2. **Stream A:** HookManager foundation — scopes, HookContext, tiers, registry (§4.11).  
+3. **Stream B:** One real production call site (prefer `admin.menu` refine). No uncalled manager.  
+4. Preserve catalog/redirect import, four SEO writers, stale-redirect, header/footer, facets, gift-card, request R32, allowlist 0/0/0.  
+5. Do **not** machine-fill French. Do **not** open core status vocab via filters (**R33**).  
 6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + proof import good/bad rows.  
+1. Pre-handoff smoke + proof hook call site + import still works.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,26 +117,26 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 44: ≥~20h — catalog import foundation (B17-009 / B43-005).
+Current batch = Batch 45: ≥~20h — HookManager foundation (B-HOOK-001 / §4.11).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-44-AGENT-BRIEF.md.
-Ship a real catalog import path (CSV or equivalent): per-row mapping and refusal,
-merchant-visible results, callers+tests for the CSV kit (or quarantine dead exports);
-prefer a URL/301 preservation slice; keep four-entity SEO write, stale-redirect report,
-header/footer, sitemap, Products + peer facets, gift-card apply, request reason/params,
-apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve, payableMinor,
-ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
-Do not machine-fill French. Do not ship Import-button theatre. Do not half-build HookManager.
-Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
-If wall < 10h, list skipped streams in BLOCK B.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-45-AGENT-BRIEF.md.
+Build HookManager (structured targets, HookContext, global→entity→instance scopes,
+actions+filters, platform vs partner tier gate, registry); wire ONE real call site
+(prefer admin.menu / compose refine); keep catalog+redirect import, four-entity SEO,
+stale-redirect report, header/footer, sitemap, Products facets, gift-card apply,
+request reason/params, apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve,
+payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
+Do not machine-fill French. Do not open core status enums via filters (R33).
+Do not ship an uncalled HookManager. Do not expand API debt without migrations.
+Do not adopt Knex/Kysely/ORM. If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-44-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.14, §3.15, §4.9, §4.10, §4–§6, §9.20–§9.23
+- docs/parity/batches/BATCH-45-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §4.6, §4.11, §4.7, §4.10, §4–§6, §9.20–§9.23
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B17-009, B43-005)
+- docs/parity/GAP-REGISTER.md (B-HOOK-001)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -148,24 +148,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 44
+batch: 45
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B17-009 import foundation; …»
+gaps_claimed_fixed: «e.g. B-HOOK-001 HookManager; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «import good/bad rows + merchant report»
-2. «301/URL slice or dated»
-3. «SEO + stale-redirect + header/footer + sitemap + facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
+1. «hook call site mutates a list»
+2. «import + SEO + stale-redirect still green»
+3. «header/footer + sitemap + facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «wall vs ≥20h; …»
 extensibility_note: «…»
-standards_self_check: «R1–R33 … especially R5 / R25 / R24 / R20 / R22 / R30 / R9»
+standards_self_check: «R1–R33 … especially R33 / R10 / R5 / R31 / R22 / R30 / R9»
 ### END_PARITY_HANDOFF
 ```
 
@@ -173,14 +173,14 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R24 / R20 / R22 / R30
 
 ## ANALYST — START HERE
 
-1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§3.14 / R24** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify real import (not theatre); SEO + stale-redirect + header/footer + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
-3. Confirm QueryGuard not bypassed; API allowlist still 0; import store-scoped.  
-4. Spot-check CSV kit has callers+tests or was quarantined.  
+1. Read Current batch + **§3.5.2 / R22** + **§4.11 / R33** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Verify HookManager + real call site; import + SEO + stale-redirect + header/footer + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
+3. Confirm QueryGuard not bypassed; API allowlist still 0; partner tier cannot mutate in-process.  
+4. Spot-check no open core status filter mutation.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 44 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 45 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -194,8 +194,8 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.14 / R24, §3.15 / R25, §4.10 / R30, §4.6, §4.9, §9.20–§9.23).
-Verify catalog import foundation (B17-009 / B43-005); URL/301 if claimed; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §4.11 / R33, §4.10 / R30, §4.6, §4.9, §9.20–§9.23).
+Verify HookManager foundation (B-HOOK-001); real call site; no open core-status mutation; catalog import; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -211,16 +211,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 44
+batch: 45
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R5, R25, R24, R30, R10, R7, R9, R22 — or none»
+reject_codes: «e.g. R33, R10, R5, R30, R9, R22 — or none»
 evidence:
-- «import proof + SEO/stale-redirect regression + pilots + isolation + wall vs ≥20h»
+- «HookManager + call site + import/SEO regression + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 44|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 45|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -228,6 +228,27 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 45 — REJECT)
+
+| Field | Value |
+|---|---|
+| Verdict | **REJECT** (no delivery) |
+| Evidence | BLOCK-B still batch 44; no HookManager in tree; Status was READY; cannot verify §4.11 claims. |
+| Feedback for coder | Deliver Batch **45** per brief: HookManager + one real call site; write BLOCK B for batch 45; then re-run BLOCK C. |
+
+---
+
+## Analyst filled fields (Batch 44 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Mixed CSV import + per-row refusal + 301s; CSV kit honesty; debt 0/0/0; dialect 28/28; header×8; acme facets 3/3/4; wall ~7h35m not R9. Soft: B44-005 soft-delete handle. |
+| Feedback for coder | Batch **45**: **B-HOOK-001** HookManager (centerpiece) + one real call site. No open status filters. Keep import + SEO + stale-redirect. Soft: human revisit §3.6.1; French human-only; B44-001/002 later. |
+
+---
+
+## Analyst filled fields (Batch 43 — ACCEPT)
 ## Analyst filled fields (Batch 43 — ACCEPT)
 
 | Field | Value |

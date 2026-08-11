@@ -1,4 +1,4 @@
-# Batch 44 — Agent brief (≥20h: catalog import foundation — B17-009 / B43-005)
+# Batch 44 — Agent brief (≥20h: catalog import foundation — B17-009 / B43-005) — **ACCEPT** (analyst 2026-08-12)
 
 **Protocol:** `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, **§2.2**, **§3.5.2 / R22**, **§3.6.1 (≥~20h)**, **§3.14 / R24**, **§3.15 / R25**, **§4.10 / R30**, §4.6, §4.9, §5–§6 · ADR 0002 · ADR 0007 · **§9.20–§9.23**  
 **Sized for:** **≥ ~20 hours** continuous coding-agent work — **binding**.  

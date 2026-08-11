@@ -14,6 +14,7 @@ import {
   noExternalQueryBuilder,
   rawSqlDebtIsCurrent,
   translationKeysResolve,
+  hookTiersAndVocabularies,
 } from './rules.mjs';
 import { moduleSkeleton, runtimeIsPinned } from './structure.mjs';
 import { webRules } from './web.mjs';
@@ -27,6 +28,7 @@ const RULES = [
   rawSqlDebtIsCurrent,
   noExternalQueryBuilder,
   translationKeysResolve,
+  hookTiersAndVocabularies,
   moduleSkeleton,
   runtimeIsPinned,
   ...routeRules,

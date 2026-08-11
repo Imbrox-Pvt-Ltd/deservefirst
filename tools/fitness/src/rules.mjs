@@ -1345,3 +1345,75 @@ export const translationKeysResolve = {
     return violations;
   },
 };
+
+/**
+ * §4.11.2 / **R33** — the hook tier boundary, and the closed vocabularies.
+ *
+ * Two things this codebase must not grow, both of which are cheap to add by
+ * accident and expensive to discover:
+ *
+ * **A partner-tier in-process registration.** `hooks.register({ tier:
+ * 'partner' })` anywhere in the API is a package asking to run inside the
+ * platform's transaction. The engine refuses it at runtime; this refuses it at
+ * review, because "the engine would have caught it" is only true for code paths
+ * somebody executed.
+ *
+ * **A hook key that opens a core status set.** `applyFilters('order.statuses',
+ * …)` is the mistake the reference content platform made — a handler inventing or deleting a code
+ * that reports, transitions, facets, i18n and every installed app depend on.
+ * The merchant pain is real and DeserveFirst answers it with a store-configured
+ * workflow vocabulary shown alongside the core status (§4.11.3), not with an
+ * open filter.
+ *
+ * Measured before it was written, the way B35-001 asks: **1 `register(` call
+ * site in `apps/api/src`, 0 partner-tier, 0 status-shaped keys** — so this is
+ * added at zero cost, which is the only cheap moment to add a rule.
+ */
+export const hookTiersAndVocabularies = {
+  name: 'hook-tiers-and-vocabularies',
+  description: 'No partner-tier in-process hooks, no core-status filters (§4.11.2 / R33)',
+  run(sources) {
+    const violations = [];
+
+    for (const source of sources) {
+      if (!source.relativePath.startsWith('apps/api/src/')) continue;
+      // The engine and its own tests name both shapes on purpose: one to refuse
+      // them, the others to prove the refusal.
+      if (source.relativePath.includes('/hooks/')) continue;
+      if (source.relativePath.includes('/tests/')) continue;
+
+      const lines = source.text.split('\n');
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index];
+        if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
+
+        if (/tier:\s*['"]partner['"]/.test(line)) {
+          violations.push(
+            violation(
+              source.relativePath,
+              index + 1,
+              'hook-tiers-and-vocabularies',
+              'registers a partner-tier hook in process — partner extensions run through ' +
+                'Functions, UI extensions, webhooks and metafields (§4.11.2 / R33)',
+            ),
+          );
+        }
+
+        const fired = /(?:applyFilters|doAction)\(\s*['"]([^'"]+)['"]/.exec(line);
+        if (fired && !fired[1].includes('.presentation.') && /\b(status|statuses|state|states|kinds?|methods?)\b/i.test(fired[1])) {
+          violations.push(
+            violation(
+              source.relativePath,
+              index + 1,
+              'hook-tiers-and-vocabularies',
+              `fires "${fired[1]}" — a core vocabulary is not a filterable list (§4.11.3 / R31 / R33). ` +
+                'Presentation over a known set is allowed; inventing or removing codes is not',
+            ),
+          );
+        }
+      }
+    }
+
+    return violations;
+  },
+};

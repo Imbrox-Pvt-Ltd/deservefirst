@@ -2572,17 +2572,69 @@ async function start(): Promise<void> {
     );
   });
 
+  /**
+   * The hook catalogue (§4.11.1) — every extension point, and who holds it.
+   *
+   * Queryable for the same reason the route registry below is: a platform whose
+   * extension points are discoverable only by reading its source is one where
+   * every integrator guesses. It also makes the tier visible, which is the part
+   * a developer most needs to know before writing anything — a partner reading
+   * this sees that no key accepts partner-tier registration and that their path
+   * is Functions, UI extensions, webhooks and metafields.
+   */
+  app.get(`/${API_VERSION}/platform/hooks`, async (request) =>
+    success(
+      platform.hooks.declared().map((declaration) => ({
+        key: declaration.key,
+        kind: declaration.kind,
+        description: declaration.description,
+        tiers: declaration.tiers ?? ['platform'],
+        handlers: platform.hooks.handlersFor(declaration.key),
+      })),
+      { requestId: (await contextFor(request as never)).requestId },
+    ),
+  );
+
   /** The queryable route registry (§24.2) — every route, and who owns it. */
   app.get(`/${API_VERSION}/platform/routes`, async (request) =>
     success(platform.routes, { requestId: (await contextFor(request as never)).requestId }),
   );
 
-  app.get(`/${API_VERSION}/platform/navigation`, async (request) =>
-    success(
-      platform.registry.navigation().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+  /**
+   * The composed admin navigation — manifests first, then hooks (**B-HOOK-001**).
+   *
+   * `?shell=store|partner|developer` narrows the answer to one rail. Before
+   * this, the endpoint returned every module's contribution to every caller and
+   * each of the three shells filtered the list in the browser — three copies of
+   * one rule, and the store shell carries a comment about the day one of them
+   * was missing: partner entries rendered in a merchant's admin, linking to
+   * `/partners/:partnerId/…` with the placeholder never substituted.
+   *
+   * The narrowing is a registered `admin.menu` filter rather than an `if` here,
+   * because that is the seam §4.11 exists for: a module that needs to refine
+   * the menu at runtime — by store, by role, by state a manifest cannot know —
+   * registers beside core's own handler instead of editing this array.
+   * Omitting `shell` returns everything, so a caller written before this keeps
+   * the answer it had.
+   */
+  app.get(`/${API_VERSION}/platform/navigation`, async (request) => {
+    const context = await contextFor(request as never);
+    const shell = (request.query as Record<string, string> | undefined)?.shell;
+
+    const entries = platform.registry
+      .navigation()
+      .map((entry) => ({ moduleId: entry.moduleId, ...entry.item }));
+
+    return success(
+      await platform.hooks.applyFilters('admin.menu', entries, {
+        surface: 'admin',
+        storeId: context.storeId ?? null,
+        userId: context.userId ?? null,
+        ...(shell ? { data: { shell } } : {}),
+      }),
+      { requestId: context.requestId },
+    );
+  });
 
   /**
    * A file's bytes.

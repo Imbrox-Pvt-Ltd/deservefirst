@@ -92,6 +92,9 @@ import {
   createMysqlPool,
   EntitlementsService,
   EventBus,
+  CORE_HOOK_KEYS,
+  HookManager,
+  registerCoreHooks,
   MemoryCacheStore,
   MemoryTokenBucketStore,
   type ModuleController,
@@ -332,6 +335,8 @@ export interface Platform {
   readonly executor: MysqlExecutor;
   readonly cache: CacheService;
   readonly events: EventBus;
+  /** The hook engine (§4.11) — extension points, tier-checked. */
+  readonly hooks: HookManager;
   readonly rateLimiter: RateLimiter;
   readonly entitlements: EntitlementsService;
   readonly access: AccessEvaluator;
@@ -551,6 +556,30 @@ export async function bootstrap(): Promise<Platform> {
       events.declareEmitter(entry.moduleId, entry.item.type);
     }
   }
+
+  /**
+   * The hook engine (**B-HOOK-001** / §4.11).
+   *
+   * Built beside the event bus and deliberately not merged with it, for the
+   * reason the bus's own header gives: an event is a past-tense fact that
+   * subscribers react to, and a hook is an extension point that transforms a
+   * value on the way through. Merging them would let a webhook subscriber
+   * rewrite a menu, and would leave no place to check a tier.
+   *
+   * The tier port is the module registry itself rather than a list kept here.
+   * "Which modules are first-party" is a fact about the running platform, and a
+   * second copy of it would answer differently the first time a module was
+   * added. §4.11.2 turns on this answer being right.
+   */
+  const hooks = new HookManager(
+    { isPlatformModule: (moduleId) => moduleId === 'core' || registry.has(moduleId) },
+    (error, context) => {
+      // eslint-disable-next-line no-console
+      console.error(`[hooks] ${context.moduleId} failed on ${context.key}`, error);
+    },
+  );
+  for (const declaration of CORE_HOOK_KEYS) hooks.declare(declaration);
+  registerCoreHooks(hooks);
 
   const rateLimiter = new RateLimiter(new MemoryTokenBucketStore());
 
@@ -1911,6 +1940,7 @@ export async function bootstrap(): Promise<Platform> {
 
   return {
     jobs,
+    hooks,
     adCampaigns,
     ads: adService,
     storage: { provider: storageProvider, config: storageConfig },

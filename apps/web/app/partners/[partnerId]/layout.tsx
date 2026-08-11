@@ -46,8 +46,10 @@ export default async function PartnerLayout({
    */
   let contributed: NavigationDto[] = [];
   try {
-    const response = await apiFetch<NavigationDto[]>('/platform/navigation');
-    contributed = response.data.filter((item) => item.surface === 'partner');
+    // One rail, asked for by name — see the store shell for why this stopped
+    // being a filter in three browsers (**B-HOOK-001**).
+    const response = await apiFetch<NavigationDto[]>('/platform/navigation?shell=partner');
+    contributed = response.data;
   } catch {
     // The shell must render even when the API is down — a partner seeing the
     // skeleton rail is better than a partner seeing a stack trace.

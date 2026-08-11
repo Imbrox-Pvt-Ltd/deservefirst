@@ -57,8 +57,9 @@ export default async function DeveloperLayout({
    */
   let contributed: NavigationDto[] = [];
   try {
-    const response = await apiFetch<NavigationDto[]>('/platform/navigation');
-    contributed = response.data.filter((item) => item.surface === 'developer');
+    // One rail, asked for by name (**B-HOOK-001**).
+    const response = await apiFetch<NavigationDto[]>('/platform/navigation?shell=developer');
+    contributed = response.data;
   } catch {
     // The shell renders without them; a builder seeing the skeleton rail beats
     // a builder seeing a stack trace.

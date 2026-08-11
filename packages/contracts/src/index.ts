@@ -13,6 +13,7 @@ export * from './resource';
 export * from './module-manifest';
 export * from './capability';
 export * from './events';
+export * from './hooks';
 export * from './roles';
 export * from './urls';
 export * from './ui-extension';

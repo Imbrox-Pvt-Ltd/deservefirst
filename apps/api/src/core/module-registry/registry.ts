@@ -137,6 +137,23 @@ export class ModuleRegistry {
     return this.modules.get(moduleId);
   }
 
+  /**
+   * Whether this platform registered a module under that id.
+   *
+   * The hook engine's tier check (**B-HOOK-001** / §4.11.2) asks this: a
+   * registration claiming to be first-party is checked against the modules that
+   * actually loaded, rather than believed. Asked here rather than kept as a
+   * second list, because a copy would answer differently the first time a
+   * module was added — and the security boundary turns on the answer.
+   *
+   * Deliberately `modules`, not `enabled()`: a degraded module is still
+   * first-party, and refusing its hooks would be a second, silent failure on
+   * top of whatever degraded it.
+   */
+  has(moduleId: string): boolean {
+    return this.modules.has(moduleId);
+  }
+
   all(): readonly RegisteredModule[] {
     return [...this.modules.values()];
   }
