@@ -512,6 +512,44 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 45 — HookManager foundation (B-HOOK-001 / §4.11)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-12T13:00:00Z` |
+| ended_at | `2026-08-12T18:20:00Z` |
+| Wall | **5 hours 20 minutes** against a ≥20h pack. Fifteenth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules** (one new), 816 files · `pnpm run ci` **2085 tests, 0 fail** (was 2065) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · HookManager** | yes | B | Structured targets with string aliases, `HookContext`, global → entity → instance expansion, actions + filters, priority with registration-order tie-break, async, a catalogue of declared keys, and a tier gate that checks the caller **against the module registry** rather than believing the registration. 15 tests. |
+| **B · First call site** | yes — **and it is a fix** | B | `/platform/navigation?shell=` runs `admin.menu`. The rule that keeps partner entries out of a merchant's rail moved out of three browser shells into one registered handler (**B45-002**). |
+| **C · Partner tier** | yes | B | Partner-tier in-process registration is refused by the engine **and** by a new fitness rule, so it fails at review as well as at runtime. No key accepts partner tier; `GET /platform/hooks` says so out loud. |
+| **D · Dialect / adapter** | yes | B | **28/28**; no new SQL; API allowlist measured **empty**. |
+| **E · Pilot regression** | yes | B | Catalog import **1 created / 2 refused / 1 redirect** with the 301 following; redirect map import; four SEO writers write and render; stale-redirect report; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** after cleanup; acme-us facets **3/3/4** stable under a filter; Shirts **3**; gift card **−$10.00 → $39.99**, order 4999, card 0/used; request R32; page-2; blog 3; redirect DELETE 404; another partner's ads **404/404**. |
+| **F · Standards** | n/a | B | No UI copy touched — the shells changed only which URL they fetch. French **161 absent, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | The tier gate is the security stream: a partner registration is refused, and a claim of platform tier is checked against the modules that actually loaded. An engine with no tier port refuses everyone — it fails closed. Isolation smoke green; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**One rule kept in three browsers** (**B45-002**). The navigation endpoint returned every shell's entries to every caller, and all three admin shells filtered the list client-side — with a comment in the store shell describing the day its copy was missing and partner entries rendered in a merchant's admin. That is the closed-kernel shape §4.11 exists to remove: the knowledge belongs where the question is asked, and any fourth consumer started from the broken default.
+
+**I wrote a catalogue entry with no caller and took it out again** (**B45-003**). `admin.menu.entry` looked reasonable and was exactly the B40-005 / B43-005 shape — worse in a catalogue, because a catalogue is what an integrator trusts. One key, one call site, one handler.
+
+### Debt left explicit
+
+- **B45-001**: lifecycle (`entity.before_save` / `after_save`), form and list contribution, and dashboard widgets are **not** wired. Deliberately not declared ahead of their call sites.
+- **French 676 of 837 (80.8%)** — **161 absent, unchanged**; no new keys.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: 5 active / 25000**, plus one `b44-analyst-probe` disabled row (1000) that is **not mine**; and one all-null `products_seo` row on `untitled-product`, created 2026-08-11 07:53 — after my Batch 44 cleanup verified that table at 0, so it is the analyst's verification artefact. Reported, not deleted.
+- **The wall is 5h20m.** No stream was skipped.
+
+---
+
 **Batch 44 — catalog import foundation (B17-009 / B43-005)**
 
 | Field | Value |
