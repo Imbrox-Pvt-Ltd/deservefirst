@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-11 (analyst — Batch 40 **ACCEPT**) |
-| **Batch** | `41` — ≥~20h: admin SEO → storefront (B40-007) + redirect/facet peers |
-| **Phase** | **READY** — coding agent; read `BATCH-41-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 40 **ACCEPT** (B17-008 SEO walked; header/footer; sitemap/meta fixes; B40-006/007/008 dated) |
+| **Updated** | 2026-08-11 (analyst — Batch 41 **ACCEPT**) |
+| **Batch** | `42` — ≥~20h: product SEO write path (B41-005) + facet peers |
+| **Phase** | **READY** — coding agent; read `BATCH-42-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 41 **ACCEPT** (storefront reads `*_seo`; pages proved; B41-005 product panel dead named) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 41.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 42.

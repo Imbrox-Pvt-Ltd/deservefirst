@@ -514,6 +514,10 @@ export const EN: Catalogue = {
   // Shared chrome.
   'common.back': 'Back',
 
+  'product.seo.save': 'Save search listing',
+  'product.seo.saved': 'Search listing saved',
+  'product.seo.failed': 'Could not save the search listing.',
+
   // Partner · client stores. An agency's own view of the merchants it works
   // for, plus the two ways it gets access: a development store it builds and
   // hands over, or a request a merchant approves. The handover copy carries the

@@ -12,7 +12,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { archiveProduct, publishProduct, saveProduct } from '../app/actions/products';
+import { archiveProduct, publishProduct, saveProduct, saveProductSeo } from '../app/actions/products';
 
 
 import { ProductVariants } from './ProductVariants';
@@ -20,9 +20,11 @@ import type { ProductDto } from '../lib/types';
 import {
   Banner,
   BlockStack,
+  Button,
   Checkbox,
   DetailScreen,
   FieldPair,
+  InlineStack,
   MetafieldsPanel,
   Select,
   SeoPanel,
@@ -38,7 +40,25 @@ import {
 /** Panels this entity earned, in the order detailPanelsFor() returns them. */
 const PANELS = ['tags', 'metafields', 'seo', 'translations', 'timeline'] as const;
 
-export function ProductDetail({ handle, product }: { handle: string; product: ProductDto }) {
+export function ProductDetail({
+  handle,
+  product,
+  seo,
+}: {
+  handle: string;
+  product: ProductDto;
+  /**
+   * The merchant's stored search listing, or null when it could not be read.
+   *
+   * Null rather than a default object: "we do not know" and "they left it
+   * blank" look identical once both are empty strings, and only the first
+   * means the panel should not offer to save over something.
+   */
+  seo?: {
+    readonly title: string | null;
+    readonly description: string | null;
+  } | null;
+}) {
   const t = useTranslate();
   const router = useRouter();
 
@@ -47,8 +67,57 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
   const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
   const [tags, setTags] = useState<readonly string[]>([]);
-  const [seoTitle, setSeoTitle] = useState('');
-  const [seoDescription, setSeoDescription] = useState('');
+  /**
+   * The search listing, seeded from what the server already sent.
+   *
+   * **B41-005.** These were `useState('')` with no save path and no initial
+   * value: the panel opened blank whatever the merchant had stored, they typed,
+   * the preview updated, and pressing save wrote the product without them. Now
+   * they start from the record and go back to the API.
+   */
+  const [seoTitle, setSeoTitle] = useState(seo?.title ?? '');
+  const [seoDescription, setSeoDescription] = useState(seo?.description ?? '');
+  const [seoSaved, setSeoSaved] = useState({
+    title: seo?.title ?? '',
+    description: seo?.description ?? '',
+  });
+
+  const seoDirty =
+    seoTitle !== seoSaved.title || seoDescription !== seoSaved.description;
+
+  /**
+   * Saved on its own button, not with the product.
+   *
+   * The same separation the API enforces and pages already have: a merchant
+   * editing a price must not silently rewrite a meta description they tuned
+   * last week, and a form that posts everything is how that happens.
+   */
+  const saveSeo = () =>
+    startTransition(async () => {
+      const result = await saveProductSeo(handle, product.id, {
+        title: seoTitle.trim() === '' ? null : seoTitle,
+        description: seoDescription.trim() === '' ? null : seoDescription,
+        canonicalUrl: null,
+        noIndex: false,
+        noFollow: false,
+      });
+
+      if (!result.ok) {
+        setBanner({ tone: 'critical', message: result.error ?? t('product.seo.failed') });
+        return;
+      }
+
+      // From the RESPONSE, so a value the API normalised — a blank becoming
+      // null — is what the panel shows next, rather than what was typed.
+      const stored = {
+        title: result.data?.title ?? '',
+        description: result.data?.description ?? '',
+      };
+      setSeoSaved(stored);
+      setSeoTitle(stored.title);
+      setSeoDescription(stored.description);
+      setBanner({ tone: 'success', message: t('product.seo.saved') });
+    });
   const [locale, setLocale] = useState('fr-CA');
 
   // "Dirty" is a comparison against what was loaded, not a flag someone sets —
@@ -312,6 +381,11 @@ export function ProductDetail({ handle, product }: { handle: string; product: Pr
               onTitleChange={setSeoTitle}
               onDescriptionChange={setSeoDescription}
             />
+            <InlineStack>
+              <Button variant="primary" loading={pending} disabled={!seoDirty} onClick={saveSeo}>
+                {t('product.seo.save')}
+              </Button>
+            </InlineStack>
 
             <TranslationsPanel
               locales={[

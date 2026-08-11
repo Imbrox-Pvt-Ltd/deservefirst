@@ -13,7 +13,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { assertSeoValid } from '../../../../dist/modules/content/application/index.js';
+/**
+ * `assertSeoValid` moved to core in Batch 42 (**B42-001**): products needed the
+ * same rule, and a module may not reach into another module's application.
+ * The test follows the function rather than a re-export being left behind to
+ * keep this line working — a second name for one thing is how two copies start.
+ */
+import { assertSeoValid } from '../../../../dist/core/entity-toolkit/index.js';
 import {
   EMPTY_SEO,
   SEO_DESCRIPTION_MAX,

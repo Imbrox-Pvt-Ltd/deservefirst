@@ -11,7 +11,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { ProductDto } from '../../lib/types';
+import type { ProductDto, ProductSeoDto } from '../../lib/types';
 
 export interface ActionResult<T> {
   readonly ok: boolean;
@@ -178,4 +178,43 @@ export async function saveVariants(
   }[],
 ) {
   return write(handle, `/${id}/variants`, 'PATCH', { version, variants });
+}
+
+/**
+ * The product's search listing.
+ *
+ * **B41-005.** The panel has been on this screen since it was written, with a
+ * preview built by the server from core's own fallback rules — and no save. A
+ * merchant typed, watched the preview update, and lost it. This is the missing
+ * half, and it deliberately mirrors `savePageSeo`: the same PATCH shape, the
+ * same result type, the same revalidate. Two surfaces that behave differently
+ * for the same job is how a merchant learns to trust neither.
+ *
+ * Empty strings travel as-is rather than being stripped here. The API turns
+ * blank into null, which is what makes "clear this field" mean "go back to the
+ * product's own description" — deciding that in two places would let the ends
+ * disagree.
+ */
+export async function saveProductSeo(
+  handle: string,
+  productId: string,
+  fields: {
+    title: string | null;
+    description: string | null;
+    canonicalUrl: string | null;
+    noIndex: boolean;
+    noFollow: boolean;
+  },
+): Promise<ActionResult<ProductSeoDto>> {
+  try {
+    const response = await apiFetch<ProductSeoDto>(`/catalog/products/${productId}/seo`, {
+      method: 'PATCH',
+      body: JSON.stringify(fields),
+    });
+    revalidatePath(`/store/${handle}/products/${productId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not save the search listing.' };
+  }
 }

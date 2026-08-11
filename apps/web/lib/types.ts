@@ -66,6 +66,16 @@ export interface ProductDto {
  * storefront will use — so what a merchant is shown is what will actually be
  * rendered rather than a mock-up that agrees with it by coincidence.
  */
+/**
+ * A product's search listing.
+ *
+ * Structurally identical to `PageSeoDto` and named separately on purpose: the
+ * two endpoints are free to diverge — a product's preview carries its own
+ * storefront URL and its own fallback description — and an alias would hide the
+ * day one of them gains a field the other does not.
+ */
+export type ProductSeoDto = PageSeoDto;
+
 export interface PageSeoDto {
   readonly title: string | null;
   readonly description: string | null;

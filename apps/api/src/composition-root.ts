@@ -2200,7 +2200,21 @@ export async function bootstrap(): Promise<Platform> {
     // The store is passed explicitly rather than read from context here, so a
     // worker outside a request can build one too.
     productServiceFor: (storeId) =>
-      new ProductService(products, toolkitPorts, storeId as never),
+      new ProductService(
+        products,
+        toolkitPorts,
+        storeId as never,
+        /**
+         * The product's search listing, in the table the toolkit provisions.
+         *
+         * Supplied here rather than left optional in practice: the port is
+         * optional on the service so a caller without a satellite table still
+         * works, and a merchant on this platform always has one. Omitting it
+         * is what B41-005 looked like from the outside — a panel that saved
+         * nowhere.
+         */
+        new SqlSeoRepository(executor, 'products_seo', dialect),
+      ),
     collectionServiceFor: (storeId) =>
       new CollectionService(collections, collectionToolkit, storeId as never),
     customerServiceFor: (storeId) =>
@@ -2238,7 +2252,25 @@ export async function bootstrap(): Promise<Platform> {
        */
       giftCardsController({ giftCards: giftCardService }),
       catalogController({
-        productServiceFor: (storeId) => new ProductService(products, toolkitPorts, storeId as never),
+        /**
+         * The SEO port is supplied here too, and that is the whole of B42-002.
+         *
+         * `productServiceFor` exists twice — once on the platform services
+         * object and once for this controller — and wiring only the first left
+         * the ROUTES without a satellite table while everything else looked
+         * correct. The PATCH answered 200 with the fields it had been given and
+         * wrote nothing, because `saveSeo` treated a missing port as "nothing
+         * to do". Two construction sites for one service is the underlying
+         * problem; `saveSeo` refusing to report success it cannot deliver is
+         * what makes the next one visible.
+         */
+        productServiceFor: (storeId) =>
+          new ProductService(
+            products,
+            toolkitPorts,
+            storeId as never,
+            new SqlSeoRepository(executor, 'products_seo', dialect),
+          ),
         collectionServiceFor: (storeId) =>
           new CollectionService(collections, collectionToolkit, storeId as never),
       }),

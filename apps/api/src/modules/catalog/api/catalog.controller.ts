@@ -18,6 +18,7 @@ import type { CollectionService, CreateProductInput, ProductService } from '../a
 import { productResource } from '../contracts';
 import { ProductInvariantError, type Collection, type Condition } from '../domain';
 import { toProductDto } from './product.controller';
+import { buildSeoPreview } from '../../../core/entity-toolkit';
 
 export interface CatalogServices {
   productServiceFor(storeId: string): ProductService;
@@ -72,6 +73,81 @@ export function catalogController(services: CatalogServices): ModuleController {
       path: '/products/:id/detail',
       permission: 'catalog.read',
       handle: async (request) => toProductDto(await products(request).get(request.params.id!)),
+    },
+    {
+      /**
+       * The product's search listing, read separately from the product.
+       *
+       * Separate because it is edited separately — the detail screen's SEO
+       * panel saves without touching the title or the price, and a product
+       * save must not silently rewrite a meta description somebody tuned. The
+       * same shape the content module uses for pages, deliberately: two
+       * surfaces that behave differently for the same job is how a merchant
+       * learns not to trust either.
+       */
+      method: 'GET',
+      path: '/products/:id/seo',
+      permission: 'catalog.read',
+      handle: async (request) => {
+        const service = products(request);
+        const product = await service.get(request.params.id!);
+        const seo = await service.seoFor(product.id);
+        return {
+          ...seo,
+          // The preview the merchant is deciding against, built by core's own
+          // rules — including the warnings about what a search engine will do
+          // with what they typed.
+          preview: buildSeoPreview({
+            seo,
+            fallbackTitle: product.title,
+            fallbackDescription: product.description ?? '',
+            storefrontUrl: `/products/${product.handle}`,
+          }),
+        };
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/products/:id/seo',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        const { body } = request;
+        /**
+         * Blank means "go back to the derivation", not "publish nothing".
+         *
+         * Clearing a field in the admin posts `""`. Storing that as a value
+         * would blank the page's description rather than restoring the one the
+         * product implies — the same normalisation the storefront's read does
+         * from the other side, and B40-007's per-field rule depends on both
+         * ends agreeing.
+         */
+        const text = (value: unknown): string | null => {
+          if (value === undefined || value === null) return null;
+          const trimmed = String(value).trim();
+          return trimmed === '' ? null : trimmed;
+        };
+
+        const service = products(request);
+        const saved = await service.saveSeo(request.params.id!, {
+          title: text(body.title),
+          description: text(body.description),
+          canonicalUrl: text(body.canonicalUrl),
+          ogImageUrl: text(body.ogImageUrl),
+          noIndex: body.noIndex === true,
+          noFollow: body.noFollow === true,
+        });
+
+        const product = await service.get(request.params.id!);
+        return {
+          ...saved,
+          preview: buildSeoPreview({
+            seo: saved,
+            fallbackTitle: product.title,
+            fallbackDescription: product.description ?? '',
+            storefrontUrl: `/products/${product.handle}`,
+          }),
+        };
+      },
     },
     {
       method: 'PATCH',

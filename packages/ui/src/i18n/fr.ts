@@ -291,6 +291,9 @@ export const FR: Catalogue = {
 
   // Cartes-cadeaux
   'common.back': 'Retour',
+  'product.seo.save': 'Enregistrer la fiche de recherche',
+  'product.seo.saved': 'Fiche de recherche enregistrée',
+  'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',
   'partnerStores.title': 'Boutiques clientes',
   'partnerStores.empty.title': 'Aucune boutique cliente',
   'partnerStores.empty.body':

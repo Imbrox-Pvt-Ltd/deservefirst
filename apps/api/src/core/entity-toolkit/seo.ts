@@ -30,6 +30,65 @@ export const EMPTY_SEO: SeoFields = {
 export const SEO_TITLE_MAX = 60;
 export const SEO_DESCRIPTION_MAX = 160;
 
+/**
+ * Where an entity's search listing is read and written.
+ *
+ * **B42-001.** This lived in the content module beside pages, which was fine
+ * while pages were the only entity with a write path. Products needed the same
+ * two methods and the same validation, and a module may not reach into another
+ * module's application (§14.1) — so the port moves to core, where `SeoFields`,
+ * `EMPTY_SEO` and `buildSeoPreview` already are. `SqlSeoRepository` already
+ * satisfies it for any table.
+ */
+export interface SeoPort {
+  get(ownerId: string): Promise<SeoFields>;
+  put(ownerId: string, fields: SeoFields): Promise<void>;
+}
+
+/**
+ * Refuses SEO fields that cannot be stored or cannot be honoured.
+ *
+ * Deliberately NOT a length check against the advisory maximums. A title
+ * longer than 60 characters is a choice a search engine truncates, not an error
+ * the platform gets to block — `buildSeoPreview` warns about it and the
+ * merchant decides. What is refused is an amount of text that means something
+ * pasted a document into the field, and a canonical URL that is not a URL:
+ * that one reaches a `<link rel="canonical">`, and a malformed value there
+ * points a crawler at nothing.
+ */
+export function assertSeoValid(fields: SeoFields): void {
+  const tooLong = (value: string | null, limit: number) => (value ?? '').length > limit;
+
+  // Ten times the advisory limit: comfortably past "they went long on purpose"
+  // and into "something pasted a document in here".
+  if (tooLong(fields.title, SEO_TITLE_MAX * 10)) {
+    throw Object.assign(new Error('That title is too long to store.'), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: 'title',
+    });
+  }
+  if (tooLong(fields.description, SEO_DESCRIPTION_MAX * 10)) {
+    throw Object.assign(new Error('That meta description is too long to store.'), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: 'description',
+    });
+  }
+  if (fields.canonicalUrl) {
+    try {
+      const url = new URL(fields.canonicalUrl);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme');
+    } catch {
+      throw Object.assign(new Error('A canonical URL must be a full http or https address.'), {
+        status: 422,
+        code: 'validation_failed',
+        pointer: 'canonicalUrl',
+      });
+    }
+  }
+}
+
 export interface SeoPreview {
   readonly title: string;
   readonly url: string;

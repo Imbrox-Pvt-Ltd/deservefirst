@@ -58,22 +58,22 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `41` |
-| **Title** | ≥20h: admin SEO → storefront (B40-007) + redirect/facet peers |
-| **Status** | `WAITING_ANALYST_VERIFY` — coding agent done |
-| **Gaps in scope** | B40-007 storefront reads `*_seo`; B40-006 redirect target honesty; B40-008 facet-peer slice; preserve header/footer + sitemap + Products facets + gift-card. |
-| **Detail brief** | `docs/parity/batches/BATCH-41-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `42` |
+| **Title** | ≥20h: product SEO write path (B41-005) + facet peers |
+| **Status** | `READY` — coding agent |
+| **Gaps in scope** | B41-005 ProductDetail SeoPanel dead control; B40-008 remainder (8 lists); preserve page SEO merge + header/footer + sitemap + Products facets + gift-card. |
+| **Detail brief** | `docs/parity/batches/BATCH-42-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, §3.14 / R24, §3.5–§3.20, **§3.6.1 ≥~20h**, **§3.10 / R17**, **§4.9 / R20**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.22 |
 | **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French; gift-card liability charts |
 
-**Previous batch:** `40` — **ACCEPT** B17-008 walked; B40-005 header/footer; sitemap/meta/JSON-LD fixes; B40-006/007/008 dated open. Wall ~6h40m (A complete → not R9).  
-**Queued next after 41:** French human-authored (B38-003); B17-009 migration/import; residual.  
+**Previous batch:** `41` — **ACCEPT** B40-007 storefront reads `*_seo` (pages proved); B41-002 literal tables; 2 facet peers; B41-005 product panel dead (named); B41-003 redirect framing corrected. Wall ~5h20m (A complete → not R9).  
+**Queued next after 42:** French human-authored (B38-003); B17-009 migration/import; stale-redirect report surface.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
-**Analyst note:** Batches 31–40 walls all ≪20h — human should revisit §3.6.1.
+**Analyst note:** Batches 31–41 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-11 Batch 40 ACCEPT:** sitemap 1/5/7/2/3/1; header×8 footer×2; Soft and breathable meta; debt 0/0/0; dialect 28/28; B40-007 confirmed open. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-11 Batch 41 ACCEPT:** PATCH page SEO → storefront title/meta/og; per-field fallback; debt 0/0/0; dialect 28/28; B41-005 confirmed open. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -84,24 +84,23 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-41-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-42-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.14 / R24**, **§3.10**, **§4.9 / R20**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.22**  
 4. ADR 0002 · ADR 0007  
-5. Gaps **B40-007**, **B40-006**, **B40-008**; do not regress Batch 40 SEO/header  
+5. Gaps **B41-005**, **B40-008**; do not regress Batch 41 page SEO  
 
-### Implementation rules (Batch 41)
+### Implementation rules (Batch 42)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Wire admin SEO records into storefront meta/og (B40-007) with fallback.  
-3. **Stream B:** Redirect target validation progress (B40-006).  
-4. **Stream C:** Facet peers slice preferred (B40-008).  
-5. Preserve header/footer, sitemap validation, Products facets, gift-card, request R32, allowlist 0/0/0.  
-6. Do **not** machine-fill French.  
-7. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+2. **Stream A:** Product SEO write path so SeoPanel saves and storefront shows it (B41-005).  
+3. **Stream B:** Facet peers remainder preferred.  
+4. Preserve page SEO per-field merge, header/footer, sitemap, Products facets, gift-card, request R32, allowlist 0/0/0.  
+5. Do **not** machine-fill French.  
+6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
 
-1. Pre-handoff smoke + browser proof that admin SEO edit appears on storefront.  
+1. Pre-handoff smoke + browser proof product SEO save → storefront.  
 2. Status → `WAITING_ANALYST_VERIFY`.  
 3. Fill Coding agent filled fields.  
 4. Write **exactly BLOCK B** to `docs/parity/handoff/BLOCK-B.md`.  
@@ -117,24 +116,24 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 41: ≥~20h — admin SEO → storefront (B40-007) + redirect/facet peers.
+Current batch = Batch 42: ≥~20h — product SEO write path (B41-005) + facet peers.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-41-AGENT-BRIEF.md.
-Make storefront read admin SEO records (meta/og) with entity-description fallback;
-advance redirect target honesty (B40-006) and/or peer lists onto /facets (B40-008);
-keep header/footer, sitemap kinds, Products facets, gift-card apply, request reason/params,
-collection facets, apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve,
-payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-42-AGENT-BRIEF.md.
+Make ProductDetail SeoPanel persist to products_seo (mirror pages) and prove storefront meta/og;
+advance remaining peer lists onto /facets; keep page SEO merge, header/footer, sitemap,
+Products facets, gift-card apply, request reason/params, collection facets,
+apps/api allowlist 0/0/0, dialect:check, translation-keys-resolve, payableMinor,
+ListEngine page-2, LIVE_ARTICLE, pilots, isolation + ads.decide green.
 Do not machine-fill French. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-41-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-42-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.14, §4.9, §4.10, §4–§6, §9.20–§9.22
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B40-007, B40-006, B40-008)
+- docs/parity/GAP-REGISTER.md (B41-005, B40-008)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -146,24 +145,24 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 41
+batch: 42
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B40-007 admin SEO on storefront; …»
+gaps_claimed_fixed: «e.g. B41-005 product SEO save; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
 tests_run:
 - «command → result»
 browser_verify_steps:
-1. «admin SEO edit appears in storefront meta/og»
-2. «redirect target / facet peers progress»
-3. «header/footer + sitemap + Products facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
+1. «product SEO save appears on storefront meta/og»
+2. «facet peers progress»
+3. «page SEO + header/footer + sitemap + Products facets + gift-card + request R32 + page-2 + LIVE_ARTICLE + payableMinor + pilots + isolation + ads.decide»
 seed_credentials_used: «dev@acme.test / …»
 started_at: «ISO»
 ended_at: «ISO»
 risks_or_followups: «wall vs ≥20h; …»
 extensibility_note: «…»
-standards_self_check: «R1–R32 … especially R24 / R20 / R22 / R30 / R9»
+standards_self_check: «R1–R32 … especially R5 / R24 / R20 / R22 / R30 / R9»
 ### END_PARITY_HANDOFF
 ```
 
@@ -172,13 +171,13 @@ standards_self_check: «R1–R32 … especially R24 / R20 / R22 / R30 / R9»
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.14 / R24** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify admin SEO reaches storefront; redirect/facet claims; header/footer + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
-3. Confirm QueryGuard not bypassed; API allowlist still 0; SEO reads store-scoped.  
-4. Spot-check meta/og after admin edit vs entity fallback.  
+2. Verify product SEO save → storefront; facet peers; page SEO + header/footer + facets + gift-card + request R32 not regressed; **≥~20h** wall honesty.  
+3. Confirm QueryGuard not bypassed; API allowlist still 0; SEO writes store-scoped.  
+4. Spot-check blank-as-absent merge still holds.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear.  
 6. Give coder **concrete** feedback.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 41 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 42 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -193,7 +192,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.14 / R24, §4.10 / R30, §4.6, §4.9, §9.20–§9.22).
-Verify admin SEO → storefront (B40-007); redirect/facet peers if claimed; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Verify product SEO write path (B41-005); facet peers if claimed; page SEO; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear.** Give coder concrete feedback.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -209,16 +208,16 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 41
+batch: 42
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R24, R30, R10, R7, R9, R22 — or none»
+reject_codes: «e.g. R5, R24, R30, R10, R7, R9, R22 — or none»
 evidence:
-- «admin SEO on storefront + redirect/facets + header/sitemap/gift-card regression + pilots + isolation + wall vs ≥20h»
+- «product SEO save + facets + page SEO/header/gift-card regression + pilots + isolation + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 41|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 42|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
@@ -226,6 +225,17 @@ gap_register_updated: yes
 
 ---
 
+## Analyst filled fields (Batch 41 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Page SEO PATCH → storefront title/meta/og; per-field fallback; debt 0/0/0; dialect 28/28; B41-005 product panel dead confirmed; wall ~5h20m not R9. |
+| Feedback for coder | Batch **42**: **B41-005** product SEO write (centerpiece). Keep page SEO merge. Soft: human revisit §3.6.1; French human-only; B17-009. |
+
+---
+
+## Analyst filled fields (Batch 40 — ACCEPT)
 ## Analyst filled fields (Batch 40 — ACCEPT)
 
 | Field | Value |

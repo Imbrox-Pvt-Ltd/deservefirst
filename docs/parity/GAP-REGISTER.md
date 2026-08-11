@@ -258,5 +258,5 @@ Append-only. One row per finding. Fix in batches; re-verify before the next batc
 - [`batches/BATCH-38-AGENT-BRIEF.md`](./batches/BATCH-38-AGENT-BRIEF.md) — Batch 38 **ACCEPT**: Settings/Themes i18n; B28-STD-001/002 closed
 - [`batches/BATCH-39-AGENT-BRIEF.md`](./batches/BATCH-39-AGENT-BRIEF.md) — Batch 39 **ACCEPT**: B28-STD-003 facets; Order vocab; product i18n slice
 - [`batches/BATCH-40-AGENT-BRIEF.md`](./batches/BATCH-40-AGENT-BRIEF.md) — Batch 40 **ACCEPT**: B17-008 SEO walked; header/footer; B40-006/007/008 dated
-- [`batches/BATCH-41-AGENT-BRIEF.md`](./batches/BATCH-41-AGENT-BRIEF.md) — Batch 41 **READY**: B40-007 admin SEO → storefront + redirect/facet peers
-- [`batches/BATCH-41-AGENT-BRIEF.md`](./batches/BATCH-41-AGENT-BRIEF.md) — Batch 41 **WAITING_ANALYST_VERIFY**: B40-007 closed; redirect framing corrected; 2 facet peers
+- [`batches/BATCH-41-AGENT-BRIEF.md`](./batches/BATCH-41-AGENT-BRIEF.md) — Batch 41 **ACCEPT**: B40-007 SEO read; 2 facet peers; B41-005 product panel dead named
+- [`batches/BATCH-42-AGENT-BRIEF.md`](./batches/BATCH-42-AGENT-BRIEF.md) — Batch 42 **READY**: B41-005 product SEO write + facet peers

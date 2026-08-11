@@ -10,10 +10,10 @@ import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst
 
 import {
   EMPTY_SEO,
-  SEO_DESCRIPTION_MAX,
-  SEO_TITLE_MAX,
+  assertSeoValid,
   redirectForHandleChange,
   type SeoFields,
+  type SeoPort,
   type ToolkitPorts,
   type UrlRedirect,
 } from '../../../core/entity-toolkit';
@@ -78,39 +78,6 @@ export interface EntryRepository {
  * is not a URL, and text long enough to be a paste accident rather than a
  * description.
  */
-export function assertSeoValid(fields: SeoFields): void {
-  const tooLong = (value: string | null, limit: number) => (value ?? '').length > limit;
-
-  // Ten times the advisory limit: comfortably past "they went long on purpose"
-  // and into "something pasted a document in here".
-  if (tooLong(fields.title, SEO_TITLE_MAX * 10)) {
-    throw Object.assign(new Error('That page title is too long to store.'), {
-      status: 422,
-      code: 'validation_failed',
-      pointer: 'title',
-    });
-  }
-  if (tooLong(fields.description, SEO_DESCRIPTION_MAX * 10)) {
-    throw Object.assign(new Error('That meta description is too long to store.'), {
-      status: 422,
-      code: 'validation_failed',
-      pointer: 'description',
-    });
-  }
-  if (fields.canonicalUrl) {
-    try {
-      const url = new URL(fields.canonicalUrl);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme');
-    } catch {
-      throw Object.assign(new Error('A canonical URL must be a full http or https address.'), {
-        status: 422,
-        code: 'validation_failed',
-        pointer: 'canonicalUrl',
-      });
-    }
-  }
-}
-
 export class ContentNotFoundError extends Error {
   readonly status = 404;
   constructor(what: string, id: string) {
@@ -120,11 +87,6 @@ export class ContentNotFoundError extends Error {
 }
 
 /** Where a page's search listing is stored, and where its redirects go. */
-export interface SeoPort {
-  get(ownerId: string): Promise<SeoFields>;
-  put(ownerId: string, fields: SeoFields): Promise<void>;
-}
-
 export interface RedirectPort {
   record(redirect: UrlRedirect): Promise<void>;
 }

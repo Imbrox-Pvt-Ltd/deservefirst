@@ -14,7 +14,15 @@ import {
 } from '@deservefirst/contracts';
 
 import { productResource } from '../contracts';
-import { describeChange, diffFields, type ToolkitPorts } from '../../../core/entity-toolkit';
+import {
+  EMPTY_SEO,
+  assertSeoValid,
+  describeChange,
+  diffFields,
+  type SeoFields,
+  type SeoPort,
+  type ToolkitPorts,
+} from '../../../core/entity-toolkit';
 
 export type { ToolkitPorts };
 import {
@@ -76,7 +84,65 @@ export class ProductService {
     private readonly repository: ProductRepository,
     private readonly toolkit: ToolkitPorts,
     private readonly storeId: StoreId,
+    /**
+     * Where this product's search listing lives (**B41-005**).
+     *
+     * Optional for the reason the content module's is: a store without the
+     * satellite table wired simply has no overrides, and every read falls back
+     * to what the product itself says. It is NOT optional in the composition
+     * root — see there.
+     */
+    private readonly seo?: SeoPort,
   ) {}
+
+  /**
+   * The search listing a merchant typed for this product.
+   *
+   * `get` first, so a product in another store 404s before its SEO row is
+   * read — the satellite table is keyed by owner id, and an id is guessable.
+   */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.get(id);
+    return this.seo ? this.seo.get(id) : EMPTY_SEO;
+  }
+
+  /**
+   * Saves the search listing.
+   *
+   * Separate from `update` for the same reason it is separate for pages: these
+   * are the fields a merchant tunes for search, and saving the product's title
+   * or price must not quietly rewrite a meta description somebody worked on.
+   *
+   * **B41-005 is what this closes.** The panel has been on the product screen
+   * since it was written — with a live preview built from core's own rules —
+   * and had nowhere to save to. A merchant typed, watched the preview update,
+   * pressed save, and lost it.
+   */
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.get(id);
+    assertSeoValid(fields);
+
+    /**
+     * No port means this cannot be saved, and saying so is the point.
+     *
+     * The first version did `if (this.seo) await …` and returned the fields
+     * either way — so a service built without a satellite table answered 200
+     * with the merchant's text and stored nothing. That is B41-005's shape
+     * exactly, one layer down: a surface reporting success it did not deliver.
+     * It happened here because `productServiceFor` exists in two places and
+     * only one was wired (**B42-002**), and it was invisible until the database
+     * was checked rather than the response.
+     */
+    if (!this.seo) {
+      throw Object.assign(new Error('This store cannot store search listings for products.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+
+    await this.seo.put(id, fields);
+    return fields;
+  }
 
   async list(query: ListQuery): Promise<Connection<Product>> {
     return this.repository.list(query);

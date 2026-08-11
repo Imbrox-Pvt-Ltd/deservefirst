@@ -9,7 +9,7 @@
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { ProductDto } from '../../../../../lib/types';
+import type { ProductDto, ProductSeoDto } from '../../../../../lib/types';
 
 export default async function ProductDetailPage({
   params,
@@ -20,7 +20,24 @@ export default async function ProductDetailPage({
 
   try {
     const response = await apiFetch<ProductDto>(`/catalog/products/${id}/detail`);
-    return <ProductDetail handle={handle} product={response.data} />;
+
+    /**
+     * The search listing, asked for separately (**B41-005**).
+     *
+     * Separate because it is SAVED separately — the same split pages have —
+     * and because the response carries the server-built preview, so the panel
+     * shows what core's own rules say the page will look like rather than a
+     * second guess assembled in the browser.
+     *
+     * A failure here costs the merchant their SEO fields, not the product
+     * screen: the panel opens on the derivation, which is what it showed
+     * before this existed.
+     */
+    const seo = await apiFetch<ProductSeoDto>(`/catalog/products/${id}/seo`)
+      .then((result) => result.data)
+      .catch(() => null);
+
+    return <ProductDetail handle={handle} product={response.data} seo={seo} />;
   } catch (error) {
     const notFound = isNotFound(error);
     return (
