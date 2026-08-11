@@ -491,6 +491,45 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 44 — catalog import foundation (B17-009 / B43-005)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-12T05:00:00Z` |
+| ended_at | `2026-08-12T12:35:00Z` |
+| Wall | **7 hours 35 minutes** against a ≥20h pack. Fourteenth consecutive pack under the floor, and the longest since Batch 40. |
+| CI | `pnpm check` **39 rules**, 811 files · `pnpm run ci` **2065 tests, 0 fail** (was 2036) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Catalog import** | yes — **foundation landed** | B | `POST /catalog/products/import`; every row through the same `ProductService.create` a typed product uses; per-row refusal for a missing title, a missing/ambiguous/negative price, an old URL that is not a path, and a row that would be a second product at a taken address. A real screen with a per-line report, reached from the list — the Import control that was removed for doing nothing is back now that a route serves it. |
+| **B · URL / 301 preservation** | yes — **both halves** | B | Products carry their old address and get a 301. `POST /storefront/url-redirects/import` takes the rest of a moved store's map — collections, posts, campaign links — reusing every refusal `create` already makes. |
+| **C · CSV kit honesty** | yes — **B43-005 closed** | B | The parse half has a caller and **9 new tests** against real spreadsheet shapes. The export half and the bulk-operation types are **removed with their tests**: no route serves a CSV out, no background bulk runner exists. |
+| **D · Dialect / adapter** | yes | B | **28/28**; the import writes through `ProductService` and the adapter; API allowlist measured **empty**. |
+| **E · Pilot regression** | yes | B | All four SEO writers write and render; per-field fallback; stale-redirect report; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** after cleanup; Products facets **3/3/4** stable under a filter; Shirts **3**; gift-card apply **$49.99 − $10.00 = $39.99**, order 4999, card 0/used; request R32; page-2; blog 3; redirect DELETE 404; R22 **404/404** on another partner's ads. |
+| **F · Standards** | yes | B | 17 new keys, **English and French both**. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | The import is store-scoped: `X-Store-Id` for another store is **409**, and nothing was written there. Isolation smoke green; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**Two silent losses, both found by looking rather than by reading the response** (**B44-004**). `Body (HTML)` — the header the commonest product export writes — matched no alias, so every description was dropped while every row reported *created*; found in the table. And re-running the same file, which is exactly the workflow this path is for, produced a **duplicate catalogue** with `-2` handles. Both are the import claiming to have done something it had not, which is the same defect this run of batches keeps finding in new clothes. The general fix is the third change: **columns the import cannot read are now named in the report**, so the next dropped column is visible without having been anticipated.
+
+**"0 tests" in B43-005 was wrong** (**B44-003**). The CSV kit had no callers — that was right — but it *was* tested, in `apps/api/tests/`, which I missed by grepping `apps/api/src` only. It strengthens the removal rather than weakening it: tested code with no callers is the B40-005 shape at its most convincing.
+
+### Debt left explicit
+
+- **B44-001**: images, variants, tags, collection membership, metafields and inventory are not imported — each named in the report rather than dropped silently. Re-import refuses rather than updates; matching-and-updating needs decisions a CSV does not carry.
+- **B44-002**: `JobRunner` is cron-only, so both imports run in-request and are bounded — **500** product rows, **2000** redirect rules — refusing above the line with the number.
+- **French 676 of 837 (80.8%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: 5 live / 25000**, measured after cleanup.
+- **The wall is 7h35m.** No stream was skipped.
+
+---
+
 **Batch 43 — collection/article SEO write (B42-003) + stale-redirect surface**
 
 | Field | Value |
