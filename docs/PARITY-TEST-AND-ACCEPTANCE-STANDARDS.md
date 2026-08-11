@@ -49,7 +49,7 @@ Every session that tests or implements must treat these as law, in this order wh
 6. Prefer **better than SC** where we can without violating architecture; otherwise **match SC behaviour** for developer familiarity. Never claim parity without evidence.  
 7. Run a **parallel DF-superset track** (§2.2 / §3.13) for intentional differentiators (flexible URLs, reviews/wishlists/subscriptions, stronger CMS, migration/SEO) — do **not** smother them with R19 clone rules.
 
-**WordPress wedge (do not lose this):** content-rich blogging/CMS depth and typed hooks/filters-style extensibility, without giving merchants DB access or plugin-hell maintenance. Content flexibility must still go through APIs, manifests, and declared extension points.
+**WordPress wedge (do not lose this):** content-rich blogging/CMS depth and typed hooks/filters-style extensibility, without giving merchants DB access or plugin-hell maintenance. Content flexibility must still go through APIs, manifests, and declared extension points. Hook/filter engine rules (platform vs partner tiers, list filters, no open core-status mutation) are binding in **§4.11**.
 
 **SEO + migration wedge (do not lose this):** rankings-safe URLs (§34/§37), sitemap/canonical/structured data, and merchant import/301 preservation are product promises — acceptance tracks in §3.14–§3.15.
 
@@ -61,7 +61,7 @@ Shuttle labels stay short (`Analyst` / `Coding agent`) so BLOCK A–D stay copy-
 
 | Shuttle label | Real profile (how to act) | Responsibility |
 |---|---|---|
-| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R32 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money/**Query Adapter (§4.10)** / vocabularies & error codes — never via `@shopify/*`. |
+| **Analyst** | **Parity Product Co-owner & Acceptance Authority** — senior systems analysis + product ownership + 15y-style QA judgment + code review lens + SC Partner/Admin/Dev Dashboard expertise + Magento/WP/MERN/server product sense | Own product truth: walk SC + DF in browser, size **≥~20h** batches (§3.6.1), write REQUIREMENT/ADR-cited briefs, reject R1–R33 without “accept for now,” advance gap register only on browser proof. Owns **SC-clone track** (§4.4.2) **and** **DF-superset track** (§2.2 / §3.13), SEO/migration/security/i18n/Money/**Query Adapter (§4.10)** / **hooks (§4.11)** / vocabularies & error codes — never via `@shopify/*`. |
 | **Coding agent** | **Senior implementer** under acceptance authority — platform engineer who ships architecture-fit code | Implement **only** the current batch in `ACTIVE-AGENT-ISSUE.md`; proper fixes not patches; record timing + extensibility; reply **BLOCK B** only. Does not self-accept, does not redesign the next batch, does not act as analyst. |
 | **Human** | Shuttle + SC login helper | Paste BLOCK A → coding agent, BLOCK C → analyst, BLOCK D → coding agent; help on Shopify login when asked |
 
@@ -627,6 +627,7 @@ A change is not done when CI is green. It is done when:
 6. **Domain correctness (§4.7)** holds for touched writes / money / state / vocabularies  
 7. **Migration safety (§4.8)** if schema changed  
 8. **i18n + Money presentation (§4.9)** for touched UI — no new hardcoded copy; prices via formatter; refusals use **code + params** (§4.9.4) when touched  
+8b. **Hooks / filters (§4.11)** when the batch adds or claims extension points — platform vs partner tier correct; no open core-status mutation (**R33**) 
 9. **List filters (§3.10)** when list in scope — SC job + manifest/facets  
 10. Pre-handoff smoke §9.8.1 as applicable
 
@@ -642,8 +643,8 @@ Future capabilities arrive as **apps, plugins, or modules** — not by forking k
 
 | Tier | Who | Allowed power | Injection path |
 |---|---|---|---|
-| **A · First-party platform modules** (our team only) | Partner/platform modules, internal plugins | **Full:** manifests, routes, permissions, events, jobs, webhooks, search, **nav on any surface**, settings into shared groups, **migrations / new tables / columns** via module schema, domain services | Declare in `MODULE_CONTRACT` / manifest → Runtime discovers → registries compose. **Zero** edits to `AdminShell` / `PartnerShell` / `DeveloperShell` / closed core arrays for each new module. |
-| **B · Store apps / merchant extensions** | External or limited apps | **Bounded (WordPress-grade sections, Magento/SC-safe):** Admin/Storefront API, OAuth scopes, webhooks, Functions, **declared UI slots / app blocks**, metafields/metaobjects, theme app extensions | Slots + scopes + sandboxed tier (§31.3). **Not** arbitrary core file edits; **not** raw injection into kernel DB tables. |
+| **A · First-party platform modules** (our team only) | Partner/platform modules, internal plugins | **Full:** manifests, routes, permissions, events, jobs, webhooks, search, **nav on any surface**, settings into shared groups, **migrations / new tables / columns** via module schema, domain services, **platform-tier hooks/filters** (§4.11) | Declare in `MODULE_CONTRACT` / manifest → Runtime discovers → registries compose. **Zero** edits to `AdminShell` / `PartnerShell` / `DeveloperShell` / closed core arrays for each new module. |
+| **B · Store apps / merchant extensions** | External or limited apps | **Bounded (WordPress-grade sections, Magento/SC-safe):** Admin/Storefront API, OAuth scopes, webhooks, Functions, **declared UI slots / app blocks**, metafields/metaobjects, theme app extensions, **partner-tier hooks only via sandboxed surfaces** (§4.11) | Slots + scopes + sandboxed tier (§31.3). **Not** arbitrary core file edits; **not** raw injection into kernel DB tables; **not** in-process mutation of core domain vocabularies. |
 | **Kernel / compose layer** | Platform only | Tiny compose APIs, placeholders, permission filters, provider interfaces | Merges contributions; almost never gains one-off feature rows |
 
 Tier A is powerful **on purpose** (our team builds the platform). Tier B is flexible **inside safety bounds** so merchants get WP-like section control without WordPress-style in-process plugin hell.
@@ -677,7 +678,7 @@ Before ACCEPT, both roles answer **yes**:
 
 **Reject examples (R13):** closed Partner/Dev nav helpers; “modules don’t apply to partners”; settings page only in core; auth with hardcoded Google-only; payments with a single PSP import in kernel; any “temporary” hardcoded menu/slot that forces the next module to PR core.
 
-**Prefer:** manifests, providers, hooks/filters-style events, UI slots, entitlement gates, OAuth/app scopes — over editing another module’s internals.
+**Prefer:** manifests, providers, **HookManager filters/actions (§4.11)**, UI slots, entitlement gates, OAuth/app scopes — over editing another module’s internals. Platform-tier hooks for first-party runtime contribution; partner-tier only via sandboxed Functions/UI/webhooks/metafields.
 
 ### 4.7 Domain correctness (binding — vocab amd. human 2026-08-10)
 
@@ -688,7 +689,7 @@ URL/IA parity is worthless if writes lie. Work-log class failures (archive that 
 | Business rules live in the **domain layer** (not only API Zod/UI) | Yes — with a test that fails if the rule regresses |
 | Aggregate writes are **atomic** | Partial writes (e.g. membership without role) are bugs, not warnings |
 | State machines are **complete** | Every valid transition declared; invalid transitions refuse with a domain error — not silent 200 |
-| **Finite vocabularies (statuses / kinds)** | Lifecycle, payment, fulfilment, publish, and similar closed sets are declared **once per aggregate** in domain (const object + type, or equivalent) and **referenced** by application, metrics, contracts/manifests, and UI keys. Transitions go through domain helpers (`assertTransitionAllowed`, `canAccept`, …). Adding a value updates domain + transition table + contract/manifest + i18n in the **same** change. **Not** one app-wide global `Status` enum (orders ≠ gift cards ≠ pages). Magic string literals at call sites (`'accepted'` repeated in service/metrics) are debt when a domain const exists unused — **R31** |
+| **Finite vocabularies (statuses / kinds)** | Lifecycle, payment, fulfilment, publish, and similar closed sets are declared **once per aggregate** in domain (const object + type, or equivalent) and **referenced** by application, metrics, contracts/manifests, and UI keys. Transitions go through domain helpers (`assertTransitionAllowed`, `canAccept`, …). Adding a value updates domain + transition table + contract/manifest + i18n in the **same** change. **Not** one app-wide global `Status` enum (orders ≠ gift cards ≠ pages). Magic string literals at call sites (`'accepted'` repeated in service/metrics) are debt when a domain const exists unused — **R31**. **Hooks/filters must not invent or delete these core codes** (§4.11.3) — that is **R33** (also **R31**). Merchant custom workflow stages are a **separate product feature**, not open `order.statuses` mutation. |
 | **Money** uses the platform `Money` value object (bigint-safe) — never raw `number` for currency | Fitness/convention enforced; new `number` money is **R14** |
 | Soft delete ≠ archive ≠ hard delete | Deleted recoverable per product rules; archived reaches Archived views; actions must not silently swap behaviours (**R1** if archive deletes) |
 | Detail UI ↔ resource declaration | Every field shown is on the resource; missing declared fields that exist in storage are **R15**; PII fields scope-gated |
@@ -873,6 +874,94 @@ Analyst REJECT **R30** when a batch adds or expands raw dialect SQL in module in
 
 Keep and extend: `SqlDialect`, guarded `QueryExecutor`, `Binder`, `ListEngine` / query-compiler, `SqlAggregateRepository`, manifest schema-builder, QueryGuard, column-mapping. The gap is **completeness + enforcement** (fluent/graph API, mass-assignment, fitness ban on new raw SQL, migrate storefront/auth/orders), not greenfield invention that discards tenant safety.
 
+### 4.11 Hooks / filters extensibility (binding — human 2026-08-11)
+
+**Product decision:** DeserveFirst gets Magento/WordPress-grade **feasibility** (global → entity → instance scopes; actions + filters; list/form/lifecycle contribution) without WordPress/Woo **plugin hell** and without Shopify’s dead-end of “build a whole custom page to show one custom stage.”
+
+**North star:** modules and (bounded) apps extend the platform by registering against a **HookManager**, not by editing kernel shells. Lists (menus, fields, columns, actions, widgets, …) are **filterable data**. Core money/state vocabularies stay owned (§4.7 / **R31**).
+
+Thin `EventBus.registerHook` / `applyFilter` / `runAction` today is a **seed only** — unused in production, no scopes, no HookContext, no tier gate. Building the real engine is standing work; batches that add extension points must obey this section (migrate-on-touch toward HookManager when hooks land).
+
+#### 4.11.1 Engine shape (required when implemented)
+
+| Piece | Binding meaning |
+|---|---|
+| **Actions vs filters** | Actions = side effects (`doAction` / `runAction`). Filters = transform and return a value (`applyFilters` / `applyFilter`). Both async; priority-ordered. |
+| **HookContext** | Consistent context object (`entity`, `entityId`, `form` / `area`, `mode`, `data`, `user`, `store`, …) — not an ever-growing positional arg list. |
+| **Scope inheritance** | Calling a base name with context auto-runs **global → entity → instance** (and reverse for after-* where designed). App code does not manually chain three string names at every call site. |
+| **Structured targets** | Internally `{ tier, scope, entity, entityId?, area?, lifecycle? }` (plus optional surface: `admin` / `api` / `checkout` / `frontend`). Public strings (`product:123.form.before_render`, `admin.menu`) are aliases. |
+| **Hook registry** | Allowed / documented hook keys (menu, form.fields, list.columns, entity.before_save, …) — not hundreds of ad-hoc opaque strings with no catalogue. |
+| **Short-circuit** | Middleware-style stop / abort for actions where product rules allow (documented per hook). |
+| **Call sites** | Entity toolkit save/load and admin composition (nav, forms, list chrome) fire hooks — an uncalled HookManager is **R10** / **R5** class debt (same lesson as B40-005). |
+
+Illustrative scope chain (before_render):
+
+```text
+form.before_render
+  → product.form.before_render
+    → product:123.form.before_render
+      → render
+```
+
+Illustrative list filter:
+
+```ts
+const menu = await hooks.applyFilters('admin.menu', baseMenu, context);
+// HookManager also runs entity/instance aliases when context supplies them.
+```
+
+#### 4.11.2 Two tiers (security — non-negotiable)
+
+| Tier | Who | Runtime | May do | Must not |
+|---|---|---|---|---|
+| **Platform hooks** | First-party modules only (tier A / §4.6.1) | In-process HookManager | Contribute menus, widgets, form fields/tabs/actions, list columns/filters/actions, lifecycle before/after save/load/create/update/delete; presentation filters (label, color, visibility) over **known** codes | Bypass QueryGuard / tenant context; widen PII; invent core status codes via filter without domain+transition change (**R31**/**R33**) |
+| **Partner hooks** | Store apps, custom apps, Functions/WASM, UI extensions | **Sandboxed** surfaces only (Functions, UI slots, webhooks, Admin/Storefront API, metafields/metaobjects) | Additive UI, validation at declared function points, read/write **declared** custom data, suggest presentation | In-process Node registration equivalent to platform filters; mutate core payment/fulfilment/request/order enums; delete core statuses; raw kernel DB writes |
+
+Developer-facing names may look similar; the **engine checks caller identity + tier**. A partner package that calls `hooks.addFilter('order.statuses', …)` in-process and mutates the domain list is **R33** (and **R7** if it weakens isolation).
+
+#### 4.11.3 Lists as filterable data — allowed vs forbidden
+
+**Same mechanism for:** `admin.menu`, `admin.dashboard.widgets`, `*.form.fields` / `tabs` / `actions` / `html` / `data`, `*.list.columns` / `filters` / `actions`, bulk actions, checkout presentation lists where designed.
+
+Filters may **add**, **map** (relabel), **conditionally hide**, and (where the hook documents it) **reorder**. Context may change the list by role/store/mode.
+
+**Forbidden as open filters (core domain codes):**
+
+- Inventing or removing **core** payment / fulfilment / request / publish / similar aggregate status **codes** via `applyFilters('order.statuses', …)` (Woo-style) — breaks reports, apps, transitions, i18n, facets (**R33** / **R31**).
+- Partner-tier handlers that rewrite money, permissions, or tenant scope.
+
+**Allowed related product (beats SC for ops merchants):**
+
+- **Merchant workflow stages** (or equivalent) as a **first-class store-configured** vocabulary + transitions, shown **alongside** core status — not instead of it. Apps read/write via API + UI slots. This is intentional Track B / DF-superset work when sized — not “any plugin pushes into the enum.”
+- **Presentation** filters over a fixed code set (label, badge, role-based hide).
+- **Additive** form fields that map to metafields / declared extension fields — not smuggling fillable domain columns.
+
+**Product judgment (binding):** SC locking core order statuses is mostly **good for ecosystem consistency**; the merchant pain is real for advanced ops. DF answers that pain with **merchant workflow + slots**, not with open in-process status mutation.
+
+#### 4.11.4 Relationship to events, manifests, Functions
+
+| Mechanism | Role |
+|---|---|
+| **Domain events** (`catalog.product.updated`) | Past-tense facts; fan-out webhooks / cache — not intercept/transform |
+| **Manifests** | Load-time declaration (nav, settings, resources, permissions) — still primary for tier A composition |
+| **Platform hooks** | Runtime transform/contribute where declaration is too static (conditional menus, form field inject, before_save) |
+| **Functions / UI extensions** | Partner-tier execution — sandboxed |
+| **Outbound webhooks** | HTTP delivery of events — not in-process filters |
+
+Do not replace manifests with hooks for every nav row. Prefer: **manifest declares capability; hooks refine at runtime when needed.**
+
+#### 4.11.5 Analyst / coding-agent checks
+
+When a batch implements or claims hooks/filters:
+
+1. Tier gate present and tested (platform vs partner).  
+2. HookContext used; scopes expand from context.  
+3. No new open mutation of core status/kind codes via filters.  
+4. At least one real call site (not only unit tests of an unused manager).  
+5. BLOCK B names hook keys + tier; fitness/tests cover refuse-wrong-tier where feasible.
+
+Analyst REJECT **R33** for tier bypass or open core-vocab mutation via hooks. REJECT **R13** if “hooks” are claimed but the next module still must edit a closed kernel list. REJECT **R10** for a HookManager with no production call sites when the batch claimed extensibility done.
+
 ---
 
 ## 5. Acceptance rules
@@ -916,6 +1005,7 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 35. **Domain vocabularies (§4.7):** touched status/kind transitions use the aggregate’s domain const + transition helpers; no new scattered status literals — **R31**  
 36. **Error i18n (§4.9.4):** touched merchant-visible refusals use message **code + params** (`{{placeholders}}` in catalogues); no new interpolated English `detail` as the product path — **R32** / **R20**  
 37. **List filters (§3.10):** when list was in scope, SC filter job + manifest/facet-driven chrome (not page-local option lists / closed per-screen arrays) — **R17** / **R13**  
+38. **Hooks / filters (§4.11):** when extension points, list/form contribution, or lifecycle intercepts are in scope or claimed — platform vs partner tier held; HookContext/scopes when engine present; no open core-status mutation via filters; real call sites — **R33** / **R13** / **R10**
 
 Content / blogging work additionally obeys **§9.3** (WordPress non-negotiables). First-party CMS modules (tier A) may own schema via module migrations; merchants/apps (tier B) do not get raw DB escapes.
 
@@ -959,8 +1049,9 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R30 | **Raw dialect SQL / Query Adapter bypass** — new or touched module persistence authors MySQL/Postgres SQL strings, hardcoded placeholders/quoting/timestamps, or a second DB client that skips the platform Query Adapter / QueryGuard, without dated §4.10 migrate debt — violates **§4.10** / §5.34 / ADR 0002 (also **R7** if Guard bypassed; **R10** if unmanageable later) |
 | R31 | **Domain vocabulary miss** — status/kind/lifecycle values invented or scattered as string literals outside the aggregate’s domain const + transition table; or a single app-wide “global Status” enum collapses unrelated aggregates; or manifest enum values drift from domain without a test — violates **§4.7** / §5.35 |
 | R32 | **Interpolated English error path** — new or touched merchant-visible refusal builds finished English in domain/application (`\`a ${status} request…\``) and ships it as the product UI path instead of a stable **code + params** with catalogue `{{placeholders}}` — violates **§4.9.4** / §5.36 (also **R20** when UI hardcodes the same prose) |
+| R33 | **Hook tier / open vocab mutation** — partner/app/WASM code registers or runs as **platform**-tier in-process hooks; or any hook/filter invents/deletes **core** aggregate status/kind codes (Woo-style `order.statuses` mutation) instead of domain+transition (§4.7) or a first-class merchant workflow feature; or a claimed HookManager has no real call site — violates **§4.11** / §5.38 (also **R31** for vocab; **R7** if isolation weakened; **R10** if unmanageable; **R13** if still closed-core) |
 
-When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money/error rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, name the SQL file/statement for **R30**, and name the aggregate + status literal for **R31**.
+When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money/error rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, name the SQL file/statement for **R30**, name the aggregate + status literal for **R31**, and name the hook key + tier for **R33**.
 
 ---
 
@@ -989,7 +1080,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 - [ ] Domain / resource / Money / vocabulary checks if writes or detail screens touched (§4.7 / **R31**)
 - [ ] List filters from manifest/facets when list in scope (§3.10)
 ## Done when
-- Acceptance §5.1–§5.37 as applicable; none of §6 (incl. R13–R32)
+- Acceptance §5.1–§5.38 as applicable; none of §6 (incl. R13–R33)
 - Label streams `track: A` or `track: B` (§2.2)
 ```
 
@@ -1007,7 +1098,7 @@ Day-to-day work uses `docs/parity/ACTIVE-AGENT-ISSUE.md` (BLOCK A–D). When ope
 4. Walk current batch screens with §3.3 checklist (incl. §3.10 filters/chrome and §3.11 create when in scope).  
 5. Write gap register rows + one agent batch brief sized for **≥~20h** (§3.6.1), citing REQUIREMENT/ADR.  
 6. Put the next work into `ACTIVE-AGENT-ISSUE.md` (do not expand scope mid-batch).  
-7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain (incl. vocabularies **R31**), §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money + error codes** (R20/R21/R32), **§3.5.2 store-switch isolation** (R22); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
+7. After coding agent BLOCK B: **browser** re-verify (not CI alone); check §4.6 injectability, §4.7 domain (incl. vocabularies **R31**), §3.3 Enter/empty honesty, §3.8 if storefront touched, §3.10/§3.11 if list/create in scope, **§4.4.2 depth checklist** (reject R19 on looks-like theatre), **§4.9 i18n + Money + error codes** (R20/R21/R32), **§3.5.2 store-switch isolation** (R22), **§4.11 hooks** when claimed (**R33**); ACCEPT/REJECT via BLOCK D only then advance. Give coder **concrete SC vs DF / i18n / money / security feedback**.  
 8. Note agent `started_at` / `ended_at` from BLOCK B when sizing the next pack.  
 9. Run instruction-quality loop (§9.8.2); upgrade this file when work-log bugs show a missing standard.  
 
@@ -1066,6 +1157,7 @@ Content batches must cite this table in the brief and mark each row fixed / defe
 - R31 domain vocabulary miss — §4.7 + §6  
 - R32 interpolated English error path — §4.9.4 + §6  
 - R30 Query Adapter / raw dialect SQL — §4.10 + §6  
+- R33 hook tier / open vocab mutation — §4.11 + §6  
 - R22 store-context / cross-store leak (incl. after switch) — §3.5.2 + §6  
 - R23 differentiator track miss — §2.2 / §3.13 + §6  
 - R24 SEO miss — §3.14 + §6  
@@ -1095,7 +1187,7 @@ Speed comes from **fewer REJECT loops** and **clearer briefs**, never from skipp
 | Issue file = source of truth | Coding agent cannot invent next batch |
 | Browser ACCEPT (analyst) | Catches R5/R9 the coding agent misses |
 | Larger coherent packs (**≥~20h** planned) | Less context-loss than micro-batches; fewer ACCEPT loops on tiny wedges |
-| Rejection codes R1–R32 | Shared language; no “accept for now” (includes **R30** Query Adapter, **R31** vocabularies, **R32** error i18n) |
+| Rejection codes R1–R33 | Shared language; no “accept for now” (includes **R30** Query Adapter, **R31** vocabularies, **R32** error i18n, **R33** hooks) |
 
 **What has leaked time (fix these)**
 
@@ -1151,7 +1243,8 @@ Never accelerate by:
 - Accepting **looks-like / ~30–40% resemblance** as done (R19) — exact clone or explicit per-element debt only  
 - Shipping new hardcoded user copy or `"$" +` money UI (R20/R21)
 - Shipping new interpolated English domain/API errors as the merchant path (R32)
-- Scattering new status literals outside domain consts (R31)  
+- Scattering new status literals outside domain consts (R31)
+- Opening core status enums to partner/in-process filters (R33)  
 - Skipping store-switch / cross-store proof when multi-store data is involved (R22)  
 
 **Done sooner** = better briefs + pre-handoff smoke + coherent batches. **Not** a lower accept bar.
@@ -1243,6 +1336,12 @@ Human: SQL currently lives in many files; later MySQL → Postgres (and ongoing 
 ### 9.22 Domain vocabularies, error i18n, manifest filters (human 2026-08-10) — binding
 
 Human: statuses must not be magic strings scattered across application — use a **per-aggregate** domain const + type (not one global Status enum). Merchant-visible errors must use **message codes + `{{param}}` catalogues**, not `` `a ${status} request…` `` English baked at throw time. Admin list filters must match SC’s filter job (Products as the depth bar) and be **driven from module resource `filterable` fields** / facet APIs through the shared list kit — not page-local option lists or closed per-screen arrays. Binding: **§4.7 / R31**, **§4.9.4 / R32**, **§3.10 / R17** (and **R13** when injectability fails). Standing debt rows: **B28-STD-001** … **B28-STD-003**.
+
+### 9.23 Hooks / filters — platform vs partner (human 2026-08-11) — binding
+
+Human: need Magento/WP-grade **feasibility** (scoped actions/filters, lists as filterable data, form/lifecycle contribution) for modules later — with security negotiated as **two tiers**. Product judgment: SC locking core statuses is mostly good for merchants/ecosystem; DF beats SC for ops stores via **first-class merchant workflow stages + UI slots**, not Woo-style open `order.statuses` mutation by apps.
+
+Binding detail is **§4.11**; rejection **R33**. Trust tiers align with **§4.6.1**. Core vocabularies remain **§4.7 / R31**. Prefer HookManager + HookContext + scope inheritance + registry; platform = in-process; partner = Functions / UI extensions / webhooks / metafields. Pilot safe lists first (`admin.menu`, additive form fields/actions); do not start by opening core status enums to filters. Thin EventBus hooks today are seed-only until call sites exist.
 
 ---
 

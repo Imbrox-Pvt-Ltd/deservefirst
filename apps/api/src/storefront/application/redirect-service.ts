@@ -16,6 +16,11 @@
 
 import type { RedirectRecord, SqlUrlRedirects } from '../infrastructure/sql-redirects';
 import { assertRedirectValid, normaliseRedirectPath, RedirectError } from '../domain/redirects';
+import {
+  missingTargetReason,
+  redirectTargetOf,
+  type RedirectTarget,
+} from '../domain/stale-redirects';
 
 export class RedirectRefused extends Error {
   constructor(
@@ -37,6 +42,17 @@ export class RedirectService {
   constructor(
     private readonly redirects: SqlUrlRedirects,
     private readonly emit?: EmitRedirectEvent,
+    /**
+     * How to ask whether a target still resolves (**B41-003**).
+     *
+     * Optional because creating and removing a rule do not need it, and every
+     * existing construction of this service predates the report. Absent means
+     * `stale()` answers with an empty list — which is honest: no lookup, no
+     * finding. It is NOT the shape B42-002 refused, because this is a read; a
+     * writer that cannot write must say so, a reader with nothing to read has
+     * a true answer.
+     */
+    private readonly storefront?: RedirectTargetLookup,
   ) {}
 
   async create(input: { from: string; to: string }): Promise<RedirectRecord> {
@@ -90,4 +106,84 @@ export class RedirectService {
     const removed = await this.redirects.remove(id);
     if (!removed) throw new RedirectRefused('not_found', 'That redirect is no longer here.');
   }
+
+  /**
+   * The rules whose target no longer resolves (**B41-003 / B40-006**).
+   *
+   * The gap was filed as write-time validation and Batch 41 measured that it
+   * could never fire: a redirect is written on a rename, so its target is the
+   * new handle and resolves by construction. The demo's
+   * `/products/paper-notebook → /products/paper-notebook-a5` broke afterwards,
+   * when the target was drafted. Nothing about the rule was wrong when it was
+   * written; the store moved underneath it.
+   *
+   * Batch 41 then declined to build the detection, saying there was no merchant
+   * surface to report it on. **That was wrong** — `/store/{handle}/redirects`
+   * has listed every rule since the module was built, and this answers the
+   * question that page is missing. Reported, not repaired: a rule whose target
+   * was drafted for the afternoon is not a rule to delete, and the merchant is
+   * the one who knows which it is.
+   *
+   * Run on request rather than on a schedule or at render time. Every check is
+   * a query, the answer changes the moment anything is published, and a
+   * storefront request must not pay for a report nobody asked for.
+   */
+  async stale(): Promise<readonly StaleRedirect[]> {
+    if (!this.storefront) return [];
+
+    const results: StaleRedirect[] = [];
+    for (const rule of await this.redirects.list()) {
+      const target = redirectTargetOf(rule.to);
+      if (target.kind === 'unverifiable') continue;
+      if (await this.resolves(target)) continue;
+      results.push({ id: rule.id, from: rule.from, to: rule.to, reason: missingTargetReason(target) });
+    }
+    return results;
+  }
+
+  /** Whether the record a target names is there and visible to a visitor. */
+  private async resolves(target: RedirectTarget): Promise<boolean> {
+    const data = this.storefront;
+    if (!data) return true;
+
+    switch (target.kind) {
+      case 'product':
+        return (await data.productByHandle(target.handle)) !== null;
+      case 'collection':
+        return (await data.collectionByHandle(target.handle)) !== null;
+      case 'page':
+        return (await data.pageByHandle(target.handle)) !== null;
+      case 'blog':
+        return (await data.blogByHandle(target.handle)) !== null;
+      case 'article':
+        return (await data.articleByHandle(target.blogHandle, target.handle)) !== null;
+      default:
+        return true;
+    }
+  }
+}
+
+/** One rule a merchant should look at, and why. */
+export interface StaleRedirect {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly reason: string;
+}
+
+/**
+ * The five lookups this report needs, and nothing else.
+ *
+ * Deliberately not `StorefrontData`: that interface is everything a storefront
+ * request may read, and depending on all of it to ask five questions would make
+ * this service impossible to test without standing up a shop. The SQL
+ * implementation satisfies this by already having these methods — the narrow
+ * shape is what it is FOR.
+ */
+export interface RedirectTargetLookup {
+  productByHandle(handle: string): Promise<{ id: string } | null>;
+  collectionByHandle(handle: string): Promise<{ id: string } | null>;
+  pageByHandle(handle: string): Promise<{ id: string } | null>;
+  blogByHandle(handle: string): Promise<{ id: string } | null>;
+  articleByHandle(blogHandle: string, handle: string): Promise<{ id: string } | null>;
 }

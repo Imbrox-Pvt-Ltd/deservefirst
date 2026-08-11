@@ -42,12 +42,36 @@ export interface RedirectDto {
   readonly createdAt: string | null;
 }
 
+/** A rule whose target no longer resolves, and why (**B41-003**). */
+export interface StaleRedirectDto {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly reason: string;
+}
+
 export interface RedirectListProps {
   readonly handle: string;
   readonly redirects: readonly RedirectDto[];
+  /**
+   * The rules that no longer lead anywhere.
+   *
+   * **B41-003 / B40-006.** The gap was filed as write-time validation, which
+   * Batch 41 measured and found could never fire: a redirect is written on a
+   * rename, so its target resolves by construction. It breaks LATER, when the
+   * target is drafted or deleted — as the demo store's own
+   * `/products/paper-notebook` did. A visitor gets a 301 into a 404, which is
+   * worse than a plain 404 because the platform confirmed the address existed
+   * before losing them.
+   *
+   * Reported per row rather than repaired. A target drafted for the afternoon
+   * is not a rule to delete, and only the merchant knows which case this is.
+   */
+  readonly stale?: readonly StaleRedirectDto[];
 }
 
-export function RedirectList({ handle, redirects }: RedirectListProps) {
+export function RedirectList({ handle, redirects, stale = [] }: RedirectListProps) {
+  const brokenById = new Map(stale.map((entry) => [entry.id, entry.reason]));
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +170,21 @@ export function RedirectList({ handle, redirects }: RedirectListProps) {
           </Card>
         ) : (
           <BlockStack gap="200">
+            {stale.length > 0 ? (
+              /**
+               * Above the table, because a merchant who has not scrolled has
+               * not seen the badges — and the point of this report is that
+               * nobody was looking.
+               */
+              <Banner tone="warning" title="Some redirects lead nowhere">
+                <Text as="p">
+                  {stale.length === 1
+                    ? 'One rule points at something that is no longer published. Anyone following that old link gets a redirect into a missing page.'
+                    : `${stale.length} rules point at something that is no longer published. Anyone following those old links gets a redirect into a missing page.`}
+                </Text>
+              </Banner>
+            ) : null}
+
             {automatic > 0 ? (
               <Text as="p" tone="subdued" variant="bodySm">
                 {automatic === 1
@@ -173,9 +212,27 @@ export function RedirectList({ handle, redirects }: RedirectListProps) {
                       </Text>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
-                      <Text as="span" tone="subdued">
-                        {redirect.target}
-                      </Text>
+                      <BlockStack gap="50">
+                        <Text as="span" tone="subdued">
+                          {redirect.target}
+                        </Text>
+                        {/**
+                          * Under the target, not in a column of its own.
+                          *
+                          * The finding is ABOUT this value — the reason it is
+                          * worth reading is that this is where a visitor ends
+                          * up — and a separate column would make an empty cell
+                          * on every healthy row to carry a rare one.
+                          */}
+                        {brokenById.has(redirect.id) ? (
+                          <InlineStack gap="100" blockAlign="center">
+                            <Badge tone="warning">Target missing</Badge>
+                            <Text as="span" tone="subdued" variant="bodySm">
+                              {brokenById.get(redirect.id)}
+                            </Text>
+                          </InlineStack>
+                        ) : null}
+                      </BlockStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
                       {/**

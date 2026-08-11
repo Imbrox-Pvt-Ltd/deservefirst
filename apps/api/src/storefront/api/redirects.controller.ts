@@ -55,6 +55,24 @@ export function redirectsController(services: RedirectServices): ModuleControlle
       },
     },
     {
+      /**
+       * The rules whose target no longer resolves (**B41-003**).
+       *
+       * Its own endpoint rather than a column on the generic list: the list is
+       * served from the resource declaration and every row is two columns of
+       * stored text, while this one runs a lookup per rule. Folding it in would
+       * make every page of the redirect list pay for a report, including the
+       * pages nobody is looking at it on.
+       *
+       * Before `/url-redirects/:id` in this array on purpose — a path segment
+       * declared after a `:id` route would be read as an id.
+       */
+      method: 'GET',
+      path: '/url-redirects/stale',
+      permission: 'store.redirects.manage',
+      handle: async () => services.redirects().stale(),
+    },
+    {
       method: 'DELETE',
       path: '/url-redirects/:id',
       permission: 'store.redirects.manage',

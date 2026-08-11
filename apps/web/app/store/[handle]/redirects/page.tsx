@@ -6,7 +6,11 @@
  */
 
 import { ErrorState } from '../../../../components/ErrorState';
-import { RedirectList, type RedirectDto } from '../../../../components/RedirectList';
+import {
+  RedirectList,
+  type RedirectDto,
+  type StaleRedirectDto,
+} from '../../../../components/RedirectList';
 import { apiFetch } from '../../../../lib/api';
 
 export default async function RedirectsPage({
@@ -30,7 +34,22 @@ export default async function RedirectsPage({
       '/storefront/url-redirects?order=createdAt%20desc',
     );
 
-    return <RedirectList handle={handle} redirects={response.data} />;
+    /**
+     * Which of those rules no longer lead anywhere (**B41-003**).
+     *
+     * A second request rather than a field on the list, because this one runs a
+     * lookup per rule and the list is served from the resource declaration.
+     * A failure here leaves the screen working without the report — the
+     * redirects themselves are the reason to be on this page, and losing them
+     * because a check failed would be the wrong trade.
+     */
+    const stale = await apiFetch<StaleRedirectDto[]>('/storefront/url-redirects/stale').catch(
+      () => null,
+    );
+
+    return (
+      <RedirectList handle={handle} redirects={response.data} stale={stale?.data ?? []} />
+    );
   } catch (error) {
     return (
       <ErrorState

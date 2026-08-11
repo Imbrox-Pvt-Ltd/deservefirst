@@ -41,6 +41,7 @@ import {
   SqlEditorResources,
   SqlMessageStatus,
   SqlStorefrontCheckout,
+  SqlStorefrontData,
   SqlStorefrontSubmissions,
   SqlStoreResolver,
   SqlThemeRepository,
@@ -2483,9 +2484,22 @@ export async function bootstrap(): Promise<Platform> {
        */
       redirectsController({
         redirects: () =>
-          new RedirectService(urlRedirects, async (type, payload) => {
-            await events.emit(type, payload);
-          }),
+          new RedirectService(
+            urlRedirects,
+            async (type, payload) => {
+              await events.emit(type, payload);
+            },
+            /**
+             * The same reader the storefront itself uses (**B41-003**).
+             *
+             * Not a second implementation of "is this published": the stale
+             * report has to agree with what a visitor would actually get, and
+             * two answers to that question is how a report starts telling a
+             * merchant their link is fine when it is not. Scoped by the request
+             * context like every other query here.
+             */
+            new SqlStorefrontData(executor, storefrontHostSuffix, dialect),
+          ),
       }),
       editorController(editorServices as never),
       domainsController({ domains: domainServiceFor } as never),
