@@ -89,6 +89,59 @@ export function assertSeoValid(fields: SeoFields): void {
   }
 }
 
+/**
+ * Reads a search listing through an optional port.
+ *
+ * Optional is right for a READ: a store with no satellite table wired has no
+ * overrides, and `EMPTY_SEO` is a truthful answer to "no row" — every field is
+ * null, so every field falls back to what the entity itself says.
+ *
+ * The caller proves ownership BEFORE calling this. The satellite table is keyed
+ * by owner id and an id is guessable, so a read that skipped the entity would
+ * be a way across the store boundary through a table with no other guard.
+ */
+export function readSeo(port: SeoPort | undefined, ownerId: string): Promise<SeoFields> {
+  return port ? port.get(ownerId) : Promise.resolve(EMPTY_SEO);
+}
+
+/**
+ * Writes a search listing, or refuses.
+ *
+ * **B42-002, and the reason this is a function rather than four copies.** The
+ * product service's first version did `if (this.seo) await this.seo.put(…)` and
+ * returned the fields either way, so a service built without a satellite table
+ * answered **200 with the merchant's text and stored nothing** — the exact
+ * defect the write path existed to fix, one layer down. Optional is right for a
+ * reader and wrong for a writer: the only truthful answers to "save this" are
+ * *stored* and *could not*.
+ *
+ * Batch 42 fixed it in one service. This batch adds the third and fourth
+ * writers, and four copies of a rule is four chances to write the forgiving
+ * version — so the rule lives here, and a service that wants to save a listing
+ * calls this or does not save one.
+ *
+ * `entity` names what could not be stored, because the message reaches a log
+ * where "cannot store search listings" alone would not say which screen.
+ */
+export async function writeSeo(
+  port: SeoPort | undefined,
+  ownerId: string,
+  fields: SeoFields,
+  entity: string,
+): Promise<SeoFields> {
+  assertSeoValid(fields);
+
+  if (!port) {
+    throw Object.assign(new Error(`This store cannot store search listings for ${entity}.`), {
+      status: 500,
+      code: 'internal_error',
+    });
+  }
+
+  await port.put(ownerId, fields);
+  return fields;
+}
+
 export interface SeoPreview {
   readonly title: string;
   readonly url: string;

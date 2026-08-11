@@ -9,8 +9,8 @@
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
 import {
-  EMPTY_SEO,
-  assertSeoValid,
+  readSeo,
+  writeSeo,
   redirectForHandleChange,
   type SeoFields,
   type SeoPort,
@@ -173,7 +173,7 @@ export class PageService {
   /** The search listing for a page. Empty rather than missing when never set. */
   async seoFor(id: string): Promise<SeoFields> {
     await this.get(id);
-    return this.seo ? this.seo.get(id) : EMPTY_SEO;
+    return readSeo(this.seo, id);
   }
 
   /**
@@ -182,12 +182,16 @@ export class PageService {
    * Separate from `update` for the reason publishing is separate from saving:
    * these are the fields a merchant tunes for search, and a body edit should
    * not quietly rewrite them because the form happened to post everything.
+   *
+   * **This was the forgiving version until Batch 43** — `if (this.seo) await …`
+   * then `return fields`, which is exactly the silent success B42-002 named in
+   * the product service. It was found here while writing the third and fourth
+   * writers, and the fix was applied to one service rather than to the rule.
+   * The rule is in core now, so this cannot drift back.
    */
   async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
     await this.get(id);
-    assertSeoValid(fields);
-    if (this.seo) await this.seo.put(id, fields);
-    return fields;
+    return writeSeo(this.seo, id, fields, 'pages');
   }
 
   async list(query: ListQuery): Promise<Connection<Page>> {

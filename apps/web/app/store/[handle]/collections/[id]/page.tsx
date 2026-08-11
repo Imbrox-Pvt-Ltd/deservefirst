@@ -9,7 +9,7 @@
 import { CollectionDetail } from '../../../../../components/CollectionDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { CollectionDto } from '../../../../../lib/types';
+import type { CollectionDto, CollectionSeoDto } from '../../../../../lib/types';
 
 export default async function CollectionDetailPage({
   params,
@@ -20,7 +20,21 @@ export default async function CollectionDetailPage({
 
   try {
     const response = await apiFetch<CollectionDto>(`/catalog/collections/${id}/detail`);
-    return <CollectionDetail handle={handle} collection={response.data} />;
+    /**
+     * The search listing, fetched separately because the detail endpoint does
+     * not carry it — the two are edited separately on purpose, and the SEO read
+     * also returns the server-built preview the panel shows.
+     *
+     * A failure here is not a failure of the screen: the collection still
+     * loads and the SEO section is simply absent, rather than the whole page
+     * becoming an error because a satellite table did not answer.
+     */
+    const seo = await apiFetch<CollectionSeoDto>(`/catalog/collections/${id}/seo`).catch(
+      () => null,
+    );
+    return (
+      <CollectionDetail handle={handle} collection={response.data} seo={seo?.data ?? null} />
+    );
   } catch (error) {
     const notFound = isNotFound(error);
     return (

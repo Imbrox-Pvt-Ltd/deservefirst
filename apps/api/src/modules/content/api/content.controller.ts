@@ -8,8 +8,8 @@
  * Layer: api.
  */
 
-import { buildSeoPreview } from '../../../core/entity-toolkit';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
+import { seoRoutes } from '../../../core/http/seo-routes';
 import type {
   BlogPostService,
   MenuService,
@@ -128,67 +128,26 @@ export function contentController(services: ContentServices): ModuleController {
       status: 201,
       handle: async (request) => toPageDto(await pages.duplicate(request.params.id!)),
     },
-    {
-      /**
-       * The search listing, read separately from the page.
-       *
-       * Separate because it is edited separately: the editor's sidebar saves
-       * these without touching the body, and the body save must not silently
-       * rewrite a meta description somebody tuned.
-       */
-      method: 'GET',
+    /**
+     * The page's search listing, read and written separately from the page:
+     * the editor's sidebar saves these without touching the body, and the body
+     * save must not silently rewrite a meta description somebody tuned.
+     *
+     * This pair was written here first and copied twice since. It goes through
+     * `seoRoutes` now (**B42-003**) so the blank-as-absent rule the storefront
+     * merge depends on exists once rather than four times.
+     */
+    ...seoRoutes({
       path: '/pages/:id/seo',
-      permission: 'content.read',
-      handle: async (request) => {
-        const page = await pages.get(request.params.id!);
-        const seo = await pages.seoFor(page.id);
-        return {
-          ...seo,
-          // The preview a merchant is actually deciding against, built by
-          // core's own rules — including the warnings that say what a search
-          // engine will do with what they typed.
-          preview: buildSeoPreview({
-            seo,
-            fallbackTitle: page.title,
-            fallbackDescription: page.body,
-            storefrontUrl: `/pages/${page.handle}`,
-          }),
-        };
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      load: async (_request, id) => {
+        const page = await pages.get(id);
+        return { title: page.title, description: page.body, url: `/pages/${page.handle}` };
       },
-    },
-    {
-      method: 'PATCH',
-      path: '/pages/:id/seo',
-      permission: 'content.manage',
-      handle: async (request) => {
-        const { body } = request;
-        const text = (value: unknown): string | null => {
-          if (value === undefined || value === null) return null;
-          const trimmed = String(value).trim();
-          return trimmed === '' ? null : trimmed;
-        };
-
-        const saved = await pages.saveSeo(request.params.id!, {
-          title: text(body.title),
-          description: text(body.description),
-          canonicalUrl: text(body.canonicalUrl),
-          ogImageUrl: text(body.ogImageUrl),
-          noIndex: body.noIndex === true,
-          noFollow: body.noFollow === true,
-        });
-
-        const page = await pages.get(request.params.id!);
-        return {
-          ...saved,
-          preview: buildSeoPreview({
-            seo: saved,
-            fallbackTitle: page.title,
-            fallbackDescription: page.body,
-            storefrontUrl: `/pages/${page.handle}`,
-          }),
-        };
-      },
-    },
+      read: (_request, id) => pages.seoFor(id),
+      write: (_request, id, fields) => pages.saveSeo(id, fields),
+    }),
     {
       /**
        * A page's history — what changed and when.
@@ -335,6 +294,33 @@ export function contentController(services: ContentServices): ModuleController {
     },
 
     // --- blog posts ----------------------------------------------------------
+    /**
+     * The post's search listing (**B42-003**).
+     *
+     * An article is the entity a merchant is most likely to write a meta
+     * description for on purpose — it is the one whose title is a headline
+     * rather than a name — and `blog_posts_seo` has been provisioned and read by
+     * the storefront with nothing able to write it since Batch 41.
+     *
+     * The fallback description is the post's EXCERPT before its body, because
+     * an excerpt is already a summary written by a person and a body's first
+     * 160 characters are usually a first sentence with the end cut off.
+     */
+    ...seoRoutes({
+      path: '/blog_posts/:id/seo',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      load: async (_request, id) => {
+        const post = await services.blogPosts.get(id);
+        return {
+          title: post.title,
+          description: post.excerpt ?? post.body,
+          url: await services.blogPosts.storefrontPath(post),
+        };
+      },
+      read: (_request, id) => services.blogPosts.seoFor(id),
+      write: (_request, id, fields) => services.blogPosts.saveSeo(id, fields),
+    }),
     {
       method: 'POST',
       path: '/blog_posts',

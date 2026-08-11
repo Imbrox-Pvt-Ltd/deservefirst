@@ -15,7 +15,7 @@ import { revalidatePath } from 'next/cache';
 import { storePaths } from '@deservefirst/contracts';
 
 import { apiFetch } from '../../lib/api';
-import type { MenuItemDto } from '../../lib/types';
+import type { BlogPostSeoDto, MenuItemDto } from '../../lib/types';
 
 export interface EditResult {
   readonly ok: boolean;
@@ -65,6 +65,36 @@ export async function saveBlogPost(
     revalidatePath(storePaths.articles(handle));
     revalidatePath(storePaths.article(handle, id));
     return { ok: true };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/**
+ * Saves a blog post's search listing (**B42-003**).
+ *
+ * Returns the stored fields rather than just `ok`, unlike `saveBlogPost` above:
+ * the panel shows what the API normalised — a blank becoming null — instead of
+ * what was typed, so the merchant sees the value that will actually render.
+ */
+export async function saveBlogPostSeo(
+  handle: string,
+  id: string,
+  fields: {
+    title: string | null;
+    description: string | null;
+    canonicalUrl: string | null;
+    noIndex: boolean;
+    noFollow: boolean;
+  },
+): Promise<EditResult & { data?: BlogPostSeoDto }> {
+  try {
+    const response = await apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`, {
+      method: 'PATCH',
+      body: JSON.stringify(fields),
+    });
+    revalidatePath(storePaths.article(handle, id));
+    return { ok: true, data: response.data };
   } catch (error) {
     return failed(error);
   }

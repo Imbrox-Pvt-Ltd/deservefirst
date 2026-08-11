@@ -14,6 +14,7 @@ import { moneyFromDecimalString } from '@deservefirst/contracts';
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { parseResourceBody } from '../../../core/http/resource-body';
+import { seoRoutes } from '../../../core/http/seo-routes';
 import type { CollectionService, CreateProductInput, ProductService } from '../application';
 import { productResource } from '../contracts';
 import { ProductInvariantError, type Collection, type Condition } from '../domain';
@@ -74,81 +75,33 @@ export function catalogController(services: CatalogServices): ModuleController {
       permission: 'catalog.read',
       handle: async (request) => toProductDto(await products(request).get(request.params.id!)),
     },
-    {
-      /**
-       * The product's search listing, read separately from the product.
-       *
-       * Separate because it is edited separately — the detail screen's SEO
-       * panel saves without touching the title or the price, and a product
-       * save must not silently rewrite a meta description somebody tuned. The
-       * same shape the content module uses for pages, deliberately: two
-       * surfaces that behave differently for the same job is how a merchant
-       * learns not to trust either.
-       */
-      method: 'GET',
+    /**
+     * The product's search listing, read and written separately from the
+     * product itself — the detail screen's SEO panel saves without touching the
+     * title or the price, and a product save must not silently rewrite a meta
+     * description somebody tuned.
+     *
+     * Through `seoRoutes` rather than written out here (**B42-003**): this was
+     * a hand-written copy of the pages pair, and collections below plus blog
+     * posts in the content module would have made four. Two surfaces that
+     * behave differently for the same job is how a merchant learns not to trust
+     * either.
+     */
+    ...seoRoutes({
       path: '/products/:id/seo',
-      permission: 'catalog.read',
-      handle: async (request) => {
-        const service = products(request);
-        const product = await service.get(request.params.id!);
-        const seo = await service.seoFor(product.id);
+      readPermission: 'catalog.read',
+      writePermission: 'catalog.write',
+      load: async (request, id) => {
+        const product = await products(request).get(id);
         return {
-          ...seo,
-          // The preview the merchant is deciding against, built by core's own
-          // rules — including the warnings about what a search engine will do
-          // with what they typed.
-          preview: buildSeoPreview({
-            seo,
-            fallbackTitle: product.title,
-            fallbackDescription: product.description ?? '',
-            storefrontUrl: `/products/${product.handle}`,
-          }),
+          title: product.title,
+          description: product.description ?? '',
+          url: `/products/${product.handle}`,
         };
       },
-    },
-    {
-      method: 'PATCH',
-      path: '/products/:id/seo',
-      permission: 'catalog.write',
-      handle: async (request) => {
-        const { body } = request;
-        /**
-         * Blank means "go back to the derivation", not "publish nothing".
-         *
-         * Clearing a field in the admin posts `""`. Storing that as a value
-         * would blank the page's description rather than restoring the one the
-         * product implies — the same normalisation the storefront's read does
-         * from the other side, and B40-007's per-field rule depends on both
-         * ends agreeing.
-         */
-        const text = (value: unknown): string | null => {
-          if (value === undefined || value === null) return null;
-          const trimmed = String(value).trim();
-          return trimmed === '' ? null : trimmed;
-        };
-
-        const service = products(request);
-        const saved = await service.saveSeo(request.params.id!, {
-          title: text(body.title),
-          description: text(body.description),
-          canonicalUrl: text(body.canonicalUrl),
-          ogImageUrl: text(body.ogImageUrl),
-          noIndex: body.noIndex === true,
-          noFollow: body.noFollow === true,
-        });
-
-        const product = await service.get(request.params.id!);
-        return {
-          ...saved,
-          preview: buildSeoPreview({
-            seo: saved,
-            fallbackTitle: product.title,
-            fallbackDescription: product.description ?? '',
-            storefrontUrl: `/products/${product.handle}`,
-          }),
-        };
-      },
-    },
+      read: (request, id) => products(request).seoFor(id),
+      write: (request, id, fields) => products(request).saveSeo(id, fields),
+    }),
     {
       method: 'PATCH',
       path: '/products/:id',
@@ -256,6 +209,30 @@ export function catalogController(services: CatalogServices): ModuleController {
       permission: 'catalog.read',
       handle: async (request) => toCollectionDto(await collections(request).get(request.params.id!)),
     },
+    /**
+     * The collection's search listing (**B42-003**).
+     *
+     * `collections_seo` has existed since `Collection` declared `seo: true`,
+     * and the storefront has read it since Batch 41 — there was simply no way
+     * to put a row in it. A collection page is a landing page for a category
+     * term, so the description a merchant writes for it is often the one that
+     * matters most to them.
+     */
+    ...seoRoutes({
+      path: '/collections/:id/seo',
+      readPermission: 'catalog.read',
+      writePermission: 'catalog.write',
+      load: async (request, id) => {
+        const collection = await collections(request).get(id);
+        return {
+          title: collection.title,
+          description: collection.description,
+          url: `/collections/${collection.handle}`,
+        };
+      },
+      read: (request, id) => collections(request).seoFor(id),
+      write: (request, id, fields) => collections(request).saveSeo(id, fields),
+    }),
     {
       method: 'PATCH',
       path: '/collections/:id',

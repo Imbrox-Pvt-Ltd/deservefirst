@@ -277,6 +277,8 @@ export const EN: Catalogue = {
   'page.seo.noIndex.help': 'Adds noindex. The page stays reachable by anyone with the address.',
   'page.seo.noFollow': 'Do not follow links on this page',
   'page.seo.hidden': 'Hidden from search',
+  'collection.seo.fieldTitle': 'Collection title',
+  'article.seo.fieldTitle': 'Post title',
   'page.seo.save': 'Save search listing',
   'page.seo.error': 'That did not save',
 

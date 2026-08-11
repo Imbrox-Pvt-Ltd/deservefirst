@@ -28,8 +28,9 @@ import {
   TextField,
 } from '@deservefirst/ui';
 
-import { saveBlogPost } from '../app/actions/content-editing';
-import type { BlogPostDto } from '../lib/types';
+import { saveBlogPost, saveBlogPostSeo } from '../app/actions/content-editing';
+import { SeoEditorPanel } from './SeoEditorPanel';
+import type { BlogPostDto, BlogPostSeoDto } from '../lib/types';
 
 /** `datetime-local` wants `YYYY-MM-DDTHH:mm`, without the zone or seconds. */
 function toLocalInput(iso: string | null): string {
@@ -37,7 +38,24 @@ function toLocalInput(iso: string | null): string {
   return new Date(iso).toISOString().slice(0, 16);
 }
 
-export function BlogPostEditor({ handle, post }: { handle: string; post: BlogPostDto }) {
+export function BlogPostEditor({
+  handle,
+  post,
+  seo,
+}: {
+  handle: string;
+  post: BlogPostDto;
+  /**
+   * The stored search listing (**B42-003**), or null when it could not be read.
+   *
+   * An article is the entity a merchant is most likely to write a meta
+   * description for on purpose — its title is a headline, and the snippet is
+   * what decides whether anybody clicks. It had no panel at all until this
+   * batch, which was at least honest; a panel that saved nowhere would not
+   * have been.
+   */
+  seo?: BlogPostSeoDto | null;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState(post.title);
@@ -105,6 +123,20 @@ export function BlogPostEditor({ handle, post }: { handle: string; post: BlogPos
             />
           </BlockStack>
         </Card>
+
+        {seo ? (
+          /**
+           * Absent rather than disabled when the listing could not be read: a
+           * form somebody can type into and cannot save is the shape this
+           * batch exists to remove.
+           */
+          <SeoEditorPanel
+            seo={seo}
+            untitled="Untitled post"
+            titleLabelKey="article.seo.fieldTitle"
+            save={(fields) => saveBlogPostSeo(handle, post.id, fields)}
+          />
+        ) : null}
 
         <Card>
           <BlockStack gap="300">

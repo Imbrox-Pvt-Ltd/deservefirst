@@ -11,7 +11,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { CollectionDto, ConditionDto } from '../../lib/types';
+import type { CollectionDto, CollectionSeoDto, ConditionDto } from '../../lib/types';
 
 export interface ActionResult<T> {
   readonly ok: boolean;
@@ -77,4 +77,40 @@ export async function createCollection(
   input: { title: string; description?: string; type: 'manual' | 'automated' },
 ) {
   return call(handle, '', 'POST', input);
+}
+
+/**
+ * Saves a collection's search listing (**B42-003**).
+ *
+ * Its own action rather than part of `saveCollection`, mirroring pages and
+ * products: a merchant editing the collection's rules must not silently
+ * rewrite a meta description they tuned for search.
+ *
+ * Empty strings travel as-is. The API turns blank into null — that is what
+ * makes "clear this field" mean "go back to the collection's own description"
+ * — and normalising here as well would put the rule in two places that can
+ * disagree.
+ */
+export async function saveCollectionSeo(
+  handle: string,
+  collectionId: string,
+  fields: {
+    title: string | null;
+    description: string | null;
+    canonicalUrl: string | null;
+    noIndex: boolean;
+    noFollow: boolean;
+  },
+): Promise<ActionResult<CollectionSeoDto>> {
+  try {
+    const response = await apiFetch<CollectionSeoDto>(
+      `/catalog/collections/${collectionId}/seo`,
+      { method: 'PATCH', body: JSON.stringify(fields) },
+    );
+    revalidatePath(`/store/${handle}/collections/${collectionId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not save the search listing.' };
+  }
 }

@@ -11,5 +11,6 @@ export * from './route-composer';
 export * from './generic-list';
 export * from './controller';
 export * from './resource-body';
+export * from './seo-routes';
 
 export * from './store-header';

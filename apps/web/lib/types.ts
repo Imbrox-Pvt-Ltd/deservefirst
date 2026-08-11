@@ -76,6 +76,12 @@ export interface ProductDto {
  */
 export type ProductSeoDto = PageSeoDto;
 
+/** A collection's search listing. Same shape, same reason for its own name. */
+export type CollectionSeoDto = PageSeoDto;
+
+/** A blog post's search listing. */
+export type BlogPostSeoDto = PageSeoDto;
+
 export interface PageSeoDto {
   readonly title: string | null;
   readonly description: string | null;

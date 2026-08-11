@@ -9,6 +9,12 @@
 import { type Connection, type ListQuery, type StoreId } from '@deservefirst/contracts';
 
 import {
+  readSeo,
+  writeSeo,
+  type SeoFields,
+  type SeoPort,
+} from '../../../core/entity-toolkit';
+import {
   assertCollectionValid,
   type Collection,
   CollectionInvariantError,
@@ -39,7 +45,40 @@ export class CollectionService {
     private readonly repository: CollectionRepository,
     private readonly toolkit: ToolkitPorts,
     private readonly storeId: StoreId,
+    /**
+     * Where this collection's search listing lives (**B42-003**).
+     *
+     * `Collection` has declared `seo: true` since it was written, so the
+     * toolkit has been provisioning `collections_seo` and the storefront has
+     * read it since Batch 41 — nothing ever wrote a row. Optional here for the
+     * reason the product service's is, and supplied in the composition root
+     * for the reason B42-002 gives.
+     */
+    private readonly seo?: SeoPort,
   ) {}
+
+  /**
+   * The search listing a merchant typed for this collection.
+   *
+   * `get` first, so a collection in another store 404s before its SEO row is
+   * touched: the satellite table is keyed by owner id, and an id is guessable.
+   */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.get(id);
+    return readSeo(this.seo, id);
+  }
+
+  /**
+   * Saves the search listing.
+   *
+   * Separate from `updateDetails` for the same reason it is separate for
+   * products and pages: a merchant editing the collection's title must not
+   * silently rewrite a meta description somebody tuned for search.
+   */
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.get(id);
+    return writeSeo(this.seo, id, fields, 'collections');
+  }
 
   async list(query: ListQuery): Promise<Connection<Collection>> {
     return this.repository.list(query);

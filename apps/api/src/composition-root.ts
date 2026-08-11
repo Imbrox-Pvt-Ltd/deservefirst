@@ -823,6 +823,38 @@ export async function bootstrap(): Promise<Platform> {
    * capability gets wired into one and not the other — the SEO repository was
    * added to both by hand, and nothing would have failed if it had not been.
    */
+  /**
+   * Built once and shared, for the reason `pageService` above is (**B42-002**).
+   *
+   * These two were each constructed twice — once on the platform services
+   * object and once for the catalog controller — and Batch 42 wired the product
+   * SEO repository into one of them. The routes therefore ran without a
+   * satellite table while the panel, the endpoint and the 200 all looked
+   * correct. Two construction sites for one service is the defect; a service
+   * that refuses to report a save it cannot make is the guard; ONE construction
+   * site is the fix, and it is what removes the class rather than the instance.
+   */
+  const makeProductService = (storeId: string) =>
+    new ProductService(
+      products,
+      toolkitPorts,
+      storeId as never,
+      new SqlSeoRepository(executor, 'products_seo', dialect),
+    );
+
+  const makeCollectionService = (storeId: string) =>
+    new CollectionService(
+      collections,
+      collectionToolkit,
+      storeId as never,
+      /**
+       * `collections_seo`, provisioned since `Collection` declared `seo: true`
+       * and read by the storefront since Batch 41 — with nothing able to write
+       * a row until Batch 43 (**B42-003**).
+       */
+      new SqlSeoRepository(executor, 'collections_seo', dialect),
+    );
+
   const pageService = new PageService(
     pageRecords,
     pageToolkit,
@@ -2199,24 +2231,8 @@ export async function bootstrap(): Promise<Platform> {
     products,
     // The store is passed explicitly rather than read from context here, so a
     // worker outside a request can build one too.
-    productServiceFor: (storeId) =>
-      new ProductService(
-        products,
-        toolkitPorts,
-        storeId as never,
-        /**
-         * The product's search listing, in the table the toolkit provisions.
-         *
-         * Supplied here rather than left optional in practice: the port is
-         * optional on the service so a caller without a satellite table still
-         * works, and a merchant on this platform always has one. Omitting it
-         * is what B41-005 looked like from the outside — a panel that saved
-         * nowhere.
-         */
-        new SqlSeoRepository(executor, 'products_seo', dialect),
-      ),
-    collectionServiceFor: (storeId) =>
-      new CollectionService(collections, collectionToolkit, storeId as never),
+    productServiceFor: makeProductService,
+    collectionServiceFor: makeCollectionService,
     customerServiceFor: (storeId) =>
       new CustomerService(customerRecords, customerToolkit, storeId as never),
     requestServiceFor: (storeId) =>
@@ -2251,28 +2267,15 @@ export async function bootstrap(): Promise<Platform> {
        * fields rather than from a second copy of the schema.
        */
       giftCardsController({ giftCards: giftCardService }),
+      /**
+       * The same factories the platform services object uses — not copies of
+       * them. Copies are what B42-002 was: the SEO repository reached one
+       * construction site and not the other, and every visible signal said the
+       * save had worked.
+       */
       catalogController({
-        /**
-         * The SEO port is supplied here too, and that is the whole of B42-002.
-         *
-         * `productServiceFor` exists twice — once on the platform services
-         * object and once for this controller — and wiring only the first left
-         * the ROUTES without a satellite table while everything else looked
-         * correct. The PATCH answered 200 with the fields it had been given and
-         * wrote nothing, because `saveSeo` treated a missing port as "nothing
-         * to do". Two construction sites for one service is the underlying
-         * problem; `saveSeo` refusing to report success it cannot deliver is
-         * what makes the next one visible.
-         */
-        productServiceFor: (storeId) =>
-          new ProductService(
-            products,
-            toolkitPorts,
-            storeId as never,
-            new SqlSeoRepository(executor, 'products_seo', dialect),
-          ),
-        collectionServiceFor: (storeId) =>
-          new CollectionService(collections, collectionToolkit, storeId as never),
+        productServiceFor: makeProductService,
+        collectionServiceFor: makeCollectionService,
       }),
       customersController({
         customerServiceFor: (storeId) =>
@@ -2378,7 +2381,15 @@ export async function bootstrap(): Promise<Platform> {
           createToolkitPorts({ executor, events, dialect, ownerEntity: 'Policy', ownerTable: 'policies' }),
         ),
         menus: new MenuService(menuRecords),
-        blogPosts: new BlogPostService(blogPostRecords, blogRecords),
+        blogPosts: new BlogPostService(
+          blogPostRecords,
+          blogRecords,
+          /**
+           * `blog_posts_seo` — provisioned, read by the storefront since Batch
+           * 41, and never written until now (**B42-003**).
+           */
+          new SqlSeoRepository(executor, 'blog_posts_seo', dialect),
+        ),
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with
       // the modules. The partner's own half is not store-scoped and does not.

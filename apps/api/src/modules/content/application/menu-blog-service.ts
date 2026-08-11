@@ -13,6 +13,12 @@ import { randomUUID } from 'node:crypto';
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
 import {
+  readSeo,
+  writeSeo,
+  type SeoFields,
+  type SeoPort,
+} from '../../../core/entity-toolkit';
+import {
   assertBlogValid,
   assertMenuValid,
   assertPostValid,
@@ -106,7 +112,54 @@ export class BlogPostService {
   constructor(
     private readonly posts: Store<BlogPost>,
     private readonly blogs: Store<Blog>,
+    /**
+     * Where this post's search listing lives (**B42-003**).
+     *
+     * `BlogPost` declares `seo: true`, so `blog_posts_seo` has existed and the
+     * storefront has read it since Batch 41 — with nothing on either side able
+     * to put a row in it. An article is the entity a merchant is most likely to
+     * write a meta description FOR, which is what made the absence worth
+     * closing before another list screen.
+     */
+    private readonly seo?: SeoPort,
   ) {}
+
+  /**
+   * Where this post lives on the storefront: `/blogs/{blog}/{post}`.
+   *
+   * Here rather than in the controller because a post's path needs its BLOG's
+   * handle, and the blog store is this service's. A controller assembling it
+   * would either need the blog repository — which is reaching past the service
+   * for data it owns — or would guess a prefix, and a preview showing a URL the
+   * storefront does not serve is worse than showing none.
+   *
+   * A post whose blog has been deleted falls back to the blog segment alone
+   * rather than throwing: the preview is advisory, and a merchant editing the
+   * description of an orphaned post should still see their words.
+   */
+  async storefrontPath(post: BlogPost): Promise<string> {
+    const blog = await this.blogs.findById(post.blogId);
+    return blog ? `/blogs/${blog.handle}/${post.handle}` : `/blogs/${post.handle}`;
+  }
+
+  /** The search listing a merchant typed for this post; empty when never set. */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.get(id);
+    return readSeo(this.seo, id);
+  }
+
+  /**
+   * Saves the search listing.
+   *
+   * Separate from `save` because the editor's SEO panel saves on its own: a
+   * merchant tuning a snippet is not editing the body, and posting both would
+   * make an autosave of the body overwrite a description they are still
+   * working on.
+   */
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.get(id);
+    return writeSeo(this.seo, id, fields, 'blog posts');
+  }
 
   /**
    * The blog a post goes in when nobody said.

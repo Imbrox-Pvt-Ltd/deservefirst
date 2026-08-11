@@ -15,10 +15,10 @@ import {
 
 import { productResource } from '../contracts';
 import {
-  EMPTY_SEO,
-  assertSeoValid,
   describeChange,
   diffFields,
+  readSeo,
+  writeSeo,
   type SeoFields,
   type SeoPort,
   type ToolkitPorts,
@@ -103,7 +103,7 @@ export class ProductService {
    */
   async seoFor(id: string): Promise<SeoFields> {
     await this.get(id);
-    return this.seo ? this.seo.get(id) : EMPTY_SEO;
+    return readSeo(this.seo, id);
   }
 
   /**
@@ -120,28 +120,16 @@ export class ProductService {
    */
   async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
     await this.get(id);
-    assertSeoValid(fields);
-
     /**
-     * No port means this cannot be saved, and saying so is the point.
+     * Validation and the refusal both live in core (**B42-002**).
      *
-     * The first version did `if (this.seo) await …` and returned the fields
-     * either way — so a service built without a satellite table answered 200
-     * with the merchant's text and stored nothing. That is B41-005's shape
-     * exactly, one layer down: a surface reporting success it did not deliver.
-     * It happened here because `productServiceFor` exists in two places and
-     * only one was wired (**B42-002**), and it was invisible until the database
-     * was checked rather than the response.
+     * They were written here first, inline, and the first version returned the
+     * fields whether or not there was anywhere to put them — 200 with the
+     * merchant's text and an empty table. Collections and blog posts now need
+     * the same rule, and four copies of it is four chances to write the
+     * forgiving version again.
      */
-    if (!this.seo) {
-      throw Object.assign(new Error('This store cannot store search listings for products.'), {
-        status: 500,
-        code: 'internal_error',
-      });
-    }
-
-    await this.seo.put(id, fields);
-    return fields;
+    return writeSeo(this.seo, id, fields, 'products');
   }
 
   async list(query: ListQuery): Promise<Connection<Product>> {

@@ -25,8 +25,9 @@ import { useState, useTransition } from 'react';
 
 import { DetailScreen, type DetailSection } from '@deservefirst/ui';
 
-import { saveCollectionDetails, saveCollectionRules } from '../app/actions/collections';
-import type { CollectionDto, ConditionDto } from '../lib/types';
+import { saveCollectionDetails, saveCollectionRules, saveCollectionSeo } from '../app/actions/collections';
+import { SeoEditorPanel } from './SeoEditorPanel';
+import type { CollectionDto, CollectionSeoDto, ConditionDto } from '../lib/types';
 
 const FIELDS = [
   { label: 'Product title', value: 'title' },
@@ -69,7 +70,24 @@ function operatorsFor(field: string) {
 
 const blank: ConditionDto = { field: 'tag', operator: 'equals', value: '' };
 
-export function CollectionDetail({ handle, collection }: { handle: string; collection: CollectionDto }) {
+export function CollectionDetail({
+  handle,
+  collection,
+  seo,
+}: {
+  handle: string;
+  collection: CollectionDto;
+  /**
+   * The stored search listing (**B42-003**), or null when it could not be read.
+   *
+   * Null rather than a blank default: "we could not read it" and "they left it
+   * empty" look identical once both are empty strings, and only the first means
+   * the panel must not offer to save over something. A collection with no panel
+   * at all was the honest state until this batch — a panel that saved nowhere
+   * would have been worse.
+   */
+  seo?: CollectionSeoDto | null;
+}) {
   const router = useRouter();
   const [saved, setSaved] = useState(collection);
   const [title, setTitle] = useState(collection.title);
@@ -221,6 +239,27 @@ export function CollectionDetail({ handle, collection }: { handle: string; colle
             </Button>
           </InlineStack>
         </BlockStack>
+      ),
+    });
+  }
+
+  if (seo) {
+    /**
+     * Only when the listing was read. The section is absent rather than
+     * disabled when the fetch failed: a form a merchant can type into and
+     * cannot save is the shape B41-005 named, and an absent panel says less
+     * but says it truthfully.
+     */
+    sections.push({
+      id: 'seo',
+      title: 'Search engine listing',
+      content: (
+        <SeoEditorPanel
+          seo={seo}
+          untitled="Untitled collection"
+          titleLabelKey="collection.seo.fieldTitle"
+          save={(fields) => saveCollectionSeo(handle, saved.id, fields)}
+        />
       ),
     });
   }
