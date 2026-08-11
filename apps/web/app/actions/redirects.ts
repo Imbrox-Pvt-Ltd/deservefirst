@@ -15,6 +15,8 @@
 
 import { revalidatePath } from 'next/cache';
 
+import type { RedirectImportReportDto } from '../../lib/types';
+
 import { apiFetch } from '../../lib/api';
 
 export interface RedirectResult {
@@ -49,6 +51,34 @@ export async function deleteRedirect(handle: string, id: string): Promise<Redire
     await apiFetch(`/storefront/url-redirects/${id}`, { method: 'DELETE' });
     refresh(handle);
     return { ok: true };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/**
+ * A whole redirect map, from a file (**B17-009**).
+ *
+ * The catalog import writes a 301 per product it creates. This is the rest of
+ * a moved store's URLs — collection pages, blog posts, campaign links — which
+ * no product row can carry, and which nobody is going to type one at a time.
+ *
+ * The report is a success even when rules were refused: a file of two thousand
+ * with nine bad ones wrote one thousand nine hundred and ninety-one, and
+ * calling that a failure would send the merchant looking for a problem with the
+ * import rather than with nine rows.
+ */
+export async function importRedirects(
+  handle: string,
+  csv: string,
+): Promise<RedirectResult & { data?: RedirectImportReportDto }> {
+  try {
+    const response = await apiFetch<RedirectImportReportDto>('/storefront/url-redirects/import', {
+      method: 'POST',
+      body: JSON.stringify({ csv }),
+    });
+    refresh(handle);
+    return { ok: true, data: response.data };
   } catch (error) {
     return failed(error);
   }

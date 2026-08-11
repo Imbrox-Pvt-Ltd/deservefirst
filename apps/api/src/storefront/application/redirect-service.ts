@@ -14,6 +14,7 @@
  * Layer: application.
  */
 
+import { parseCsv } from '../../core/entity-toolkit';
 import type { RedirectRecord, SqlUrlRedirects } from '../infrastructure/sql-redirects';
 import { assertRedirectValid, normaliseRedirectPath, RedirectError } from '../domain/redirects';
 import {
@@ -102,6 +103,90 @@ export class RedirectService {
     return created;
   }
 
+  /**
+   * A whole redirect map, from a file (**B17-009**, Stream B).
+   *
+   * The other half of a migration's URLs. Batch 44's catalog import writes a
+   * 301 per product from an old-address column, which covers the products —
+   * and a real store being moved has collection pages, blog posts, campaign
+   * landing pages and years of one-off URLs that no longer correspond to
+   * anything a product import can carry. That is the map §3.15 means, and
+   * entering it one rule at a time through the form above is not a migration
+   * path, it is an afternoon.
+   *
+   * Per row, like the catalog import and for the same reason: a file of two
+   * thousand rules with nine bad ones must write one thousand nine hundred and
+   * ninety-one and name the nine. Every refusal is one `create` already makes —
+   * a loop, another host, a duplicate source, the home page — so a rule that
+   * fails here fails for a reason the merchant would have seen anyway.
+   */
+  async importCsv(text: string): Promise<RedirectImportReport> {
+    const { headers, rows } = parseCsv(text);
+    if (rows.length === 0) throw new RedirectRefused('invalid', 'That file has no rows.');
+
+    const column = (row: Record<string, string>, aliases: readonly string[]): string => {
+      for (const [header, value] of Object.entries(row)) {
+        if (aliases.includes(header.toLowerCase().replace(/[^a-z0-9]/g, ''))) {
+          return (value ?? '').trim();
+        }
+      }
+      return '';
+    };
+
+    /**
+     * Named before any row runs, for the reason the catalog import does it:
+     * the commonest failed import is the wrong file, and two thousand rows of
+     * "the path must start with /" never say so.
+     */
+    const known = headers.some((header) =>
+      ['from', 'oldpath', 'oldurl', 'redirectfrom', 'path'].includes(
+        header.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      ),
+    );
+    if (!known) {
+      throw new RedirectRefused(
+        'invalid',
+        `No column in that file names a path to redirect. It has: ${headers.slice(0, 8).join(', ')}.`,
+      );
+    }
+
+    if (rows.length > REDIRECT_IMPORT_MAX_ROWS) {
+      throw new RedirectRefused(
+        'invalid',
+        `That file has ${rows.length} rules and this import takes ${REDIRECT_IMPORT_MAX_ROWS} at a time.`,
+      );
+    }
+
+    const results: RedirectImportRow[] = [];
+    for (const [index, row] of rows.entries()) {
+      const line = index + 2;
+      const from = column(row, ['from', 'oldpath', 'oldurl', 'redirectfrom', 'path']);
+      const to = column(row, ['to', 'newpath', 'newurl', 'target', 'redirectto']);
+
+      try {
+        await this.create({ from, to });
+        results.push({ line, from, to, status: 'created' });
+      } catch (error) {
+        results.push({
+          line,
+          from,
+          to,
+          status: 'refused',
+          reason:
+            error instanceof RedirectRefused || error instanceof Error
+              ? error.message
+              : 'could not be saved',
+        });
+      }
+    }
+
+    return {
+      created: results.filter((result) => result.status === 'created').length,
+      refused: results.filter((result) => result.status === 'refused').length,
+      rows: results,
+    };
+  }
+
   async remove(id: string): Promise<void> {
     const removed = await this.redirects.remove(id);
     if (!removed) throw new RedirectRefused('not_found', 'That redirect is no longer here.');
@@ -161,6 +246,31 @@ export class RedirectService {
         return true;
     }
   }
+}
+
+/**
+ * How many rules one request will take.
+ *
+ * Higher than the catalog import's limit because the work per row is smaller —
+ * a validation and an insert, not a product aggregate with a timeline and an
+ * event. Still bounded, and for the same reason: this runs inside the request
+ * that carried the file, and there is no one-off job runner to hand a longer
+ * one to (**B44-002**).
+ */
+export const REDIRECT_IMPORT_MAX_ROWS = 2000;
+
+export interface RedirectImportRow {
+  readonly line: number;
+  readonly from: string;
+  readonly to: string;
+  readonly status: 'created' | 'refused';
+  readonly reason?: string;
+}
+
+export interface RedirectImportReport {
+  readonly created: number;
+  readonly refused: number;
+  readonly rows: readonly RedirectImportRow[];
 }
 
 /** One rule a merchant should look at, and why. */

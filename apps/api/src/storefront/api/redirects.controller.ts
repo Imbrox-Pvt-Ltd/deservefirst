@@ -56,6 +56,35 @@ export function redirectsController(services: RedirectServices): ModuleControlle
     },
     {
       /**
+       * A whole redirect map, from a file (**B17-009**, Stream B).
+       *
+       * The catalog import writes a 301 per product it creates. This is for
+       * everything else a moved store has: collection pages, blog posts,
+       * campaign URLs, years of one-off links. Same JSON-carrying-a-CSV shape
+       * as the catalog import, for the same reason — one body parser, not two.
+       */
+      method: 'POST',
+      path: '/url-redirects/import',
+      permission: 'store.redirects.manage',
+      bodyLimit: 1024 * 1024,
+      handle: async (request: RouteRequest) => {
+        const csv = typeof request.body.csv === 'string' ? request.body.csv : '';
+        if (csv.trim() === '') {
+          throw Object.assign(new Error('There was no file content to import.'), {
+            status: 422,
+            code: 'validation_failed',
+            pointer: 'csv',
+          });
+        }
+        try {
+          return await services.redirects().importCsv(csv);
+        } catch (error) {
+          asHttp(error);
+        }
+      },
+    },
+    {
+      /**
        * The rules whose target no longer resolves (**B41-003**).
        *
        * Its own endpoint rather than a column on the generic list: the list is

@@ -108,6 +108,19 @@ export interface ProductImportReportDto {
   readonly rows: readonly ProductImportRowDto[];
 }
 
+/** One line of an imported redirect map (**B17-009**). */
+export interface RedirectImportReportDto {
+  readonly created: number;
+  readonly refused: number;
+  readonly rows: readonly {
+    readonly line: number;
+    readonly from: string;
+    readonly to: string;
+    readonly status: 'created' | 'refused';
+    readonly reason?: string;
+  }[];
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 

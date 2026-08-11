@@ -128,3 +128,65 @@ test('a service with no way to look anything up reports nothing', async () => {
 
   assert.deepEqual(await service.stale(), []);
 });
+
+// --- the redirect map (B17-009, Stream B) ------------------------------------
+
+/** A repository that accepts writes and remembers which sources are taken. */
+function writable(existing = []) {
+  const rows = [...existing];
+  return {
+    rows,
+    list: async () => rows,
+    findByPath: async (path) => rows.find((row) => row.from === path) ?? null,
+    create: async (from, to) => {
+      const row = { id: `r${rows.length + 1}`, from, to };
+      rows.push(row);
+      return row;
+    },
+  };
+}
+
+test('a redirect map imports rule by rule, and every refusal keeps its reason', async () => {
+  /**
+   * The other half of a migration's URLs. The catalog import writes a 301 per
+   * product; a moved store also has collection pages, blog posts and years of
+   * campaign links that no product row can carry.
+   *
+   * The refusals are not new rules invented for the import — they are the ones
+   * `create` already makes, so a rule refused here would have been refused if
+   * the merchant had typed it, and for the same stated reason.
+   */
+  const service = new RedirectService(writable([{ id: 'r0', from: '/taken', to: '/a' }]));
+
+  const report = await service.importCsv(
+    [
+      'from,to',
+      '/old-summer-sale,/collections/sale',
+      '/taken,/b',
+      '/,/collections/all',
+      '/loop,/loop',
+      '/offsite,https://example.com/x',
+    ].join('\n'),
+  );
+
+  assert.equal(report.created, 1);
+  assert.equal(report.refused, 4);
+  assert.match(report.rows[1].reason, /already redirects/);
+  assert.match(report.rows[2].reason, /home page/);
+  assert.match(report.rows[3].reason, /cannot redirect to itself/);
+  assert.match(report.rows[4].reason, /only point at a path on this store/);
+});
+
+test('a file that names no path to redirect is refused as a file', async () => {
+  /**
+   * Same reason the catalog import checks its headers first: the commonest
+   * failed import is the wrong file, and two thousand rows of "the path must
+   * start with /" never say so.
+   */
+  const service = new RedirectService(writable());
+
+  await assert.rejects(
+    () => service.importCsv('email,signed up at\nsomebody@example.com,2026-01-01'),
+    (error) => /names a path to redirect/.test(error.message),
+  );
+});

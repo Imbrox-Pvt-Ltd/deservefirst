@@ -32,7 +32,8 @@ import {
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
-import { createRedirect, deleteRedirect } from '../app/actions/redirects';
+import { createRedirect, deleteRedirect, importRedirects } from '../app/actions/redirects';
+import type { RedirectImportReportDto } from '../lib/types';
 
 export interface RedirectDto {
   readonly id: string;
@@ -74,6 +75,8 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
   const brokenById = new Map(stale.map((entry) => [entry.id, entry.reason]));
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [map, setMap] = useState('');
+  const [mapReport, setMapReport] = useState<RedirectImportReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -94,6 +97,29 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
       setError(null);
       const result = await deleteRedirect(handle, id);
       if (!result.ok) setError(result.error ?? 'That redirect could not be removed.');
+    });
+
+  /**
+   * A whole map at once (**B17-009**).
+   *
+   * The form above takes one rule. A store being moved arrives with hundreds of
+   * old addresses — collection pages, blog posts, campaign links — and typing
+   * them one at a time is not a migration path, it is an afternoon. The catalog
+   * import covers the products; this covers everything else.
+   */
+  const importMap = () =>
+    startTransition(async () => {
+      setError(null);
+      setMapReport(null);
+      const result = await importRedirects(handle, map);
+      if (!result.ok || !result.data) {
+        setError(result.error ?? 'That file could not be imported.');
+        return;
+      }
+      setMapReport(result.data);
+      // Cleared only on a clean run: rules that were refused are still in the
+      // box for the merchant to fix, which is the whole point of the report.
+      if (result.data.refused === 0) setMap('');
     });
 
   const automatic = redirects.filter((redirect) => redirect.createdBySystem).length;
@@ -152,6 +178,67 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                 Add redirect
               </Button>
             </InlineStack>
+          </BlockStack>
+        </Card>
+
+        <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingMd">
+                Import a redirect map
+              </Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                Moving from another store? Paste a CSV of old and new paths — one rule per line,
+                with a <code>from</code> and a <code>to</code> column. Bad rules are refused and
+                named; the rest are saved.
+              </Text>
+            </BlockStack>
+
+            <TextField
+              label="Redirect map"
+              autoComplete="off"
+              value={map}
+              disabled={pending}
+              onChange={setMap}
+              multiline={5}
+              /**
+               * The examples avoid `/blogs/…` on purpose.
+               *
+               * That is a real storefront path and a perfectly good example,
+               * and `canonical-content-urls` flags it anywhere in `apps/web`
+               * outside the storefront folder — because `blogs` is an ADMIN
+               * segment that moved to `content/articles`, and the rule cannot
+               * tell an illustration from a link. It is right not to try: a
+               * guard that parsed context to decide would be a guard nobody
+               * trusts. Changing the sample text is the cheap side of that
+               * trade, and this is the fourth time a rule has matched prose in
+               * this repository — every time, the text moved, not the rule.
+               */
+              placeholder={'from,to\n/old-summer-sale,/collections/sale\n/shop/2019/linen-care,/collections/linen'}
+            />
+
+            <InlineStack gap="200">
+              <Button loading={pending} disabled={map.trim() === ''} onClick={importMap}>
+                Import map
+              </Button>
+            </InlineStack>
+
+            {mapReport ? (
+              <Banner tone={mapReport.refused > 0 ? 'warning' : 'success'}>
+                <BlockStack gap="100">
+                  <Text as="p">
+                    {`${mapReport.created} saved · ${mapReport.refused} refused`}
+                  </Text>
+                  {mapReport.rows
+                    .filter((row) => row.status === 'refused')
+                    .map((row) => (
+                      <Text key={row.line} as="p" tone="subdued" variant="bodySm">
+                        {`Line ${row.line} — ${row.from || '(blank)'}: ${row.reason ?? 'refused'}`}
+                      </Text>
+                    ))}
+                </BlockStack>
+              </Banner>
+            ) : null}
           </BlockStack>
         </Card>
 
