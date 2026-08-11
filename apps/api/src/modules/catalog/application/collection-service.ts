@@ -25,6 +25,8 @@ import type { ToolkitPorts } from './product-service';
 
 export interface CollectionRepository {
   findById(id: string): Promise<Collection | null>;
+  /** Optional so existing test doubles keep working; `byName` falls back to a scan. */
+  findByHandle?(handle: string): Promise<Collection | null>;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
   list(query: ListQuery): Promise<Connection<Collection>>;
   insert(collection: Collection): Promise<Collection>;
@@ -189,6 +191,45 @@ export class CollectionService {
       changes: [],
     });
     return saved;
+  }
+
+  /**
+   * A collection a merchant named, by handle or by title (**B44-001**).
+   *
+   * Both, because a spreadsheet cell says `Summer Sale` and a handle says
+   * `summer-sale`, and asking a merchant which one their file uses is asking
+   * them to know something about this platform's URL scheme before they can
+   * import. The handle is tried first: it is unique, and a title is not.
+   *
+   * Null rather than created. An import that invents collections turns one
+   * typo into store structure a merchant has to find and delete.
+   */
+  async byName(name: string): Promise<Collection | null> {
+    const wanted = name.trim();
+    if (wanted === '') return null;
+
+    const slug = this.toolkit.slugify(wanted);
+    const byHandle = await this.repository.findByHandle?.(slug);
+    if (byHandle) return byHandle;
+
+    const lowered = wanted.toLowerCase();
+    const page = await this.repository.list({
+      savedViewId: null,
+      text: '',
+      filters: [],
+      sort: null,
+      columns: [],
+      cursor: null,
+      before: null,
+      // Bounded: this answers "does a collection with this name exist", and a
+      // store with more collections than this has a naming problem an import
+      // cannot solve by scanning further.
+      limit: 250,
+      selectedId: null,
+      dialog: null,
+    });
+
+    return page.nodes.find((collection) => collection.title.toLowerCase() === lowered) ?? null;
   }
 
   /** Manual membership. Refused on an automated collection: two sources of truth. */

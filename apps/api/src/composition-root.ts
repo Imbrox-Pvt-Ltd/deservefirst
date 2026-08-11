@@ -2343,6 +2343,29 @@ export async function bootstrap(): Promise<Platform> {
             new RedirectService(urlRedirects, async (type, payload) => {
               await events.emit(type, payload);
             }),
+            /**
+             * Collection membership through the collection SERVICE (**B44-001**).
+             *
+             * Not a direct write to `product_ids`: an automated collection
+             * refuses manual members, because its membership comes from its
+             * conditions and two sources of truth is a collection that
+             * disagrees with itself. The import learns that from the aggregate
+             * rather than re-deciding it.
+             */
+            {
+              findByName: async (name) => {
+                const collection = await makeCollectionService(storeId).byName(name);
+                return collection
+                  ? {
+                      id: collection.id,
+                      version: collection.version,
+                      productIds: collection.productIds,
+                      automated: collection.type === 'automated',
+                    }
+                  : null;
+              },
+              addProducts: (input) => makeCollectionService(storeId).setProducts(input),
+            },
           ),
       }),
       customersController({

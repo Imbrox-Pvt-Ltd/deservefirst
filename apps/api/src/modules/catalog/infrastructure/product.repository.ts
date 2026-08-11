@@ -11,6 +11,8 @@
  * Layer: infrastructure.
  */
 
+import { randomUUID } from 'node:crypto';
+
 import { type Connection, type ListQuery, money, type StoreId } from '@deservefirst/contracts';
 
 import { StaleWriteError } from '../../../core/entity-toolkit';
@@ -24,6 +26,7 @@ import type { Product, ProductVariant } from '../domain';
 
 const TABLE = 'products';
 const VARIANT_TABLE = 'product_variants';
+const TAG_TABLE = 'products_tags';
 
 interface VariantRow extends Record<string, unknown> {
   id: string;
@@ -61,12 +64,22 @@ export class ProductRepositoryImpl implements ProductRepository {
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect = postgresDialect,
     /**
-     * Both tables declared, because the aggregate spans both: a variant row
-     * written without a tenant belongs to no store, and variants are only ever
-     * reached through their product (§14.3) so nothing else would notice.
+     * Every table this repository touches, declared.
+     *
+     * The aggregate spans the product and its variants — a variant row written
+     * without a tenant belongs to no store, and variants are only ever reached
+     * through their product (§14.3) so nothing else would notice. `products_tags`
+     * joined them in Batch 46 (**B44-001**), and the guard is why it is listed
+     * rather than assumed: the first tag write was **refused at runtime** with a
+     * message naming both fixes, which is exactly what B31-002 bought.
+     *
+     * Written out rather than derived here. The registry now derives the same
+     * satellites from `toolkitTablesFor` for the adapter it builds, and this
+     * repository constructs its own — one day those should be one list, and
+     * until then the honest thing is that both are explicit.
      */
     private readonly query: Query = new Query(executor, dialect, {
-      storeScopedTables: [TABLE, VARIANT_TABLE],
+      storeScopedTables: [TABLE, VARIANT_TABLE, TAG_TABLE],
     }),
   ) {
     this.listEngine = new ListEngine(executor);
@@ -95,6 +108,36 @@ export class ProductRepositoryImpl implements ProductRepository {
   async findByHandle(handle: string): Promise<Product | null> {
     const row = await this.products().where('handle', handle).whereNull('deleted_at').first();
     return row ? this.withVariants(toDomain(row)) : null;
+  }
+
+  /**
+   * Who owns an address, including a product that was deleted (**B44-005**).
+   *
+   * `findByHandle` above answers "what is live here", which is right for every
+   * caller that means "show me the product". This answers "is this address
+   * spoken for", which is a different question with a different answer, and
+   * conflating them is the defect: `takenHandles` deliberately counts
+   * soft-deleted rows — so a restored product does not find its handle stolen
+   * while it was away — while `findByHandle` deliberately does not. The import
+   * asked the second and acted on the first, so a deleted `cedar-desk` was
+   * invisible to the collision check and `create` quietly disambiguated to
+   * `cedar-desk-2`.
+   *
+   * Only the fields the caller needs to explain itself. Variants are not
+   * loaded: this is a question about an address, and hydrating a deleted
+   * aggregate to answer it would be work nobody asked for.
+   */
+  async ownerOfHandle(
+    handle: string,
+  ): Promise<{ id: string; title: string; deleted: boolean } | null> {
+    const row = await this.products()
+      .select('id', 'title', 'deleted_at')
+      .where('handle', handle)
+      .first();
+
+    return row
+      ? { id: String(row.id), title: String(row.title), deleted: row.deleted_at !== null }
+      : null;
   }
 
   /**
@@ -176,6 +219,36 @@ export class ProductRepositoryImpl implements ProductRepository {
       dialect: this.dialect,
     });
     return { ...connection, nodes: connection.nodes.map(toDomain) };
+  }
+
+  /**
+   * Replaces a product's tags (**B44-001**).
+   *
+   * The storefront has read `products_tags` since it was built — tag facets on
+   * a collection page, `current_tags` in a theme — and the demo store has two
+   * rows in it that no code in this repository put there. Nothing in the API
+   * wrote a tag, so an imported catalogue arrived with its tags dropped and the
+   * tag filter on a collection page had nothing to offer.
+   *
+   * Replace rather than append: a set of tags is what the caller says it is,
+   * and appending would make a second import of a corrected file leave the old
+   * spelling behind next to the new one.
+   */
+  async setTags(productId: string, tags: readonly string[]): Promise<void> {
+    const storeId = this.storeId();
+    await this.query.table(TAG_TABLE).where('owner_id', productId).delete();
+
+    const unique = [...new Set(tags.map((tag) => tag.trim()).filter((tag) => tag !== ''))];
+    if (unique.length === 0) return;
+
+    await this.query.table(TAG_TABLE).insert(
+      unique.map((tag) => ({
+        id: randomUUID(),
+        store_id: storeId,
+        owner_id: productId,
+        tag,
+      })),
+    );
   }
 
   async insert(product: Product): Promise<Product> {

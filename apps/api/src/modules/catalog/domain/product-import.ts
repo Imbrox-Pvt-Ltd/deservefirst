@@ -57,6 +57,10 @@ export interface MappedProductRow {
    * out of date on the first re-export.
    */
   readonly redirectFrom: string | null;
+  /** Free-form tags. The storefront already filters a collection page by these. */
+  readonly tags: readonly string[];
+  /** Manual collections this product joins, by handle or title. */
+  readonly collections: readonly string[];
 }
 
 export type ImportRowOutcome =
@@ -81,6 +85,22 @@ const COLUMNS = {
   price: ['price', 'variantprice', 'unitprice'],
   status: ['status', 'published'],
   redirectFrom: ['redirectfrom', 'oldurl', 'oldpath', 'previousurl'],
+  /**
+   * Carried since Batch 46 (**B44-001**).
+   *
+   * Both are comma-separated lists, because that is what every export writes
+   * for a repeating value — and it is why `parseCsv` quoting matters: a cell
+   * reading `"Sale, Linen"` is one field with two values, and a naive split on
+   * the FILE's commas would have made it two columns long ago.
+   */
+  tags: ['tags', 'tag'],
+  /**
+   * `category` is deliberately NOT an alias here — `productType` already claims
+   * it. One header must mean one thing: a file with a `Category` column would
+   * otherwise set the product's type AND create a collection of the same name,
+   * and a merchant would find a collection they never asked for.
+   */
+  collections: ['collections', 'collection'],
 } as const;
 
 /**
@@ -237,8 +257,25 @@ export function mapProductRow(row: Record<string, string>, line: number): Import
       priceAmount: (price as { amount: string }).amount,
       status: statusFrom(valueOf(row, COLUMNS.status)),
       redirectFrom: (redirect as { path: string | null }).path,
+      tags: listOf(valueOf(row, COLUMNS.tags)),
+      collections: listOf(valueOf(row, COLUMNS.collections)),
     },
   };
+}
+
+/**
+ * A comma-separated cell as a list.
+ *
+ * Empty entries are dropped rather than stored: `Sale, ,Linen` is two tags and
+ * a typo, and an empty tag would show up as a blank chip in the filter that a
+ * merchant cannot click or remove. Order is kept and duplicates are left to the
+ * writer, which de-duplicates against what is already there.
+ */
+function listOf(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value !== '');
 }
 
 /**

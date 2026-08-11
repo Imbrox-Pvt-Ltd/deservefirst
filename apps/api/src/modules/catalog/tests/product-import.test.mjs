@@ -143,7 +143,8 @@ test('a file with no title or price column is recognised as the wrong file', () 
 });
 
 test('columns this import does not read are listed rather than dropped quietly', () => {
-  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src', 'Tags']), ['Image Src', 'Tags']);
+  // `Tags` moved out of this list in Batch 46 — the import reads it now.
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src', 'Tags']), ['Image Src']);
   assert.deepEqual(ignoredColumns(['Title', 'Body (HTML)', 'Variant Price']), []);
 });
 
@@ -154,7 +155,24 @@ function products(fail = new Set(), existing = new Map()) {
   const created = [];
   return {
     created,
-    byHandle: async (handle) => existing.get(handle) ?? null,
+    /**
+     * Live rows only — like the real repository, and that is the point.
+     *
+     * The first version of this double answered `byHandle` with deleted
+     * products too, so swapping the service back to `byHandle` still passed
+     * every test: the double could not tell the two questions apart, and
+     * neither could the suite. Found by falsifying the fix against `dist`.
+     */
+    byHandle: async (handle) => {
+      const owner = existing.get(handle);
+      return owner && !owner.deleted ? owner : null;
+    },
+    /** **B44-005**: who OWNS the address, deleted products included. */
+    handleOwner: async (handle) => {
+      const owner = existing.get(handle);
+      return owner ? { id: owner.id, title: owner.title, deleted: owner.deleted ?? false } : null;
+    },
+    setTags: async () => {},
     create: async (input) => {
       if (fail.has(input.title)) throw new Error(`"${input.title}" is not allowed`);
       created.push(input);
@@ -336,4 +354,200 @@ test('the collision is judged on the address, not on the exact title', async () 
   );
 
   assert.equal(report.refused, 1);
+});
+
+// --- depth: tags and collections (B44-001) ----------------------------------
+
+test('tags come across, and a quoted list is one cell rather than three columns', () => {
+  /**
+   * `"Sale, Linen, Home"` is one field holding three values. This is where the
+   * CSV quoting earns its keep: a naive split on the file's commas would have
+   * made it three columns and shifted every later value by two.
+   */
+  const outcome = mapProductRow(
+    { Title: 'Cushion', Price: '45.00', Tags: 'Sale, Linen, Home' },
+    2,
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.deepEqual(outcome.row.tags, ['Sale', 'Linen', 'Home']);
+});
+
+test('an empty entry in a list is dropped rather than stored as a blank tag', () => {
+  /**
+   * `Sale, ,Linen` is two tags and a typo. A blank tag renders as a chip in the
+   * storefront's filter that nobody can click or remove.
+   */
+  const outcome = mapProductRow({ Title: 'x', Price: '1', Tags: 'Sale, ,Linen' }, 2);
+  assert.deepEqual(outcome.row.tags, ['Sale', 'Linen']);
+});
+
+test('Category names the product type and does not also invent a collection', () => {
+  /**
+   * One header means one thing. `category` is a `productType` alias, so it is
+   * deliberately NOT a `collections` alias — otherwise a file with a `Category`
+   * column would set the type AND create a collection of the same name, and a
+   * merchant would find structure they never asked for.
+   */
+  const outcome = mapProductRow({ Title: 'x', Price: '1', Category: 'Homeware' }, 2);
+
+  assert.equal(outcome.row.productType, 'Homeware');
+  assert.deepEqual(outcome.row.collections, []);
+});
+
+test('tags and collections are no longer reported as columns this import ignores', () => {
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Tags', 'Collections']), []);
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src']), ['Image Src']);
+});
+
+/** A product service that records tag writes as well as creates. */
+function taggingProducts(existing = new Map()) {
+  const created = [];
+  const tags = new Map();
+  return {
+    created,
+    tags,
+    handleOwner: async (handle) => existing.get(handle) ?? null,
+    // Live rows only, like the real repository — see the note in `products()`.
+    byHandle: async (handle) => {
+      const owner = existing.get(handle);
+      return owner && !owner.deleted ? owner : null;
+    },
+    setTags: async (id, list) => {
+      tags.set(id, [...list]);
+    },
+    create: async (input) => {
+      created.push(input);
+      return {
+        id: `prd_${created.length}`,
+        handle: input.title.toLowerCase().replace(/\s+/g, '-'),
+        title: input.title,
+      };
+    },
+  };
+}
+
+const DEPTH_FILE = [
+  'Title,Variant Price,Tags,Collections',
+  'Linen Cushion,45.00,"Sale, Linen",Linen',
+  'Wool Throw,120.00,Wool,"Linen, Nowhere"',
+].join('\n');
+
+test('tags are written for the product that carried them, and only that one', async () => {
+  const products = taggingProducts();
+  const report = await new ProductImportService(products, async () => 'USD').importCsv(DEPTH_FILE);
+
+  assert.equal(report.created, 2);
+  assert.equal(report.tagged, 2);
+  assert.deepEqual(products.tags.get('prd_1'), ['Sale', 'Linen']);
+  assert.deepEqual(products.tags.get('prd_2'), ['Wool']);
+});
+
+test('one write per collection, carrying everyone who joined it', async () => {
+  /**
+   * Membership is a versioned update of the collection aggregate. One write per
+   * PRODUCT would be a queue of optimistic writes all expecting the same
+   * version, and all but the first would lose.
+   */
+  const writes = [];
+  const collections = {
+    findByName: async (name) =>
+      name === 'Linen'
+        ? { id: 'col_1', version: 3, productIds: ['prd_existing'], automated: false }
+        : null,
+    addProducts: async (input) => {
+      writes.push(input);
+    },
+  };
+
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    collections,
+  ).importCsv(DEPTH_FILE);
+
+  assert.equal(writes.length, 1, 'one write, not one per product');
+  assert.deepEqual(writes[0].productIds, ['prd_existing', 'prd_1', 'prd_2']);
+  assert.equal(writes[0].expectedVersion, 3);
+  assert.deepEqual(report.collectionsJoined, ['Linen']);
+});
+
+test('a collection the store does not have is named, not created', async () => {
+  /**
+   * A spreadsheet cell is not a decision to add structure to a store: a typo
+   * would leave a merchant with a `Sumer` collection to find and delete.
+   */
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    {
+      findByName: async () => null,
+      addProducts: async () => {
+        throw new Error('nothing should be written');
+      },
+    },
+  ).importCsv(DEPTH_FILE);
+
+  assert.deepEqual(report.collectionsJoined, []);
+  assert.deepEqual(report.collectionsNotFound.sort(), ['Linen', 'Nowhere']);
+});
+
+test('an automated collection is not joined manually', async () => {
+  /**
+   * Its members come from its conditions. Two sources of truth is a collection
+   * that disagrees with itself, and the aggregate refuses it anyway — this
+   * reports the reason rather than pushing the refusal to the merchant as a
+   * failed row.
+   */
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    {
+      findByName: async () => ({ id: 'col_1', version: 1, productIds: [], automated: true }),
+      addProducts: async () => {
+        throw new Error('an automated collection must not be written to');
+      },
+    },
+  ).importCsv(DEPTH_FILE);
+
+  assert.deepEqual(report.collectionsJoined, []);
+  assert.ok(report.collectionsNotFound.includes('Linen'));
+});
+
+// --- soft-deleted handles (B44-005) -----------------------------------------
+
+test('a soft-deleted product still owns its address, and the row says so', async () => {
+  /**
+   * **B44-005.** `create` counts a soft-deleted handle as taken — deliberately,
+   * so a restored product does not find its address stolen while it was away —
+   * and the import asked the LIVE question, got null, and let `create`
+   * disambiguate to `-2`. A merchant who deleted a product and re-imported the
+   * same file got a ghost catalogue.
+   *
+   * Refused rather than restored: they deleted it on purpose, and bringing it
+   * back with a spreadsheet's data is a bigger surprise than being told why.
+   */
+  const deleted = new Map([
+    ['linen-cushion', { id: 'prd_old', title: 'Linen Cushion', deleted: true }],
+  ]);
+  const report = await new ProductImportService(taggingProducts(deleted), async () => 'USD').importCsv(
+    DEPTH_FILE,
+  );
+
+  assert.equal(report.rows[0].status, 'refused');
+  assert.match(report.rows[0].errors[0].message, /which is deleted — restore it/);
+});
+
+test('a live owner and a deleted one get different sentences', async () => {
+  /** The merchant's next move differs: one is in front of them, one is not. */
+  const live = new Map([['linen-cushion', { id: 'p', title: 'Linen Cushion', deleted: false }]]);
+  const report = await new ProductImportService(taggingProducts(live), async () => 'USD').importCsv(
+    DEPTH_FILE,
+  );
+
+  assert.match(report.rows[0].errors[0].message, /already there/);
+  assert.doesNotMatch(report.rows[0].errors[0].message, /deleted/);
 });

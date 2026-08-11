@@ -66,6 +66,8 @@ export type ImportRowResult =
       readonly title: string;
       /** The 301 written for this product's old address, when it carried one. */
       readonly redirectFrom: string | null;
+      /** How many tags landed on it (**B44-001**). */
+      readonly tags: number;
     }
   | {
       readonly line: number;
@@ -78,6 +80,19 @@ export interface ImportReport {
   readonly created: number;
   readonly refused: number;
   readonly redirects: number;
+  /** Products that got at least one tag (**B44-001**). */
+  readonly tagged: number;
+  /**
+   * Collections joined, and the names that matched nothing.
+   *
+   * Named rather than silently skipped: a merchant whose file says `Summer` and
+   * whose store has no `Summer` collection has either a typo or a collection
+   * still to create, and both are things to be told. This import does not
+   * create collections — inventing store structure from a spreadsheet cell is
+   * a bigger decision than an import should make on its own.
+   */
+  readonly collectionsJoined: readonly string[];
+  readonly collectionsNotFound: readonly string[];
   /**
    * Columns in the file this import did not read.
    *
@@ -104,11 +119,29 @@ export interface ImportRedirectPort {
   create(input: { from: string; to: string }): Promise<unknown>;
 }
 
+/**
+ * Joining imported products to manual collections (**B44-001**).
+ *
+ * A port for the same reason the redirect one is: membership belongs to the
+ * collection aggregate, which has its own invariants — an automated collection
+ * refuses manual members, because two sources of truth for "who is in this
+ * collection" is a collection that disagrees with itself.
+ *
+ * Optional, so every existing construction keeps working; absent means a file's
+ * `Collections` column is reported as not read rather than silently dropped.
+ */
+export interface ImportCollectionPort {
+  /** A manual collection with this handle or title, creating nothing. */
+  findByName(name: string): Promise<{ id: string; version: number; productIds: readonly string[]; automated: boolean } | null>;
+  addProducts(input: { id: string; expectedVersion: number; productIds: readonly string[] }): Promise<unknown>;
+}
+
 export class ProductImportService {
   constructor(
     private readonly products: ProductService,
     private readonly storeCurrency: () => Promise<string>,
     private readonly redirects?: ImportRedirectPort,
+    private readonly collections?: ImportCollectionPort,
   ) {}
 
   /**
@@ -154,6 +187,16 @@ export class ProductImportService {
 
     const currency = await this.storeCurrency();
     const results: ImportRowResult[] = [];
+    /**
+     * Collected while the rows run, applied once per collection afterwards.
+     *
+     * A membership write is a versioned update of the collection aggregate, so
+     * doing it per product would be one optimistic write per row — five hundred
+     * rows joining one collection would be five hundred updates racing each
+     * other, and all but the first would lose on the version. One write per
+     * collection, with every product it gained.
+     */
+    const memberships = new Map<string, string[]>();
 
     for (const [index, row] of rows.entries()) {
       // +2: the header is line 1, so the first data row is line 2 — which is
@@ -174,11 +217,25 @@ export class ProductImportService {
         continue;
       }
 
-      results.push(await this.create(outcome.row, currency));
+      const result = await this.create(outcome.row, currency);
+      results.push(result);
+
+      if (result.status === 'created') {
+        for (const name of outcome.row.collections) {
+          const list = memberships.get(name) ?? [];
+          list.push(result.productId);
+          memberships.set(name, list);
+        }
+      }
     }
+
+    const { joined, notFound } = await this.joinCollections(memberships);
 
     return {
       ignoredColumns: ignoredColumns(headers),
+      tagged: results.filter((result) => result.status === 'created' && result.tags > 0).length,
+      collectionsJoined: joined,
+      collectionsNotFound: notFound,
       created: results.filter((result) => result.status === 'created').length,
       refused: results.filter((result) => result.status === 'refused').length,
       redirects: results.filter(
@@ -217,9 +274,9 @@ export class ProductImportService {
        * real feature with its own decisions (which columns win, what a blank
        * cell means) and it is dated, not guessed at (**B44-001**).
        */
-      const address = row.handle ?? row.title;
-      const existing = await this.products.byHandle(slugOf(address));
-      if (existing) {
+      const address = slugOf(row.handle ?? row.title);
+      const owner = await this.products.handleOwner(address);
+      if (owner) {
         return {
           line: row.line,
           status: 'refused',
@@ -228,7 +285,25 @@ export class ProductImportService {
             {
               line: row.line,
               column: row.handle ? 'handle' : 'title',
-              message: `would be a second product at /products/${existing.handle} — "${existing.title}" is already there`,
+              /**
+               * A deleted product still owns its address (**B44-005**).
+               *
+               * Both cases are refusals and they need different sentences,
+               * because the merchant's next move is different: one product is
+               * in front of them and the other is in the deleted list. The
+               * silent version of this was worse than either — `create` counts
+               * a soft-deleted handle as taken so a restore keeps its own
+               * address, so the import minted `/products/cedar-desk-2` and
+               * reported it as created.
+               *
+               * Refused rather than restored. A merchant deleted that product
+               * on purpose, and quietly bringing it back with a spreadsheet's
+               * data is a bigger surprise than being told why the row did not
+               * import.
+               */
+              message: owner.deleted
+                ? `/products/${address} still belongs to "${owner.title}", which is deleted — restore it, or give this row a different handle`
+                : `would be a second product at /products/${address} — "${owner.title}" is already there`,
             },
           ],
         };
@@ -249,6 +324,18 @@ export class ProductImportService {
         price: moneyFromDecimalString(row.priceAmount, currency),
       });
 
+      /**
+       * Tags after the product exists, because they hang off its id.
+       *
+       * A failure here fails the ROW, unlike the redirect below — and the
+       * difference is what the merchant asked for. A redirect is a second,
+       * weaker promise about an old address; a tag is part of the product they
+       * described. A product imported without its tags is not the product in
+       * the file, and reporting it as created would be the silent-drop shape
+       * B44-004 named.
+       */
+      if (row.tags.length > 0) await this.products.setTags(created.id, row.tags);
+
       const redirectFrom = await this.preserveUrl(row.redirectFrom, created.handle);
 
       return {
@@ -258,6 +345,7 @@ export class ProductImportService {
         handle: created.handle,
         title: created.title,
         redirectFrom,
+        tags: row.tags.length,
       };
     } catch (error) {
       return {
@@ -298,6 +386,48 @@ export class ProductImportService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Joins the imported products to the collections their rows named.
+   *
+   * One write per collection with everything it gained, for the reason the
+   * caller collects them: membership is a versioned update of the collection,
+   * and one per product would be a queue of optimistic writes all expecting the
+   * same version.
+   *
+   * A name that matches nothing is REPORTED, not created. A spreadsheet cell is
+   * not a decision to add structure to a store — a typo would leave a merchant
+   * with a `Sumer` collection they have to find and delete — and an automated
+   * collection is refused, because its members come from its conditions.
+   */
+  private async joinCollections(
+    memberships: Map<string, string[]>,
+  ): Promise<{ joined: string[]; notFound: string[] }> {
+    const joined: string[] = [];
+    const notFound: string[] = [];
+    if (!this.collections || memberships.size === 0) {
+      return { joined, notFound: [...memberships.keys()] };
+    }
+
+    for (const [name, productIds] of memberships) {
+      const collection = await this.collections.findByName(name);
+      if (!collection || collection.automated) {
+        notFound.push(name);
+        continue;
+      }
+
+      await this.collections.addProducts({
+        id: collection.id,
+        expectedVersion: collection.version,
+        // Existing members first: this ADDS, it does not replace. An import
+        // must not empty a collection a merchant curated by hand.
+        productIds: [...collection.productIds, ...productIds],
+      });
+      joined.push(name);
+    }
+
+    return { joined, notFound };
   }
 }
 

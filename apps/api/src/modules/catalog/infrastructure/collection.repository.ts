@@ -66,6 +66,12 @@ export class CollectionRepositoryImpl implements CollectionRepository {
     return row ? toDomain(row) : null;
   }
 
+  /** A collection at an address, for the import's `byName` (**B44-001**). */
+  async findByHandle(handle: string): Promise<Collection | null> {
+    const row = await this.collections().where('handle', handle).whereNull('deleted_at').first();
+    return row ? toDomain(row) : null;
+  }
+
   async takenHandles(prefix: string): Promise<ReadonlySet<string>> {
     /**
      * The prefix is escaped before the wildcard is appended.

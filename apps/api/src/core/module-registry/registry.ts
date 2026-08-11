@@ -23,6 +23,8 @@ import {
   type WebhookDeclaration,
 } from '@deservefirst/contracts';
 
+import { toolkitTablesFor } from '../entity-toolkit/toolkit';
+
 export interface RegisteredModule {
   readonly manifest: ModuleManifest;
   /** Set false when an optional dependency is unmet — the module degrades (§36.2). */
@@ -228,7 +230,26 @@ export class ModuleRegistry {
     return this.enabled().flatMap((entry) =>
       (entry.manifest.entities ?? [])
         .filter((entity) => (entity.scope ?? 'store') === 'store')
-        .map((entity) => entity.tableName),
+        /**
+         * The entity's own table AND the satellites the toolkit provisions for
+         * it (**B44-001**).
+         *
+         * Derived from `toolkitTablesFor` — the same function the migration
+         * generator reads — rather than listed here. A store-scoped entity's
+         * tags, metafields, timeline, saved views, translations and SEO rows
+         * all carry its `store_id`, so they are store-scoped by construction,
+         * and a second list of them would drift from the one that creates them.
+         *
+         * Before this, only the main table was declared, so the first write to
+         * a satellite was refused by the QueryGuard at runtime — correctly, and
+         * with a message naming the fix, which is how this was found. The
+         * storefront's own adapter had already worked around it by listing four
+         * `*_seo` tables by hand.
+         */
+        .flatMap((entity) => [
+          entity.tableName,
+          ...toolkitTablesFor(entity).map((table) => table.name),
+        ]),
     );
   }
 

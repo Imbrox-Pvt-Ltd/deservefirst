@@ -91,6 +91,7 @@ export type ProductImportRowDto =
       readonly handle: string;
       readonly title: string;
       readonly redirectFrom: string | null;
+      readonly tags: number;
     }
   | {
       readonly line: number;
@@ -103,6 +104,11 @@ export interface ProductImportReportDto {
   readonly created: number;
   readonly refused: number;
   readonly redirects: number;
+  /** Products that got at least one tag (**B44-001**). */
+  readonly tagged: number;
+  readonly collectionsJoined: readonly string[];
+  /** Collection names the file mentioned and the store does not have. */
+  readonly collectionsNotFound: readonly string[];
   /** Columns the file carried that the import does not read. */
   readonly ignoredColumns: readonly string[];
   readonly rows: readonly ProductImportRowDto[];

@@ -45,6 +45,16 @@ import { CATALOG_EVENTS } from '../events';
 export interface ProductRepository {
   findById(id: string): Promise<Product | null>;
   findByHandle(handle: string): Promise<Product | null>;
+  /**
+   * Who owns an address, deleted products included (**B44-005**).
+   *
+   * Optional so every existing construction and every test double keeps
+   * working; absent means the caller falls back to the live-only question,
+   * which is what it asked before this existed.
+   */
+  ownerOfHandle?(handle: string): Promise<{ id: string; title: string; deleted: boolean } | null>;
+  /** Replaces a product's tags (**B44-001**). Optional so test doubles need not. */
+  setTags?(productId: string, tags: readonly string[]): Promise<void>;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
   list(query: ListQuery): Promise<Connection<Product>>;
   insert(product: Product): Promise<Product>;
@@ -153,6 +163,43 @@ export class ProductService {
    */
   async byHandle(handle: string): Promise<Product | null> {
     return this.repository.findByHandle(handle);
+  }
+
+  /**
+   * Whether an address is spoken for, and by what (**B44-005**).
+   *
+   * A different question from `byHandle`, and the difference is the defect it
+   * closes. `byHandle` answers "what is live here" — right for a screen, wrong
+   * for "may I create at this address", because `create` treats a soft-deleted
+   * handle as taken (so a restored product keeps its own address) and quietly
+   * disambiguates to `-2`. The import asked the live question, got null, and
+   * minted a ghost.
+   */
+  /**
+   * Replaces a product's tags (**B44-001**).
+   *
+   * On the service rather than reached for directly, so the import goes through
+   * the same door every other caller will — and so a store whose repository
+   * cannot write tags says so instead of quietly dropping them. Absent is a
+   * refusal for the same reason `saveSeo` refuses (**B42-002**): a writer that
+   * cannot write must not report success.
+   */
+  async setTags(id: string, tags: readonly string[]): Promise<void> {
+    await this.get(id);
+    if (!this.repository.setTags) {
+      throw Object.assign(new Error('This store cannot store tags for products.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+    await this.repository.setTags(id, tags);
+  }
+
+  async handleOwner(handle: string): Promise<{ id: string; title: string; deleted: boolean } | null> {
+    if (this.repository.ownerOfHandle) return this.repository.ownerOfHandle(handle);
+
+    const live = await this.repository.findByHandle(handle);
+    return live ? { id: live.id, title: live.title, deleted: false } : null;
   }
 
   async create(input: CreateProductInput): Promise<Product> {

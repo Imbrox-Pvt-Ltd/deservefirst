@@ -116,13 +116,27 @@ test('routes and navigation compose into the registry without collision', () => 
     assert.ok(declared.has(entry.item.permission), `undeclared permission ${entry.item.permission}`);
   }
 
-  // Every catalog entity holds merchant data and must therefore be store-scoped.
-  // Asserting the property rather than the exact list keeps this test about the
-  // rule instead of about how many entities happen to exist today.
+  /**
+   * Every catalog entity holds merchant data and must therefore be
+   * store-scoped — and so must the satellite tables the toolkit provisions for
+   * it (**B44-001**). Asserting the property rather than the exact list keeps
+   * this about the rule instead of about how many entities exist today.
+   *
+   * The satellites were added to `storeScopedTables()` in Batch 46 because the
+   * first write to `products_tags` was refused by the QueryGuard: the entity's
+   * own table was declared and its tags table was not, so a tenanted write had
+   * no declared boundary. The guard was right, and the answer was to derive the
+   * satellites from `toolkitTablesFor` — the same function that creates them —
+   * rather than list them by hand a second time.
+   */
   const scoped = registry.storeScopedTables();
-  const declaredTables = catalogManifest.entities.map((entity) => entity.tableName);
+  const declaredTables = catalogManifest.entities.flatMap((entity) => [
+    entity.tableName,
+    ...toolkitTablesFor(entity).map((table) => table.name),
+  ]);
   assert.deepEqual([...scoped].sort(), [...declaredTables].sort());
   assert.ok(scoped.includes('products'));
+  assert.ok(scoped.includes('products_tags'), 'a tenanted satellite is scoped too');
 });
 
 test('settings contribute into a shared group rather than a new page', () => {

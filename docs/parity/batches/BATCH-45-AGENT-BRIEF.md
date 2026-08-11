@@ -1,4 +1,4 @@
-# Batch 45 — Agent brief (≥20h: HookManager foundation — B-HOOK-001 / §4.11)
+# Batch 45 — Agent brief (≥20h: HookManager foundation — B-HOOK-001 / §4.11) — **ACCEPT** (analyst 2026-08-12)
 
 **Protocol:** `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, **§2.2**, **§3.5.2 / R22**, **§3.6.1 (≥~20h)**, **§4.6**, **§4.11 / R33**, **§4.7 / R31**, **§4.10 / R30**, §4.9, §5–§6 · ADR 0002 · ADR 0007 · **§9.20–§9.23**  
 **Sized for:** **≥ ~20 hours** continuous coding-agent work — **binding**.  

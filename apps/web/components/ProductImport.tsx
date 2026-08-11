@@ -39,8 +39,8 @@ import { importProducts } from '../app/actions/products';
 import type { ProductImportReportDto } from '../lib/types';
 
 /** What a file has to say for this import to read it. Shown, not assumed. */
-const EXAMPLE = `Title,Description,Price,Vendor,Product Type,Status,Old URL
-Cedar Desk Tidy,Turned from offcuts.,34.00,Northbound,Homeware,active,/products/desk-tidy`;
+const EXAMPLE = `Title,Description,Price,Vendor,Product Type,Status,Tags,Collections,Old URL
+Cedar Desk Tidy,Turned from offcuts.,34.00,Northbound,Homeware,active,"Sale, Wood",Homeware,/products/desk-tidy`;
 
 export function ProductImport({ handle }: { handle: string }) {
   const t = useTranslate();
@@ -188,7 +188,7 @@ export function ProductImport({ handle }: { handle: string }) {
             >
               <BlockStack gap="100">
                 <Text as="p">
-                  {`${report.created} created · ${report.refused} refused · ${report.redirects} old addresses kept working`}
+                  {`${report.created} created · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
                 </Text>
                 {report.created > 0 ? (
                   <Text as="p" tone="subdued" variant="bodySm">
@@ -209,6 +209,20 @@ export function ProductImport({ handle }: { handle: string }) {
             {report.ignoredColumns.length > 0 ? (
               <Banner tone="info" title={t('products.import.ignored')}>
                 <Text as="p">{report.ignoredColumns.join(', ')}</Text>
+              </Banner>
+            ) : null}
+
+            {/**
+              * Collections the file named and this store does not have.
+              *
+              * Named rather than created: a spreadsheet cell is not a decision
+              * to add structure to a store, and a typo would otherwise leave a
+              * merchant with a collection to find and delete. Either they meant
+              * an existing one and misspelled it, or they have one to make.
+              */}
+            {report.collectionsNotFound.length > 0 ? (
+              <Banner tone="info" title={t('products.import.collections.missing')}>
+                <Text as="p">{report.collectionsNotFound.join(', ')}</Text>
               </Banner>
             ) : null}
 

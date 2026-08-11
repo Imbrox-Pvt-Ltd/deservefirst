@@ -135,7 +135,31 @@ test('store-scoped tables are collected for the isolation check', () => {
     }),
   );
   registry.seal();
-  assert.deepEqual(registry.storeScopedTables(), ['products', 'collections']);
+
+  /**
+   * The entity's own table AND the satellites the toolkit provisions for it
+   * (**B44-001**).
+   *
+   * Widened in Batch 46, and the reason is a runtime refusal rather than a
+   * preference: the first write to `products_tags` was rejected by the
+   * QueryGuard because the tags table was not declared scoped, so a tenanted
+   * write had no declared boundary. Every satellite carries the owner's
+   * `store_id`, so they are store-scoped by construction — derived from
+   * `toolkitTablesFor`, the same function that creates them, rather than
+   * written out here where a second list would drift.
+   */
+  const scoped = registry.storeScopedTables();
+  assert.ok(scoped.includes('products'));
+  assert.ok(scoped.includes('collections'));
+  assert.ok(scoped.includes('products_tags'));
+  assert.ok(
+    !scoped.includes('products_seo'),
+    'SEO is opt-in, so an entity that did not ask for it has no satellite to scope',
+  );
+  assert.ok(
+    !scoped.includes('stores'),
+    'a table no entity declares stays undeclared — the guard must still refuse it',
+  );
 });
 
 // --- event bus -------------------------------------------------------------

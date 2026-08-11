@@ -279,5 +279,5 @@ Append-only. One row per finding. Fix in batches; re-verify before the next batc
 - [`batches/BATCH-42-AGENT-BRIEF.md`](./batches/BATCH-42-AGENT-BRIEF.md) — Batch 42 **ACCEPT**: B41-005 product SEO write; B40-008 facets 10/10; B42-002 silent-200 fixed; B42-003 dated
 - [`batches/BATCH-43-AGENT-BRIEF.md`](./batches/BATCH-43-AGENT-BRIEF.md) — Batch 43 **ACCEPT**: B42-003 all four SEO writers; B41-003 stale-redirect surface; B43-001 writeSeo altitude; B43-005 CSV dated
 - [`batches/BATCH-44-AGENT-BRIEF.md`](./batches/BATCH-44-AGENT-BRIEF.md) — Batch 44 **ACCEPT**: B17-009 import foundation + 301 map; B43-005 closed; B44-001/002/005 dated
-- [`batches/BATCH-45-AGENT-BRIEF.md`](./batches/BATCH-45-AGENT-BRIEF.md) — Batch 45 **READY**: B-HOOK-001 HookManager foundation (§4.11 / R33)
-- [`batches/BATCH-45-AGENT-BRIEF.md`](./batches/BATCH-45-AGENT-BRIEF.md) — Batch 45 **WAITING_ANALYST_VERIFY**: HookManager + tier gate + catalogue + one production call site; B45-002 nav rule moved out of three browsers
+- [`batches/BATCH-45-AGENT-BRIEF.md`](./batches/BATCH-45-AGENT-BRIEF.md) — Batch 45 **ACCEPT**: HookManager + admin.menu call site; B45-001 dated; B45-002 nav filter
+- [`batches/BATCH-46-AGENT-BRIEF.md`](./batches/BATCH-46-AGENT-BRIEF.md) — Batch 46 **READY**: B44-001 import depth + B44-005 soft-delete handle
