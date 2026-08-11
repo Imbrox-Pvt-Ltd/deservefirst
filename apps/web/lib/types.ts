@@ -76,6 +76,38 @@ export interface ProductDto {
  */
 export type ProductSeoDto = PageSeoDto;
 
+/**
+ * What one line of an imported file became (**B17-009**).
+ *
+ * A created row and a refused row are one union rather than two lists, because
+ * the merchant reads this in file order: "line 5 was refused" is only useful
+ * next to lines 4 and 6.
+ */
+export type ProductImportRowDto =
+  | {
+      readonly line: number;
+      readonly status: 'created';
+      readonly productId: string;
+      readonly handle: string;
+      readonly title: string;
+      readonly redirectFrom: string | null;
+    }
+  | {
+      readonly line: number;
+      readonly status: 'refused';
+      readonly title: string | null;
+      readonly errors: readonly { line: number; column: string; message: string }[];
+    };
+
+export interface ProductImportReportDto {
+  readonly created: number;
+  readonly refused: number;
+  readonly redirects: number;
+  /** Columns the file carried that the import does not read. */
+  readonly ignoredColumns: readonly string[];
+  readonly rows: readonly ProductImportRowDto[];
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 

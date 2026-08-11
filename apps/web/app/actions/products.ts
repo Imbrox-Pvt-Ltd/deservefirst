@@ -11,7 +11,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { ProductDto, ProductSeoDto } from '../../lib/types';
+import type { ProductDto, ProductImportReportDto, ProductSeoDto } from '../../lib/types';
 
 export interface ActionResult<T> {
   readonly ok: boolean;
@@ -216,5 +216,35 @@ export async function saveProductSeo(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'Could not save the search listing.' };
+  }
+}
+
+/**
+ * Imports a catalogue from a CSV file (**B17-009**).
+ *
+ * The file's text, not a `File` — the browser reads what the merchant picked
+ * and this posts the contents. The platform parses JSON and form bodies and
+ * nothing else, and a multipart parser for one endpoint is a second thing to
+ * get wrong (the files controller says the same).
+ *
+ * The report comes back whole, including the rows that were refused. It is not
+ * an error result: a file with three bad rows out of two hundred **succeeded**,
+ * and telling the merchant it failed would send them looking for a problem with
+ * the import rather than with three rows.
+ */
+export async function importProducts(
+  handle: string,
+  csv: string,
+): Promise<ActionResult<ProductImportReportDto>> {
+  try {
+    const response = await apiFetch<ProductImportReportDto>('/catalog/products/import', {
+      method: 'POST',
+      body: JSON.stringify({ csv }),
+    });
+    revalidatePath(`/store/${handle}/products`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'That file could not be imported.' };
   }
 }

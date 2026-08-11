@@ -199,10 +199,23 @@ export function ProductsList({
         onAction: () => router.push(`/store/${handle}/products/new`),
       }}
       /**
-       * Export and Import are GONE rather than disabled: both wrote a value
-       * into the URL that nothing read. No route serves CSV. They can come back
-       * the day one does.
+       * Import is back (**B17-009**).
+       *
+       * It was removed in an earlier batch with the note "no route serves CSV.
+       * They can come back the day one does" — a control that wrote a value
+       * into the URL and did nothing. `POST /catalog/products/import` is that
+       * route, and the screen it opens shows a per-row report rather than a
+       * spinner and a hope.
+       *
+       * **Export is still gone.** Nothing serves a CSV out yet, and putting the
+       * pair back because they look like a pair is how the dead half returns.
        */
+      secondaryActions={[
+        {
+          label: t('products.import'),
+          onAction: () => router.push(`/store/${handle}/products/import`),
+        },
+      ]}
       bulkActions={[
         {
           id: 'archive',

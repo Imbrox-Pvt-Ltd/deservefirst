@@ -15,7 +15,12 @@ import { moneyFromDecimalString } from '@deservefirst/contracts';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { parseResourceBody } from '../../../core/http/resource-body';
 import { seoRoutes } from '../../../core/http/seo-routes';
-import type { CollectionService, CreateProductInput, ProductService } from '../application';
+import type {
+  CollectionService,
+  CreateProductInput,
+  ProductImportService,
+  ProductService,
+} from '../application';
 import { productResource } from '../contracts';
 import { ProductInvariantError, type Collection, type Condition } from '../domain';
 import { toProductDto } from './product.controller';
@@ -24,6 +29,15 @@ import { buildSeoPreview } from '../../../core/entity-toolkit';
 export interface CatalogServices {
   productServiceFor(storeId: string): ProductService;
   collectionServiceFor(storeId: string): CollectionService;
+  /**
+   * Importing a catalogue (**B17-009**).
+   *
+   * Its own factory rather than a method on the product service: an import
+   * needs the store's currency and a way to write redirects, and neither
+   * belongs to a single product. It still creates through `ProductService`, so
+   * an imported product and a typed one are the same product.
+   */
+  productImportFor(storeId: string): ProductImportService;
 }
 
 /**
@@ -119,6 +133,44 @@ export function catalogController(services: CatalogServices): ModuleController {
             ...fields,
           }),
         );
+      },
+    },
+    {
+      /**
+       * Importing a catalogue from a file (**B17-009 / B43-005**).
+       *
+       * The CSV arrives as a string in a JSON body rather than as a multipart
+       * upload or a `text/csv` body. Two reasons, and neither is convenience:
+       * this platform parses JSON and form bodies and nothing else, and the
+       * files controller already says why a parser per endpoint is a second
+       * thing to get wrong. The admin reads the file the merchant picked and
+       * posts its text — from their side it is still choosing a file.
+       *
+       * `catalog.write` rather than a permission of its own. An import creates
+       * products; someone who may create products may create five hundred of
+       * them, and inventing `catalog.import` would leave every existing store
+       * role unable to do a thing they can already do one product at a time.
+       */
+      method: 'POST',
+      path: '/products/import',
+      permission: 'catalog.write',
+      /**
+       * Room for `IMPORT_MAX_ROWS` of real product rows plus JSON escaping,
+       * and no more. The limit above this one is the row count, which reports
+       * a number the merchant can act on; this is the blunt guard that stops
+       * somebody sending a gigabyte before the row count is ever read.
+       */
+      bodyLimit: 1024 * 1024,
+      handle: async (request) => {
+        const csv = typeof request.body.csv === 'string' ? request.body.csv : '';
+        if (csv.trim() === '') {
+          throw Object.assign(new Error('There was no file content to import.'), {
+            status: 422,
+            code: 'validation_failed',
+            pointer: 'csv',
+          });
+        }
+        return services.productImportFor(request.storeId).importCsv(csv);
       },
     },
     {

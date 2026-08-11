@@ -142,6 +142,19 @@ export class ProductService {
     return product;
   }
 
+  /**
+   * The product living at an address, or null.
+   *
+   * Added for the catalogue import (**B17-009**), which has to know whether a
+   * row would land on top of a product that is already there. `create` alone
+   * cannot answer it: its job is to make a handle unique, so it disambiguates
+   * to `linen-shirt-2` and succeeds, and a merchant re-running a corrected file
+   * gets a second copy of everything they already imported.
+   */
+  async byHandle(handle: string): Promise<Product | null> {
+    return this.repository.findByHandle(handle);
+  }
+
   async create(input: CreateProductInput): Promise<Product> {
     const base = this.toolkit.slugify(input.handle ?? input.title);
     const taken = await this.repository.takenHandles(base);

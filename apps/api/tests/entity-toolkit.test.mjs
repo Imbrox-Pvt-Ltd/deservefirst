@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  buildCsv,
   buildSeoPreview,
   bulkActionsFor,
   detailPanelsFor,
@@ -19,7 +18,6 @@ import {
   MetafieldValidationError,
   normalizeLocale,
   normalizeTags,
-  parseCsv,
   parseCsvLine,
   redactChanges,
   redirectForHandleChange,
@@ -27,7 +25,6 @@ import {
   resolveLocaleChain,
   resolveToolkit,
   resolveTranslation,
-  shouldRunInBackground,
   slugifyHandle,
   toolkitTablesFor,
   validateMetafieldValue,
@@ -225,28 +222,24 @@ test('tags are normalised and de-duplicated case-insensitively', () => {
   ]);
 });
 
-// --- bulk & CSV ------------------------------------------------------------
-
-test('select-all-matching always runs in the background', () => {
-  assert.equal(shouldRunInBackground({ kind: 'all-matching', query: {} }), true);
-  assert.equal(shouldRunInBackground({ kind: 'ids', ids: ['1', '2'] }), false);
-  assert.equal(shouldRunInBackground({ kind: 'ids', ids: Array(200).fill('x') }), true);
-});
-
-test('CSV quoting survives commas, quotes and newlines', () => {
-  const csv = buildCsv(
-    ['title', 'note'],
-    [
-      { title: 'Blue, large', note: 'He said "hi"' },
-      { title: 'Multi\nline', note: null },
-    ],
-  );
-  const parsed = parseCsv(csv);
-  assert.deepEqual(parsed.headers, ['title', 'note']);
-  assert.equal(parsed.rows[0].title, 'Blue, large');
-  assert.equal(parsed.rows[0].note, 'He said "hi"');
-  assert.equal(parsed.rows[1].title, 'Multi\nline');
-});
+// --- CSV --------------------------------------------------------------------
+//
+// The CSV round-trip and `shouldRunInBackground` tests that were here are gone
+// with the code they covered (**B43-005 / B44-003**). `buildCsv`, `toCsvValue`,
+// `toCsvRow` and `exportHeaders` described a CSV export no route serves;
+// `BulkOperation`, `BulkSelection` and `shouldRunInBackground` described a
+// background bulk runner that does not exist. Batch 43 measured the callers and
+// found none.
+//
+// **These tests are the reason that measurement was worth acting on, not an
+// argument against it.** Tested code with no callers is the B31-004 / B40-005
+// shape at its most convincing: it has coverage, it passes, it looks ready, and
+// nothing runs it. A green round-trip test for an export nobody can trigger is
+// a claim about the platform that is not true.
+//
+// The parse half is live now — Batch 44's catalog import calls it — and is
+// covered in `src/core/tests/csv.test.mjs` against real spreadsheet shapes:
+// quoted commas, doubled quotes, CRLF, newlines inside fields, short rows.
 
 test('a quoted comma does not split a column', () => {
   assert.deepEqual(parseCsvLine('a,"b,c",d'), ['a', 'b,c', 'd']);

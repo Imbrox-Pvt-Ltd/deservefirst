@@ -1,4 +1,4 @@
-# Batch 43 — Agent brief (≥20h: collection/article SEO write + stale-redirect surface)
+# Batch 43 — Agent brief (≥20h: collection/article SEO write + stale-redirect surface) — **ACCEPT** (analyst 2026-08-12)
 
 **Protocol:** `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, **§2.2**, **§3.5.2 / R22**, **§3.6.1 (≥~20h)**, **§3.14 / R24**, **§3.10 / R17**, **§4.9 / R20**, **§4.10 / R30**, §4.6, §5–§6 · ADR 0002 · ADR 0007 · **§9.20–§9.22**  
 **Sized for:** **≥ ~20 hours** continuous coding-agent work — **binding**.  

@@ -1,82 +1,37 @@
 /**
  * Core · entity-toolkit/bulk-operations.ts
- * Bulk selection, the generic bulk editor, and CSV import/export (§12.1, §12.5).
- * One implementation serves every entity — the reference product's bulk editor
- * is a single route parameterised by which fields are editable, and this is the
- * engine behind ours.
+ * Reading a CSV a merchant hands us.
+ *
+ * **B43-005, resolved.** This file used to describe three features: CSV import,
+ * CSV export, and a background bulk-operation runner with progress. Two of them
+ * did not exist. `buildCsv`, `toCsvRow`, `toCsvValue` and `exportHeaders` had no
+ * caller because no route serves a CSV out; `BulkOperation`, `BulkSelection`,
+ * `BULK_INLINE_THRESHOLD` and `shouldRunInBackground` had no caller because
+ * there is no background bulk runner — `JobRunner` schedules by cron and cannot
+ * express "this file, once". Measured at Batch 43: **six exported functions, no
+ * callers, no tests.**
+ *
+ * They are gone rather than kept "for when we need them". A toolkit that
+ * exports a `BulkOperation` with `processedCount` and `startedAt` is a toolkit
+ * telling the next reader that bulk operations are a thing this platform does,
+ * and the next reader builds a progress bar over it. That is B31-004 and
+ * B40-005 — a tested-looking capability nothing calls — and the fix for those
+ * was never to add a caller in a hurry. Git has them the day an export route or
+ * a one-off runner is real.
+ *
+ * What is left is the half that Batch 44's catalog import actually uses, and it
+ * now has tests. Hand-rolled rather than a dependency because the rules are
+ * small and exact, and a package here would be a supply-chain risk for forty
+ * lines.
  * Layer: core.
  */
 
-import type { ListQuery, ResourceDefinition, StoreId } from '@deservefirst/contracts';
-
 /**
- * A selection is either explicit ids or "everything matching the current
- * filters". The second form matters: a merchant selecting 40,000 rows must not
- * send 40,000 ids, and the count may change between selection and execution.
- */
-export type BulkSelection =
-  | { readonly kind: 'ids'; readonly ids: readonly string[] }
-  | { readonly kind: 'all-matching'; readonly query: ListQuery };
-
-export interface BulkOperation {
-  readonly id: string;
-  readonly storeId: StoreId;
-  readonly entity: string;
-  readonly action: string;
-  readonly selection: BulkSelection;
-  readonly status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
-  readonly processedCount: number;
-  readonly failedCount: number;
-  readonly totalCount: number | null;
-  readonly startedAt: Date | null;
-  readonly finishedAt: Date | null;
-  readonly errorSummary: string | null;
-}
-
-/**
- * Anything above this runs as a background job with progress rather than
- * blocking a request. Below it, inline is faster and simpler for the merchant.
- */
-export const BULK_INLINE_THRESHOLD = 50;
-
-export function shouldRunInBackground(selection: BulkSelection): boolean {
-  return selection.kind === 'all-matching' || selection.ids.length > BULK_INLINE_THRESHOLD;
-}
-
-// --- CSV --------------------------------------------------------------------
-
-/**
- * RFC 4180 quoting. Hand-rolled because the rules are small and exact, and a
- * dependency here would be a supply-chain risk for a fifteen-line function.
- */
-export function toCsvValue(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  const text = value instanceof Date ? value.toISOString() : String(value);
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
-}
-
-export function toCsvRow(values: readonly unknown[]): string {
-  return values.map(toCsvValue).join(',');
-}
-
-export function buildCsv(
-  headers: readonly string[],
-  rows: readonly Record<string, unknown>[],
-): string {
-  const lines = [toCsvRow(headers)];
-  for (const row of rows) {
-    lines.push(toCsvRow(headers.map((header) => row[header])));
-  }
-  return lines.join('\r\n');
-}
-
-/**
- * Parses one CSV line, honouring quoted fields containing commas, quotes and
- * newlines. Splitting on comma is the classic import bug — a product described
- * as "Blue, large" silently becomes two columns.
+ * Parses one CSV line, honouring quoted fields containing commas and quotes.
+ *
+ * Splitting on comma is the classic import bug — a product described as
+ * "Blue, large" silently becomes two columns, and every column after it shifts
+ * by one, so the price ends up in the vendor field and nothing errors.
  */
 export function parseCsvLine(line: string): string[] {
   const values: string[] = [];
@@ -148,11 +103,4 @@ function splitCsvLines(text: string): string[] {
   }
   if (current.length > 0) lines.push(current);
   return lines;
-}
-
-/** Columns offered by the CSV export for a resource — declared, not guessed. */
-export function exportHeaders(resource: ResourceDefinition): string[] {
-  return resource.fields
-    .filter((field) => field.visibility !== 'internal')
-    .map((field) => field.name);
 }

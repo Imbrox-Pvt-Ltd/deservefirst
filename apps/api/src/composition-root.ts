@@ -241,7 +241,11 @@ import {
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
 import { SqlRequestRepository } from './modules/orders/infrastructure';
-import { CollectionService, ProductService } from './modules/catalog/application';
+import {
+  CollectionService,
+  ProductImportService,
+  ProductService,
+} from './modules/catalog/application';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
 /**
@@ -1198,7 +1202,15 @@ export async function bootstrap(): Promise<Platform> {
       },
       storeId as never,
     );
-    const catalogue = new ProductService(products, toolkitPorts, storeId as never);
+    /**
+     * The shared factory, not a fourth construction of the same service.
+     *
+     * This one only reads a product, so the missing SEO repository was never a
+     * live defect here — which is exactly how B42-002 stayed invisible in the
+     * one place it WAS live. A service built two ways is a service that behaves
+     * two ways the day somebody calls a different method on it.
+     */
+    const catalogue = makeProductService(storeId as string);
 
     return new SqlStorefrontSubmissions(
       quotes as never,
@@ -2277,6 +2289,31 @@ export async function bootstrap(): Promise<Platform> {
       catalogController({
         productServiceFor: makeProductService,
         collectionServiceFor: makeCollectionService,
+        /**
+         * Importing a catalogue (**B17-009 / B43-005**).
+         *
+         * Three things it needs and a product service does not: the store's
+         * own currency, so an import cannot leave a price the shop cannot sell
+         * at; the SAME create path a typed product goes through, so imported
+         * products are not a second kind of product; and a way to write the
+         * 301s that keep the old store's links alive, which is the half of a
+         * migration that is not a data copy.
+         */
+        productImportFor: (storeId) =>
+          new ProductImportService(
+            makeProductService(storeId),
+            () => currencyOf(storeId),
+            /**
+             * The redirect service the merchant's own redirect screen uses —
+             * not a direct write. Its refusals are the ones that matter here:
+             * a source already redirecting is refused rather than replaced, so
+             * re-running an import cannot silently repoint a rule the merchant
+             * fixed by hand.
+             */
+            new RedirectService(urlRedirects, async (type, payload) => {
+              await events.emit(type, payload);
+            }),
+          ),
       }),
       customersController({
         customerServiceFor: (storeId) =>
@@ -2427,11 +2464,7 @@ export async function bootstrap(): Promise<Platform> {
              */
             storeCurrency: currencyOf,
             createProduct: async (input) => {
-              const created = await new ProductService(
-                products,
-                toolkitPorts,
-                input.storeId as never,
-              ).create({
+              const created = await makeProductService(input.storeId as string).create({
                 title: input.title,
                 description: input.description ?? '',
                 // Drafts on purpose — see `adopt` for why an import must not
