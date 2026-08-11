@@ -532,6 +532,46 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 47 — catalog import variants + the option values the storefront could not read**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T00:30:00Z` |
+| ended_at | `2026-08-13T05:45:00Z` |
+| Wall | **5 hours 15 minutes** against a ≥20h pack. Seventeenth consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 817 files · `pnpm run ci` **2107 tests, 0 fail** (was 2095) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Variants** | yes — **multi-row grouping** | B | Rows are grouped by address **before** validation, so a shirt in three sizes stops being three refused rows. The group's lead becomes the product; its lines become the option matrix through `setOptions` + `updateVariants` — the same path the product screen uses. Variants matched by **option signature**, not by position. A combination the file never priced is counted and reported. **And the fix underneath it (B47-001): the storefront could not read the option values the platform itself writes.** |
+| **B · Inventory** | yes — **carried with variants** | B | `Variant Inventory Qty` and `Variant SKU` land per combination; a fractional or negative quantity is refused with its reason; blank means "not stated", not zero. |
+| **C · Regressions** | yes | B | B44-005 soft-delete refuse re-proved (**1 row, no `-2`**); tags and collections still land. |
+| **D · Dialect / adapter** | yes | B | **28/28**; allowlist measured **empty**; satellites still store-scoped. |
+| **E · Pilot regression** | yes | B | HookManager nav **26 / 20 / 4 / 2** and the catalogue still only `admin.menu`; four SEO writers; stale-redirect; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1** after cleanup; acme-us facets **3/3/4**; Shirts **3**; gift card **−$10.00 → $39.99**, order 4999, card 0/used; request R32; page-2; blog 3; another partner's ads **404/404**. |
+| **F · Standards** | yes | B | 2 new keys, **English and French both**; the import help text names the Option/Variant columns in both. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Import store-scoped; gift code **0×** in the log; no hook regressions. **Images are dated rather than half-built** — fetching a merchant-supplied URL server-side is a request-forgery surface, and the design it needs is written down in B47-002. |
+
+### What this pass actually found
+
+**The storefront has never been able to read the option values the platform writes** (**B47-001**). The catalog module stores `option_values` as an object keyed by option name; the storefront reads a positional array and returns `[]` for anything else. So every product whose options were set through the admin rendered a picker with names and no values, and a cart line read as the bare product title. Only hand-seeded rows worked, which is why nobody saw it. The variant import created the first multi-option product through the real path and it fell out immediately.
+
+**A second test that could not tell two things apart** (**B47-003**), one batch after B46-003. Swapping variant matching to positional left every test green, because the assertions checked prices and one combination while the matrix orders combinations differently from the file.
+
+### Debt left explicit
+
+- **B47-002**: images. The remaining export column, and a security design rather than a mapping — the whole list of what a safe fetch needs is in the register.
+- **B44-001 remainder**: metafields (need a definition to map to).
+- **B46-002 / B45-001**: the one-off runner and the hook lifecycle keys stay dated.
+- **French 679 of 840 (80.8%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards, by store: acme-us 5 active / 25000; demo none active.** The all-null `products_seo` row on `untitled-product` is still the analyst's Batch 44 artefact.
+- **The wall is 5h15m.** No stream was skipped.
+
+---
+
 **Batch 46 — catalog import depth + soft-delete handle (B44-001 / B44-005)**
 
 | Field | Value |
