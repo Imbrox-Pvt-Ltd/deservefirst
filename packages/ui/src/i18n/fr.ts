@@ -150,6 +150,7 @@ export const FR: Catalogue = {
   'products.import.contents': 'Contenu du fichier',
   'products.import.columns':
     'Colonnes lues : titre, description, prix, fournisseur, type de produit, statut, étiquettes, collections, une ancienne adresse à conserver, Image Src, et les colonnes Option/Déclinaison — les lignes partageant un identifiant forment un seul produit avec ses déclinaisons. Les autres colonnes sont signalées après l’import plutôt qu’ignorées en silence.',
+  'products.import.metafields.undefined': 'Champs personnalisés sans définition dans cette boutique',
   'products.import.run': 'Importer',
   'products.import.failed': 'Ce fichier n’a pas pu être importé',
   'products.import.done.all': 'Tout a été importé',

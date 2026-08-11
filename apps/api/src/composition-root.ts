@@ -249,7 +249,7 @@ import {
   ProductImportService,
   ProductService,
 } from './modules/catalog/application';
-import { ProductImageWriter } from './modules/catalog/infrastructure';
+import { ProductImageWriter, ProductMetafieldWriter } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
 /**
@@ -2385,6 +2385,14 @@ export async function bootstrap(): Promise<Platform> {
                   (store, key) => storageUrlFor(store, key),
                 ).upload(command),
             }),
+            /**
+             * The store's own custom fields (**B44-001**).
+             *
+             * Definitions and the write in one port, because the definition is
+             * what gives a metafield meaning — an import that could write
+             * without reading them would be inventing schema from a header.
+             */
+            new ProductMetafieldWriter(executor, dialect),
           ),
       }),
       customersController({

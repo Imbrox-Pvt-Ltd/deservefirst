@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-13 (analyst — Batch 47 **ACCEPT**) |
-| **Batch** | `48` — ≥~20h: Image Src SSRF-safe (B47-002) **or** HookManager next call site (B45-001) |
-| **Phase** | **READY** — coding agent; read `BATCH-48-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 47 **ACCEPT** (multi-row variants + inventory; B47-001 storefront option_values; images dated SSRF) |
+| **Updated** | 2026-08-13 (analyst — Batch 48 **ACCEPT**) |
+| **Batch** | `49` — ≥~20h: HookManager next call site (B45-001) **or** metafield import (B44-001 remainder) |
+| **Phase** | **READY** — coding agent; read `BATCH-49-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 48 **ACCEPT** (B47-002 Image Src SSRF-safe; B48-001/002/003) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 48.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 49.

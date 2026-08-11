@@ -85,6 +85,7 @@ export const EN: Catalogue = {
   'products.import.contents': 'File contents',
   'products.import.columns':
     'Understood: title, description, price, vendor, product type, status, tags, collections, an old URL to keep working, Image Src, and Option/Variant columns — rows sharing a handle become one product with its variants. Other columns are listed after the import rather than dropped quietly.',
+  'products.import.metafields.undefined': 'Custom fields this store has no definition for',
   'products.import.run': 'Import',
   'products.import.failed': 'That file could not be imported',
   'products.import.done.all': 'Everything imported',

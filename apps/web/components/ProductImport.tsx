@@ -189,7 +189,7 @@ export function ProductImport({ handle }: { handle: string }) {
             >
               <BlockStack gap="100">
                 <Text as="p">
-                  {`${report.created} created · ${report.variants} variants · ${report.imaged} with images · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
+                  {`${report.created} created · ${report.variants} variants · ${report.imaged} with images · ${report.metafields} custom fields · ${report.refused} refused · ${report.tagged} tagged · ${report.redirects} old addresses kept working`}
                 </Text>
                 {report.created > 0 ? (
                   <Text as="p" tone="subdued" variant="bodySm">
@@ -233,6 +233,20 @@ export function ProductImport({ handle }: { handle: string }) {
                 <Text as="p">
                   {`${report.variantsNotPriced} — they exist at the product's own price until you set one.`}
                 </Text>
+              </Banner>
+            ) : null}
+
+            {/**
+              * Metafield columns this store has no definition for.
+              *
+              * Named rather than created — the import does not invent schema
+              * from a spreadsheet header, because unlike a stray collection a
+              * definition invented from a typo is a field every product form
+              * then shows.
+              */}
+            {report.metafieldsWithoutDefinition.length > 0 ? (
+              <Banner tone="info" title={t('products.import.metafields.undefined')}>
+                <Text as="p">{report.metafieldsWithoutDefinition.join(', ')}</Text>
               </Banner>
             ) : null}
 
@@ -288,6 +302,18 @@ export function ProductImport({ handle }: { handle: string }) {
                                 {`${t('products.import.image.failed')} — ${row.imageError}`}
                               </Text>
                             ) : null}
+                            {/**
+                              * A custom field value the definition refused. The
+                              * product imported without it — a metafield is
+                              * information ABOUT a product rather than the
+                              * product — and the cell is named so the merchant
+                              * knows which one to fix.
+                              */}
+                            {row.metafieldErrors.map((message) => (
+                              <Text key={message} as="span" tone="caution" variant="bodySm">
+                                {message}
+                              </Text>
+                            ))}
                           </BlockStack>
                         </InlineStack>
                       ) : (

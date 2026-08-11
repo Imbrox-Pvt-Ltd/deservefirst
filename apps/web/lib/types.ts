@@ -97,6 +97,8 @@ export type ProductImportRowDto =
       /** Whether its photograph came across, and why not when it did not. */
       readonly imaged: boolean;
       readonly imageError: string | null;
+      readonly metafields: number;
+      readonly metafieldErrors: readonly string[];
     }
   | {
       /** A row that added a variant to the product a previous line created. */
@@ -121,6 +123,9 @@ export interface ProductImportReportDto {
   readonly tagged: number;
   /** Products whose photograph came across (**B47-002**). */
   readonly imaged: number;
+  /** Custom field values written, and columns this store has no definition for. */
+  readonly metafields: number;
+  readonly metafieldsWithoutDefinition: readonly string[];
   /** Variants created across every product, and how many the file never priced. */
   readonly variants: number;
   readonly variantsNotPriced: number;

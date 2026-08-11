@@ -31,8 +31,12 @@
 import { moneyFromDecimalString } from '@deservefirst/contracts';
 
 import { parseCsv } from '../../../core/entity-toolkit';
+import { validateMetafieldValue, type MetafieldType } from '../../../core/entity-toolkit';
 import {
   addressOf,
+  metafieldColumns,
+  metafieldTypeOf,
+  metafieldValueOf,
   ignoredColumns,
   mapProductRow,
   mapVariantRow,
@@ -97,6 +101,17 @@ export type ImportRowResult =
        */
       readonly imaged: boolean;
       readonly imageError: string | null;
+      /** How many custom field values landed on it (**B44-001**). */
+      readonly metafields: number;
+      /**
+       * Values the definition refused, named.
+       *
+       * A metafield is additional information about a product rather than the
+       * product, so a bad value does not fail the row — but skipping it in
+       * silence is the drop B44-004 named, and the count alone only tells a
+       * merchant that something is missing, not which cell to fix.
+       */
+      readonly metafieldErrors: readonly string[];
       /** How many variants it has, and how many of them the file never priced. */
       readonly variants: number;
       readonly variantsNotPriced: number;
@@ -131,6 +146,16 @@ export interface ImportReport {
   readonly tagged: number;
   /** Products that got their photograph (**B47-002**). */
   readonly imaged: number;
+  /** Custom field values written across every product (**B44-001**). */
+  readonly metafields: number;
+  /**
+   * Metafield columns the file carried that this store has no definition for.
+   *
+   * Named rather than created. A metafield without a definition has no type,
+   * no validation and no label — and unlike a stray collection, a definition
+   * invented from a typo is a field every product form then shows.
+   */
+  readonly metafieldsWithoutDefinition: readonly string[];
   /** Variants created across every product (**B44-001**). */
   readonly variants: number;
   /**
@@ -207,6 +232,32 @@ export interface ImportImagePort {
   attach(input: { productId: string; url: string; alt: string }): Promise<void>;
 }
 
+/**
+ * A product's custom fields (**B44-001**, the last column).
+ *
+ * The port carries the store's DEFINITIONS as well as the write, because the
+ * definition is what gives a metafield meaning and the import's whole contract
+ * is that it never invents one. Optional like the others: a store without it
+ * reports the columns as unread rather than dropping them.
+ */
+/** A metafield column the store has a definition for, and the type to use. */
+interface MatchedMetafieldColumn {
+  readonly column: { header: string; namespace: string; key: string };
+  readonly definition: { id: string; namespace: string; key: string; valueType: string };
+  readonly type: MetafieldType;
+}
+
+export interface ImportMetafieldPort {
+  definitions(): Promise<
+    readonly { id: string; namespace: string; key: string; valueType: string }[]
+  >;
+  write(input: {
+    productId: string;
+    definition: { id: string; namespace: string; key: string; valueType: string };
+    value: unknown;
+  }): Promise<void>;
+}
+
 export interface ImportCollectionPort {
   /** A manual collection with this handle or title, creating nothing. */
   findByName(name: string): Promise<{ id: string; version: number; productIds: readonly string[]; automated: boolean } | null>;
@@ -220,6 +271,7 @@ export class ProductImportService {
     private readonly redirects?: ImportRedirectPort,
     private readonly collections?: ImportCollectionPort,
     private readonly images?: ImportImagePort,
+    private readonly metafields?: ImportMetafieldPort,
   ) {}
 
   /**
@@ -264,6 +316,15 @@ export class ProductImportService {
     }
 
     const currency = await this.storeCurrency();
+    /**
+     * The store's metafield definitions, read once (**B44-001**).
+     *
+     * Once rather than per row, because a five-thousand-row file would ask the
+     * same question five thousand times and the answer cannot change during an
+     * import that never creates one. Columns with no definition are collected
+     * here so the report can name them whatever the rows do.
+     */
+    const metafields = await this.resolveMetafieldColumns(headers);
     const results: ImportRowResult[] = [];
     /**
      * Collected while the rows run, applied once per collection afterwards.
@@ -368,7 +429,10 @@ export class ProductImportService {
       }
 
       const variants = this.variantsOf(members, outcome.row.priceAmount);
-      const result = await this.create(outcome.row, currency, variants.rows);
+      const result = await this.create(outcome.row, currency, variants.rows, {
+        columns: metafields.matched,
+        row: lead.row,
+      });
       results.push(result);
 
       // Every other row of the group reports what happened to IT, so a merchant
@@ -409,6 +473,11 @@ export class ProductImportService {
       ignoredColumns: ignoredColumns(headers),
       tagged: results.filter((result) => result.status === 'created' && result.tags > 0).length,
       imaged: results.filter((result) => result.status === 'created' && result.imaged).length,
+      metafields: results.reduce(
+        (total, result) => total + (result.status === 'created' ? result.metafields : 0),
+        0,
+      ),
+      metafieldsWithoutDefinition: metafields.undefined,
       variants: results.reduce(
         (total, result) => total + (result.status === 'created' ? result.variants : 0),
         0,
@@ -483,6 +552,10 @@ export class ProductImportService {
     row: MappedProductRow,
     currency: string,
     variantRows: readonly ImportVariantRow[] = [],
+    custom: { columns: readonly MatchedMetafieldColumn[]; row: Record<string, string> } = {
+      columns: [],
+      row: {},
+    },
   ): Promise<ImportRowResult> {
     try {
       /**
@@ -578,6 +651,7 @@ export class ProductImportService {
 
       const redirectFrom = await this.preserveUrl(row.redirectFrom, created.handle);
       const image = await this.attachImage(created.id, row.imageSrc, created.title);
+      const customFields = await this.writeMetafields(created.id, custom.columns, custom.row);
 
       return {
         line: row.line,
@@ -589,6 +663,8 @@ export class ProductImportService {
         tags: row.tags.length,
         imaged: image.attached,
         imageError: image.error,
+        metafields: customFields.written,
+        metafieldErrors: customFields.errors,
         variants: applied.total,
         variantsNotPriced: applied.notPriced,
       };
@@ -726,6 +802,105 @@ export class ProductImportService {
         error: error instanceof Error ? error.message : 'that image could not be fetched',
       };
     }
+  }
+
+  /**
+   * The metafield columns this store can actually store, and the ones it cannot.
+   *
+   * Matched by namespace and key against the store's own definitions. A column
+   * with no definition is named in the report and never written — the import
+   * does not create definitions, for the reason the domain file gives: unlike a
+   * stray collection, a definition invented from a typo becomes a field every
+   * product form shows.
+   *
+   * A definition whose stored type this platform cannot validate is refused the
+   * same way. Writing a value nothing checked would put a string where a screen
+   * expects a date, and the failure would surface on the storefront rather than
+   * here.
+   */
+  private async resolveMetafieldColumns(
+    headers: readonly string[],
+  ): Promise<{ matched: MatchedMetafieldColumn[]; undefined: string[] }> {
+    const columns = metafieldColumns(headers);
+    if (columns.length === 0) return { matched: [], undefined: [] };
+    if (!this.metafields) return { matched: [], undefined: columns.map((column) => column.header) };
+
+    const definitions = await this.metafields.definitions();
+    const matched: MatchedMetafieldColumn[] = [];
+    const missing: string[] = [];
+
+    for (const column of columns) {
+      const definition = definitions.find(
+        (candidate) => candidate.namespace === column.namespace && candidate.key === column.key,
+      );
+      const type = definition ? metafieldTypeOf(definition.valueType) : null;
+
+      if (definition && type) matched.push({ column, definition, type });
+      else missing.push(column.header);
+    }
+
+    return { matched, undefined: missing };
+  }
+
+  /**
+   * Writes this product's custom field values.
+   *
+   * A value the definition refuses does NOT fail the row, and is not silent
+   * either: it is skipped and the product still imports, because a metafield is
+   * additional information about a product rather than the product. The count
+   * in the report is of values that landed, so a merchant comparing it against
+   * their file can see the difference.
+   */
+  private async writeMetafields(
+    productId: string,
+    columns: readonly MatchedMetafieldColumn[],
+    row: Record<string, string>,
+  ): Promise<{ written: number; errors: string[] }> {
+    if (!this.metafields || columns.length === 0) return { written: 0, errors: [] };
+
+    let written = 0;
+    const errors: string[] = [];
+
+    for (const entry of columns) {
+      const raw = (row[entry.column.header] ?? '').trim();
+      if (raw === '') continue;
+
+      const parsed = metafieldValueOf(entry.type, raw);
+      if ('error' in parsed) {
+        errors.push(`${entry.column.header}: ${parsed.error}`);
+        continue;
+      }
+
+      try {
+        validateMetafieldValue(
+          {
+            id: entry.definition.id,
+            storeId: '' as never,
+            ownerEntity: 'Product',
+            namespace: entry.definition.namespace,
+            key: entry.definition.key,
+            name: entry.definition.key,
+            description: null,
+            type: entry.type,
+            validation: {},
+            storefrontAccess: 'none',
+            adminAccess: 'read_write',
+            translatable: false,
+          } as never,
+          parsed.value,
+        );
+      } catch (error) {
+        errors.push(
+          `${entry.column.header}: ${error instanceof Error ? error.message : 'was refused'}`,
+        );
+        continue;
+      }
+
+      await this.metafields.write({ productId, definition: entry.definition, value: parsed.value });
+      written += 1;
+    }
+
+    return { written, errors };
   }
 
   /**

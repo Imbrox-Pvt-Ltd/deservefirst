@@ -21,6 +21,8 @@
  * Layer: domain (pure).
  */
 
+import { metafieldColumns } from './product-import-metafields';
+
 /** Where a value came from, so an error can name the cell and not just the row. */
 export interface ImportRowError {
   /** The 1-based line in the file, header included — what the merchant sees. */
@@ -355,11 +357,23 @@ export function ignoredColumns(headers: readonly string[]): string[] {
     'variantinventoryqty', 'inventoryqty', 'inventoryquantity', 'quantity', 'stock',
   ]);
 
+  /**
+   * Metafield columns are never "ignored" (**B44-001**).
+   *
+   * They are read when the store has a definition and reported by name in
+   * `metafieldsWithoutDefinition` when it does not — so listing them here as
+   * well made the report contradict itself: three values written and the same
+   * three columns called ignored in the next line. A report that disagrees with
+   * itself is worse than one that says less.
+   */
+  const metafieldHeaders = new Set(metafieldColumns(headers).map((column) => column.header));
+
   return headers.filter(
     (header) =>
       header.trim() !== '' &&
       !known.has(normalise(header)) &&
-      !variantColumns.has(normalise(header)),
+      !variantColumns.has(normalise(header)) &&
+      !metafieldHeaders.has(header),
   );
 }
 

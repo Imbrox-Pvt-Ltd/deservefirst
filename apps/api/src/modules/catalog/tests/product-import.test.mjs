@@ -30,6 +30,9 @@ import {
   ignoredColumns,
   mapProductRow,
   optionPairsOf,
+  metafieldColumns,
+  metafieldTypeOf,
+  metafieldValueOf,
   optionsOf,
   parseInventory,
   parsePriceAmount,
@@ -147,11 +150,14 @@ test('a file with no title or price column is recognised as the wrong file', () 
 });
 
 test('columns this import does not read are listed rather than dropped quietly', () => {
-  // `Tags` moved out of this list in Batch 46 and `Image Src` in Batch 48 —
-  // the import reads both now, which is why the example is a metafield.
-  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Metafield: custom.x', 'Tags']), [
-    'Metafield: custom.x',
-  ]);
+  /**
+   * The example keeps moving as the import grows: `Tags` left this list in
+   * Batch 46, `Image Src` in Batch 48, and metafield columns in Batch 49 —
+   * they are reported by name in `metafieldsWithoutDefinition` instead. What
+   * is still genuinely unread is a column like `SEO Title`, which a real
+   * export carries and this import has never claimed.
+   */
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'SEO Title', 'Tags']), ['SEO Title']);
   assert.deepEqual(ignoredColumns(['Title', 'Body (HTML)', 'Variant Price']), []);
 });
 
@@ -831,7 +837,7 @@ test('Image Src is read, and is no longer a column this import ignores', () => {
 
   assert.equal(outcome.row.imageSrc, 'https://old.example/shirt.png');
   assert.deepEqual(ignoredColumns(['Title', 'Price', 'Image Src']), []);
-  assert.deepEqual(ignoredColumns(['Title', 'Price', 'Metafield: custom.x']), ['Metafield: custom.x']);
+  assert.deepEqual(ignoredColumns(['Title', 'Price', 'SEO Title']), ['SEO Title']);
 });
 
 test('a dead image does NOT fail the row, and the reason reaches the report', async () => {
@@ -896,4 +902,164 @@ test('a store with no image port reports nothing rather than failing rows', asyn
   assert.equal(report.created, 1);
   assert.equal(report.imaged, 0);
   assert.equal(report.rows[0].imageError, null);
+});
+
+// --- metafields (B44-001, the last column) -----------------------------------
+
+test('a metafield column is recognised in both spellings a real export uses', () => {
+  assert.deepEqual(
+    metafieldColumns(['Title', 'Metafield: custom.fabric', 'information.directions', 'Body (HTML)']),
+    [
+      { header: 'Metafield: custom.fabric', namespace: 'custom', key: 'fabric' },
+      { header: 'information.directions', namespace: 'information', key: 'directions' },
+    ],
+  );
+});
+
+test('an ordinary header is not read as a metafield', () => {
+  /**
+   * The bare `namespace.key` form is only accepted when it looks like one:
+   * `Body (HTML)` must never become namespace `Body (HTML` with some key, and a
+   * file of ordinary words must not sprout custom fields.
+   */
+  assert.deepEqual(metafieldColumns(['Body (HTML)', 'Variant Price', 'Image Src', 'Title']), []);
+});
+
+test('the two value_type vocabularies map to one, and an unknown one maps to nothing', () => {
+  /**
+   * The seed, the storefront and the metafield tests all write
+   * `single_line_text_field`; the core domain, which owns validation, uses
+   * `single_line_text`. Both are load-bearing — what would be wrong is a second
+   * mapping elsewhere.
+   */
+  assert.equal(metafieldTypeOf('single_line_text_field'), 'single_line_text');
+  assert.equal(metafieldTypeOf('number_decimal'), 'decimal');
+  assert.equal(metafieldTypeOf('single_line_text'), 'single_line_text');
+  assert.equal(metafieldTypeOf('something_new'), null, 'unknown means "cannot validate"');
+});
+
+test('a cell becomes the kind its definition says, or a reason', () => {
+  assert.deepEqual(metafieldValueOf('integer', '7'), { value: 7 });
+  assert.deepEqual(metafieldValueOf('decimal', '12.50'), { value: 12.5 });
+  assert.deepEqual(metafieldValueOf('boolean', 'yes'), { value: true });
+  assert.deepEqual(metafieldValueOf('single_line_text', ' Wash cool. '), { value: 'Wash cool.' });
+  assert.match(metafieldValueOf('integer', '1.5').error, /not a whole number/);
+  assert.match(metafieldValueOf('json', '{oops').error, /not valid JSON/);
+});
+
+/** A metafield port over a fixed set of definitions. */
+function metafieldPort(definitions) {
+  const written = [];
+  return {
+    written,
+    definitions: async () => definitions,
+    write: async (input) => {
+      written.push({ key: input.definition.key, value: input.value });
+    },
+  };
+}
+
+const DEFINITIONS = [
+  { id: 'def_1', namespace: 'information', key: 'directions', valueType: 'single_line_text_field' },
+  { id: 'def_2', namespace: 'internal', key: 'cost_price', valueType: 'number_decimal' },
+];
+
+const META_FILE = [
+  'Title,Variant Price,Metafield: information.directions,Metafield: internal.cost_price,Metafield: custom.nope',
+  'Care Product,30.00,Wash cool.,12.50,anything',
+].join('\n');
+
+test('values land against their definitions, and the type is the definition’s', async () => {
+  const port = metafieldPort(DEFINITIONS);
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    undefined,
+    port,
+  ).importCsv(META_FILE);
+
+  assert.equal(report.metafields, 2);
+  assert.deepEqual(port.written, [
+    { key: 'directions', value: 'Wash cool.' },
+    { key: 'cost_price', value: 12.5 },
+  ]);
+});
+
+test('a column with no definition is NAMED and never written', async () => {
+  /**
+   * The contract this batch settles, and it is the collections rule again: the
+   * import does not create definitions. Unlike a stray collection, a definition
+   * invented from a typo is a field every product form then shows.
+   */
+  const port = metafieldPort(DEFINITIONS);
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    undefined,
+    port,
+  ).importCsv(META_FILE);
+
+  assert.deepEqual(report.metafieldsWithoutDefinition, ['Metafield: custom.nope']);
+  assert.ok(!port.written.some((entry) => entry.key === 'nope'));
+});
+
+test('a metafield column this import reads is not also called ignored', async () => {
+  /**
+   * The report contradicted itself in its first live run: three values written
+   * and the same three columns listed as ignored in the next line. A report
+   * that disagrees with itself is worse than one that says less.
+   */
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    undefined,
+    metafieldPort(DEFINITIONS),
+  ).importCsv(META_FILE);
+
+  assert.deepEqual(report.ignoredColumns, []);
+});
+
+test('a value the type refuses does not fail the row, and says which cell', async () => {
+  const port = metafieldPort(DEFINITIONS);
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    undefined,
+    port,
+  ).importCsv(
+    'Title,Variant Price,Metafield: internal.cost_price\nThing,30.00,not-a-number',
+  );
+
+  assert.equal(report.created, 1, 'a custom field is information ABOUT the product, not the product');
+  assert.equal(report.metafields, 0);
+  assert.match(report.rows[0].metafieldErrors[0], /cost_price: "not-a-number" is not a number/);
+});
+
+test('a definition whose type this platform cannot validate is refused, not written blind', async () => {
+  /**
+   * Writing a value nothing checked would put a string where a screen expects a
+   * date, and the failure would surface on the storefront rather than here.
+   */
+  const port = metafieldPort([
+    { id: 'def_x', namespace: 'custom', key: 'thing', valueType: 'some_future_type' },
+  ]);
+  const report = await new ProductImportService(
+    taggingProducts(),
+    async () => 'USD',
+    undefined,
+    undefined,
+    undefined,
+    port,
+  ).importCsv('Title,Variant Price,Metafield: custom.thing\nThing,30.00,value');
+
+  assert.deepEqual(report.metafieldsWithoutDefinition, ['Metafield: custom.thing']);
+  assert.deepEqual(port.written, []);
 });
