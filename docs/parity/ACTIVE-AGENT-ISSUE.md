@@ -478,6 +478,44 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 43 — collection/article SEO write (B42-003) + stale-redirect surface**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-11T22:50:00Z` |
+| ended_at | `2026-08-12T04:45:00Z` |
+| Wall | **5 hours 55 minutes** against a ≥20h pack. Thirteenth consecutive pack under the floor. |
+| CI | `pnpm check` **39 rules**, 807 files · `pnpm run ci` **2036 tests, 0 fail** (was 2013) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Collection + article SEO write** | yes — **B42-003 closed** | B | `GET`/`PATCH` for both, panels that save, storefront proved. All four SEO-eligible entities now write. Through **one** core route helper and **one** core write rule rather than a third and fourth copy (**B43-002**). |
+| **B · Stale-redirect report** | yes — **B41-003 closed** | B | The redirect list says which rules lead nowhere, with the reason, on the rows. The demo's `/products/paper-notebook` is a **301 into a 404** and now says so. Reported, not repaired. |
+| **C · B17-009 import** | **dated with measurements** | B | The CSV kit in core has **0 callers and 0 tests**, and there is no Import control anywhere — so nothing lies, and what is missing is a batch rather than a stream (**B43-005**). |
+| **D · Dialect / adapter** | yes | B | **28/28**; both new writes go through the adapter; API allowlist measured **empty**. |
+| **E · Pilot regression** | yes | B | Page + product SEO merge; header ×8 / footer ×2 / Organization; sitemap **1/5/7/2/3/1**, banana and page-99 **404**; Products facets **3/3/4** stable under a filter; `product_type=Shirts` **3**; gift-card apply end to end; request R32; page-2; blog 3; redirect DELETE 404. |
+| **F · Standards** | yes | B | 2 new keys, **English and French both**. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Both new writes prove ownership before touching the satellite table — a cross-store `PATCH` **404s** and writes nothing. Isolation smoke green; gift code **0×** in the log. |
+
+### What this pass actually found
+
+**Batch 42 fixed the instance, not the rule** (**B43-001**). B42-002 named `if (this.seo) await this.seo.put(…); return fields` in the product service — a 200 with the merchant's text and an empty table. The **page** service had the identical three lines the whole time, untouched, and pages is the entity with five real rows in it. It was found by writing the third and fourth writers, not by anything that was watching. The rule now lives in core: one edit to it fails **four tests across four modules**.
+
+**Two of my own claims were wrong** (**B43-004**). Batch 42 said there is no article detail screen; there is, and has been for many batches. Batch 41 declined the stale-redirect detector because "there is no redirect admin UI"; there is, and has been since the module was written. The restraint was right — do not ship a detector with no caller — and the reason given was false. Both were inventories taken by reading rather than by opening the file.
+
+### Debt left explicit
+
+- **B43-005**: `parseCsv` / `buildCsv` / `exportHeaders` and three more, exported from core, **0 callers, 0 tests**. §3.15 needs a file route, per-row mapping and refusal, a one-off job runner (`JobRunner` only takes cron), a per-row error report and the 301 map.
+- **French 659 of 820 (80.4%)** — **161 absent, unchanged**; the new keys carry French.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: 5 live / 25000**, measured live as the analyst asked. The four disposables from Batches 39–41 are soft-deleted, not present.
+- **The wall is 5h55m.** No stream was skipped.
+
+---
+
 **Batch 42 — product SEO write path (B41-005) + facet peers**
 
 | Field | Value |
