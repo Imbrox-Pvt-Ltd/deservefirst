@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 
 /** Declared on the resource; mirrored here until the registry serves them. */
 const COLUMNS = [
@@ -82,6 +82,11 @@ export default async function CustomersPage({
       withSearch('/customers/customers', query),
     );
 
+    // The store's own filter values (**B40-008**). A failure here costs the
+    // chooser, not the list — `facetsFor` returns {} and the declared
+    // options stand in.
+    const facets = await facetsFor('/customers/customers');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -100,6 +105,7 @@ export default async function CustomersPage({
         resourceName={{ singular: 'customers.singular', plural: 'customers.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
         createLabel="customers.add"

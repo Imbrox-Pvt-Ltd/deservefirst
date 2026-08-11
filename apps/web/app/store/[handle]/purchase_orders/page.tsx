@@ -9,7 +9,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -60,6 +60,10 @@ export default async function PurchaseOrdersPage({
       withSearch('/inventory/purchase-orders', query),
     );
 
+    // The store's own filter values (**B40-008**). A failure here costs the
+    // chooser, not the list.
+    const facets = await facetsFor('/inventory/purchase-orders');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -78,6 +82,7 @@ export default async function PurchaseOrdersPage({
         resourceName={{ singular: 'purchase order', plural: 'purchase orders' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
         createLabel="Create purchase order"

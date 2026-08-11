@@ -16,7 +16,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -99,6 +99,10 @@ export default async function MessagesPage({
       withSearch('/storefront/contact-messages', query),
     );
 
+    // The store's own filter values (**B40-008**). A failure here costs the
+    // chooser, not the list.
+    const facets = await facetsFor('/storefront/contact-messages');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -117,6 +121,7 @@ export default async function MessagesPage({
         resourceName={{ singular: 'messages.singular', plural: 'messages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
       />

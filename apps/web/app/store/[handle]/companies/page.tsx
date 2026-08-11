@@ -8,7 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -51,6 +51,10 @@ export default async function CompaniesPage({
   try {
     const response = await apiFetch<Record<string, unknown>[]>(withSearch('/customers/companies', query));
 
+    // The store's own filter values (**B40-008**). A failure here costs the
+    // chooser, not the list.
+    const facets = await facetsFor('/customers/companies');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -69,6 +73,7 @@ export default async function CompaniesPage({
         resourceName={{ singular: 'company', plural: 'companies' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
         createLabel="Add company"

@@ -8,7 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -55,6 +55,11 @@ export default async function TransfersPage({
       withSearch('/inventory/transfers', query),
     );
 
+    // The store's own filter values (**B40-008**). A failure here costs the
+    // chooser, not the list — `facetsFor` returns {} and the declared
+    // options stand in.
+    const facets = await facetsFor('/inventory/transfers');
+
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
       pageInfo: response.meta.pagination ?? {
@@ -73,6 +78,7 @@ export default async function TransfersPage({
         resourceName={{ singular: 'transfer', plural: 'transfers' }}
         columns={COLUMNS}
         filters={FILTERS}
+        facets={facets}
         connection={connection}
         views={VIEWS}
         createLabel="Create transfer"
