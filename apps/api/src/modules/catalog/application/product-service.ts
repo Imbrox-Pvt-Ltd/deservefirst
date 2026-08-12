@@ -57,6 +57,8 @@ export interface ProductRepository {
   setTags?(productId: string, tags: readonly string[]): Promise<void>;
   /** Custom fields: the store's definitions, this product's values (**B49-003**). */
   metafields?: ProductMetafieldPort;
+  /** This product's fields in the store's other languages (**B51-004**). */
+  translations?: ProductTranslationPort;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
   list(query: ListQuery): Promise<Connection<Product>>;
   insert(product: Product): Promise<Product>;
@@ -89,6 +91,69 @@ export interface ProductMetafieldPort {
   clear(productId: string, namespace: string, key: string): Promise<void>;
 }
 
+/**
+ * Where a product's other languages live (**B51-004**).
+ *
+ * A port for the reason the metafield one is: the table is the product's
+ * storage, and the service should not know which dialect it is written in. What
+ * it does know — which fields may be translated, which languages the store
+ * publishes in, and that editing a source invalidates its translations — is
+ * here, because those are rules rather than storage.
+ */
+export interface ProductTranslationPort {
+  forProduct(
+    productId: string,
+    locale: string,
+  ): Promise<Record<string, { value: string; outdated: boolean }>>;
+  save(productId: string, locale: string, field: string, value: string): Promise<void>;
+  clear(productId: string, locale: string, field: string): Promise<void>;
+  markOutdated(productId: string, fields: readonly string[]): Promise<void>;
+}
+
+/**
+ * Which languages this store publishes in (**B51-004**).
+ *
+ * A port rather than a read, because the answer lives on the `stores` row and
+ * this module may not read another module's tables (§14.1) — the same shape the
+ * history reader uses to turn an actor id into a person's name. The store's
+ * default locale comes back first, which is what makes "every language except
+ * the one the product is already written in" expressible without this module
+ * learning what a default locale is.
+ */
+export type StoreLocalesPort = () => Promise<readonly string[]>;
+
+/** One field of one product in one language, as the panel renders it. */
+export interface ProductTranslationEntry {
+  readonly field: string;
+  /** What the product says in the store's own language. */
+  readonly source: string;
+  readonly value: string;
+  readonly outdated: boolean;
+}
+
+export interface ProductTranslations {
+  /** Every language the store publishes in, the default first. */
+  readonly locales: readonly string[];
+  /** The languages a product can be translated INTO — the default excluded. */
+  readonly translatable: readonly string[];
+  /** The one these entries are for, or null when the store publishes in one language. */
+  readonly locale: string | null;
+  readonly entries: readonly ProductTranslationEntry[];
+}
+
+/**
+ * The fields a Product may be translated in, taken from the resource that
+ * already says so rather than listed a second time here.
+ *
+ * The manifest's `translatableFields` and this must agree — `products_translations`
+ * is provisioned from the manifest, and a field this accepted but the manifest
+ * did not declare would be stored in a table whose existence depends on the
+ * other list. A test asserts they match rather than a comment asking nicely.
+ */
+export const PRODUCT_TRANSLATABLE_FIELDS: readonly string[] = productResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
+
 export interface CreateProductInput {
   readonly title: string;
   readonly description?: string;
@@ -105,6 +170,20 @@ export interface UpdateProductInput extends Partial<CreateProductInput> {
   readonly id: string;
   /** Optimistic concurrency — a stale write loses rather than clobbering. */
   readonly expectedVersion: number;
+}
+
+/**
+ * What a product says in the store's own language, for one translatable field.
+ *
+ * Read off the aggregate rather than passed in, so the panel's source column
+ * and the product's actual text cannot drift — the old panel's literal
+ * "Source description" is what drifting all the way looks like. A field that is
+ * declared translatable but holds no text answers with an empty string: the
+ * merchant has nothing to translate yet, which is different from an error.
+ */
+function sourceValueOf(product: Product, field: string): string {
+  const value = (product as unknown as Record<string, unknown>)[field];
+  return typeof value === 'string' ? value : '';
 }
 
 export class ProductNotFoundError extends Error {
@@ -129,7 +208,31 @@ export class ProductService {
      * root — see there.
      */
     private readonly seo?: SeoPort,
+    /**
+     * Which languages this store publishes in (**B51-004**).
+     *
+     * Optional like the SEO port and for the same reason: a construction that
+     * does not supply it — a test double, the storefront's read-only use —
+     * behaves as a store with one language, which is what every store on this
+     * platform was until this batch. It is NOT optional in the composition
+     * root, because a merchant who added French must be offered French.
+     */
+    private readonly storeLocales?: StoreLocalesPort,
   ) {}
+
+  /**
+   * The store's languages, default first, and the ones a product can be
+   * translated into (**B51-004**).
+   *
+   * The default is excluded from the second list on purpose: the source text IS
+   * the default language, so offering it as a target would be a form for
+   * translating English into English — which is exactly the sort of control
+   * that looks like a feature and does nothing.
+   */
+  private async languages(): Promise<{ locales: readonly string[]; translatable: readonly string[] }> {
+    const locales = this.storeLocales ? await this.storeLocales() : [];
+    return { locales, translatable: locales.slice(1) };
+  }
 
   /**
    * The search listing a merchant typed for this product.
@@ -279,6 +382,141 @@ export class ProductService {
 
       await port.save(id, definition, raw);
     }
+  }
+
+  /**
+   * This product in one of the store's other languages (**B51-004**).
+   *
+   * The panel showed two hardcoded locales — `fr-CA` and `hi`, nobody's — an
+   * entry whose source read "Source description", an invented "Needs review"
+   * badge and `onChange: () => {}`. What is answered here is the store's own
+   * languages, this product's own source text, and whatever has actually been
+   * stored for the language asked for.
+   *
+   * A store publishing in one language gets `locale: null` and no entries. That
+   * is not an error and not an empty form: there is nothing to translate into
+   * until the merchant adds a language, and the screen says so.
+   *
+   * `get` first, so a product in another store 404s before its satellite is
+   * read — the same order every other satellite reader uses.
+   */
+  async translationsFor(id: string, locale?: string | null): Promise<ProductTranslations> {
+    const product = await this.get(id);
+    const { locales, translatable } = await this.languages();
+
+    const wanted = (locale ?? '').trim();
+    if (wanted !== '' && !translatable.includes(wanted)) {
+      throw this.notATarget(wanted, locales);
+    }
+
+    const active = wanted !== '' ? wanted : (translatable[0] ?? null);
+    if (active === null) return { locales, translatable, locale: null, entries: [] };
+
+    const stored = this.repository.translations
+      ? await this.repository.translations.forProduct(id, active)
+      : {};
+
+    return {
+      locales,
+      translatable,
+      locale: active,
+      entries: PRODUCT_TRANSLATABLE_FIELDS.map((field) => ({
+        field,
+        source: sourceValueOf(product, field),
+        value: stored[field]?.value ?? '',
+        outdated: stored[field]?.outdated ?? false,
+      })),
+    };
+  }
+
+  /**
+   * Saves this product's text in one language (**B51-004**).
+   *
+   * Two refusals, and both are the platform refusing to store something nothing
+   * could ever read back. A locale the store does not publish in would sit in
+   * the table below a language switcher that never offers it; a field the
+   * entity does not declare translatable has no source to fall back to and no
+   * reader that asks for it.
+   *
+   * A blank clears rather than storing an empty string, for the reason the
+   * metafields panel does (**B50-002**) — with one more consequence here.
+   * Core's `resolveTranslation` falls back to the source when a field has no
+   * record, so a stored `''` is not "untranslated": it is a product whose title
+   * is blank for every customer reading in that language.
+   */
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<ProductTranslations> {
+    await this.get(id);
+
+    const { locales, translatable } = await this.languages();
+    if (!translatable.includes(locale)) throw this.notATarget(locale, locales);
+
+    const port = this.repository.translations;
+    if (!port) {
+      throw Object.assign(new Error('This store cannot store translations for products.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+
+    /**
+     * Every field checked before any of them is written.
+     *
+     * The first version validated inside the write loop, so a payload of
+     * `{title, price}` stored the title and then refused — a 422 the merchant
+     * reads as "nothing happened" over a product that had in fact changed.
+     * Found by falsifying: disabling the locale guard left every test green
+     * because the read at the end of this method refuses the same locale a
+     * second time, so the rejection the tests asserted arrived AFTER the rows
+     * had been written. The tests now assert that nothing was written; this
+     * makes that true for the field guard as well.
+     */
+    for (const field of Object.keys(values)) {
+      if (!PRODUCT_TRANSLATABLE_FIELDS.includes(field)) {
+        throw Object.assign(new Error(`"${field}" is not a field a product can be translated in.`), {
+          status: 422,
+          code: 'validation_failed',
+          pointer: field,
+        });
+      }
+    }
+
+    for (const [field, raw] of Object.entries(values)) {
+      if (raw.trim() === '') {
+        await port.clear(id, locale, field);
+        continue;
+      }
+
+      await port.save(id, locale, field, raw);
+    }
+
+    return this.translationsFor(id, locale);
+  }
+
+  /**
+   * The refusal both paths share — in the two wordings it actually has.
+   *
+   * One rule, two reasons a locale can fail it, and telling a merchant the
+   * wrong one is worse than saying nothing. "This store does not publish in
+   * en-US" is FALSE for a store whose default language is English: it publishes
+   * in English, and English is simply not something a product written in
+   * English is translated into. The first version of this said exactly that to
+   * anyone who posted the default, and it was found by reading the response
+   * rather than by any test.
+   */
+  private notATarget(locale: string, locales: readonly string[]) {
+    const message = locales.includes(locale)
+      ? `"${locale}" is the language this product is already written in.`
+      : `This store does not publish in "${locale}". Add it in Settings first.`;
+
+    return Object.assign(new Error(message), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: 'locale',
+    });
   }
 
   /**
@@ -509,6 +747,25 @@ export class ProductService {
         message: changes.length === 1 ? describeChange(changes[0]!) : `made ${changes.length} changes`,
         changes,
       });
+    }
+
+    /**
+     * A translation is only as current as its source (**B51-004**).
+     *
+     * Core has carried this rule since the toolkit was written — `markOutdated`
+     * — as a pure function over records nothing ever loaded, which is why the
+     * panel's "Needs review" badge was a hardcoded `true`. This is the only
+     * place that knows a title moved, so it is the place that says so.
+     *
+     * Driven off the diff rather than off the input: a PATCH that sends the
+     * same title back has changed nothing, and flagging every French field on a
+     * price edit would teach merchants to ignore the badge.
+     */
+    const translatedFieldsTouched = changes
+      .map((change) => change.field)
+      .filter((field) => PRODUCT_TRANSLATABLE_FIELDS.includes(field));
+    if (translatedFieldsTouched.length > 0 && this.repository.translations) {
+      await this.repository.translations.markOutdated(saved.id, translatedFieldsTouched);
     }
 
     await this.toolkit.emit(CATALOG_EVENTS.productUpdated, {

@@ -111,7 +111,23 @@ export function storeProfileController(
           return value === null ? null : String(value);
         };
 
+        /**
+         * The languages card sends the whole list (**B51-004**).
+         *
+         * A list, not a string, so it cannot go through `field` — and absent
+         * still has to mean "leave them alone", or saving the store's address
+         * would drop every language but the default. Non-strings are dropped
+         * here rather than stringified: `["fr-CA", 42]` is a client bug, and
+         * `"42"` is a locale nothing will ever read back.
+         */
+        const locales = Array.isArray(body.locales)
+          ? (body.locales as unknown[]).filter(
+              (entry): entry is string => typeof entry === 'string',
+            )
+          : undefined;
+
         const next = applyStoreProfile(current, {
+          locales,
           name: field('name'),
           contactEmail: field('contactEmail'),
           contactPhone: field('contactPhone'),

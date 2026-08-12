@@ -9,7 +9,13 @@
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { ProductDto, ProductSeoDto, ProductMetafieldsDto, ProductHistoryEntryDto } from '../../../../../lib/types';
+import type {
+  ProductDto,
+  ProductSeoDto,
+  ProductMetafieldsDto,
+  ProductHistoryEntryDto,
+  ProductTranslationsDto,
+} from '../../../../../lib/types';
 
 export default async function ProductDetailPage({
   params,
@@ -58,6 +64,17 @@ export default async function ProductDetailPage({
       .then((result) => result.data)
       .catch(() => []);
 
+    /**
+     * The store's languages and this product's text in the first of them
+     * (**B51-004**). Null on failure, which the panel reads as "we could not
+     * ask" rather than "this store publishes in one language".
+     */
+    const translations = await apiFetch<ProductTranslationsDto>(
+      `/catalog/products/${id}/translations`,
+    )
+      .then((result) => result.data)
+      .catch(() => null);
+
     return (
       <ProductDetail
         handle={handle}
@@ -65,6 +82,7 @@ export default async function ProductDetailPage({
         seo={seo}
         metafields={metafields}
         history={history}
+        translations={translations}
       />
     );
   } catch (error) {

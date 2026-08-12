@@ -17,6 +17,7 @@ import type {
   ProductImportReportDto,
   ProductMetafieldsDto,
   ProductSeoDto,
+  ProductTranslationsDto,
 } from '../../lib/types';
 
 export interface ActionResult<T> {
@@ -305,5 +306,57 @@ export async function commentOnProduct(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'That comment could not be saved.' };
+  }
+}
+
+/**
+ * Saves this product's text in one language (**B51-004**).
+ *
+ * The whole panel for one locale, not a field at a time: a merchant translating
+ * a product works down the card and presses save once, and a per-field write
+ * would leave a half-translated product if the second call failed.
+ *
+ * The response is the stored state, so a field the merchant blanked comes back
+ * cleared rather than as the empty string that was sent.
+ */
+export async function saveProductTranslations(
+  handle: string,
+  productId: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/catalog/products/${productId}/translations`,
+      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+    );
+    revalidatePath(`/store/${handle}/products/${productId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Those translations could not be saved.' };
+  }
+}
+
+/**
+ * This product in another language (**B51-004**).
+ *
+ * Read from the browser rather than only on the server because switching
+ * language is a read the merchant makes several times while working, and a full
+ * page navigation to change a dropdown is how a translation in progress gets
+ * lost.
+ */
+export async function readProductTranslations(
+  productId: string,
+  locale: string,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/catalog/products/${productId}/translations?locale=${encodeURIComponent(locale)}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'Those translations could not be read.' };
   }
 }

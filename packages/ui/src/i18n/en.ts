@@ -546,6 +546,16 @@ export const EN: Catalogue = {
   'product.metafields.save': 'Save custom fields',
   'product.metafields.saved': 'Custom fields saved',
   'product.metafields.failed': 'Those custom fields could not be saved.',
+  'settings.general.languages': 'Languages',
+  'settings.general.languages.help':
+    'The languages this store publishes in. Products, pages and collections can be translated into each of them.',
+  'settings.general.languages.default': 'default',
+  'product.translations.title': 'Translations',
+  'product.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this product.',
+  'product.translations.save': 'Save translations',
+  'product.translations.saved': 'Translations saved',
+  'product.translations.failed': 'Those translations could not be saved.',
   'product.seo.save': 'Save search listing',
   'product.seo.saved': 'Search listing saved',
   'product.seo.failed': 'Could not save the search listing.',

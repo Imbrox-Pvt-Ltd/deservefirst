@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
-import { EMPTY_SEO, type SeoFields } from '../../core/entity-toolkit';
+import { EMPTY_SEO, parseEnabledLocales, type SeoFields } from '../../core/entity-toolkit';
 import { requireStoreContext } from '../../core/tenant-context';
 import {
   add,
@@ -198,7 +198,7 @@ export class SqlStorefrontData implements StorefrontData {
      */
     const row = await this.query
       .table<Row>('stores', { scope: 'none' })
-      .select('id', 'handle', 'name', 'base_currency', 'default_locale')
+      .select('id', 'handle', 'name', 'base_currency', 'default_locale', 'locales')
       .where('id', this.storeId())
       .first();
 
@@ -212,7 +212,18 @@ export class SqlStorefrontData implements StorefrontData {
       // half-built column would be a second source of truth for the same thing.
       domain: `${String(row.handle)}.${this.storefrontHost}`,
       currency: String(row.base_currency ?? 'USD'),
-      enabledLocales: row.default_locale ? [String(row.default_locale)] : [],
+      /**
+       * Every language the merchant publishes in, not just the default
+       * (**B51-004**).
+       *
+       * `shop.enabled_locales` is what a theme's language switcher renders, so
+       * answering with one entry made every store look monolingual whatever the
+       * merchant had chosen. Core's reader, so this and the settings screen
+       * cannot disagree about a store that has never opened the languages card.
+       */
+      enabledLocales: parseEnabledLocales(row.locales, String(row.default_locale ?? '')).filter(
+        (locale) => locale !== '',
+      ),
     };
   }
 

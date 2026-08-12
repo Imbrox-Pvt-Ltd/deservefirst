@@ -34,6 +34,7 @@ const PROFILE = {
   contactPhone: '+1 555 0100',
   timeZone: 'UTC',
   defaultLocale: 'en-US',
+  locales: ['en-US'],
   baseCurrency: 'USD',
   address: EMPTY_ADDRESS,
 };
@@ -189,4 +190,62 @@ test('the profile check covers the address it carries', () => {
     () => assertStoreProfileValid({ ...PROFILE, address: { ...EMPTY_ADDRESS, line1: '9 Mill Lane' } }),
     StoreProfileInvalid,
   );
+});
+
+// --- the languages a store publishes in (B51-004) ----------------------------
+
+test('the default language is always among the published ones', () => {
+  /**
+   * A store that has never opened the languages card publishes in its default
+   * language — that is what such a store does — and a merchant cannot unpublish
+   * the one language their storefront is able to render in.
+   */
+  const none = applyStoreProfile(PROFILE, { locales: [] });
+  assert.deepEqual(none.locales, ['en-US']);
+
+  const dropped = applyStoreProfile(PROFILE, { locales: ['fr-CA'] });
+  assert.deepEqual(dropped.locales, ['en-US', 'fr-CA'], 'the default first, then the rest');
+});
+
+test('the default that is being saved is the one folded in, not the stored one', () => {
+  /**
+   * Changing the default language and the published list is one form
+   * submission. Folding in the OLD default would leave a store publishing in a
+   * language the merchant has just moved away from.
+   */
+  const moved = applyStoreProfile(PROFILE, { defaultLocale: 'fr-CA', locales: ['en-US'] });
+  assert.deepEqual(moved.locales, ['fr-CA', 'en-US']);
+});
+
+test('a published language must be one this install offers', () => {
+  /**
+   * The same closed-list argument as the default locale, with one extra
+   * consequence: a translation is STORED against its locale, so `fr-FRA` would
+   * put a merchant's French text where nothing ever reads it back.
+   */
+  assert.throws(
+    () => assertStoreProfileValid({ ...PROFILE, locales: ['en-US', 'fr-FRA'] }),
+    StoreProfileInvalid,
+  );
+  assert.doesNotThrow(() =>
+    assertStoreProfileValid({ ...PROFILE, locales: ['en-US', 'fr-CA'] }),
+  );
+});
+
+test('saving another card leaves the languages alone', () => {
+  /**
+   * The absent-means-untouched rule the rest of this file is about, applied to
+   * the one field that is a list: renaming the store must not unpublish French.
+   */
+  const bilingual = applyStoreProfile(PROFILE, { locales: ['fr-CA'] });
+  const renamed = applyStoreProfile(bilingual, { name: 'Acme Canada' });
+
+  assert.deepEqual(renamed.locales, ['en-US', 'fr-CA']);
+});
+
+test('a language listed twice, or cased differently, is one language', () => {
+  // BCP-47 normalisation, so `FR-ca` and `fr-CA` cannot both be stored and then
+  // disagree about which one a translation belongs to.
+  const messy = applyStoreProfile(PROFILE, { locales: ['fr-CA', 'FR-ca', 'fr-CA'] });
+  assert.deepEqual(messy.locales, ['en-US', 'fr-CA']);
 });

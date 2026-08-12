@@ -111,6 +111,7 @@ import {
   httpTransport,
   webhooksController,
   createToolkitPorts,
+  parseEnabledLocales,
   redirectForRenameEvent,
   dialectFor,
   guardExecutor,
@@ -253,6 +254,7 @@ import {
   ProductHistoryRepository,
   ProductImageWriter,
   ProductMetafieldWriter,
+  ProductTranslationRepository,
 } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
@@ -813,6 +815,15 @@ export async function bootstrap(): Promise<Platform> {
    * that must stay true.
    */
   products.metafields = productMetafields;
+  /**
+   * A product's other languages (**B51-004**), attached for the same reason.
+   *
+   * `products_translations` has been provisioned since the entity declared
+   * `translatableFields` and nothing has ever written a row to it. It is the
+   * product's storage the way its tags and its custom fields are, so it hangs
+   * off the same port rather than becoming another service argument.
+   */
+  products.translations = new ProductTranslationRepository(executor, dialect);
 
   const toolkitPorts = createToolkitPorts({
     executor,
@@ -896,6 +907,16 @@ export async function bootstrap(): Promise<Platform> {
       toolkitPorts,
       storeId as never,
       new SqlSeoRepository(executor, 'products_seo', dialect),
+      /**
+       * Which languages this store publishes in (**B51-004**).
+       *
+       * Read here rather than in the module, because `stores` belongs to auth
+       * and catalog may not read another module's tables (§14.1) — the same
+       * argument the history reader's actor lookup makes. Bound per service
+       * rather than per call: a product screen asks once, and the answer cannot
+       * change inside one request.
+       */
+      () => localesOf(storeId),
     );
 
   const makeCollectionService = (storeId: string) =>
@@ -975,6 +996,23 @@ export async function bootstrap(): Promise<Platform> {
   const currencyOf = async (storeId: string): Promise<string> => {
     const row = await storeRow<{ base_currency: string | null }>(storeId, 'base_currency');
     return row?.base_currency ?? 'USD';
+  };
+
+  /**
+   * Which languages a store publishes in (**B51-004**).
+   *
+   * Core's reader over the stored list, so this, the settings screen that edits
+   * it and the storefront's `shop.enabled_locales` cannot disagree — including
+   * about a store that has never opened the languages card, which publishes in
+   * its default language and nothing else.
+   */
+  const localesOf = async (storeId: string): Promise<readonly string[]> => {
+    const row = await storeRow<{ locales: unknown; default_locale: string | null }>(
+      storeId,
+      'locales',
+      'default_locale',
+    );
+    return parseEnabledLocales(row?.locales, String(row?.default_locale ?? 'en-US'));
   };
 
   /**

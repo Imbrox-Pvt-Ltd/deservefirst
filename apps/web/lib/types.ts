@@ -181,6 +181,28 @@ export interface ProductHistoryEntryDto {
   readonly changes: readonly { field: string }[];
 }
 
+/**
+ * A product in one of the store's other languages (**B51-004**).
+ *
+ * `locale: null` is the honest answer for a store that publishes in one
+ * language: there is nothing to translate into yet, and it is not an empty form
+ * — it is a screen that says so and points at Settings.
+ */
+export interface ProductTranslationsDto {
+  /** Every language the store publishes in, its default first. */
+  readonly locales: readonly string[];
+  /** The ones a product can be translated into — the default excluded. */
+  readonly translatable: readonly string[];
+  readonly locale: string | null;
+  readonly entries: readonly {
+    readonly field: string;
+    readonly source: string;
+    readonly value: string;
+    /** The source text changed after this was written. */
+    readonly outdated: boolean;
+  }[];
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 
@@ -905,6 +927,14 @@ export interface StoreProfileDto {
   readonly contactPhone: string | null;
   readonly timeZone: string;
   readonly defaultLocale: string;
+  /**
+   * Every language this store publishes in, the default first (**B51-004**).
+   *
+   * What the product Translations panel offers as targets, and what
+   * `shop.enabled_locales` reports to a theme. A store that has never opened
+   * the languages card answers with its default alone.
+   */
+  readonly locales: readonly string[];
   readonly baseCurrency: string;
   readonly organizationName: string;
   readonly address: StoreAddressDto;

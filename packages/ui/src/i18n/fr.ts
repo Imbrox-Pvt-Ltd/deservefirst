@@ -323,6 +323,16 @@ export const FR: Catalogue = {
   'product.metafields.save': 'Enregistrer les champs personnalisés',
   'product.metafields.saved': 'Champs personnalisés enregistrés',
   'product.metafields.failed': 'Ces champs personnalisés n’ont pas pu être enregistrés.',
+  'settings.general.languages': 'Langues',
+  'settings.general.languages.help':
+    'Les langues dans lesquelles cette boutique publie. Les produits, les pages et les collections peuvent être traduits dans chacune d’elles.',
+  'settings.general.languages.default': 'par défaut',
+  'product.translations.title': 'Traductions',
+  'product.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire ce produit.',
+  'product.translations.save': 'Enregistrer les traductions',
+  'product.translations.saved': 'Traductions enregistrées',
+  'product.translations.failed': 'Ces traductions n’ont pas pu être enregistrées.',
   'product.seo.save': 'Enregistrer la fiche de recherche',
   'product.seo.saved': 'Fiche de recherche enregistrée',
   'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',

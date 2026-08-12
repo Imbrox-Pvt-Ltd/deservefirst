@@ -12,6 +12,7 @@
 
 import type { StoreAddress, StoreProfile } from '../domain/store-profile';
 
+import { parseEnabledLocales } from '../../core/entity-toolkit/translations';
 import { add, as, col, compare, now, type Query } from '../../core/query';
 
 interface Row extends Record<string, unknown> {}
@@ -41,6 +42,7 @@ export class SqlStoreProfileRepository {
         as(col('s.contact_phone'), 'contact_phone'),
         as(col('s.time_zone'), 'time_zone'),
         as(col('s.default_locale'), 'default_locale'),
+        as(col('s.locales'), 'locales'),
         as(col('s.base_currency'), 'base_currency'),
         as(col('s.address_line1'), 'address_line1'),
         as(col('s.address_line2'), 'address_line2'),
@@ -74,6 +76,12 @@ export class SqlStoreProfileRepository {
        */
       timeZone: String(row.time_zone ?? 'UTC'),
       defaultLocale: String(row.default_locale ?? 'en-US'),
+      /**
+       * The same read for a store that has never opened the languages card and
+       * one that has (**B51-004**): a null column means "the default only",
+       * which is what such a store publishes in.
+       */
+      locales: parseEnabledLocales(row.locales, String(row.default_locale ?? 'en-US')),
       baseCurrency: String(row.base_currency ?? 'USD'),
       organizationName: String(row.organization_name ?? ''),
       address: {
@@ -98,6 +106,10 @@ export class SqlStoreProfileRepository {
         contact_phone: profile.contactPhone,
         time_zone: profile.timeZone,
         default_locale: profile.defaultLocale,
+        // JSON text, because the column is JSON — the reader parses a string
+        // and accepts an array, so both dialects' drivers land somewhere it
+        // understands.
+        locales: JSON.stringify([...profile.locales]),
         base_currency: profile.baseCurrency,
         address_line1: profile.address.line1,
         address_line2: profile.address.line2,

@@ -73,6 +73,19 @@ const storeResource: ResourceDefinition = {
     { name: 'addressPostalCode', type: 'string' },
     { name: 'addressCountryCode', type: 'string', filterable: true },
     { name: 'defaultLocale', type: 'string' },
+    /**
+     * Every language this store publishes in (**B51-004**).
+     *
+     * JSON rather than flat columns — the opposite of the address above, and
+     * for the opposite reason: nothing filters or joins on "is French one of
+     * this store's languages", the list is read whole every time, and the
+     * alternative is a join table for what is a handful of tags per store.
+     *
+     * The default locale is not stored here twice. It is what a store publishes
+     * in whether or not anyone has ever opened the languages card, so it is
+     * folded in on read (`parseEnabledLocales`).
+     */
+    { name: 'locales', type: 'json' },
     { name: 'timeZone', type: 'string' },
     { name: 'baseCurrency', type: 'string', filterable: true },
     { name: 'featurePreviews', type: 'json' },

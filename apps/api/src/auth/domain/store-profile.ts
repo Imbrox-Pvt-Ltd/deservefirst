@@ -20,6 +20,10 @@
 // about which countries exist. Re-exported because the settings controller
 // ships the choices with the values.
 import { COUNTRIES } from '../../core/reference/countries';
+// Core's reader too (**B51-004**): the settings screen, the storefront and the
+// product translations panel all have to agree about what a store's language
+// list means, including when the column has never been written.
+import { parseEnabledLocales } from '../../core/entity-toolkit/translations';
 
 export { COUNTRIES };
 
@@ -60,6 +64,17 @@ export interface StoreProfile {
   /** The defaults every other number is expressed in. */
   readonly timeZone: string;
   readonly defaultLocale: string;
+  /**
+   * Every language this store publishes in, the default one included
+   * (**B51-004**).
+   *
+   * A store has always had exactly one language on this platform, which made
+   * the product screen's Translations panel a form with nowhere to translate
+   * INTO — it offered two hardcoded locales that were nobody's. This is the
+   * list a merchant chooses, and the only list the translation write path will
+   * accept a locale from.
+   */
+  readonly locales: readonly string[];
   readonly baseCurrency: string;
   /** Where the business is. Empty rather than absent when never filled in. */
   readonly address: StoreAddress;
@@ -156,6 +171,21 @@ export function assertStoreProfileValid(profile: StoreProfile): void {
   if (!has(LOCALES, profile.defaultLocale)) {
     throw new StoreProfileInvalid('defaultLocale', `"${profile.defaultLocale}" is not a language this install offers.`);
   }
+  /**
+   * Every published language must be one this install can serve (**B51-004**).
+   *
+   * The same closed-list argument as the default locale, with one extra
+   * consequence: a translation is stored against a locale, so a typo here would
+   * put a merchant's French text under `fr-FRA` where nothing will ever read it
+   * back. The default is always in the list by construction, so it is not
+   * checked twice.
+   */
+  for (const locale of profile.locales) {
+    if (!has(LOCALES, locale)) {
+      throw new StoreProfileInvalid('locales', `"${locale}" is not a language this install offers.`);
+    }
+  }
+
   if (!has(CURRENCIES, profile.baseCurrency)) {
     throw new StoreProfileInvalid('baseCurrency', `"${profile.baseCurrency}" is not a currency this install offers.`);
   }
@@ -222,8 +252,12 @@ export function applyStoreProfile(
    * without the exclusion the intersection demands a value that is both a
    * string and an object, which nothing can satisfy.
    */
-  patch: Partial<Record<Exclude<keyof StoreProfile, 'address'>, string | null | undefined>> & {
+  patch: Partial<
+    Record<Exclude<keyof StoreProfile, 'address' | 'locales'>, string | null | undefined>
+  > & {
     readonly address?: Partial<Record<keyof StoreAddress, string | null | undefined>>;
+    /** The languages card sends the whole list — a language is added or it is not. */
+    readonly locales?: readonly string[];
   },
 ): StoreProfile {
   const text = (value: string | null | undefined, fallback: string) =>
@@ -234,12 +268,22 @@ export function applyStoreProfile(
     return trimmed === '' ? null : trimmed;
   };
 
+  const defaultLocale = text(patch.defaultLocale, current.defaultLocale);
+
   return {
     name: text(patch.name, current.name),
     contactEmail: optional(patch.contactEmail, current.contactEmail),
     contactPhone: optional(patch.contactPhone, current.contactPhone),
     timeZone: text(patch.timeZone, current.timeZone),
-    defaultLocale: text(patch.defaultLocale, current.defaultLocale),
+    defaultLocale,
+    /**
+     * Normalised against the default that is being saved, not the stored one.
+     *
+     * Changing the default language and the published list in one request is a
+     * single form submission, and folding in the OLD default would leave a
+     * store publishing in a language the merchant just moved away from.
+     */
+    locales: parseEnabledLocales(patch.locales ?? current.locales, defaultLocale),
     baseCurrency: text(patch.baseCurrency, current.baseCurrency),
     // Same rule one level down: an address key the form did not send leaves
     // that part of the address exactly as it was.

@@ -27,8 +27,15 @@ export async function saveStoreProfile(
    * `address` is nested, matching the endpoint: its keys follow the same
    * absent-means-untouched rule one level down, so saving the details card
    * cannot blank an address nobody edited.
+   *
+   * `locales` is a list for the same reason (**B51-004**): the languages card
+   * sends every language the store publishes in, because a language is either
+   * on the list or it is not — there is no per-entry patch.
    */
-  patch: Record<string, string | null | Record<string, string | null>>,
+  patch: Record<
+    string,
+    string | null | readonly string[] | Record<string, string | null>
+  >,
 ): Promise<StoreProfileResult> {
   try {
     const response = await apiFetch<StoreProfileDto>('/auth/store-profile', {

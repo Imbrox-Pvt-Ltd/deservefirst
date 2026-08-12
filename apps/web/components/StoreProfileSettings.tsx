@@ -23,6 +23,7 @@ import {
   Banner,
   BlockStack,
   Button,
+  Checkbox,
   InlineStack,
   Select,
   SettingsCard,
@@ -124,6 +125,41 @@ export function StoreProfileSettings({
       setSaved(result.data);
       setDraft(result.data);
       setAddress(result.data.address);
+      setNote('Saved.');
+    });
+
+  /**
+   * The languages this store publishes in (**B51-004**).
+   *
+   * Held as a list rather than a per-locale flag map, because that is what the
+   * endpoint takes and what the store row holds — a map would need converting
+   * in both directions, and the conversion is where an order gets lost.
+   */
+  const [locales, setLocales] = useState<readonly string[]>(initial.locales);
+
+  const localesDirty =
+    [...locales].sort().join(',') !== [...saved.locales].sort().join(',');
+
+  const toggleLocale = (locale: string, on: boolean) =>
+    setLocales((current) =>
+      on ? [...current, locale] : current.filter((entry) => entry !== locale),
+    );
+
+  const saveLocales = () =>
+    startTransition(async () => {
+      setError(null);
+      setNote(null);
+
+      const result = await saveStoreProfile(handle, { locales: [...locales] });
+      if (!result.ok || !result.data) {
+        setError(result.error ?? t('settings.general.saveFailed'));
+        return;
+      }
+      setSaved(result.data);
+      setDraft(result.data);
+      // From the response: the API folds the default language in and orders the
+      // list, so what the card shows next is what the store actually publishes.
+      setLocales(result.data.locales);
       setNote('Saved.');
     });
 
@@ -231,6 +267,55 @@ export function StoreProfileSettings({
               change through the settings endpoint, so they sit below the
               store's own fields rather than under this card's Save. */}
           {defaultsExtra}
+        </BlockStack>
+      </SettingsCard>
+
+      {/**
+        * Every language this store publishes in (**B51-004**).
+        *
+        * Its own card and its own save, because it is the answer to a different
+        * question from "what is this store's default language" — and because
+        * the product Translations panel had nowhere to get its list from. It
+        * offered two hardcoded locales that belonged to no store.
+        *
+        * The default is shown checked and locked rather than hidden: a merchant
+        * looking for "do we publish in English" should see the answer, and a
+        * list they could uncheck the default from would leave a storefront with
+        * no language it is allowed to render in.
+        */}
+      <SettingsCard title={t('settings.general.languages')}>
+        <BlockStack gap="300">
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('settings.general.languages.help')}
+          </Text>
+
+          {(initial.choices.locales as { label: string; value: string }[]).map((choice) => (
+            <Checkbox
+              key={choice.value}
+              label={
+                choice.value === saved.defaultLocale
+                  ? `${choice.label} · ${t('settings.general.languages.default')}`
+                  : choice.label
+              }
+              checked={locales.includes(choice.value)}
+              disabled={!canManage || pending || choice.value === saved.defaultLocale}
+              onChange={(next: boolean) => toggleLocale(choice.value, next)}
+            />
+          ))}
+
+          {canManage ? (
+            <InlineStack gap="200" blockAlign="center">
+              <Button
+                variant="primary"
+                loading={pending}
+                disabled={!localesDirty}
+                onClick={saveLocales}
+              >
+                {t('settings.general.save')}
+              </Button>
+              {note && !localesDirty ? <Badge tone="success">{note}</Badge> : null}
+            </InlineStack>
+          ) : null}
         </BlockStack>
       </SettingsCard>
 

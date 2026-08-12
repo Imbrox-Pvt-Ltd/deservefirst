@@ -21,7 +21,11 @@ import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dial
 import { Query, col, escapeLikeTerm, like, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import { productResource } from '../contracts';
-import type { ProductMetafieldPort, ProductRepository } from '../application';
+import type {
+  ProductMetafieldPort,
+  ProductRepository,
+  ProductTranslationPort,
+} from '../application';
 import type { Product, ProductVariant } from '../domain';
 
 const TABLE = 'products';
@@ -94,6 +98,16 @@ export class ProductRepositoryImpl implements ProductRepository {
    * validation single-implementation.
    */
   metafields?: ProductMetafieldPort;
+
+  /**
+   * Where this product's other languages live (**B51-004**).
+   *
+   * Set by the composition root beside the metafield writer, and for the same
+   * reason: both are storage the product owns, and hanging them here rather
+   * than on the service keeps `ProductService` constructed in ONE place —
+   * which is the thing B42-002 taught this module to protect.
+   */
+  translations?: ProductTranslationPort;
 
   /** Reads the boundary from context so no caller can widen it. */
   private storeId(): StoreId {

@@ -180,6 +180,51 @@ export function catalogController(services: CatalogServices): ModuleController {
     },
     {
       /**
+       * This product in one of the store's other languages (**B51-004**).
+       *
+       * The locale is a query parameter rather than part of the path: it
+       * selects which of one product's translations to look at, not a resource
+       * of its own, and `/products/:id/translations/:locale` would suggest a
+       * merchant could link to a translation the way they link to a product.
+       *
+       * Omitting it is not an error — the panel opens on the store's first
+       * other language, and a store publishing in one language gets an honest
+       * `locale: null` with no entries.
+       */
+      method: 'GET',
+      path: '/products/:id/translations',
+      permission: 'catalog.read',
+      handle: async (request) =>
+        products(request).translationsFor(request.params.id!, request.query.get('locale')),
+    },
+    {
+      method: 'PATCH',
+      path: '/products/:id/translations',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        const body = request.body.values;
+        const values =
+          body && typeof body === 'object' && !Array.isArray(body)
+            ? Object.fromEntries(
+                Object.entries(body as Record<string, unknown>).map(([field, value]) => [
+                  field,
+                  value === null || value === undefined ? '' : String(value),
+                ]),
+              )
+            : {};
+
+        // The stored state, not the posted one — the same rule the metafields
+        // pair follows, so a cleared field comes back cleared rather than as
+        // the blank string that was sent.
+        return products(request).saveTranslations(
+          request.params.id!,
+          String(request.body.locale ?? ''),
+          values,
+        );
+      },
+    },
+    {
+      /**
        * The store's custom fields and this product's values (**B49-003**).
        *
        * Definitions and values in one answer, because the screen needs both to
