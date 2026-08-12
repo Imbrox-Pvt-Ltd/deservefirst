@@ -575,6 +575,48 @@ gap_register_updated: yes
 
 ## Coding agent filled fields
 
+**Batch 51 — the product Timeline shows what actually happened (B51-001)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T23:05:00Z` |
+| ended_at | `2026-08-14T04:20:00Z` |
+| Wall | **5 hours 15 minutes** against a ≥20h pack. Twenty-first consecutive pack under the floor. |
+| CI | `pnpm check` **40 rules**, 824 files · `pnpm run ci` **2151 tests, 0 fail** (was 2145) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · The Timeline panel** | yes — **B51-001** | B | 7,693 rows the toolkit has written since the module was built, against one hardcoded entry. `GET /products/:id/history` reads them, resolves the actor to a **person's name** rather than the stored user id, and names the fields a change touched. `POST /products/:id/comments` makes the Post button real; `recordTimeline` takes a `kind` so a note is a **comment**, not something the platform did. |
+| **B · Companion** | **dated with evidence** | B | The **Translations panel is the last fake one on this screen** (**B51-004**) — and unlike the other two there is no data behind it: `products_translations` holds **0** rows and nothing writes it. That is a missing feature wearing a panel, not a disconnected one. |
+| **C · Panel / import / SSRF regression** | yes | B | Metafields **read / save / 422 on an unknown key / empty state on acme-us**; import **1 metafield written, `custom.nope` named, `ignoredColumns` empty**; SSRF **metadata service refused**, a real PNG **stored**; variants **2**; B44-005 **0 created / 1 refused**; B47-001 pickers **2**. |
+| **D · Dialect / adapter** | yes | B | **28/28**; allowlist **empty**; `products_timeline` store-scoped in its reader. |
+| **E · Pilot regression** | yes | B | HookManager nav **26 / 20 / 4 / 2**, catalogue still only `admin.menu`; four SEO writers **4 of 4**; header **×8** / footer **×2**; sitemap **1/5/7/2/3/1**; **acme-us facets 3/3/4**; Shirts **3**; stale **1**; gift card **−$10.00 → $39.99**; R32; page-2; blog 3; ads **404/404**. |
+| **F · Standards** | yes | B | 1 new key, **English and French both**. French absent **161, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | Ownership proved before history is read or a comment written; a comment on another store's product is refused before anything is recorded; SSRF intact; gift code **0×**; no new hook keys. |
+
+### What this pass actually found
+
+**The third panel of the same shape** (**B51-001**). SEO (B41-005), metafields (B49-003), and now the timeline: a surface that renders convincingly over nothing, beside a table full of the real thing. Here the table had **7,693 rows** and the screen showed one invented sentence.
+
+**A falsification survived a layer too high — for the third time in six batches** (**B51-002**). The comment test asserted what the service passes; reverting the toolkit to ignore it left all 65 tests green while every comment was stored as `system`. The new test drives the real toolkit and asserts the value that reaches the INSERT.
+
+**A hard delete leaves history behind** (**B51-003**). 7,554 orphaned timeline rows in the demo store, four of them mine from Batch 50's cleanup. Removed mine; dated the rest rather than running a 7,554-row sweep as the tail of a feature batch.
+
+### Debt left explicit
+
+- **B51-004**: the Translations panel — invented, and with an empty table behind it. A feature, not a reconnection.
+- **B51-003**: hard-delete leaves timeline rows; needs a decision about whether hard delete is supported at all.
+- **B45-001 / B46-002**: the next hook call site and the one-off runner stay dated. No new catalogue keys.
+- **French 687 of 848 (81.0%)** — **161 absent, unchanged**.
+- API allowlist **empty** and `dialect:check` **28** — neither moved.
+- **Gift cards: acme-us 5 active / 25000; demo none active.** Not mine and left: the analyst's Batch 50 probes (`b50-*`, soft-deleted, with their metafields and a `w3c_home.png` file) and the earlier dated leftovers.
+- **The wall is 5h15m.** No stream was skipped.
+
+---
+
 **Batch 50 — the product Metafields panel stops lying (B49-003)**
 
 | Field | Value |
