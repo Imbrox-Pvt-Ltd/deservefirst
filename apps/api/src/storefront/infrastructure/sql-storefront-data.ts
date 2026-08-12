@@ -67,7 +67,11 @@ import {
   isRequestToken,
   type SeoOwnerTable,
 } from '../domain';
-import type { ProductTranslationRow, StorefrontData } from '../api/storefront-ports';
+import type {
+  ProductTranslationRow,
+  StorefrontData,
+  TranslationTable,
+} from '../api/storefront-ports';
 import type {
   ArticleRow,
   CartRow,
@@ -176,6 +180,12 @@ export class SqlStorefrontData implements StorefrontData {
         // reason B31-002 taught this file: the list must be complete or the
         // guard refuses the query at runtime, naming both fixes.
         'products_translations',
+        // The rest of the family (**B53-005**) — declared for the same reason:
+        // the guard refuses a query against a table this list omits, naming
+        // both fixes, and finding that at runtime is the point.
+        'collections_translations',
+        'pages_translations',
+        'blog_posts_translations',
         'request_lines',
         'requests',
         'url_redirects',
@@ -1157,9 +1167,53 @@ export class SqlStorefrontData implements StorefrontData {
     locales: readonly string[],
   ): Promise<readonly ProductTranslationRow[]> {
     if (ownerIds.length === 0 || locales.length === 0) return [];
+    return this.rowsFrom(this.query.table<Row>('products_translations'), ownerIds, locales);
+  }
 
-    const rows = await this.query
-      .table<Row>('products_translations')
+  /**
+   * The same read for a collection, a page or an article (**B53-005**).
+   *
+   * The table is named LITERALLY in each branch rather than passed through as a
+   * string, and that is not style: the storefront's scoped-table declaration is
+   * checked by reading this file (**B31-002**), and a name that only appears as
+   * a parameter is a table the check cannot see. A `switch` over a closed union
+   * keeps one row-mapping implementation and leaves every table visible to the
+   * rule that guarantees the tenant predicate is injected.
+   */
+  async translationsOfEntity(
+    table: TranslationTable,
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly ProductTranslationRow[]> {
+    if (ownerIds.length === 0 || locales.length === 0) return [];
+
+    switch (table) {
+      case 'collections_translations':
+        return this.rowsFrom(this.query.table<Row>('collections_translations'), ownerIds, locales);
+      case 'pages_translations':
+        return this.rowsFrom(this.query.table<Row>('pages_translations'), ownerIds, locales);
+      case 'blog_posts_translations':
+        return this.rowsFrom(this.query.table<Row>('blog_posts_translations'), ownerIds, locales);
+      default:
+        return this.rowsFrom(this.query.table<Row>('products_translations'), ownerIds, locales);
+    }
+  }
+
+  /**
+   * One query for a whole page's records rather than one per card.
+   *
+   * The whole fallback CHAIN is fetched, not one locale — `fr-CA` falls back to
+   * `fr` before it falls back to the source — and `resolveTranslation` in core
+   * decides which record wins. Doing that here in SQL would be a second
+   * implementation of a rule the toolkit already owns, and `status` is left to
+   * core for the same reason.
+   */
+  private async rowsFrom(
+    builder: ReturnType<Query['table']>,
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly ProductTranslationRow[]> {
+    const rows = await builder
       .select('owner_id', 'field', 'locale', 'value', 'status', 'outdated')
       .whereIn('owner_id', [...ownerIds])
       .whereIn('locale', [...locales])

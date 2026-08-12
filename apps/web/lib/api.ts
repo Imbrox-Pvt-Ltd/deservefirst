@@ -27,6 +27,15 @@ export class ApiError extends Error {
      * to one complaint at a time.
      */
     readonly problems: readonly { detail: string; pointer?: string }[] = [],
+    /**
+     * The catalogue key and its values (§4.9.4 / §9.24).
+     *
+     * Carried so a screen can render the refusal in the merchant's own
+     * language. Absent for every refusal that has not been migrated yet, which
+     * is why callers fall back to `message` rather than showing nothing.
+     */
+    readonly reason?: string,
+    readonly params: Readonly<Record<string, string | number>> = {},
   ) {
     super(detail);
     this.name = 'ApiError';
@@ -68,6 +77,8 @@ export async function apiFetch<T>(
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
       body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
+      error?.reason,
+      error?.params ?? {},
     );
   }
 

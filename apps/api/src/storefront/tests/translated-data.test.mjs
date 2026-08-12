@@ -32,14 +32,46 @@ const FRENCH = [
   { ownerId: 'prd_1', field: 'description', locale: 'fr-CA', value: 'Douce et respirante.', status: 'published', outdated: false },
 ];
 
+const COLLECTIONS = [
+  { id: 'col_1', handle: 'linen', title: 'Linen', description: 'Everything linen.' },
+];
+const PAGES = [{ id: 'pg_1', handle: 'about', title: 'About us', body: '<p>Hello.</p>' }];
+const ARTICLES = [
+  { id: 'bp_1', blogId: 'blg_1', handle: 'news', title: 'A note', body: '<p>Body.</p>', excerpt: 'Short.' },
+];
+
+const OTHER_FRENCH = [
+  { ownerId: 'col_1', field: 'title', locale: 'fr-CA', value: 'Lin', status: 'published', outdated: false },
+  { ownerId: 'pg_1', field: 'title', locale: 'fr-CA', value: 'À propos', status: 'published', outdated: false },
+  { ownerId: 'bp_1', field: 'title', locale: 'fr-CA', value: 'Une note', status: 'published', outdated: false },
+  { ownerId: 'bp_1', field: 'excerpt', locale: 'fr-CA', value: 'Court.', status: 'published', outdated: false },
+];
+
 function reader(records = FRENCH) {
   const asked = [];
   return {
     asked,
+    collectionByHandle: async (handle) => COLLECTIONS.find((row) => row.handle === handle) ?? null,
+    allCollections: async () => COLLECTIONS,
+    pageByHandle: async (handle) => PAGES.find((row) => row.handle === handle) ?? null,
+    articleByHandle: async (_blog, handle) => ARTICLES.find((row) => row.handle === handle) ?? null,
+    articlesOfBlog: () => Promise.resolve(ARTICLES),
+    translationsOfEntity: async (table, ownerIds, locales) => {
+      asked.push({ table, ownerIds: [...ownerIds], locales: [...locales] });
+      return OTHER_FRENCH.filter(
+        (record) => ownerIds.includes(record.ownerId) && locales.includes(record.locale),
+      );
+    },
     productByHandle: async (handle) => PRODUCTS.find((row) => row.handle === handle) ?? null,
     productsOfCollection: () => Promise.resolve(PRODUCTS),
     recommendedProducts: async () => PRODUCTS,
-    search: async () => ({ products: PRODUCTS, collections: [], pages: [], articles: [], queries: [] }),
+    search: async () => ({
+      products: PRODUCTS,
+      collections: COLLECTIONS,
+      pages: PAGES,
+      articles: ARTICLES,
+      queries: [],
+    }),
     shop: async () => ({ id: 's', handle: 'shop', name: 'Shop', domain: 'shop.test', currency: 'USD' }),
     translationsOfProducts: async (ownerIds, locales) => {
       asked.push({ ownerIds: [...ownerIds], locales: [...locales] });
@@ -109,7 +141,7 @@ test('every door a product comes through is translated', async () => {
 
   const results = await data.search('lin', 10);
   assert.equal(results.products[0].title, 'Chemise en lin');
-  assert.equal(results.collections.length, 0, 'the rest of the result set is untouched');
+  assert.equal(results.collections.length, 1);
 });
 
 test('the collection grid is RESOLVED before it is translated', async () => {
@@ -155,4 +187,71 @@ test('one query for a whole page of products, over the whole fallback chain', as
   assert.equal(data.asked.length, 1, 'not one per card');
   assert.deepEqual(data.asked[0].ownerIds, ['prd_1', 'prd_2']);
   assert.ok(data.asked[0].locales.includes('fr-CA') && data.asked[0].locales.includes('fr'));
+});
+
+// --- the rest of the shop (B53-005) -----------------------------------------
+
+test('a collection carries its own title in the shopper’s language', async () => {
+  /**
+   * The gap Batch 53 left visible: French product cards under an English
+   * collection title reads as a bug, not as a partly translated shop.
+   */
+  const data = translatedData(reader(), 'fr-CA', 'en-US');
+
+  const one = await data.collectionByHandle('linen');
+  assert.equal(one.title, 'Lin');
+  assert.equal(one.description, 'Everything linen.', 'untranslated falls back to the source');
+
+  const all = await data.allCollections(50);
+  assert.equal(all[0].title, 'Lin');
+});
+
+test('pages and articles too, including the excerpt', async () => {
+  const data = translatedData(reader(), 'fr-CA', 'en-US');
+
+  assert.equal((await data.pageByHandle('about')).title, 'À propos');
+
+  const article = await data.articleByHandle('news', 'news');
+  assert.equal(article.title, 'Une note');
+  assert.equal(article.excerpt, 'Court.', 'the line a reader sees in a list');
+  assert.equal(article.body, '<p>Body.</p>');
+});
+
+test('a blog index keeps the shape its caller awaits', async () => {
+  // `articlesOfBlog` is typed synchronous and returns a promise — the loader
+  // trap. The ids the reader is asked about are what breaks if it is mapped
+  // without being resolved first.
+  const data = reader();
+  const articles = await translatedData(data, 'fr-CA', 'en-US').articlesOfBlog('blg_1');
+
+  assert.equal(articles[0].title, 'Une note');
+  assert.deepEqual(
+    data.asked.filter((call) => call.table === 'blog_posts_translations')[0].ownerIds,
+    ['bp_1'],
+  );
+});
+
+test('search comes back in ONE language, not two', async () => {
+  /**
+   * A results page with French products and English collections is worse than
+   * an untranslated one: it looks broken rather than unfinished.
+   */
+  const results = await translatedData(reader(), 'fr-CA', 'en-US').search('lin', 10);
+
+  assert.equal(results.products[0].title, 'Chemise en lin');
+  assert.equal(results.collections[0].title, 'Lin');
+  assert.equal(results.pages[0].title, 'À propos');
+  assert.equal(results.articles[0].title, 'Une note');
+});
+
+test('each family is asked for once, against its own satellite', async () => {
+  const data = reader();
+  await translatedData(data, 'fr-CA', 'en-US').search('lin', 10);
+
+  const tables = data.asked.map((call) => call.table).filter(Boolean);
+  assert.deepEqual(tables.sort(), [
+    'blog_posts_translations',
+    'collections_translations',
+    'pages_translations',
+  ]);
 });

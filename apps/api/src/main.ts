@@ -3858,10 +3858,35 @@ async function start(): Promise<void> {
      */
     const pointer = (error as { pointer?: unknown }).pointer;
 
+    /**
+     * The refusal's own code and values, for handlers that are not classes
+     * (**B54**, §4.9.4 / §9.24).
+     *
+     * `RequestInvariantError` has passed these since R32 landed because it has
+     * a branch of its own above. Everything that throws a plain
+     * `{ status, code, reason, params }` — the translation panel's refusals,
+     * and every one migrated after it — fell through here and had them
+     * DROPPED, so a screen could only show the platform's English sentence. It
+     * is precisely the `pointer` defect this branch already fixed once, one
+     * field along, and it is fixed the same way rather than by giving every
+     * refusal a class.
+     */
+    const reason = (error as { reason?: unknown }).reason;
+    const params = (error as { params?: unknown }).params;
+
     return reply.status(status).send(
       failure(
         [
-          apiError(code, name, detail, typeof pointer === 'string' ? pointer : undefined),
+          apiError(
+            code,
+            name,
+            detail,
+            typeof pointer === 'string' ? pointer : undefined,
+            typeof reason === 'string' ? reason : undefined,
+            typeof params === 'object' && params !== null
+              ? (params as Readonly<Record<string, string | number>>)
+              : undefined,
+          ),
           ...detailed,
         ],
         { requestId },

@@ -23,11 +23,18 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { DetailScreen, type DetailSection } from '@deservefirst/ui';
+import { DetailScreen, useTranslate, type DetailSection } from '@deservefirst/ui';
 
-import { saveCollectionDetails, saveCollectionRules, saveCollectionSeo } from '../app/actions/collections';
+import {
+  readCollectionTranslations,
+  saveCollectionDetails,
+  saveCollectionRules,
+  saveCollectionSeo,
+  saveCollectionTranslations,
+} from '../app/actions/collections';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { SeoEditorPanel } from './SeoEditorPanel';
-import type { CollectionDto, CollectionSeoDto, ConditionDto } from '../lib/types';
+import type { CollectionDto, CollectionSeoDto, ConditionDto, ProductTranslationsDto } from '../lib/types';
 
 const FIELDS = [
   { label: 'Product title', value: 'title' },
@@ -74,6 +81,7 @@ export function CollectionDetail({
   handle,
   collection,
   seo,
+  translations,
 }: {
   handle: string;
   collection: CollectionDto;
@@ -87,7 +95,16 @@ export function CollectionDetail({
    * would have been worse.
    */
   seo?: CollectionSeoDto | null;
+  /**
+   * The store's languages and this collection's text in the first of them
+   * (**B53-005**), or null when they could not be read.
+   *
+   * Absent rather than blank for the reason `seo` is: a panel a merchant can
+   * type into and cannot save is the shape B41-005 named.
+   */
+  translations?: ProductTranslationsDto | null;
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const [saved, setSaved] = useState(collection);
   const [title, setTitle] = useState(collection.title);
@@ -259,6 +276,30 @@ export function CollectionDetail({
           untitled="Untitled collection"
           titleLabelKey="collection.seo.fieldTitle"
           save={(fields) => saveCollectionSeo(handle, saved.id, fields)}
+        />
+      ),
+    });
+  }
+
+  if (translations) {
+    /**
+     * This collection in the store's other languages (**B53-005**).
+     *
+     * The gap Batch 53 left visible: French product cards under an English
+     * collection title. The panel is the product screen's, unchanged — one
+     * implementation, so "a blank clears" cannot mean two things.
+     */
+    sections.push({
+      id: 'translations',
+      title: 'Translations',
+      content: (
+        <TranslationsEditorPanel
+          translations={translations}
+          labelFor={(field) => t(`collection.field.${field}`)}
+          read={(locale) => readCollectionTranslations(saved.id, locale)}
+          save={(locale, values) =>
+            saveCollectionTranslations(handle, saved.id, locale, values)
+          }
         />
       ),
     });

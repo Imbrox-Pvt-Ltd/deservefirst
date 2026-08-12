@@ -25,12 +25,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { mysqlDialect } from '../../../../dist/core/list-engine/dialect.js';
+import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
 import {
   storefrontContext,
   withRequestContext,
-} from '../../../../dist/core/tenant-context/index.js';
-import { ProductTranslationRepository } from '../../../../dist/modules/catalog/infrastructure/index.js';
+} from '../../../dist/core/tenant-context/index.js';
+import { SqlTranslationRepository } from '../../../dist/core/entity-toolkit/index.js';
 
 /** Records every statement, so the test can read what would have been written. */
 function recorder(rows = []) {
@@ -52,7 +52,7 @@ function recorder(rows = []) {
 
 const run = async (work, rows = []) => {
   const { seen, executor } = recorder(rows);
-  const repository = new ProductTranslationRepository(executor, mysqlDialect);
+  const repository = new SqlTranslationRepository(executor, 'products_translations', mysqlDialect);
   const result = await withRequestContext(storefrontContext('store_1'), () => work(repository));
   return { seen, result };
 };
@@ -132,7 +132,7 @@ test('a stored row is read back as the panel needs it, MySQL’s 1/0 included', 
    * on the dialect this install actually runs.
    */
   const { result } = await run(
-    (repository) => repository.forProduct('prd_1', 'fr-CA'),
+    (repository) => repository.forOwner('prd_1', 'fr-CA'),
     [{ field: 'title', value: 'Chemise en lin', outdated: 1 }],
   );
 
@@ -140,7 +140,7 @@ test('a stored row is read back as the panel needs it, MySQL’s 1/0 included', 
 });
 
 test('the read is scoped to one product and one language', async () => {
-  const { seen } = await run((repository) => repository.forProduct('prd_1', 'fr-CA'));
+  const { seen } = await run((repository) => repository.forOwner('prd_1', 'fr-CA'));
 
   assert.ok(seen[0].parameters.includes('prd_1'));
   assert.ok(seen[0].parameters.includes('fr-CA'));

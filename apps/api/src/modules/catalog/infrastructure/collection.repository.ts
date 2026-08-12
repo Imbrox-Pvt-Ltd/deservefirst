@@ -13,6 +13,7 @@ import { ListEngine, type QueryExecutor } from '../../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../../core/list-engine/dialect';
 import { Query, escapeLikeTerm, like, col, now } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
+import type { TranslationPort } from '../../../core/entity-toolkit';
 import { collectionResource } from '../contracts';
 import type { Collection, Condition } from '../domain';
 import type { CollectionRepository } from '../application';
@@ -49,6 +50,15 @@ export class CollectionRepositoryImpl implements CollectionRepository {
   ) {
     this.listEngine = new ListEngine(executor);
   }
+
+  /**
+   * Where this collection's other languages live (**B53-005**).
+   *
+   * Set by the composition root beside the product's, and for the same reason:
+   * it is the collection's own storage, so it belongs on the port that owns
+   * that storage rather than on the service.
+   */
+  translations?: TranslationPort;
 
   private storeId(): StoreId {
     return requireStoreContext('catalog.collections').storeId;

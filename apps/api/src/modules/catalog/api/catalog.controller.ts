@@ -15,6 +15,7 @@ import { moneyFromDecimalString } from '@deservefirst/contracts';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { parseResourceBody } from '../../../core/http/resource-body';
 import { seoRoutes } from '../../../core/http/seo-routes';
+import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   CollectionService,
   CreateProductInput,
@@ -178,51 +179,24 @@ export function catalogController(services: CatalogServices): ModuleController {
         return services.productHistoryFor(request.storeId, request.params.id!);
       },
     },
-    {
-      /**
-       * This product in one of the store's other languages (**B51-004**).
-       *
-       * The locale is a query parameter rather than part of the path: it
-       * selects which of one product's translations to look at, not a resource
-       * of its own, and `/products/:id/translations/:locale` would suggest a
-       * merchant could link to a translation the way they link to a product.
-       *
-       * Omitting it is not an error — the panel opens on the store's first
-       * other language, and a store publishing in one language gets an honest
-       * `locale: null` with no entries.
-       */
-      method: 'GET',
+    /**
+     * This product in one of the store's other languages (**B51-004**).
+     *
+     * Through `translationRoutes` since **B53-005**: collections have the same
+     * pair below, and pages and blog posts have it in the content module. Four
+     * hand-written copies of the same twelve lines is four places for them to
+     * disagree about what a blank means — and this is the capability where a
+     * blank that is stored rather than cleared publishes an empty title to
+     * every customer reading in that language.
+     */
+    ...translationRoutes({
       path: '/products/:id/translations',
-      permission: 'catalog.read',
-      handle: async (request) =>
-        products(request).translationsFor(request.params.id!, request.query.get('locale')),
-    },
-    {
-      method: 'PATCH',
-      path: '/products/:id/translations',
-      permission: 'catalog.write',
-      handle: async (request) => {
-        const body = request.body.values;
-        const values =
-          body && typeof body === 'object' && !Array.isArray(body)
-            ? Object.fromEntries(
-                Object.entries(body as Record<string, unknown>).map(([field, value]) => [
-                  field,
-                  value === null || value === undefined ? '' : String(value),
-                ]),
-              )
-            : {};
-
-        // The stored state, not the posted one — the same rule the metafields
-        // pair follows, so a cleared field comes back cleared rather than as
-        // the blank string that was sent.
-        return products(request).saveTranslations(
-          request.params.id!,
-          String(request.body.locale ?? ''),
-          values,
-        );
-      },
-    },
+      readPermission: 'catalog.read',
+      writePermission: 'catalog.write',
+      read: (request, id, locale) => products(request).translationsFor(id, locale),
+      write: (request, id, locale, values) =>
+        products(request).saveTranslations(id, locale, values),
+    }),
     {
       /**
        * The store's custom fields and this product's values (**B49-003**).
@@ -413,6 +387,21 @@ export function catalogController(services: CatalogServices): ModuleController {
       },
       read: (request, id) => collections(request).seoFor(id),
       write: (request, id, fields) => collections(request).saveSeo(id, fields),
+    }),
+    /**
+     * This collection in the store's other languages (**B53-005**).
+     *
+     * The gap Batch 53 left visible: a French collection page showed French
+     * product cards under an English collection title, because products were
+     * the only entity anything could translate.
+     */
+    ...translationRoutes({
+      path: '/collections/:id/translations',
+      readPermission: 'catalog.read',
+      writePermission: 'catalog.write',
+      read: (request, id, locale) => collections(request).translationsFor(id, locale),
+      write: (request, id, locale, values) =>
+        collections(request).saveTranslations(id, locale, values),
     }),
     {
       method: 'PATCH',

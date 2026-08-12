@@ -112,6 +112,7 @@ import {
   webhooksController,
   createToolkitPorts,
   parseEnabledLocales,
+  SqlTranslationRepository,
   redirectForRenameEvent,
   dialectFor,
   guardExecutor,
@@ -254,7 +255,6 @@ import {
   ProductHistoryRepository,
   ProductImageWriter,
   ProductMetafieldWriter,
-  ProductTranslationRepository,
 } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
@@ -511,6 +511,18 @@ export async function bootstrap(): Promise<Platform> {
       .select(...columns)
       .where('id', storeId)
       .first();
+
+  /**
+   * The same answer for a service that was built once (**B53-005**).
+   *
+   * `makeProductService` and `makeCollectionService` are factories and capture
+   * their store id; `PageService` and `BlogPostService` are single instances
+   * and run inside whichever request context is current. Reading the store from
+   * the context here is the only correct answer for them — a captured id would
+   * serve whichever store happened to boot the process.
+   */
+  const localesHere = async (): Promise<readonly string[]> =>
+    localesOf(requireStoreContext('platform.locales').storeId as string);
 
   /**
    * Object storage, chosen by configuration rather than by code.
@@ -823,7 +835,7 @@ export async function bootstrap(): Promise<Platform> {
    * product's storage the way its tags and its custom fields are, so it hangs
    * off the same port rather than becoming another service argument.
    */
-  products.translations = new ProductTranslationRepository(executor, dialect);
+  products.translations = new SqlTranslationRepository(executor, 'products_translations', dialect);
 
   const toolkitPorts = createToolkitPorts({
     executor,
@@ -833,6 +845,16 @@ export async function bootstrap(): Promise<Platform> {
   });
 
   const collections = new CollectionRepositoryImpl(executor, dialect);
+  /**
+   * A collection's other languages (**B53-005**), attached the way the
+   * product's is — it is the collection's own storage, so it hangs off the
+   * repository rather than becoming another service argument.
+   */
+  collections.translations = new SqlTranslationRepository(
+    executor,
+    'collections_translations',
+    dialect,
+  );
   const collectionToolkit = createToolkitPorts({
     executor,
     events,
@@ -930,6 +952,7 @@ export async function bootstrap(): Promise<Platform> {
        * a row until Batch 43 (**B42-003**).
        */
       new SqlSeoRepository(executor, 'collections_seo', dialect),
+      () => localesOf(storeId),
     );
 
   const pageService = new PageService(
@@ -975,6 +998,16 @@ export async function bootstrap(): Promise<Platform> {
       const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
       return name === '' ? row.email : name;
     },
+    /**
+     * A page's other languages (**B53-005**).
+     *
+     * `pages_translations` has been provisioned since `Page` declared its
+     * translatable fields — the fourth satellite in this family to have been
+     * read by nothing and written by nothing until the capability it belongs to
+     * was wired.
+     */
+    new SqlTranslationRepository(executor, 'pages_translations', dialect),
+    localesHere,
   );
   const metaobjectToolkit = createToolkitPorts({
     executor,
@@ -2592,6 +2625,8 @@ export async function bootstrap(): Promise<Platform> {
            * 41, and never written until now (**B42-003**).
            */
           new SqlSeoRepository(executor, 'blog_posts_seo', dialect),
+          new SqlTranslationRepository(executor, 'blog_posts_translations', dialect),
+          localesHere,
         ),
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with

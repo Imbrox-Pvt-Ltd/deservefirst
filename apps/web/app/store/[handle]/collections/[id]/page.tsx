@@ -9,7 +9,11 @@
 import { CollectionDetail } from '../../../../../components/CollectionDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { CollectionDto, CollectionSeoDto } from '../../../../../lib/types';
+import type {
+  CollectionDto,
+  CollectionSeoDto,
+  ProductTranslationsDto,
+} from '../../../../../lib/types';
 
 export default async function CollectionDetailPage({
   params,
@@ -32,8 +36,26 @@ export default async function CollectionDetailPage({
     const seo = await apiFetch<CollectionSeoDto>(`/catalog/collections/${id}/seo`).catch(
       () => null,
     );
+    /**
+     * The store's languages and this collection's text in the first of them
+     * (**B53-005**), on the same terms as the listing above.
+     */
+    const translations = await apiFetch<ProductTranslationsDto>(
+      `/catalog/collections/${id}/translations`,
+    )
+      .then((result) => result.data)
+      .catch(() => null);
     return (
-      <CollectionDetail handle={handle} collection={response.data} seo={seo?.data ?? null} />
+      <CollectionDetail
+        handle={handle}
+        collection={response.data}
+        seo={seo?.data ?? null}
+        /**
+         * The store's languages and this collection's text (**B53-005**). A
+         * failure costs the panel, not the screen.
+         */
+        translations={translations}
+      />
     );
   } catch (error) {
     const notFound = isNotFound(error);

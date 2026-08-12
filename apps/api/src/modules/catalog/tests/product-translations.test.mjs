@@ -53,7 +53,7 @@ function translationPort(initial = {}) {
   return {
     rows,
     outdated,
-    forProduct: async (_productId, locale) => ({ ...(rows[locale] ?? {}) }),
+    forOwner: async (_ownerId, locale) => ({ ...(rows[locale] ?? {}) }),
     save: async (_productId, locale, field, value) => {
       rows[locale] = { ...(rows[locale] ?? {}), [field]: { value, outdated: false } };
     },
@@ -172,7 +172,10 @@ test('a language the store does not publish in is refused, on both paths', async
 
   await assert.rejects(
     () => service.saveTranslations('prd_1', 'hi-IN', { title: 'x' }),
-    (error) => error.status === 422 && /does not publish in "hi-IN"/.test(error.message),
+    (error) =>
+      error.status === 422 &&
+      error.reason === 'translation.locale.notPublished' &&
+      error.params.locale === 'hi-IN',
   );
   await assert.rejects(
     () => service.translationsFor('prd_1', 'hi-IN'),
@@ -201,7 +204,7 @@ test('the store’s own language is refused, and told the truth about why', asyn
 
   await assert.rejects(
     () => service.saveTranslations('prd_1', 'en-US', { title: 'x' }),
-    (error) => error.status === 422 && /already written in/.test(error.message),
+    (error) => error.status === 422 && error.reason === 'translation.locale.isSource',
   );
 });
 
@@ -231,7 +234,10 @@ test('a field the entity does not declare translatable is refused', async () => 
 
   await assert.rejects(
     () => service.saveTranslations('prd_1', 'fr-CA', { price: '9.99' }),
-    (error) => error.status === 422 && /not a field a product can be translated in/.test(error.message),
+    (error) =>
+      error.status === 422 &&
+      error.reason === 'translation.field.notTranslatable' &&
+      error.params.field === 'price',
   );
 });
 

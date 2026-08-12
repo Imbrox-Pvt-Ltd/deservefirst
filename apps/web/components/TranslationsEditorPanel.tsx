@@ -1,0 +1,187 @@
+'use client';
+
+/**
+ * Web · components/TranslationsEditorPanel.tsx
+ * A record in the store's other languages, for any entity that has them.
+ *
+ * **B53-005**, and the same argument `SeoEditorPanel` made one capability over:
+ * products got this panel inline in `ProductDetail` in Batch 52, and
+ * collections, pages and articles need exactly it. Four copies would be four
+ * places for "a blank clears" and "needs review is a stored fact" to drift
+ * apart — and the drift is invisible until a merchant clears a field and finds
+ * a blank title on their storefront.
+ *
+ * Three states, and the middle one is the reason this panel exists at all: the
+ * store's real languages when it has more than one, an honest sentence pointing
+ * at Settings when it does not, and nothing at all when the read failed —
+ * because "this store publishes in one language" and "we could not ask" are
+ * different facts, and only one of them is about the store.
+ * Layer: web.
+ */
+
+import {
+  BlockStack,
+  Button,
+  Card,
+  InlineStack,
+  Text,
+  TranslationsPanel,
+  useTranslate,
+} from '@deservefirst/ui';
+import { useState, useTransition } from 'react';
+
+import type { ProductTranslationsDto } from '../lib/types';
+import type { ActionResult } from '../app/actions/products';
+
+export interface TranslationsEditorPanelProps {
+  readonly translations: ProductTranslationsDto;
+  /** Reads another language — a switch is a question for the API, not a filter. */
+  read(locale: string): Promise<ActionResult<ProductTranslationsDto>>;
+  save(
+    locale: string,
+    values: Record<string, string>,
+  ): Promise<ActionResult<ProductTranslationsDto>>;
+  /** Renders a field's label; the entity decides what its own fields are called. */
+  labelFor(field: string): string;
+}
+
+export function TranslationsEditorPanel({
+  translations,
+  read,
+  save,
+  labelFor,
+}: TranslationsEditorPanelProps) {
+  const t = useTranslate();
+  const [pending, startTransition] = useTransition();
+  const [languages, setLanguages] = useState(translations);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
+  );
+  const [saved, setSaved] = useState<Record<string, string>>(() =>
+    Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const dirty = languages.entries.some(
+    (entry) => (values[entry.field] ?? '') !== (saved[entry.field] ?? ''),
+  );
+
+  /** From the response every time: what was STORED is what the panel shows next. */
+  const adopt = (next: ProductTranslationsDto) => {
+    setLanguages(next);
+    const stored = Object.fromEntries(next.entries.map((entry) => [entry.field, entry.value]));
+    setValues(stored);
+    setSaved(stored);
+  };
+
+  /**
+   * A refusal in the merchant's own language (§4.9.4 / §9.24).
+   *
+   * `reason` is a catalogue key and `params` its values; the English `error` is
+   * the fallback for a refusal that has not been migrated, and is what a log
+   * wants either way.
+   */
+  const explain = (result: ActionResult<ProductTranslationsDto>) =>
+    result.reason
+      ? t(result.reason, result.params)
+      : (result.error ?? t('product.translations.failed'));
+
+  const switchLocale = (next: string) =>
+    startTransition(async () => {
+      setError(null);
+      setNote(null);
+      const result = await read(next);
+      if (!result.ok || !result.data) {
+        setError(explain(result));
+        return;
+      }
+      adopt(result.data);
+    });
+
+  const commit = () =>
+    startTransition(async () => {
+      setError(null);
+      setNote(null);
+      if (!languages.locale) return;
+
+      const result = await save(
+        languages.locale,
+        Object.fromEntries(
+          languages.entries.map((entry) => [entry.field, values[entry.field] ?? '']),
+        ),
+      );
+      if (!result.ok || !result.data) {
+        setError(explain(result));
+        return;
+      }
+      adopt(result.data);
+      setNote(t('product.translations.saved'));
+    });
+
+  if (languages.locale === null) {
+    return (
+      <Card>
+        <BlockStack gap="100">
+          <Text as="h2" variant="headingMd">
+            {t('product.translations.title')}
+          </Text>
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('product.translations.none', { language: localeName(languages.locales[0] ?? '') })}
+          </Text>
+        </BlockStack>
+      </Card>
+    );
+  }
+
+  return (
+    <BlockStack gap="300">
+      {error ? (
+        <Text as="p" tone="critical" variant="bodySm">
+          {error}
+        </Text>
+      ) : null}
+
+      <TranslationsPanel
+        locales={languages.translatable.map((value) => ({ value, label: localeName(value) }))}
+        activeLocale={languages.locale}
+        entries={languages.entries.map((entry) => ({
+          field: entry.field,
+          label: labelFor(entry.field),
+          source: entry.source,
+          value: values[entry.field] ?? '',
+          outdated: entry.outdated,
+        }))}
+        onLocaleChange={switchLocale}
+        onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
+      />
+
+      <InlineStack gap="200" blockAlign="center">
+        <Button variant="primary" loading={pending} disabled={!dirty} onClick={commit}>
+          {t('product.translations.save')}
+        </Button>
+        {note && !dirty ? (
+          <Text as="span" tone="subdued" variant="bodySm">
+            {note}
+          </Text>
+        ) : null}
+      </InlineStack>
+    </BlockStack>
+  );
+}
+
+/**
+ * A language, named rather than coded.
+ *
+ * `Intl` rather than a table: the platform already ships a closed list of the
+ * locales an install offers, and a second list of what to CALL them would be a
+ * translation of its own to maintain. The code itself is the fallback.
+ */
+export function localeName(locale: string): string {
+  if (locale === '') return '';
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'language' }).of(locale) ?? locale;
+  } catch {
+    return locale;
+  }
+}

@@ -51,6 +51,17 @@ export interface RenderContext {
 
   readonly locale: string;
   /**
+   * The prefix every path on this page hangs off — `/fr-ca`, or `''`
+   * (**B53-005**).
+   *
+   * The engine needs it as well as the drops do, because `within` builds a URL
+   * from two others: a product URL that already carries the language and a
+   * collection segment that does not. Without it the filter produced
+   * `/collections/linen/fr-ca/products/x` — a path nothing routes, on every
+   * card of every translated collection page.
+   */
+  readonly rootPath: string;
+  /**
    * The theme's own translations for this locale, already flattened to
    * `general.search.title` keys.
    *
@@ -94,6 +105,7 @@ export function defaultContext(over: Partial<RenderContext> = {}): RenderContext
       moneyWithCurrency: '${{amount}} USD',
     },
     locale: 'en',
+    rootPath: '',
     translations: {},
     nonce: null,
     routes: {

@@ -11,6 +11,8 @@ export * from './base-entity';
 export * from './metafields';
 export * from './timeline';
 export * from './translations';
+export * from './translation-panel';
+export * from './sql-translation.repository';
 export * from './seo';
 export * from './saved-views';
 export * from './bulk-operations';

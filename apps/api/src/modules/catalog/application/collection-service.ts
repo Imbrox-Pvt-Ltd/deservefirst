@@ -9,11 +9,19 @@
 import { type Connection, type ListQuery, type StoreId } from '@deservefirst/contracts';
 
 import {
+  markTranslationsOutdated,
   readSeo,
+  readTranslations,
   writeSeo,
+  writeTranslations,
+  type EntityTranslations,
   type SeoFields,
   type SeoPort,
+  type StoreLocalesPort,
+  type TranslationPort,
+  type TranslationSubject,
 } from '../../../core/entity-toolkit';
+import { collectionResource } from '../contracts';
 import {
   assertCollectionValid,
   type Collection,
@@ -32,7 +40,22 @@ export interface CollectionRepository {
   insert(collection: Collection): Promise<Collection>;
   update(collection: Collection, expectedVersion: number): Promise<Collection>;
   softDelete(id: string): Promise<void>;
+  /** This collection's fields in the store's other languages (**B53-005**). */
+  translations?: TranslationPort;
 }
+
+/**
+ * The fields a Collection may be translated in, taken from the resource that
+ * already says so (**B53-005**).
+ *
+ * Derived rather than listed a second time, for the reason the product's is:
+ * `collections_translations` is provisioned from the manifest, and a field this
+ * accepted but the manifest did not declare would be stored in a table whose
+ * existence depends on the other list.
+ */
+export const COLLECTION_TRANSLATABLE_FIELDS: readonly string[] = collectionResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
 
 export class CollectionNotFoundError extends Error {
   readonly status = 404;
@@ -57,7 +80,54 @@ export class CollectionService {
      * for the reason B42-002 gives.
      */
     private readonly seo?: SeoPort,
+    /**
+     * Which languages this store publishes in (**B53-005**).
+     *
+     * Optional like the SEO port and for the same reason: a construction that
+     * does not supply it behaves as a store with one language, which is what
+     * every store was before Batch 52. It is NOT optional in the composition
+     * root — a merchant who added French must be offered French here too.
+     */
+    private readonly storeLocales?: StoreLocalesPort,
   ) {}
+
+  /**
+   * This collection in one of the store's other languages (**B53-005**).
+   *
+   * The rules are core's — which locales are targets, what a blank means, when
+   * a translation goes stale — because products, pages and blog posts need
+   * exactly the same ones. What is the collection's own is which fields it
+   * declares translatable and what its own text says.
+   *
+   * `get` first, so a collection in another store 404s before its satellite is
+   * read: the table is keyed by owner id and an id is guessable.
+   */
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    const collection = await this.get(id);
+    return readTranslations(this.translationSubject(collection), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const collection = await this.get(id);
+    return writeTranslations(this.translationSubject(collection), id, locale, values);
+  }
+
+  private translationSubject(collection: Collection): TranslationSubject {
+    return {
+      port: this.repository.translations,
+      storeLocales: this.storeLocales,
+      fields: COLLECTION_TRANSLATABLE_FIELDS,
+      source: (field) => {
+        const value = (collection as unknown as Record<string, unknown>)[field];
+        return typeof value === 'string' ? value : '';
+      },
+      entity: 'collections',
+    };
+  }
 
   /**
    * The search listing a merchant typed for this collection.
@@ -144,7 +214,27 @@ export class CollectionService {
       version: existing.version + 1,
     };
     assertCollectionValid(next);
-    return this.repository.update(next, input.expectedVersion);
+    const saved = await this.repository.update(next, input.expectedVersion);
+
+    /**
+     * A translation is only as current as its source (**B53-005**).
+     *
+     * The same rule the product write path applies, driven off what actually
+     * moved rather than off what was posted — a PATCH that sends the same title
+     * back has changed nothing, and a badge that appears anyway is a badge
+     * merchants learn to ignore.
+     */
+    await markTranslationsOutdated(
+      { port: this.repository.translations, fields: COLLECTION_TRANSLATABLE_FIELDS },
+      saved.id,
+      [
+        ...(existing.title !== saved.title ? ['title'] : []),
+        ...(existing.description !== saved.description ? ['description'] : []),
+        ...(existing.handle !== saved.handle ? ['handle'] : []),
+      ],
+    );
+
+    return saved;
   }
 
   /**

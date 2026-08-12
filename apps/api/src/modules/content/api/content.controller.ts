@@ -10,6 +10,7 @@
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
+import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   BlogPostService,
   MenuService,
@@ -147,6 +148,21 @@ export function contentController(services: ContentServices): ModuleController {
       },
       read: (_request, id) => pages.seoFor(id),
       write: (_request, id, fields) => pages.saveSeo(id, fields),
+    }),
+    /**
+     * This page in the store's other languages (**B53-005**).
+     *
+     * `pages_translations` has been provisioned since the entity declared its
+     * translatable fields and nothing could write a row. A page is the entity
+     * where the copy IS the product — an About page in one language is a shop
+     * that only half exists for everyone else.
+     */
+    ...translationRoutes({
+      path: '/pages/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => pages.translationsFor(id, locale),
+      write: (_request, id, locale, values) => pages.saveTranslations(id, locale, values),
     }),
     {
       /**
@@ -320,6 +336,15 @@ export function contentController(services: ContentServices): ModuleController {
       },
       read: (_request, id) => services.blogPosts.seoFor(id),
       write: (_request, id, fields) => services.blogPosts.saveSeo(id, fields),
+    }),
+    /** This post in the store's other languages (**B53-005**). */
+    ...translationRoutes({
+      path: '/blog_posts/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => services.blogPosts.translationsFor(id, locale),
+      write: (_request, id, locale, values) =>
+        services.blogPosts.saveTranslations(id, locale, values),
     }),
     {
       method: 'POST',

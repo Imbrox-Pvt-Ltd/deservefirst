@@ -24,6 +24,15 @@ export interface ActionResult<T> {
   readonly ok: boolean;
   readonly data?: T;
   readonly error?: string;
+  /**
+   * The refusal's catalogue key and values (§4.9.4 / §9.24).
+   *
+   * A screen renders `t(reason, params)` when they are here and falls back to
+   * `error` when they are not — so migrating a refusal is a change in one
+   * module rather than in every screen that can show it.
+   */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
   /** Set when the write lost a race; the screen offers to reload rather than retry. */
   readonly conflict?: boolean;
 }
@@ -333,7 +342,9 @@ export async function saveProductTranslations(
     revalidatePath(`/store/${handle}/products/${productId}`);
     return { ok: true, data: response.data };
   } catch (error) {
-    if (error instanceof ApiError) return { ok: false, error: error.message };
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
     return { ok: false, error: 'Those translations could not be saved.' };
   }
 }

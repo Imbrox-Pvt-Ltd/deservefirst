@@ -14,20 +14,23 @@
  * puts the overlay at the one place all four pass through, and leaves every
  * reader written as though translations did not exist.
  *
+ * **B53-005** extended it to collections, pages and articles, which is what
+ * makes a translated shop coherent rather than half-done: Batch 53 shipped
+ * French product cards under an English collection title, and that reads as a
+ * bug rather than as a partially translated shop.
+ *
  * What it does NOT translate is worth stating. The `handle` is a translatable
- * field and stays in the source language here, because it is the ADDRESS: a
- * translated handle means a second URL per product per language, a router that
+ * field and stays in the source language, because it is the ADDRESS: a
+ * translated handle means a second URL per record per language, a router that
  * resolves both, and redirects when a merchant edits one. That is a decision
  * about URLs (§37.6), not a rendering detail, and half of it would be worse
- * than none. Collections, pages and articles are translatable too and are not
- * overlaid yet — they need the same treatment and are dated rather than
- * half-built.
+ * than none.
  * Layer: application.
  */
 
 import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
 import type { TranslationRecord } from '../../core/entity-toolkit/translations';
-import type { ProductRow, SearchResults } from '../domain';
+import type { ArticleRow, CollectionRow, PageRow, ProductRow, SearchResults } from '../domain';
 import type { ProductTranslationRow, StorefrontData } from '../api/storefront-ports';
 
 /**
@@ -94,8 +97,62 @@ export function translatedData(
   const translateOne = async (row: ProductRow | null): Promise<ProductRow | null> =>
     row === null ? null : ((await translate([row]))[0] ?? row);
 
+  /**
+   * The same overlay for anything with a title (**B53-005**).
+   *
+   * Generic over the row rather than four near-copies: what differs is the
+   * satellite table and which fields carry text, and both are arguments. The
+   * `handle` is deliberately absent from every list — see the note at the top.
+   */
+  const translateRows = async <TRow extends { readonly id: string }>(
+    table: 'collections_translations' | 'pages_translations' | 'blog_posts_translations',
+    rows: readonly TRow[],
+    fields: readonly (keyof TRow & string)[],
+  ): Promise<readonly TRow[]> => {
+    if (rows.length === 0 || !data.translationsOfEntity) return rows;
+
+    const records = await data.translationsOfEntity(
+      table,
+      rows.map((row) => row.id),
+      chain,
+    );
+    if (records.length === 0) return rows;
+
+    const byOwner = new Map<string, TranslationRecord[]>();
+    for (const record of records) {
+      const held = byOwner.get(record.ownerId) ?? [];
+      held.push(asRecord(record));
+      byOwner.set(record.ownerId, held);
+    }
+
+    return rows.map((row) => {
+      const held = byOwner.get(row.id);
+      if (!held) return row;
+
+      const overlay: Record<string, unknown> = {};
+      for (const field of fields) {
+        const source = row[field];
+        overlay[field] = resolveTranslation(
+          held,
+          field,
+          chain,
+          typeof source === 'string' ? source : '',
+        ).value;
+      }
+      return { ...row, ...overlay };
+    });
+  };
+
+  const translateOneRow = async <TRow extends { readonly id: string }>(
+    table: 'collections_translations' | 'pages_translations' | 'blog_posts_translations',
+    row: TRow | null,
+    fields: readonly (keyof TRow & string)[],
+  ): Promise<TRow | null> =>
+    row === null ? null : ((await translateRows(table, [row], fields))[0] ?? row);
+
   return {
     ...data,
+
     /**
      * Methods are re-bound rather than spread as functions.
      *
@@ -127,8 +184,64 @@ export function translatedData(
 
     search: async (terms, limit): Promise<SearchResults> => {
       const results = await data.search(terms, limit);
-      return { ...results, products: await translate(results.products) };
+      return {
+        ...results,
+        products: await translate(results.products),
+        // A search that returned French products and English collections would
+        // be a results page in two languages (**B53-005**).
+        collections: await translateRows('collections_translations', results.collections, [
+          'title',
+          'description',
+        ]),
+        pages: await translateRows('pages_translations', results.pages, ['title', 'body']),
+        articles: await translateRows('blog_posts_translations', results.articles, [
+          'title',
+          'body',
+          'excerpt',
+        ]),
+      };
     },
+
+    collectionByHandle: async (handle) =>
+      translateOneRow(
+        'collections_translations',
+        await data.collectionByHandle(handle),
+        ['title', 'description'],
+      ) as Promise<CollectionRow | null>,
+
+    /**
+     * Every collection in the directory, translated in one query (**B53-005**).
+     *
+     * `/collections` renders them all, so translating them one at a time would
+     * be a query per card on the one page guaranteed to show every card.
+     */
+    allCollections: async (limit) =>
+      translateRows('collections_translations', await data.allCollections(limit), [
+        'title',
+        'description',
+      ]) as Promise<readonly CollectionRow[]>,
+
+    pageByHandle: async (handle) =>
+      translateOneRow('pages_translations', await data.pageByHandle(handle), [
+        'title',
+        'body',
+      ]) as Promise<PageRow | null>,
+
+    articleByHandle: async (blogHandle, handle) =>
+      translateOneRow(
+        'blog_posts_translations',
+        await data.articleByHandle(blogHandle, handle),
+        ['title', 'body', 'excerpt'],
+      ) as Promise<ArticleRow | null>,
+
+    /**
+     * A blog's index, typed synchronous and actually a promise — the loader
+     * trap again, so it keeps exactly that shape.
+     */
+    articlesOfBlog: (blogId) =>
+      Promise.resolve(data.articlesOfBlog(blogId)).then((rows) =>
+        translateRows('blog_posts_translations', rows, ['title', 'body', 'excerpt']),
+      ) as unknown as readonly ArticleRow[],
   };
 }
 

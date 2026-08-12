@@ -12,11 +12,20 @@ import { randomUUID } from 'node:crypto';
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
+import { blogPostResource } from '../contracts';
+
 import {
   readSeo,
   writeSeo,
   type SeoFields,
   type SeoPort,
+  markTranslationsOutdated,
+  readTranslations,
+  writeTranslations,
+  type EntityTranslations,
+  type StoreLocalesPort,
+  type TranslationPort,
+  type TranslationSubject,
 } from '../../../core/entity-toolkit';
 import {
   assertBlogValid,
@@ -108,6 +117,11 @@ export class MenuService {
   }
 }
 
+/** The fields a BlogPost may be translated in (**B53-005**), from the resource. */
+export const BLOG_POST_TRANSLATABLE_FIELDS: readonly string[] = blogPostResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
+
 export class BlogPostService {
   constructor(
     private readonly posts: Store<BlogPost>,
@@ -122,7 +136,45 @@ export class BlogPostService {
      * closing before another list screen.
      */
     private readonly seo?: SeoPort,
+    /** This post's other languages, and the store's list (**B53-005**). */
+    private readonly translations?: TranslationPort,
+    private readonly storeLocales?: StoreLocalesPort,
   ) {}
+
+  /**
+   * This post in one of the store's other languages (**B53-005**).
+   *
+   * An article is the entity a merchant is most likely to want translated —
+   * it is the only one that is ALL copy — and `blog_posts_translations` has
+   * been provisioned since the entity declared its translatable fields with
+   * nothing able to write a row.
+   */
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    const post = await this.get(id);
+    return readTranslations(this.translationSubject(post), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const post = await this.get(id);
+    return writeTranslations(this.translationSubject(post), id, locale, values);
+  }
+
+  private translationSubject(post: BlogPost): TranslationSubject {
+    return {
+      port: this.translations,
+      storeLocales: this.storeLocales,
+      fields: BLOG_POST_TRANSLATABLE_FIELDS,
+      source: (field) => {
+        const value = (post as unknown as Record<string, unknown>)[field];
+        return typeof value === 'string' ? value : '';
+      },
+      entity: 'blog posts',
+    };
+  }
 
   /**
    * Where this post lives on the storefront: `/blogs/{blog}/{post}`.
@@ -259,7 +311,27 @@ export class BlogPostService {
       Object.assign(next, { publishedAt: new Date() });
     }
     assertPostValid(next);
-    return this.posts.update(next, version);
+    const saved = await this.posts.update(next, version);
+
+    /**
+     * A translation is only as current as its source (**B53-005**).
+     *
+     * `excerpt` counts as much as the body here: it is the line a reader sees
+     * in a list, and a French excerpt describing an article that has been
+     * rewritten is exactly what "needs review" is for.
+     */
+    await markTranslationsOutdated(
+      { port: this.translations, fields: BLOG_POST_TRANSLATABLE_FIELDS },
+      saved.id,
+      [
+        ...(current.title !== saved.title ? ['title'] : []),
+        ...(current.body !== saved.body ? ['body'] : []),
+        ...(current.excerpt !== saved.excerpt ? ['excerpt'] : []),
+        ...(current.handle !== saved.handle ? ['handle'] : []),
+      ],
+    );
+
+    return saved;
   }
 }
 

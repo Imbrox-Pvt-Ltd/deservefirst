@@ -261,12 +261,24 @@ export const urlFilters: FilterGroup = {
      */
     {
       name: 'within',
-      apply: (_context, value, args) => {
+      apply: (context, value, args) => {
         const url = stringify(value);
         const collection = arg(args, 0) as { handle?: unknown } | null;
         const handle = stringify(collection?.handle);
         if (handle === '' || url === '') return url;
-        return `/collections/${handle}${url.startsWith('/') ? url : `/${url}`}`;
+
+        /**
+         * The language stays at the FRONT (**B53-005**).
+         *
+         * The product URL already carries the prefix, so a naive concatenation
+         * produced `/collections/linen/fr-ca/products/x` — a path nothing
+         * routes, on every card of every translated collection page. Taking the
+         * prefix off before scoping and putting it back in front is the only
+         * arrangement that is a real URL.
+         */
+        const root = context.rootPath ?? '';
+        const bare = root !== '' && url.startsWith(root) ? url.slice(root.length) : url;
+        return `${root}/collections/${handle}${bare.startsWith('/') ? bare : `/${bare}`}`;
       },
     },
 

@@ -11,13 +11,21 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { CollectionDto, CollectionSeoDto, ConditionDto } from '../../lib/types';
+import type {
+  CollectionDto,
+  CollectionSeoDto,
+  ConditionDto,
+  ProductTranslationsDto,
+} from '../../lib/types';
 
 export interface ActionResult<T> {
   readonly ok: boolean;
   readonly data?: T;
   readonly error?: string;
   readonly conflict?: boolean;
+  /** The refusal's catalogue key and values (§4.9.4 / §9.24). */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 async function call(
@@ -112,5 +120,50 @@ export async function saveCollectionSeo(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'Could not save the search listing.' };
+  }
+}
+
+/**
+ * This collection in one of the store's other languages (**B53-005**).
+ *
+ * The same pair the product screen has, against the endpoint the same core
+ * routes serve — so a merchant who has translated a product finds the panel
+ * where they expect it and behaving the way they expect.
+ */
+export async function readCollectionTranslations(
+  collectionId: string,
+  locale: string,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/catalog/collections/${collectionId}/translations?locale=${encodeURIComponent(locale)}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return { ok: false, error: 'Those translations could not be read.' };
+  }
+}
+
+export async function saveCollectionTranslations(
+  handle: string,
+  collectionId: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/catalog/collections/${collectionId}/translations`,
+      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+    );
+    revalidatePath(`/store/${handle}/collections/${collectionId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return { ok: false, error: 'Those translations could not be saved.' };
   }
 }

@@ -8,13 +8,22 @@
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
+import { pageResource } from '../contracts';
+
 import {
+  markTranslationsOutdated,
   readSeo,
+  readTranslations,
   writeSeo,
+  writeTranslations,
   redirectForHandleChange,
+  type EntityTranslations,
   type SeoFields,
   type SeoPort,
+  type StoreLocalesPort,
   type ToolkitPorts,
+  type TranslationPort,
+  type TranslationSubject,
   type UrlRedirect,
 } from '../../../core/entity-toolkit';
 import {
@@ -148,6 +157,17 @@ function contentChanged(before: { title: string; body: string }, after: { title:
   return before.title !== after.title || before.body !== after.body;
 }
 
+/**
+ * The fields a Page may be translated in (**B53-005**).
+ *
+ * From the resource that already declares them, for the reason the product's
+ * list is derived: `pages_translations` is provisioned from the manifest, and
+ * two lists that must agree are two lists that will not.
+ */
+export const PAGE_TRANSLATABLE_FIELDS: readonly string[] = pageResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
+
 export class PageService {
   constructor(
     private readonly repository: PageRepository,
@@ -168,7 +188,47 @@ export class PageService {
      */
     private readonly revisions?: PageRevisionPort,
     private readonly authorName?: AuthorNamePort,
+    /** This page's other languages, and which ones the store publishes in (**B53-005**). */
+    private readonly translations?: TranslationPort,
+    private readonly storeLocales?: StoreLocalesPort,
   ) {}
+
+  /**
+   * This page in one of the store's other languages (**B53-005**).
+   *
+   * `pages_translations` has been provisioned since `Page` declared
+   * `translatableFields` and had never been written to — the same absence
+   * products had until Batch 52, and pages are the entity a merchant is most
+   * likely to want in two languages, because an About page IS the copy.
+   *
+   * `get` first, so a page in another store 404s before its satellite is read.
+   */
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    const page = await this.get(id);
+    return readTranslations(this.translationSubject(page), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const page = await this.get(id);
+    return writeTranslations(this.translationSubject(page), id, locale, values);
+  }
+
+  private translationSubject(page: Page): TranslationSubject {
+    return {
+      port: this.translations,
+      storeLocales: this.storeLocales,
+      fields: PAGE_TRANSLATABLE_FIELDS,
+      source: (field) => {
+        const value = (page as unknown as Record<string, unknown>)[field];
+        return typeof value === 'string' ? value : '';
+      },
+      entity: 'pages',
+    };
+  }
 
   /** The search listing for a page. Empty rather than missing when never set. */
   async seoFor(id: string): Promise<SeoFields> {
@@ -354,6 +414,23 @@ export class PageService {
       );
       if (redirect) await this.redirects.record(redirect);
     }
+
+    /**
+     * A translation is only as current as its source (**B53-005**).
+     *
+     * Off what actually moved, not off what was posted: a save that only
+     * changed the template suffix leaves every language's copy alone, and a
+     * badge that appears anyway is one merchants learn to ignore.
+     */
+    await markTranslationsOutdated(
+      { port: this.translations, fields: PAGE_TRANSLATABLE_FIELDS },
+      saved.id,
+      [
+        ...(current.title !== saved.title ? ['title'] : []),
+        ...(current.body !== saved.body ? ['body'] : []),
+        ...(current.handle !== saved.handle ? ['handle'] : []),
+      ],
+    );
 
     /**
      * The version is written AFTER the save succeeded.

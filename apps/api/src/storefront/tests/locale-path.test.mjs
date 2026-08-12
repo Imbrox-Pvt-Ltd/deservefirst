@@ -14,6 +14,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { defaultContext } from '../../../dist/storefront/engine/context.js';
+import { urlFilters } from '../../../dist/storefront/engine/filters/url.js';
 import {
   alternateLocaleLinks,
   localePrefixOf,
@@ -118,4 +120,32 @@ test('a store with one language emits no alternates at all', () => {
   // A single `hreflang` link pointing at itself is noise in every head on the
   // platform, and most stores publish in one language.
   assert.deepEqual(alternateLocaleLinks('/', MONOLINGUAL, 'https://shop.test'), []);
+});
+
+// --- a product scoped to a collection, in a language (B54) -------------------
+
+const within = urlFilters.filters.find((filter) => filter.name === 'within');
+
+test('scoping a product to a collection keeps the language at the FRONT', () => {
+  /**
+   * Found live, on every card of every translated collection page: the product
+   * URL already carries the prefix, so the naive concatenation produced
+   * `/collections/linen/fr-ca/products/linen-shirt` — a path nothing routes.
+   * A link that 404s is worse than an untranslated one.
+   */
+  const context = defaultContext({ rootPath: '/fr-ca' });
+
+  assert.equal(
+    within.apply(context, '/fr-ca/products/linen-shirt', { positional: [{ handle: 'linen' }], named: {} }),
+    '/fr-ca/collections/linen/products/linen-shirt',
+  );
+});
+
+test('and behaves exactly as before for a store with one language', () => {
+  const context = defaultContext();
+
+  assert.equal(
+    within.apply(context, '/products/linen-shirt', { positional: [{ handle: 'linen' }], named: {} }),
+    '/collections/linen/products/linen-shirt',
+  );
 });

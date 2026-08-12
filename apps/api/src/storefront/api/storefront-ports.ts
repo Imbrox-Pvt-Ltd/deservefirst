@@ -44,6 +44,19 @@ import type { SeoFields } from '../../core/entity-toolkit';
  * is anonymous: there is no permission to check, which means there is no second
  * line of defence if an implementation forgets.
  */
+/**
+ * The satellites a storefront reads translations from (**B53-005**).
+ *
+ * A closed set rather than a string: the table name reaches a query, and a
+ * caller that could pass any string is a caller that could pass one from a
+ * request.
+ */
+export type TranslationTable =
+  | 'products_translations'
+  | 'collections_translations'
+  | 'pages_translations'
+  | 'blog_posts_translations';
+
 /** One field of one product in one language, as stored (**B52-005**). */
 export interface ProductTranslationRow {
   readonly ownerId: string;
@@ -92,6 +105,17 @@ export interface StorefrontData {
    * `resolveTranslation` and must not be re-implemented per reader.
    */
   translationsOfProducts?(
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly ProductTranslationRow[]>;
+  /**
+   * The same read for a collection, a page or an article (**B53-005**).
+   *
+   * One method with the table named rather than three: the rows are identical
+   * and only their satellite differs.
+   */
+  translationsOfEntity?(
+    table: TranslationTable,
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly ProductTranslationRow[]>;

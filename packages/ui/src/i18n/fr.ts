@@ -316,6 +316,9 @@ export const FR: Catalogue = {
   // Cartes-cadeaux
   'common.back': 'Retour',
   'collection.seo.fieldTitle': 'Titre de la collection',
+  'collection.field.title': 'Titre',
+  'collection.field.description': 'Description',
+  'collection.field.handle': 'Identifiant d’URL',
   'article.seo.fieldTitle': 'Titre de l’article',
   'product.timeline.failed': 'Ce commentaire n’a pas pu être enregistré.',
   'product.metafields.title': 'Champs personnalisés',
@@ -444,6 +447,10 @@ export const FR: Catalogue = {
   'twoStep.field.code': 'Code à six chiffres',
   'twoStep.field.password': 'Mot de passe actuel',
   'request.status.notMutable': 'Une demande {status} ne peut pas être modifiée.',
+  'translation.locale.notPublished':
+    'Cette boutique ne publie pas en {locale}. Ajoutez cette langue dans les paramètres avant de traduire.',
+  'translation.locale.isSource': '{locale} est la langue dans laquelle cette fiche est déjà rédigée.',
+  'translation.field.notTranslatable': '{field} n’est pas un champ traduisible pour cette fiche.',
   'request.status.transitionNotAllowed': 'Une demande ne peut pas passer de {from} à {to}.',
   'request.status.cannotSendQuote': 'Une demande {status} ne peut pas être chiffrée.',
   'request.contact.required': 'Ajoutez un client ou une adresse e-mail de contact.',

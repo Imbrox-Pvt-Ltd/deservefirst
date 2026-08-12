@@ -1110,6 +1110,9 @@ export class StorefrontHandler {
       // (**B52-005**) — `t` filters resolved from `locales/fr.json` when there
       // is one, and from the theme's default when there is not.
       translations: await this.translationsFor(store, locale),
+      // The engine builds URLs too — `within` scopes a product to a collection
+      // (**B53-005**).
+      rootPath: prefix,
       nonce,
     });
 

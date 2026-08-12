@@ -302,6 +302,9 @@ export const EN: Catalogue = {
   'page.seo.noFollow': 'Do not follow links on this page',
   'page.seo.hidden': 'Hidden from search',
   'collection.seo.fieldTitle': 'Collection title',
+  'collection.field.title': 'Title',
+  'collection.field.description': 'Description',
+  'collection.field.handle': 'Handle',
   'article.seo.fieldTitle': 'Post title',
   'page.seo.save': 'Save search listing',
   'page.seo.error': 'That did not save',
@@ -692,6 +695,10 @@ export const EN: Catalogue = {
   // TRANSLATION of the refusal, not the refusal itself, which is the whole
   // point: improving this wording cannot break a client.
   'request.status.notMutable': 'A {status} request cannot be changed.',
+  'translation.locale.notPublished':
+    'This store does not publish in {locale}. Add it in Settings before translating into it.',
+  'translation.locale.isSource': '{locale} is the language this record is already written in.',
+  'translation.field.notTranslatable': '{field} is not a field this record can be translated in.',
   'request.status.transitionNotAllowed': 'A request cannot move from {from} to {to}.',
   'request.status.cannotSendQuote': 'A {status} request cannot be quoted.',
   'request.contact.required': 'Add a customer or a contact email address.',

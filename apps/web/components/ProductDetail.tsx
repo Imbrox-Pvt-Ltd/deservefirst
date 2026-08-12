@@ -25,6 +25,7 @@ import {
 
 
 import { ProductVariants } from './ProductVariants';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import type {
   ProductDto,
   ProductHistoryEntryDto,
@@ -47,7 +48,6 @@ import {
   Text,
   TextField,
   TimelinePanel,
-  TranslationsPanel,
   type DetailSection,
   useTranslate,
 } from '@deservefirst/ui';
@@ -229,79 +229,6 @@ export function ProductDetail({
         return;
       }
       setEntries(result.data);
-    });
-
-  /**
-   * The store's languages, and this product in the one being edited
-   * (**B51-004**).
-   *
-   * Held as the whole answer rather than as a locale plus a values map: the
-   * source text, the stored translation and whether it needs review all arrive
-   * together and all change together when the language does, and three states
-   * that must agree is three chances for the panel to show a French value
-   * beside a German source.
-   */
-  const [languages, setLanguages] = useState<ProductTranslationsDto | null>(translations ?? null);
-  const [translated, setTranslated] = useState<Record<string, string>>(() =>
-    Object.fromEntries((translations?.entries ?? []).map((entry) => [entry.field, entry.value])),
-  );
-  const [translationsSaved, setTranslationsSaved] = useState<Record<string, string>>(() =>
-    Object.fromEntries((translations?.entries ?? []).map((entry) => [entry.field, entry.value])),
-  );
-
-  const translationsDirty = (languages?.entries ?? []).some(
-    (entry) => (translated[entry.field] ?? '') !== (translationsSaved[entry.field] ?? ''),
-  );
-
-  /**
-   * Switching language re-reads rather than filtering something already held.
-   *
-   * The screen only ever loaded one language, so "switch to German" is a
-   * question for the API — and a panel that switched locally would show the
-   * French text under a German heading until somebody reloaded.
-   */
-  const switchLocale = (next: string) =>
-    startTransition(async () => {
-      const result = await readProductTranslations(product.id, next);
-      if (!result.ok || !result.data) {
-        setBanner({ tone: 'critical', message: result.error ?? t('product.translations.failed') });
-        return;
-      }
-      setLanguages(result.data);
-      const values = Object.fromEntries(
-        result.data.entries.map((entry) => [entry.field, entry.value]),
-      );
-      setTranslated(values);
-      setTranslationsSaved(values);
-    });
-
-  const saveTranslations = () =>
-    startTransition(async () => {
-      if (!languages?.locale) return;
-
-      const result = await saveProductTranslations(
-        handle,
-        product.id,
-        languages.locale,
-        Object.fromEntries(
-          languages.entries.map((entry) => [entry.field, translated[entry.field] ?? '']),
-        ),
-      );
-
-      if (!result.ok || !result.data) {
-        setBanner({ tone: 'critical', message: result.error ?? t('product.translations.failed') });
-        return;
-      }
-
-      // From the response: a field the merchant blanked comes back cleared, and
-      // "needs review" is cleared by the save the merchant just made.
-      setLanguages(result.data);
-      const values = Object.fromEntries(
-        result.data.entries.map((entry) => [entry.field, entry.value]),
-      );
-      setTranslated(values);
-      setTranslationsSaved(values);
-      setBanner({ tone: 'success', message: t('product.translations.saved') });
     });
 
   // "Dirty" is a comparison against what was loaded, not a flag someone sets —
@@ -603,57 +530,22 @@ export function ProductDetail({
             {/**
               * This product in the store's other languages (**B51-004**).
               *
-              * Three states, and the middle one is the whole reason this panel
-              * was a lie: the store's real languages when it has more than one,
-              * an honest sentence pointing at Settings when it does not, and
-              * nothing at all when the read failed — because a store that
-              * publishes in one language and a store we could not ask about are
-              * different things.
+              * The panel moved into a shared component in **B53-005**, when
+              * collections needed exactly it — one implementation, so "a blank
+              * clears" and "needs review is a stored fact" cannot come to mean
+              * two things. Null means the read failed and the section is
+              * absent, which is different from a store that publishes in one
+              * language.
               */}
-            {languages && languages.locale !== null ? (
-              <BlockStack gap="300">
-                <TranslationsPanel
-                  locales={languages.translatable.map((value) => ({
-                    value,
-                    label: localeName(value),
-                  }))}
-                  activeLocale={languages.locale}
-                  entries={languages.entries.map((entry) => ({
-                    field: entry.field,
-                    label: t(`product.field.${entry.field}`),
-                    source: entry.source,
-                    value: translated[entry.field] ?? '',
-                    outdated: entry.outdated,
-                  }))}
-                  onLocaleChange={switchLocale}
-                  onChange={(field, value) =>
-                    setTranslated((current) => ({ ...current, [field]: value }))
-                  }
-                />
-                <InlineStack>
-                  <Button
-                    variant="primary"
-                    loading={pending}
-                    disabled={!translationsDirty}
-                    onClick={saveTranslations}
-                  >
-                    {t('product.translations.save')}
-                  </Button>
-                </InlineStack>
-              </BlockStack>
-            ) : languages ? (
-              <Card>
-                <BlockStack gap="100">
-                  <Text as="h2" variant="headingMd">
-                    {t('product.translations.title')}
-                  </Text>
-                  <Text as="p" tone="subdued" variant="bodySm">
-                    {t('product.translations.none', {
-                      language: localeName(languages.locales[0] ?? ''),
-                    })}
-                  </Text>
-                </BlockStack>
-              </Card>
+            {translations ? (
+              <TranslationsEditorPanel
+                translations={translations}
+                labelFor={(field) => t(`product.field.${field}`)}
+                read={(locale) => readProductTranslations(product.id, locale)}
+                save={(locale, values) =>
+                  saveProductTranslations(handle, product.id, locale, values)
+                }
+              />
             ) : null}
 
             {/**
@@ -682,28 +574,6 @@ export function ProductDetail({
       }}
     />
   );
-}
-
-/**
- * A language, named rather than coded (**B51-004**).
- *
- * `Intl` rather than a table of names: the platform already ships a closed list
- * of the locales an install offers, and a second list of what to CALL them
- * would be a translation of its own to maintain — one that is wrong the day a
- * locale is added. The runtime knows "fr-CA" is French (Canada) in every
- * language this admin renders in.
- *
- * The code itself is the fallback. An environment without `DisplayNames`, or a
- * tag it cannot parse, shows `fr-CA` — which a merchant can still act on, and
- * which is honest about what is stored.
- */
-function localeName(locale: string): string {
-  if (locale === '') return '';
-  try {
-    return new Intl.DisplayNames(undefined, { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
 }
 
 /**

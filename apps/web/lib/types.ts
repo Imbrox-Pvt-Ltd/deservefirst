@@ -25,6 +25,15 @@ export interface ApiResponse<T> {
     readonly status: number;
     /** Which field or file this one is about, when it is about one. */
     readonly pointer?: string;
+    /**
+     * The catalogue key for this refusal, and what to interpolate (§4.9.4).
+     *
+     * `detail` is the platform's English sentence — right for a log, wrong for
+     * a merchant working in French. When `reason` is present the admin renders
+     * `t(reason, params)` and the English is never shown.
+     */
+    readonly reason?: string;
+    readonly params?: Readonly<Record<string, string | number>>;
   }[];
 }
 
