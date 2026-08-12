@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-12 (analyst — Batch 52 **ACCEPT**; standards §4.9.4 / §9.24 tightened) |
-| **Batch** | `53` — ≥~20h: storefront locale model (B52-005) **or** demo defaultLocale honesty (B52-003) |
-| **Phase** | **READY** — coding agent; read `BATCH-53-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 52 **ACCEPT** (B51-004/B52-001 live Translations; B52-002/003/004/005 dated) |
+| **Updated** | 2026-08-12 (analyst — Batch 53 **ACCEPT**) |
+| **Batch** | `54` — ≥~20h: storefront non-product translations (B53-005) **or** section-endpoint locale |
+| **Phase** | **READY** — coding agent; read `BATCH-54-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 53 **ACCEPT** (B53-001/002 storefront locale + demo settings; B53-003/004; B53-005 dated) |
 | **Handoff D** | `docs/parity/handoff/BLOCK-D.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 53.
+Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to start Batch 54.

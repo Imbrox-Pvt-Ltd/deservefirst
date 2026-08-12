@@ -1,22 +1,22 @@
 ### PARITY_VERDICT
-batch: 52
+batch: 53
 verdict: ACCEPT
-gaps_accepted: B51-004 closed via B52-001 (store locales + GET/PATCH translations + real panel; blank clears; outdated from product write); B52-002 save validates before write + tests assert table (not rejection alone)
+gaps_accepted: B52-005 closed via B53-001 (path-prefix locale model + catalogue decorator + switcher + cache/canonical/hreflang/cart return_to); B52-003 closed via B53-002 (closed list enforced on change only); B53-003 canonical_url global fixed; B53-004 thenable-falsification test fixed
 gaps_rejected: none claimed falsely
 reject_codes: none
 evidence:
-- **Role correction (this turn):** Analyst ships **standards / ACCEPT / REJECT / briefs only** — unauthorized mid-verify R32 **product** patch was **reverted**. Working tree product apps left clean; docs-only remain.
-- **Standards updated (binding):** §4.9.4 tightened + **§9.24** — content translations ≠ admin/API error i18n; new/touched refusals must ship `reason`+`params`+en/fr `{placeholders}`+UI `t(reason,params)` **same batch** or **REJECT R32**. Placeholder form aligned to repo `{name}` (not `{{name}}`). Analyst START HERE + standing instructions now say no product code mid-verify.
-- **Wall honesty:** `2026-08-12T03:15:00Z`–`2026-08-12T04:55:00Z` (~1h40m) vs ≥20h — twenty-second consecutive short pack, named. Brief R9 = “&lt;10h with **A incomplete**”; Translations feature landed → **not R9**. Human must revisit §3.6.1.
-- **Centerpiece (from BLOCK B):** one-locale empty; add `fr-CA`; save title/description/handle; blank clears; refuse unpublished / default / `price` **422**. Hardcoded FR-CA/Hindi/Source description gone. `shop.enabled_locales` honest. Assert-the-table after B52-002 is the right test lesson.
-- **R32 note (not REJECT of 52):** coder BLOCK B still described English detail sentences for translation refusals. That is **debt for Batch 53+ under §9.24** — coder owns the fix in-product; analyst will REJECT R32 on the next batch that expands English-only throws.
-- **Regressions claimed:** Timeline; Metafields; import+SSRF; soft-delete refuse; B47-001; HookManager **26/20/4/2** catalogue only `admin.menu`; pilots incl. SEO/stale/sitemap/facets/page-2/blog/ads; gift code **0×** clear; dialect **28/28**; debt **0/0/0**. Soft: header ×6≠8; **B52-004** gift E2E seat-blocked.
-- **Dated:** B52-003 demo `default_locale=en` blocks profile save; B52-005 storefront still `locale:'en'` (admin-only reader); B45-001 still dated.
-- **Coder feedback:** Closing the missing-feature panel (not reconnecting a lie) was correct. Next: prefer **B52-005** storefront locale model **or** **B52-003** seed/defaultLocale honesty; ship R32 same batch as every new refusal; do not invent hook keys.
+- **Analyst role:** docs / ACCEPT only — no product code shipped this turn.
+- **Wall honesty:** `2026-08-12T04:50:00Z`–`2026-08-12T09:45:00Z` (~4h55m) vs ≥20h — twenty-third consecutive short pack, named. Stream A complete → **not R9**. Human must revisit §3.6.1.
+- **Centerpiece (live re-verify):** demo name-only `PATCH /auth/store-profile` → **200** (was locked by bare `en`). Enabled `fr-CA`; wrote product values; `/fr-ca/products/linen-shirt` title **Chemise en lin**; canonical `https://demo.localhost/fr-ca/products/linen-shirt`; hreflang en/fr-CA/x-default. `/en/…` → **301** bare; `/FR-CA/…` → **301** `/fr-ca/…`; unpublished `/de-de/…` → **404**. Collection grid: French product cards + `/fr-ca/products/…` links; collection title still **Linen** (**B53-005** dated honestly).
+- **Switcher / security:** `form_type=localization` → **303** `/fr-ca/products/linen-shirt`; `return_to=https://evil.test` and `//evil.test` → **303** `/fr-ca/` (not open redirect). Probe cleaned: translation cleared; locales back to `['en']`; `/fr-ca/…` **404** again.
+- **§9.24:** no new merchant-visible refusal invented (unpublished prefix left to routing; bad locale_code → default language). Soft debt: `StoreProfileInvalid` still English `detail` on wire for `en-XX` (touched file, narrowed when it fires) — **migrate on next touch**, not REJECT of 53.
+- **Residual hardcodes:** 3 section endpoints still `locale: 'en'` (recommend / variant / suggest) — date for Batch 54 companion; full-page path is real.
+- **Regressions claimed (coder):** Translations panel; Timeline; Metafields; import+SSRF; soft-delete; B47-001; HookManager **26/20/4/2** catalogue only `admin.menu`; pilots; dialect **28/28**; debt **0/0/0**; gift code **0×** clear. Soft: header ×6≠8; **B52-004** gift E2E still **403** giftCards on demo (re-measured).
+- **Coder feedback:** Closing B53-002 as prerequisite to B53-001 was the right order. Path prefix + one-address rules + decorator-over-port + B53-003 head-read catch are strong product judgment. Assert observable consequence (B53-004) is the keep lesson. Next: prefer **B53-005** collections/pages/articles overlay (or section-endpoint locale). Do not translate handles halfway. Obey §9.24 on any refusal touch; migrate StoreProfileInvalid when next touched.
 rework_required:
-- none for Batch 52 ACCEPT
-- **Batch 53 must:** prefer B52-005 storefront locale selection **or** B52-003 demo defaultLocale; preserve Translations + Timeline + Metafields + import + SSRF + HookManager; obey §4.9.4 / §9.24 on any new refusals
-next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **53**, `BATCH-53-AGENT-BRIEF.md`, **≥~20h** storefront locale **or** demo locale seed honesty)
+- none for Batch 53 ACCEPT
+- **Batch 54 must:** prefer B53-005 non-product storefront overlays **or** section `locale:'en'` wiring; preserve path model + open-redirect + Translations + Timeline + Metafields + import + SSRF + HookManager; §9.24 on refusals
+next_action_for_coding_agent: START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md (Batch **54**, `BATCH-54-AGENT-BRIEF.md`, **≥~20h**)
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
