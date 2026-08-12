@@ -36,7 +36,7 @@ Full definition: `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.
 
 ## Standing instructions (all roles)
 
-Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.7 vocabularies**, **§4.9 / §4.9.4**, **§4.10 Query Adapter**, §4.6–§4.8, §5, §6 R1–R32, §9.11–§9.22:
+Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.4.3**, **§4.7 vocabularies**, **§4.9 / §4.9.4 / §9.24**, **§4.10 Query Adapter**, §4.6–§4.8, §5, §6 R1–R33, §9.11–§9.24:
 
 1. **≥ ~20 hours** planned per pack from Batch **25** onward (§3.6.1 — raised 2026-08-09; Batches 18–24 undersized on ~15–45m walls). Analyst owns volume: hour-budget table must **total ≥20h**. Sub-hour ACCEPTs are an undersize miss, not a win.  
 2. Cite REQUIREMENT / ADR / contracts / gaps.  
@@ -44,7 +44,7 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 4. Browser proof: **Track A** exact clone (§4.4.2) when SC counterpart; **Track B** differentiator bar (§2.2) when DF-superset — never smother Track B with R19.  
 5. Injectability (R13).  
 6. **UI:** `@deservefirst/ui` only (R8). Track A: structure/UX exact (§4.4.3 copy boundary).  
-7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**); merchant errors **code + `{{params}}`** (**R32**).  
+7. **Copy + money:** i18n keys (**R20**); Money formatter (**R21**); merchant errors **reason + `{params}`** catalogues (**R32** / **§9.24** same-batch). Content translations ≠ error i18n.  
 8. **Security:** §3.5; store-switch (**R22**); rate limits when API/auth (**R29**).  
 9. **Data access (§4.10 / R30):** **owned** Query Adapter only (not Knex/Kysely/ORM) — no new dialect SQL in module repos; migrate-on-touch + shrink `RAW_SQL_DEBT` (standing **B26-DB-001** sweeps).  
 10. **Domain vocabularies (§4.7 / R31):** per-aggregate status consts + transitions — no scattered literals; no app-wide Status enum.  
@@ -52,29 +52,31 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 12. Pre-handoff smoke §9.8.1.  
 13. Instruction loop §9.8.2.  
 14. **Do not hand off early.**  
-15. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.
+15. BLOCK B: §4.4.2 rows (Track A), i18n/Money debt, isolation proof, `track: A|B` per stream.  
+16. **Analyst role:** ACCEPT/REJECT, standards, briefs, gap register — **no product code** mid-verify.
 
 ## Current batch (source of truth)
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `52` |
-| **Title** | ≥20h: product Translations panel (B51-004) **or** HookManager next call site (B45-001) |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 52 delivered (B51-004 closed as B52-001) |
-| **Gaps in scope** | B51-004 live Translations (locales + write path) **or** B45-001 with genuine caller; preserve Timeline + Metafields + import + SSRF + HookManager. |
-| **Detail brief** | `docs/parity/batches/BATCH-52-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `53` |
+| **Title** | ≥20h: storefront locale model (B52-005) **or** demo defaultLocale honesty (B52-003) |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 53 delivered (B52-005 closed as B53-001, B52-003 as B53-002) |
+| **Gaps in scope** | B52-005 storefront locale selection **or** B52-003 demo defaultLocale; preserve Translations + Timeline + Metafields + import + SSRF + HookManager. Obey §4.9.4 / §9.24 on refusals. |
+| **Detail brief** | `docs/parity/batches/BATCH-53-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
-| **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.23 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French UI keys as centerpiece; undeclared hook keys; half-fake Translations; gift-card liability charts |
+| **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; fake §4.4.2; machine-fill French UI; undeclared hook keys; half locale routing without selection model |
 
-**Previous batch:** `51` — **ACCEPT** B51-001 live Timeline; B51-002/003/004. Wall ~5h15m (A complete → not R9).  
-**Queued next after 52:** whichever of B51-004 / B45-001 was not chosen; French UI human-authored (B38-003); B51-003 hard-delete cascade decision; B46-002 if still needed.  
+**Previous batch:** `52` — **ACCEPT** B51-004/B52-001 live Translations; B52-002/003/004/005. Wall ~1h40m (A complete → not R9). Standards §4.9.4 / §9.24 tightened.  
+**Queued next after 53:** whichever of B52-005 / B52-003 was not chosen; B45-001 only with genuine caller; B52-004 seat; B51-003 hard-delete.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
 **Human 2026-08-11:** hooks §4.11 / R33.  
-**Analyst note:** Batches 31–51 walls all ≪20h — human should revisit §3.6.1.
+**Human 2026-08-12:** error i18n same-batch §4.9.4 / §9.24.  
+**Analyst note:** Batches 31–52 walls all ≪20h — human should revisit §3.6.1.
 
-**Analyst 2026-08-14 Batch 51 ACCEPT:** live Timeline + comments; actor name resolved; B51-004 dated; debt 0/0/0; dialect 28/28. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-12 Batch 52 ACCEPT:** live Translations; R32 reasons on wire; B52-005 storefront still dated. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -85,17 +87,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-52-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
-3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.23**  
+2. `docs/parity/batches/BATCH-53-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.24**  
 4. ADR 0002 · ADR 0007  
-5. Gap **B51-004** or **B45-001**; do not regress Batch 51 Timeline / Metafields / import / SSRF / HookManager  
+5. Gap **B52-005** or **B52-003**; do not regress Batch 52 Translations / Timeline / Metafields / import / SSRF / HookManager  
 
-### Implementation rules (Batch 52)
+### Implementation rules (Batch 53)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Pick **one** centerpiece — B51-004 live Translations (locales + write path) **or** B45-001 with a **genuine** caller. Do not invent a hook consumer. Do not dress empty locales.  
-3. Preserve Timeline, Metafields panel, metafield import, Image Src SSRF, variants, tags/collections, soft-delete refuse, B47-001, HookManager catalogue honesty, SEO, stale-redirect, facets, gift-card, request R32, allowlist 0/0/0.  
-4. Do **not** machine-fill French UI keys as the centerpiece. Do **not** declare hook keys without call sites. Do **not** open core status filters.  
+2. **Stream A:** Pick **one** centerpiece — B52-005 storefront locale model **or** B52-003 demo defaultLocale honesty.  
+3. Preserve Translations, Timeline, Metafields, import, Image Src SSRF, variants, soft-delete, B47-001, HookManager, SEO, pilots, allowlist 0/0/0.  
+4. Do **not** machine-fill French UI keys as the centerpiece. Do **not** declare undeclared hook keys. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.**  
 5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -116,29 +118,26 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 52: ≥~20h — product Translations panel (B51-004) OR HookManager next call site (B45-001).
+Current batch = Batch 53: ≥~20h — storefront locale model (B52-005) OR demo defaultLocale honesty (B52-003).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-52-AGENT-BRIEF.md.
-Land ONE centerpiece: live product Translations (store locales + write path + panel; remove hardcoded
-dead controls) OR next HookManager call site with explicit contract + genuine caller; keep live
-Timeline history+comments, Metafields panel, metafield import, Image Src SSRF-safe fetch,
-multi-row variants, tags/collections, soft-delete refuse (B44-005), B47-001 storefront
-option_values, HookManager admin.menu, four-entity SEO, stale-redirect, header/footer, sitemap,
-Products facets (acme-us 3/3/4), gift-card apply, request reason/params, apps/api allowlist 0/0/0,
-dialect:check, translation-keys-resolve, payableMinor, ListEngine page-2, LIVE_ARTICLE, pilots,
-isolation + ads.decide green.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-53-AGENT-BRIEF.md.
+Land ONE centerpiece: storefront locale-selection model so resolveTranslation can run for shoppers
+OR demo defaultLocale honesty so General settings can save; keep live Translations panel,
+Timeline, Metafields, metafield import, Image Src SSRF, variants, soft-delete refuse, B47-001,
+HookManager admin.menu, four-entity SEO, pilots, allowlist 0/0/0, dialect:check.
 Do not machine-fill French UI keys as the centerpiece. Do not declare undeclared hook keys.
-Do not invent a hook consumer. Do not ship a half-fake Translations panel.
+Any new merchant-visible refusal MUST ship reason+params+en/fr catalogue {placeholders}+UI t(reason,params)
+in THIS batch (§4.9.4 / §9.24) or it is REJECT R32.
 Do not open core status filters. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-52-AGENT-BRIEF.md
-- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.10, §4–§6, §9.20–§9.23
+- docs/parity/batches/BATCH-53-AGENT-BRIEF.md
+- docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.9.4, §4.10, §4–§6, §9.20–§9.24
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B51-004 / B45-001)
+- docs/parity/GAP-REGISTER.md (B52-005 / B52-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -175,14 +174,14 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R9 
 
 ## ANALYST — START HERE
 
-1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (B51-004 Translations **or** B45-001 hook); Timeline / Metafields / import / Image Src SSRF / variants / soft-delete / B47-001 / HookManager / SEO / stale / facets / gift-card / request R32 not regressed; **≥~20h** wall honesty.  
+1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + **§4.9.4 / R32 / §9.24** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
+2. Verify chosen centerpiece (B52-005 storefront locale **or** B52-003 demo defaultLocale); Translations / Timeline / Metafields / import / Image Src SSRF / variants / soft-delete / B47-001 / HookManager / SEO / stale / facets / gift-card / request R32 not regressed; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; import store-scoped.  
-4. Spot-check no half-fake Translations; no undeclared hook keys; SSRF checklist intact.  
+4. Spot-check no half-fake Translations; no undeclared hook keys; SSRF checklist intact; new refusals obey **§9.24** same-batch.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear; Image Src DNS/redirect/stream checks still hold.  
-6. Give coder **concrete** feedback.  
+6. Give coder **concrete** feedback. **Analyst does not ship product code** — standards / ACCEPT / REJECT / briefs only.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 52 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 53 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -196,9 +195,9 @@ You are the ANALYST for DeserveFirst parity — act as Parity Product Co-owner &
 Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9, §9.20–§9.23).
-Verify Batch 52 centerpiece (B51-004 Translations OR B45-001 next hook); Timeline; Metafields panel; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
-**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; no half-fake Translations; no undeclared hook keys.** Give coder concrete feedback.
+Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9.4 / §9.24, §9.20–§9.24).
+Verify Batch 53 centerpiece (B52-005 storefront locale OR B52-003 demo defaultLocale); Translations; Timeline; Metafields panel; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; no half-fake Translations; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -213,20 +212,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 52
+batch: 53
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
-reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R10 — or none»
+reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R32, R10 — or none»
 evidence:
-- «centerpiece + Timeline/Metafields/SSRF/HookManager regression + pilots + wall vs ≥20h»
+- «centerpiece + Translations/Timeline/Metafields/SSRF/HookManager regression + §9.24 + pilots + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 52|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 53|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 52 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live Translations (locales+write+panel); B52-002 validate-before-write; R32 reasons on wire; debt 0/0/0; dialect 28/28; HookManager 26/20/4/2; wall ~1h40m not R9. Standards §4.9.4/§9.24 tightened. |
+| Feedback for coder | Batch **53**: prefer **B52-005** storefront locale **or** **B52-003** demo defaultLocale. Obey §9.24 R32 same-batch on refusals. Soft: human revisit §3.6.1. |
 
 ---
 
@@ -585,6 +594,50 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 53 — a shopper can read a store in the language it was translated into (B52-005 → B53-001)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-12T04:50:00Z` |
+| ended_at | `2026-08-12T09:45:00Z` |
+| Wall | **4 hours 55 minutes** against a ≥20h pack — measured from the Batch 52 close-out commit (10:20 IST) to this write (15:15 IST), not estimated. Twenty-third consecutive pack under the floor. Stream A is complete, so the hand-off rule's R9 does not apply; nothing was skipped, and the one pilot that cannot be measured from this seat is named. |
+| CI | `pnpm check` **40 rules**, 827 files · `pnpm run ci` **2201 tests, 0 fail** (was 2178) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** · `docs:api` **217 operations**, unchanged |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · The storefront locale model** | yes — **B53-001**, closing **B52-005** | B | A path prefix, chosen because it is the only candidate that gives one URL per page per language at no cost to the merchant. Two rules keep one address per page: the default language is unprefixed and its prefixed form **301s** onto the bare path; a prefix has one spelling. A first segment that is not one of this store's languages is left alone — no page handle is swallowed and **no new refusal is introduced** (§4.9.4). The language then follows through the theme's locale file, `canonical`, `hreflang`, the page-cache key, every URL a drop builds, a cart POST and a merchant's redirect rule. |
+| **B · The catalogue itself, and the switcher** | yes | B | A decorator over `StorefrontData`, so a product translated once is translated on the product page, in a collection grid, in search and in recommendations — three of four would be a French collection whose cards click through to English. The `localization` drop, unwired since the drops were written, carries the merchant's real languages and makes the reference theme's switcher render; `POST /localization` acts on it. |
+| **B′ · B52-003, because it was the prerequisite** | yes — **B53-002** | B | The demo store is the only one with a storefront, and its bare `en` default made every save of its settings a 422 about a field the request never sent — so it could not publish a second language and the centerpiece could not be reached by a merchant. A closed list is now enforced on what is **changing**. |
+| **C · Translations / panel / import / SSRF regression** | yes | B | Admin Translations panel **locales + target + sources + values**; Timeline **comment / Dev User**; Metafields **Care guide / Cost price** with their values; import **1 created, 2 variants, 1 tag, 1 metafield, `custom.nope` named, `ignoredColumns` empty**; SSRF **metadata service refused**, a real PNG stored; soft-delete → re-import **0 created / 2 refused**; B47-001 pickers **Medium, Large**. |
+| **D · Dialect / adapter** | yes | B | **28/28**; `RAW_SQL_DEBT` **0/0/0**; `products_translations` declared store-scoped in the storefront reader — the B31-002 rule, stated rather than assumed. No schema change this batch. |
+| **E · Pilot regression** | yes, one named exception | B | HookManager nav **26 / 20 / 4 / 2**, catalogue still only `admin.menu`; sitemap **1/5/7/2/3/1**, banana **404**; stale **1**; **acme-us facets 3/3/4**; **Shirts 3**; R32 **`request.status.transitionNotAllowed` {from: accepted, to: cancelled}**; page-2 **3+3, 0 overlap**; blog **3**; ads **404**; footer **×2**; header **×6** (the seed drift the analyst recorded in Batch 51). **Gift-card apply still seat-blocked (B52-004)** — re-measured **403** this batch. |
+| **F · Standards** | yes | B | No new merchant-visible refusal, so nothing new to key (§9.24). French absent **161 of 861, unchanged**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes | B | `return_to` on the language switch accepts **only a single-slash path** — an off-site or protocol-relative value lands on the shop's own home page, so a switcher cannot become an open redirect. Store isolation green in smoke; SSRF intact; no new hook keys; nothing new cached that carries a shopper's data. |
+
+### What this pass actually found
+
+**The canonical was the one thing the prefix did not reach** (**B53-003**). The handler builds a `canonicalUrl` and also puts a `canonical_url` global in scope; the theme emits the tag from the global. Prefixing the variable produced a French page carrying the English canonical — which tells a search engine to index one and drop the other, the opposite of what translating a catalogue is for. Found by reading the rendered head, not the diff.
+
+**A test asserted a distinction that does not exist** (**B53-004**). It pinned the loader trap by asserting the decorator's result was "still a thenable" — which an `async` rewrite satisfies just as well, so it passed against the exact mutation it was written for. Fifth in this family, and the first where the test was not at the wrong layer but was asserting something that could not tell the two implementations apart.
+
+**Closing one gap required closing the other** (**B53-002**). The storefront model could only be demonstrated on the store whose settings screen was refusing every save. That was not a coincidence: a merchant reaching B52-005 has to go through the screen B52-003 blocked.
+
+### Debt left explicit
+
+- **B53-005**: only PRODUCTS are translated, and the handle never is. Collections, pages and articles declare translatable fields and pass through untouched; a translated handle is a URL decision, not a rendering one.
+- **B52-004**: the gift-card checkout pilot still needs `giftCards.manage` in the only store with a storefront — re-measured 403 this batch.
+- **B51-003**: hard-delete still leaves timeline rows.
+- **B45-001 / B46-002**: the next hook call site and the one-off runner stay dated. No new catalogue keys.
+- **French 700 of 861 (81.3%)** — **161 absent, unchanged**.
+- **Gift cards: acme-us 5 active / 25000; demo 1 active / 2500.**
+- **The wall is 4h55m.** No stream was skipped.
+
+---
+
 
 **Batch 52 — a product can be translated into the languages its store publishes in (B51-004 → B52-001)**
 

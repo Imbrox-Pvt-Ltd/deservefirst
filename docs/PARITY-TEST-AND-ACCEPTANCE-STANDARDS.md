@@ -768,38 +768,65 @@ Analyst / coder verify:
 ```
 REJECT|DEBT R20: <file> hardcoded "<string>" → move to i18n key <suggested.key>
 REJECT|DEBT R21: <screen> price shown as <literal> → use formatMoney/Money + store currency
-REJECT|DEBT R32: <file> English detail "<string>" → code <suggested.code> + params {…}; catalogue "… {{param}} …"
+REJECT|DEBT R32: <file> English detail "<string>" → code <suggested.code> + params {…}; catalogue "… {param} …"
 REJECT|DEBT R31: <file> status literal '<value>' → use <AGGREGATE>_STATUS.<member>
 ```
 
-#### 4.9.4 Domain / API errors — codes + placeholders (binding — human 2026-08-10)
+#### 4.9.4 Domain / API errors — codes + placeholders (binding — human 2026-08-10; tightened 2026-08-12)
 
 Merchant-visible refusals (validation, invariant, conflict) must be **localisable**. Finished English baked at throw time cannot flip with `users.locale`.
 
+**Two products, do not conflate them:**
+
+| Product | What it is | What it is not |
+|---|---|---|
+| **Content translations** (e.g. product title → `fr-CA`) | Merchant-authored copy for shoppers | Admin chrome / API refusal strings |
+| **Error / UI i18n (§4.9.1 / §4.9.4)** | Staff see refusals and chrome in their admin locale via catalogue keys | Storing English sentences in `products_translations` |
+
+Shipping a content-translation feature **does not** satisfy R32. New refusals on that path still need codes + params + catalogues in the **same** batch.
+
 | Rule | Required |
 |---|---|
-| **Stable message code** | Domain/application throws a **code** (e.g. `requests.error.statusImmutable`), not an English sentence used as the key |
-| **Structured params** | Variable parts are data: `{ status: REQUEST_STATUS.accepted }`, `{ max: 250 }`, `{ title }` — never pre-translated fragments |
-| **Catalogue templates** | en: `A {{status}} request cannot be changed`; fr: natural French with the same `{{status}}` (word order may differ — that is why the key is not the English sentence) |
-| **Enum params localised at the edge** | UI (or API localizer) does `t(code, { status: t('requests.status.' + status) })` so the status word is translated too |
-| **Wire contract** | API errors expose `code` + `params` (and may keep English `detail` for logs/dev). Merchant UI **must not** treat English `detail` as the only product path |
-| **Domain stays language-free** | `domain/` and pure application rules do not import i18n catalogues; they emit codes + params |
+| **Stable message code (`reason`)** | Domain/application emits a **stable reason key** (e.g. `product.translation.localeIsDefault`, `request.status.transitionNotAllowed`), not an English sentence used as the key |
+| **Structured params** | Variable parts are data: `{ locale }`, `{ field }`, `{ status }`, `{ max: 250 }` — never pre-translated fragments, never interpolated into the thrown string as the product path |
+| **Catalogue templates (en + fr on touch)** | en: `'{locale} is the language this product is already written in.'`; fr: natural French with the **same** `{locale}` placeholder (word order may differ — that is why the key is not the English sentence). Repo interpolator uses `{name}` (single braces) |
+| **Same-batch rule (binding)** | Any **new or touched** merchant-visible refusal in a batch **must** ship in that batch: (1) `reason` + `params` on the wire, (2) en + fr catalogue entries for that `reason`, (3) admin UI that renders `t(reason, params)` (or equivalent) — **not** `error.message` / English `detail` as the only product path. Deferring catalogues to “later” is **R32** (and usually **R20**) |
+| **Enum / vocabulary params localised at the edge** | UI does `t(reason, { status: t('request.status.' + status) })` when the param is a closed vocabulary word |
+| **Wire contract** | API errors expose transport `code` (e.g. `validation_failed`) **and** `reason` + `params` (English `detail` may remain for logs/dev). Merchant UI **must not** treat English `detail` as the only product path |
+| **Domain stays language-free** | `domain/` and pure application rules do not import i18n catalogues; they emit reason + params |
+| **Standing debt only for untouched legacy** | Pre-existing English `detail`-only throws may remain until migrate-on-touch — **list in the gap register**. **Do not expand** the pattern on new paths. Expanding is **REJECT R32**, not soft debt |
 
-Anti-pattern (reject **R32** on new/touched paths without debt):
+Anti-pattern (reject **R32** on new/touched paths — **no “accept for now”**):
 
 ```ts
-throw new RequestInvariantError('status', `a ${request.status} request cannot be changed`);
+throw Object.assign(new Error(`"${locale}" is the language this product is already written in.`), {
+  status: 422,
+  code: 'validation_failed',
+});
+// UI: return { error: error.message }  // English-only product path
 ```
 
 Target shape:
 
 ```ts
-throw new RequestInvariantError('status', {
-  code: 'requests.error.statusImmutable',
-  params: { status: request.status },
+throw Object.assign(new Error(/* English detail for logs only */), {
+  status: 422,
+  code: 'validation_failed',
+  pointer: 'locale',
+  reason: 'product.translation.localeIsDefault',
+  params: { locale },
 });
-// en catalogue: 'requests.error.statusImmutable': 'A {{status}} request cannot be changed'
+// en: 'product.translation.localeIsDefault': '{locale} is the language this product is already written in.'
+// fr: 'product.translation.localeIsDefault': '{locale} est déjà la langue d’écriture de ce produit.'
+// UI: t(error.reason, error.params)  // not error.message alone
 ```
+
+Analyst verify (every batch that touches refusals):
+
+1. New/touched throw sites → `reason` + `params` present on the error and on the wire.  
+2. Matching keys in **both** `en` and `fr` catalogues with `{placeholders}`.  
+3. Touched admin actions/screens prefer `t(reason, params)` over raw `detail`.  
+4. REJECT **R32** when a batch invents new interpolated English refusals without (1)–(3), even if the feature otherwise works.
 
 Standing debt: existing English `RequestInvariantError` / similar `detail` strings may remain until a migrate-on-touch or dedicated i18n-errors pack — list in the gap register; do not expand the pattern.
 ### 4.10 Data access / Query Adapter (binding — human 2026-08-10)
@@ -1003,7 +1030,7 @@ A deliverable is **ACCEPTED** only if all of the following hold:
 33. **SC snapshot pin (§3.20)** on Track A briefs  
 34. **Query Adapter (§4.10):** new or substantially changed persistence uses the platform Query Adapter (or dated migrate-on-touch debt); no new dialect SQL in module repos; QueryGuard not bypassed — **R30** / **R7**  
 35. **Domain vocabularies (§4.7):** touched status/kind transitions use the aggregate’s domain const + transition helpers; no new scattered status literals — **R31**  
-36. **Error i18n (§4.9.4):** touched merchant-visible refusals use message **code + params** (`{{placeholders}}` in catalogues); no new interpolated English `detail` as the product path — **R32** / **R20**  
+36. **Error i18n (§4.9.4):** touched merchant-visible refusals use message **code + params** (`{placeholders}` in catalogues); no new interpolated English `detail` as the product path — **R32** / **R20**  
 37. **List filters (§3.10):** when list was in scope, SC filter job + manifest/facet-driven chrome (not page-local option lists / closed per-screen arrays) — **R17** / **R13**  
 38. **Hooks / filters (§4.11):** when extension points, list/form contribution, or lifecycle intercepts are in scope or claimed — platform vs partner tier held; HookContext/scopes when engine present; no open core-status mutation via filters; real call sites — **R33** / **R13** / **R10**
 
@@ -1048,7 +1075,7 @@ Reject immediately — do not merge, do not “follow up later” inside the sam
 | R29 | **Rate-limit / abuse miss** — auth/API/sensitive write in scope with no throttle/quota behaviour and no gap debt — violates **§3.5.7** / §5.32 |
 | R30 | **Raw dialect SQL / Query Adapter bypass** — new or touched module persistence authors MySQL/Postgres SQL strings, hardcoded placeholders/quoting/timestamps, or a second DB client that skips the platform Query Adapter / QueryGuard, without dated §4.10 migrate debt — violates **§4.10** / §5.34 / ADR 0002 (also **R7** if Guard bypassed; **R10** if unmanageable later) |
 | R31 | **Domain vocabulary miss** — status/kind/lifecycle values invented or scattered as string literals outside the aggregate’s domain const + transition table; or a single app-wide “global Status” enum collapses unrelated aggregates; or manifest enum values drift from domain without a test — violates **§4.7** / §5.35 |
-| R32 | **Interpolated English error path** — new or touched merchant-visible refusal builds finished English in domain/application (`\`a ${status} request…\``) and ships it as the product UI path instead of a stable **code + params** with catalogue `{{placeholders}}` — violates **§4.9.4** / §5.36 (also **R20** when UI hardcodes the same prose) |
+| R32 | **Interpolated English error path** — new or touched merchant-visible refusal builds finished English in domain/application (`\`"${locale}" is…\``) and ships it as the product UI path instead of a stable **reason + params** with catalogue `{placeholders}` **in the same batch** (en+fr + UI `t(reason, params)`); or expands English-detail-only throws while calling content translations “done” — violates **§4.9.4** / §5.36 / **§9.24** (also **R20** when UI hardcodes the same prose) |
 | R33 | **Hook tier / open vocab mutation** — partner/app/WASM code registers or runs as **platform**-tier in-process hooks; or any hook/filter invents/deletes **core** aggregate status/kind codes (Woo-style `order.statuses` mutation) instead of domain+transition (§4.7) or a first-class merchant workflow feature; or a claimed HookManager has no real call site — violates **§4.11** / §5.38 (also **R31** for vocab; **R7** if isolation weakened; **R10** if unmanageable; **R13** if still closed-core) |
 
 When rejecting, write: rejection code, file/path, what a proper fix must look like, and which standard (§4 / reference doc) was violated. Use the **§4.4.2 feedback shape** for UI rejects, **§4.9.3** for i18n/Money/error rejects, name **store handles + resource ids** for **R22**, cite **track: A|B** for **R23**, name the SQL file/statement for **R30**, name the aggregate + status literal for **R31**, and name the hook key + tier for **R33**.
@@ -1279,7 +1306,7 @@ Product owner: user-visible text must not be hardcoded everywhere — use the **
 
 - §4.9.1 / **R20** — no new hardcoded staff/merchant copy in touched UI
 - §4.9.2 / **R21** (and **R14** for domain) — no `"$" +` / raw currency UI; formatter + store currency
-- §4.9.4 / **R32** — merchant refusals use code + `{{params}}`, not interpolated English detail
+- §4.9.4 / **R32** — merchant refusals use code + `{params}`, not interpolated English detail
 - §4.7 / **R31** — per-aggregate status consts; no scattered literals / no global Status enum
 - §3.10 / **R17** — SC filter job + manifest/facet-driven list filters
 - Analyst verifies on every UI/money batch; list remaining literal/price debt in gap register  
@@ -1335,13 +1362,17 @@ Human: SQL currently lives in many files; later MySQL → Postgres (and ongoing 
 
 ### 9.22 Domain vocabularies, error i18n, manifest filters (human 2026-08-10) — binding
 
-Human: statuses must not be magic strings scattered across application — use a **per-aggregate** domain const + type (not one global Status enum). Merchant-visible errors must use **message codes + `{{param}}` catalogues**, not `` `a ${status} request…` `` English baked at throw time. Admin list filters must match SC’s filter job (Products as the depth bar) and be **driven from module resource `filterable` fields** / facet APIs through the shared list kit — not page-local option lists or closed per-screen arrays. Binding: **§4.7 / R31**, **§4.9.4 / R32**, **§3.10 / R17** (and **R13** when injectability fails). Standing debt rows: **B28-STD-001** … **B28-STD-003**.
+Human: statuses must not be magic strings scattered across application — use a **per-aggregate** domain const + type (not one global Status enum). Merchant-visible errors must use **message codes + `{param}` catalogues**, not `` `a ${status} request…` `` English baked at throw time. Admin list filters must match SC’s filter job (Products as the depth bar) and be **driven from module resource `filterable` fields** / facet APIs through the shared list kit — not page-local option lists or closed per-screen arrays. Binding: **§4.7 / R31**, **§4.9.4 / R32**, **§3.10 / R17** (and **R13** when injectability fails). Standing debt rows: **B28-STD-001** … **B28-STD-003**.
 
 ### 9.23 Hooks / filters — platform vs partner (human 2026-08-11) — binding
 
 Human: need Magento/WP-grade **feasibility** (scoped actions/filters, lists as filterable data, form/lifecycle contribution) for modules later — with security negotiated as **two tiers**. Product judgment: SC locking core statuses is mostly good for merchants/ecosystem; DF beats SC for ops stores via **first-class merchant workflow stages + UI slots**, not Woo-style open `order.statuses` mutation by apps.
 
 Binding detail is **§4.11**; rejection **R33**. Trust tiers align with **§4.6.1**. Core vocabularies remain **§4.7 / R31**. Prefer HookManager + HookContext + scope inheritance + registry; platform = in-process; partner = Functions / UI extensions / webhooks / metafields. Pilot safe lists first (`admin.menu`, additive form fields/actions); do not start by opening core status enums to filters. Thin EventBus hooks today are seed-only until call sites exist.
+
+### 9.24 Error i18n same-batch (human 2026-08-12) — binding
+
+Human: content translations (product fields → store locales) must not be confused with **admin/API refusal i18n**. New merchant-visible refusals on a feature batch — including translation write refusals — must ship **`reason` + `params` + en/fr catalogue `{placeholders}` + UI `t(reason, params)` in the same batch**. Expanding interpolated English `Error(\`…${x}…\`)` as the product path is **REJECT R32**, not soft debt. Binding detail: **§4.9.4** (tightened 2026-08-12). Analyst updates standards / ACCEPT / REJECT only — does not implement product code to “fix” R32 mid-verify.
 
 ---
 
