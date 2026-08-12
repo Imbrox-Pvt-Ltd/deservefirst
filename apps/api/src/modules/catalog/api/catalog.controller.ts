@@ -38,6 +38,14 @@ export interface CatalogServices {
    * an imported product and a typed one are the same product.
    */
   productImportFor(storeId: string): ProductImportService;
+  /**
+   * What has happened to a product (**B51-001**).
+   *
+   * A reader rather than a service: a timeline is written by the toolkit on
+   * every write and only ever read back here, so there is no use case to put
+   * behind an application service that would not just forward the call.
+   */
+  productHistoryFor(storeId: string, productId: string): Promise<unknown>;
 }
 
 /**
@@ -133,6 +141,41 @@ export function catalogController(services: CatalogServices): ModuleController {
             ...fields,
           }),
         );
+      },
+    },
+    {
+      /**
+       * What has happened to this product (**B51-001**).
+       *
+       * The toolkit has recorded every create, option change and field edit
+       * since the module was built and nothing read them back — the panel
+       * showed one invented entry. Its own endpoint rather than a field on the
+       * detail read, because a history is bounded and paged by nature and the
+       * product screen should not pay for twenty-five rows it may not show.
+       */
+      method: 'GET',
+      path: '/products/:id/history',
+      permission: 'catalog.read',
+      handle: async (request) => {
+        // The product first: a history is not a way around a 404.
+        await products(request).get(request.params.id!);
+        return services.productHistoryFor(request.storeId, request.params.id!);
+      },
+    },
+    {
+      /**
+       * A note a person leaves on a product (**B51-001**).
+       *
+       * The panel's Post button called `() => {}`: a merchant could type,
+       * press it, and watch the box empty with nothing kept.
+       */
+      method: 'POST',
+      path: '/products/:id/comments',
+      permission: 'catalog.write',
+      status: 201,
+      handle: async (request) => {
+        await products(request).comment(request.params.id!, String(request.body.message ?? ''));
+        return services.productHistoryFor(request.storeId, request.params.id!);
       },
     },
     {

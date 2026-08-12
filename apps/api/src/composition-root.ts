@@ -249,7 +249,11 @@ import {
   ProductImportService,
   ProductService,
 } from './modules/catalog/application';
-import { ProductImageWriter, ProductMetafieldWriter } from './modules/catalog/infrastructure';
+import {
+  ProductHistoryRepository,
+  ProductImageWriter,
+  ProductMetafieldWriter,
+} from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
 /**
@@ -2335,6 +2339,32 @@ export async function bootstrap(): Promise<Platform> {
        * save had worked.
        */
       catalogController({
+        /**
+         * A product's recorded history (**B51-001**).
+         *
+         * The actor port resolves a stored user id to a name, because
+         * `actor_label` holds an id for anything a person did and
+         * "seed-user created this product" is a merchant reading our primary
+         * key. Platform-scoped read, like the page editor's author lookup, and
+         * null when the person is gone rather than inventing a name.
+         */
+        productHistoryFor: (storeId, productId) =>
+          withRequestContext(storefrontContext(storeId), () =>
+            new ProductHistoryRepository(executor, dialect, async (actorId) => {
+              const row = await query
+                .table<{ first_name: string | null; last_name: string | null; email: string }>(
+                  'users',
+                  { scope: 'none' },
+                )
+                .select('first_name', 'last_name', 'email')
+                .where('id', actorId)
+                .whereNull('deleted_at')
+                .first();
+              if (!row) return null;
+              const full = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
+              return full === '' ? String(row.email) : full;
+            }).forProduct(productId),
+          ),
         productServiceFor: makeProductService,
         collectionServiceFor: makeCollectionService,
         /**

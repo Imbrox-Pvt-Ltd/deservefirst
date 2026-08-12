@@ -9,7 +9,7 @@
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { ProductDto, ProductSeoDto, ProductMetafieldsDto } from '../../../../../lib/types';
+import type { ProductDto, ProductSeoDto, ProductMetafieldsDto, ProductHistoryEntryDto } from '../../../../../lib/types';
 
 export default async function ProductDetailPage({
   params,
@@ -48,12 +48,23 @@ export default async function ProductDetailPage({
       .then((result) => result.data)
       .catch(() => null);
 
+    /**
+     * What has happened to this product (**B51-001**). A failure costs the
+     * panel its entries, not the merchant their product screen.
+     */
+    const history = await apiFetch<readonly ProductHistoryEntryDto[]>(
+      `/catalog/products/${id}/history`,
+    )
+      .then((result) => result.data)
+      .catch(() => []);
+
     return (
       <ProductDetail
         handle={handle}
         product={response.data}
         seo={seo}
         metafields={metafields}
+        history={history}
       />
     );
   } catch (error) {

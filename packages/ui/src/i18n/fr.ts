@@ -317,6 +317,7 @@ export const FR: Catalogue = {
   'common.back': 'Retour',
   'collection.seo.fieldTitle': 'Titre de la collection',
   'article.seo.fieldTitle': 'Titre de l’article',
+  'product.timeline.failed': 'Ce commentaire n’a pas pu être enregistré.',
   'product.metafields.title': 'Champs personnalisés',
   'product.metafields.none': 'Cette boutique n’a pas encore défini de champs personnalisés pour les produits.',
   'product.metafields.save': 'Enregistrer les champs personnalisés',

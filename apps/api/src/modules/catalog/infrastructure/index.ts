@@ -9,3 +9,4 @@ export * from './product.repository';
 export * from './collection.repository';
 export * from './product-image.writer';
 export * from './product-metafield.writer';
+export * from './product-history.repository';

@@ -31,6 +31,16 @@ export interface ToolkitPorts {
     ownerId: string;
     message: string;
     changes: readonly { field: string; from: unknown; to: unknown }[];
+    /**
+     * What kind of entry this is (**B51-001**).
+     *
+     * Absent keeps the rule the toolkit has always applied — `change` when
+     * fields moved, `system` otherwise — which is right for everything the
+     * platform records about itself. A merchant's own note is neither: it is a
+     * `comment`, and the difference is what lets a screen show it as somebody
+     * speaking rather than as the platform reporting.
+     */
+    kind?: 'change' | 'system' | 'comment';
   }): Promise<void>;
   emit(eventType: string, payload: Record<string, unknown>): Promise<void>;
   newId(): string;
@@ -87,7 +97,7 @@ export function createToolkitPorts(options: ToolkitPortsOptions): ToolkitPorts {
         {
           id: randomUUID(),
           owner_id: input.ownerId,
-          kind: input.changes.length > 0 ? 'change' : 'system',
+          kind: input.kind ?? (input.changes.length > 0 ? 'change' : 'system'),
           actor_id: context.userId satisfies UserId | null,
           actor_label: context.userId ?? 'System',
           message: input.message,

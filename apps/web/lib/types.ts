@@ -170,6 +170,17 @@ export interface ProductMetafieldsDto {
   readonly values: Readonly<Record<string, string>>;
 }
 
+/** One thing that happened to a product (**B51-001**). */
+export interface ProductHistoryEntryDto {
+  readonly id: string;
+  readonly message: string;
+  /** ISO — the screen decides how to phrase "three days ago". */
+  readonly at: string;
+  readonly kind: string;
+  readonly actorLabel: string;
+  readonly changes: readonly { field: string }[];
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 

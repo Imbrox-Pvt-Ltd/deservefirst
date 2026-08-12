@@ -14,6 +14,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import {
   archiveProduct,
+  commentOnProduct,
   publishProduct,
   saveProduct,
   saveProductMetafields,
@@ -22,7 +23,11 @@ import {
 
 
 import { ProductVariants } from './ProductVariants';
-import type { ProductDto, ProductMetafieldsDto } from '../lib/types';
+import type {
+  ProductDto,
+  ProductHistoryEntryDto,
+  ProductMetafieldsDto,
+} from '../lib/types';
 import {
   Banner,
   BlockStack,
@@ -52,6 +57,7 @@ export function ProductDetail({
   product,
   seo,
   metafields,
+  history = [],
 }: {
   handle: string;
   product: ProductDto;
@@ -75,6 +81,14 @@ export function ProductDetail({
    * empty state rather than nothing at all.
    */
   metafields?: ProductMetafieldsDto | null;
+  /**
+   * What has happened to this product (**B51-001**).
+   *
+   * The panel used to render one invented entry — "Seed created this product ·
+   * just now" — whatever the product and whatever had been done to it, beside a
+   * table the toolkit has been writing to since the module was built.
+   */
+  history?: readonly ProductHistoryEntryDto[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -180,6 +194,25 @@ export function ProductDetail({
       setCustomValues({ ...result.data.values });
       setCustomSaved({ ...result.data.values });
       setBanner({ tone: 'success', message: t('product.metafields.saved') });
+    });
+
+  const [entries, setEntries] = useState<readonly ProductHistoryEntryDto[]>(history);
+
+  /**
+   * Leaving a note (**B51-001**).
+   *
+   * The Post button called `() => {}`: a merchant could type a comment, press
+   * it, and watch the box empty with nothing kept. The response is the whole
+   * history, so the note appears in its place among the changes.
+   */
+  const comment = (message: string) =>
+    startTransition(async () => {
+      const result = await commentOnProduct(handle, product.id, message);
+      if (!result.ok || !result.data) {
+        setBanner({ tone: 'critical', message: result.error ?? t('product.timeline.failed') });
+        return;
+      }
+      setEntries(result.data);
     });
 
   const [locale, setLocale] = useState('fr-CA');
@@ -494,21 +527,55 @@ export function ProductDetail({
               onChange={() => {}}
             />
 
+            {/**
+              * What actually happened to this product (**B51-001**).
+              *
+              * One hardcoded entry used to live here. What replaced it is the
+              * rows the toolkit has written on every create, option change and
+              * field edit — with the actor resolved to a person's name rather
+              * than the user id the column stores.
+              */}
             <TimelinePanel
-              entries={[
-                {
-                  id: '1',
-                  actorLabel: 'Seed',
-                  message: 'created this product',
-                  occurredAt: 'just now',
-                  kind: 'change',
-                },
-              ]}
-              onComment={() => {}}
+              entries={entries.map((entry) => ({
+                id: entry.id,
+                actorLabel: entry.actorLabel,
+                message:
+                  entry.changes.length > 0
+                    ? `${entry.message} (${entry.changes.map((change) => change.field).join(', ')})`
+                    : entry.message,
+                occurredAt: formatWhen(entry.at),
+                kind: entry.kind,
+              }))}
+              onComment={comment}
             />
           </BlockStack>
         ),
       }}
     />
   );
+}
+
+/**
+ * When something happened, as a person would say it.
+ *
+ * Relative for the recent past, because "2 hours ago" is what a merchant is
+ * actually asking, and an absolute date once it stops being useful — nobody
+ * reads "4,213 hours ago". Computed in the browser deliberately: the server
+ * sends an instant and the reader's own clock and locale decide the words.
+ */
+function formatWhen(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+
+  const minutes = Math.round((Date.now() - at.getTime()) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.round(hours / 24);
+  if (days <= 7) return `${days}d ago`;
+
+  return at.toLocaleDateString();
 }

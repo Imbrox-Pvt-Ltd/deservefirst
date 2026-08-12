@@ -1177,3 +1177,71 @@ test('a store that cannot store custom fields REFUSES rather than reporting succ
     (error) => error.status === 500,
   );
 });
+
+// --- the product timeline (B51-001) ------------------------------------------
+
+/** A product service that records what the toolkit was told. */
+function commentingProduct() {
+  const recorded = [];
+  const repository = {
+    findById: async (id) => (id === 'prd_1' ? { id: 'prd_1', title: 'Shirt', handle: 'shirt' } : null),
+    findByHandle: async () => null,
+    takenHandles: async () => new Set(),
+    list: async () => ({ nodes: [], pageInfo: {} }),
+    insert: async (product) => product,
+    update: async (product) => product,
+    replaceVariants: async () => {},
+    softDelete: async () => {},
+  };
+  const service = new ProductService(
+    repository,
+    {
+      slugify: (v) => v,
+      newId: () => 'x',
+      disambiguate: (b) => b,
+      recordTimeline: async (input) => {
+        recorded.push(input);
+      },
+      emit: async () => {},
+    },
+    'store_1',
+  );
+  return { service, recorded };
+}
+
+test('a comment is recorded as a comment, not as a system entry', async () => {
+  /**
+   * `recordTimeline` has always derived the kind from whether fields changed —
+   * `change` or `system` — which is right for everything the platform records
+   * about itself. A merchant's note is neither, and the difference is what lets
+   * the screen show it as somebody speaking.
+   */
+  const { service, recorded } = commentingProduct();
+
+  await service.comment('prd_1', '  Checked against the sample.  ');
+
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].kind, 'comment');
+  assert.equal(recorded[0].message, 'Checked against the sample.', 'trimmed, not stored raw');
+  assert.deepEqual(recorded[0].changes, []);
+});
+
+test('an empty comment is refused rather than recorded', async () => {
+  const { service, recorded } = commentingProduct();
+
+  await assert.rejects(() => service.comment('prd_1', '   '), /something in it/);
+  assert.equal(recorded.length, 0);
+});
+
+test('a comment on another store’s product is refused before anything is written', async () => {
+  const { service, recorded } = commentingProduct();
+
+  await assert.rejects(() => service.comment('prd_somebody_else', 'hello'));
+  assert.equal(recorded.length, 0);
+});
+
+test('an absurdly long comment is refused', async () => {
+  /** A timeline row is read in a panel; a novel in one is a broken screen. */
+  const { service } = commentingProduct();
+  await assert.rejects(() => service.comment('prd_1', 'x'.repeat(2001)), /2000 characters/);
+});

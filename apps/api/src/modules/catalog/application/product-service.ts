@@ -281,6 +281,37 @@ export class ProductService {
     }
   }
 
+  /**
+   * A note a person leaves on a product (**B51-001**).
+   *
+   * The timeline panel has had a comment box since it was written and its Post
+   * button called `() => {}` — a merchant could type a note, press it, and
+   * watch the box empty with nothing kept. It goes through `recordTimeline`
+   * like every other entry, so a comment and a change live in one history
+   * rather than two lists a screen has to interleave.
+   *
+   * `get` first, so a note cannot be attached to another store's product.
+   */
+  async comment(id: string, message: string): Promise<void> {
+    const product = await this.get(id);
+
+    const text = message.trim();
+    if (text === '') {
+      throw new ProductInvariantError('message', 'a comment needs something in it');
+    }
+    if (text.length > 2000) {
+      throw new ProductInvariantError('message', 'a comment must be shorter than 2000 characters');
+    }
+
+    await this.toolkit.recordTimeline({
+      ownerId: product.id,
+      message: text,
+      changes: [],
+      // Not `system`: this is a person speaking, and the screen says so.
+      kind: 'comment',
+    });
+  }
+
   async setTags(id: string, tags: readonly string[]): Promise<void> {
     await this.get(id);
     if (!this.repository.setTags) {

@@ -540,6 +540,7 @@ export const EN: Catalogue = {
   // Shared chrome.
   'common.back': 'Back',
 
+  'product.timeline.failed': 'That comment could not be saved.',
   'product.metafields.title': 'Custom fields',
   'product.metafields.none': 'This store has not defined any custom fields for products yet.',
   'product.metafields.save': 'Save custom fields',

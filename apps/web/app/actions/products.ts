@@ -13,6 +13,7 @@ import { revalidatePath } from 'next/cache';
 import { ApiError, apiFetch } from '../../lib/api';
 import type {
   ProductDto,
+  ProductHistoryEntryDto,
   ProductImportReportDto,
   ProductMetafieldsDto,
   ProductSeoDto,
@@ -278,5 +279,31 @@ export async function saveProductMetafields(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'Those custom fields could not be saved.' };
+  }
+}
+
+/**
+ * Leaves a note on a product (**B51-001**).
+ *
+ * The timeline panel has had a comment box since it was written and its Post
+ * button called `() => {}`. The response is the whole history, so the panel
+ * shows the note in its place among the changes rather than guessing where it
+ * belongs.
+ */
+export async function commentOnProduct(
+  handle: string,
+  productId: string,
+  message: string,
+): Promise<ActionResult<readonly ProductHistoryEntryDto[]>> {
+  try {
+    const response = await apiFetch<readonly ProductHistoryEntryDto[]>(
+      `/catalog/products/${productId}/comments`,
+      { method: 'POST', body: JSON.stringify({ message }) },
+    );
+    revalidatePath(`/store/${handle}/products/${productId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    return { ok: false, error: 'That comment could not be saved.' };
   }
 }
