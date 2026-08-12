@@ -164,6 +164,8 @@ export function StoreProfileSettings({
     });
 
   const DETAILS = ['name', 'contactEmail', 'contactPhone'] as const;
+
+
   const DEFAULTS = ['timeZone', 'defaultLocale', 'baseCurrency'] as const;
 
   return (
@@ -289,7 +291,7 @@ export function StoreProfileSettings({
             {t('settings.general.languages.help')}
           </Text>
 
-          {(initial.choices.locales as { label: string; value: string }[]).map((choice) => (
+          {languageChoices(initial).map((choice) => (
             <Checkbox
               key={choice.value}
               label={
@@ -400,4 +402,28 @@ export function StoreProfileSettings({
       </SettingsCard>
     </>
   );
+}
+
+/**
+ * The languages to offer, including one this install no longer lists
+ * (**B52-003**).
+ *
+ * A store whose default language predates the closed list — the demo store's
+ * bare `en` — would otherwise see a card with nothing checked and no sign of
+ * the language it actually publishes in. It is shown, locked, and named by the
+ * runtime rather than by a table this file would have to keep true.
+ */
+function languageChoices(profile: StoreProfileDto): { label: string; value: string }[] {
+  const offered = profile.choices.locales as { label: string; value: string }[];
+  if (offered.some((choice) => choice.value === profile.defaultLocale)) return offered;
+
+  let label = profile.defaultLocale;
+  try {
+    label = new Intl.DisplayNames(undefined, { type: 'language' }).of(profile.defaultLocale) ?? label;
+  } catch {
+    // The tag itself is a truthful label; a store that cannot be named is not a
+    // reason to fail the card.
+  }
+
+  return [{ label, value: profile.defaultLocale }, ...offered];
 }

@@ -249,3 +249,39 @@ test('a language listed twice, or cased differently, is one language', () => {
   const messy = applyStoreProfile(PROFILE, { locales: ['fr-CA', 'FR-ca', 'fr-CA'] });
   assert.deepEqual(messy.locales, ['en-US', 'fr-CA']);
 });
+
+// --- a list a store's data predates (B52-003) --------------------------------
+
+test('a legacy value nobody touched does not block saving something else', () => {
+  /**
+   * **B52-003.** The demo store's `default_locale` is the bare tag `en`, which
+   * this install's list does not offer — so every save of its NAME came back
+   * `422 "en" is not a language this install offers`, pointing at a field the
+   * request never sent. A store with data older than a list is not a store
+   * whose merchant should be locked out of their own settings.
+   */
+  const legacy = { ...PROFILE, defaultLocale: 'en', locales: ['en'] };
+  const renamed = applyStoreProfile(legacy, { name: 'Demo Store' });
+
+  assert.doesNotThrow(() => assertStoreProfileValid(renamed, legacy));
+  assert.throws(() => assertStoreProfileValid(renamed), StoreProfileInvalid, 'still refused when it is new');
+});
+
+test('CHANGING a closed-list field still has to choose from the list', () => {
+  const legacy = { ...PROFILE, defaultLocale: 'en', locales: ['en'] };
+  const moved = applyStoreProfile(legacy, { defaultLocale: 'fr-FRA' });
+
+  assert.throws(() => assertStoreProfileValid(moved, legacy), StoreProfileInvalid);
+});
+
+test('a legacy store can still add a language from the list', () => {
+  /**
+   * The half that matters for **B52-005**: the demo store is the only one with
+   * a storefront, and it could not publish a second language until this.
+   */
+  const legacy = { ...PROFILE, defaultLocale: 'en', locales: ['en'] };
+  const bilingual = applyStoreProfile(legacy, { locales: ['fr-CA'] });
+
+  assert.deepEqual(bilingual.locales, ['en', 'fr-CA']);
+  assert.doesNotThrow(() => assertStoreProfileValid(bilingual, legacy));
+});

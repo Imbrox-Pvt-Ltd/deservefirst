@@ -44,6 +44,16 @@ import type { SeoFields } from '../../core/entity-toolkit';
  * is anonymous: there is no permission to check, which means there is no second
  * line of defence if an implementation forgets.
  */
+/** One field of one product in one language, as stored (**B52-005**). */
+export interface ProductTranslationRow {
+  readonly ownerId: string;
+  readonly field: string;
+  readonly locale: string;
+  readonly value: string;
+  readonly status: string;
+  readonly outdated: boolean;
+}
+
 export interface StorefrontData {
   shop(): Promise<ShopRow>;
   /** Theme settings from `config/settings_data.json`, already resolved. */
@@ -69,6 +79,22 @@ export interface StorefrontData {
    * same thing from a page's point of view.
    */
   seoFor?(table: SeoOwnerTable, ownerId: string): Promise<SeoFields>;
+  /**
+   * What these products say in another language (**B52-005**).
+   *
+   * Optional for the same reason `seoFor` is: a data source that predates this
+   * — the theme editor's preview, a test double — simply has no translations,
+   * and every reader already falls back to the source text, which is what an
+   * untranslated field means anyway.
+   *
+   * Raw records rather than resolved values, because the rule for choosing
+   * between `fr-CA` and `fr` and the source lives in core's
+   * `resolveTranslation` and must not be re-implemented per reader.
+   */
+  translationsOfProducts?(
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly ProductTranslationRow[]>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 

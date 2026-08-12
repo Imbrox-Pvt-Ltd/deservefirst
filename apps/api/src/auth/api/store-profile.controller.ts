@@ -147,7 +147,15 @@ export function storeProfileController(
         });
 
         try {
-          assertStoreProfileValid(next);
+          /**
+           * Validated against what is already stored (**B52-003**).
+           *
+           * A closed list applies to what the merchant is CHANGING. Without
+           * `current` here, a store whose data predates one of these lists —
+           * the demo store's bare `en` — is refused on every save of every
+           * other field, pointing at something the request never sent.
+           */
+          assertStoreProfileValid(next, current);
         } catch (error) {
           if (error instanceof StoreProfileInvalid) {
             throw Object.assign(new Error(error.message), {

@@ -40,6 +40,16 @@ export interface DropContext {
   /** Absolute base for URLs a theme renders. */
   readonly baseUrl: string;
   /**
+   * The prefix every path a drop builds hangs off — `/fr-ca`, or `''`
+   * (**B52-005**).
+   *
+   * Here rather than in each drop because a product's URL, a collection's and
+   * an article's must all agree: a French page whose links drop the prefix
+   * sends the shopper back to English on their first click, which would make
+   * the language a property of the URL they typed rather than of the visit.
+   */
+  readonly rootPath?: string;
+  /**
    * Loading related records, already scoped to this store.
    *
    * Typed loosely here because `domain` may not depend on any module's

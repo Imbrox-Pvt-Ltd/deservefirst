@@ -229,6 +229,19 @@ const formTag: TagDefinition = {
         (token ? `<input type="hidden" name="_token" value="${escapeHtml(token)}">` : '') +
         `<input type="hidden" name="form_type" value="${escapeHtml(type)}">` +
         /**
+         * Where a language switch returns to (**B52-005**).
+         *
+         * Emitted by the tag for the same reason `form_type` and the honeypot
+         * are: a theme that forgot it would post a language change with no idea
+         * which page the shopper was on, and every switch would land on the
+         * home page. Only for `localization` — no other form navigates.
+         */
+        (type === 'localization'
+          ? `<input type="hidden" name="return_to" value="${escapeHtml(
+              String(context.get('form_return_to') ?? '/'),
+            )}">`
+          : '') +
+        /**
          * The honeypot, emitted by the tag rather than left to themes.
          *
          * A field only a bot fills in — named plausibly so field-matching

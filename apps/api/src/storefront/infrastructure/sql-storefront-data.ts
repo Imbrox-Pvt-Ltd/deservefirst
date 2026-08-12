@@ -67,7 +67,7 @@ import {
   isRequestToken,
   type SeoOwnerTable,
 } from '../domain';
-import type { StorefrontData } from '../api/storefront-ports';
+import type { ProductTranslationRow, StorefrontData } from '../api/storefront-ports';
 import type {
   ArticleRow,
   CartRow,
@@ -172,6 +172,10 @@ export class SqlStorefrontData implements StorefrontData {
         'products',
         'products_seo',
         'products_tags',
+        // A product's other languages (**B52-005**). Declared here for the
+        // reason B31-002 taught this file: the list must be complete or the
+        // guard refuses the query at runtime, naming both fixes.
+        'products_translations',
         'request_lines',
         'requests',
         'url_redirects',
@@ -1129,6 +1133,46 @@ export class SqlStorefrontData implements StorefrontData {
       };
     }
     return tree;
+  }
+
+  /**
+   * What these products say in another language (**B52-005**).
+   *
+   * One query for a whole page's products rather than one per card: a
+   * collection of forty renders forty titles, and forty round trips to show one
+   * page is how a translated storefront becomes slower than an untranslated
+   * one and gets turned off.
+   *
+   * The whole fallback CHAIN is fetched, not one locale — `fr-CA` falls back to
+   * `fr` before it falls back to the source — and `resolveTranslation` in core
+   * decides which record wins. Doing that here in SQL would be a second
+   * implementation of a rule the toolkit already owns.
+   *
+   * `status` is not filtered here for the same reason: core returns published
+   * records only, and a filter in both places is one that can disagree with
+   * itself.
+   */
+  async translationsOfProducts(
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly ProductTranslationRow[]> {
+    if (ownerIds.length === 0 || locales.length === 0) return [];
+
+    const rows = await this.query
+      .table<Row>('products_translations')
+      .select('owner_id', 'field', 'locale', 'value', 'status', 'outdated')
+      .whereIn('owner_id', [...ownerIds])
+      .whereIn('locale', [...locales])
+      .get();
+
+    return rows.map((row) => ({
+      ownerId: String(row.owner_id),
+      field: String(row.field),
+      locale: String(row.locale),
+      value: String(row.value ?? ''),
+      status: String(row.status ?? 'published'),
+      outdated: Boolean(row.outdated),
+    }));
   }
 
   /**

@@ -55,6 +55,12 @@ import {
   DEFAULT_PRIORITY,
   lookupDrop,
   matchRoute,
+  alternateLocaleLinks,
+  localeUrlFor,
+  localizationDrop,
+  resolveLocalePath,
+  type LocaleRoute,
+  type StoreLanguages,
   pageDrop,
   paginateDrop,
   productDrop,
@@ -95,6 +101,7 @@ import {
 } from '../domain';
 import {
   PageRenderer,
+  translatedData,
   renderContentForHeader,
   renderCheckoutPage,
   renderOrderConfirmationPage,
@@ -502,22 +509,40 @@ export class StorefrontHandler {
       };
     }
 
-    return withRequestContext(storefrontContext(store.storeId), () =>
-      input.method === 'POST'
-        ? input.path.startsWith('/checkout')
-          ? this.checkoutPost(store, input)
-          : /**
-             * `/cart` itself as well as `/cart/…`. The exact path is where every
-             * theme's cart form posts, and matching only the prefix with a
-             * slash sent it to the generic form handler, which refused it for
-             * carrying no `form_type` — "that form is not one this store
-             * accepts", on the store's own cart form.
-             */
-            input.path === '/cart' || input.path.startsWith('/cart/')
-          ? this.mutateRequest(store, input, canonicalPathOf(input.path))
-          : this.submit(store, input)
-        : this.serveCached(store, input),
-    );
+    return withRequestContext(storefrontContext(store.storeId), async () => {
+      if (input.method !== 'POST') return this.serveCached(store, input);
+
+      /**
+       * A POST from a translated page carries the language in its action
+       * (**B52-005**).
+       *
+       * `routes.cart_url` is `/fr-ca/cart` on a French page — deliberately, so
+       * the shopper stays in French — and this branch matched `/cart` exactly.
+       * Without stripping it here, a French shopper adding to their cart landed
+       * in the generic form handler and was told their form was not one this
+       * store accepts.
+       */
+      const posted = canonicalPathOf(input.path);
+      const languages = looksLocalised(posted) ? await this.languagesOf(store) : null;
+      const route = languages
+        ? resolveLocalePath(posted, languages)
+        : ({ locale: '', prefix: '', path: posted, redirectTo: null } as LocaleRoute);
+
+      if (route.path.startsWith('/checkout')) return this.checkoutPost(store, input);
+
+      /**
+       * `/cart` itself as well as `/cart/…`. The exact path is where every
+       * theme's cart form posts, and matching only the prefix with a slash sent
+       * it to the generic form handler, which refused it for carrying no
+       * `form_type` — "that form is not one this store accepts", on the store's
+       * own cart form.
+       */
+      if (route.path === '/cart' || route.path.startsWith('/cart/')) {
+        return this.mutateRequest(store, input, route.path, route.prefix);
+      }
+
+      return this.submit(store, input);
+    });
   }
 
   /**
@@ -636,7 +661,45 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
-    const path = input.path.split('?')[0] ?? '/';
+    const requested = input.path.split('?')[0] ?? '/';
+
+    /**
+     * Which language this URL asks for, before anything reads the path
+     * (**B52-005**).
+     *
+     * First, so every rule below — assets, sections, redirects, the sitemap,
+     * routing — sees the path it was written for and none of them has to learn
+     * that languages exist. `route.path` is that path; `input.path` keeps the
+     * prefix, because a theme's `request.path` and its filter links must stay
+     * in the language the shopper is reading.
+     *
+     * The store's languages cost a query, so they are only asked for when the
+     * first segment could be a language at all. `/assets/theme.css` cannot be:
+     * a tag is two or three letters, and "assets" is six.
+     */
+    const languages = looksLocalised(requested) ? await this.languagesOf(store) : null;
+    const route = languages
+      ? resolveLocalePath(requested, languages)
+      : ({ locale: '', prefix: '', path: requested, redirectTo: null } as LocaleRoute);
+
+    /**
+     * One page, one URL — the same rule the canonical host redirect above
+     * follows, one level down. The default language's own prefix and a prefix
+     * in the wrong case are both a second address for a page that has one.
+     */
+    if (route.redirectTo !== null) {
+      return {
+        status: 301,
+        headers: {
+          ...SECURITY_HEADERS,
+          location: input.query === '' ? route.redirectTo : `${route.redirectTo}?${input.query}`,
+        },
+        body: '',
+        cacheKey: null,
+      };
+    }
+
+    const path = route.path;
 
     /**
      * A theme's own files, before anything else looks at the path.
@@ -705,14 +768,23 @@ export class StorefrontHandler {
     if (destination !== null) {
       return {
         status: 301,
-        headers: { ...SECURITY_HEADERS, location: destination },
+        headers: {
+          ...SECURITY_HEADERS,
+          /**
+           * A merchant's rule is written for the shop, not for one language,
+           * so the reader stays where they were reading (**B52-005**). A rule
+           * that sent a French visitor to the English page would undo the
+           * language they chose, on every renamed handle.
+           */
+          location: `${route.prefix}${destination}`,
+        },
         body: '',
         // A permanent redirect is cacheable; the destination decides its own.
-        cacheKey: path,
+        cacheKey: `${route.prefix}${path}`,
       };
     }
 
-    return this.renderPage(store, input, path);
+    return this.renderPage(store, input, path, undefined, route);
   }
 
   /**
@@ -776,6 +848,18 @@ export class StorefrontHandler {
     const errors = validateSubmission(admitted.formType, admitted.fields);
     if (errors.length > 0) {
       return this.rerenderWithErrors(store, input, path, errors);
+    }
+
+    /**
+     * Changing language is navigation, not a message (**B52-005**).
+     *
+     * Handled before the submissions port is required, because a store with no
+     * way to receive an enquiry can still be read in French — refusing a
+     * language switch with "this store is not accepting messages" would be an
+     * error message about the wrong thing entirely.
+     */
+    if (admitted.formType === 'localization') {
+      return this.switchLanguage(store, admitted.fields);
     }
 
     if (!store.submissions) {
@@ -849,6 +933,65 @@ export class StorefrontHandler {
   }
 
   /**
+   * A shopper choosing a language (**B52-005**).
+   *
+   * The other half of the selection model: the prefix is how a language is
+   * ADDRESSED, and this is how it is CHOSEN. The reference theme's switcher
+   * posts `locale_code` to `/localization`, and until this batch the platform
+   * answered "that is not available on this store yet" — the form was admitted
+   * and then refused, which is the worst of both.
+   *
+   * A 303 to the same page in the new language, so a refresh does not re-post
+   * and the URL the shopper ends on is the URL of the page they are reading —
+   * which is the whole point of a prefix over a cookie.
+   *
+   * A code the store does not publish is not an error page. It cannot happen
+   * from the switcher, which only offers the store's own languages, and the
+   * honest answer to a hand-made request is the shop in its own language rather
+   * than a refusal a shopper cannot act on. Nothing is stored either way, so
+   * there is no state to be wrong (§4.9.4 — this adds no merchant-visible
+   * refusal).
+   */
+  private async switchLanguage(
+    store: ResolvedStore,
+    fields: Readonly<Record<string, string>>,
+  ): Promise<StorefrontResponse> {
+    const languages = await this.languagesOf(store);
+    const wanted = (fields.locale_code ?? '').trim();
+
+    /**
+     * Only a path from this storefront, and only a path.
+     *
+     * `return_to` arrives in a form body, which anyone can write: a value like
+     * `https://example.test/` would turn the language switcher into an open
+     * redirect. Anything not starting with a single `/` is replaced by the
+     * home page, and `//host` — a protocol-relative URL — is caught by the
+     * second character being a slash.
+     */
+    const raw = (fields.return_to ?? '/').trim();
+    const safe = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+    const current = resolveLocalePath(safe.split('?')[0] ?? '/', languages);
+
+    const target = languages.locales.some(
+      (entry) => entry.toLowerCase() === wanted.toLowerCase(),
+    )
+      ? wanted
+      : languages.defaultLocale;
+
+    return {
+      status: 303,
+      headers: {
+        ...SECURITY_HEADERS,
+        location: localeUrlFor(current.path, target, languages),
+        // A redirect that depends on what was posted must not be cached.
+        'cache-control': 'no-store',
+      },
+      body: '',
+      cacheKey: null,
+    };
+  }
+
+  /**
    * Post/Redirect/Get, so a refresh does not resubmit.
    *
    * The outcome is a query parameter the theme reads — `request.params.posted`
@@ -901,6 +1044,14 @@ export class StorefrontHandler {
     path: string,
     /** Set when re-rendering after a failed submission. */
     formState?: Record<string, unknown>,
+    /**
+     * Which language this page is in (**B52-005**).
+     *
+     * Optional so the one caller that has no path to speak of — a re-render
+     * after a failed form — behaves exactly as it did: the store's own
+     * language, no prefix, no alternates.
+     */
+    route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const match = store.closed ? ({ pageType: 'password' } as RouteMatch) : matchRoute(path);
 
@@ -910,6 +1061,26 @@ export class StorefrontHandler {
     const shop = await store.data.shop();
     const access = readableParams(input.query);
     const budget = createLookupBudget();
+
+    /**
+     * The languages this store publishes in, and the one this page is in
+     * (**B52-005**).
+     *
+     * Derived from the shop row that was going to be read anyway. `locale` is
+     * the store's own language unless a prefix asked for another, which is what
+     * makes every page below this line locale-aware without a second branch.
+     */
+    const languages = languagesOf(shop);
+    const locale = route?.locale && route.locale !== '' ? route.locale : languages.defaultLocale;
+    const prefix = route?.prefix ?? '';
+    /**
+     * The catalogue in that language (**B52-005**).
+     *
+     * A decorator rather than a flag threaded through every reader — see
+     * `translated-data.ts`. It returns the reader unchanged for the store's own
+     * language, so an untranslated shop pays nothing for this.
+     */
+    const data = translatedData(store.data, locale, languages.defaultLocale);
 
     /**
      * One nonce per render, and never reused.
@@ -935,7 +1106,10 @@ export class StorefrontHandler {
       currency: shop.currency as never,
       ...assetBases(publicOrigin),
       assetVersion: store.themeVersion ?? undefined,
-      translations: await this.translationsFor(store),
+      // The THEME's own wording, in the same language as the shop's
+      // (**B52-005**) — `t` filters resolved from `locales/fr.json` when there
+      // is one, and from the theme's default when there is not.
+      translations: await this.translationsFor(store, locale),
       nonce,
     });
 
@@ -976,14 +1150,24 @@ export class StorefrontHandler {
       onMissingProperty: DROP_AUDIT,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
-      locale: 'en',
+      locale,
       baseUrl: publicOrigin,
-      load: loadersFor(store.data, view),
+      /**
+       * Every URL a drop builds keeps the language (**B52-005**).
+       *
+       * Without it a French collection's cards link to `/products/…` and the
+       * first click a shopper makes puts them back in English — the model
+       * would be a prefix that only survives typed URLs.
+       */
+      rootPath: prefix,
+      load: loadersFor(data, view),
     });
 
     // Built before the engine, because the drops become its globals.
+    // The store with its catalogue already in this language — see above.
     const { scope, found } = await this.scopeFor(
-      store, match, drops, budget, shop, input, access, view, personal,
+      { ...store, data }, match, drops, budget, shop, input, access, view, personal,
+      { locale, prefix, languages },
     );
 
     /**
@@ -1027,6 +1211,15 @@ export class StorefrontHandler {
     scope.content_security_policy_nonce = nonce ?? '';
 
     /**
+     * Where a language switch comes back to (**B52-005**).
+     *
+     * The page the shopper is on, prefix included — the switcher strips the old
+     * language and applies the new one, so a French product page becomes the
+     * German one rather than the German home page.
+     */
+    scope.form_return_to = input.path;
+
+    /**
      * The drops are GLOBALS, not render scope.
      *
      * `{% render %}` isolates its scope: a snippet sees nothing its caller had.
@@ -1055,7 +1248,20 @@ export class StorefrontHandler {
      * theme's layout has no `<title>` tag at all. Passing an empty string, as
      * this did at first, produces a page with no title anywhere in it.
      */
-    const canonicalUrl = `https://${shop.domain}${canonicalPath(match)}`;
+    /**
+     * The canonical URL, in this page's own language (**B52-005**).
+     *
+     * A translated page is a page, not a copy: pointing `/fr-ca/products/x` at
+     * the English URL would tell search engines to index only the English one
+     * and drop the French from results the merchant translated it to win. The
+     * ALTERNATES below are what tie the two together.
+     */
+    const canonicalUrl = `https://${shop.domain}${prefix}${canonicalPath(match)}`;
+    const alternates = alternateLocaleLinks(
+      canonicalPath(match),
+      languages,
+      `https://${shop.domain}`,
+    );
     const record = scope.product as { title?: string; description?: string } | undefined;
 
     const page = await renderer.render({
@@ -1066,6 +1272,9 @@ export class StorefrontHandler {
           title: String(scope.page_title ?? shop.name),
           description: record?.description ?? null,
           canonical: canonicalUrl,
+          // Every language this page exists in, so the French page is read as
+          // the French version rather than as a thin copy (**B52-005**).
+          alternates,
           shopName: shop.name,
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
@@ -1075,9 +1284,9 @@ export class StorefrontHandler {
               designMode: input.designMode ?? false,
               // The path this storefront is served from. One value, shared with
               // `routes.root_url`, so a theme reading either gets the same answer.
-              root: '/',
+              root: prefix === '' ? '/' : prefix,
               currency: shop.currency,
-              locale: 'en',
+              locale,
             },
             // Carries the render's own nonce, so the tag survives a CSP that
             // forbids inline script.
@@ -1198,33 +1407,57 @@ export class StorefrontHandler {
        * `private` rather than `public` for the same reason: a proxy between us
        * and the browser must not keep it either.
        */
+      /**
+       * The LANGUAGE is part of the key (**B52-005**).
+       *
+       * `path` here is the path with the prefix taken off, because that is what
+       * routing needed. Keying on it would store the French page and serve it
+       * to the next English visitor — a cache that mixes languages is worse
+       * than one that mixes nothing, because the merchant sees the right page
+       * and the shopper does not.
+       */
       cacheKey:
-        status === 200 && !personal.touched() ? cacheKeyFor(path, input.query, varyKeys) : null,
+        status === 200 && !personal.touched()
+          ? cacheKeyFor(`${prefix}${path}`, input.query, varyKeys)
+          : null,
       cacheVary: varyKeys,
       nonce,
     };
   }
 
+  /** Which languages this store publishes in (**B52-005**). */
+  private async languagesOf(store: ResolvedStore): Promise<StoreLanguages> {
+    return languagesOf(await store.data.shop());
+  }
+
   /**
-   * The theme's own wording, read once per version.
+   * The theme's own wording, read once per version AND LANGUAGE.
    *
    * Cached because a locale file is hundreds of keys and re-reading and
    * re-flattening it per request would be real work for a value that cannot
    * change without the version changing. Keyed by version reference for that
    * reason — a publish produces a new one, so the cache cannot go stale.
    *
+   * The key gained the locale with **B52-005**: the theme ships `en.default.json`
+   * beside `fr.json`, and one cache entry per version would have served the
+   * first language asked for to every other. `localeFileFor` already chose a
+   * file by locale and was always handed the literal `'en'`.
+   *
    * A theme with no locale files renders with none, which is how the storefront
    * behaved before this existed. Refusing to serve a page over a missing
    * translation file would be worse than the missing translations.
    */
-  private async translationsFor(store: ResolvedStore): Promise<Record<string, string>> {
-    const key = store.themeVersion ?? store.storeId;
+  private async translationsFor(
+    store: ResolvedStore,
+    locale = 'en',
+  ): Promise<Record<string, string>> {
+    const key = `${store.themeVersion ?? store.storeId}::${locale}`;
     const cached = this.translations.get(key);
     if (cached) return cached;
 
     let loaded: Record<string, string> = {};
     try {
-      const file = localeFileFor(await store.theme.list('locales'), 'en');
+      const file = localeFileFor(await store.theme.list('locales'), locale);
       if (file) {
         const contents = await store.theme.read(`locales/${file}`);
         if (contents) loaded = flattenTranslations(JSON.parse(contents));
@@ -1281,8 +1514,22 @@ export class StorefrontHandler {
     access: ReturnType<typeof readableParams>,
     view?: CollectionView,
     personal: PersonalData = neverPersonal(),
+    /**
+     * Which language this page is in, and what else the store publishes
+     * (**B52-005**).
+     *
+     * Defaulted so the callers that render a section rather than a page — the
+     * recommendations and suggestion endpoints — keep the behaviour they had:
+     * the store's own language and no prefix.
+     */
+    localeState: { locale: string; prefix: string; languages: StoreLanguages | null } = {
+      locale: '',
+      prefix: '',
+      languages: null,
+    },
   ): Promise<{ scope: Record<string, unknown>; found: boolean }> {
     const data = store.data;
+    const activeLocale = localeState.locale === '' ? 'en' : localeState.locale;
 
     /**
      * The page number comes from the URL, once, and everything uses this value.
@@ -1318,7 +1565,9 @@ export class StorefrontHandler {
           host: input.host,
           origin: `https://${shop.domain}`,
           pageType: match.pageType,
-          locale: 'en',
+          // The language this page is being read in (**B52-005**), which is
+          // what a theme echoes into `<html lang>`.
+          locale: activeLocale,
           currency: shop.currency,
           designMode: input.designMode ?? false,
           queryString: input.query,
@@ -1345,8 +1594,15 @@ export class StorefrontHandler {
        * Themes write `<link rel="canonical" href="{{ canonical_url }}">`
        * themselves. Leaving it unset rendered `href=""` on every page — a
        * canonical pointing nowhere, which is worse than omitting the tag.
+       *
+       * **In this page's own language** (**B52-005**). The first version of
+       * that change prefixed the handler's own `canonicalUrl` variable — which
+       * feeds `content_for_header`, and this platform deliberately emits no
+       * canonical there because the theme does. So the French page carried the
+       * ENGLISH canonical: correct-looking code, one shape written and another
+       * read, found by reading the rendered head rather than the diff.
        */
-      canonical_url: `https://${shop.domain}${canonicalPath(match)}`,
+      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}`,
       /**
        * Empty here and filled per page below, the same shape `page_title` has.
        *
@@ -1362,8 +1618,32 @@ export class StorefrontHandler {
        * Absent, every `{{ routes.cart_url }}` rendered empty — and the theme
        * puts them into a JavaScript config on every page, so its scripts were
        * fetching `''`, which is the current page.
+       *
+       * Every path hangs off the language this page is being read in
+       * (**B52-005**). `routes.root` has existed since the drop was written,
+       * documented for exactly this, and was never set — so a French page's
+       * cart, search and collection links all pointed back into English.
        */
-      routes: routesDrop({}, drops),
+      routes: routesDrop({ root: localeState.prefix }, drops),
+      /**
+       * The language picker's own data (**B52-005**).
+       *
+       * `localization` has existed since the drops were written and was never
+       * put in scope, so the reference theme's switcher — which renders only
+       * when `localization.available_languages.size > 1` — was invisible on
+       * every store on this platform. It carries the merchant's real list now,
+       * and the form it posts is handled at `/localization`.
+       */
+      localization: localizationDrop(
+        {
+          country: { isoCode: 'US', name: 'United States' },
+          language: languageRowFor(activeLocale, activeLocale),
+          availableLanguages: (localeState.languages?.locales ?? [activeLocale]).map((entry) =>
+            languageRowFor(entry, activeLocale),
+          ),
+        },
+        drops,
+      ),
       /**
        * The list this visitor has been building, on EVERY page.
        *
@@ -1961,6 +2241,8 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     path: string,
+    /** The language the shopper is in, so they stay in it (**B52-005**). */
+    prefix = '',
   ): Promise<StorefrontResponse> {
     /**
      * A cross-site POST is refused outright.
@@ -2059,9 +2341,17 @@ export class StorefrontHandler {
       return text(404, 'No such endpoint.');
     }
 
+    /**
+     * Back where they were, in the language they were reading (**B52-005**).
+     *
+     * A French shopper adding to their cart used to land on the English cart —
+     * their chosen language undone by the platform's own redirect. `return_to`
+     * already carries the prefix when the theme sends one; the fallback has to
+     * add it.
+     */
     const back = typeof fields.return_to === 'string' && fields.return_to.startsWith('/')
       ? fields.return_to
-      : '/cart';
+      : `${prefix}/cart`;
 
     const headers: Record<string, string> = {
       ...SECURITY_HEADERS,
@@ -2485,6 +2775,65 @@ function originOf(
   const scheme = input.scheme ?? 'https';
   const host = String(input.host ?? '').split(',')[0]!.trim().toLowerCase();
   return host === '' ? `https://${canonicalDomain}` : `${scheme}://${host}`;
+}
+
+/**
+ * The languages a store publishes in, from the shop row (**B52-005**).
+ *
+ * `enabled_locales` became honest in Batch 52 — it had always reported one
+ * entry — and this is the reader that turns it into the routing model. A store
+ * with nothing recorded publishes in its own language, which is what every
+ * store on this platform did until now.
+ */
+function languagesOf(shop: {
+  readonly enabledLocales?: readonly string[] | null;
+}): StoreLanguages {
+  const locales = (shop.enabledLocales ?? []).filter((entry) => entry.trim() !== '');
+  const defaultLocale = locales[0] ?? 'en';
+  return { locales: locales.length > 0 ? locales : [defaultLocale], defaultLocale };
+}
+
+/**
+ * Whether a path is worth asking the store's languages about.
+ *
+ * A syntactic pre-check, so an asset request does not pay for a database read
+ * to discover that `assets` is not a language. Two or three letters, optionally
+ * with a region — the same shape `resolveLocalePath` compares against the
+ * store's list, kept deliberately loose because the list is the authority.
+ */
+function looksLocalised(path: string): boolean {
+  const segment = /^\/([^/?#]+)/.exec(path)?.[1];
+  return segment !== undefined && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(segment);
+}
+
+/**
+ * A language as a picker renders it: its code, and its name in its own words.
+ *
+ * `Intl` rather than a table, for the reason the admin panel's does — a second
+ * list of what to call each language is one more thing to keep true, and the
+ * runtime already knows. The endonym is what a switcher must show: a picker
+ * labelled in a language the shopper cannot read is not a picker.
+ */
+function languageRowFor(locale: string, current: string): {
+  isoCode: string;
+  endonym: string;
+  name: string;
+  primary: boolean;
+} {
+  const name = (inLocale: string | undefined): string => {
+    try {
+      return new Intl.DisplayNames(inLocale ? [inLocale] : undefined, { type: 'language' }).of(locale) ?? locale;
+    } catch {
+      return locale;
+    }
+  };
+
+  return {
+    isoCode: locale,
+    endonym: name(locale),
+    name: name(current),
+    primary: locale === current,
+  };
 }
 
 function normaliseHost(host: string): string {

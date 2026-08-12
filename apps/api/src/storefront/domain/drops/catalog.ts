@@ -470,7 +470,7 @@ export const productDrop = defineDrop<ProductRow>('product', {
     return first ? mediaDrop(imageAsMedia(first), context) : null;
   },
 
-  url: (product) => `/products/${product.handle}`,
+  url: (product, context) => `${context.rootPath ?? ''}/products/${product.handle}`,
   created_at: (product) => isoOrNull(product.createdAt),
   updated_at: (product) => isoOrNull(product.updatedAt),
   published_at: (product) => isoOrNull(product.publishedAt),
@@ -482,7 +482,7 @@ export const collectionDrop = defineDrop<CollectionRow>('collection', {
   handle: (collection) => collection.handle,
   title: (collection) => collection.title,
   description: (collection) => collection.description ?? '',
-  url: (collection) => `/collections/${collection.handle}`,
+  url: (collection, context) => `${context.rootPath ?? ''}/collections/${collection.handle}`,
   updated_at: (collection) => isoOrNull(collection.updatedAt),
 
   image: async (collection, context) => {

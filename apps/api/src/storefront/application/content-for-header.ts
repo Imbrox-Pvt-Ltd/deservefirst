@@ -42,6 +42,20 @@ export interface HeaderInput {
   /** JSON-LD objects, built by `structured-data.ts`. */
   readonly structuredData?: readonly Record<string, unknown>[];
   readonly locale?: string;
+  /**
+   * Every language this page exists in (**B52-005**).
+   *
+   * The one exception to "the theme emits the tags", and the exception has a
+   * reason rather than an excuse: no theme in this compatibility family emits
+   * `hreflang` alternates, because until this batch no platform in it could
+   * tell a theme what the alternatives were. There is therefore nothing to
+   * duplicate — unlike `<title>` and `canonical`, where the theme's own tag was
+   * already there and ours made two.
+   *
+   * Empty for a store publishing in one language, which is most of them, and
+   * empty means nothing is emitted at all.
+   */
+  readonly alternates?: readonly { readonly hreflang: string; readonly href: string }[];
   /** `product`, `article`, or the default `website`. */
   readonly openGraphType?: string;
   /**
@@ -72,10 +86,24 @@ export interface HeaderInput {
  * canonicals ignores both.
  */
 export function renderContentForHeader(input: HeaderInput): string {
-  const global = input.themeGlobal;
-  if (!global) return '';
+  /**
+   * The alternates, when there are any (**B52-005**).
+   *
+   * Escaped like anything else that reaches markup: a locale tag comes from the
+   * store's own list and a URL from a handle, and "it cannot contain a quote"
+   * is exactly the assumption that stops being true later.
+   */
+  const alternates = (input.alternates ?? [])
+    .map(
+      (link) =>
+        `<link rel="alternate" hreflang="${escapeHtml(link.hreflang)}" href="${escapeHtml(link.href)}">`,
+    )
+    .join('');
 
-  return renderThemeGlobal(global.declared, global.facts, global.nonce);
+  const global = input.themeGlobal;
+  if (!global) return alternates;
+
+  return alternates + renderThemeGlobal(global.declared, global.facts, global.nonce);
 }
 
 /**

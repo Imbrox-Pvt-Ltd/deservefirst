@@ -18,3 +18,4 @@ export * from './domain-service';
 export * from './theme-install';
 export * from './checkout-page';
 export * from './redirect-service';
+export * from './translated-data';

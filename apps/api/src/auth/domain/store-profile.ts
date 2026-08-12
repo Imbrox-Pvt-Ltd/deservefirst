@@ -149,7 +149,28 @@ const has = (list: readonly { value: string }[], value: string) =>
  */
 const looksLikeEmail = (value: string) => /^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(value);
 
-export function assertStoreProfileValid(profile: StoreProfile): void {
+/**
+ * Checks a profile before it is stored.
+ *
+ * **B52-003 is why `previous` exists.** The closed lists below say what an
+ * install OFFERS, and applying them to a value nobody touched turns a legacy
+ * row into a screen that cannot be used at all: the demo store's
+ * `default_locale` is the bare tag `en`, which this list does not offer, so
+ * every save of its name, its contact email or its address came back
+ * `422 "en" is not a language this install offers` — pointing at a field the
+ * request never sent. A store with data older than a list is not a store whose
+ * merchant should be locked out of their own settings.
+ *
+ * So a closed list is enforced on what the merchant is CHANGING. Keeping a
+ * legacy value is allowed; choosing a new one means choosing from the list.
+ * `previous` absent means everything is new, which is what a store being
+ * created is.
+ */
+export function assertStoreProfileValid(profile: StoreProfile, previous?: StoreProfile): void {
+  /** Whether this field is what it already was — see the note above. */
+  const unchanged = (field: 'timeZone' | 'defaultLocale' | 'baseCurrency'): boolean =>
+    previous !== undefined && previous[field] === profile[field];
+
   const name = profile.name.trim();
   if (name === '') {
     throw new StoreProfileInvalid('name', 'A store needs a name — it is what staff and customers see.');
@@ -165,10 +186,10 @@ export function assertStoreProfileValid(profile: StoreProfile): void {
     );
   }
 
-  if (!has(TIME_ZONES, profile.timeZone)) {
+  if (!unchanged('timeZone') && !has(TIME_ZONES, profile.timeZone)) {
     throw new StoreProfileInvalid('timeZone', `"${profile.timeZone}" is not a time zone this install offers.`);
   }
-  if (!has(LOCALES, profile.defaultLocale)) {
+  if (!unchanged('defaultLocale') && !has(LOCALES, profile.defaultLocale)) {
     throw new StoreProfileInvalid('defaultLocale', `"${profile.defaultLocale}" is not a language this install offers.`);
   }
   /**
@@ -180,13 +201,17 @@ export function assertStoreProfileValid(profile: StoreProfile): void {
    * back. The default is always in the list by construction, so it is not
    * checked twice.
    */
+  const kept = new Set(previous?.locales ?? []);
   for (const locale of profile.locales) {
-    if (!has(LOCALES, locale)) {
+    // A language the store already published stays published (**B52-003**),
+    // including the default that was folded in from a legacy row. Adding one
+    // means choosing from the list.
+    if (!kept.has(locale) && !has(LOCALES, locale)) {
       throw new StoreProfileInvalid('locales', `"${locale}" is not a language this install offers.`);
     }
   }
 
-  if (!has(CURRENCIES, profile.baseCurrency)) {
+  if (!unchanged('baseCurrency') && !has(CURRENCIES, profile.baseCurrency)) {
     throw new StoreProfileInvalid('baseCurrency', `"${profile.baseCurrency}" is not a currency this install offers.`);
   }
 

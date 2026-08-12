@@ -91,7 +91,7 @@ export const pageDrop = defineDrop<PageRow>('page', {
   title: (page) => page.title,
   content: (page) => page.body ?? '',
   author: (page) => page.author ?? '',
-  url: (page) => `/pages/${page.handle}`,
+  url: (page, context) => `${context.rootPath ?? ''}/pages/${page.handle}`,
   template_suffix: (page) => page.templateSuffix ?? null,
   published_at: (page) => isoOrNull(page.publishedAt),
   created_at: (page) => isoOrNull(page.createdAt),
@@ -194,7 +194,8 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
       | ((id: string) => BlogRow | null | Promise<BlogRow | null>)
       | undefined;
     const handle = (await load?.(article.blogId))?.handle;
-    return handle ? `/blogs/${handle}/${article.handle}` : `/articles/${article.handle}`;
+    const root = context.rootPath ?? '';
+    return handle ? `${root}/blogs/${handle}/${article.handle}` : `${root}/articles/${article.handle}`;
   },
   /**
    * When the post was written, as distinct from when it went live.
@@ -240,14 +241,14 @@ export const policyDrop = defineDrop<PolicyRow>('policy', {
   /** The rendered policy. Themes test it for blank before linking. */
   body: (policy) => policy.body ?? '',
   handle: (policy) => policy.handle,
-  url: (policy) => `/policies/${policy.handle}`,
+  url: (policy, context) => `${context.rootPath ?? ''}/policies/${policy.handle}`,
 });
 
 export const blogDrop = defineDrop<BlogRow>('blog', {
   id: (blog) => blog.id,
   handle: (blog) => blog.handle,
   title: (blog) => blog.title,
-  url: (blog) => `/blogs/${blog.handle}`,
+  url: (blog, context) => `${context.rootPath ?? ''}/blogs/${blog.handle}`,
   comments_enabled: (blog) => (blog.commentPolicy ?? 'closed') !== 'closed',
   moderated: (blog) => blog.commentPolicy === 'moderated',
 
