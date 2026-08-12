@@ -19,6 +19,7 @@ import type {
   MetaobjectFieldDto,
   PageDto,
   PageSeoDto,
+  ProductTranslationsDto,
 } from '../../lib/types';
 
 export interface ActionResult<T> {
@@ -26,6 +27,9 @@ export interface ActionResult<T> {
   readonly data?: T;
   readonly error?: string;
   readonly conflict?: boolean;
+  /** The refusal's catalogue key and values (§4.9.4 / §9.24). */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 async function call<T>(
@@ -246,5 +250,51 @@ export async function savePageSeo(
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     return { ok: false, error: 'Could not save the search listing.' };
+  }
+}
+
+/**
+ * This page in one of the store's other languages (**B54-005**).
+ *
+ * The API has served this pair since Batch 54 and only the product and
+ * collection SCREENS could reach it, so translating a page meant calling the
+ * endpoint by hand — a capability that exists and cannot be used is the same
+ * shape as a panel that saves nowhere, seen from the other side.
+ */
+export async function readPageTranslations(
+  pageId: string,
+  locale: string,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/pages/${pageId}/translations?locale=${encodeURIComponent(locale)}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return { ok: false, error: 'Those translations could not be read.' };
+  }
+}
+
+export async function savePageTranslations(
+  handle: string,
+  pageId: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<ActionResult<ProductTranslationsDto>> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/pages/${pageId}/translations`,
+      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+    );
+    revalidatePath(`/store/${handle}/pages/${pageId}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return { ok: false, error: 'Those translations could not be saved.' };
   }
 }

@@ -13,7 +13,12 @@ import {
   type PageRevisionEntry,
 } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
-import type { FileDto, PageDto, PageSeoDto } from '../../../../../lib/types';
+import type {
+  FileDto,
+  PageDto,
+  PageSeoDto,
+  ProductTranslationsDto,
+} from '../../../../../lib/types';
 
 export default async function PageDetail({
   params,
@@ -71,6 +76,20 @@ export default async function PageDetail({
       revisions = [];
     }
 
+    /**
+     * The store's languages and this page's text in the first of them
+     * (**B54-005**). Same rule as the reads above: worth showing, never worth
+     * blocking an edit for.
+     */
+    let translations: ProductTranslationsDto | null = null;
+    try {
+      translations = (
+        await apiFetch<ProductTranslationsDto>(`/content/pages/${id}/translations`)
+      ).data;
+    } catch {
+      translations = null;
+    }
+
     return (
       <PageEditor
         handle={handle}
@@ -79,6 +98,7 @@ export default async function PageDetail({
         seo={seo}
         history={history}
         revisions={revisions}
+        translations={translations}
       />
     );
   } catch (error) {

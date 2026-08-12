@@ -306,6 +306,11 @@ export const EN: Catalogue = {
   'collection.field.description': 'Description',
   'collection.field.handle': 'Handle',
   'article.seo.fieldTitle': 'Post title',
+  'page.field.body': 'Content',
+  'article.field.title': 'Title',
+  'article.field.body': 'Body',
+  'article.field.excerpt': 'Excerpt',
+  'article.field.handle': 'Handle',
   'page.seo.save': 'Save search listing',
   'page.seo.error': 'That did not save',
 
@@ -556,6 +561,20 @@ export const EN: Catalogue = {
   'product.translations.title': 'Translations',
   'product.translations.none':
     'This store publishes in {language} only. Add another language in Settings to translate this product.',
+  /**
+   * One sentence per entity rather than a noun interpolated into a shared one.
+   *
+   * French agrees the article with the noun's gender — ce produit, cette
+   * collection, cet article — so a template with a `{entity}` hole produces
+   * text no French speaker would write. Four short sentences are cheaper than
+   * a grammar engine, and they are what a translator can actually work with.
+   */
+  'collection.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this collection.',
+  'page.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this page.',
+  'article.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this post.',
   'product.translations.save': 'Save translations',
   'product.translations.saved': 'Translations saved',
   'product.translations.failed': 'Those translations could not be saved.',

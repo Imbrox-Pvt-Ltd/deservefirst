@@ -723,7 +723,7 @@ export class StorefrontHandler {
      * `matchRoute` would spend a lookup deciding it is not a product either.
      */
     if (path === '/recommendations/products') {
-      return this.recommendations(store, input);
+      return this.recommendations(store, input, route);
     }
 
     /**
@@ -733,7 +733,7 @@ export class StorefrontHandler {
      * theme names one of its OWN sections and gets that section's markup back.
      */
     if (path === '/search/suggest') {
-      return this.suggest(store, input);
+      return this.suggest(store, input, route);
     }
 
     if (path.startsWith('/checkout/')) {
@@ -749,7 +749,7 @@ export class StorefrontHandler {
      */
     const variantMatch = /^\/variants\/([A-Za-z0-9_-]+)\/?$/.exec(path);
     if (variantMatch) {
-      return this.variantSection(store, input, variantMatch[1] as string);
+      return this.variantSection(store, input, variantMatch[1] as string, route);
     }
 
     if (path === '/robots.txt') return this.robots(store, input.host);
@@ -2001,6 +2001,16 @@ export class StorefrontHandler {
   private async recommendations(
     store: ResolvedStore,
     input: StorefrontRequestInput,
+    /**
+     * The language the page this section is injected into is being read in
+     * (**B54-005**).
+     *
+     * A theme fetches `/fr-ca/recommendations/products` because
+     * `routes.predictive_search_url` and its neighbours carry the prefix — and
+     * this endpoint rendered its product cards in the store's own language
+     * regardless, so a French product page grew an English "You may also like".
+     */
+    route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const query = new URLSearchParams(input.query);
     const productId = (query.get('product_id') ?? '').trim();
@@ -2014,7 +2024,11 @@ export class StorefrontHandler {
     const limit = normaliseLimit(query.get('limit'));
     const intent = normaliseIntent(query.get('intent'));
 
-    const products = await store.data.recommendedProducts(productId, limit);
+    const languages = languagesOf(shop);
+    const locale = route?.locale && route.locale !== '' ? route.locale : languages.defaultLocale;
+    const data = translatedData(store.data, locale, languages.defaultLocale);
+
+    const products = await data.recommendedProducts(productId, limit);
     // The same rule as a full render: this section is injected into a page the
     // visitor is already on, so its images must come from that same host.
     const recommendationOrigin = originOf(input, shop.domain);
@@ -2023,16 +2037,20 @@ export class StorefrontHandler {
       onMissingProperty: DROP_AUDIT,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
-      locale: 'en',
+      locale,
       baseUrl: recommendationOrigin,
-      load: loadersFor(store.data),
+      // The cards link somewhere: without the prefix every recommendation on a
+      // French page walks the shopper back into English.
+      rootPath: route?.prefix ?? '',
+      load: loadersFor(data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(recommendationOrigin),
       assetVersion: store.themeVersion ?? undefined,
-      translations: await this.translationsFor(store),
+      rootPath: route?.prefix ?? '',
+      translations: await this.translationsFor(store, locale),
     });
 
     const scope: Record<string, unknown> = {
@@ -2084,25 +2102,33 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     variantId: string,
+    /** The language of the page this fragment goes back into (**B54-005**). */
+    route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const sectionId = (new URLSearchParams(input.query).get('section_id') ?? '').trim();
     if (sectionId === '') return text(422, 'A section_id is required.');
 
     const shop = await store.data.shop();
+    const languages = languagesOf(shop);
+    const locale = route?.locale && route.locale !== '' ? route.locale : languages.defaultLocale;
+    const data = translatedData(store.data, locale, languages.defaultLocale);
+
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
-      locale: 'en',
+      locale,
       baseUrl: originOf(input, shop.domain),
-      load: loadersFor(store.data),
+      rootPath: route?.prefix ?? '',
+      load: loadersFor(data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.themeVersion ?? undefined,
-      translations: await this.translationsFor(store),
+      rootPath: route?.prefix ?? '',
+      translations: await this.translationsFor(store, locale),
     });
 
     /**
@@ -2163,6 +2189,14 @@ export class StorefrontHandler {
   private async suggest(
     store: ResolvedStore,
     input: StorefrontRequestInput,
+    /**
+     * The language the shopper is typing in (**B54-005**).
+     *
+     * A type-ahead is the fastest way to discover a shop is only half
+     * translated: the page is French and every suggestion under the cursor was
+     * English.
+     */
+    route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const query = new URLSearchParams(input.query);
     const sectionId = (query.get('section_id') ?? '').trim();
@@ -2170,21 +2204,26 @@ export class StorefrontHandler {
 
     const terms = normaliseSearchTerms(query.get('q'));
     const shop = await store.data.shop();
+    const languages = languagesOf(shop);
+    const locale = route?.locale && route.locale !== '' ? route.locale : languages.defaultLocale;
+    const data = translatedData(store.data, locale, languages.defaultLocale);
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
-      locale: 'en',
+      locale,
       baseUrl: originOf(input, shop.domain),
-      load: loadersFor(store.data),
+      rootPath: route?.prefix ?? '',
+      load: loadersFor(data),
     });
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.themeVersion ?? undefined,
-      translations: await this.translationsFor(store),
+      rootPath: route?.prefix ?? '',
+      translations: await this.translationsFor(store, locale),
     });
 
     /**
@@ -2196,7 +2235,7 @@ export class StorefrontHandler {
     const found =
       terms === ''
         ? NO_SEARCH
-        : { performed: true, terms, results: await store.data.search(terms, 10) };
+        : { performed: true, terms, results: await data.search(terms, 10) };
 
     const scope: Record<string, unknown> = {
       shop: shopDrop(shop, drops),

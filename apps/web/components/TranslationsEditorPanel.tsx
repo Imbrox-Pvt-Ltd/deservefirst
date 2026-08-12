@@ -43,6 +43,16 @@ export interface TranslationsEditorPanelProps {
   ): Promise<ActionResult<ProductTranslationsDto>>;
   /** Renders a field's label; the entity decides what its own fields are called. */
   labelFor(field: string): string;
+  /**
+   * The catalogue key for "this store publishes in one language".
+   *
+   * Per entity rather than one shared sentence with a `{entity}` hole: French
+   * agrees its article with the noun's gender — ce produit, cette page, cet
+   * article — so the interpolated version produces text no French speaker would
+   * write. The panel that shipped first said "translate this product" on a page
+   * and on an article, which is how this was noticed.
+   */
+  readonly emptyKey?: string;
 }
 
 export function TranslationsEditorPanel({
@@ -50,6 +60,7 @@ export function TranslationsEditorPanel({
   read,
   save,
   labelFor,
+  emptyKey = 'product.translations.none',
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
@@ -127,7 +138,7 @@ export function TranslationsEditorPanel({
             {t('product.translations.title')}
           </Text>
           <Text as="p" tone="subdued" variant="bodySm">
-            {t('product.translations.none', { language: localeName(languages.locales[0] ?? '') })}
+            {t(emptyKey, { language: localeName(languages.locales[0] ?? '') })}
           </Text>
         </BlockStack>
       </Card>

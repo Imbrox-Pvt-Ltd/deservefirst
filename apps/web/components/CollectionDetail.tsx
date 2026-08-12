@@ -295,6 +295,7 @@ export function CollectionDetail({
       content: (
         <TranslationsEditorPanel
           translations={translations}
+          emptyKey="collection.translations.none"
           labelFor={(field) => t(`collection.field.${field}`)}
           read={(locale) => readCollectionTranslations(saved.id, locale)}
           save={(locale, values) =>

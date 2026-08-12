@@ -35,6 +35,8 @@ import {
   savePage,
   schedulePage,
   setPageStatus,
+  readPageTranslations,
+  savePageTranslations,
 } from '../app/actions/content';
 
 /** What `datetime-local` expects: local wall-clock, no zone, to the minute. */
@@ -43,7 +45,8 @@ function toLocalInput(at: Date): string {
   return local.toISOString().slice(0, 16);
 }
 import { PageSeoPanel } from './PageSeoPanel';
-import type { FileDto, PageDto, PageSeoDto } from '../lib/types';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import type { FileDto, PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 
 /** One saved version of the page's content. */
 export interface PageRevisionEntry {
@@ -76,6 +79,7 @@ export function PageEditor({
    */
   images = [],
   seo,
+  translations,
   /**
    * What the toolkit recorded about this page. Empty for a page created before
    * anything read the timeline back, which the panel states plainly.
@@ -98,6 +102,14 @@ export function PageEditor({
    * SEO panel being unavailable.
    */
   seo?: PageSeoDto;
+  /**
+   * The store's languages and this page's text in the first of them
+   * (**B54-005**), or null when they could not be read.
+   *
+   * Absent rather than blank, for the reason `seo` is: a panel a merchant can
+   * type into and cannot save is the shape B41-005 named.
+   */
+  translations?: ProductTranslationsDto | null;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -358,6 +370,23 @@ export function PageEditor({
                 actually happens: you write the page, then decide how it reads
                 in a result. */}
             {seo ? <PageSeoPanel handle={handle} pageId={page.id} seo={seo} /> : null}
+            {/**
+              * This page in the store's other languages (**B54-005**).
+              *
+              * Beside the search listing, which is where the job happens: you
+              * write the page, decide how it reads in a result, and say it
+              * again in the other language you sell in. The API has served
+              * this since Batch 54 and no screen could reach it.
+              */}
+            {translations ? (
+              <TranslationsEditorPanel
+                translations={translations}
+                emptyKey="page.translations.none"
+                labelFor={(field) => t(`page.field.${field}`)}
+                read={(locale) => readPageTranslations(page.id, locale)}
+                save={(locale, values) => savePageTranslations(handle, page.id, locale, values)}
+              />
+            ) : null}
             <Card>
               <Box padding="400">
                 <BlockStack gap="300">

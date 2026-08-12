@@ -320,6 +320,12 @@ export const FR: Catalogue = {
   'collection.field.description': 'Description',
   'collection.field.handle': 'Identifiant d’URL',
   'article.seo.fieldTitle': 'Titre de l’article',
+  'page.field.body': 'Contenu',
+  'page.field.handle': 'Identifiant d’URL',
+  'article.field.title': 'Titre',
+  'article.field.body': 'Contenu',
+  'article.field.excerpt': 'Extrait',
+  'article.field.handle': 'Identifiant d’URL',
   'product.timeline.failed': 'Ce commentaire n’a pas pu être enregistré.',
   'product.metafields.title': 'Champs personnalisés',
   'product.metafields.none': 'Cette boutique n’a pas encore défini de champs personnalisés pour les produits.',
@@ -333,6 +339,12 @@ export const FR: Catalogue = {
   'product.translations.title': 'Traductions',
   'product.translations.none':
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire ce produit.',
+  'collection.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette collection.',
+  'page.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette page.',
+  'article.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cet article.',
   'product.translations.save': 'Enregistrer les traductions',
   'product.translations.saved': 'Traductions enregistrées',
   'product.translations.failed': 'Ces traductions n’ont pas pu être enregistrées.',

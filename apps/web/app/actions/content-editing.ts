@@ -14,8 +14,8 @@ import { revalidatePath } from 'next/cache';
 
 import { storePaths } from '@deservefirst/contracts';
 
-import { apiFetch } from '../../lib/api';
-import type { BlogPostSeoDto, MenuItemDto } from '../../lib/types';
+import { ApiError, apiFetch } from '../../lib/api';
+import type { BlogPostSeoDto, MenuItemDto, ProductTranslationsDto } from '../../lib/types';
 
 export interface EditResult {
   readonly ok: boolean;
@@ -96,6 +96,54 @@ export async function saveBlogPostSeo(
     revalidatePath(storePaths.article(handle, id));
     return { ok: true, data: response.data };
   } catch (error) {
+    return failed(error);
+  }
+}
+
+/**
+ * This article in one of the store's other languages (**B54-005**).
+ *
+ * An article is the entity most worth translating — it is all copy — and until
+ * now the only way to translate one was to call the endpoint by hand.
+ *
+ * `reason` and `params` travel so the panel can render the refusal in the
+ * merchant's own language (§4.9.4 / §9.24); the English message is the
+ * fallback and what a log wants either way.
+ */
+export async function readArticleTranslations(
+  id: string,
+  locale: string,
+): Promise<{ ok: boolean; data?: ProductTranslationsDto; error?: string; reason?: string; params?: Readonly<Record<string, string | number>> }> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/blog_posts/${id}/translations?locale=${encodeURIComponent(locale)}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return failed(error);
+  }
+}
+
+export async function saveArticleTranslations(
+  handle: string,
+  id: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<{ ok: boolean; data?: ProductTranslationsDto; error?: string; reason?: string; params?: Readonly<Record<string, string | number>> }> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/blog_posts/${id}/translations`,
+      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+    );
+    revalidatePath(storePaths.article(handle, id));
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
     return failed(error);
   }
 }

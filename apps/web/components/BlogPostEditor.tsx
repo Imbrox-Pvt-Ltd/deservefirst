@@ -26,11 +26,18 @@ import {
   Page,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 
-import { saveBlogPost, saveBlogPostSeo } from '../app/actions/content-editing';
+import {
+  readArticleTranslations,
+  saveArticleTranslations,
+  saveBlogPost,
+  saveBlogPostSeo,
+} from '../app/actions/content-editing';
 import { SeoEditorPanel } from './SeoEditorPanel';
-import type { BlogPostDto, BlogPostSeoDto } from '../lib/types';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import type { BlogPostDto, BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 
 /** `datetime-local` wants `YYYY-MM-DDTHH:mm`, without the zone or seconds. */
 function toLocalInput(iso: string | null): string {
@@ -42,6 +49,7 @@ export function BlogPostEditor({
   handle,
   post,
   seo,
+  translations,
 }: {
   handle: string;
   post: BlogPostDto;
@@ -55,7 +63,13 @@ export function BlogPostEditor({
    * have been.
    */
   seo?: BlogPostSeoDto | null;
+  /**
+   * The store's languages and this post's text in the first of them
+   * (**B54-005**), or null when they could not be read.
+   */
+  translations?: ProductTranslationsDto | null;
 }) {
+  const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState(post.title);
@@ -123,6 +137,23 @@ export function BlogPostEditor({
             />
           </BlockStack>
         </Card>
+
+        {translations ? (
+          /**
+           * This post in the store's other languages (**B54-005**).
+           *
+           * An article is the entity most worth translating — it is all copy —
+           * and the API has served this pair since Batch 54 with no screen able
+           * to reach it.
+           */
+          <TranslationsEditorPanel
+            translations={translations}
+            emptyKey="article.translations.none"
+            labelFor={(field) => t(`article.field.${field}`)}
+            read={(locale) => readArticleTranslations(post.id, locale)}
+            save={(locale, values) => saveArticleTranslations(handle, post.id, locale, values)}
+          />
+        ) : null}
 
         {seo ? (
           /**
