@@ -68,7 +68,7 @@ function translationPort(initial = {}) {
   };
 }
 
-const productWithTranslations = (port, locales) => {
+const productWithTranslations = (port, locales, recordRedirect) => {
   const repository = {
     findById: async (id) => (id === 'prd_1' ? { ...PRODUCT } : null),
     findByHandle: async () => null,
@@ -93,6 +93,7 @@ const productWithTranslations = (port, locales) => {
     'store_1',
     undefined,
     async () => locales,
+    recordRedirect,
   );
 };
 
@@ -325,4 +326,79 @@ test('the fields the service accepts are the fields the manifest declares', () =
     .translatableFields;
 
   assert.deepEqual([...PRODUCT_TRANSLATABLE_FIELDS].sort(), [...declared].sort());
+});
+
+// --- a translated address moves like an address (B57-004) --------------------
+
+test('correcting a translated handle leaves a redirect behind', async () => {
+  /**
+   * The same rule a source rename has followed since Batch 44, one language
+   * along. Every link a French customer holds — a share, a newsletter, a search
+   * result — points at the handle the merchant is about to correct.
+   */
+  const port = translationPort({
+    'fr-CA': { handle: { value: 'ancienne-chemise', outdated: false } },
+  });
+  const recorded = [];
+  const service = productWithTranslations(port, ['en-US', 'fr-CA'], async (from, to) => {
+    recorded.push({ from, to });
+  });
+
+  await service.saveTranslations('prd_1', 'fr-CA', { handle: 'chemise-en-lin' });
+
+  assert.deepEqual(recorded, [
+    { from: '/fr-ca/products/ancienne-chemise', to: '/fr-ca/products/chemise-en-lin' },
+  ]);
+});
+
+test('translating a handle for the FIRST time records nothing', async () => {
+  /**
+   * There is no old address to keep alive — the source handle keeps working
+   * under the prefix by the router's own rule, and a redirect from a URL that
+   * never existed is a rule a merchant has to read past forever.
+   */
+  const recorded = [];
+  const service = productWithTranslations(translationPort(), ['en-US', 'fr-CA'], async (from, to) => {
+    recorded.push({ from, to });
+  });
+
+  await service.saveTranslations('prd_1', 'fr-CA', { handle: 'chemise-en-lin' });
+
+  assert.deepEqual(recorded, []);
+});
+
+test('clearing a translated handle records nothing either', async () => {
+  /**
+   * Clearing means "this product has no French address" — the prefix falls back
+   * to the source handle, which already resolves. A redirect to an address that
+   * no longer exists would be worse than none.
+   */
+  const port = translationPort({
+    'fr-CA': { handle: { value: 'chemise-en-lin', outdated: false } },
+  });
+  const recorded = [];
+  const service = productWithTranslations(port, ['en-US', 'fr-CA'], async (from, to) => {
+    recorded.push({ from, to });
+  });
+
+  await service.saveTranslations('prd_1', 'fr-CA', { handle: '   ' });
+
+  assert.deepEqual(recorded, []);
+  assert.equal(port.rows['fr-CA'].handle, undefined);
+});
+
+test('a store with no redirect writer still saves the translation', async () => {
+  /**
+   * The port is optional, and a service built without it must not refuse the
+   * save — the address still works under the source handle, which is exactly
+   * the state every store was in before this batch.
+   */
+  const port = translationPort({
+    'fr-CA': { handle: { value: 'ancienne', outdated: false } },
+  });
+  await productWithTranslations(port, ['en-US', 'fr-CA']).saveTranslations('prd_1', 'fr-CA', {
+    handle: 'chemise-en-lin',
+  });
+
+  assert.equal(port.rows['fr-CA'].handle.value, 'chemise-en-lin');
 });

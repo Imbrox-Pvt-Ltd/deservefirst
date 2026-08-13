@@ -764,7 +764,25 @@ export class StorefrontHandler {
      */
     const rules = await store.data.redirects();
     const { table } = compileRedirects(rules);
-    const destination = redirectFor(table, path, input.query);
+    /**
+     * A rule written for THIS language first, then the shop's own (**B57-004**).
+     *
+     * Two kinds of rule live in one table and they are not interchangeable. A
+     * merchant's rule is written for an unprefixed path and applies in every
+     * language — the destination keeps the reader where they were, which is
+     * why the prefix is added below. A translated-handle rule is
+     * language-specific by construction: `/fr-ca/products/ancienne-chemise` is
+     * an address that only ever existed in French, and applying it to the
+     * English catalogue would send an English shopper to a French page.
+     *
+     * So the full path is tried first and used as-is; the stripped path is the
+     * fallback and gets the prefix. Without the first lookup the redirect this
+     * batch records was written and never read — a rule in the table and a 404
+     * on the URL it was written for, which is the shape this whole run of
+     * batches has been about.
+     */
+    const localised = route.prefix === '' ? null : redirectFor(table, `${route.prefix}${path}`, input.query);
+    const destination = localised ?? redirectFor(table, path, input.query);
     if (destination !== null) {
       return {
         status: 301,
@@ -775,8 +793,12 @@ export class StorefrontHandler {
            * so the reader stays where they were reading (**B52-005**). A rule
            * that sent a French visitor to the English page would undo the
            * language they chose, on every renamed handle.
+           *
+           * A rule that named the language itself is already complete — it was
+           * written for `/fr-ca/…` and points at `/fr-ca/…` (**B57-004**), so
+           * prefixing it again would produce `/fr-ca/fr-ca/…`.
            */
-          location: `${route.prefix}${destination}`,
+          location: localised !== null ? destination : `${route.prefix}${destination}`,
         },
         body: '',
         // A permanent redirect is cacheable; the destination decides its own.
@@ -1138,6 +1160,75 @@ export class StorefrontHandler {
     };
 
     /**
+     * One page, one address — inside a language too (**B57-004**).
+     *
+     * A product with a translated handle has two addresses in that language:
+     * `/fr-ca/products/chemise-en-lin`, which is its address, and
+     * `/fr-ca/products/linen-shirt`, which is the source handle and still
+     * resolves because a shopper may hold a link from before the translation.
+     * The second redirects onto the first — the same rule the default
+     * language's own prefix follows one level up, and what stops a translated
+     * catalogue quietly acquiring two indexable copies of every product.
+     *
+     * Only when a prefix is active and only for a product: nothing else has a
+     * translated address yet, and a lookup per page for a feature a store is
+     * not using would be a query nobody asked for.
+     */
+    /**
+     * The product this URL names, UNTRANSLATED, read once for two jobs.
+     *
+     * Deliberately the undecorated reader (**B57-004**): the alternates need
+     * the product's SOURCE handle for every language that has no translated
+     * one — the default language above all — and the decorated row carries the
+     * active language's address instead. The first version used the decorated
+     * row and emitted `hreflang="en"` pointing at the FRENCH handle on the
+     * English path, a URL that 404s. Found by reading the head of the page it
+     * had just rendered.
+     *
+     * Only on a product page of a store publishing more than one language: a
+     * monolingual shop has no second address and pays nothing for this.
+     */
+    const addressed =
+      match.pageType === 'product' && match.handle && languages.locales.length > 1
+        ? ((await store.data.productByHandle(match.handle)) ??
+          (await store.data.productByTranslatedHandle?.(match.handle, [locale])) ??
+          null)
+        : null;
+
+    /** What that product is called in each published language. */
+    const handlesByLocale = addressed
+      ? ((await store.data.handlesOfProduct?.(addressed.id, languages.locales)) ?? {})
+      : {};
+
+    /**
+     * One page, one address — inside a language too (**B57-004**).
+     *
+     * A product with a translated handle has two addresses in that language:
+     * the translated one, which is its address, and the source handle, which
+     * still resolves because links written before the translation point at it.
+     * The second redirects onto the first — the same rule the default
+     * language's own prefix follows one level up, and what stops a translated
+     * catalogue quietly acquiring two indexable copies of every product.
+     */
+    if (prefix !== '' && addressed) {
+      const here = handlesByLocale[locale];
+      if (here && here !== match.handle) {
+        return {
+          status: 301,
+          headers: {
+            ...SECURITY_HEADERS,
+            location:
+              input.query === ''
+                ? `${prefix}/products/${here}`
+                : `${prefix}/products/${here}?${input.query}`,
+          },
+          body: '',
+          cacheKey: null,
+        };
+      }
+    }
+
+    /**
      * Watches whether this render read anything belonging to one visitor.
      *
      * The reference theme's header prints `data-cart-count="{{ cart.item_count }}"`
@@ -1260,10 +1351,31 @@ export class StorefrontHandler {
      * ALTERNATES below are what tie the two together.
      */
     const canonicalUrl = `https://${shop.domain}${prefix}${canonicalPath(match)}`;
+    /**
+     * The alternates name each language's OWN address (**B57-004**).
+     *
+     * With a translated handle the French page is not the English path with a
+     * prefix on it — it is `/fr-ca/products/chemise-en-lin` beside
+     * `/products/linen-shirt`. An `hreflang` pointing at a URL that 404s is
+     * worse than none, so the handles are read once for the product on the
+     * page and every other page type keeps the single path it has.
+     */
     const alternates = alternateLocaleLinks(
       canonicalPath(match),
       languages,
       `https://${shop.domain}`,
+      /**
+       * Each language's own address, falling back to the product's SOURCE
+       * handle rather than to this page's (**B57-004**).
+       *
+       * On the French page `canonicalPath(match)` is the French handle, so
+       * using it as the fallback told search engines the English page lived at
+       * a French address that 404s.
+       */
+      (alternate) => {
+        if (!addressed) return canonicalPath(match);
+        return `/products/${handlesByLocale[alternate] ?? addressed.handle}`;
+      },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
 

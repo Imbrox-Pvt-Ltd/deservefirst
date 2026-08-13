@@ -232,9 +232,12 @@ export class BlogService {
 /** A title long enough for any blog and short enough for the column. */
 export const BLOG_TITLE_MAX = 255;
 
-/** The fields a BlogPost may be translated in (**B53-005**), from the resource. */
+/**
+ * The fields a BlogPost may be translated in (**B53-005**), from the resource —
+ * minus `handle`, which is an address and waits for its router (**B57-004**).
+ */
 export const BLOG_POST_TRANSLATABLE_FIELDS: readonly string[] = blogPostResource.fields
-  .filter((field) => field.translatable)
+  .filter((field) => field.translatable && field.name !== 'handle')
   .map((field) => field.name);
 
 export class BlogPostService {

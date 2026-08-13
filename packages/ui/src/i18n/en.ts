@@ -731,7 +731,19 @@ export const EN: Catalogue = {
   'blog.translations.none':
     'This store publishes in {language} only. Add another language in Settings to translate this blog.',
   'policy.notWritten':
-    'The {policy} has not been written yet — write it before translating it.',
+    'That policy has not been written yet — write it before translating it.',
+  /**
+   * The six kinds, so a screen can name one in the reader's own language
+   * (**B57-005**). A refusal's params carry the KIND; the sentence above says
+   * "that policy" rather than interpolating a name, because French would need
+   * the article to agree with a noun the platform does not know at build time.
+   */
+  'policy.kind.refund': 'Refund policy',
+  'policy.kind.privacy': 'Privacy policy',
+  'policy.kind.terms_of_service': 'Terms of service',
+  'policy.kind.shipping': 'Shipping policy',
+  'policy.kind.subscription': 'Subscription policy',
+  'policy.kind.contact': 'Contact information',
   'policy.translations.none':
     'This store publishes in {language} only. Add another language in Settings to translate this policy.',
   'settings.policies.translations': 'Translations',

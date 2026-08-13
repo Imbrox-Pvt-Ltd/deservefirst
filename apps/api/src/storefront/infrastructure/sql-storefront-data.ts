@@ -266,6 +266,90 @@ export class SqlStorefrontData implements StorefrontData {
     return row ? toProduct(row) : null;
   }
 
+  /**
+   * A product addressed by its handle IN ANOTHER LANGUAGE (**B57-004**).
+   *
+   * The merchant has been able to translate a handle since Batch 52 — the
+   * panel offers it because the entity declares it translatable — and nothing
+   * has ever read one back, so `/fr-ca/products/chemise-en-lin` was a 404 on a
+   * shop that had translated the handle. This is the reader.
+   *
+   * A join rather than two queries: the translation names the product and the
+   * product carries everything a page needs, and a two-step would let a row
+   * published in one and not the other slip through between them.
+   *
+   * `status = 'active'` and `deleted_at IS NULL` are repeated from the source
+   * lookup deliberately — a translated address must not reach a product the
+   * unprefixed address would refuse to show.
+   */
+  async productByTranslatedHandle(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<ProductRow | null> {
+    if (locales.length === 0) return null;
+
+    const row = await this.query
+      .table<Row>('products', { alias: 'p' })
+      /**
+       * The product's own columns, and only those.
+       *
+       * `p.*` rather than a written-out list — which is what the first version
+       * had, and it named four columns (`unit_quantity_value` and friends) that
+       * `toProduct` reads defensively and this schema does not have, so every
+       * translated address answered **500**. The alias is what keeps the join's
+       * `value` and `locale` out; the list was solving a problem the alias
+       * already solves, and inventing a second copy of the products schema is
+       * how it went wrong. The other product reads in this file do the same.
+       */
+      .select(star('p'))
+      .join(
+        'products_translations',
+        and(
+          compare(col('t.store_id'), '=', col('p.store_id')),
+          compare(col('t.owner_id'), '=', col('p.id')),
+          compare(col('t.field'), '=', 'handle'),
+          compare(col('t.status'), '=', 'published'),
+          compare(col('t.value'), '=', handle),
+        ),
+        't',
+      )
+      .whereIn('t.locale', [...locales])
+      .where('p.status', 'active')
+      .whereNull('p.deleted_at')
+      .first();
+
+    return row ? toProduct(row) : null;
+  }
+
+  /**
+   * What this product is called, per language, for `hreflang` (**B57-004**).
+   *
+   * Every published locale in one query. A page carries one alternate per
+   * language the store publishes in, and asking per language would be a query
+   * per link in a head.
+   */
+  async handlesOfProduct(
+    productId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+
+    const rows = await this.query
+      .table<Row>('products_translations')
+      .select('locale', 'value')
+      .where('owner_id', productId)
+      .where('field', 'handle')
+      .where('status', 'published')
+      .whereIn('locale', [...locales])
+      .get();
+
+    return Object.fromEntries(
+      rows
+        .filter((row) => String(row.value ?? '').trim() !== '')
+        .map((row) => [String(row.locale), String(row.value)]),
+    );
+  }
+
   async collectionByHandle(handle: string): Promise<CollectionRow | null> {
     const row = await this.query
       .table<Row>('collections')

@@ -155,6 +155,17 @@ export interface UpdateProductInput extends Partial<CreateProductInput> {
  * declared translatable but holds no text answers with an empty string: the
  * merchant has nothing to translate yet, which is different from an error.
  */
+/**
+ * A locale as it appears in a storefront path — `fr-CA` → `fr-ca`.
+ *
+ * The lowercase form is the one address the storefront serves (**B52-005**),
+ * so a redirect written in any other case would point at a URL that 301s
+ * again — a hop a shopper pays for and a crawler counts against the page.
+ */
+function localePrefix(locale: string): string {
+  return locale.trim().toLowerCase();
+}
+
 function sourceValueOf(product: Product, field: string): string {
   const value = (product as unknown as Record<string, unknown>)[field];
   return typeof value === 'string' ? value : '';
@@ -192,6 +203,15 @@ export class ProductService {
      * root, because a merchant who added French must be offered French.
      */
     private readonly storeLocales?: StoreLocalesPort,
+    /**
+     * Where a moved address is recorded (**B57-004**).
+     *
+     * A port rather than a repository, because `url_redirects` belongs to the
+     * storefront and this module may not write another's tables (§14.1) — the
+     * composition root hands over the same `RedirectService` the import uses,
+     * whose refusals (a source already redirecting) are the ones that matter.
+     */
+    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
   ) {}
 
   /**
@@ -396,7 +416,39 @@ export class ProductService {
     values: Readonly<Record<string, string>>,
   ): Promise<ProductTranslations> {
     const product = await this.get(id);
-    return writeTranslations(this.translationSubject(product), id, locale, values);
+
+    /**
+     * A translated handle is an ADDRESS, so moving it leaves a redirect
+     * (**B57-004**).
+     *
+     * The same rule a source rename has followed since Batch 44, one language
+     * along: `/fr-ca/products/ancienne-chemise` must keep working after the
+     * merchant corrects it to `/fr-ca/products/chemise-en-lin`, because every
+     * link a French customer has — a share, a newsletter, a search result —
+     * points at the old one. Read BEFORE the write, because afterwards there
+     * is nothing left to compare against.
+     *
+     * The redirect is recorded only when a handle that already existed moves.
+     * Translating a handle for the first time creates an address rather than
+     * moving one, and the source handle keeps working under the prefix by the
+     * router's own rule.
+     */
+    const before = this.repository.translations
+      ? await this.repository.translations.forOwner(id, locale)
+      : {};
+
+    const saved = await writeTranslations(this.translationSubject(product), id, locale, values);
+
+    const was = before.handle?.value?.trim() ?? '';
+    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
+    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+      await this.recordRedirect(
+        `/${localePrefix(locale)}/products/${was}`,
+        `/${localePrefix(locale)}/products/${now}`,
+      );
+    }
+
+    return saved;
   }
 
   /**

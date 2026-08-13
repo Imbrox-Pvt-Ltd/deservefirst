@@ -940,6 +940,33 @@ export async function bootstrap(): Promise<Platform> {
        * change inside one request.
        */
       () => localesOf(storeId),
+      /**
+       * Where a moved translated address is recorded (**B57-004**).
+       *
+       * The same `RedirectService` the import writes through, so a merchant's
+       * own redirect rules and the ones the platform records for a rename go
+       * through one door — including its refusal to repoint a source somebody
+       * fixed by hand.
+       */
+      async (from, to) => {
+        try {
+          await new RedirectService(urlRedirects, async (type, payload) => {
+            await events.emit(type, payload);
+          }).create({ from, to });
+        } catch {
+          /**
+           * A rule the merchant already wrote for this address wins.
+           *
+           * `create` refuses a source that already redirects rather than
+           * replacing it — deliberately, so re-running an import cannot
+           * repoint a rule somebody fixed by hand. The same argument holds
+           * here: the translation still saves, and the merchant's own rule is
+           * left alone. Swallowed rather than surfaced because the SAVE
+           * succeeded, and reporting a failure for the redirect would tell
+           * them their translation did not land.
+           */
+        }
+      },
     );
 
   const makeCollectionService = (storeId: string) =>

@@ -52,9 +52,16 @@ export interface CollectionRepository {
  * `collections_translations` is provisioned from the manifest, and a field this
  * accepted but the manifest did not declare would be stored in a table whose
  * existence depends on the other list.
+ *
+ * **`handle` is excluded until its language has all three parts** (**B57-004**).
+ * The entity declares it translatable and the panel offered it from Batch 52,
+ * which meant a merchant could type an address the storefront never served —
+ * a field that stored text nothing read. Products have the full §37.6 slice
+ * now (router, redirect, canonical); this entity does not, so it stops
+ * offering the field rather than pretending. It comes back with its router.
  */
 export const COLLECTION_TRANSLATABLE_FIELDS: readonly string[] = collectionResource.fields
-  .filter((field) => field.translatable)
+  .filter((field) => field.translatable && field.name !== 'handle')
   .map((field) => field.name);
 
 export class CollectionNotFoundError extends Error {

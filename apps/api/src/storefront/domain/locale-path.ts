@@ -130,13 +130,29 @@ export function alternateLocaleLinks(
   path: string,
   store: StoreLanguages,
   origin: string,
+  /**
+   * The path this page has IN a given language (**B57-004**).
+   *
+   * A translated handle means the French page is not the English path with a
+   * prefix — it is `/fr-ca/products/chemise-en-lin` beside
+   * `/products/linen-shirt`. An alternate pointing at a URL that 404s is worse
+   * than no alternate at all, so the caller that knows the handles supplies
+   * them and everything else keeps the one path it has.
+   */
+  pathFor: (locale: string) => string = () => path,
 ): readonly { readonly hreflang: string; readonly href: string }[] {
   const links = store.locales.map((locale) => ({
     hreflang: normalizeLocale(locale),
-    href: `${origin}${localeUrlFor(path, locale, store)}`,
+    href: `${origin}${localeUrlFor(pathFor(locale), locale, store)}`,
   }));
 
   return links.length > 1
-    ? [...links, { hreflang: 'x-default', href: `${origin}${localeUrlFor(path, store.defaultLocale, store)}` }]
+    ? [
+        ...links,
+        {
+          hreflang: 'x-default',
+          href: `${origin}${localeUrlFor(pathFor(store.defaultLocale), store.defaultLocale, store)}`,
+        },
+      ]
     : [];
 }

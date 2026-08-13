@@ -476,7 +476,13 @@ export const FR: Catalogue = {
   'blog.translations.none':
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire ce blog.',
   'policy.notWritten':
-    'La {policy} n’a pas encore été rédigée — rédigez-la avant de la traduire.',
+    'Cette politique n’a pas encore été rédigée — rédigez-la avant de la traduire.',
+  'policy.kind.refund': 'Politique de remboursement',
+  'policy.kind.privacy': 'Politique de confidentialité',
+  'policy.kind.terms_of_service': 'Conditions d’utilisation',
+  'policy.kind.shipping': 'Politique d’expédition',
+  'policy.kind.subscription': 'Politique d’abonnement',
+  'policy.kind.contact': 'Coordonnées',
   'policy.translations.none':
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette politique.',
   'settings.policies.translations': 'Traductions',

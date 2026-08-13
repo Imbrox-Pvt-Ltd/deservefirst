@@ -163,9 +163,16 @@ function contentChanged(before: { title: string; body: string }, after: { title:
  * From the resource that already declares them, for the reason the product's
  * list is derived: `pages_translations` is provisioned from the manifest, and
  * two lists that must agree are two lists that will not.
+ *
+ * **`handle` is excluded until its language has all three parts** (**B57-004**).
+ * The entity declares it translatable and the panel offered it from Batch 52,
+ * which meant a merchant could type an address the storefront never served —
+ * a field that stored text nothing read. Products have the full §37.6 slice
+ * now (router, redirect, canonical); this entity does not, so it stops
+ * offering the field rather than pretending. It comes back with its router.
  */
 export const PAGE_TRANSLATABLE_FIELDS: readonly string[] = pageResource.fields
-  .filter((field) => field.translatable)
+  .filter((field) => field.translatable && field.name !== 'handle')
   .map((field) => field.name);
 
 export class PageService {
@@ -763,7 +770,17 @@ export class PolicyService {
           status: 422,
           code: 'validation_failed',
           reason: 'policy.notWritten',
-          params: { policy: POLICY_SHAPES[kind].label },
+          /**
+           * The KIND, not the English label (**B57-005**).
+           *
+           * The first version interpolated `POLICY_SHAPES[kind].label` — "Refund
+           * policy" — into a sentence a French admin then rendered from its own
+           * catalogue, producing "La Refund policy n'a pas encore été rédigée".
+           * A parameter that carries English defeats the whole point of
+           * carrying a key (§4.9.4): the screen looks up the policy's name in
+           * the reader's language and interpolates that.
+           */
+          params: { kind },
           pointer: 'policy',
         },
       );

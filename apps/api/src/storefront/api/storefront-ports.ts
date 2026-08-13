@@ -116,6 +116,22 @@ export interface StorefrontData {
    * One method with the table named rather than three: the rows are identical
    * and only their satellite differs.
    */
+  /**
+   * A product addressed by its handle in another language (**B57-004**).
+   *
+   * Optional like the rest of the translation reads: a data source without it
+   * simply has no translated addresses, which is what every store had until
+   * this batch.
+   */
+  productByTranslatedHandle?(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<ProductRow | null>;
+  /** What this product is called per language, for `hreflang` (**B57-004**). */
+  handlesOfProduct?(
+    productId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>>;
   translationsOfEntity?(
     table: TranslationTable,
     ownerIds: readonly string[],

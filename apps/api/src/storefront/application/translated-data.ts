@@ -92,6 +92,19 @@ export function translatedData(
          */
         title: resolveTranslation(held, 'title', chain, row.title).value,
         description: resolveTranslation(held, 'description', chain, row.description ?? '').value,
+        /**
+         * The ADDRESS, in this language (**B57-004**).
+         *
+         * Overlaid only now that all three parts of §37.6 exist: the router
+         * resolves both handles, editing one records a redirect, and the
+         * canonical and alternates name one address per language. Before that
+         * this line would have produced links to URLs nothing served — which
+         * is precisely why it was withheld through five batches.
+         *
+         * Every URL a drop builds comes from this field, so a product card, a
+         * `within` link, the canonical and the JSON-LD all move together.
+         */
+        handle: resolveTranslation(held, 'handle', chain, row.handle).value,
       };
     });
   };
@@ -181,7 +194,25 @@ export function translatedData(
      */
     ...delegateTo(data),
 
-    productByHandle: async (handle) => translateOne(await data.productByHandle(handle)),
+    /**
+     * The product at this address, in this language (**B57-004**).
+     *
+     * Two addresses can reach one product inside a locale: the handle the
+     * merchant translated, and the source handle the product has always had.
+     * Both resolve; the handler 301s the second onto the first, because one
+     * page must have one address (§37.6).
+     *
+     * The source lookup runs first — it is the common case and it is indexed.
+     * The translated lookup is the fallback, so an untranslated shop pays
+     * nothing for a feature it does not use.
+     */
+    productByHandle: async (handle) => {
+      const bySource = await data.productByHandle(handle);
+      if (bySource) return translateOne(bySource);
+
+      const byTranslation = await data.productByTranslatedHandle?.(handle, chain);
+      return byTranslation ? translateOne(byTranslation) : null;
+    },
 
     recommendedProducts: async (productId, limit) =>
       translate(await data.recommendedProducts(productId, limit)),
