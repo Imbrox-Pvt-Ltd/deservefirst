@@ -475,6 +475,13 @@ export const FR: Catalogue = {
   'blogs.posts': 'Articles de blog',
   'blog.translations.none':
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire ce blog.',
+  'policy.notWritten':
+    'La {policy} n’a pas encore été rédigée — rédigez-la avant de la traduire.',
+  'policy.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette politique.',
+  'settings.policies.translations': 'Traductions',
+  'settings.policies.field.title': 'Titre',
+  'settings.policies.field.body': 'Contenu',
   'translation.locale.notPublished':
     'Cette boutique ne publie pas en {locale}. Ajoutez cette langue dans les paramètres avant de traduire.',
   'translation.locale.isSource': '{locale} est la langue dans laquelle cette fiche est déjà rédigée.',

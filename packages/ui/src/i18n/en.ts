@@ -730,6 +730,13 @@ export const EN: Catalogue = {
   'blogs.posts': 'Blog posts',
   'blog.translations.none':
     'This store publishes in {language} only. Add another language in Settings to translate this blog.',
+  'policy.notWritten':
+    'The {policy} has not been written yet — write it before translating it.',
+  'policy.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this policy.',
+  'settings.policies.translations': 'Translations',
+  'settings.policies.field.title': 'Title',
+  'settings.policies.field.body': 'Body',
   'translation.locale.notPublished':
     'This store does not publish in {locale}. Add it in Settings before translating into it.',
   'translation.locale.isSource': '{locale} is the language this record is already written in.',

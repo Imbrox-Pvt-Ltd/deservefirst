@@ -23,6 +23,15 @@ export interface TranslationRouteConfig {
   readonly readPermission: string;
   readonly writePermission: string;
   /**
+   * The path parameter that identifies the record — `id` for almost everything.
+   *
+   * Policies are addressed by KIND everywhere else in their module
+   * (`PATCH /policies/:kind`), and a translations pair that suddenly called it
+   * `:id` would be one URL shape for one entity (**B56-004**). The identifier a
+   * caller passes is still just a string to these routes.
+   */
+  readonly param?: string;
+  /**
    * The locale is a QUERY parameter, not part of the path.
    *
    * It selects which of one record's translations to look at, not a resource of
@@ -65,7 +74,7 @@ export function translationRoutes(config: TranslationRouteConfig): RouteDefiniti
       path: config.path,
       permission: config.readPermission,
       handle: async (request) =>
-        config.read(request, request.params.id!, request.query.get('locale')),
+        config.read(request, request.params[config.param ?? 'id']!, request.query.get('locale')),
     },
     {
       method: 'PATCH',
@@ -79,7 +88,7 @@ export function translationRoutes(config: TranslationRouteConfig): RouteDefiniti
       handle: async (request) =>
         config.write(
           request,
-          request.params.id!,
+          request.params[config.param ?? 'id']!,
           String(request.body.locale ?? ''),
           valuesFrom(request.body),
         ),

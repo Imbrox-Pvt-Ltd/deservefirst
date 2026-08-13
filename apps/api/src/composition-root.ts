@@ -2616,6 +2616,15 @@ export async function bootstrap(): Promise<Platform> {
         policies: new PolicyService(
           new SqlPolicyRepository(executor, dialect),
           createToolkitPorts({ executor, events, dialect, ownerEntity: 'Policy', ownerTable: 'policies' }),
+          /**
+           * A policy's other languages (**B56-004**).
+           *
+           * `policies_translations` has been provisioned since `Policy`
+           * declared its translatable fields and had never been written to —
+           * on the one entity a shopper is told they are agreeing to.
+           */
+          new SqlTranslationRepository(executor, 'policies_translations', dialect),
+          localesHere,
         ),
         menus: new MenuService(menuRecords),
         /**

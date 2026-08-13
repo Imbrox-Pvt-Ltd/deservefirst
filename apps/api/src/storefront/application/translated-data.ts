@@ -33,6 +33,7 @@ import type { TranslationRecord } from '../../core/entity-toolkit/translations';
 import type {
   ArticleRow,
   BlogRow,
+  PolicyRow,
   CollectionRow,
   PageRow,
   ProductRow,
@@ -116,7 +117,8 @@ export function translatedData(
       | 'collections_translations'
       | 'pages_translations'
       | 'blog_posts_translations'
-      | 'blogs_translations',
+      | 'blogs_translations'
+      | 'policies_translations',
     rows: readonly TRow[],
     fields: readonly (keyof TRow & string)[],
   ): Promise<readonly TRow[]> => {
@@ -159,7 +161,8 @@ export function translatedData(
       | 'collections_translations'
       | 'pages_translations'
       | 'blog_posts_translations'
-      | 'blogs_translations',
+      | 'blogs_translations'
+      | 'policies_translations',
     row: TRow | null,
     fields: readonly (keyof TRow & string)[],
   ): Promise<TRow | null> =>
@@ -264,6 +267,40 @@ export function translatedData(
       Promise.resolve(data.blogOfArticle(blogId)).then((row) =>
         translateOneRow('blogs_translations', row, ['title']),
       ) as unknown as BlogRow | null,
+
+    /**
+     * A policy, in the language the shopper is reading (**B56-004**).
+     *
+     * The one page on a storefront a customer is told they are AGREEING to —
+     * a refund policy in a language they cannot read is the least acceptable
+     * place for the source text to leak through.
+     */
+    policyByHandle: async (handle) =>
+      translateOneRow('policies_translations', await data.policyByHandle(handle), [
+        'title',
+        'body',
+      ]) as Promise<PolicyRow | null>,
+
+    /**
+     * The footer's copy of them, keyed by kind.
+     *
+     * A theme renders `shop.refund_policy.title` in the footer of every page,
+     * so translating only the policy PAGE would leave the link that reaches it
+     * in English on the French storefront.
+     */
+    policies: async () => {
+      const byKind = await data.policies();
+      const rows = Object.values(byKind);
+      if (rows.length === 0) return byKind;
+
+      const translated = await translateRows('policies_translations', rows, ['title', 'body']);
+      return Object.fromEntries(
+        Object.entries(byKind).map(([kind, row]) => [
+          kind,
+          translated.find((entry) => entry.id === row.id) ?? row,
+        ]),
+      );
+    },
 
     articleByHandle: async (blogHandle, handle) =>
       translateOneRow(

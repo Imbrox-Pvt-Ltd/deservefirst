@@ -677,6 +677,16 @@ export class PageService {
  * there is exactly one refund policy per store, and asking a merchant to
  * "create" it before editing it would be ceremony over a row that must exist.
  */
+/**
+ * The fields a Policy may be translated in (**B56-004**).
+ *
+ * `handle` is declared translatable and deliberately withheld, the same way it
+ * is for every other entity: a policy's handle is its ADDRESS — themes and the
+ * checkout link `/policies/{handle}` — and translating an address is the §37.6
+ * decision this platform has not taken.
+ */
+export const POLICY_TRANSLATABLE_FIELDS: readonly string[] = ['title', 'body'];
+
 export class PolicyService {
   constructor(
     private readonly repository: {
@@ -686,7 +696,93 @@ export class PolicyService {
       update(policy: Policy, expectedVersion: number): Promise<Policy>;
     },
     private readonly toolkit: ToolkitPorts,
+    /** This policy's other languages, and which ones the store publishes in. */
+    private readonly translations?: TranslationPort,
+    private readonly storeLocales?: StoreLocalesPort,
   ) {}
+
+  /**
+   * A policy in one of the store's other languages (**B56-004**).
+   *
+   * Addressed by KIND, like everything else about a policy: there is one refund
+   * policy per store, and a merchant thinks in "our refund policy" rather than
+   * in row ids.
+   *
+   * **A policy that has not been written cannot be translated**, and that is
+   * the honest answer rather than an empty form: it has no row, so there is no
+   * owner to hang a translation on, and a French refund policy for a shop that
+   * has no refund policy would be a page nothing links to. The refusal says so
+   * in the merchant's own language (§9.24).
+   */
+  async translationsFor(kind: string, locale?: string | null): Promise<EntityTranslations> {
+    const policy = await this.written(kind);
+    return readTranslations(this.translationSubject(policy), policy.id, locale);
+  }
+
+  async saveTranslations(
+    kind: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const policy = await this.written(kind);
+    return writeTranslations(this.translationSubject(policy), policy.id, locale, values);
+  }
+
+  /**
+   * The stored policy, or a refusal naming what is missing.
+   *
+   * `list` answers with all six kinds whether or not they exist, which is right
+   * for a screen — it is how a merchant learns which they have not written. It
+   * is wrong here: a blank has `id: ''`, and writing a translation against an
+   * empty owner id would put rows in the table that belong to nothing.
+   */
+  private async written(kind: string): Promise<Policy> {
+    if (!isPolicyKind(kind)) {
+      /**
+       * The same answer the sibling route already gives.
+       *
+       * `PolicyInvalidError` carries no status, so it reached the generic
+       * mapper as a **500** — an unknown kind reported as a server fault. The
+       * PATCH route beside this one has always answered 404 for exactly this,
+       * and two answers to one question is how a client learns to guess. No
+       * catalogue key: the set of kinds is closed and no screen can produce
+       * this, so it is an API-shape error rather than something a merchant
+       * reads (§9.24).
+       */
+      throw Object.assign(new Error(`"${kind}" is not a policy this platform knows.`), {
+        status: 404,
+        code: 'not_found',
+      });
+    }
+
+    const policy = await this.repository.findByKind(kind);
+    if (!policy) {
+      throw Object.assign(
+        new Error(`The ${POLICY_SHAPES[kind].label.toLowerCase()} has not been written yet.`),
+        {
+          status: 422,
+          code: 'validation_failed',
+          reason: 'policy.notWritten',
+          params: { policy: POLICY_SHAPES[kind].label },
+          pointer: 'policy',
+        },
+      );
+    }
+    return policy;
+  }
+
+  private translationSubject(policy: Policy): TranslationSubject {
+    return {
+      port: this.translations,
+      storeLocales: this.storeLocales,
+      fields: POLICY_TRANSLATABLE_FIELDS,
+      source: (field) => {
+        const value = (policy as unknown as Record<string, unknown>)[field];
+        return typeof value === 'string' ? value : '';
+      },
+      entity: 'policies',
+    };
+  }
 
   /** All six kinds, each with whatever the merchant has written. */
   async list(): Promise<readonly (Policy & { published: boolean; purpose: string })[]> {
@@ -728,6 +824,22 @@ export class PolicyService {
      * The timeline records the transition a merchant will ask about later:
      * "when did our refund policy go live on the site".
      */
+    /**
+     * A translation is only as current as its source (**B56-004**).
+     *
+     * A policy is the text a shopper is told they are agreeing to, so a French
+     * refund policy that describes terms the merchant has since rewritten is
+     * the case "needs review" exists for.
+     */
+    await markTranslationsOutdated(
+      { port: this.translations, fields: POLICY_TRANSLATABLE_FIELDS },
+      saved.id,
+      [
+        ...(base.title !== saved.title ? ['title'] : []),
+        ...(base.body !== saved.body ? ['body'] : []),
+      ],
+    );
+
     const was = isPolicyPublished(base);
     const now = isPolicyPublished(saved);
     await this.toolkit.recordTimeline({

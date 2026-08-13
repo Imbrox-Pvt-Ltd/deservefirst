@@ -275,6 +275,23 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
 
+    /**
+     * A policy in the store's other languages (**B56-004**).
+     *
+     * By KIND, like everything else about a policy — `:kind` rather than `:id`,
+     * because a merchant thinks in "our refund policy" and the module's other
+     * policy route already says so.
+     */
+    ...translationRoutes({
+      path: '/policies/:kind/translations',
+      param: 'kind',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, kind, locale) => services.policies.translationsFor(kind, locale),
+      write: (_request, kind, locale, values) =>
+        services.policies.saveTranslations(kind, locale, values),
+    }),
+
     // --- menus ---------------------------------------------------------------
     {
       method: 'GET',

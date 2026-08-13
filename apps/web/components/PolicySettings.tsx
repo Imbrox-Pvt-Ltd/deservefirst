@@ -30,7 +30,13 @@ import {
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
-import { savePolicy } from '../app/actions/policies';
+import {
+  readPolicyTranslations,
+  savePolicy,
+  savePolicyTranslations,
+} from '../app/actions/policies';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import type { ProductTranslationsDto } from '../lib/types';
 
 export interface PolicyDto {
   readonly id: string;
@@ -57,6 +63,30 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   const [pending, startTransition] = useTransition();
 
   const bodyOf = (policy: PolicyDto) => bodies[policy.policyType] ?? policy.body;
+
+  /**
+   * The store's languages and this policy's text in the first of them
+   * (**B56-004**).
+   *
+   * Read when a policy is OPENED rather than for all six on page load: the
+   * screen lists every kind whether written or not, and six extra round trips
+   * to render a list nobody has expanded is work for nothing. Keyed by kind
+   * because that is how a policy is addressed everywhere else.
+   */
+  const [translations, setTranslations] = useState<Record<string, ProductTranslationsDto>>({});
+
+  const open_ = (policy: PolicyDto) =>
+    startTransition(async () => {
+      setOpen(policy.policyType);
+      if (translations[policy.policyType] || !policy.published) return;
+
+      const result = await readPolicyTranslations(policy.policyType);
+      if (result.ok && result.data) {
+        setTranslations((current) => ({ ...current, [policy.policyType]: result.data! }));
+      }
+      // A failure costs the panel, not the editor: a merchant fixing their
+      // refund policy should not be stopped by a satellite table.
+    });
 
   const save = (policy: PolicyDto) =>
     startTransition(async () => {
@@ -118,7 +148,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                   <Button
                     size="slim"
                     disabled={pending}
-                    onClick={() => setOpen(editing ? null : policy.policyType)}
+                    onClick={() => (editing ? setOpen(null) : open_(policy))}
                   >
                     {editing
                       ? t('settings.policies.close')
@@ -158,6 +188,28 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                         {t('settings.policies.readOnly')}
                       </Text>
                     )}
+
+                    {/**
+                      * This policy in the store's other languages (**B56-004**).
+                      *
+                      * Under the body, because that is the order the work
+                      * happens in: write the policy, then say it again in the
+                      * other language you sell in. Only for a policy that has
+                      * been written — there is no row to hang a translation on
+                      * before that, and the API says so rather than accepting
+                      * one.
+                      */}
+                    {policy.published && translations[policy.policyType] ? (
+                      <TranslationsEditorPanel
+                        translations={translations[policy.policyType]!}
+                        emptyKey="policy.translations.none"
+                        labelFor={(field) => t(`settings.policies.field.${field}`)}
+                        read={(locale) => readPolicyTranslations(policy.policyType, locale)}
+                        save={(locale, values) =>
+                          savePolicyTranslations(handle, policy.policyType, locale, values)
+                        }
+                      />
+                    ) : null}
                   </BlockStack>
                 ) : null}
               </BlockStack>

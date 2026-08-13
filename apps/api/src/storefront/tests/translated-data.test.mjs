@@ -40,7 +40,12 @@ const ARTICLES = [
   { id: 'bp_1', blogId: 'blg_1', handle: 'news', title: 'A note', body: '<p>Body.</p>', excerpt: 'Short.' },
 ];
 
+const POLICIES = {
+  refund: { id: 'pol_ref', policyType: 'refund', handle: 'refund-policy', title: 'Refund policy', body: '<p>30 days.</p>' },
+};
+
 const OTHER_FRENCH = [
+  { ownerId: 'pol_ref', field: 'title', locale: 'fr-CA', value: 'Politique de remboursement', status: 'published', outdated: false },
   { ownerId: 'col_1', field: 'title', locale: 'fr-CA', value: 'Lin', status: 'published', outdated: false },
   { ownerId: 'pg_1', field: 'title', locale: 'fr-CA', value: 'À propos', status: 'published', outdated: false },
   { ownerId: 'bp_1', field: 'title', locale: 'fr-CA', value: 'Une note', status: 'published', outdated: false },
@@ -56,6 +61,9 @@ function reader(records = FRENCH) {
     pageByHandle: async (handle) => PAGES.find((row) => row.handle === handle) ?? null,
     articleByHandle: async (_blog, handle) => ARTICLES.find((row) => row.handle === handle) ?? null,
     articlesOfBlog: () => Promise.resolve(ARTICLES),
+    policyByHandle: async (handle) =>
+      Object.values(POLICIES).find((row) => row.handle === handle) ?? null,
+    policies: async () => ({ ...POLICIES }),
     translationsOfEntity: async (table, ownerIds, locales) => {
       asked.push({ table, ownerIds: [...ownerIds], locales: [...locales] });
       return OTHER_FRENCH.filter(
@@ -254,4 +262,33 @@ test('each family is asked for once, against its own satellite', async () => {
     'collections_translations',
     'pages_translations',
   ]);
+});
+
+// --- policies (B56-004) ------------------------------------------------------
+
+test('a policy page speaks the shopper’s language', async () => {
+  /**
+   * The one page a customer is told they are AGREEING to. A refund policy in a
+   * language they cannot read is the least acceptable place for the source text
+   * to leak through.
+   */
+  const policy = await translatedData(reader(), 'fr-CA', 'en-US').policyByHandle('refund-policy');
+
+  assert.equal(policy.title, 'Politique de remboursement');
+  assert.equal(policy.body, '<p>30 days.</p>', 'untranslated falls back to the source');
+  assert.equal(policy.handle, 'refund-policy', 'the address is not translated');
+});
+
+test('and so does the footer’s copy of it, keyed by kind', async () => {
+  /**
+   * `shop.refund_policy.title` is what a theme renders in the footer of every
+   * page. Translating the PAGE and not the link that reaches it would leave
+   * English in the footer of a French shop — and this platform's own reference
+   * theme happens not to render it, which is exactly why it is pinned here
+   * rather than left to a browser check.
+   */
+  const byKind = await translatedData(reader(), 'fr-CA', 'en-US').policies();
+
+  assert.equal(byKind.refund.title, 'Politique de remboursement');
+  assert.equal(byKind.refund.handle, 'refund-policy', 'still keyed and addressed the same way');
 });
