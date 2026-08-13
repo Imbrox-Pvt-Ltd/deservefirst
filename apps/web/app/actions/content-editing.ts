@@ -15,7 +15,12 @@ import { revalidatePath } from 'next/cache';
 import { storePaths } from '@deservefirst/contracts';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import type { BlogPostSeoDto, MenuItemDto, ProductTranslationsDto } from '../../lib/types';
+import type {
+  BlogDto,
+  BlogPostSeoDto,
+  MenuItemDto,
+  ProductTranslationsDto,
+} from '../../lib/types';
 
 export interface EditResult {
   readonly ok: boolean;
@@ -139,6 +144,80 @@ export async function saveArticleTranslations(
       { method: 'PATCH', body: JSON.stringify({ locale, values }) },
     );
     revalidatePath(storePaths.article(handle, id));
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return failed(error);
+  }
+}
+
+/**
+ * Renaming a blog (**B55-005**).
+ *
+ * The title only — a blog's handle is its URL, and moving it is the §37.6
+ * decision this batch does not take. `reason` and `params` travel so the screen
+ * can say why in the merchant's own language (§4.9.4 / §9.24).
+ */
+export async function renameBlog(
+  handle: string,
+  id: string,
+  version: number,
+  title: string,
+): Promise<{
+  ok: boolean;
+  data?: BlogDto;
+  error?: string;
+  reason?: string;
+  params?: Readonly<Record<string, string | number>>;
+}> {
+  try {
+    const response = await apiFetch<BlogDto>(`/content/blogs/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ version, title }),
+    });
+    revalidatePath(`/store/${handle}/content/blogs`);
+    revalidatePath(`/store/${handle}/content/blogs/${id}`);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return failed(error);
+  }
+}
+
+/** This blog in one of the store's other languages (**B55-005**). */
+export async function readBlogTranslations(
+  id: string,
+  locale: string,
+): Promise<{ ok: boolean; data?: ProductTranslationsDto; error?: string; reason?: string; params?: Readonly<Record<string, string | number>> }> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/blogs/${id}/translations?locale=${encodeURIComponent(locale)}`,
+    );
+    return { ok: true, data: response.data };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
+    return failed(error);
+  }
+}
+
+export async function saveBlogTranslations(
+  handle: string,
+  id: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<{ ok: boolean; data?: ProductTranslationsDto; error?: string; reason?: string; params?: Readonly<Record<string, string | number>> }> {
+  try {
+    const response = await apiFetch<ProductTranslationsDto>(
+      `/content/blogs/${id}/translations`,
+      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+    );
+    revalidatePath(`/store/${handle}/content/blogs/${id}`);
     return { ok: true, data: response.data };
   } catch (error) {
     if (error instanceof ApiError) {

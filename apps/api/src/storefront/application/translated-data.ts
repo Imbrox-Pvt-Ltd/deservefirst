@@ -30,7 +30,14 @@
 
 import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
 import type { TranslationRecord } from '../../core/entity-toolkit/translations';
-import type { ArticleRow, CollectionRow, PageRow, ProductRow, SearchResults } from '../domain';
+import type {
+  ArticleRow,
+  BlogRow,
+  CollectionRow,
+  PageRow,
+  ProductRow,
+  SearchResults,
+} from '../domain';
 import type { ProductTranslationRow, StorefrontData } from '../api/storefront-ports';
 
 /**
@@ -105,7 +112,11 @@ export function translatedData(
    * `handle` is deliberately absent from every list — see the note at the top.
    */
   const translateRows = async <TRow extends { readonly id: string }>(
-    table: 'collections_translations' | 'pages_translations' | 'blog_posts_translations',
+    table:
+      | 'collections_translations'
+      | 'pages_translations'
+      | 'blog_posts_translations'
+      | 'blogs_translations',
     rows: readonly TRow[],
     fields: readonly (keyof TRow & string)[],
   ): Promise<readonly TRow[]> => {
@@ -144,7 +155,11 @@ export function translatedData(
   };
 
   const translateOneRow = async <TRow extends { readonly id: string }>(
-    table: 'collections_translations' | 'pages_translations' | 'blog_posts_translations',
+    table:
+      | 'collections_translations'
+      | 'pages_translations'
+      | 'blog_posts_translations'
+      | 'blogs_translations',
     row: TRow | null,
     fields: readonly (keyof TRow & string)[],
   ): Promise<TRow | null> =>
@@ -226,6 +241,29 @@ export function translatedData(
         'title',
         'body',
       ]) as Promise<PageRow | null>,
+
+    /**
+     * A blog's own title (**B55-005**).
+     *
+     * The heading on `/fr-ca/blogs/news` and the name every article page shows
+     * above its post. It was the last translatable thing still rendering in the
+     * store's own language whatever the shopper asked for.
+     */
+    blogByHandle: async (handle) =>
+      translateOneRow('blogs_translations', await data.blogByHandle(handle), [
+        'title',
+      ]) as Promise<BlogRow | null>,
+
+    /**
+     * The blog an article belongs to, which the article page names.
+     *
+     * Typed synchronous and actually a promise — the loader trap again, so the
+     * shape is preserved exactly.
+     */
+    blogOfArticle: (blogId) =>
+      Promise.resolve(data.blogOfArticle(blogId)).then((row) =>
+        translateOneRow('blogs_translations', row, ['title']),
+      ) as unknown as BlogRow | null,
 
     articleByHandle: async (blogHandle, handle) =>
       translateOneRow(

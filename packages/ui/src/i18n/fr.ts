@@ -459,6 +459,22 @@ export const FR: Catalogue = {
   'twoStep.field.code': 'Code à six chiffres',
   'twoStep.field.password': 'Mot de passe actuel',
   'request.status.notMutable': 'Une demande {status} ne peut pas être modifiée.',
+  'blog.title.required': 'Un blog a besoin d’un titre — c’est l’en-tête que voient les lecteurs.',
+  'blog.title.tooLong': 'Ce titre dépasse {max} caractères.',
+  'blog.handle.taken': 'Un autre blog occupe déjà {handle}.',
+  'blogs.title': 'Blogs',
+  'blogs.manage': 'Gérer les blogs',
+  'blogs.subtitle': 'Les blogs qui regroupent vos articles, et leur nom.',
+  'blogs.field.title': 'Titre',
+  'blogs.field.handle': 'Identifiant d’URL',
+  'blogs.field.handle.help':
+    'Un blog est publié à /blogs/{handle}. Le déplacer change l’URL et n’est pas modifiable ici pour l’instant.',
+  'blogs.save': 'Enregistrer le blog',
+  'blogs.saved': 'Blog enregistré',
+  'blogs.failed': 'Ce blog n’a pas pu être enregistré.',
+  'blogs.posts': 'Articles de blog',
+  'blog.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire ce blog.',
   'translation.locale.notPublished':
     'Cette boutique ne publie pas en {locale}. Ajoutez cette langue dans les paramètres avant de traduire.',
   'translation.locale.isSource': '{locale} est la langue dans laquelle cette fiche est déjà rédigée.',

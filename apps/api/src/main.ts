@@ -3729,9 +3729,23 @@ async function start(): Promise<void> {
     }
 
     if (error instanceof ContentInvariantError) {
-      return reply
-        .status(422)
-        .send(failure([apiError('validation_failed', 'Invalid content', message, error.field)], { requestId }));
+      return reply.status(422).send(
+        failure(
+          [
+            apiError(
+              'validation_failed',
+              'Invalid content',
+              message,
+              error.field,
+              // R32: present on the refusals that have been migrated, absent on
+              // the ones that predate it — and absent is visible (**B54-002**).
+              error.reason,
+              error.params,
+            ),
+          ],
+          { requestId },
+        ),
+      );
     }
 
     if (name === 'HandleTakenError') {

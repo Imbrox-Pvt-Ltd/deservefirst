@@ -186,6 +186,7 @@ export class SqlStorefrontData implements StorefrontData {
         'collections_translations',
         'pages_translations',
         'blog_posts_translations',
+        'blogs_translations',
         'request_lines',
         'requests',
         'url_redirects',
@@ -1194,6 +1195,8 @@ export class SqlStorefrontData implements StorefrontData {
         return this.rowsFrom(this.query.table<Row>('pages_translations'), ownerIds, locales);
       case 'blog_posts_translations':
         return this.rowsFrom(this.query.table<Row>('blog_posts_translations'), ownerIds, locales);
+      case 'blogs_translations':
+        return this.rowsFrom(this.query.table<Row>('blogs_translations'), ownerIds, locales);
       default:
         return this.rowsFrom(this.query.table<Row>('products_translations'), ownerIds, locales);
     }

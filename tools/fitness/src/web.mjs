@@ -551,8 +551,18 @@ export const canonicalContentUrls = {
       'apps/web/middleware.ts',
     ]);
     const froms = moves.map((entry) => entry.from).join('|');
-    // `/blogs`, `/blogs/…`, `/navigation`, … — path segments, not bare words.
-    const staleLiteral = new RegExp(`/(?:${froms})(?:/|['"\`]|$)`);
+    /**
+     * `/blogs`, `/blogs/…`, `/navigation`, … — path segments, not bare words.
+     *
+     * The lookbehind is **B55-005**: `content/blogs` is a canonical path of its
+     * own — the surface a merchant renames a blog from, reached from Blog posts
+     * — and `/content/blogs/{id}/translations` is an API path, not an admin
+     * route. Neither resurrects `/store/{handle}/blogs`, which is what this
+     * rule exists to prevent and which the route-tree check above still proves.
+     * Without it the rule flagged a path that is correct BECAUSE it is nested,
+     * which is the shape that teaches people to add allowlist entries.
+     */
+    const staleLiteral = new RegExp(`(?<!content)/(?:${froms})(?:/|['"\`]|$)`);
 
     for (const source of _sources) {
       if (!source.relativePath.startsWith('apps/web/')) continue;

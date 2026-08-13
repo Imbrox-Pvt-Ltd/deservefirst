@@ -491,6 +491,15 @@ export const storefrontPaths = {
   product: (handle: string) => `/products/${handle}`,
   collection: (handle: string) => `/collections/${handle}`,
   page: (handle: string) => `/pages/${handle}`,
+  /**
+   * A blog's index — the page its posts are listed on (**B55-005**).
+   *
+   * Beside `blogPost` because it is the same address one level up, and here
+   * rather than in a screen because the admin shows a merchant where their blog
+   * LIVES: a literal in a component is a storefront URL nobody can find when
+   * the storefront's routing changes.
+   */
+  blog: (handle: string) => `/blogs/${handle}`,
   blogPost: (blog: string, post: string) => `/blogs/${blog}/${post}`,
   cart: () => '/cart',
   /** Localised storefront URLs use a subfolder prefix for SEO (§15.7). */

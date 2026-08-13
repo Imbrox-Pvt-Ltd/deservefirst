@@ -212,6 +212,15 @@ export interface ProductTranslationsDto {
   }[];
 }
 
+/** A blog: what its posts are filed under (**B55-005**). */
+export interface BlogDto {
+  readonly id: string;
+  readonly title: string;
+  readonly handle: string;
+  readonly commentPolicy?: string;
+  readonly version: number;
+}
+
 /** A collection's search listing. Same shape, same reason for its own name. */
 export type CollectionSeoDto = PageSeoDto;
 

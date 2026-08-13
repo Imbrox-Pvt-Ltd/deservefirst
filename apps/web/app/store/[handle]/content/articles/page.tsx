@@ -86,6 +86,16 @@ export default async function BlogPostsPage({
         connection={connection}
         views={VIEWS}
         createLabel="articles.add"
+        /**
+         * Where a merchant renames or translates the blog these posts are
+         * filed under (**B55-005**).
+         *
+         * Here rather than in the nav, deliberately: the captured nav says
+         * "Blog posts" and `blogResource` declares no screens for that reason.
+         * A secondary action on the posts list is how the reference reaches
+         * blog management, and it adds nothing to the rail.
+         */
+        secondaryActions={[{ label: 'blogs.manage', href: 'content/blogs' }]}
       />
     );
   } catch (error) {

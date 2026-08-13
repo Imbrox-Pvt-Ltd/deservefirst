@@ -177,6 +177,7 @@ import {
   PolicyService,
   MenuService,
   BlogPostService,
+  BlogService,
 } from './modules/content/application';
 import {
   SqlBlogPostRepository,
@@ -2617,6 +2618,17 @@ export async function bootstrap(): Promise<Platform> {
           createToolkitPorts({ executor, events, dialect, ownerEntity: 'Policy', ownerTable: 'policies' }),
         ),
         menus: new MenuService(menuRecords),
+        /**
+         * Blogs, with a rename and a translation panel (**B55-005**).
+         *
+         * The same store the post service reads for a post's blog, given its
+         * own service now that a blog has more than one thing done to it.
+         */
+        blogs: new BlogService(
+          blogRecords,
+          new SqlTranslationRepository(executor, 'blogs_translations', dialect),
+          localesHere,
+        ),
         blogPosts: new BlogPostService(
           blogPostRecords,
           blogRecords,

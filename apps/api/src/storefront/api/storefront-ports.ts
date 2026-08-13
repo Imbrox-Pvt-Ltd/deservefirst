@@ -55,7 +55,8 @@ export type TranslationTable =
   | 'products_translations'
   | 'collections_translations'
   | 'pages_translations'
-  | 'blog_posts_translations';
+  | 'blog_posts_translations'
+  | 'blogs_translations';
 
 /** One field of one product in one language, as stored (**B52-005**). */
 export interface ProductTranslationRow {

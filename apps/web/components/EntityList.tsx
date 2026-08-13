@@ -69,6 +69,16 @@ export interface EntityListProps<T extends { id: string }> {
   readonly connection: Connection<T>;
   readonly views: readonly SavedView[];
   readonly createLabel?: string;
+  /**
+   * Actions beside the primary one — a label and where it goes (**B55-005**).
+   *
+   * `ListScreen` has taken these since it was written and `EntityList` never
+   * passed any, so no list on this platform has ever had one. Blog posts needs
+   * exactly this: "Manage blogs" belongs ON the posts screen, because the
+   * captured nav has no Blogs entry and inventing one would be drift —
+   * `blogResource` says so, and this is how the reference reaches it.
+   */
+  readonly secondaryActions?: readonly { readonly label: string; readonly href: string }[];
   /** Per-entity overrides for fields that need more than a default renderer. */
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
   /** Facet choosers for this entity — §3.10. Empty means search and tabs only. */
@@ -141,6 +151,7 @@ export function EntityList<T extends { id: string }>({
   connection,
   views,
   createLabel,
+  secondaryActions,
   renderers = {},
   filters = [],
   facets,
@@ -246,6 +257,10 @@ export function EntityList<T extends { id: string }>({
       primaryAction={
         createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
       }
+      secondaryActions={(secondaryActions ?? []).map((action) => ({
+        label: t(action.label),
+        onAction: () => router.push(`/store/${handle}/${action.href}`),
+      }))}
       /**
        * No bulk actions, because none of them existed.
        *

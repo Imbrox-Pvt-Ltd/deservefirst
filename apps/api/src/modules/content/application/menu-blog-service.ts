@@ -31,6 +31,7 @@ import {
   assertBlogValid,
   assertMenuValid,
   assertPostValid,
+  ContentInvariantError,
   type Blog,
   type BlogPost,
   type Menu,
@@ -116,6 +117,120 @@ export class MenuService {
     return this.menus.update(next, version);
   }
 }
+
+/**
+ * The fields a Blog may be translated in (**B55-005**), from the resource.
+ *
+ * `handle` is declared translatable and is deliberately NOT offered: it is the
+ * blog's ADDRESS, and translating an address is the §37.6 decision this batch
+ * does not take. The panel shows what can honestly be saved.
+ */
+export const BLOG_TRANSLATABLE_FIELDS: readonly string[] = ['title'];
+
+/**
+ * Blogs, as a merchant manages them.
+ *
+ * A service rather than a second use of `BlogPostService`'s private store: a
+ * blog now has a rename, a translation panel and a screen, and reaching into
+ * another service's field for those would be exactly the coupling the
+ * application layer exists to prevent.
+ *
+ * **Why there is a screen at all.** `blogResource` declares `screens: []` with
+ * a comment worth keeping: the captured nav says "Blog posts", not "Blogs", and
+ * inventing a top-level Blogs section would be drift. Nothing about that
+ * changes here — the management surface is reached FROM Blog posts, the way the
+ * reference product reaches it, and the nav is untouched. What changed is that
+ * **B55-001** established the rule this closes: an API a merchant cannot reach
+ * is the same defect as a control that does nothing, and blog titles were the
+ * last translatable thing with no route to them.
+ */
+export class BlogService {
+  constructor(
+    private readonly blogs: Store<Blog>,
+    /** This blog's other languages, and which ones the store publishes in. */
+    private readonly translations?: TranslationPort,
+    private readonly storeLocales?: StoreLocalesPort,
+  ) {}
+
+  list(query: ListQuery): Promise<Connection<Blog>> {
+    return this.blogs.list(query);
+  }
+
+  async get(id: string): Promise<Blog> {
+    const blog = await this.blogs.findById(id);
+    if (!blog) throw new ContentNotFoundError('Blog', id);
+    return blog;
+  }
+
+  /**
+   * Renames a blog.
+   *
+   * The TITLE only. A blog's handle is its URL — `/blogs/news` — and changing
+   * it means a redirect, every menu entry that names it, and the same
+   * translated-address question §37.6 owns. Offering it here without that
+   * decision would be the half-measure the brief forbids, so the screen shows
+   * the handle and does not pretend it is editable.
+   */
+  async rename(id: string, version: number, title: string): Promise<Blog> {
+    const current = await this.get(id);
+    const trimmed = title.trim();
+
+    if (trimmed.length === 0) {
+      throw new ContentInvariantError('title', 'is required', 'blog.title.required');
+    }
+    if (trimmed.length > BLOG_TITLE_MAX) {
+      throw new ContentInvariantError(
+        'title',
+        `must be ${BLOG_TITLE_MAX} characters or fewer`,
+        'blog.title.tooLong',
+        { max: BLOG_TITLE_MAX },
+      );
+    }
+
+    const next: Blog = { ...current, title: trimmed, version: version + 1 };
+    assertBlogValid(next);
+    const saved = await this.blogs.update(next, version);
+
+    /**
+     * A translation is only as current as its source (**B53-005**), which for
+     * a blog is one field — so the rule is one line rather than a diff.
+     */
+    await markTranslationsOutdated(
+      { port: this.translations, fields: BLOG_TRANSLATABLE_FIELDS },
+      saved.id,
+      current.title !== saved.title ? ['title'] : [],
+    );
+
+    return saved;
+  }
+
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    const blog = await this.get(id);
+    return readTranslations(this.translationSubject(blog), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const blog = await this.get(id);
+    return writeTranslations(this.translationSubject(blog), id, locale, values);
+  }
+
+  private translationSubject(blog: Blog): TranslationSubject {
+    return {
+      port: this.translations,
+      storeLocales: this.storeLocales,
+      fields: BLOG_TRANSLATABLE_FIELDS,
+      source: (field) => (field === 'title' ? blog.title : ''),
+      entity: 'blogs',
+    };
+  }
+}
+
+/** A title long enough for any blog and short enough for the column. */
+export const BLOG_TITLE_MAX = 255;
 
 /** The fields a BlogPost may be translated in (**B53-005**), from the resource. */
 export const BLOG_POST_TRANSLATABLE_FIELDS: readonly string[] = blogPostResource.fields

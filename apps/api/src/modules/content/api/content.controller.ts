@@ -13,6 +13,7 @@ import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   BlogPostService,
+  BlogService,
   MenuService,
   MetaobjectService,
   PageService,
@@ -34,6 +35,14 @@ export interface ContentServices {
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
   readonly blogPosts: BlogPostService;
+  /**
+   * Blogs, as a merchant manages them (**B55-005**).
+   *
+   * The resource has always had a read surface and no writer, so a blog could
+   * be created implicitly by writing the first post and never renamed or
+   * translated afterwards.
+   */
+  readonly blogs: BlogService;
   /**
    * The public address of a storefront path, when the platform knows one.
    *
@@ -345,6 +354,40 @@ export function contentController(services: ContentServices): ModuleController {
       read: (_request, id, locale) => services.blogPosts.translationsFor(id, locale),
       write: (_request, id, locale, values) =>
         services.blogPosts.saveTranslations(id, locale, values),
+    }),
+    {
+      /**
+       * Renaming a blog (**B55-005**).
+       *
+       * The blog resource has had a read surface since it was written and no
+       * writer at all, so the only blog most stores have is the "News" the
+       * platform creates when the first post is saved — with no way to call it
+       * anything else. The TITLE only: a handle is the blog's URL, and moving
+       * it is the §37.6 decision this batch deliberately does not take.
+       */
+      method: 'PATCH',
+      path: '/blogs/:id',
+      permission: 'content.manage',
+      handle: async (request) =>
+        services.blogs.rename(
+          request.params.id!,
+          Number(request.body.version ?? -1),
+          String(request.body.title ?? ''),
+        ),
+    },
+    /**
+     * This blog in the store's other languages (**B55-005**).
+     *
+     * The last translatable entity with no route to it. Landed WITH its screen
+     * rather than alone, because B55-001 is the batch that established what
+     * shipping the endpoint by itself amounts to.
+     */
+    ...translationRoutes({
+      path: '/blogs/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => services.blogs.translationsFor(id, locale),
+      write: (_request, id, locale, values) => services.blogs.saveTranslations(id, locale, values),
     }),
     {
       method: 'POST',

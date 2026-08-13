@@ -714,6 +714,22 @@ export const EN: Catalogue = {
   // TRANSLATION of the refusal, not the refusal itself, which is the whole
   // point: improving this wording cannot break a client.
   'request.status.notMutable': 'A {status} request cannot be changed.',
+  'blog.title.required': 'A blog needs a title — it is the heading readers see.',
+  'blog.title.tooLong': 'That title is longer than {max} characters.',
+  'blog.handle.taken': 'Another blog already lives at {handle}.',
+  'blogs.title': 'Blogs',
+  'blogs.manage': 'Manage blogs',
+  'blogs.subtitle': 'The blogs your posts are filed under, and what they are called.',
+  'blogs.field.title': 'Title',
+  'blogs.field.handle': 'Handle',
+  'blogs.field.handle.help':
+    'A blog lives at /blogs/{handle}. Moving it is a URL change and is not editable here yet.',
+  'blogs.save': 'Save blog',
+  'blogs.saved': 'Blog saved',
+  'blogs.failed': 'That blog could not be saved.',
+  'blogs.posts': 'Blog posts',
+  'blog.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this blog.',
   'translation.locale.notPublished':
     'This store does not publish in {locale}. Add it in Settings before translating into it.',
   'translation.locale.isSource': '{locale} is the language this record is already written in.',

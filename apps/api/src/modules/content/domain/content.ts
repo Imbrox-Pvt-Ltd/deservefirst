@@ -22,11 +22,41 @@ export interface Page {
   readonly version: number;
 }
 
+/**
+ * Refusals this module can produce, as catalogue keys (**§4.9.4 / §9.24**).
+ *
+ * Named per refusal rather than per field, for the reason the orders module's
+ * list gives: one field covers several different problems, and telling a
+ * merchant WHICH one is the entire point.
+ *
+ * Introduced with the blog rename in Batch 56 and deliberately typed as an
+ * open string beside it: this class is thrown from twenty places that predate
+ * R32, and forcing every one of them into the union in a single commit would
+ * be a rewrite rather than a migration. A throw with no code is visible
+ * because `reason` is undefined, not because a sentence looks slightly off.
+ */
+export type ContentRefusal =
+  | 'blog.title.required'
+  | 'blog.title.tooLong'
+  | 'blog.handle.taken';
+
+/** Values a catalogue interpolates into the message for a refusal. */
+export type ContentRefusalParams = Readonly<Record<string, string | number>>;
+
 export class ContentInvariantError extends Error {
   readonly status = 422;
   constructor(
     readonly field: string,
     detail: string,
+    /**
+     * The catalogue key and its values (**R32**).
+     *
+     * Optional so this could be introduced without rewriting every existing
+     * throw site — the transport forwards them when they are here and sends
+     * the English sentence when they are not (**B54-002**).
+     */
+    readonly reason?: ContentRefusal,
+    readonly params: ContentRefusalParams = {},
   ) {
     super(`${field}: ${detail}`);
     this.name = 'ContentInvariantError';
