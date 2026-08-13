@@ -53,15 +53,19 @@ export interface CollectionRepository {
  * accepted but the manifest did not declare would be stored in a table whose
  * existence depends on the other list.
  *
- * **`handle` is excluded until its language has all three parts** (**B57-004**).
- * The entity declares it translatable and the panel offered it from Batch 52,
- * which meant a merchant could type an address the storefront never served —
- * a field that stored text nothing read. Products have the full §37.6 slice
- * now (router, redirect, canonical); this entity does not, so it stops
- * offering the field rather than pretending. It comes back with its router.
+ * **`handle` is offered again from Batch 60** (**B59-004**). It was withheld
+ * from Batch 57 to Batch 59 because the entity declared it translatable and
+ * the panel offered it from Batch 52, which meant a merchant could type an
+ * address the storefront never served — a field that stored text nothing read.
+ * It comes back only now that a translated collection address has all four
+ * parts §37.6 asks for: the router resolves the translated handle and the
+ * source one, a rename records a 301, the canonical and alternates pick one
+ * address per language, and `sitemap_collection_1.xml` lists each language's
+ * own. Pages, blog posts, blogs and policies still withhold it, for the same
+ * reason this entity used to.
  */
 export const COLLECTION_TRANSLATABLE_FIELDS: readonly string[] = collectionResource.fields
-  .filter((field) => field.translatable && field.name !== 'handle')
+  .filter((field) => field.translatable)
   .map((field) => field.name);
 
 export class CollectionNotFoundError extends Error {
@@ -96,6 +100,17 @@ export class CollectionService {
      * root — a merchant who added French must be offered French here too.
      */
     private readonly storeLocales?: StoreLocalesPort,
+    /**
+     * Where a moved address is recorded (**B59-004**).
+     *
+     * The product service's port one entity along, and a port rather than a
+     * repository for the same reason: `url_redirects` belongs to the storefront
+     * and this module may not write another's tables (§14.1). The composition
+     * root hands over the same `RedirectService` the import uses, so a rule the
+     * merchant fixed by hand still wins and the row lands marked as the
+     * platform's own work rather than theirs (**B58-007**).
+     */
+    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
   ) {}
 
   /**
@@ -114,13 +129,44 @@ export class CollectionService {
     return readTranslations(this.translationSubject(collection), id, locale);
   }
 
+  /**
+   * Saves this collection's text in one language (**B53-005**, **B59-004**).
+   *
+   * A translated handle is an ADDRESS, so moving it leaves a redirect — the
+   * rule a source rename has followed since Batch 44 and a translated product
+   * handle since Batch 58, one entity along. Read BEFORE the write, because
+   * afterwards there is nothing left to compare against.
+   *
+   * Only when a handle that already existed MOVES. Translating one for the
+   * first time creates an address rather than moving one, and clearing one
+   * records nothing either: the source handle keeps resolving under the prefix
+   * by the router's own rule, so a redirect would point away from an address
+   * that still works.
+   */
   async saveTranslations(
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const collection = await this.get(id);
-    return writeTranslations(this.translationSubject(collection), id, locale, values);
+
+    const before = this.repository.translations
+      ? await this.repository.translations.forOwner(id, locale)
+      : {};
+
+    const saved = await writeTranslations(this.translationSubject(collection), id, locale, values);
+
+    const was = before.handle?.value?.trim() ?? '';
+    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
+    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+      const prefix = locale.trim().toLowerCase();
+      await this.recordRedirect(
+        `/${prefix}/collections/${was}`,
+        `/${prefix}/collections/${now}`,
+      );
+    }
+
+    return saved;
   }
 
   private translationSubject(collection: Collection): TranslationSubject {

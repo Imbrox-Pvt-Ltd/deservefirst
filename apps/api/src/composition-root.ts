@@ -924,6 +924,40 @@ export async function bootstrap(): Promise<Platform> {
    * that refuses to report a save it cannot make is the guard; ONE construction
    * site is the fix, and it is what removes the class rather than the instance.
    */
+  /**
+   * Records a 301 the PLATFORM wrote, on behalf of a rename (**B57-004**).
+   *
+   * Through the same `RedirectService` the import writes through, so a
+   * merchant's own rules and the ones recorded for a rename go through one
+   * door — including its refusal to repoint a source somebody fixed by hand.
+   * `bySystem` so the redirects screen can say **Automatic** rather than
+   * "Added by you" for a rule the merchant never typed (**B58-007**).
+   *
+   * One function shared by products and collections rather than one per
+   * entity: two copies of a swallowed-error path is two places for the
+   * swallowing to stop matching (**B43-003** is what two construction sites
+   * for one service cost last time).
+   */
+  const recordSystemRedirect = async (from: string, to: string): Promise<void> => {
+    try {
+      await new RedirectService(urlRedirects, async (type, payload) => {
+        await events.emit(type, payload);
+      }).create({ from, to, bySystem: true });
+    } catch {
+      /**
+       * A rule the merchant already wrote for this address wins.
+       *
+       * `create` refuses a source that already redirects rather than replacing
+       * it — deliberately, so re-running an import cannot repoint a rule
+       * somebody fixed by hand. The same argument holds here: the translation
+       * still saves, and the merchant's own rule is left alone. Swallowed
+       * rather than surfaced because the SAVE succeeded, and reporting a
+       * failure for the redirect would tell them their translation did not
+       * land.
+       */
+    }
+  };
+
   const makeProductService = (storeId: string) =>
     new ProductService(
       products,
@@ -940,33 +974,7 @@ export async function bootstrap(): Promise<Platform> {
        * change inside one request.
        */
       () => localesOf(storeId),
-      /**
-       * Where a moved translated address is recorded (**B57-004**).
-       *
-       * The same `RedirectService` the import writes through, so a merchant's
-       * own redirect rules and the ones the platform records for a rename go
-       * through one door — including its refusal to repoint a source somebody
-       * fixed by hand.
-       */
-      async (from, to) => {
-        try {
-          await new RedirectService(urlRedirects, async (type, payload) => {
-            await events.emit(type, payload);
-          }).create({ from, to, bySystem: true });
-        } catch {
-          /**
-           * A rule the merchant already wrote for this address wins.
-           *
-           * `create` refuses a source that already redirects rather than
-           * replacing it — deliberately, so re-running an import cannot
-           * repoint a rule somebody fixed by hand. The same argument holds
-           * here: the translation still saves, and the merchant's own rule is
-           * left alone. Swallowed rather than surfaced because the SAVE
-           * succeeded, and reporting a failure for the redirect would tell
-           * them their translation did not land.
-           */
-        }
-      },
+      recordSystemRedirect,
     );
 
   const makeCollectionService = (storeId: string) =>
@@ -981,6 +989,14 @@ export async function bootstrap(): Promise<Platform> {
        */
       new SqlSeoRepository(executor, 'collections_seo', dialect),
       () => localesOf(storeId),
+      /**
+       * A translated collection address moves like any other (**B59-004**).
+       *
+       * The same writer the product service uses, so `/fr-ca/collections/…`
+       * and `/fr-ca/products/…` rules are written by one thing and labelled
+       * the same way.
+       */
+      recordSystemRedirect,
     );
 
   const pageService = new PageService(

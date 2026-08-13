@@ -19,12 +19,14 @@
  * French product cards under an English collection title, and that reads as a
  * bug rather than as a partially translated shop.
  *
- * What it does NOT translate is worth stating. The `handle` is a translatable
- * field and stays in the source language, because it is the ADDRESS: a
- * translated handle means a second URL per record per language, a router that
- * resolves both, and redirects when a merchant edits one. That is a decision
- * about URLs (§37.6), not a rendering detail, and half of it would be worse
- * than none.
+ * The `handle` is the field to watch, because it is the ADDRESS. A translated
+ * handle means a second URL per record per language, a router that resolves
+ * both, redirects when a merchant edits one, canonicals that pick one, and a
+ * sitemap that lists the right one — §37.6, not a rendering detail, and any
+ * subset of it is worse than none. So it is overlaid **per entity, as each
+ * entity earns it**: products from Batch 58, collections from Batch 60. Pages,
+ * blog posts, blogs and policies still translate their text and keep their
+ * source address, and their panels do not offer the field at all.
  * Layer: application.
  */
 
@@ -122,8 +124,9 @@ export function translatedData(
    * The same overlay for anything with a title (**B53-005**).
    *
    * Generic over the row rather than four near-copies: what differs is the
-   * satellite table and which fields carry text, and both are arguments. The
-   * `handle` is deliberately absent from every list — see the note at the top.
+   * satellite table and which fields carry text, and both are arguments.
+   * Whether `handle` is in a list is per entity — see the note at the top:
+   * collections carry it, pages, posts, blogs and policies do not.
    */
   const translateRows = async <TRow extends { readonly id: string }>(
     table:
@@ -168,6 +171,27 @@ export function translatedData(
       return { ...row, ...overlay };
     });
   };
+
+  /**
+   * The fields a collection carries, `handle` among them (**B59-004**).
+   *
+   * Named once because five call sites read collections — the page itself, the
+   * directory, search results, and the `within` link every product card under
+   * a collection builds — and a list that included the address at four of them
+   * would be a French collection whose cards link to an English URL.
+   *
+   * `handle` is here only now that all four parts of §37.6 exist for this
+   * entity: the router resolves both addresses, a rename records a 301, the
+   * canonical and alternates pick one per language, and the sitemap lists each
+   * language's own. Before that this field produced links to URLs nothing
+   * served, which is why it was withheld from Batch 52 to Batch 59.
+   */
+  const COLLECTION_FIELDS = ['title', 'description', 'handle'] as const;
+
+  const translateCollection = async (row: CollectionRow | null): Promise<CollectionRow | null> =>
+    translateOneRow('collections_translations', row, [
+      ...COLLECTION_FIELDS,
+    ]) as Promise<CollectionRow | null>;
 
   const translateOneRow = async <TRow extends { readonly id: string }>(
     table:
@@ -238,10 +262,11 @@ export function translatedData(
         products: await translate(results.products),
         // A search that returned French products and English collections would
         // be a results page in two languages (**B53-005**).
-        collections: await translateRows('collections_translations', results.collections, [
-          'title',
-          'description',
-        ]),
+        collections: await translateRows(
+          'collections_translations',
+          results.collections,
+          [...COLLECTION_FIELDS],
+        ),
         pages: await translateRows('pages_translations', results.pages, ['title', 'body']),
         articles: await translateRows('blog_posts_translations', results.articles, [
           'title',
@@ -251,12 +276,26 @@ export function translatedData(
       };
     },
 
-    collectionByHandle: async (handle) =>
-      translateOneRow(
-        'collections_translations',
-        await data.collectionByHandle(handle),
-        ['title', 'description'],
-      ) as Promise<CollectionRow | null>,
+    /**
+     * The collection at this address, in this language (**B59-004**).
+     *
+     * The product's rule one entity along: two addresses reach one collection
+     * inside a locale — the handle the merchant translated, and the source
+     * handle it has always had — both resolve, and the handler 301s the second
+     * onto the first.
+     *
+     * The source lookup runs first because it is the common case, it is
+     * indexed, and it is the one that answers for the synthetic `all`
+     * collection, which is a view of the catalogue rather than a record and so
+     * has no translations to find.
+     */
+    collectionByHandle: async (handle) => {
+      const bySource = await data.collectionByHandle(handle);
+      if (bySource) return translateCollection(bySource);
+
+      const byTranslation = await data.collectionByTranslatedHandle?.(handle, chain);
+      return byTranslation ? translateCollection(byTranslation) : null;
+    },
 
     /**
      * Every collection in the directory, translated in one query (**B53-005**).
@@ -266,8 +305,7 @@ export function translatedData(
      */
     allCollections: async (limit) =>
       translateRows('collections_translations', await data.allCollections(limit), [
-        'title',
-        'description',
+        ...COLLECTION_FIELDS,
       ]) as Promise<readonly CollectionRow[]>,
 
     pageByHandle: async (handle) =>

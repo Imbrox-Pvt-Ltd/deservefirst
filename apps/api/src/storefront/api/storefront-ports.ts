@@ -132,6 +132,22 @@ export interface StorefrontData {
     productId: string,
     locales: readonly string[],
   ): Promise<Readonly<Record<string, string>>>;
+  /**
+   * A collection addressed by its handle in another language (**B59-004**).
+   *
+   * The product pair one entity along, optional for the same reason: a data
+   * source without it has no translated addresses, which is what every store
+   * had before its entity's router existed.
+   */
+  collectionByTranslatedHandle?(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<CollectionRow | null>;
+  /** What this collection is called per language, for `hreflang` (**B59-004**). */
+  handlesOfCollection?(
+    collectionId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>>;
   translationsOfEntity?(
     table: TranslationTable,
     ownerIds: readonly string[],

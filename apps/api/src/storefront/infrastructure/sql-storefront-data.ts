@@ -350,6 +350,82 @@ export class SqlStorefrontData implements StorefrontData {
     );
   }
 
+  /**
+   * A collection addressed by its handle IN ANOTHER LANGUAGE (**B59-004**).
+   *
+   * The product's reader one entity along, and the same three repeated rules:
+   * a join rather than two queries, `p.*` behind the alias rather than a
+   * written-out column list (**B58-002**), and the source lookup's own
+   * conditions repeated so a translated address cannot reach a collection the
+   * unprefixed address would refuse to show. A collection has no `status` —
+   * it is visible because it exists — so `deleted_at IS NULL` is the whole of
+   * that condition here.
+   *
+   * The automatic `all` collection is deliberately NOT synthesised here, and
+   * `collectionByHandle` still is: `all` is a name this platform gives a view
+   * of the catalogue, not a record a merchant can translate, so a store whose
+   * French shoppers should see `/fr-ca/collections/tout` needs a real
+   * collection. Returning the synthetic one from a translated lookup would
+   * invent an address no merchant ever typed.
+   */
+  async collectionByTranslatedHandle(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<CollectionRow | null> {
+    if (locales.length === 0) return null;
+
+    const row = await this.query
+      .table<Row>('collections', { alias: 'c' })
+      .select(star('c'))
+      .join(
+        'collections_translations',
+        and(
+          compare(col('t.store_id'), '=', col('c.store_id')),
+          compare(col('t.owner_id'), '=', col('c.id')),
+          compare(col('t.field'), '=', 'handle'),
+          compare(col('t.status'), '=', 'published'),
+          compare(col('t.value'), '=', handle),
+        ),
+        't',
+      )
+      .whereIn('t.locale', [...locales])
+      .whereNull('c.deleted_at')
+      .first();
+
+    return row
+      ? {
+          id: String(row.id),
+          handle: String(row.handle),
+          title: String(row.title),
+          description: row.description as string | null,
+          updatedAt: row.updated_at as string | null,
+        }
+      : null;
+  }
+
+  /** What this collection is called, per language, for `hreflang` (**B59-004**). */
+  async handlesOfCollection(
+    collectionId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+
+    const rows = await this.query
+      .table<Row>('collections_translations')
+      .select('locale', 'value')
+      .where('owner_id', collectionId)
+      .where('field', 'handle')
+      .where('status', 'published')
+      .whereIn('locale', [...locales])
+      .get();
+
+    return Object.fromEntries(
+      rows
+        .filter((row) => String(row.value ?? '').trim() !== '')
+        .map((row) => [String(row.locale), String(row.value)]),
+    );
+  }
+
   async collectionByHandle(handle: string): Promise<CollectionRow | null> {
     const row = await this.query
       .table<Row>('collections')
@@ -2154,7 +2230,7 @@ export class SqlStorefrontData implements StorefrontData {
          */
         return this.productUrls(origin, shop.enabledLocales ?? []);
       case 'collection':
-        return this.urlsFrom('collections', `/collections/`, origin, [], 0.8);
+        return this.collectionUrls(origin, shop.enabledLocales ?? []);
       case 'page':
         return this.urlsFrom('pages', `/pages/`, origin, [compare(col('status'), '=', 'published')], 0.5);
       case 'index':
@@ -2250,69 +2326,92 @@ export class SqlStorefrontData implements StorefrontData {
       .limit(50000)
       .get();
 
-    const defaultLocale = locales[0] ?? '';
-    const others = locales.slice(1);
-
     /**
      * Every translated address in one query, not one per product.
      *
      * A catalogue of five thousand products would otherwise be five thousand
      * round trips to build a file a crawler reads twice a day.
      */
-    const translated = new Map<string, Record<string, string>>();
-    if (others.length > 0 && rows.length > 0) {
-      const handles = await this.query
-        .table<Row>('products_translations')
-        .select('owner_id', 'locale', 'value')
-        .whereIn('owner_id', rows.map((row) => String(row.id)))
-        .where('field', 'handle')
-        .where('status', 'published')
-        .whereIn('locale', [...others])
-        .get();
+    const translated = await this.translatedHandlesOf('products_translations', rows, locales);
+    return localisedSitemapEntries(rows, translated, origin, '/products/', locales, 0.8);
+  }
 
-      for (const row of handles) {
-        const value = String(row.value ?? '').trim();
-        if (value === '') continue;
-        const owner = String(row.owner_id);
-        translated.set(owner, { ...(translated.get(owner) ?? {}), [String(row.locale)]: value });
-      }
+  /**
+   * The same file for collections (**B59-004**).
+   *
+   * Written as its own method rather than a parameter on `urlsFrom` for the
+   * reason B54-004 gives about satellite tables: `tenant-scope-declared` reads
+   * this file looking for the literal names, and a table name that arrives as
+   * a string argument is invisible to it and to anyone grepping for
+   * `collections_translations`. The arithmetic — which language gets which
+   * address, and which addresses must never be listed — is shared, because
+   * that is the part it would be dangerous to have two versions of.
+   *
+   * A collection has no `status`: it is visible because it exists, which is the
+   * same rule `collectionCount` and `urlsFrom` already apply.
+   */
+  private async collectionUrls(
+    origin: string,
+    locales: readonly string[],
+  ): Promise<readonly SitemapEntry[]> {
+    const rows = await this.query
+      .table<Row>('collections')
+      .select('id', 'handle', 'updated_at')
+      .whereNull('deleted_at')
+      .orderBy('updated_at', 'DESC')
+      .limit(50000)
+      .get();
+
+    const translated = await this.translatedHandlesOf('collections_translations', rows, locales);
+    return localisedSitemapEntries(rows, translated, origin, '/collections/', locales, 0.8);
+  }
+
+  /**
+   * Every published translated handle for these rows, in one query.
+   *
+   * The satellite is named by the caller as a literal and passed through as a
+   * closed union, so the guard and a grep both still see it. Languages other
+   * than the default only: the default language's address IS the source
+   * handle, and asking for a translation of it would be asking a store to
+   * translate English into English.
+   */
+  private async translatedHandlesOf(
+    table: 'products_translations' | 'collections_translations',
+    rows: readonly Row[],
+    locales: readonly string[],
+  ): Promise<Map<string, Record<string, string>>> {
+    const byOwner = new Map<string, Record<string, string>>();
+    const others = locales.slice(1);
+    if (others.length === 0 || rows.length === 0) return byOwner;
+
+    const ownerIds = rows.map((row) => String(row.id));
+    const handles =
+      table === 'products_translations'
+        ? await this.query
+            .table<Row>('products_translations')
+            .select('owner_id', 'locale', 'value')
+            .whereIn('owner_id', ownerIds)
+            .where('field', 'handle')
+            .where('status', 'published')
+            .whereIn('locale', [...others])
+            .get()
+        : await this.query
+            .table<Row>('collections_translations')
+            .select('owner_id', 'locale', 'value')
+            .whereIn('owner_id', ownerIds)
+            .where('field', 'handle')
+            .where('status', 'published')
+            .whereIn('locale', [...others])
+            .get();
+
+    for (const row of handles) {
+      const value = String(row.value ?? '').trim();
+      if (value === '') continue;
+      const owner = String(row.owner_id);
+      byOwner.set(owner, { ...(byOwner.get(owner) ?? {}), [String(row.locale)]: value });
     }
 
-    const entries: SitemapEntry[] = [];
-    for (const row of rows) {
-      const source = String(row.handle);
-      const byLocale = translated.get(String(row.id)) ?? {};
-      const addressIn = (locale: string) =>
-        locale === defaultLocale
-          ? `${origin}/products/${source}`
-          : `${origin}/${locale.toLowerCase()}/products/${byLocale[locale] ?? source}`;
-
-      /**
-       * The alternates every entry carries, computed once per product: each
-       * language's own address, plus `x-default` for a reader whose language
-       * the store does not publish in — the same set the page's own head
-       * emits, because two answers to "where is the French version" is the
-       * duplicate-content problem in a different file.
-       */
-      const alternates =
-        locales.length > 1
-          ? [
-              ...locales.map((locale) => ({ hreflang: locale, href: addressIn(locale) })),
-              { hreflang: 'x-default', href: addressIn(defaultLocale) },
-            ]
-          : undefined;
-
-      for (const locale of locales.length > 0 ? locales : [defaultLocale]) {
-        entries.push({
-          loc: addressIn(locale),
-          lastmod: row.updated_at as string | null,
-          priority: 0.8,
-          ...(alternates ? { alternates } : {}),
-        });
-      }
-    }
-
-    return entries;
+    return byOwner;
   }
 
   private async urlsFrom(
@@ -2338,6 +2437,71 @@ export class SqlStorefrontData implements StorefrontData {
       priority,
     }));
   }
+}
+
+/**
+ * One `<url>` per published language, for records that have an address per
+ * language (**B59-001**, **B59-004**).
+ *
+ * Shared by products and collections because the interesting part is not the
+ * table, it is the arithmetic — and specifically what must NOT be emitted. Two
+ * URLs resolve and answer **301**, so listing either teaches a crawler to
+ * discount the whole file:
+ *
+ *   · the default language under its own prefix (`/en/products/x`), which 301s
+ *     onto the bare path because the default language has no prefix (B52-005);
+ *   · the prefixed SOURCE handle of a record that HAS a translation
+ *     (`/fr-ca/products/linen-shirt`), which 301s onto the translated address.
+ *
+ * A record nobody translated keeps its source handle under every prefix,
+ * because that IS its address in those languages — withholding it would hide a
+ * page that exists.
+ */
+function localisedSitemapEntries(
+  rows: readonly Row[],
+  translated: ReadonlyMap<string, Record<string, string>>,
+  origin: string,
+  prefix: string,
+  locales: readonly string[],
+  priority: number,
+): readonly SitemapEntry[] {
+  const defaultLocale = locales[0] ?? '';
+  const entries: SitemapEntry[] = [];
+
+  for (const row of rows) {
+    const source = String(row.handle);
+    const byLocale = translated.get(String(row.id)) ?? {};
+    const addressIn = (locale: string) =>
+      locale === defaultLocale
+        ? `${origin}${prefix}${source}`
+        : `${origin}/${locale.toLowerCase()}${prefix}${byLocale[locale] ?? source}`;
+
+    /**
+     * The alternates every entry carries, computed once per record: each
+     * language's own address, plus `x-default` for a reader whose language the
+     * store does not publish in — the same set the page's own head emits,
+     * because two answers to "where is the French version" is the
+     * duplicate-content problem in a different file.
+     */
+    const alternates =
+      locales.length > 1
+        ? [
+            ...locales.map((locale) => ({ hreflang: locale, href: addressIn(locale) })),
+            { hreflang: 'x-default', href: addressIn(defaultLocale) },
+          ]
+        : undefined;
+
+    for (const locale of locales.length > 0 ? locales : [defaultLocale]) {
+      entries.push({
+        loc: addressIn(locale),
+        lastmod: row.updated_at as string | null,
+        priority,
+        ...(alternates ? { alternates } : {}),
+      });
+    }
+  }
+
+  return entries;
 }
 
 function toProduct(row: Row): ProductRow {

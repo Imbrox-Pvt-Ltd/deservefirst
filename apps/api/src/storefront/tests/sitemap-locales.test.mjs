@@ -209,3 +209,145 @@ test('the product query is still scoped and still skips drafts', async () => {
   assert.match(seen[1].sql, /`deleted_at` IS NULL/);
   assert.deepEqual(seen[1].parameters, [STORE, 'active', 50000], 'and it is bounded');
 });
+
+// --- collections, the same file one entity along (B59-004) -------------------
+
+const COLLECTIONS = [
+  { id: 'col_1', handle: 'linen', updated_at: '2026-08-06' },
+  { id: 'col_2', handle: 'sale', updated_at: '2026-08-07' },
+];
+
+const COLLECTION_HANDLES = [{ owner_id: 'col_1', locale: 'fr-CA', value: 'vetements-en-lin' }];
+
+const runCollections = (locales, { rows = COLLECTIONS, handles = COLLECTION_HANDLES } = {}) => {
+  const { seen, executor } = guardedRecorder((index) =>
+    index === 0 ? [SHOP(locales)] : index === 1 ? rows : handles,
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  return withRequestContext(storefrontContext(STORE), () =>
+    data.sitemapEntries('collection'),
+  ).then((entries) => ({ seen, entries, locs: entries.map((entry) => entry.loc) }));
+};
+
+test('a collection sitemap emits each language’s own address', async () => {
+  /**
+   * **B59-004.** Products got this in Batch 59 and collections went through
+   * `urlsFrom`, which takes a flat prefix — so on a bilingual store this file
+   * announced the English address of a page that also had a French one, and
+   * the two files in the same index disagreed about how many languages the
+   * shop had.
+   */
+  const { locs } = await runCollections(['en', 'fr-CA']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/collections/linen',
+    'https://demo.stores.example/fr-ca/collections/vetements-en-lin',
+    'https://demo.stores.example/collections/sale',
+    'https://demo.stores.example/fr-ca/collections/sale',
+  ]);
+});
+
+test('neither 301 is listed for a collection either', async () => {
+  /**
+   * The same two addresses that must never appear in the product file: the
+   * default language under its own prefix, and the prefixed SOURCE handle of a
+   * collection that has a translation.
+   */
+  const { locs } = await runCollections(['en', 'fr-CA']);
+
+  assert.ok(!locs.includes('https://demo.stores.example/fr-ca/collections/linen'), locs.join('\n'));
+  assert.ok(
+    locs.every((loc) => !loc.includes('/en/collections/')),
+    locs.join('\n'),
+  );
+});
+
+test('a collection carries the same alternates its page emits', async () => {
+  const { entries } = await runCollections(['en', 'fr-CA']);
+
+  assert.deepEqual(entries[0].alternates, [
+    { hreflang: 'en', href: 'https://demo.stores.example/collections/linen' },
+    { hreflang: 'fr-CA', href: 'https://demo.stores.example/fr-ca/collections/vetements-en-lin' },
+    { hreflang: 'x-default', href: 'https://demo.stores.example/collections/linen' },
+  ]);
+});
+
+test('a monolingual shop’s collection file is what it always was', async () => {
+  const { entries, locs, seen } = await runCollections(['en']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/collections/linen',
+    'https://demo.stores.example/collections/sale',
+  ]);
+  assert.equal(entries[0].alternates, undefined);
+  assert.equal(seen.length, 2, 'and no translations query at all');
+});
+
+test('collections are not filtered by a status they do not have', async () => {
+  /**
+   * There is no `status` column on a collection — it is visible because it
+   * exists — and the pre-existing `urlsFrom` call passed no published
+   * condition. Filtering on one would hide every collection ever made.
+   */
+  const { seen } = await runCollections(['en', 'fr-CA']);
+
+  assert.ok(!seen[1].sql.includes('status'), seen[1].sql);
+  assert.match(seen[1].sql, /`deleted_at` IS NULL/);
+  assert.deepEqual(seen[1].parameters, [STORE, 50000]);
+});
+
+test('the translated collection handles come back in one query, published only', async () => {
+  const { seen } = await runCollections(['en', 'fr-CA']);
+
+  assert.equal(seen.length, 3, 'store, collections, handles');
+  assert.match(seen[2].sql, /`collections_translations`/);
+  assert.match(seen[2].sql, /`owner_id` IN \(\?, \?\)/);
+  assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
+  assert.ok(seen[2].parameters.includes('handle'));
+  assert.ok(seen[2].parameters.includes('fr-CA'));
+  assert.ok(!seen[2].parameters.includes('en'), 'the default has no translated address');
+});
+
+test('a collection addressed by its translated handle is read published-only', async () => {
+  /**
+   * The router's own lookup, at the layer where the rule actually lives: the
+   * join carries `field = handle`, `status = 'published'` and the collection's
+   * own `deleted_at IS NULL`, so a draft translation is not an address and a
+   * translated address cannot reach a collection the source address would
+   * refuse to show.
+   */
+  const { seen, executor } = guardedRecorder([{ id: 'col_1', handle: 'linen', title: 'Linen' }]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.collectionByTranslatedHandle('vetements-en-lin', ['fr-CA']),
+  );
+
+  assert.equal(row.id, 'col_1');
+  assert.equal(row.handle, 'linen', 'the SOURCE handle, which the alternates need');
+  assert.match(seen[0].sql, /`collections_translations`/);
+  assert.match(seen[0].sql, /`c`\.\*/, 'p.* behind the alias, not a second copy of the schema');
+  assert.match(seen[0].sql, /`c`\.`deleted_at` IS NULL/);
+  // The join's own values first, then the store predicate the guard requires,
+  // then the language and the limit — read off the statement rather than
+  // assumed, because a value bound out of placeholder order is the failure
+  // that produces a plausible empty result and throws nothing.
+  assert.deepEqual(seen[0].parameters, [
+    'handle',
+    'published',
+    'vetements-en-lin',
+    STORE,
+    'fr-CA',
+    1,
+  ]);
+});
+
+test('a store with no other languages never asks about translated collections', async () => {
+  const { seen, executor } = guardedRecorder([]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.collectionByTranslatedHandle('vetements-en-lin', []),
+  );
+
+  assert.equal(row, null);
+  assert.deepEqual(seen, []);
+});

@@ -1160,67 +1160,42 @@ export class StorefrontHandler {
     };
 
     /**
-     * One page, one address — inside a language too (**B57-004**).
+     * The record this URL names, UNTRANSLATED, read once for two jobs
+     * (**B57-004** for products, **B59-004** for collections).
      *
-     * A product with a translated handle has two addresses in that language:
-     * `/fr-ca/products/chemise-en-lin`, which is its address, and
-     * `/fr-ca/products/linen-shirt`, which is the source handle and still
-     * resolves because a shopper may hold a link from before the translation.
-     * The second redirects onto the first — the same rule the default
-     * language's own prefix follows one level up, and what stops a translated
-     * catalogue quietly acquiring two indexable copies of every product.
+     * Deliberately the undecorated reader: the alternates need the record's
+     * SOURCE handle for every language that has no translated one — the
+     * default language above all — and the decorated row carries the ACTIVE
+     * language's address instead. The first version used the decorated row and
+     * emitted `hreflang="en"` pointing at the FRENCH handle on the English
+     * path, a URL that 404s (**B58-003**).
      *
-     * Only when a prefix is active and only for a product: nothing else has a
-     * translated address yet, and a lookup per page for a feature a store is
-     * not using would be a query nobody asked for.
+     * Only on the two page types that have a translated address, and only for
+     * a store publishing more than one language: a monolingual shop has no
+     * second address anywhere and pays nothing for any of this.
      */
-    /**
-     * The product this URL names, UNTRANSLATED, read once for two jobs.
-     *
-     * Deliberately the undecorated reader (**B57-004**): the alternates need
-     * the product's SOURCE handle for every language that has no translated
-     * one — the default language above all — and the decorated row carries the
-     * active language's address instead. The first version used the decorated
-     * row and emitted `hreflang="en"` pointing at the FRENCH handle on the
-     * English path, a URL that 404s. Found by reading the head of the page it
-     * had just rendered.
-     *
-     * Only on a product page of a store publishing more than one language: a
-     * monolingual shop has no second address and pays nothing for this.
-     */
-    const addressed =
-      match.pageType === 'product' && match.handle && languages.locales.length > 1
-        ? ((await store.data.productByHandle(match.handle)) ??
-          (await store.data.productByTranslatedHandle?.(match.handle, [locale])) ??
-          null)
-        : null;
-
-    /** What that product is called in each published language. */
-    const handlesByLocale = addressed
-      ? ((await store.data.handlesOfProduct?.(addressed.id, languages.locales)) ?? {})
-      : {};
+    const addressed = await this.addressedRecord(store, match, locale, languages);
 
     /**
-     * One page, one address — inside a language too (**B57-004**).
+     * One page, one address — inside a language too.
      *
-     * A product with a translated handle has two addresses in that language:
-     * the translated one, which is its address, and the source handle, which
-     * still resolves because links written before the translation point at it.
-     * The second redirects onto the first — the same rule the default
-     * language's own prefix follows one level up, and what stops a translated
-     * catalogue quietly acquiring two indexable copies of every product.
+     * A record with a translated handle has two addresses in that language:
+     * `/fr-ca/collections/vetements-en-lin`, which is its address, and
+     * `/fr-ca/collections/linen`, the source handle, which still resolves
+     * because a shopper may hold a link from before the translation. The
+     * second redirects onto the first — the same rule the default language's
+     * own prefix follows one level up, and what stops a translated catalogue
+     * quietly acquiring two indexable copies of everything in it.
      */
     if (prefix !== '' && addressed) {
-      const here = handlesByLocale[locale];
+      const here = addressed.handles[locale];
       if (here && here !== match.handle) {
+        const moved = `${prefix}/${addressed.segment}/${here}`;
         return {
           status: 301,
           headers: {
             ...SECURITY_HEADERS,
-            location:
-              input.query === ''
-                ? `${prefix}/products/${here}`
-                : `${prefix}/products/${here}?${input.query}`,
+            location: input.query === '' ? moved : `${moved}?${input.query}`,
           },
           body: '',
           cacheKey: null,
@@ -1365,8 +1340,8 @@ export class StorefrontHandler {
       languages,
       `https://${shop.domain}`,
       /**
-       * Each language's own address, falling back to the product's SOURCE
-       * handle rather than to this page's (**B57-004**).
+       * Each language's own address, falling back to the record's SOURCE
+       * handle rather than to this page's (**B58-003**).
        *
        * On the French page `canonicalPath(match)` is the French handle, so
        * using it as the fallback told search engines the English page lived at
@@ -1374,7 +1349,7 @@ export class StorefrontHandler {
        */
       (alternate) => {
         if (!addressed) return canonicalPath(match);
-        return `/products/${handlesByLocale[alternate] ?? addressed.handle}`;
+        return `/${addressed.segment}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
       },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
@@ -1543,6 +1518,66 @@ export class StorefrontHandler {
   /** Which languages this store publishes in (**B52-005**). */
   private async languagesOf(store: ResolvedStore): Promise<StoreLanguages> {
     return languagesOf(await store.data.shop());
+  }
+
+  /**
+   * The record this URL addresses and what it is called in every language.
+   *
+   * Two page types have a translated address — a product since Batch 58, a
+   * collection since Batch 60 — and both need the same two answers: the
+   * SOURCE handle, so an alternate for a language with no translation names a
+   * URL that resolves, and the handle per language, so the 301 and the
+   * alternates agree about where each version lives.
+   *
+   * Read UNDECORATED and only when the store publishes more than one language.
+   * A page type with no translated address, or a monolingual shop, answers
+   * `null` before any query runs — this must not cost a lookup per page for a
+   * feature the store is not using.
+   *
+   * The lookup order is the router's: the source handle first because it is
+   * the common case and it is indexed, the translated handle as the fallback.
+   */
+  private async addressedRecord(
+    store: ResolvedStore,
+    match: RouteMatch,
+    locale: string,
+    languages: StoreLanguages,
+  ): Promise<{
+    readonly segment: 'products' | 'collections';
+    readonly sourceHandle: string;
+    readonly handles: Readonly<Record<string, string>>;
+  } | null> {
+    if (!match.handle || languages.locales.length <= 1) return null;
+
+    if (match.pageType === 'product') {
+      const row =
+        (await store.data.productByHandle(match.handle)) ??
+        (await store.data.productByTranslatedHandle?.(match.handle, [locale])) ??
+        null;
+      if (!row) return null;
+
+      return {
+        segment: 'products',
+        sourceHandle: row.handle,
+        handles: (await store.data.handlesOfProduct?.(row.id, languages.locales)) ?? {},
+      };
+    }
+
+    if (match.pageType === 'collection') {
+      const row =
+        (await store.data.collectionByHandle(match.handle)) ??
+        (await store.data.collectionByTranslatedHandle?.(match.handle, [locale])) ??
+        null;
+      if (!row) return null;
+
+      return {
+        segment: 'collections',
+        sourceHandle: row.handle,
+        handles: (await store.data.handlesOfCollection?.(row.id, languages.locales)) ?? {},
+      };
+    }
+
+    return null;
   }
 
   /**
