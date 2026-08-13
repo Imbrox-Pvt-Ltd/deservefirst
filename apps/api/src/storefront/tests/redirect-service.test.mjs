@@ -30,8 +30,8 @@ class FakeRedirects {
     return this.rows.find((row) => row.from === path) ?? null;
   }
 
-  async create(from, to) {
-    const row = { id: `r${this.next++}`, from, to, bySystem: false };
+  async create(from, to, bySystem = false) {
+    const row = { id: `r${this.next++}`, from, to, bySystem };
     this.rows.push(row);
     return row;
   }
@@ -134,4 +134,43 @@ test('a rule the platform wrote can be removed like any other', async () => {
   ]);
   await service.remove('r1');
   assert.equal(store.rows.length, 0);
+});
+
+// --- who wrote the rule (B58-007) -------------------------------------------
+
+test('a rule the platform writes says so, and a merchant’s does not', async () => {
+  /**
+   * The redirects screen badges these "Automatic" against "Added by you", and
+   * that badge is the answer to the first question a merchant asks about a rule
+   * they did not type. A handle rename — source language or translated — is the
+   * platform keeping an old address alive on their behalf, so it labels itself;
+   * anything typed on the screen or imported from a file is theirs.
+   */
+  const { service, store } = serviceWith();
+
+  await service.create({ from: '/products/old', to: '/products/new', bySystem: true });
+  await service.create({ from: '/pages/old', to: '/pages/new' });
+
+  assert.deepEqual(
+    store.rows.map((row) => [row.from, row.bySystem]),
+    [
+      ['/products/old', true],
+      ['/pages/old', false],
+    ],
+  );
+});
+
+test('an imported rule is the merchant’s, however many there are', async () => {
+  /**
+   * The import is a merchant pasting their own list. Labelling those automatic
+   * would tell them the platform invented rules they wrote themselves.
+   */
+  const { service, store } = serviceWith();
+
+  await service.importCsv('from,to\n/a,/b\n/c,/d\n');
+
+  assert.deepEqual(
+    store.rows.map((row) => row.bySystem),
+    [false, false],
+  );
 });

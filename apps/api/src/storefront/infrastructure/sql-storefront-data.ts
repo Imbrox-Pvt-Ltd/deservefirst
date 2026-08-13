@@ -2141,7 +2141,18 @@ export class SqlStorefrontData implements StorefrontData {
      */
     switch (kind) {
       case 'product':
-        return this.urlsFrom('products', `/products/`, origin, [compare(col('status'), '=', 'active')], 0.8);
+        /**
+         * The shop's list as it stands, default FIRST — not re-parsed.
+         *
+         * `parseEnabledLocales` folds a default into a list, and passing `''`
+         * for it put an empty locale at the head: the sitemap then emitted the
+         * bare URL, `/en/products/…` AND `/fr-ca/products/…`, and the middle
+         * one is the default language's own prefix, which **301s** (B52-005).
+         * A sitemap listing a redirect is a sitemap teaching a crawler to
+         * distrust it. `shop.enabledLocales` is already folded, ordered and
+         * free of blanks — the language switcher reads the same list.
+         */
+        return this.productUrls(origin, shop.enabledLocales ?? []);
       case 'collection':
         return this.urlsFrom('collections', `/collections/`, origin, [], 0.8);
       case 'page':
@@ -2203,6 +2214,105 @@ export class SqlStorefrontData implements StorefrontData {
       lastmod: row.updated_at as string | null,
       priority: 0.6,
     }));
+  }
+
+  /**
+   * Every product address a crawler should know about (**B58-006**).
+   *
+   * A translated handle is a second address, and the sitemap is the fifth
+   * surface that has to agree about it — after the router, the redirect, the
+   * canonical and the `hreflang` links Batch 58 landed. Until now this listed
+   * source addresses only, so a merchant who translated their catalogue was
+   * reachable in French and not discoverable: the alternates in each page's
+   * head were the only hint a crawler had.
+   *
+   * **One URL per published language, and never one that 404s.** For a language
+   * with a translated handle that is the translated address; for one without,
+   * it is the source handle under that language's prefix, which the router
+   * serves. The prefixed SOURCE address of a product that HAS a translation is
+   * deliberately left out — it 301s onto the translated one, and listing both
+   * is asking a crawler to discover a redirect.
+   *
+   * Each entry also carries `xhtml:link` alternates, which is what the protocol
+   * asks for and what stops the French URL being read as a thin copy. The
+   * domain has rendered them since it was written and nothing supplied any.
+   */
+  private async productUrls(
+    origin: string,
+    locales: readonly string[],
+  ): Promise<readonly SitemapEntry[]> {
+    const rows = await this.query
+      .table<Row>('products')
+      .select('id', 'handle', 'updated_at')
+      .whereNull('deleted_at')
+      .where('status', 'active')
+      .orderBy('updated_at', 'DESC')
+      .limit(50000)
+      .get();
+
+    const defaultLocale = locales[0] ?? '';
+    const others = locales.slice(1);
+
+    /**
+     * Every translated address in one query, not one per product.
+     *
+     * A catalogue of five thousand products would otherwise be five thousand
+     * round trips to build a file a crawler reads twice a day.
+     */
+    const translated = new Map<string, Record<string, string>>();
+    if (others.length > 0 && rows.length > 0) {
+      const handles = await this.query
+        .table<Row>('products_translations')
+        .select('owner_id', 'locale', 'value')
+        .whereIn('owner_id', rows.map((row) => String(row.id)))
+        .where('field', 'handle')
+        .where('status', 'published')
+        .whereIn('locale', [...others])
+        .get();
+
+      for (const row of handles) {
+        const value = String(row.value ?? '').trim();
+        if (value === '') continue;
+        const owner = String(row.owner_id);
+        translated.set(owner, { ...(translated.get(owner) ?? {}), [String(row.locale)]: value });
+      }
+    }
+
+    const entries: SitemapEntry[] = [];
+    for (const row of rows) {
+      const source = String(row.handle);
+      const byLocale = translated.get(String(row.id)) ?? {};
+      const addressIn = (locale: string) =>
+        locale === defaultLocale
+          ? `${origin}/products/${source}`
+          : `${origin}/${locale.toLowerCase()}/products/${byLocale[locale] ?? source}`;
+
+      /**
+       * The alternates every entry carries, computed once per product: each
+       * language's own address, plus `x-default` for a reader whose language
+       * the store does not publish in — the same set the page's own head
+       * emits, because two answers to "where is the French version" is the
+       * duplicate-content problem in a different file.
+       */
+      const alternates =
+        locales.length > 1
+          ? [
+              ...locales.map((locale) => ({ hreflang: locale, href: addressIn(locale) })),
+              { hreflang: 'x-default', href: addressIn(defaultLocale) },
+            ]
+          : undefined;
+
+      for (const locale of locales.length > 0 ? locales : [defaultLocale]) {
+        entries.push({
+          loc: addressIn(locale),
+          lastmod: row.updated_at as string | null,
+          priority: 0.8,
+          ...(alternates ? { alternates } : {}),
+        });
+      }
+    }
+
+    return entries;
   }
 
   private async urlsFrom(

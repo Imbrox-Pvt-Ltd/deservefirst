@@ -1,0 +1,211 @@
+/**
+ * Storefront · tests/sitemap-locales.test.mjs
+ * The product sitemap, once a product has more than one address (**B58-006**).
+ *
+ * Batch 58 made a translated handle reachable: the router resolves it, a rename
+ * leaves a 301, and the canonical and alternates name one address per language.
+ * The sitemap was the fifth surface and it still emitted source addresses only,
+ * so a merchant who translated their catalogue was reachable and **not
+ * discoverable** — the one file whose whole job is to say "these pages exist"
+ * did not know the French ones did.
+ *
+ * Three things have to be true of a multilingual sitemap, and the middle one is
+ * the one that keeps getting written wrongly:
+ *
+ *   1. every published language gets its own `<url>`, at THAT language's own
+ *      address — the translated handle where there is one;
+ *   2. nothing listed is a URL the server answers with a redirect or a 404. A
+ *      sitemap full of 301s is a sitemap a crawler learns to discount, and the
+ *      two ways to earn one here are the default language's own prefix
+ *      (`/en/products/…`, which 301s onto the bare path) and the prefixed
+ *      SOURCE handle of a product that has a translation (which 301s onto the
+ *      translated one);
+ *   3. every entry carries the same alternates the page's own head does, or
+ *      the shop tells a crawler two different stories about where its French
+ *      version lives.
+ *
+ * Pinned against the SQL layer, like the other sitemap and counting tests: the
+ * failure mode is a query shape, and a double that answers more easily than the
+ * database is a second implementation (see `support/guarded-recorder.mjs`).
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { guardedRecorder } from './support/guarded-recorder.mjs';
+
+import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
+import { withRequestContext, storefrontContext } from '../../../dist/core/tenant-context/index.js';
+import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
+
+const STORE = 'store_1';
+
+const SHOP = (locales) => ({
+  id: STORE,
+  handle: 'demo',
+  name: 'Demo',
+  base_currency: 'USD',
+  default_locale: 'en',
+  locales: JSON.stringify(locales),
+});
+
+const PRODUCTS = [
+  { id: 'prd_1', handle: 'linen-shirt', updated_at: '2026-08-05' },
+  { id: 'prd_2', handle: 'wool-coat', updated_at: '2026-08-06' },
+];
+
+/** `field = handle` rows, as `products_translations` holds them. */
+const TRANSLATED = [{ owner_id: 'prd_1', locale: 'fr-CA', value: 'chemise-en-lin' }];
+
+/**
+ * Call 0 is the store, call 1 the products, call 2 the translated handles.
+ *
+ * Written as a function of the index rather than one array for every call,
+ * because "how many queries" is itself an assertion below: a per-product lookup
+ * would be five thousand round trips on a real catalogue.
+ */
+const run = (locales, { products = PRODUCTS, handles = TRANSLATED } = {}) => {
+  const { seen, executor } = guardedRecorder((index) =>
+    index === 0 ? [SHOP(locales)] : index === 1 ? products : handles,
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  return withRequestContext(storefrontContext(STORE), () => data.sitemapEntries('product')).then(
+    (entries) => ({ seen, entries, locs: entries.map((entry) => entry.loc) }),
+  );
+};
+
+test('each language gets its own address, and the French one is the translated handle', async () => {
+  /**
+   * The gap itself. Before this the file listed `/products/linen-shirt` and
+   * nothing else, so the address the merchant wrote — and the only one a French
+   * shopper would ever see — was announced to nobody.
+   */
+  const { locs } = await run(['en', 'fr-CA']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/products/linen-shirt',
+    'https://demo.stores.example/fr-ca/products/chemise-en-lin',
+    'https://demo.stores.example/products/wool-coat',
+    'https://demo.stores.example/fr-ca/products/wool-coat',
+  ]);
+});
+
+test('the prefixed SOURCE handle of a translated product is NOT listed', async () => {
+  /**
+   * `/fr-ca/products/linen-shirt` resolves — Batch 58 kept it alive so links
+   * already in the world survive a translation — and it answers **301**. It is
+   * a compatibility address, not the page's address, and listing both is
+   * telling a crawler the shop has two French pages for one product.
+   */
+  const { locs } = await run(['en', 'fr-CA']);
+
+  assert.ok(
+    !locs.includes('https://demo.stores.example/fr-ca/products/linen-shirt'),
+    locs.join('\n'),
+  );
+});
+
+test('the default language never appears under its own prefix', async () => {
+  /**
+   * This one shipped broken inside this batch and was caught by reading the
+   * response: the locale list was re-folded with an empty default, so every
+   * product came out three times — bare, `/en/…` and `/fr-ca/…` — and the
+   * middle one 301s onto the first. Two of three URLs in that file were a
+   * redirect.
+   */
+  const { locs } = await run(['en', 'fr-CA']);
+
+  assert.equal(locs.length, 4, 'two products, two languages');
+  assert.ok(
+    locs.every((loc) => !loc.includes('/en/products/')),
+    locs.join('\n'),
+  );
+});
+
+test('a product nobody translated is still listed in every language', async () => {
+  /**
+   * The prefixed source handle IS that product's French address — the router
+   * serves it, and it is not a redirect — so withholding it would hide a page
+   * that exists. Only a product WITH a translation loses its prefixed source.
+   */
+  const { locs } = await run(['en', 'fr-CA']);
+
+  assert.ok(locs.includes('https://demo.stores.example/fr-ca/products/wool-coat'));
+});
+
+test('every entry carries each language’s own address as an alternate', async () => {
+  const { entries } = await run(['en', 'fr-CA']);
+
+  assert.deepEqual(entries[0].alternates, [
+    { hreflang: 'en', href: 'https://demo.stores.example/products/linen-shirt' },
+    { hreflang: 'fr-CA', href: 'https://demo.stores.example/fr-ca/products/chemise-en-lin' },
+    { hreflang: 'x-default', href: 'https://demo.stores.example/products/linen-shirt' },
+  ]);
+  assert.deepEqual(
+    entries[1].alternates,
+    entries[0].alternates,
+    'both addresses of one product agree about where its languages are',
+  );
+});
+
+test('a monolingual shop gets exactly what it got before, with no alternates', async () => {
+  /**
+   * Most stores. A language feature that changes the output of a store which
+   * uses one language has broken something for everybody to serve nobody.
+   */
+  const { entries, locs, seen } = await run(['en']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/products/linen-shirt',
+    'https://demo.stores.example/products/wool-coat',
+  ]);
+  assert.equal(entries[0].alternates, undefined);
+  assert.equal(seen.length, 2, 'and it does not ask about translations at all');
+});
+
+test('the translated handles come back in ONE query, not one per product', async () => {
+  const { seen } = await run(['en', 'fr-CA']);
+
+  assert.equal(seen.length, 3, 'store, products, handles');
+  assert.match(seen[2].sql, /`products_translations`/);
+  assert.match(seen[2].sql, /`owner_id` IN \(\?, \?\)/, 'both products in one round trip');
+});
+
+test('a draft translation is not an address here either', async () => {
+  /**
+   * The router serves published translations only, so a sitemap that ignored
+   * `status` would announce an address that 404s — the exact failure this file
+   * exists to prevent, arriving from the other direction.
+   */
+  const { seen } = await run(['en', 'fr-CA']);
+
+  assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
+  assert.ok(seen[2].parameters.includes('handle'), 'and only the handle field');
+  assert.ok(seen[2].parameters.includes('fr-CA'), 'and only languages other than the default');
+  assert.ok(!seen[2].parameters.includes('en'), 'the default has no translated address');
+});
+
+test('a blank translation falls back to the source address rather than emitting /fr-ca/products/', async () => {
+  /**
+   * A cleared handle is a row with an empty value until the panel deletes it.
+   * Trusting it would produce `…/fr-ca/products/`, which is the collection
+   * listing at best and a 404 at worst.
+   */
+  const { locs } = await run(['en', 'fr-CA'], {
+    handles: [{ owner_id: 'prd_1', locale: 'fr-CA', value: '   ' }],
+  });
+
+  assert.ok(locs.includes('https://demo.stores.example/fr-ca/products/linen-shirt'));
+  assert.ok(
+    locs.every((loc) => !loc.endsWith('/products/')),
+    locs.join('\n'),
+  );
+});
+
+test('the product query is still scoped and still skips drafts', async () => {
+  const { seen } = await run(['en', 'fr-CA']);
+
+  assert.match(seen[1].sql, /`deleted_at` IS NULL/);
+  assert.deepEqual(seen[1].parameters, [STORE, 'active', 50000], 'and it is bounded');
+});

@@ -130,10 +130,19 @@ export class SqlUrlRedirects {
    * retiring what is there, and it does not repoint anything. A merchant typing
    * a rule over one they forgot about needs to be told, not obeyed.
    */
-  async create(from: string, to: string): Promise<RedirectRecord> {
+  /**
+   * A rule somebody asked for.
+   *
+   * `bySystem` defaults to false because the merchant's own form is the common
+   * caller — and it is a parameter at all because of **B58-007**: the
+   * translated-handle rename goes through the same service and its rows listed
+   * as "Added by you" on the redirects screen, beside the automatic ones the
+   * import writes. The 301 fired either way; the label was the lie.
+   */
+  async create(from: string, to: string, bySystem = false): Promise<RedirectRecord> {
     const path = normaliseRedirectPath(from);
-    const id = await this.insertInto(this.redirects(), path, to.trim(), false);
-    return { id, from: path, to: to.trim(), bySystem: false };
+    const id = await this.insertInto(this.redirects(), path, to.trim(), bySystem);
+    return { id, from: path, to: to.trim(), bySystem };
   }
 
   /**

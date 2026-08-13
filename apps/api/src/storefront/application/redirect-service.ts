@@ -56,7 +56,20 @@ export class RedirectService {
     private readonly storefront?: RedirectTargetLookup,
   ) {}
 
-  async create(input: { from: string; to: string }): Promise<RedirectRecord> {
+  async create(input: {
+    from: string;
+    to: string;
+    /**
+     * Written by the platform rather than typed by a merchant (**B58-007**).
+     *
+     * The redirects screen labels these "Automatic" and counts them separately,
+     * because "I did not write this rule, where did it come from" is the first
+     * question a merchant asks about one. A handle rename — in the source
+     * language or a translated one — is the platform keeping an old address
+     * alive, so it says so.
+     */
+    bySystem?: boolean;
+  }): Promise<RedirectRecord> {
     const from = normaliseRedirectPath(input.from ?? '');
     const to = String(input.to ?? '').trim();
 
@@ -94,7 +107,7 @@ export class RedirectService {
       );
     }
 
-    const created = await this.redirects.create(from, to);
+    const created = await this.redirects.create(from, to, input.bySystem ?? false);
     await this.emit?.('storefront.redirect.created', {
       redirectId: created.id,
       from: created.from,

@@ -952,7 +952,7 @@ export async function bootstrap(): Promise<Platform> {
         try {
           await new RedirectService(urlRedirects, async (type, payload) => {
             await events.emit(type, payload);
-          }).create({ from, to });
+          }).create({ from, to, bySystem: true });
         } catch {
           /**
            * A rule the merchant already wrote for this address wins.
