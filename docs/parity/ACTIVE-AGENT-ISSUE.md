@@ -59,24 +59,24 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `58` |
-| **Title** | ≥20h: handle URL translation (router + redirects + canonicals together) |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 58 delivered (product handles, all three §37.6 parts) |
-| **Gaps in scope** | B57-004 handle §37.6 (written plan + complete slice or none); preserve policies + blogs + six panels + AJAX locale + path model. Obey §4.9.4 / §9.24. B57-005 if policy refusals touched. |
-| **Detail brief** | `docs/parity/batches/BATCH-58-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `59` |
+| **Title** | ≥20h: product sitemap for translated addresses **or** next-entity three-part slice |
+| **Status** | `READY` — coding agent starts Batch 59 |
+| **Gaps in scope** | B58-006 sitemap (prefer) or collections three-part; preserve product handles + policies + blogs + six panels + AJAX locale + path model. Obey §4.9.4 / §9.24. B58-007 if RedirectService.create touched. |
+| **Detail brief** | `docs/parity/batches/BATCH-59-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
 | **Out of scope** | Knex/Kysely/ORM; Postgres cutover; half handle-translation; fake §4.4.2; machine-fill French UI; undeclared hook keys; Blogs nav section |
 
-**Previous batch:** `57` — **ACCEPT** B57-001/002/003; B57-004/005 dated. Wall ~25m (A complete → not R9).  
-**Queued next after 58:** remainder of handle rollout; B45-001 only with genuine caller; B52-004 seat; B51-003 hard-delete.  
+**Previous batch:** `58` — **ACCEPT** B58-001…005; B58-006/007 dated. Wall ~2h40m (A complete → not R9).  
+**Queued next after 59:** remainder of handle rollout; B45-001 only with genuine caller; B52-004 seat; B51-003 hard-delete.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
 **Human 2026-08-10:** owned Query Adapter only.  
 **Human 2026-08-11:** hooks §4.11 / R33.  
 **Human 2026-08-12:** error i18n same-batch §4.9.4 / §9.24.  
-**Analyst note:** Batches 31–57 walls all ≪20h — human should revisit §3.6.1 (**27 packs** under floor).
+**Analyst note:** Batches 31–58 walls all ≪20h — human should revisit §3.6.1 (**28 packs** under floor).
 
-**Analyst 2026-08-13 Batch 57 ACCEPT:** FR refund policy on existing editor; banana 404; B57-005 English policy labels in params dated. See `docs/parity/handoff/BLOCK-D.md`.
+**Analyst 2026-08-13 Batch 58 ACCEPT:** product FR handle 200/301/canonicals; other panels withhold handle; B58-006 sitemap dated. See `docs/parity/handoff/BLOCK-D.md`.
 
 ---
 
@@ -87,17 +87,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-58-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
+2. `docs/parity/batches/BATCH-59-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.24**  
 4. ADR 0002 · ADR 0007  
-5. Gap **B57-004**; do not regress Batch 57 policies / blogs / six panels / AJAX locale / path model  
+5. Gap **B58-006**; do not regress Batch 58 product handles / policies / blogs / six panels / AJAX locale / path model  
 
-### Implementation rules (Batch 58)
+### Implementation rules (Batch 59)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** Handle URL translation. Write the §37.6 plan (router + redirects + canonicals) in BLOCK B. Ship a complete slice for one entity **or** ship none. Do **not** enable handle in the panel without all three parts.  
-3. Preserve policies + blogs + six panels + AJAX locale + path prefix + within + reason/params + Timeline + Metafields + import + SSRF + HookManager + allowlist 0/0/0.  
-4. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.** If you touch `policy.notWritten`, pass kind not English label (**B57-005**).  
+2. **Stream A:** Prefer **product sitemap** URLs per language (translated handle where one exists; never list a URL that 404s). Alternate: collections complete three-part slice **or** none. Do **not** enable handle in another panel without all three parts.  
+3. Preserve product FR handles + policies + blogs + six panels + AJAX locale + path prefix + within + reason/params + Timeline + Metafields + import + SSRF + HookManager + allowlist 0/0/0.  
+4. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.** If you touch `RedirectService.create`, mark **createdBySystem** (**B58-007**).  
 5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 
 ### When you finish
@@ -118,18 +118,18 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 58: ≥~20h — handle URL translation (router + redirects + canonicals together).
+Current batch = Batch 59: ≥~20h — product sitemap for translated addresses OR next-entity three-part slice.
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-58-AGENT-BRIEF.md.
-Land ONE centerpiece: a written §37.6 handle-translation plan AND a complete first slice
-(router resolves both addresses, redirects on edit, canonicals pick one) for one entity —
-or ship none and date why. Do NOT enable handle in the Translations panel without all three.
-Keep policy translations on the existing editor, blogs screen, six entity panels, AJAX locale,
-path-prefix model, Core translation reason/params, Timeline, Metafields, metafield import,
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-59-AGENT-BRIEF.md.
+Land ONE centerpiece: product sitemap emits each language's own address (never a URL that 404s)
+OR a complete collections three-part slice (router + redirects + canonicals) — or ship none and date why.
+Do NOT enable handle in another Translations panel without all three parts.
+Keep product FR handles, policy translations on the existing editor, blogs screen, six entity panels,
+AJAX locale, path-prefix model, Core translation reason/params, Timeline, Metafields, metafield import,
 Image Src SSRF, HookManager admin.menu, pilots, allowlist 0/0/0.
-If you touch policy.notWritten, pass a kind key not an English POLICY_SHAPES.label (B57-005).
+If you touch RedirectService.create, mark createdBySystem (B58-007).
 Do not machine-fill French UI keys. Do not declare undeclared hook keys. Do not add a Blogs nav section.
 Any new merchant-visible refusal MUST ship reason+params+en/fr catalogue {placeholders}+UI t(reason,params)
 in THIS batch (§4.9.4 / §9.24) or it is REJECT R32.
@@ -137,10 +137,10 @@ Do not open core status filters. Do not expand API debt without migrations. Do n
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-58-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-59-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.9.4, §4.10, §4–§6, §9.20–§9.24
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B57-004 / B57-005)
+- docs/parity/GAP-REGISTER.md (B58-006 / B58-007)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -152,9 +152,9 @@ write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
 
 ```
 ### PARITY_HANDOFF
-batch: 58
+batch: 59
 status: WAITING_ANALYST_VERIFY
-gaps_claimed_fixed: «e.g. B57-004 handle URL slice; or dated none; …»
+gaps_claimed_fixed: «e.g. B58-006 product sitemap; or collections three-part; or dated none; …»
 gaps_not_fixed: «…»
 files_changed:
 - «path»
@@ -178,13 +178,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R32
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + **§4.9.4 / R32 / §9.24** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (B57-004 handle URL — all three parts or none); policies / blogs / six panels / AJAX locale / path locale / Core translations / Timeline / Metafields / import / SSRF / HookManager not regressed; **≥~20h** wall honesty.  
+2. Verify chosen centerpiece (B58-006 sitemap per-language product URLs **or** next-entity three-part — all three or none); product handles / policies / blogs / six panels / AJAX locale / path locale / Core translations / Timeline / Metafields / import / SSRF / HookManager not regressed; **≥~20h** wall honesty.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; import store-scoped; localization open-redirect still safe; reason/params still on wire.  
-4. Spot-check no half-fake handle translation; no undeclared hook keys; SSRF checklist intact; new refusals obey **§9.24** same-batch.  
+4. Spot-check no sitemap URL that 404s; no half-fake handle translation; no undeclared hook keys; SSRF checklist intact; new refusals obey **§9.24** same-batch.  
 5. **Security:** store-switch (**R22**); ads.decide merchant-forbidden; gift codes not logged clear; Image Src DNS/redirect/stream checks still hold.  
 6. Give coder **concrete** feedback. **Analyst does not ship product code** — standards / ACCEPT / REJECT / briefs only.  
 7. Update gap register + this file.  
-8. ACCEPT → next gap batch; REJECT → rework Batch 58 only.  
+8. ACCEPT → next gap batch; REJECT → rework Batch 59 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -199,8 +199,8 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9.4 / §9.24, §9.20–§9.24).
-Verify Batch 58 centerpiece (B57-004 handle URL — router+redirects+canonicals together or none); policies; blogs screen; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
-**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization open-redirect safe; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
+Verify Batch 59 centerpiece (B58-006 product sitemap per-language URLs OR next-entity handle — router+redirects+canonicals together or none); product handles; policies; blogs screen; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; four-entity SEO; stale-redirect; header/footer; Products facets; gift-card apply; request R32; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization open-redirect safe; no sitemap URL that 404s; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -215,20 +215,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 58
+batch: 59
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R32, R10 — or none»
 evidence:
-- «centerpiece + policies/blogs/panels/AJAX/path-locale regression + §9.24 + pilots + wall vs ≥20h»
+- «centerpiece + product-handles/policies/blogs/panels/AJAX/path-locale regression + §9.24 + pilots + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 58|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 59|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
+
+---
+
+## Analyst filled fields (Batch 58 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | FR `/fr-ca/products/chemise-en-lin` 200 Chemise en lin; source 301; EN translated handle 404; rename 301; hreflang source-fallback; other panels withhold handle; `policy.notWritten` `{kind}`; sitemap no `/fr-ca/` dated B58-006; B58-007 createdBySystem false dated; debt 0/0/0; dialect 28/28; wall ~2h40m not R9. |
+| Feedback for coder | Batch **59**: prefer **product sitemap** (fifth agreement on the address) **or** collections three-part complete. If you touch RedirectService.create, mark createdBySystem. Soft: human revisit §3.6.1 (28 packs under). |
 
 ---
 
@@ -647,6 +657,48 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 59 — the file whose job is to say these pages exist (B58-006 → B59-001)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-13T08:28:00Z` |
+| ended_at | `2026-08-13T09:35:00Z` |
+| Wall | **1 hour 7 minutes** against a ≥20h pack — measured from the Batch 58 close-out commit (13:58 IST) to this write (15:05 IST), not estimated. Twenty-ninth consecutive pack under the floor. Stream A is complete and C–H all ran, so **nothing was skipped**; R9 does not apply. |
+| CI | `pnpm check` **40 rules**, 833 files · `pnpm run ci` **2243 tests, 0 fail** (was 2231) · `platform smoke` **85 destinations + 6 isolation checks** green · `platform dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · The product sitemap speaks every language** | yes — **B59-001** | B | One `<url>` per published language, at that language's own address: the translated handle where one exists, the prefixed source handle where none does. Two addresses are deliberately absent because both are **301s** — the default language's own prefix, and the prefixed SOURCE handle of a product that has a translation. Every entry carries the same `xhtml:link` alternates the page's `<head>` emits, plus `x-default`. One batched translations query, not one per product. |
+| **B · What the file got wrong first** | **B59-002** | B | The locale list was re-folded with an empty default, so every product came out three times and the middle URL 301'd onto the first. Caught by reading the emitted XML. Also **B59-005**: the XML writer has been able to emit alternates since the original SEO batch and no caller ever supplied any — the `xmlns:xhtml` branch had answered "no" on every store that has ever run. |
+| **C · Locale / panels / import / SSRF regression** | yes | B | FR policy **Politique de remboursement** + **Trente jours**; FR blog **Le Journal**; `/fr-ca/search/suggest` → **Chemise en lin**; six panels list their own fields and `handle` appears **only** on the product; `/en/…` **301**, `/FR-CA/…` **301**, `/de-de/…` **404**; canonical and three `hreflang` links follow a renamed French handle; Timeline **comment / Dev User**; Metafields **Care guide / Cost price**; import **1 created, 1 tag, 1 metafield, `ignoredColumns` empty, `imaged` 0** (the metadata-service Image Src refused); re-import **0 created / 2 refused**, and again after a soft-delete. |
+| **D · Dialect / adapter** | yes | B | **28/28**; `RAW_SQL_DEBT` counted from the rule's own list → **0 / 0 / 0**; both new statements go through the adapter, and `products` / `products_translations` are named literally so `tenant-scope-declared` can see them (**B54-004**). |
+| **E · Pilot regression** | yes, two named exceptions | B | HookManager catalogue **only `admin.menu`**, one platform-tier handler; sitemap index advertises **six** files and each answers — product **5** locs monolingual / **10** with `fr-CA` published, collection **7**, page **2**, article **3**, blog **1**; `sitemap_banana_1.xml` **404**; stale **1**; **acme-us facets status 3 / vendor 3 / productType 4**; `/ads` **404**; blog posts **3**. **Gift-card apply still seat-blocked (B52-004)**; **acme-us has no storefront**, so its storefront-side pilots run through `platform smoke` (85 destinations, 6 isolation checks) rather than by hand. |
+| **F · Standards (§9.24)** | n/a this batch | B | No new merchant-visible refusal: a sitemap is machine-facing, and the redirect flag is a badge on rows that already existed. French **160 absent of 900 (82.2%)**, unchanged — no key added, none machine-filled. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security** | yes — **B59-003** | B | Store isolation green in smoke; the sitemap's two statements are store-scoped under the same guard the server runs (the test double is `guardedRecorder`); the translations read is restricted to `field = handle`, `status = 'published'` and languages other than the default, so no draft or unrelated field can become a public URL; **B58-007** closed — a platform-written address move now labels **Automatic** instead of **Added by you**, and an imported rule stays the merchant's. |
+
+### What this pass actually found
+
+**A sitemap is not a list of pages — it is a list of promises.** The centerpiece is small in code and the whole difficulty is in what must NOT be listed: two of the three URLs the first version emitted per product were 301s, and the file looked entirely reasonable. The rule that fell out is worth keeping: **every `<loc>` must be fetched, and 200 is the only acceptable answer** — not 301, not 404. That is the check that caught **B59-002**, and no test I would have thought to write first would have.
+
+**Do not re-derive a list something already answers** (**B59-002**). `shop.enabledLocales` is folded, ordered and blank-free because the language switcher reads it; running it back through `parseEnabledLocales` with an empty default invented a second, wrong answer to a question already settled two layers down.
+
+**A renderer with no producer looks exactly like a renderer that works** (**B59-005**). `xhtml:link` support has been in `domain/sitemap.ts` since the SEO batch and had never once executed. Same class as the satellite tables in Batch 51 and `resolveTranslation` in Batch 52 — three instances now, in the same arc.
+
+### Debt left explicit
+
+- **B59-004**: collections, pages, articles and blogs still emit one language per record, with no alternates. Cheaper than products was — they have no translated handle to serve yet — and belongs with the next entity's slice.
+- **B58-006**: four entities plus metaobjects still wait for their own translated-address readers; their panels withhold `handle` rather than pretending.
+- **B52-004**: the gift-card checkout pilot still needs `giftCards.manage` in the only store with a storefront.
+- **B51-003** hard-delete timeline rows · **B45-001** eleventh batch · **B46-002**: dated. No new hook keys.
+- **French 740 of 900 (82.2%)** — 160 absent, unchanged.
+- **Gift cards: acme-us 5 active / 13 disabled; demo 1 active / 3 disabled.**
+- **The wall is 1h07m.** No stream was skipped.
+
+---
 
 **Batch 58 — a product's address, in the shopper's language (B57-004 → B58-001)**
 
