@@ -59,23 +59,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `66` |
-| **Title** | ≥20h: Discounts module — `evaluate` / `evaluateCode` reason+params |
-| **Status** | `READY` — coding agent starts Batch 66 |
-| **Gaps in scope** | Discounts `evaluate` / `evaluateCode` put an English **sentence** in `reason`. Second **module finalization** pack. Preserve Requests keys + five handle units + five sitemaps. Obey §4.9.4 / §9.24. **B65-004** dated (only apply on screens this batch opens). |
-| **Detail brief** | `docs/parity/batches/BATCH-66-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `67` |
+| **Title** | ≥20h: Checkout chrome — close B66-004 (shopper catalogue for the rest of the page) |
+| **Status** | `READY` — coding agent starts Batch 67 |
+| **Gaps in scope** | **B66-004** platform checkout still English except the discount notice. Finish that page + confirmation through `shopper-messages.ts`. Preserve discount keys, Requests keys, five handle units, five sitemaps. **B66-005** dated (admin DiscountRuleError). |
+| **Detail brief** | `docs/parity/batches/BATCH-67-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill French UI; undeclared hook keys; Blogs nav section; B52-004; gift-card E2E; B51-003; B45-001; Core translator for vocabulary params |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill French admin UI; undeclared hook keys; Blogs nav; B52-004; gift-card E2E; B66-005 admin DiscountRuleError; B51-003; B45-001; Core translator |
 
-**Previous batch:** `65` — **ACCEPT** B65-001/002/003 (closes **B60-004**); B65-004 dated. Wall stamps **30m** / claimed **1h05m** (A complete → not R9).  
-**Queued next after 66:** next module (gift cards still wait on **B52-004**; not metaobject handles until a route exists).  
-**Human 2026-08-14:** proceed — finalize modules one by one. Core address shape is complete. First module: Requests (done). Second: Discounts.  
+**Previous batch:** `66` — **ACCEPT** B66-001/002/003; B66-004/005 dated. Wall stamps **35m** / claimed **55m** (A complete → not R9).  
+**Queued next after 67:** next module (gift cards still wait on **B52-004**; admin discount rules **B66-005**; not metaobject handles until a route exists).  
+**Human 2026-08-14:** proceed — finalize modules one by one. Requests done. Discounts refusals done. Checkout chrome is the page that pack opened.  
 **Human 2026-08-13 (plan):** finish remaining entities **one by one**. After blogs the handle-addressed core URL shape is complete. Batch 64: policies kind-addressed forever.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
-**Analyst note:** Batches 31–65 walls all ≪20h — human should revisit §3.6.1 (**35 packs** under floor).
+**Analyst note:** Batches 31–66 walls all ≪20h — human should revisit §3.6.1 (**36 packs** under floor).
 
-**Analyst 2026-08-14 Batch 65 ACCEPT:** draft accept **422 `request.status.notQuoted` `{status:draft}`**; unpriced quote **`request.lines.notAllPriced` `{unpriced:1}`**; decline still `transitionNotAllowed`. See `BLOCK-D.md`.
+**Analyst 2026-08-14 Batch 66 ACCEPT:** unknown code EN/FR notices; TENOFF −$4.50; FR form prefix; request `notQuoted` intact. See `BLOCK-D.md`.
 
 ---
 
@@ -86,19 +86,19 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-66-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, Discounts evaluate)  
+2. `docs/parity/batches/BATCH-67-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, **B66-004**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.24**  
 4. ADR 0002 · ADR 0007  
-5. Do not regress Batch 65 request keys / Batch 64 policies / five handle units  
+5. Do not regress Batch 66 discount keys / Batch 65 request keys / Batch 64 policies / five handle units  
 
-### Implementation rules (Batch 66)
+### Implementation rules (Batch 67)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** `evaluate` / `evaluateCode` must return a catalogue **key** in `reason` + **params**. Checkout that prints the refusal uses `t(reason, params)`. Missing and archived stay one answer.  
-3. Preserve product + collection + page + article + blog FR handles + five sitemaps + six panels + AJAX locale + path prefix + Timeline + Metafields + import + SSRF + HookManager + allowlist 0/0/0 + blog fan-out report + Request `notQuoted` / `notAllPriced` / `transitionNotAllowed`.  
+2. **Stream A:** the rest of `checkout-page.ts` + confirmation through `shopper-messages.ts` in **en and fr**. `/fr-ca/checkout/{token}` is French throughout.  
+3. Preserve discount `notValid` bilingual + TENOFF; Request `notQuoted` / `notAllPriced` / `transitionNotAllowed`; five handle units + five sitemaps + six panels + AJAX locale + path prefix + Timeline + Metafields + import + SSRF + HookManager + allowlist 0/0/0 + blog fan-out + B66-003 form prefix.  
 4. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.**  
 5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
-6. Do **not** enable policy `handle`. Do **not** invent a metaobject route. Do **not** add hook keys. Do **not** grant `giftCards.manage`.
+6. Do **not** enable policy `handle`. Do **not** invent a metaobject route. Do **not** add hook keys. Do **not** grant `giftCards.manage` or `discounts.manage`. Do **not** migrate admin `DiscountRuleError` unless you open that admin screen.
 
 ### When you finish
 
@@ -118,31 +118,33 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 66: ≥~20h — Discounts module, evaluate/evaluateCode keys
-(reason is a catalogue key, never an English sentence; dates/amounts as params).
+Current batch = Batch 67: ≥~20h — Checkout chrome, close B66-004
+(shopper-messages.ts for the rest of checkout + confirmation; en and fr).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-66-AGENT-BRIEF.md.
-Land ONE centerpiece: discount evaluate refusals with reason+params+en/fr+checkout t().
-This is the second module-finalization pack, NOT a handle unit and NOT gift cards.
-Do NOT enable policy handle. Do NOT invent a metaobject storefront route. Do NOT grant giftCards.manage.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-67-AGENT-BRIEF.md.
+Land ONE centerpiece: /fr-ca/checkout/{token} is French throughout, not one notice on an English page.
+This is finishing the page Batch 66 opened, NOT gift cards and NOT admin DiscountRuleError.
+Do NOT enable policy handle. Do NOT invent a metaobject storefront route.
+Do NOT grant giftCards.manage or discounts.manage.
 Keep product AND collection AND page AND article AND blog FR handles and all five sitemaps,
 six entity panels, AJAX locale, path-prefix model, Core translation reason/params,
 Timeline, Metafields, metafield import, Image Src SSRF, HookManager admin.menu,
 pilots, allowlist 0/0/0, blog fan-out {written, skipped},
-request notQuoted / notAllPriced / transitionNotAllowed.
-Do not machine-fill French UI keys. Do not declare undeclared hook keys. Do not add a Blogs nav section.
+request notQuoted / notAllPriced / transitionNotAllowed,
+discount notValid bilingual, TENOFF still applies, French form prefix (B66-003).
+Do not machine-fill French admin UI keys. Do not declare undeclared hook keys. Do not add a Blogs nav section.
 Any new merchant-visible refusal MUST ship reason+params+en/fr catalogue {placeholders}+UI t(reason,params)
 in THIS batch (§4.9.4 / §9.24) or it is REJECT R32.
 Do not open core status filters. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
 If wall < 10h, list skipped streams in BLOCK B.
 
 Use:
-- docs/parity/batches/BATCH-66-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-67-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.9.4, §4.10, §4–§6, §9.20–§9.24
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (discounts evaluate English)
+- docs/parity/GAP-REGISTER.md (B66-004)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -180,13 +182,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R32
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + **§4.9.4 / R32 / §9.24** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (**Discounts:** apply unknown code → catalogue key not an English sentence; date-window refusals use params; missing/archived still indistinguishable; working code still applies); Request `notQuoted` not regressed; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
+2. Verify chosen centerpiece (**B66-004:** `/fr-ca/checkout/{token}` French throughout — heading, labels, buttons, confirmation — not one notice; unprefixed still English; TENOFF still applies; unknown code still `notValid` both languages); Request `notQuoted` not regressed; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; localization open-redirect still safe; reason/params still on wire.  
 4. Spot-check no sitemap URL that 404s/301s; no half-fake handle translation; no undeclared hook keys; SSRF intact; new refusals obey **§9.24**.  
 5. **Security:** store-switch (**R22**); gift codes not logged clear; Image Src checks still hold; do not confirm which discount codes exist.  
 6. Give coder **concrete** feedback. **Analyst does not ship product code.**  
 7. Update gap register + this file.  
-8. ACCEPT → next module; REJECT → rework Batch 66 only.  
+8. ACCEPT → next module; REJECT → rework Batch 67 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -201,7 +203,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9.4 / §9.24, §9.20–§9.24).
-Verify Batch 66 centerpiece (discount evaluate/evaluateCode — reason is a catalogue key, dates/amounts as params, missing and archived indistinguishable); request notQuoted/notAllPriced/transitionNotAllowed; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
+Verify Batch 67 centerpiece (B66-004 — French checkout chrome throughout, not one notice; confirmation same language; TENOFF still applies; unknown code still notValid both languages); request notQuoted/notAllPriced/transitionNotAllowed; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization open-redirect safe; no sitemap URL that 404s or 301s; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -217,7 +219,7 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 66
+batch: 67
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
@@ -233,6 +235,14 @@ gap_register_updated: yes
 ```
 
 ---
+
+## Analyst filled fields (Batch 66 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live unknown code EN **"That code is not valid."** / FR **"Ce code n’est pas valide."** at `/fr-ca/checkout/{token}` with prefixed actions; TENOFF **−$4.50**; request `notQuoted` + `transitionNotAllowed`; locales restored; sitemaps 5/7/2/3/1; evil **303 /**; facets **3/3/4**. Existence-hiding **12/12** units (archived create **403** this seat). Wall stamps **35m** / claimed **55m** not R9. |
+| Feedback for coder | Batch **67**: close **B66-004** — the rest of checkout+confirmation through `shopper-messages.ts`. A French notice on an English page is worse than uniform English. Do not grant roles. **B66-005** dated: admin `DiscountRuleError` still English in files 66 opened; next discounts-**admin** pack. Soft: human revisit §3.6.1 (36 packs under). |
 
 ## Analyst filled fields (Batch 65 — ACCEPT)
 
@@ -727,6 +737,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 67 — the whole checkout in the shopper's language, not one sentence (B66-004 → B67-001)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-14T11:10:00Z` |
+| ended_at | `2026-08-14T12:20:00Z` |
+| Wall | **1 hour 10 minutes** — measured from the Batch 66 close-out commit (17:13 IST) to this write (18:23 IST), not estimated. Thirty-seventh consecutive pack under the ≥20h floor. Stream A is complete and C–H all ran, so **nothing was skipped**; R9 does not apply. |
+| CI | `pnpm check` **40 rules**, 835 files · `pnpm run ci` **2396 tests, 0 fail** (was 2385) · `platform smoke` **85 destinations + 6 isolation checks** green · `pnpm dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · The rest of the checkout** | yes — **B67-001** | B | **54 new keys in en and fr** covering every shopper-visible word on the checkout and the confirmation, including the missing-field sentences that were a private English map. `html lang` follows the shopper. The French page is French throughout; the unprefixed page is unchanged. |
+| **B · Companion** | yes | B | Batch 66 intact: unknown code → **"Ce code n'est pas valide." / "That code is not valid."**, TENOFF still **−$4.50**. No third catalogue — the confirmation uses the same `shopperMessage`. Gift-card refusals keep their English words through the documented fallback, dated in **B67-004**. |
+| **C · Locale / address regression** | yes | B | Five handle units **200/301**; **all 36 `<loc>` and alternate URLs across the five sitemaps fetched — every one 200**; six panels correct; blog fan-out **`{written: 4, skipped: []}`**; AJAX suggest → **Chemise en lin**; `/en/…` **301**, `/FR-CA/…` **301**, `/de-de/…` **404**; open-redirect guard held; French checkout forms still `action="/fr-ca/checkout/{token}"` (**B66-003**). Request draft-accept still **`notQuoted`**, decline still `transitionNotAllowed`. Restored to monolingual. |
+| **D · Dialect / adapter** | yes | B | **28/28**; `RAW_SQL_DEBT` **0 / 0 / 0**; no SQL touched — this pack is copy and one fitness rule. |
+| **E · Pilot regression** | yes, two named exceptions | B | HookManager **only `admin.menu`**; `sitemap_banana_1.xml` **404**; stale **1**; **acme-us facets 3 / 3 / 4**; blog posts **3**; `/ads` **404**; import **1 created, 1 tag, 1 metafield**, `imaged` **0**; Timeline **comment / Dev User**; Metafields **Care guide / Cost price**. **Gift-card apply seat-blocked (B52-004)**; **acme-us has no storefront**. |
+| **F · Standards migrate-on-touch (§9.24)** | yes | B | No new refusals — this pack is copy, and every string added went into both languages in the same commit. **B67-002**: the `translation-keys-resolve` rule now knows there are two catalogues and checks each call site against the right one, proved still sharp by a deliberate typo. No admin French machine-filled; the admin catalogue is untouched at **160 absent of 907**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security + compose** | yes | B | Store isolation green; `return_to` guard re-proved; SSRF intact; missing/archived still indistinguishable (**"Ce code n'est pas valide."** for both); no hook keys; no seed roles changed. |
+
+### What this pass actually found
+
+**Finishing a half-translated page is worth more than starting another one.** One French notice on an English checkout was a worse state than either end of the job, and the fix was mechanical once the catalogue existed — which is the argument for closing a surface before opening the next.
+
+**A second catalogue broke a rule that assumed one** (**B67-002**). Forty-nine keys that resolve perfectly reported as missing, because `translation-keys-resolve` only knew about `packages/ui`. Teaching it which table a call site uses took ten lines; an allowlist would have blinded it to the whole page.
+
+**Deciding what NOT to translate was the only real judgement** (**B67-003**). Product titles, rate names, payment instructions and money stay as the merchant wrote them. The line — the platform translates its own words and never the tenant's — is the same one B64-001 drew for policy slugs, arriving from the other direction.
+
+### Debt left explicit
+
+- **B67-004**: gift-card refusals, the store-not-found page and five `text(422, …)` router replies are the shopper's remaining English. Additions now, not decisions.
+- **B64-003** metaobjects · **B52-004** gift-card seat · **B51-003** · **B45-001** (nineteenth batch) · **B46-002**: dated. No new hook keys, no seed roles changed.
+- **French (admin catalogue) 747 of 907 (82.4%)** — untouched; this pack's 54 strings are shopper-facing, both languages, hand-written.
+- **Gift cards: acme-us 5 active / 13 disabled; demo 1 active / 3 disabled.**
+- **The wall is 1h10m.** No stream was skipped.
+
+---
 
 **Batch 66 — the refusal a French shopper could not read, on the page where money changes hands (B66-001)**
 
