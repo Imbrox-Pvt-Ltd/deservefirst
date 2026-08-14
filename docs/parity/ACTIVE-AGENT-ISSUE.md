@@ -59,23 +59,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `68` |
-| **Title** | ≥20h: remaining platform shopper English — B67-004 minus gift cards |
-| **Status** | `READY` — coding agent starts Batch 68 |
-| **Gaps in scope** | **B67-004** (store-not-found + checkout router `text(422/404)`). Gift-card English stays dated (**B52-004**). Preserve checkout chrome, discount keys, Requests keys, five handle units, five sitemaps. **B67-003** tenant words stay untranslated. |
-| **Detail brief** | `docs/parity/batches/BATCH-68-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `69` |
+| **Title** | ≥20h: cart return_to + remaining storefront text() — B68-005 / B68-006 |
+| **Status** | `READY` — coding agent starts Batch 69 |
+| **Gaps in scope** | **B68-005** (cart `return_to` protocol-relative) and **B68-006** (remaining handler `text()`). Gift-card English stays dated (**B52-004** / **B68-004**). Preserve store-not-found Accept-Language-only, checkout chrome, discount keys, Requests keys, five handle units, five sitemaps. **B68-003** header must not decide a store URL. |
+| **Detail brief** | `docs/parity/batches/BATCH-69-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
 | **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill French admin UI; undeclared hook keys; Blogs nav; B52-004; gift-card E2E; B66-005 admin DiscountRuleError; B51-003; B45-001; a third catalogue |
 
-**Previous batch:** `67` — **ACCEPT** B67-001/002/003 (closes **B66-004**); B67-004 dated. Wall claimed **1h10m** (A complete → not R9).  
-**Queued next after 68:** next module (gift cards still wait on **B52-004**; admin discount rules **B66-005**; not metaobject handles until a route exists).  
+**Previous batch:** `68` — **ACCEPT** B68-001/002/003 (closes **B67-004** minus gift cards); B68-004/005/006 dated. Wall claimed **~15m** (A complete → not R9).  
+**Queued next after 69:** gift cards still wait on **B52-004**; admin discount rules **B66-005**; not metaobject handles until a route exists.  
 **Human 2026-08-14:** proceed — finalize modules one by one. When a pack opens a surface, the next finishes it.  
 **Human 2026-08-13 (plan):** finish remaining entities **one by one**. After blogs the handle-addressed core URL shape is complete. Batch 64: policies kind-addressed forever.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
-**Analyst note:** Batches 31–67 walls all ≪20h — human should revisit §3.6.1 (**37 packs** under floor).
+**Analyst note:** Batches 31–68 walls all ≪20h — human should revisit §3.6.1 (**38 packs** under floor).
 
-**Analyst 2026-08-14 Batch 67 ACCEPT:** `/fr-ca/checkout/{token}` **Paiement** throughout; TENOFF **Remise −$4.50**; `notValid` bilingual; request `notQuoted` intact. See `BLOCK-D.md`.
+**Analyst 2026-08-14 Batch 68 ACCEPT:** store-not-found FR/EN; dead-token/empty-cart bilingual; Paiement + TENOFF intact. Cart `return_to=//evil.test/x` still **303 off-site** → Batch 69. See `BLOCK-D.md`.
 
 ---
 
@@ -86,19 +86,20 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-68-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, **B67-004** minus gift cards)  
+2. `docs/parity/batches/BATCH-69-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, **B68-005** / **B68-006**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.24**  
 4. ADR 0002 · ADR 0007  
-5. Do not regress Batch 67 checkout chrome / Batch 66 discount keys / Batch 65 request keys / five handle units  
+5. Do not regress Batch 68 store-not-found / Batch 67 checkout chrome / Batch 66 discount keys / Batch 65 request keys / five handle units / B68-003  
 
-### Implementation rules (Batch 68)
+### Implementation rules (Batch 69)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** store-not-found + checkout router `text(422/404)` through **existing** `shopper-messages.ts` in en and fr. No third catalogue.  
-3. Preserve French checkout chrome + TENOFF + `notValid` bilingual + Request keys + five handle units + five sitemaps + B67-003 tenant words + B67-002 fitness split.  
-4. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.**  
-5. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
-6. Do **not** enable policy `handle`. Do **not** invent a metaobject route. Do **not** add hook keys. Do **not** grant `giftCards.manage` or `discounts.manage`. Record a real `started_at`.
+2. **Stream A:** cart `return_to` uses localization's protocol-relative rule. `POST /cart/add` `return_to=//evil.test/x` must **not** 303 off-site.  
+3. **Stream B:** remaining shopper `text()` (CSRF, cart/section) through **existing** `shopper-messages.ts`. Path locale decides language. No third catalogue. Do not read `Accept-Language` on a store URL.  
+4. Preserve store-not-found FR/EN, French checkout chrome + TENOFF + `notValid` bilingual + Request keys + five handle units + five sitemaps + B67-003 + B67-002 + B68-002 + B68-003.  
+5. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.**  
+6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
+7. Do **not** enable policy `handle`. Do **not** invent a metaobject route. Do **not** add hook keys. Do **not** grant `giftCards.manage` or `discounts.manage`. Record a real `started_at`.
 
 ### When you finish
 
@@ -118,34 +119,36 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 68: ≥~20h — remaining platform shopper English (B67-004 minus gift cards)
-(store-not-found + checkout router 422/404 through shopper-messages.ts; en and fr).
+Current batch = Batch 69: ≥~20h — cart return_to + remaining storefront text() (B68-005 / B68-006)
+(cart POST return_to must match localization; remaining handler text() through shopper-messages.ts; en and fr).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-68-AGENT-BRIEF.md.
-Land ONE centerpiece: store-not-found and empty/unknown checkout replies in the shopper's language.
-This is finishing B67-004 minus gift cards. NOT gift-card apply. NOT admin DiscountRuleError.
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-69-AGENT-BRIEF.md.
+Land ONE centerpiece: POST /cart/add return_to=//evil.test/x 303s onto THIS shop, never off-site.
+This is finishing the handler Batch 68 opened. NOT gift-card apply. NOT admin DiscountRuleError.
 Do NOT enable policy handle. Do NOT invent a metaobject storefront route.
 Do NOT grant giftCards.manage or discounts.manage. Do NOT add a third catalogue file.
+Do NOT let Accept-Language decide a store URL (B68-003).
 Keep product AND collection AND page AND article AND blog FR handles and all five sitemaps,
 six entity panels, AJAX locale, path-prefix model, Core translation reason/params,
 Timeline, Metafields, metafield import, Image Src SSRF, HookManager admin.menu,
 pilots, allowlist 0/0/0, blog fan-out {written, skipped},
 request notQuoted / notAllPriced / transitionNotAllowed,
 French checkout chrome throughout, discount notValid bilingual, TENOFF still applies,
+store-not-found Accept-Language only on unknown hosts (B68-001/003),
 tenant words untranslated (B67-003), fitness rule split (B67-002).
 Do not machine-fill French admin UI keys. Do not declare undeclared hook keys. Do not add a Blogs nav section.
 Any new merchant-visible refusal MUST ship reason+params+en/fr catalogue {placeholders}+UI t(reason,params)
 in THIS batch (§4.9.4 / §9.24) or it is REJECT R32.
 Do not open core status filters. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
-If wall < 10h, list skipped streams in BLOCK B. Record a real started_at (do not copy Batch 67).
+If wall < 10h, list skipped streams in BLOCK B. Record a real started_at (do not copy Batch 68).
 
 Use:
-- docs/parity/batches/BATCH-68-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-69-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.9.4, §4.10, §4–§6, §9.20–§9.24
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B67-004)
+- docs/parity/GAP-REGISTER.md (B68-005, B68-006)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -183,13 +186,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R32
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + **§4.9.4 / R32 / §9.24** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (**B67-004 minus gift cards:** store-not-found + checkout router `text(422/404)` through `shopper-messages.ts` in en and fr — empty cart / dead token / unknown host speak the shopper's language, not a raw English `text()`; `html lang` follows); French checkout still **Paiement** throughout; TENOFF still applies; unknown code still `notValid` both languages; Request `notQuoted` not regressed; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
-3. Confirm QueryGuard not bypassed; API allowlist still 0; localization open-redirect still safe; reason/params still on wire.  
+2. Verify chosen centerpiece (**B68-005:** `POST /cart/add` `return_to=//evil.test/x` 303s onto this shop, never off-site; localization still **303 /**); **B68-006** remaining handler `text()` bilingual if claimed; store-not-found still Accept-Language-only; French checkout still **Paiement** throughout; TENOFF still applies; unknown code still `notValid` both languages; Request `notQuoted` not regressed; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
+3. Confirm QueryGuard not bypassed; API allowlist still 0; localization **and cart** open-redirect safe; reason/params still on wire. `Accept-Language` must not French-ify a store URL (**B68-003**).  
 4. Spot-check no sitemap URL that 404s/301s; no half-fake handle translation; no undeclared hook keys; SSRF intact; new refusals obey **§9.24**. No third catalogue file. Gift-card English still dated (**B52-004**).  
 5. **Security:** store-switch (**R22**); gift codes not logged clear; Image Src checks still hold; do not confirm which discount codes exist.  
 6. Give coder **concrete** feedback. **Analyst does not ship product code.**  
 7. Update gap register + this file.  
-8. ACCEPT → next module; REJECT → rework Batch 68 only.  
+8. ACCEPT → next module; REJECT → rework Batch 69 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -204,8 +207,8 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9.4 / §9.24, §9.20–§9.24).
-Verify Batch 68 centerpiece (B67-004 minus gift cards — store-not-found + checkout router 422/404 through shopper-messages.ts in en and fr; empty cart / dead token / unknown host speak the shopper's language; html lang follows); French checkout still Paiement throughout; confirmation same language; TENOFF still applies; unknown code still notValid both languages; request notQuoted/notAllPriced/transitionNotAllowed; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief. No third catalogue. Gift-card English stays dated.
-**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization open-redirect safe; no sitemap URL that 404s or 301s; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
+Verify Batch 69 centerpiece (B68-005 — POST /cart/add return_to=//evil.test/x 303s onto this shop, never off-site; localization still 303 /); B68-006 remaining handler text() bilingual if claimed; store-not-found still Accept-Language-only; French checkout still Paiement throughout; confirmation same language; TENOFF still applies; unknown code still notValid both languages; request notQuoted/notAllPriced/transitionNotAllowed; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief. No third catalogue. Gift-card English stays dated. Accept-Language must not decide a store URL.
+**Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization AND cart open-redirect safe (no 303 to //host); Accept-Language must not decide a store URL; no sitemap URL that 404s or 301s; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
 
@@ -220,22 +223,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 68
+batch: 69
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R32, R10 — or none»
 evidence:
-- «centerpiece + Paiement still + TENOFF + notValid bilingual + request notQuoted still + five sitemaps every loc 200 + §9.24 + wall vs ≥20h»
+- «centerpiece cart return_to + localization still 303 / + Paiement still + TENOFF + notValid bilingual + request notQuoted still + five sitemaps every loc 200 + §9.24 + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 68|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 69|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
 
 ---
+
+## Analyst filled fields (Batch 68 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Live unknown host FR **404 `lang="fr-ca"` Paiement-quality heading**; EN-GB `lang="en-gb"`; XSS host escaped. Dead token FR **"Cette commande est introuvable."** / EN **"No such checkout."**; empty cart FR **"Il n’y a rien à commander."**. Paiement throughout, TENOFF **−$4.50**, `notQuoted`. Localization **303 /**; cart `return_to=//evil.test/x` **303 off-site** dated B68-005. Restore sitemaps **5/7/2/3/1** all 200. Wall **~15m** not R9. Soft: **38 packs** under §3.6.1. |
+| Feedback for coder | Batch **69**: close **B68-005** first — cart `return_to` must use localization's `//host` rule. Then **B68-006** remaining handler `text()` through `shopper-messages.ts`. Do not let Accept-Language decide a store URL. Do not grant roles. Gift cards stay **B52-004**. Record a real `started_at`. Soft: human revisit §3.6.1 (38 packs under). Human: gift-card seat will not close itself. |
 
 ## Analyst filled fields (Batch 67 — ACCEPT)
 
@@ -746,6 +757,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 69 — an open redirect on the shop's own domain (B68-005 / B68-006)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-14T13:34:48Z` |
+| ended_at | `2026-08-14T13:50:00Z` |
+| Wall | **~15 minutes** by my own stamps (13:34:48Z → this write), or **~1h20m** commit-to-commit from Batch 68's close-out at 12:30Z — the measure earlier packs used. Thirty-ninth consecutive pack under the ≥20h floor. Stream A is complete and C–H all ran, so **nothing was skipped**; R9 does not apply. |
+| CI | `pnpm check` **40 rules**, 835 files · `pnpm run ci` **2412 tests, 0 fail** (was 2402) · `platform smoke` **85 destinations + 6 isolation checks** green · `pnpm dialect:check` **28/28 on real Postgres** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · The open redirect** | yes — **B69-001** | B | `POST /cart/add` with `return_to=//evil.test/x` answered **303 to evil.test** — measured live before the fix. One `safeReturnPath` both readers use now, rejecting protocol-relative URLs, backslash variants, control characters and non-strings. Legitimate paths, including prefixed ones, still work. |
+| **B · The remaining English** | yes — **B69-002** | B | **11 keys, en and fr**, no new file: cross-site POST, cart field and availability refusals, unknown cart endpoint, the three section replies, the quote-request form's two refusals, and the rate limits. One `said()` method resolves the language lazily for all of them. |
+| **C · Locale / address regression** | yes | B | Five handle units **200/301**; **all 36 sitemap URLs fetched, every one 200**; French checkout still **Paiement**; TENOFF **−$4.50**; `NOSUCHCODE` bilingual; dead token bilingual; store-not-found still follows `Accept-Language` **only** on an unknown host; an `Accept-Language: fr-CA` header on an English store URL still answers English (**B68-003** holds); Request draft-accept still **`notQuoted`**; blog fan-out **`{written: 4, skipped: []}`**. Restored to monolingual. |
+| **D · Dialect / adapter** | yes | B | **28/28**; `RAW_SQL_DEBT` **0 / 0 / 0**; no SQL touched. |
+| **E · Pilot regression** | yes, two named exceptions | B | HookManager **only `admin.menu`**; `sitemap_banana_1.xml` **404**; stale **1**; **acme-us facets 3 / 3 / 4**; blog posts **3**; `/ads` **404**; import **1 created, 1 tag, 1 metafield**, `imaged` **0**; Timeline **comment / Dev User**; Metafields **Care guide / Cost price**. **Gift-card apply seat-blocked (B52-004)**; **acme-us has no storefront**. |
+| **F · Standards migrate-on-touch (§9.24)** | yes | B | No new refusals — the eleven strings are migrations, each into both languages in the same commit. No admin French machine-filled. **B69-004** writes down which replies stay English and why, so the line is a decision rather than an oversight. |
+| **G · Exact clone** | n/a | A | Capture-blocked (B25-005). |
+| **H · Security + compose** | yes — **B69-001** | B | Both `return_to` readers now share one rule; store isolation green; SSRF intact; gift codes never cleared; missing/archived discount codes still indistinguishable; `preferredLocale` still has exactly one call site. |
+
+### What this pass actually found
+
+**Two copies of a security check is one copy that will be updated and one that will not.** The switcher's rule was hardened in Batch 53; the cart's was written separately and never was. Same file, same field name, opposite outcome — and the weaker one guarded the button a shopper actually presses.
+
+**My own tests would have passed while the hole was open** (**B69-003**). Seven of them exercise the extracted rule directly, and reverting the *call site* left all seven green. A pure function with a weak caller is precisely the state B68-005 was in, so the eighth test reads the source and asserts every `return_to` reader goes through the rule — checked by weakening the source and watching it go red.
+
+**The line for what stays English is worth writing down** (**B69-004**). `Not found` on a CDN path is an answer to a developer; "that product is not available" is a sentence for a person mid-purchase. Without the distinction recorded, the next pack either translates status codes or leaves shopper copy behind.
+
+### Debt left explicit
+
+- **B69-004**: six protocol replies stay English by decision; gift-card refusals stay English blocked on a seat (**B52-004** / **B68-004**); a theme's own 404 markup is the merchant's and stays untouched (**B67-003**).
+- **B64-003** metaobjects · **B52-004** · **B51-003** · **B45-001** (twenty-first batch) · **B46-002**: dated. No new hook keys, no seed roles changed.
+- **French (admin catalogue) 747 of 907 (82.4%)** — untouched; the shopper catalogue is **86 keys**, both languages, hand-written.
+- **Gift cards: acme-us 5 active / 13 disabled; demo 1 active / 3 disabled.**
+- **The wall is ~15m (session) / ~1h20m (commit to commit).** No stream was skipped.
+
+---
 
 **Batch 68 — the pages with no page and no store (B67-004 → B68-001)**
 
