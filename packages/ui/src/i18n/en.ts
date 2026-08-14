@@ -577,6 +577,19 @@ export const EN: Catalogue = {
     'This store publishes in {language} only. Add another language in Settings to translate this post.',
   'product.translations.save': 'Save translations',
   'product.translations.saved': 'Translations saved',
+  /**
+   * What a renamed blog did to the addresses underneath it (**B62-004**).
+   *
+   * A blog's handle is the first segment of every post URL in it, so renaming
+   * one in a language moves the index and every live post with it. The count
+   * is the merchant's evidence that their old links were kept alive; the
+   * second sentence is what they need when one was not, because a redirect
+   * rule they wrote themselves already claimed that address and still wins.
+   */
+  'translation.address.fanOutWritten':
+    'Translations saved. {written} old addresses now redirect to the new ones.',
+  'translation.address.fanOutPartial':
+    'Translations saved. {written} old addresses now redirect to the new ones; {skipped} were left alone because you already have a redirect for them.',
   'product.translations.failed': 'Those translations could not be saved.',
   'product.seo.save': 'Save search listing',
   'product.seo.saved': 'Search listing saved',

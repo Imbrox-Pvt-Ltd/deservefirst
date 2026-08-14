@@ -210,6 +210,19 @@ export interface ProductTranslationsDto {
     /** The source text changed after this was written. */
     readonly outdated: boolean;
   }[];
+  /**
+   * What a renamed BLOG did to the addresses underneath it (**B62-004**).
+   *
+   * Only blogs send this, because only a blog's handle is a segment of another
+   * entity's address: moving it moves every post URL in it, so the save
+   * reports how many redirects were written and which addresses already had a
+   * rule of the merchant's own. Absent everywhere else, and absent on a blog
+   * save that did not move an address.
+   */
+  readonly addressFanOut?: {
+    readonly written: number;
+    readonly skipped: readonly string[];
+  };
 }
 
 /** A blog: what its posts are filed under (**B55-005**). */

@@ -347,6 +347,10 @@ export const FR: Catalogue = {
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cet article.',
   'product.translations.save': 'Enregistrer les traductions',
   'product.translations.saved': 'Traductions enregistrées',
+  'translation.address.fanOutWritten':
+    'Traductions enregistrées. {written} anciennes adresses redirigent maintenant vers les nouvelles.',
+  'translation.address.fanOutPartial':
+    'Traductions enregistrées. {written} anciennes adresses redirigent maintenant vers les nouvelles ; {skipped} ont été laissées telles quelles, car vous avez déjà une redirection pour elles.',
   'product.translations.failed': 'Ces traductions n’ont pas pu être enregistrées.',
   'product.seo.save': 'Enregistrer la fiche de recherche',
   'product.seo.saved': 'Fiche de recherche enregistrée',

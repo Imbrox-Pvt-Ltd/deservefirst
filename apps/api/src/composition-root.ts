@@ -182,6 +182,7 @@ import {
 import {
   SqlBlogPostRepository,
   SqlBlogRepository,
+  SqlBlogPostAddresses,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
@@ -892,6 +893,8 @@ export async function bootstrap(): Promise<Platform> {
   const menuRecords = new SqlMenuRepository(executor, dialect);
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);
+  /** Live post addresses per language, for a blog rename's fan-out (**B62-004**). */
+  const blogPostAddresses = new SqlBlogPostAddresses(executor, dialect);
   const definitions = new SqlDefinitionRepository(executor, dialect);
   const entries = new SqlEntryRepository(executor, dialect);
   const pageToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Page' });
@@ -938,11 +941,25 @@ export async function bootstrap(): Promise<Platform> {
    * swallowing to stop matching (**B43-003** is what two construction sites
    * for one service cost last time).
    */
+  /**
+   * The same rule, written so the caller can hear a refusal (**B62-004**).
+   *
+   * `recordSystemRedirect` below swallows, and that is right for ONE address:
+   * the merchant's own rule wins, the save succeeded, and there is nothing for
+   * them to do. It is wrong for a blog rename, which writes one rule per live
+   * post — swallowing there turns "two hundred links kept alive" and "a
+   * hundred and sixty kept alive" into the same silent success. The blog
+   * service counts, so it needs the throw.
+   */
+  const recordRedirectStrict = async (from: string, to: string): Promise<void> => {
+    await new RedirectService(urlRedirects, async (type, payload) => {
+      await events.emit(type, payload);
+    }).create({ from, to, bySystem: true });
+  };
+
   const recordSystemRedirect = async (from: string, to: string): Promise<void> => {
     try {
-      await new RedirectService(urlRedirects, async (type, payload) => {
-        await events.emit(type, payload);
-      }).create({ from, to, bySystem: true });
+      await recordRedirectStrict(from, to);
     } catch {
       /**
        * A rule the merchant already wrote for this address wins.
@@ -2687,6 +2704,20 @@ export async function bootstrap(): Promise<Platform> {
           blogRecords,
           new SqlTranslationRepository(executor, 'blogs_translations', dialect),
           localesHere,
+          /**
+           * The STRICT writer, not the swallowing one (**B62-004**).
+           *
+           * A blog rename fans out into one rule per live post underneath it,
+           * and the service reports how many landed. It cannot count what it
+           * cannot hear refused.
+           */
+          recordRedirectStrict,
+          /**
+           * Every live post address under a blog, in one language — the
+           * fan-out's input. Content's own tables, read through content's own
+           * repository, so no module reaches into another's (§14.1).
+           */
+          (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
         ),
         blogPosts: new BlogPostService(
           blogPostRecords,

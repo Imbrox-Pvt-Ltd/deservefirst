@@ -6,13 +6,13 @@
  * is most likely to translate — and its address is the only one on this
  * platform with TWO handles in it: `/blogs/{blog}/{post}`.
  *
- * **The dual-handle decision, from the writing side.** Only the post segment
- * translates. A blog offers `title` and nothing else (`BLOG_TRANSLATABLE_FIELDS`),
- * so a translated blog handle cannot exist — core refuses any field outside an
- * entity's list — and the redirect a post rename records therefore keeps the
- * SAME blog segment on both sides of the rule. This file pins that, and pins
- * the case the second handle creates: a post whose blog is gone has no address
- * at all, so it records nothing rather than writing a rule about `undefined`.
+ * **What a post rename does, from the writing side.** The redirect it records
+ * keeps the SAME blog segment on both sides — a post rename moves the post
+ * segment and nothing else, even now that a blog handle can move too, because
+ * the two are independent and a blog rename has its own fan-out
+ * (`blog-fan-out.test.mjs`). This file also pins the case the second handle
+ * creates: a post whose blog is gone has no address at all, so it records
+ * nothing rather than writing a rule about `undefined`.
  * Layer: tests.
  */
 
@@ -100,15 +100,16 @@ test('the fields offered are the ones the manifest declares', async () => {
   assert.deepEqual([...BLOG_POST_TRANSLATABLE_FIELDS].sort(), [...declared].sort());
 });
 
-test('a BLOG still offers only its title — which is what closes case 2', async () => {
+test('a BLOG offers its handle too, from Batch 63 — and that changes this file', async () => {
   /**
-   * The load-bearing assertion of the dual-handle decision. "Only the blog
-   * handle is translated" is not a state this platform can be in: the field is
-   * not on the blog's list, and core refuses anything outside it. If a future
-   * batch adds `handle` here, the article router has to gain a second lookup
-   * in the same change — this test is where that conversation starts.
+   * Batch 62's load-bearing assertion was `=== ['title']`, and it was written
+   * to fail loudly the day somebody added `handle`. That day is Batch 63, and
+   * the brief required it to move in the same commit as the article router,
+   * the fan-out and both sitemaps. What replaces it is the reason the blog
+   * handle is different from every other: it is a SEGMENT of the addresses
+   * below it, so `blog-fan-out.test.mjs` pins what a rename does to them.
    */
-  assert.deepEqual([...BLOG_TRANSLATABLE_FIELDS], ['title']);
+  assert.deepEqual([...BLOG_TRANSLATABLE_FIELDS], ['title', 'handle']);
 
   const blogs = new BlogService(store({ [BLOG.id]: BLOG }), translationPort(), async () => [
     'en-US',
@@ -118,23 +119,8 @@ test('a BLOG still offers only its title — which is what closes case 2', async
 
   assert.deepEqual(
     answer.entries.map((entry) => entry.field),
-    ['title'],
+    ['title', 'handle'],
   );
-});
-
-test('a blog handle cannot be translated even by asking directly', async () => {
-  /**
-   * The panel is a screen; this is the rule underneath it. Case 2 is closed by
-   * core's own refusal, with a key a screen can translate (§4.9.4).
-   */
-  const port = translationPort();
-  const blogs = new BlogService(store({ [BLOG.id]: BLOG }), port, async () => ['en-US', 'fr-CA']);
-
-  await assert.rejects(
-    () => blogs.saveTranslations('blg_1', 'fr-CA', { handle: 'nouvelles' }),
-    (error) => error.status === 422 && error.reason === 'translation.field.notTranslatable',
-  );
-  assert.deepEqual(port.rows, {}, 'and nothing was written');
 });
 
 test('the source column is the POST’s own words', async () => {

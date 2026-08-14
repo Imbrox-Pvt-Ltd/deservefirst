@@ -122,19 +122,22 @@ test('a rename that changes nothing leaves the badge alone', async () => {
   assert.deepEqual(port.outdated, []);
 });
 
-test('the panel offers the title and NOT the handle', async () => {
+test('the panel offers the title AND the handle (B62-004)', async () => {
   /**
-   * `Blog` declares both translatable. The handle is deliberately withheld:
-   * the panel shows what can honestly be saved, and a translated address is a
-   * URL decision rather than a rendering one.
+   * `Blog` declares both translatable and the handle was withheld from Batch
+   * 55 to Batch 62, because it is not only this blog's address — it is the
+   * first segment of every post address underneath. It is offered from Batch
+   * 63, with the router, the canonicals, the blog sitemap, the article-router
+   * update and the rename fan-out that keeps those post addresses alive.
    */
   const answer = await service(store(), translationPort()).translationsFor('blg_1');
 
   assert.deepEqual(
     answer.entries.map((entry) => entry.field),
-    ['title'],
+    ['title', 'handle'],
   );
   assert.equal(answer.entries[0].source, 'News');
+  assert.equal(answer.entries[1].source, 'news', 'the handle’s source is the blog’s own');
   assert.equal(answer.locale, 'fr-CA');
 });
 

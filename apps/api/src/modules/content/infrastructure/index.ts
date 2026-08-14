@@ -560,4 +560,5 @@ export class SqlEntryRepository
 }
 
 export * from './sql-seo.repository';
+export * from './sql-blog-addresses.repository';
 

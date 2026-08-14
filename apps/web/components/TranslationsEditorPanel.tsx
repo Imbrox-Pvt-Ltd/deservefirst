@@ -127,7 +127,30 @@ export function TranslationsEditorPanel({
         return;
       }
       adopt(result.data);
-      setNote(t('product.translations.saved'));
+
+      /**
+       * A renamed BLOG says what happened to the addresses underneath it
+       * (**B62-004**).
+       *
+       * A blog's handle is the first segment of every post URL in it, so a
+       * rename writes one redirect per live post. The merchant is told how
+       * many — and, when one could not be written because a rule of their own
+       * already claimed that address, how many of those, because their rule
+       * wins and their old link now goes where THEY chose rather than where
+       * this rename would have sent it. Silence here would be the
+       * half-success this was built to avoid.
+       */
+      const fanOut = result.data.addressFanOut;
+      setNote(
+        fanOut
+          ? fanOut.skipped.length > 0
+            ? t('translation.address.fanOutPartial', {
+                written: fanOut.written,
+                skipped: fanOut.skipped.length,
+              })
+            : t('translation.address.fanOutWritten', { written: fanOut.written })
+          : t('product.translations.saved'),
+      );
     });
 
   if (languages.locale === null) {

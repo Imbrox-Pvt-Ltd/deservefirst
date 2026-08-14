@@ -181,6 +181,22 @@ export interface StorefrontData {
     articleId: string,
     locales: readonly string[],
   ): Promise<Readonly<Record<string, string>>>;
+  /**
+   * A blog addressed by its handle in another language (**B62-004**).
+   *
+   * The last of these, and the only one whose handle is also a SEGMENT of
+   * another entity's address: every post under this blog moves with it, which
+   * is why the writing side fans a rename out into one rule per live post.
+   */
+  blogByTranslatedHandle?(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<BlogRow | null>;
+  /** What this blog is called per language, for `hreflang` (**B62-004**). */
+  handlesOfBlog?(
+    blogId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>>;
   translationsOfEntity?(
     table: TranslationTable,
     ownerIds: readonly string[],

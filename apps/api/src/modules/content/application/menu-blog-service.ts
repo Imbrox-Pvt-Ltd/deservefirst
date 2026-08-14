@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
-import { blogPostResource } from '../contracts';
+import { blogPostResource, blogResource } from '../contracts';
 
 import {
   readSeo,
@@ -121,11 +121,21 @@ export class MenuService {
 /**
  * The fields a Blog may be translated in (**B55-005**), from the resource.
  *
- * `handle` is declared translatable and is deliberately NOT offered: it is the
- * blog's ADDRESS, and translating an address is the §37.6 decision this batch
- * does not take. The panel shows what can honestly be saved.
+ * **`handle` is offered from Batch 63** (**B62-004**), and it was the last one
+ * withheld. It is different from every other translated address on this
+ * platform because a blog's handle is a SEGMENT OF ITS POSTS' ADDRESSES:
+ * moving it moves `/fr-ca/blogs/{blog}/{post}` for every post underneath, so a
+ * rename fans out into one redirect per live post plus one for the index. See
+ * the fan-out decision, and `saveTranslations` below, which will not enable
+ * the field's effects without performing it.
+ *
+ * Derived rather than listed, now that `blogResource` declares both fields
+ * translatable — the manifest already said `['title', 'handle']`, and two
+ * hand-kept lists is one more than the number that can be right.
  */
-export const BLOG_TRANSLATABLE_FIELDS: readonly string[] = ['title'];
+export const BLOG_TRANSLATABLE_FIELDS: readonly string[] = blogResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
 
 /**
  * Blogs, as a merchant manages them.
@@ -144,12 +154,55 @@ export const BLOG_TRANSLATABLE_FIELDS: readonly string[] = ['title'];
  * is the same defect as a control that does nothing, and blog titles were the
  * last translatable thing with no route to them.
  */
+/**
+ * What a blog rename did to the addresses underneath it (**B62-004**).
+ *
+ * Reported rather than swallowed. A blog with two hundred posts writes two
+ * hundred and one rules, and `RedirectService.create` refuses a source that
+ * already redirects — deliberately, so a rule a merchant fixed by hand is never
+ * repointed. That refusal is correct and it is also information: the merchant's
+ * own rule wins, their old link still goes somewhere they chose, and they are
+ * told how many addresses that happened for rather than left to discover it.
+ *
+ * A swallowed catch would be a half-success — some links kept alive, some not,
+ * and nothing said. That is what this shape exists to prevent.
+ */
+export interface BlogAddressFanOut {
+  /** Rules written, including the blog index itself. */
+  readonly written: number;
+  /** Addresses whose rule could not be written, because one already existed. */
+  readonly skipped: readonly string[];
+}
+
+/** The panel's answer, plus what a blog rename did to its posts' addresses. */
+export interface BlogTranslations extends EntityTranslations {
+  readonly addressFanOut?: BlogAddressFanOut;
+}
+
 export class BlogService {
   constructor(
     private readonly blogs: Store<Blog>,
     /** This blog's other languages, and which ones the store publishes in. */
     private readonly translations?: TranslationPort,
     private readonly storeLocales?: StoreLocalesPort,
+    /**
+     * Where a moved address is recorded (**B62-004**).
+     *
+     * The writer four entities already share. It is NOT wrapped in the
+     * swallow-everything arrow the composition root uses for a single rule:
+     * that swallow is right for one colliding merchant rule and wrong for two
+     * hundred posts, where silence turns a partial fan-out into a shop whose
+     * links half work. This port throws, and `saveTranslations` counts.
+     */
+    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
+    /**
+     * Every live post address under this blog, in one language (**B62-004**).
+     *
+     * The fan-out's input. Optional like the rest: a service built without it
+     * still saves translations and simply records the index's own rule, which
+     * is the honest behaviour for a construction that cannot see the posts.
+     */
+    private readonly postAddresses?: (blogId: string, locale: string) => Promise<readonly string[]>,
   ) {}
 
   list(query: ListQuery): Promise<Connection<Blog>> {
@@ -209,13 +262,71 @@ export class BlogService {
     return readTranslations(this.translationSubject(blog), id, locale);
   }
 
+  /**
+   * Saves this blog's text in one language, and moves its posts with it.
+   *
+   * **The fan-out** (**B62-004**). A blog's handle is a segment of every post
+   * URL underneath it, so `/fr-ca/blogs/ancien` → `/fr-ca/blogs/nouveau` is
+   * not one address moving, it is `1 + N`:
+   *
+   *   · the index itself, and
+   *   · `/fr-ca/blogs/ancien/{post}` for every LIVE post, at the address that
+   *     post answers at IN THIS LANGUAGE — its translated handle where it has
+   *     a published one, its source handle otherwise. A draft or scheduled
+   *     post is skipped because it has never been served, so no link to it can
+   *     exist.
+   *
+   * Every rule goes through the same `RedirectService` the import and the
+   * other four entities use, so a rule the merchant fixed by hand still wins.
+   * When one is refused the fan-out **continues and counts** rather than
+   * stopping or staying silent: stopping would leave the first half of a
+   * catalogue redirected and the second half broken, and silence is the
+   * half-success this batch's brief forbids. The count comes back on the
+   * answer, and the panel says it in the merchant's own language.
+   */
   async saveTranslations(
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
-  ): Promise<EntityTranslations> {
+  ): Promise<BlogTranslations> {
     const blog = await this.get(id);
-    return writeTranslations(this.translationSubject(blog), id, locale, values);
+
+    const before = this.translations ? await this.translations.forOwner(id, locale) : {};
+
+    const saved = await writeTranslations(this.translationSubject(blog), id, locale, values);
+
+    const was = before.handle?.value?.trim() ?? '';
+    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
+    if (!this.recordRedirect || was === '' || now === '' || was === now) return saved;
+
+    const prefix = locale.trim().toLowerCase();
+    const addresses = this.postAddresses ? await this.postAddresses(id, locale) : [];
+
+    const moves: readonly (readonly [string, string])[] = [
+      [`/${prefix}/blogs/${was}`, `/${prefix}/blogs/${now}`],
+      ...addresses.map(
+        (post) =>
+          [`/${prefix}/blogs/${was}/${post}`, `/${prefix}/blogs/${now}/${post}`] as const,
+      ),
+    ];
+
+    let written = 0;
+    const skipped: string[] = [];
+    for (const [from, to] of moves) {
+      try {
+        await this.recordRedirect(from, to);
+        written += 1;
+      } catch {
+        /**
+         * One address, one line. The loop does not stop: the remaining posts
+         * still need their links kept alive, and a merchant with one hand-made
+         * rule must not lose the other hundred and ninety-nine.
+         */
+        skipped.push(from);
+      }
+    }
+
+    return { ...saved, addressFanOut: { written, skipped } };
   }
 
   private translationSubject(blog: Blog): TranslationSubject {
@@ -223,7 +334,18 @@ export class BlogService {
       port: this.translations,
       storeLocales: this.storeLocales,
       fields: BLOG_TRANSLATABLE_FIELDS,
-      source: (field) => (field === 'title' ? blog.title : ''),
+      /**
+       * Off the record, like every other entity's (**B62-004**).
+       *
+       * It was `field === 'title' ? blog.title : ''` while `title` was the
+       * only field, and that line would have shown the merchant an EMPTY
+       * source column beside the handle they were being asked to translate —
+       * a form asking "what is the French for nothing".
+       */
+      source: (field) => {
+        const value = (blog as unknown as Record<string, unknown>)[field];
+        return typeof value === 'string' ? value : '';
+      },
       entity: 'blogs',
     };
   }

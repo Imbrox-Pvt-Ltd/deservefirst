@@ -246,8 +246,8 @@ export const blogResource: ResourceDefinition = {
   aggregateRoot: 'Blog',
   fields: [
     { name: 'id', type: 'id' },
-    { name: 'title', type: 'string', required: true, filterable: true, sortable: true, searchable: true },
-    { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true },
+    { name: 'title', type: 'string', required: true, filterable: true, sortable: true, searchable: true, translatable: true },
+    { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true, translatable: true },
     { name: 'commentPolicy', type: 'enum', values: ['closed', 'moderated', 'open'], filterable: true },
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },

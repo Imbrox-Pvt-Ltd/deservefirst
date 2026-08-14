@@ -482,15 +482,19 @@ test('a store with no other languages never asks about translated pages', async 
 // --- articles, two handles in one address (B61-004) --------------------------
 
 const POSTS = [
-  { id: 'bp_1', handle: 'caring-for-linen', blog_handle: 'news', updated_at: '2026-08-06' },
-  { id: 'bp_2', handle: 'summer-linen', blog_handle: 'news', updated_at: '2026-08-07' },
+  { id: 'bp_1', handle: 'caring-for-linen', blog_id: 'blg_1', blog_handle: 'news', updated_at: '2026-08-06' },
+  { id: 'bp_2', handle: 'summer-linen', blog_id: 'blg_1', blog_handle: 'news', updated_at: '2026-08-07' },
 ];
 
 const POST_HANDLES = [{ owner_id: 'bp_1', locale: 'fr-CA', value: 'prendre-soin-du-lin' }];
 
-const runArticles = (locales, { rows = POSTS, handles = POST_HANDLES } = {}) => {
+/**
+ * Call 3 is new in Batch 63: the blogs' OWN translated handles, because the
+ * blog segment of an article address moves per language too (**B62-004**).
+ */
+const runArticles = (locales, { rows = POSTS, handles = POST_HANDLES, blogHandles = [] } = {}) => {
   const { seen, executor } = guardedRecorder((index) =>
-    index === 0 ? [SHOP(locales)] : index === 1 ? rows : handles,
+    index === 0 ? [SHOP(locales)] : index === 1 ? rows : index === 2 ? handles : blogHandles,
   );
   const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
   return withRequestContext(storefrontContext(STORE), () => data.sitemapEntries('article')).then(
@@ -563,8 +567,8 @@ test('a post under a DIFFERENT blog keeps its own blog segment', async () => {
    */
   const { locs } = await runArticles(['en', 'fr-CA'], {
     rows: [
-      { id: 'bp_1', handle: 'caring-for-linen', blog_handle: 'news', updated_at: '2026-08-06' },
-      { id: 'bp_3', handle: 'lookbook', blog_handle: 'style', updated_at: '2026-08-07' },
+      { id: 'bp_1', handle: 'caring-for-linen', blog_id: 'blg_1', blog_handle: 'news', updated_at: '2026-08-06' },
+      { id: 'bp_3', handle: 'lookbook', blog_id: 'blg_2', blog_handle: 'style', updated_at: '2026-08-07' },
     ],
   });
 
@@ -589,7 +593,7 @@ test('a monolingual shop’s article file is what it always was', async () => {
 test('the translated post handles come back in one query, published only', async () => {
   const { seen } = await runArticles(['en', 'fr-CA']);
 
-  assert.equal(seen.length, 3, 'store, posts, handles');
+  assert.equal(seen.length, 4, 'store, posts, post handles, blog handles');
   assert.match(seen[2].sql, /`blog_posts_translations`/);
   assert.match(seen[2].sql, /`owner_id` IN \(\?, \?\)/);
   assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
@@ -634,4 +638,133 @@ test('a store with no other languages never asks about translated articles', asy
 
   assert.equal(row, null);
   assert.deepEqual(seen, []);
+});
+
+// --- blogs, and the segment they own in every post URL (B62-004) -------------
+
+const BLOGS = [
+  { id: 'blg_1', handle: 'news', updated_at: '2026-08-06' },
+  { id: 'blg_2', handle: 'style', updated_at: '2026-08-07' },
+];
+
+const BLOG_HANDLES = [{ owner_id: 'blg_1', locale: 'fr-CA', value: 'nouvelles' }];
+
+const runBlogs = (locales, { rows = BLOGS, handles = BLOG_HANDLES } = {}) => {
+  const { seen, executor } = guardedRecorder((index) =>
+    index === 0 ? [SHOP(locales)] : index === 1 ? rows : handles,
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  return withRequestContext(storefrontContext(STORE), () => data.sitemapEntries('blog')).then(
+    (entries) => ({ seen, entries, locs: entries.map((entry) => entry.loc) }),
+  );
+};
+
+test('a blog sitemap emits each language’s own address', async () => {
+  const { locs } = await runBlogs(['en', 'fr-CA']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/blogs/news',
+    'https://demo.stores.example/fr-ca/blogs/nouvelles',
+    'https://demo.stores.example/blogs/style',
+    'https://demo.stores.example/fr-ca/blogs/style',
+  ]);
+});
+
+test('neither 301 is listed for a blog either', async () => {
+  const { locs } = await runBlogs(['en', 'fr-CA']);
+
+  assert.ok(!locs.includes('https://demo.stores.example/fr-ca/blogs/news'), locs.join('\n'));
+  assert.ok(
+    locs.every((loc) => !loc.includes('/en/blogs/')),
+    locs.join('\n'),
+  );
+});
+
+test('a blog is not filtered by a publication rule it does not have', async () => {
+  /**
+   * There is no `status` on a blog — the index of a blog with no live posts is
+   * still a page the theme renders, which is what `urlsFrom` applied before.
+   */
+  const { seen } = await runBlogs(['en', 'fr-CA']);
+
+  assert.ok(!seen[1].sql.includes('status'), seen[1].sql);
+  assert.match(seen[1].sql, /`deleted_at` IS NULL/);
+  assert.deepEqual(seen[1].parameters, [STORE, 50000]);
+});
+
+test('the translated blog handles come back in one query, published only', async () => {
+  const { seen } = await runBlogs(['en', 'fr-CA']);
+
+  assert.equal(seen.length, 3, 'store, blogs, handles');
+  assert.match(seen[2].sql, /`blogs_translations`/);
+  assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
+  assert.ok(seen[2].parameters.includes('handle'));
+  assert.ok(!seen[2].parameters.includes('en'), 'the default has no translated address');
+});
+
+test('a blog addressed by its translated handle is read like the source one', async () => {
+  const { seen, executor } = guardedRecorder([{ id: 'blg_1', handle: 'news', title: 'News' }]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.blogByTranslatedHandle('nouvelles', ['fr-CA']),
+  );
+
+  assert.equal(row.id, 'blg_1');
+  assert.equal(row.handle, 'news', 'the SOURCE handle, which the post lookup needs');
+  assert.match(seen[0].sql, /`blogs_translations`/);
+  assert.match(seen[0].sql, /`b`\.\*/, 'the alias, not a second copy of the schema');
+  assert.match(seen[0].sql, /`b`\.`deleted_at` IS NULL/);
+  assert.deepEqual(seen[0].parameters, ['handle', 'published', 'nouvelles', STORE, 'fr-CA', 1]);
+});
+
+test('an article’s BLOG segment moves per language too', async () => {
+  /**
+   * The change Batch 63 makes to a file Batch 62 shipped. With the blog
+   * translated, the French address of a post under it is
+   * `/fr-ca/blogs/nouvelles/…` — both segments in the reader's language, each
+   * falling back to its own source handle.
+   */
+  const { locs } = await runArticles(['en', 'fr-CA'], { blogHandles: BLOG_HANDLES });
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/blogs/news/caring-for-linen',
+    'https://demo.stores.example/fr-ca/blogs/nouvelles/prendre-soin-du-lin',
+    'https://demo.stores.example/blogs/news/summer-linen',
+    'https://demo.stores.example/fr-ca/blogs/nouvelles/summer-linen',
+  ]);
+});
+
+test('a post under an UNtranslated blog keeps the source segment', async () => {
+  /**
+   * Two blogs, one translated and one not: each post's address takes its own
+   * blog's handle in this language, not the first blog's.
+   */
+  const { locs } = await runArticles(['en', 'fr-CA'], {
+    rows: [
+      { id: 'bp_1', handle: 'caring-for-linen', blog_id: 'blg_1', blog_handle: 'news', updated_at: '2026-08-06' },
+      { id: 'bp_3', handle: 'lookbook', blog_id: 'blg_2', blog_handle: 'style', updated_at: '2026-08-07' },
+    ],
+    handles: [],
+    blogHandles: BLOG_HANDLES,
+  });
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/blogs/news/caring-for-linen',
+    'https://demo.stores.example/fr-ca/blogs/nouvelles/caring-for-linen',
+    'https://demo.stores.example/blogs/style/lookbook',
+    'https://demo.stores.example/fr-ca/blogs/style/lookbook',
+  ]);
+});
+
+test('an article’s alternates carry both segments in each language', async () => {
+  const { entries } = await runArticles(['en', 'fr-CA'], { blogHandles: BLOG_HANDLES });
+
+  assert.deepEqual(entries[0].alternates, [
+    { hreflang: 'en', href: 'https://demo.stores.example/blogs/news/caring-for-linen' },
+    {
+      hreflang: 'fr-CA',
+      href: 'https://demo.stores.example/fr-ca/blogs/nouvelles/prendre-soin-du-lin',
+    },
+    { hreflang: 'x-default', href: 'https://demo.stores.example/blogs/news/caring-for-linen' },
+  ]);
 });

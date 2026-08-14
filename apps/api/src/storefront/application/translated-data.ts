@@ -206,6 +206,19 @@ export function translatedData(
    * and they all keep the blog's source handle, which is the segment this
    * batch deliberately does not translate.
    */
+  /**
+   * A blog's fields, `handle` among them from Batch 63 (**B62-004**).
+   *
+   * The heading on `/fr-ca/blogs/nouvelles`, and — because a blog's handle is a
+   * SEGMENT of every post URL — the first half of every link an article card,
+   * a prev/next control or a search result builds. Overlaid only now that the
+   * rename fans out into a redirect per post, so the old segment keeps working.
+   */
+  const BLOG_FIELDS = ['title', 'handle'] as const;
+
+  const translateBlog = async (row: BlogRow | null): Promise<BlogRow | null> =>
+    translateOneRow('blogs_translations', row, [...BLOG_FIELDS]) as Promise<BlogRow | null>;
+
   const ARTICLE_FIELDS = ['title', 'body', 'excerpt', 'handle'] as const;
 
   const translateArticle = async (row: ArticleRow | null): Promise<ArticleRow | null> =>
@@ -351,17 +364,7 @@ export function translatedData(
       return byTranslation ? translatePage(byTranslation) : null;
     },
 
-    /**
-     * A blog's own title (**B55-005**).
-     *
-     * The heading on `/fr-ca/blogs/news` and the name every article page shows
-     * above its post. It was the last translatable thing still rendering in the
-     * store's own language whatever the shopper asked for.
-     */
-    blogByHandle: async (handle) =>
-      translateOneRow('blogs_translations', await data.blogByHandle(handle), [
-        'title',
-      ]) as Promise<BlogRow | null>,
+
 
     /**
      * The blog an article belongs to, which the article page names.
@@ -369,9 +372,16 @@ export function translatedData(
      * Typed synchronous and actually a promise — the loader trap again, so the
      * shape is preserved exactly.
      */
+    /**
+     * The blog an article belongs to, which the article page names and whose
+     * handle is a segment of every link it builds (**B62-004**).
+     *
+     * Typed synchronous and actually a promise — the loader trap again, so the
+     * shape is preserved exactly.
+     */
     blogOfArticle: (blogId) =>
       Promise.resolve(data.blogOfArticle(blogId)).then((row) =>
-        translateOneRow('blogs_translations', row, ['title']),
+        translateOneRow('blogs_translations', row, [...BLOG_FIELDS]),
       ) as unknown as BlogRow | null,
 
     /**
@@ -416,12 +426,64 @@ export function translatedData(
      * handle in both lookups, because a blog has no translated address. Only
      * the post segment moves.
      */
-    articleByHandle: async (blogHandle, handle) => {
-      const bySource = await data.articleByHandle(blogHandle, handle);
-      if (bySource) return translateArticle(bySource);
+    /**
+     * The article at this address, in this language — BOTH segments
+     * (**B62-004**).
+     *
+     * Batch 62 could match the blog segment against the source handle alone,
+     * because a blog had no translated address. It has one now, so
+     * `/fr-ca/blogs/{blog}/{post}` has four readings — either segment may be a
+     * source handle or a translated one — and every one of them must resolve,
+     * because links written before either translation still point at them.
+     *
+     * Resolved segment by segment rather than as a four-armed join: the blog
+     * is found first (source handle, then translated), and the post is then
+     * looked up WITHIN that blog by its own two handles. The common case — an
+     * untranslated shop, or both segments already correct — still costs one
+     * query, and no combination costs more than four.
+     */
+    articleByHandle: async (blogSegment, postSegment) => {
+      const direct = await data.articleByHandle(blogSegment, postSegment);
+      if (direct) return translateArticle(direct);
 
-      const byTranslation = await data.articleByTranslatedHandle?.(blogHandle, handle, chain);
+      /**
+       * The blog this URL names, whichever of its handles was used. Read
+       * undecorated, because what the post lookup needs is its SOURCE handle.
+       */
+      const blog =
+        (await data.blogByHandle(blogSegment)) ??
+        (await data.blogByTranslatedHandle?.(blogSegment, chain)) ??
+        null;
+      if (!blog) return null;
+
+      /**
+       * Only when the segment used was NOT the source handle — otherwise this
+       * repeats the lookup that already missed.
+       */
+      const underSource =
+        blog.handle === blogSegment ? null : await data.articleByHandle(blog.handle, postSegment);
+      if (underSource) return translateArticle(underSource);
+
+      const byTranslation = await data.articleByTranslatedHandle?.(
+        blog.handle,
+        postSegment,
+        chain,
+      );
       return byTranslation ? translateArticle(byTranslation) : null;
+    },
+
+    /**
+     * The blog at this address, in this language (**B62-004**).
+     *
+     * The fifth and last entity to resolve two addresses: the handle the
+     * merchant translated, and the source handle every existing link uses.
+     */
+    blogByHandle: async (handle) => {
+      const bySource = await data.blogByHandle(handle);
+      if (bySource) return translateBlog(bySource);
+
+      const byTranslation = await data.blogByTranslatedHandle?.(handle, chain);
+      return byTranslation ? translateBlog(byTranslation) : null;
     },
 
     /**

@@ -5,18 +5,22 @@
  * The fourth entity to get the §37.6 slice and the first whose address carries
  * a handle that is not its own: `/blogs/{blog}/{post}`.
  *
- * **The dual-handle decision, which this file pins.** Only the POST segment
- * translates. The blog segment stays on the blog's SOURCE handle in every
- * language, because a blog offers only `title` for translation — `handle` is
- * not in `BLOG_TRANSLATABLE_FIELDS` and core refuses any field outside that
- * list — so a translated blog handle cannot exist to move to. The three cases
- * the brief asks about therefore resolve as:
+ * **The dual-handle rule, as Batch 63 left it.** Batch 62 could keep the blog
+ * segment on its source handle in every language, because a blog had no
+ * translated address; that stopped being true the moment `handle` joined
+ * `BLOG_TRANSLATABLE_FIELDS`. Both segments now resolve INDEPENDENTLY, each
+ * falling back to its own source handle, so all four combinations are
+ * addressable and exactly one of them is canonical per language:
  *
- *   1. only the POST translated → `/fr-ca/blogs/news/prendre-soin-du-lin`;
- *   2. only the BLOG translated → cannot arise, closed by construction;
- *   3. BOTH translated → cannot arise today. When blogs get their own address
- *      unit the blog segment starts moving too, and that batch owes a 301 for
- *      every post address underneath it. Written down rather than discovered.
+ *   1. post translated, blog not  → `/fr-ca/blogs/news/prendre-soin-du-lin`;
+ *   2. blog translated, post not  → `/fr-ca/blogs/nouvelles/caring-for-linen`;
+ *   3. both translated            → `/fr-ca/blogs/nouvelles/prendre-soin-du-lin`;
+ *   4. neither                    → `/fr-ca/blogs/news/caring-for-linen`.
+ *
+ * Every non-canonical reading still RESOLVES — links written before either
+ * translation point at them — and the handler 301s each onto the canonical
+ * one. The fan-out that keeps those old post addresses alive after a blog
+ * rename is pinned in the content module's own tests.
  *
  * The other thing pinned here is the visibility rule. An article can be
  * SCHEDULED — published with a future `published_at` — so the translated
@@ -52,10 +56,30 @@ const FRENCH = [
  * Models both real lookups, `live` included — a double that is easier to
  * satisfy than the query it stands for is a second implementation.
  */
-function reader(records = FRENCH, { live = true } = {}) {
+const BLOG = { id: 'blg_1', handle: 'news', title: 'News', commentPolicy: 'moderated' };
+
+/** A blog whose own handle may or may not be translated (**B62-004**). */
+const BLOG_FRENCH = [
+  { ownerId: 'blg_1', field: 'handle', locale: 'fr-CA', value: 'nouvelles', status: 'published', outdated: false },
+];
+
+function reader(records = FRENCH, { live = true, blogRecords = [] } = {}) {
   const asked = [];
   return {
     asked,
+    blogByHandle: async (handle) => (handle === BLOG.handle ? { ...BLOG } : null),
+    blogByTranslatedHandle: async (handle, locales) => {
+      const match = blogRecords.find(
+        (record) =>
+          record.field === 'handle' &&
+          record.value === handle &&
+          record.status === 'published' &&
+          locales.includes(record.locale),
+      );
+      return match ? { ...BLOG } : null;
+    },
+    handlesOfBlog: async () =>
+      blogRecords.length > 0 ? { 'fr-CA': 'nouvelles' } : {},
     articleByHandle: async (blogHandle, handle) =>
       blogHandle === 'news' && handle === POST.handle && live ? { ...POST } : null,
     articleByTranslatedHandle: async (blogHandle, handle, locales) => {
@@ -73,18 +97,18 @@ function reader(records = FRENCH, { live = true } = {}) {
     articlesOfBlog: () => Promise.resolve([{ ...POST }]),
     handlesOfArticle: async () => ({ 'fr-CA': 'prendre-soin-du-lin' }),
     translationsOfProducts: async () => [],
-    translationsOfEntity: async (table, ownerIds, locales) =>
-      table === 'blog_posts_translations'
-        ? records.filter(
-            (record) => ownerIds.includes(record.ownerId) && locales.includes(record.locale),
-          )
-        : [],
+    translationsOfEntity: async (table, ownerIds, locales) => {
+      const rows = table === 'blog_posts_translations' ? records : blogRecords;
+      return rows.filter(
+        (record) => ownerIds.includes(record.ownerId) && locales.includes(record.locale),
+      );
+    },
   };
 }
 
 const french = (data = reader()) => translatedData(data, 'fr-CA', 'en-US');
 
-test('case 1 — the translated POST address resolves under the SOURCE blog', async () => {
+test('case 1 — the translated POST address resolves under the source blog', async () => {
   /**
    * The decision, as a URL: `/fr-ca/blogs/news/prendre-soin-du-lin`. The blog
    * segment is `news` in both languages.
@@ -96,19 +120,40 @@ test('case 1 — the translated POST address resolves under the SOURCE blog', as
   assert.equal(article.handle, 'prendre-soin-du-lin', 'and it knows its own address');
 });
 
-test('the blog segment is matched against the blog’s source handle, in both lookups', async () => {
+test('cases 2 and 3 — a translated BLOG segment resolves, with either post handle', async () => {
   /**
-   * Case 2 as far as the router can see it: there is no translated blog handle
-   * to offer, so a French-looking blog segment is simply not an address.
+   * What Batch 63 changed. The blog segment is an address of its own now, so
+   * `/fr-ca/blogs/nouvelles/…` resolves — with the post's translated handle
+   * (case 3) or its source handle (case 2), because the two segments are
+   * independent and each falls back on its own.
    */
-  const data = reader();
-  const wrongBlog = await french(data).articleByHandle('nouvelles', 'prendre-soin-du-lin');
+  const withBlog = () => french(reader(FRENCH, { blogRecords: BLOG_FRENCH }));
 
-  assert.equal(wrongBlog, null);
+  const both = await withBlog().articleByHandle('nouvelles', 'prendre-soin-du-lin');
+  assert.equal(both?.id, 'bp_1', 'both segments translated');
+
+  const blogOnly = await withBlog().articleByHandle('nouvelles', 'caring-for-linen');
+  assert.equal(blogOnly?.id, 'bp_1', 'blog translated, post not');
+});
+
+test('a blog segment that is neither handle is still a 404', async () => {
+  const data = reader(FRENCH, { blogRecords: BLOG_FRENCH });
+  assert.equal(await french(data).articleByHandle('inventé', 'prendre-soin-du-lin'), null);
+});
+
+test('the post is looked up under the blog’s SOURCE handle, whichever segment was used', async () => {
+  /**
+   * The blog is resolved first and the post is then found WITHIN it. Asking
+   * the post reader with a translated blog segment would find nothing, because
+   * `blog_posts` joins `blogs` on the source handle.
+   */
+  const data = reader(FRENCH, { blogRecords: BLOG_FRENCH });
+  await french(data).articleByHandle('nouvelles', 'prendre-soin-du-lin');
+
   assert.deepEqual(
     data.asked.map((call) => call.blogHandle),
-    ['nouvelles'],
-    'the translated lookup is asked with the blog handle exactly as given',
+    ['news'],
+    'the translated post lookup is asked with the blog’s source handle',
   );
 });
 
@@ -174,7 +219,7 @@ test('the blog index links to each post’s French address', async () => {
   assert.equal(article.handle, 'prendre-soin-du-lin');
 });
 
-test('every language’s alternate keeps the blog segment and moves the post', () => {
+test('every language’s alternate moves BOTH segments (B62-004)', () => {
   const store = { locales: ['en-US', 'fr-CA'], defaultLocale: 'en-US' };
   const links = alternateLocaleLinks(
     '/blogs/news/caring-for-linen',
@@ -182,13 +227,13 @@ test('every language’s alternate keeps the blog segment and moves the post', (
     'https://shop.test',
     (locale) =>
       locale === 'fr-CA'
-        ? '/blogs/news/prendre-soin-du-lin'
+        ? '/blogs/nouvelles/prendre-soin-du-lin'
         : '/blogs/news/caring-for-linen',
   );
 
   assert.deepEqual(links, [
     { hreflang: 'en-US', href: 'https://shop.test/blogs/news/caring-for-linen' },
-    { hreflang: 'fr-CA', href: 'https://shop.test/fr-ca/blogs/news/prendre-soin-du-lin' },
+    { hreflang: 'fr-CA', href: 'https://shop.test/fr-ca/blogs/nouvelles/prendre-soin-du-lin' },
     { hreflang: 'x-default', href: 'https://shop.test/blogs/news/caring-for-linen' },
   ]);
 });

@@ -559,14 +559,69 @@ export class SqlStorefrontData implements StorefrontData {
       .whereNull('deleted_at')
       .first();
 
-    return row
-      ? {
-          id: String(row.id),
-          handle: String(row.handle),
-          title: String(row.title),
-          commentPolicy: row.comment_policy as string | null,
-        }
-      : null;
+    return row ? toBlog(row) : null;
+  }
+
+  /**
+   * A blog addressed by its handle IN ANOTHER LANGUAGE (**B62-004**).
+   *
+   * The fifth and last entity in the rollout, and the one whose handle is not
+   * only its own address: it is a segment of every post URL underneath it. The
+   * article reader below therefore accepts EITHER blog handle, and the fan-out
+   * on the writing side keeps the old post addresses alive.
+   *
+   * A blog has no publication rule — it is visible because it exists, like a
+   * collection — so `deleted_at IS NULL` is the whole of the source lookup's
+   * condition and the whole of this one's.
+   */
+  async blogByTranslatedHandle(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<BlogRow | null> {
+    if (locales.length === 0) return null;
+
+    const row = await this.query
+      .table<Row>('blogs', { alias: 'b' })
+      .select(star('b'))
+      .join(
+        'blogs_translations',
+        and(
+          compare(col('t.store_id'), '=', col('b.store_id')),
+          compare(col('t.owner_id'), '=', col('b.id')),
+          compare(col('t.field'), '=', 'handle'),
+          compare(col('t.status'), '=', 'published'),
+          compare(col('t.value'), '=', handle),
+        ),
+        't',
+      )
+      .whereIn('t.locale', [...locales])
+      .whereNull('b.deleted_at')
+      .first();
+
+    return row ? toBlog(row) : null;
+  }
+
+  /** What this blog is called, per language, for `hreflang` (**B62-004**). */
+  async handlesOfBlog(
+    blogId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+
+    const rows = await this.query
+      .table<Row>('blogs_translations')
+      .select('locale', 'value')
+      .where('owner_id', blogId)
+      .where('field', 'handle')
+      .where('status', 'published')
+      .whereIn('locale', [...locales])
+      .get();
+
+    return Object.fromEntries(
+      rows
+        .filter((row) => String(row.value ?? '').trim() !== '')
+        .map((row) => [String(row.locale), String(row.value)]),
+    );
   }
 
   /**
@@ -2376,7 +2431,7 @@ export class SqlStorefrontData implements StorefrontData {
       case 'article':
         return this.articleUrls(origin, shop.enabledLocales ?? []);
       case 'blog':
-        return this.urlsFrom('blogs', `/blogs/`, origin, [], 0.5);
+        return this.blogUrls(origin, shop.enabledLocales ?? []);
       default:
         return [];
     }
@@ -2400,6 +2455,7 @@ export class SqlStorefrontData implements StorefrontData {
       .select(
         col('p.id'),
         col('p.handle'),
+        col('p.blog_id'),
         as(col('b.handle'), 'blog_handle'),
         col('p.updated_at'),
       )
@@ -2423,20 +2479,56 @@ export class SqlStorefrontData implements StorefrontData {
       .get();
 
     /**
-     * The blog segment comes off each row and stays on the SOURCE handle in
-     * every language — the dual-handle decision (**B61-004**). Only the post
-     * segment translates, so a French reader lands on
-     * `/fr-ca/blogs/news/prendre-soin-du-lin`.
+     * BOTH segments now resolve per language (**B62-004**).
+     *
+     * Batch 62's rule — "the blog segment is always the source handle" — died
+     * the moment `handle` joined `BLOG_TRANSLATABLE_FIELDS`. Each segment
+     * falls back to its own source independently, so all four combinations are
+     * addressable and every one of them is the address the router serves.
      */
     const translated = await this.translatedHandlesOf('blog_posts_translations', rows, locales);
+    const blogHandles = await this.translatedHandlesOf(
+      'blogs_translations',
+      // The distinct blogs these posts belong to, as rows this reader accepts.
+      [...new Map(rows.map((row) => [String(row.blog_id), { id: row.blog_id }])).values()],
+      locales,
+    );
+
     return localisedSitemapEntries(
       rows,
       translated,
       origin,
-      (row) => `/blogs/${String(row.blog_handle)}/`,
+      (row, locale) => {
+        const source = String(row.blog_handle);
+        const byLocale = blogHandles.get(String(row.blog_id)) ?? {};
+        return `/blogs/${byLocale[locale] ?? source}/`;
+      },
       locales,
       0.6,
     );
+  }
+
+  /**
+   * The blog index files, one `<url>` per published language (**B62-004**).
+   *
+   * The last of the five. A blog has no publication rule of its own — the
+   * index of a blog with no live posts is still a page the theme renders — so
+   * `deleted_at IS NULL` is the whole condition, as `urlsFrom` applied before.
+   */
+  private async blogUrls(
+    origin: string,
+    locales: readonly string[],
+  ): Promise<readonly SitemapEntry[]> {
+    const rows = await this.query
+      .table<Row>('blogs')
+      .select('id', 'handle', 'updated_at')
+      .whereNull('deleted_at')
+      .orderBy('updated_at', 'DESC')
+      .limit(50000)
+      .get();
+
+    const translated = await this.translatedHandlesOf('blogs_translations', rows, locales);
+    return localisedSitemapEntries(rows, translated, origin, '/blogs/', locales, 0.5);
   }
 
   /**
@@ -2557,7 +2649,8 @@ export class SqlStorefrontData implements StorefrontData {
       | 'products_translations'
       | 'collections_translations'
       | 'pages_translations'
-      | 'blog_posts_translations',
+      | 'blog_posts_translations'
+      | 'blogs_translations',
     rows: readonly Row[],
     locales: readonly string[],
   ): Promise<Map<string, Record<string, string>>> {
@@ -2593,7 +2686,8 @@ export class SqlStorefrontData implements StorefrontData {
       | 'products_translations'
       | 'collections_translations'
       | 'pages_translations'
-      | 'blog_posts_translations',
+      | 'blog_posts_translations'
+      | 'blogs_translations',
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly Row[]> {
@@ -2628,6 +2722,15 @@ export class SqlStorefrontData implements StorefrontData {
       case 'blog_posts_translations':
         return this.query
           .table<Row>('blog_posts_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+      case 'blogs_translations':
+        return this.query
+          .table<Row>('blogs_translations')
           .select('owner_id', 'locale', 'value')
           .whereIn('owner_id', [...ownerIds])
           .where('field', 'handle')
@@ -2685,14 +2788,17 @@ function localisedSitemapEntries(
   translated: ReadonlyMap<string, Record<string, string>>,
   origin: string,
   /**
-   * What comes before the handle — `/products/`, or a function of the row.
+   * What comes before the handle — `/products/`, or a function of the row AND
+   * the language.
    *
-   * A function because an article's address contains a second handle that is
-   * not its own: `/blogs/{blog}/{post}`. The blog segment comes off the row
-   * rather than off the entity, and it is the SOURCE handle in every language
-   * (**B61-004**, and see the dual-handle decision).
+   * A function of the row because an article's address contains a second
+   * handle that is not its own: `/blogs/{blog}/{post}`. A function of the
+   * LANGUAGE too since Batch 63, because that second handle now translates as
+   * well — a French post under a French blog is
+   * `/fr-ca/blogs/nouvelles/prendre-soin-du-lin`, and the two segments resolve
+   * independently (**B62-004**).
    */
-  prefix: string | ((row: Row) => string),
+  prefix: string | ((row: Row, locale: string) => string),
   locales: readonly string[],
   priority: number,
 ): readonly SitemapEntry[] {
@@ -2700,13 +2806,14 @@ function localisedSitemapEntries(
   const entries: SitemapEntry[] = [];
 
   for (const row of rows) {
-    const base = typeof prefix === 'string' ? prefix : prefix(row);
+    const baseIn = (locale: string) =>
+      typeof prefix === 'string' ? prefix : prefix(row, locale);
     const source = String(row.handle);
     const byLocale = translated.get(String(row.id)) ?? {};
     const addressIn = (locale: string) =>
       locale === defaultLocale
-        ? `${origin}${base}${source}`
-        : `${origin}/${locale.toLowerCase()}${base}${byLocale[locale] ?? source}`;
+        ? `${origin}${baseIn(locale)}${source}`
+        : `${origin}/${locale.toLowerCase()}${baseIn(locale)}${byLocale[locale] ?? source}`;
 
     /**
      * The alternates every entry carries, computed once per record: each
@@ -2743,6 +2850,21 @@ function localisedSitemapEntries(
  * of a row mapping is how B58-002 happened — a hand-written list that named
  * columns the schema did not have — so the second reader uses the first's.
  */
+/**
+ * A `blogs` row as the storefront reads it, shared by both lookups.
+ *
+ * One mapping rather than two, for the reason `toPage` exists: a second copy
+ * is how B58-002 named four columns the schema did not have.
+ */
+function toBlog(row: Row): BlogRow {
+  return {
+    id: String(row.id),
+    handle: String(row.handle),
+    title: String(row.title),
+    commentPolicy: row.comment_policy as string | null,
+  };
+}
+
 function toPage(row: Row): PageRow {
   return {
     id: String(row.id),

@@ -1189,8 +1189,23 @@ export class StorefrontHandler {
      */
     if (prefix !== '' && addressed) {
       const here = addressed.handles[locale];
-      if (here && here !== match.handle) {
-        const moved = `${prefix}${addressed.basePath}/${here}`;
+      /**
+       * The base path can move even when the record's own handle has not —
+       * a post under a blog whose handle was translated (**B62-004**) — so
+       * both halves are compared against what was asked for.
+       */
+      const base = addressed.basePathIn(locale);
+      /**
+       * Only an ARTICLE spells a parent in its own address. A product reached
+       * through a collection also carries `parentHandle`, and its canonical
+       * path deliberately drops it (`/products/{handle}`) — reading that as a
+       * base here would 301 every `/collections/x/products/y` in the shop.
+       */
+      const askedBase = match.pageType === 'article' ? `/blogs/${match.parentHandle}` : base;
+      const asked = `${askedBase}/${match.handle}`;
+      const canonical = `${base}/${here ?? addressed.sourceHandle}`;
+      if (canonical !== asked) {
+        const moved = `${prefix}${canonical}`;
         return {
           status: 301,
           headers: {
@@ -1349,7 +1364,7 @@ export class StorefrontHandler {
        */
       (alternate) => {
         if (!addressed) return canonicalPath(match);
-        return `${addressed.basePath}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
+        return `${addressed.basePathIn(alternate)}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
       },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
@@ -1523,9 +1538,9 @@ export class StorefrontHandler {
   /**
    * The record this URL addresses and what it is called in every language.
    *
-   * Four page types have a translated address — a product since Batch 58, a
-   * collection since Batch 60, a page since Batch 61, an article since Batch 62
-   * — and each needs the same two answers: the
+   * Five page types have a translated address — a product since Batch 58, a
+   * collection since Batch 60, a page since Batch 61, an article since Batch
+   * 62, a blog since Batch 63 — and each needs the same two answers: the
    * SOURCE handle, so an alternate for a language with no translation names a
    * URL that resolves, and the handle per language, so the 301 and the
    * alternates agree about where each version lives.
@@ -1545,14 +1560,15 @@ export class StorefrontHandler {
     languages: StoreLanguages,
   ): Promise<{
     /**
-     * What comes before the handle in this record's address.
+     * What comes before the handle in this record's address, per language.
      *
-     * A string rather than an entity name because an article's address is
-     * `/blogs/{blog}/{post}` — the segment in front of the post handle
-     * contains a second record's handle, and it is that blog's SOURCE handle
-     * in every language (**B61-004**, the dual-handle decision).
+     * A function rather than a string because an article's address is
+     * `/blogs/{blog}/{post}`: the segment in front of the post handle contains
+     * a second record's handle, and since Batch 63 that one translates too
+     * (**B62-004**). Every other entity answers the same path in every
+     * language, so its function ignores the argument.
      */
-    readonly basePath: string;
+    basePathIn(locale: string): string;
     readonly sourceHandle: string;
     readonly handles: Readonly<Record<string, string>>;
   } | null> {
@@ -1566,7 +1582,7 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        basePath: '/products',
+        basePathIn: () => '/products',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfProduct?.(row.id, languages.locales)) ?? {},
       };
@@ -1580,7 +1596,7 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        basePath: '/collections',
+        basePathIn: () => '/collections',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfCollection?.(row.id, languages.locales)) ?? {},
       };
@@ -1605,7 +1621,7 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        basePath: '/pages',
+        basePathIn: () => '/pages',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfPage?.(row.id, languages.locales)) ?? {},
       };
@@ -1622,17 +1638,56 @@ export class StorefrontHandler {
      * `/fr-ca/blogs/nouvelles/…`.
      */
     if (match.pageType === 'article' && match.parentHandle) {
-      const blogHandle = match.parentHandle;
+      /**
+       * The blog this URL names, by EITHER of its handles (**B62-004**).
+       *
+       * Undecorated, because what the post lookup and the alternates both need
+       * is its SOURCE handle — the decorated row would carry this language's.
+       */
+      const blog =
+        (await store.data.blogByHandle(match.parentHandle)) ??
+        (await store.data.blogByTranslatedHandle?.(match.parentHandle, [locale])) ??
+        null;
+      if (!blog) return null;
+
       const row =
-        (await store.data.articleByHandle(blogHandle, match.handle)) ??
-        (await store.data.articleByTranslatedHandle?.(blogHandle, match.handle, [locale])) ??
+        (await store.data.articleByHandle(blog.handle, match.handle)) ??
+        (await store.data.articleByTranslatedHandle?.(blog.handle, match.handle, [locale])) ??
+        null;
+      if (!row) return null;
+
+      /**
+       * Two independent segments, each falling back to its own source handle.
+       * That is what makes all four combinations addressable and what decides
+       * which single one of them is canonical in each language.
+       */
+      const blogHandles = (await store.data.handlesOfBlog?.(blog.id, languages.locales)) ?? {};
+
+      return {
+        basePathIn: (alternate) => `/blogs/${blogHandles[alternate] ?? blog.handle}`,
+        sourceHandle: row.handle,
+        handles: (await store.data.handlesOfArticle?.(row.id, languages.locales)) ?? {},
+      };
+    }
+
+    /**
+     * A blog's own index page (**B62-004**).
+     *
+     * The last entity in the rollout. Its handle is also the first segment of
+     * every post address underneath it, which is why a rename fans out on the
+     * writing side — but the index itself is an ordinary one-handle address.
+     */
+    if (match.pageType === 'blog') {
+      const row =
+        (await store.data.blogByHandle(match.handle)) ??
+        (await store.data.blogByTranslatedHandle?.(match.handle, [locale])) ??
         null;
       if (!row) return null;
 
       return {
-        basePath: `/blogs/${blogHandle}`,
+        basePathIn: () => '/blogs',
         sourceHandle: row.handle,
-        handles: (await store.data.handlesOfArticle?.(row.id, languages.locales)) ?? {},
+        handles: (await store.data.handlesOfBlog?.(row.id, languages.locales)) ?? {},
       };
     }
 
