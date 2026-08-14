@@ -160,6 +160,39 @@ export interface StorefrontResponse {
 }
 
 /**
+ * A `return_to` a shopper's form supplied, reduced to somewhere on THIS shop
+ * (**B68-005**).
+ *
+ * One rule, in one place, because there were two and they disagreed. The
+ * language switcher has refused `//host` since Batch 53 — a value like
+ * `//evil.test/x` is a protocol-relative URL, and a browser reads it as
+ * another origin. The cart, in the same file and reading the same field name,
+ * checked only that the value began with a slash — so `POST /cart/add` with
+ * `return_to=//evil.test/x` answered **303 to evil.test**, from the shop's own
+ * domain, to a shopper who had just pressed "add to cart".
+ *
+ * What is rejected, and why each one:
+ *
+ *   · anything not starting with `/` — an absolute URL, a scheme, a bare word;
+ *   · `//anything` — protocol-relative, the hole this closes;
+ *   · `/\anything` — a backslash, which several browsers normalise to `/` and
+ *     therefore treat exactly like the case above;
+ *   · anything carrying a control character — a `Location` header is a header,
+ *     and a newline in one is a response-splitting attempt rather than a path.
+ *
+ * Everything surviving that is a path on this storefront, which is the only
+ * thing this platform will ever redirect a form to.
+ */
+export function safeReturnPath(raw: unknown, fallback: string): string {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (value === '' || !value.startsWith('/')) return fallback;
+  if (value.startsWith('//') || value.startsWith('/\\')) return fallback;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(value)) return fallback;
+  return value;
+}
+
+/**
  * The first language an `Accept-Language` header asks for (**B67-004**).
  *
  * Deliberately small: the first tag wins, quality values are ignored, and
@@ -582,10 +615,10 @@ export class StorefrontHandler {
        * own cart form.
        */
       if (route.path === '/cart' || route.path.startsWith('/cart/')) {
-        return this.mutateRequest(store, input, route.path, route.prefix);
+        return this.mutateRequest(store, input, route.path, route.prefix, route.locale);
       }
 
-      return this.submit(store, input);
+      return this.submit(store, input, route.locale);
     });
   }
 
@@ -868,6 +901,8 @@ export class StorefrontHandler {
   private async submit(
     store: ResolvedStore,
     input: StorefrontRequestInput,
+    /** The language this shopper is reading in (**B68-006**). */
+    locale = '',
   ): Promise<StorefrontResponse> {
     const path = input.path.split('?')[0] ?? '/';
     const fields = input.form ?? {};
@@ -883,7 +918,7 @@ export class StorefrontHandler {
         `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
       );
       if (!decision.allowed) {
-        return text(429, 'Too many submissions. Please wait a moment and try again.', {
+        return this.said(store, locale, 429, 'storefront.error.tooMany', {
           'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
         });
       }
@@ -1030,12 +1065,10 @@ export class StorefrontHandler {
      *
      * `return_to` arrives in a form body, which anyone can write: a value like
      * `https://example.test/` would turn the language switcher into an open
-     * redirect. Anything not starting with a single `/` is replaced by the
-     * home page, and `//host` — a protocol-relative URL — is caught by the
-     * second character being a slash.
+     * redirect. The rule moved to `safeReturnPath` in Batch 69 because the
+     * cart had a second, weaker copy of it — see there.
      */
-    const raw = (fields.return_to ?? '/').trim();
-    const safe = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+    const safe = safeReturnPath(fields.return_to, '/');
     const current = resolveLocalePath(safe.split('?')[0] ?? '/', languages);
 
     const target = languages.locales.some(
@@ -1572,6 +1605,30 @@ export class StorefrontHandler {
       cacheVary: varyKeys,
       nonce,
     };
+  }
+
+  /**
+   * A bare reply, in the shopper's language (**B68-006**).
+   *
+   * One method rather than a closure per call site, for the reason
+   * `safeReturnPath` is one function: this file had two copies of the language
+   * resolution already, and a third would have been the one that forgot the
+   * store's own default.
+   *
+   * The locale is resolved lazily and only when a refusal actually happens —
+   * an empty `locale` means the path carried no prefix, which is NOT the same
+   * as English, because a store whose own language is French serves its pages
+   * unprefixed.
+   */
+  private async said(
+    store: ResolvedStore,
+    locale: string,
+    status: number,
+    key: string,
+    headers?: Record<string, string>,
+  ): Promise<StorefrontResponse> {
+    const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+    return text(status, shopperMessage(spoken, key), headers);
   }
 
   /** Which languages this store publishes in (**B52-005**). */
@@ -2322,7 +2379,7 @@ export class StorefrontHandler {
     const sectionId = (query.get('section_id') ?? '').trim();
 
     if (productId === '' || sectionId === '') {
-      return text(422, 'A product_id and a section_id are required.');
+      return this.said(store, route?.locale ?? '', 422, 'storefront.error.productAndSectionRequired');
     }
 
     const shop = await store.data.shop();
@@ -2379,7 +2436,7 @@ export class StorefrontHandler {
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
-    if (!found) return text(404, 'No such section.');
+    if (!found) return this.said(store, route?.locale ?? '', 404, 'storefront.error.noSuchSection');
 
     return {
       status: 200,
@@ -2411,7 +2468,7 @@ export class StorefrontHandler {
     route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const sectionId = (new URLSearchParams(input.query).get('section_id') ?? '').trim();
-    if (sectionId === '') return text(422, 'A section_id is required.');
+    if (sectionId === '') return this.said(store, route?.locale ?? '', 422, 'storefront.error.sectionIdRequired');
 
     const shop = await store.data.shop();
     const languages = languagesOf(shop);
@@ -2459,7 +2516,7 @@ export class StorefrontHandler {
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
-    if (!found) return text(404, 'No such section.');
+    if (!found) return this.said(store, route?.locale ?? '', 404, 'storefront.error.noSuchSection');
 
     return {
       status: 200,
@@ -2505,7 +2562,7 @@ export class StorefrontHandler {
   ): Promise<StorefrontResponse> {
     const query = new URLSearchParams(input.query);
     const sectionId = (query.get('section_id') ?? '').trim();
-    if (sectionId === '') return text(422, 'A section_id is required.');
+    if (sectionId === '') return this.said(store, route?.locale ?? '', 422, 'storefront.error.sectionIdRequired');
 
     const terms = normaliseSearchTerms(query.get('q'));
     const shop = await store.data.shop();
@@ -2556,7 +2613,7 @@ export class StorefrontHandler {
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
-    if (!rendered.found) return text(404, 'No such section.');
+    if (!rendered.found) return this.said(store, route?.locale ?? '', 404, 'storefront.error.noSuchSection');
 
     return {
       status: 200,
@@ -2590,6 +2647,8 @@ export class StorefrontHandler {
     path: string,
     /** The language the shopper is in, so they stay in it (**B52-005**). */
     prefix = '',
+    /** And the language its refusals are worded in (**B68-006**). */
+    locale = '',
   ): Promise<StorefrontResponse> {
     /**
      * A cross-site POST is refused outright.
@@ -2607,7 +2666,7 @@ export class StorefrontHandler {
       } catch {
         originHost = '';
       }
-      if (originHost !== host) return text(403, 'That request did not come from this store.');
+      if (originHost !== host) return this.said(store, locale, 403, 'storefront.error.crossOrigin');
     }
 
     const fields = input.form ?? {};
@@ -2631,7 +2690,7 @@ export class StorefrontHandler {
       const unspecified = requested === undefined || String(requested).trim() === '';
       const quantity = unspecified ? 1 : normaliseQuantity(requested);
       if (variantId === '' || quantity <= 0) {
-        return text(422, 'A variant and a quantity are required.');
+        return this.said(store, locale, 422, 'storefront.error.cartFields');
       }
       const result = await store.data.addToRequest(token, variantId, quantity);
       /**
@@ -2641,7 +2700,7 @@ export class StorefrontHandler {
        * silently succeeding would leave a shopper looking at a list that did
        * not gain the thing they asked for.
        */
-      if (!result.added) return text(422, 'That product is not available.');
+      if (!result.added) return this.said(store, locale, 422, 'storefront.error.productUnavailable');
       settled = result.token;
     } else if (path === '/cart') {
       /**
@@ -2681,11 +2740,11 @@ export class StorefrontHandler {
         await store.data.setRequestLine(token, lineId, normaliseQuantity(fields.quantity));
       }
     } else if (path === '/cart/submit') {
-      return this.submitRequest(store, input, token);
+      return this.submitRequest(store, input, token, locale);
     } else if (path === '/cart/clear') {
       if (token) await store.data.clearRequest(token);
     } else {
-      return text(404, 'No such endpoint.');
+      return this.said(store, locale, 404, 'storefront.error.noSuchEndpoint');
     }
 
     /**
@@ -2696,9 +2755,7 @@ export class StorefrontHandler {
      * already carries the prefix when the theme sends one; the fallback has to
      * add it.
      */
-    const back = typeof fields.return_to === 'string' && fields.return_to.startsWith('/')
-      ? fields.return_to
-      : `${prefix}/cart`;
+    const back = safeReturnPath(fields.return_to, `${prefix}/cart`);
 
     const headers: Record<string, string> = {
       ...SECURITY_HEADERS,
@@ -2738,9 +2795,11 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     token: string | null,
+    /** The language this shopper is reading in (**B68-006**). */
+    locale = '',
   ): Promise<StorefrontResponse> {
     const submissions = store.submissions;
-    if (!submissions) return text(503, 'This store cannot take requests yet.');
+    if (!submissions) return this.said(store, locale, 503, 'storefront.error.noRequests');
 
     const fields = input.form ?? {};
     const email = String(fields.email ?? '').trim();
@@ -2756,13 +2815,13 @@ export class StorefrontHandler {
      * budget for the retry.
      */
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      return text(422, 'A valid email address is required to send this request.');
+      return this.said(store, locale, 422, 'storefront.error.emailRequired');
     }
 
     const draft = token ? await store.data.draftRequestRef(token) : null;
     // An empty list is not something to send a merchant.
     if (!draft || draft.lineCount === 0) {
-      return text(422, 'There is nothing in this request to send.');
+      return this.said(store, locale, 422, 'storefront.error.requestEmpty');
     }
 
     if (this.options.submissionLimit) {
@@ -2770,7 +2829,7 @@ export class StorefrontHandler {
         `request:${normaliseHost(input.host)}:${input.clientIp ?? 'unknown'}`,
       );
       if (!decision.allowed) {
-        return text(429, 'Too many requests. Please wait a moment and try again.', {
+        return this.said(store, locale, 429, 'storefront.error.tooMany', {
           'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
         });
       }
@@ -2912,7 +2971,7 @@ export class StorefrontHandler {
 
     const checkout = store.checkout;
     if (!checkout) return said(404, 'checkout.error.noOrders');
-    if (!this.sameOrigin(input)) return text(403, 'That request did not come from this store.');
+    if (!this.sameOrigin(input)) return said(403, 'storefront.error.crossOrigin');
 
     const path = canonicalPathOf(input.path);
     const fields = input.form ?? {};

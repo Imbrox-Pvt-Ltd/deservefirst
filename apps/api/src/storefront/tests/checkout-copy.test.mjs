@@ -332,3 +332,47 @@ test('an Accept-Language header is read narrowly, and never trusted as a locale'
   assert.equal(preferredLocale('../../etc/passwd'), '', 'a path is not a language');
   assert.equal(preferredLocale('<script>'), '', 'nor is markup');
 });
+
+// --- the rest of the handler's shopper replies (B68-006) ---------------------
+
+test('every storefront reply a shopper reads has both languages', () => {
+  /**
+   * The copy half of finishing this file. These are the sentences a person
+   * meets when something goes wrong away from the checkout — a cross-site
+   * POST, an unavailable product, a section a theme asked for and did not get.
+   * Protocol-level `Not found` and `Method not allowed` are deliberately NOT
+   * here: nobody reads those while shopping, and translating a 405 would be
+   * translating a fact about HTTP.
+   */
+  for (const key of [
+    'storefront.error.crossOrigin',
+    'storefront.error.cartFields',
+    'storefront.error.productUnavailable',
+    'storefront.error.noSuchEndpoint',
+    'storefront.error.noSuchSection',
+    'storefront.error.sectionIdRequired',
+    'storefront.error.productAndSectionRequired',
+    'storefront.error.noRequests',
+    'storefront.error.emailRequired',
+    'storefront.error.requestEmpty',
+    'storefront.error.tooMany',
+  ]) {
+    const en = shopperMessage('en', key, {});
+    const fr = shopperMessage('fr-CA', key, {});
+    assert.notEqual(en, key, `${key} has no English entry`);
+    assert.notEqual(fr, key, `${key} has no French entry`);
+    assert.notEqual(fr, en, `${key} is not translated, only copied`);
+  }
+});
+
+test('the field names a theme posts are never translated', () => {
+  /**
+   * `section_id` and `product_id` are wire format — a theme sends them and a
+   * developer reads them. Translating the NAMES would make the sentence
+   * useless to the person it is for, which is the tenant-words rule
+   * (**B67-003**) pointing the other way: the platform owns this sentence, and
+   * the identifiers inside it belong to the protocol.
+   */
+  const fr = shopperMessage('fr-CA', 'storefront.error.productAndSectionRequired', {});
+  assert.ok(fr.includes('product_id') && fr.includes('section_id'));
+});

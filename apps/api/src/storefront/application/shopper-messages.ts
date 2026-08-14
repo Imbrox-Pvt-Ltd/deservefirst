@@ -119,6 +119,19 @@ const EN: Catalogue = {
   'store.noTheme.body':
     'If this is your store, choose a theme in your admin under Online Store and it will start answering here. Nothing else is wrong with it.',
   'store.footer': 'Hosted on {platform}. Need a hand?',
+
+  // --- the replies a shopper reads elsewhere on the storefront (**B68-006**) --
+  'storefront.error.crossOrigin': 'That request did not come from this store.',
+  'storefront.error.cartFields': 'A variant and a quantity are required.',
+  'storefront.error.productUnavailable': 'That product is not available.',
+  'storefront.error.noSuchEndpoint': 'No such endpoint.',
+  'storefront.error.noSuchSection': 'No such section.',
+  'storefront.error.sectionIdRequired': 'A section_id is required.',
+  'storefront.error.productAndSectionRequired': 'A product_id and a section_id are required.',
+  'storefront.error.noRequests': 'This store cannot take requests yet.',
+  'storefront.error.emailRequired': 'A valid email address is required to send this request.',
+  'storefront.error.requestEmpty': 'There is nothing in this request to send.',
+  'storefront.error.tooMany': 'Too many attempts. Please wait a moment and try again.',
 };
 
 const FR: Catalogue = {
@@ -205,6 +218,19 @@ const FR: Catalogue = {
   'store.noTheme.body':
     'S’il s’agit de votre boutique, choisissez un thème dans votre administration, sous Boutique en ligne, et elle commencera à répondre ici. Rien d’autre ne cloche.',
   'store.footer': 'Hébergé sur {platform}. Besoin d’aide ?',
+
+  'storefront.error.crossOrigin': 'Cette requête ne provient pas de cette boutique.',
+  'storefront.error.cartFields': 'Une variante et une quantité sont requises.',
+  'storefront.error.productUnavailable': 'Ce produit n’est pas disponible.',
+  'storefront.error.noSuchEndpoint': 'Cette adresse n’existe pas.',
+  'storefront.error.noSuchSection': 'Cette section n’existe pas.',
+  'storefront.error.sectionIdRequired': 'Un section_id est requis.',
+  'storefront.error.productAndSectionRequired': 'Un product_id et un section_id sont requis.',
+  'storefront.error.noRequests': 'Cette boutique ne peut pas encore recevoir de demandes.',
+  'storefront.error.emailRequired':
+    'Une adresse courriel valide est requise pour envoyer cette demande.',
+  'storefront.error.requestEmpty': 'Cette demande ne contient rien à envoyer.',
+  'storefront.error.tooMany': 'Trop de tentatives. Veuillez patienter un instant et réessayer.',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };
