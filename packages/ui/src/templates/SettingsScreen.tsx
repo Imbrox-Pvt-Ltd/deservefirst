@@ -73,7 +73,7 @@ export function SettingsScreen({
   const sections = SETTINGS_NAV.filter((section) => matches(words(section)));
 
   return (
-    <Page fullWidth title={title} backAction={{ content: 'Close', onAction: onClose }}>
+    <Page fullWidth title={title} backAction={{ content: t('chrome.close'), onAction: onClose }}>
       <Layout>
         <Layout.Section variant="oneThird">
           <Card>
@@ -84,15 +84,26 @@ export function SettingsScreen({
                   {organizationName}
                 </Text>
                 <Text as="p" tone="subdued" variant="bodySm">
-                  {storeCount} {storeCount === 1 ? 'store' : 'stores'}
+                  {/*
+                    * The noun is chosen here and interpolated, which is the
+                    * convention this catalogue already uses for lists
+                    * (`list.empty` takes a `{plural}`). It is not a plural
+                    * ENGINE — nobody has decided this platform needs one — but
+                    * it does mean "1 boutique" and "3 boutiques" are both the
+                    * catalogue's words rather than the template's.
+                    */}
+                  {t('chrome.storeCount', {
+                    count: storeCount,
+                    plural: storeCount === 1 ? t('chrome.store') : t('chrome.stores'),
+                  })}
                 </Text>
               </Box>
 
               <Box paddingBlockEnd="100">
                 <TextField
-                  label="Search settings"
+                  label={t('chrome.searchSettings')}
                   labelHidden
-                  placeholder="Search"
+                  placeholder={t('chrome.search')}
                   autoComplete="off"
                   value={filter}
                   onChange={setFilter}
@@ -143,7 +154,7 @@ export function SettingsScreen({
               !SETTINGS_ORG_NAV.some((entry) => matches(words(entry))) ? (
                 <Box padding="200">
                   <Text as="p" tone="subdued" variant="bodySm">
-                    No settings match &ldquo;{filter}&rdquo;.
+                    {t('chrome.noSettingsMatch', { filter })}
                   </Text>
                 </Box>
               ) : null}

@@ -30,14 +30,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, isIconName } from './icons';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
-import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
+import {
+  COLOR_SCHEME_LABEL_KEYS,
+  COLOR_SCHEME_PREFERENCES,
+  type ColorSchemePreference,
+} from '../theme/color-scheme';
 import { useColorScheme } from '../theme/ColorSchemeProvider';
-
-const APPEARANCE_LABEL: Record<ColorSchemePreference, string> = {
-  system: 'System',
-  light: 'Light',
-  dark: 'Dark',
-};
 
 export interface PartnerFrameOrganisation {
   readonly id: string;
@@ -160,8 +158,8 @@ export function PartnerFrame({
                 className="dfp-search__input"
                 type="search"
                 value={term}
-                placeholder="Search"
-                aria-label="Search"
+                placeholder={t('chrome.search')}
+                aria-label={t('chrome.search')}
                 onChange={(event) => setTerm(event.target.value)}
               />
             </form>
@@ -169,10 +167,10 @@ export function PartnerFrame({
         </div>
 
         <div className="dfp-topbar__account">
-          <button type="button" className="dfp-iconbutton" aria-label="Notifications">
+          <button type="button" className="dfp-iconbutton" aria-label={t('chrome.notifications')}>
             <Icon name="bell" size={20} />
             {notificationCount > 0 ? (
-              <span className="dfp-badge" aria-label={`${notificationCount} unread`}>
+              <span className="dfp-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
                 {notificationCount > 9 ? '9+' : notificationCount}
               </span>
             ) : null}
@@ -201,7 +199,7 @@ export function PartnerFrame({
               <>
                 <div className="dfp-accountmenu__scrim" onClick={() => setMenuOpen(false)} />
                 <div className="dfp-accountmenu__list" role="menu">
-                  <div className="dfp-accountmenu__label">Organizations</div>
+                  <div className="dfp-accountmenu__label">{t('chrome.organizations')}</div>
                   {organisations.map((entry) => (
                     <button
                       key={entry.id}
@@ -222,7 +220,7 @@ export function PartnerFrame({
                   ))}
 
                   <div className="dfp-accountmenu__divider" />
-                  <div className="dfp-accountmenu__label">Appearance</div>
+                  <div className="dfp-accountmenu__label">{t('chrome.appearance')}</div>
                   {COLOR_SCHEME_PREFERENCES.map((option) => (
                     <button
                       key={option}
@@ -235,7 +233,7 @@ export function PartnerFrame({
                       // that did it.
                       onClick={() => setPreference(option)}
                     >
-                      {APPEARANCE_LABEL[option]}
+                      {t(COLOR_SCHEME_LABEL_KEYS[option])}
                       {preference === option ? (
                         <span className="dfp-accountmenu__check" aria-hidden="true">
                           ✓
@@ -254,7 +252,7 @@ export function PartnerFrame({
                       onSignOut();
                     }}
                   >
-                    Sign out
+                    {t('chrome.signOut')}
                   </button>
                 </div>
               </>
@@ -264,7 +262,7 @@ export function PartnerFrame({
       </header>
 
       <div className="dfp-body">
-        <nav className="dfp-nav" aria-label="Partner">
+        <nav className="dfp-nav" aria-label={t('chrome.navPartner')}>
           {sections.map((section) => (
             <div className="dfp-nav__section" key={section.id}>
               {section.label ? (

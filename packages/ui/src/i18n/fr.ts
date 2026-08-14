@@ -121,6 +121,37 @@ export const FR: Catalogue = {
   'discount.rule.alreadyEnded':
     'Ce code s’est terminé le {ends} — modifiez la date de fin avant de l’activer.',
   /**
+   * Les mots du cadre lui-même (**B71-005**), en regard de `en.ts`.
+   *
+   * Plusieurs sont des attributs `aria-label` ou `placeholder` : invisibles à
+   * l’écran, lus à voix haute par un lecteur d’écran. Une boutique en français
+   * dont le champ de recherche s’annonce « Search » est exactement le défaut
+   * que ce lot referme.
+   */
+  'chrome.search': 'Rechercher',
+  'chrome.viewAs': 'Voir en tant que',
+  'chrome.assistant': 'Assistant',
+  'chrome.notifications': 'Notifications',
+  'chrome.unread': '{count} non lues',
+  'chrome.navMain': 'Principale',
+  'chrome.navPartner': 'Partenaire',
+  'chrome.notInInstall': 'Absent de cette installation',
+  'chrome.allStores': 'Toutes les boutiques',
+  'chrome.organizations': 'Organisations',
+  'chrome.appearance': 'Apparence',
+  'chrome.appearance.system': 'Système',
+  'chrome.appearance.light': 'Clair',
+  'chrome.appearance.dark': 'Sombre',
+  'chrome.signOut': 'Se déconnecter',
+  'chrome.loading': 'Chargement',
+  'chrome.close': 'Fermer',
+  'chrome.searchSettings': 'Rechercher dans les paramètres',
+  'chrome.noSettingsMatch': 'Aucun paramètre ne correspond à « {filter} ».',
+  'chrome.storeCount': '{count} {plural}',
+  'chrome.store': 'boutique',
+  'chrome.stores': 'boutiques',
+
+  /**
    * Les libellés de navigation (**B70-004**), en regard de `en.ts`.
    *
    * Certains sont identiques en français — Collections, Menus, Pages,

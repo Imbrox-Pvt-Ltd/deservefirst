@@ -34,6 +34,20 @@ export const COLOR_SCHEME_PREFERENCES: readonly ColorSchemePreference[] = [
 ];
 
 /**
+ * The catalogue key naming each preference (**B71-005**).
+ *
+ * Here rather than in a frame because BOTH frames drew this menu and both kept
+ * their own `APPEARANCE_LABEL` map of English words — two copies of one
+ * vocabulary, which is how one of them ends up translated and the other does
+ * not. The preference is defined in this file; so is what it is called.
+ */
+export const COLOR_SCHEME_LABEL_KEYS: Readonly<Record<ColorSchemePreference, string>> = {
+  system: 'chrome.appearance.system',
+  light: 'chrome.appearance.light',
+  dark: 'chrome.appearance.dark',
+};
+
+/**
  * The class marking the active scheme on <html>.
  *
  * Informational now rather than load-bearing — the colours come from the custom

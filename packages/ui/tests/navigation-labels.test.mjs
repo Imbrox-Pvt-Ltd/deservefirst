@@ -189,3 +189,84 @@ test('the shells forward the key they are given', () => {
     assert.match(source, /labelKey/, `${file} drops labelKey between the DTO and the frame`);
   }
 });
+
+// --- the frame's own words (B71-005) ------------------------------------------
+
+/**
+ * Every `t('chrome.…')` a frame asks for, read from the frames themselves.
+ *
+ * Enumerated from SOURCE rather than listed here on purpose: a key added to a
+ * frame and forgotten in the catalogue is exactly the failure this covers, and
+ * a hand-kept list in the test would have to be updated by the same person who
+ * forgot.
+ */
+function chromeKeys() {
+  const files = [
+    'packages/ui/src/components/AdminFrame.tsx',
+    'packages/ui/src/components/PartnerFrame.tsx',
+    'packages/ui/src/theme/color-scheme.ts',
+    // The progress bar is chrome too — one word, announced rather than shown.
+    'packages/ui/src/components/TopProgress.tsx',
+    // The settings overlay is the screen the rail opens into, and it had the
+    // same `placeholder="Search"` the topbar did.
+    'packages/ui/src/templates/SettingsScreen.tsx',
+  ];
+  const keys = new Set();
+  for (const file of files) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    for (const match of source.matchAll(/'(chrome\.[a-zA-Z.]+)'/g)) keys.add(match[1]);
+  }
+  return [...keys];
+}
+
+test('every chrome key a frame asks for has an entry in BOTH catalogues', () => {
+  const keys = chromeKeys();
+  assert.ok(keys.length >= 22, `expected the frame's vocabulary, found ${keys.length}`);
+
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+});
+
+test('the frames print no merchant-visible English literal', () => {
+  /**
+   * The coverage half, and the one a catalogue check cannot give: a literal
+   * that was never turned into a key is not a key anybody can look up.
+   *
+   * Attributes are included deliberately. `placeholder` and `aria-label` are
+   * read aloud by a screen reader and shown by a browser, and they are where
+   * these words survived a whole pack that swept the visible rail — a French
+   * admin whose search field announces itself as "Search".
+   */
+  for (const file of [
+    'packages/ui/src/components/AdminFrame.tsx',
+    'packages/ui/src/components/PartnerFrame.tsx',
+    'packages/ui/src/templates/SettingsScreen.tsx',
+  ]) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+
+    assert.doesNotMatch(source, /placeholder="[^"]+"/, `${file} has a literal placeholder`);
+    assert.doesNotMatch(source, /aria-label="[^"]+"/, `${file} has a literal aria-label`);
+    assert.doesNotMatch(
+      source,
+      /APPEARANCE_LABEL/,
+      `${file} keeps its own copy of the appearance words`,
+    );
+  }
+});
+
+test('the appearance words are named once, beside the preference', () => {
+  /**
+   * Both frames drew this menu and both kept a private `APPEARANCE_LABEL` map
+   * of English — one vocabulary, two copies, which is how one of them gets
+   * translated and the other does not. The keys live with the type now.
+   */
+  const source = readFileSync(join(ROOT, 'packages/ui/src/theme/color-scheme.ts'), 'utf8');
+  assert.match(source, /COLOR_SCHEME_LABEL_KEYS/);
+
+  for (const preference of ['system', 'light', 'dark']) {
+    assert.ok(Object.hasOwn(EN, `chrome.appearance.${preference}`));
+    assert.ok(Object.hasOwn(FR, `chrome.appearance.${preference}`));
+  }
+});

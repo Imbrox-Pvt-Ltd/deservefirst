@@ -21,19 +21,17 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, isIconName } from './icons';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
-import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
+import {
+  COLOR_SCHEME_LABEL_KEYS,
+  COLOR_SCHEME_PREFERENCES,
+  type ColorSchemePreference,
+} from '../theme/color-scheme';
 import { useColorScheme } from '../theme/ColorSchemeProvider';
 
 /**
  * "System" first, because it is the default and the one most people should
  * leave alone — it follows the machine, including when the machine changes.
  */
-const APPEARANCE_LABEL: Record<ColorSchemePreference, string> = {
-  system: 'System',
-  light: 'Light',
-  dark: 'Dark',
-};
-
 export interface AdminFrameStore {
   readonly handle: string;
   readonly name: string;
@@ -172,8 +170,8 @@ export function AdminFrame({
               className="df-search__input"
               type="search"
               value={term}
-              placeholder="Search"
-              aria-label="Search"
+              placeholder={t('chrome.search')}
+              aria-label={t('chrome.search')}
               onChange={(event) => setTerm(event.target.value)}
             />
             <span className="df-search__shortcut" aria-hidden="true">
@@ -184,19 +182,19 @@ export function AdminFrame({
 
           <button type="button" className="df-topbar__pill">
             <Icon name="view" size={16} />
-            <span>View as</span>
+            <span>{t('chrome.viewAs')}</span>
           </button>
         </div>
 
         <div className="df-topbar__account">
-          <button type="button" className="df-iconbutton" aria-label="Assistant">
+          <button type="button" className="df-iconbutton" aria-label={t('chrome.assistant')}>
             <Icon name="assistant" size={20} />
           </button>
 
-          <button type="button" className="df-iconbutton" aria-label="Notifications">
+          <button type="button" className="df-iconbutton" aria-label={t('chrome.notifications')}>
             <Icon name="bell" size={20} />
             {notificationCount > 0 ? (
-              <span className="df-badge" aria-label={`${notificationCount} unread`}>
+              <span className="df-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
                 {notificationCount > 9 ? '9+' : notificationCount}
               </span>
             ) : null}
@@ -246,11 +244,11 @@ export function AdminFrame({
                       onNavigate('/');
                     }}
                   >
-                    All stores
+                    {t('chrome.allStores')}
                   </button>
 
                   <div className="df-storemenu__divider" />
-                  <div className="df-storemenu__label">Appearance</div>
+                  <div className="df-storemenu__label">{t('chrome.appearance')}</div>
                   {COLOR_SCHEME_PREFERENCES.map((option) => (
                     <button
                       key={option}
@@ -271,7 +269,7 @@ export function AdminFrame({
                        */
                       onClick={() => setPreference(option)}
                     >
-                      {APPEARANCE_LABEL[option]}
+                      {t(COLOR_SCHEME_LABEL_KEYS[option])}
                       {preference === option ? (
                         <span className="df-storemenu__check" aria-hidden="true">
                           ✓
@@ -288,7 +286,7 @@ export function AdminFrame({
                       onSignOut();
                     }}
                   >
-                    Sign out
+                    {t('chrome.signOut')}
                   </button>
                 </div>
               </>
@@ -298,7 +296,7 @@ export function AdminFrame({
       </header>
 
       <div className="df-body">
-        <nav className="df-nav" aria-label="Main">
+        <nav className="df-nav" aria-label={t('chrome.navMain')}>
           <div className="df-nav__scroll">
             {sections.map((section) => (
               <div className="df-nav__section" key={section.id}>
@@ -408,6 +406,14 @@ function NavRow({
     .filter(Boolean)
     .join(' ');
 
+  /**
+   * Its own translator rather than a prop threaded down from the frame: this
+   * dot is the row's business, and passing a `t` through four call sites to
+   * reach one `aria-label` is how a component ends up with a parameter nobody
+   * can explain (**B71-005**).
+   */
+  const t = useTranslate();
+
   return (
     <button type="button" className={classes} onClick={onClick} aria-current={selected ? 'page' : undefined}>
       {child ? (
@@ -431,7 +437,7 @@ function NavRow({
         <span className="df-navrow__icon">{isIconName(icon) ? <Icon name={icon} /> : null}</span>
       )}
       <span className="df-navrow__label">{label}</span>
-      {unavailable ? <span className="df-navrow__dot" aria-label="Not in this install" /> : null}
+      {unavailable ? <span className="df-navrow__dot" aria-label={t('chrome.notInInstall')} /> : null}
     </button>
   );
 }

@@ -242,6 +242,44 @@ export const EN: Catalogue = {
     'That code ended on {ends} — change the end date before making it active.',
 
   /**
+   * The frame's own words — **B71-005 / R20**.
+   *
+   * Batch 71 keyed every nav label and closed with the sentence that named
+   * this: *the set of things that render is always larger than the set of
+   * things that are declared.* These fifteen were never declarations — they are
+   * literals inside `AdminFrame` and `PartnerFrame`, several of them
+   * `aria-label` and `placeholder` attributes, which is why they survived a
+   * pack that swept the rail and why nobody reading `navigation.ts` would ever
+   * have found them.
+   *
+   * Both frames share this vocabulary rather than each keeping its own: they
+   * already had two copies of the same three appearance words, and two copies
+   * is how one of them stays English after the other is fixed.
+   */
+  'chrome.search': 'Search',
+  'chrome.viewAs': 'View as',
+  'chrome.assistant': 'Assistant',
+  'chrome.notifications': 'Notifications',
+  'chrome.unread': '{count} unread',
+  'chrome.navMain': 'Main',
+  'chrome.navPartner': 'Partner',
+  'chrome.notInInstall': 'Not in this install',
+  'chrome.allStores': 'All stores',
+  'chrome.organizations': 'Organizations',
+  'chrome.appearance': 'Appearance',
+  'chrome.appearance.system': 'System',
+  'chrome.appearance.light': 'Light',
+  'chrome.appearance.dark': 'Dark',
+  'chrome.signOut': 'Sign out',
+  'chrome.loading': 'Loading',
+  'chrome.close': 'Close',
+  'chrome.searchSettings': 'Search settings',
+  'chrome.noSettingsMatch': 'No settings match “{filter}”.',
+  'chrome.storeCount': '{count} {plural}',
+  'chrome.store': 'store',
+  'chrome.stores': 'stores',
+
+  /**
    * The navigation's own words — **B70-004 / R20**.
    *
    * A rail is DATA: `navigation.ts` and every module manifest declare entries,

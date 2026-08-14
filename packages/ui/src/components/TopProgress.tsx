@@ -20,11 +20,19 @@
  */
 
 import { useGlobalPending } from '../progress/PendingProvider';
+import { useTranslate } from '../i18n/provider';
 
 const HEIGHT = 3;
 
 export function TopProgress() {
   const { active } = useGlobalPending();
+  /**
+   * The one word on this bar, and the only one anybody HEARS rather than sees
+   * (**B71-005**). It sits in the frame on every admin page and announced
+   * itself in English on a `lang="fr-CA"` document — invisible in a screenshot,
+   * which is exactly why it outlived two packs that swept the visible chrome.
+   */
+  const t = useTranslate();
 
   return (
     <div
@@ -33,7 +41,7 @@ export function TopProgress() {
       // to exactly the people who cannot see the animation.
       role="status"
       aria-live="polite"
-      aria-label={active ? 'Loading' : ''}
+      aria-label={active ? t('chrome.loading') : ''}
       style={{
         position: 'fixed',
         insetInlineStart: 0,
