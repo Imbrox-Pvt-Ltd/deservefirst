@@ -13,8 +13,9 @@ import { TextField } from '../kit/TextField';
 import { useState, type ReactNode } from 'react';
 
 
-import { SETTINGS_NAV, SETTINGS_ORG_NAV } from '../navigation';
+import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
 import { Icon, isIconName } from '../components/icons';
+import { useTranslate } from '../i18n/provider';
 
 export interface SettingsScreenProps {
   readonly activeSection: string;
@@ -55,8 +56,21 @@ export function SettingsScreen({
    */
   const [filter, setFilter] = useState('');
   const term = filter.trim().toLowerCase();
+
+  /**
+   * The rail's words, and then the search over them (**B70-004**).
+   *
+   * The order matters and is the part that is easy to get wrong: filtering on
+   * the DECLARED English while displaying the translation would give a French
+   * operator a rail that answers to words it does not show — typing "Général"
+   * would find nothing and typing "General" would find a row labelled
+   * "Général". So the label is resolved first and the search reads what the
+   * reader can actually see.
+   */
+  const t = useTranslate();
+  const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
   const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const sections = SETTINGS_NAV.filter((section) => matches(section.label));
+  const sections = SETTINGS_NAV.filter((section) => matches(words(section)));
 
   return (
     <Page fullWidth title={title} backAction={{ content: 'Close', onAction: onClose }}>
@@ -85,10 +99,10 @@ export function SettingsScreen({
                 />
               </Box>
 
-              {SETTINGS_ORG_NAV.filter((entry) => matches(entry.label)).map((entry) => (
+              {SETTINGS_ORG_NAV.filter((entry) => matches(words(entry))).map((entry) => (
                 <SettingsNavItem
                   key={entry.id}
-                  label={entry.label}
+                  label={words(entry)}
                   icon={entry.icon}
                   active={activeSection === entry.id}
                   onClick={() => onNavigate(entry.id)}
@@ -109,14 +123,24 @@ export function SettingsScreen({
               {sections.map((section) => (
                 <SettingsNavItem
                   key={section.id}
-                  label={section.label}
+                  label={words(section)}
                   icon={section.icon}
                   active={activeSection === section.id}
                   onClick={() => onNavigate(section.id)}
                 />
               ))}
 
-              {term !== '' && sections.length === 0 && !matches('Organization') ? (
+              {/*
+                * "Nothing matches" has to agree with what is on screen.
+                * This asked whether the literal word "Organization" matched,
+                * which stopped being the same question the moment the org rows
+                * could be shown in another language — so a French operator
+                * could see a visible row above this line and be told nothing
+                * matched. It now asks the rows themselves.
+                */}
+              {term !== '' &&
+              sections.length === 0 &&
+              !SETTINGS_ORG_NAV.some((entry) => matches(words(entry))) ? (
                 <Box padding="200">
                   <Text as="p" tone="subdued" variant="bodySm">
                     No settings match &ldquo;{filter}&rdquo;.

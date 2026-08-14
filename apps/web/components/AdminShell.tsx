@@ -64,6 +64,10 @@ export function AdminShell({
               item: {
                 id: item.id,
                 label: item.label,
+                // Carried through, not resolved here: the frame is the render
+                // edge, and a shell that translated would translate once for
+                // three rails (**B70-004**).
+                ...(item.labelKey === undefined ? {} : { labelKey: item.labelKey }),
                 // Manifest paths are templates; the shell resolves the active store.
                 path: item.path.replace(':handle', handle),
                 permission: item.permission,

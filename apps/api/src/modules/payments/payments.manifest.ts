@@ -41,6 +41,7 @@ export const paymentsManifest: ModuleManifest = {
        */
       id: 'payment-methods',
       label: 'Payments',
+      labelKey: 'nav.settings.payments',
       path: '/store/:handle/settings/payment-methods',
       section: 'settings',
       position: 50,

@@ -76,6 +76,7 @@ export const customersManifest: ModuleManifest = {
     {
       id: 'customers',
       label: 'Customers',
+      labelKey: 'nav.store.customers',
       path: '/store/:handle/customers',
       section: 'primary',
       position: 30,

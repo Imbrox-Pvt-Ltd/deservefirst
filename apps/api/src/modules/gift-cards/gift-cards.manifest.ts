@@ -135,6 +135,7 @@ export const giftCardsManifest: ModuleManifest = {
        */
       id: 'gift-cards',
       label: 'Gift cards',
+      labelKey: 'nav.store.giftCards',
       path: storePaths.giftCards(HANDLE),
       surface: 'store',
       section: 'primary',

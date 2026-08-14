@@ -28,6 +28,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
+import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
 import { useColorScheme } from '../theme/ColorSchemeProvider';
@@ -103,6 +104,10 @@ export function PartnerFrame({
   children,
 }: PartnerFrameProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // The partner rail's words, same render edge as the store admin's
+  // (**B70-004**) — three shells behaving three ways is how one of them stays
+  // English after the others are fixed.
+  const t = useTranslate();
   const [term, setTerm] = useState(searchTerm);
   const { preference, setPreference } = useColorScheme();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -262,7 +267,11 @@ export function PartnerFrame({
         <nav className="dfp-nav" aria-label="Partner">
           {sections.map((section) => (
             <div className="dfp-nav__section" key={section.id}>
-              {section.label ? <div className="dfp-nav__title">{section.label}</div> : null}
+              {section.label ? (
+                <div className="dfp-nav__title">
+                  {section.labelKey ? t(section.labelKey) : section.label}
+                </div>
+              ) : null}
               {section.items.map((item) => {
                 const path = stripQuery(item.path);
                 /**
@@ -292,7 +301,9 @@ export function PartnerFrame({
                     <span className="dfp-navrow__icon" aria-hidden="true">
                       {isIconName(item.icon) ? <Icon name={item.icon} size={18} outline /> : null}
                     </span>
-                    <span className="dfp-navrow__label">{item.label}</span>
+                    <span className="dfp-navrow__label">
+                      {item.labelKey ? t(item.labelKey) : item.label}
+                    </span>
                   </button>
                 );
               })}

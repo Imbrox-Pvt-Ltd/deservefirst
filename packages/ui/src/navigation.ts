@@ -11,7 +11,21 @@ import { developerPaths, legacyStorePaths, partnerPaths, storePaths } from '@des
 
 export interface NavItem {
   readonly id: string;
+  /** The English words: a fallback, and what a reader of this file sees. */
   readonly label: string;
+  /**
+   * The catalogue key a shell translates at the render edge (**B70-004**).
+   *
+   * This file is pure data with no React and no translator, which is exactly
+   * why the words could not be translated where they are written — so they
+   * were not translated at all, and a French merchant read a French page
+   * inside an English rail. The key travels with the entry; `AdminFrame`,
+   * `PartnerFrame` and `SettingsScreen` resolve it.
+   *
+   * Optional so a module contributing an entry from before this existed still
+   * renders its English rather than a raw key on somebody's navigation.
+   */
+  readonly labelKey?: string;
   readonly path: string;
   readonly permission: string;
   /** Named from the reference admin's icon set; the shell maps it to a glyph. */
@@ -44,6 +58,8 @@ export interface NavSection {
    */
   readonly id: 'primary' | 'sales-channels' | 'apps' | 'admin';
   readonly label: string | null;
+  /** As `NavItem.labelKey` — a section heading is a label a shell prints too. */
+  readonly labelKey?: string;
   readonly items: readonly NavItem[];
 }
 
@@ -70,33 +86,36 @@ export function coreNavigation(handle: string): NavSection[] {
       id: 'primary',
       label: null,
       items: [
-        { id: 'home', label: 'Home', path: storePaths.root(handle), permission: 'store.read', icon: 'home', position: 0 },
+        { id: 'home', label: 'Home', labelKey: 'nav.store.home', path: storePaths.root(handle), permission: 'store.read', icon: 'home', position: 0 },
         {
           id: 'orders',
           label: 'Orders',
+          labelKey: 'nav.store.orders',
           path: storePaths.orders(handle),
           permission: 'orders.read', position: 10,
           icon: 'orders',
           children: [
-            soon({ id: 'drafts', label: 'Drafts', path: storePaths.draftOrders(handle), permission: 'orders.read' }),
+            soon({ id: 'drafts', label: 'Drafts', labelKey: 'nav.store.drafts', path: storePaths.draftOrders(handle), permission: 'orders.read' }),
           ],
         },
         {
           id: 'products',
           label: 'Products',
+          labelKey: 'nav.store.products',
           path: storePaths.products(handle),
           permission: 'catalog.read', position: 20,
           icon: 'products',
           children: [
-            { id: 'collections', label: 'Collections', path: storePaths.collections(handle), permission: 'catalog.read' },
-            { id: 'inventory', label: 'Inventory', path: storePaths.inventory(handle), permission: 'inventory.read' },
+            { id: 'collections', label: 'Collections', labelKey: 'nav.store.collections', path: storePaths.collections(handle), permission: 'catalog.read' },
+            { id: 'inventory', label: 'Inventory', labelKey: 'nav.store.inventory', path: storePaths.inventory(handle), permission: 'inventory.read' },
             {
               id: 'purchase-orders',
               label: 'Purchase orders',
+              labelKey: 'nav.store.purchaseOrders',
               path: storePaths.purchaseOrders(handle),
               permission: 'inventory.read',
             },
-            { id: 'transfers', label: 'Transfers', path: storePaths.transfers(handle), permission: 'inventory.read' },
+            { id: 'transfers', label: 'Transfers', labelKey: 'nav.store.transfers', path: storePaths.transfers(handle), permission: 'inventory.read' },
             /**
              * Where an agency's catalogue arrives.
              *
@@ -107,15 +126,17 @@ export function coreNavigation(handle: string): NavSection[] {
             {
               id: 'partner-catalogs',
               label: 'Partner catalogs',
+              labelKey: 'nav.store.partnerCatalogs',
               path: storePaths.partnerCatalogs(handle),
               permission: 'catalog.read',
             },
-            soon({ id: 'gift-cards', label: 'Gift cards', path: storePaths.giftCards(handle), permission: 'catalog.read' }),
+            soon({ id: 'gift-cards', label: 'Gift cards', labelKey: 'nav.store.giftCards', path: storePaths.giftCards(handle), permission: 'catalog.read' }),
           ],
         },
         {
           id: 'customers',
           label: 'Customers',
+          labelKey: 'nav.store.customers',
           path: storePaths.customers(handle),
           permission: 'customers.read', position: 30,
           icon: 'customers',
@@ -123,16 +144,18 @@ export function coreNavigation(handle: string): NavSection[] {
             {
               id: 'segments',
               label: 'Segments',
+              labelKey: 'nav.store.segments',
               path: storePaths.customerSegments(handle),
               permission: 'customers.read',
             },
-            { id: 'companies', label: 'Companies', path: storePaths.companies(handle), permission: 'customers.read' },
+            { id: 'companies', label: 'Companies', labelKey: 'nav.store.companies', path: storePaths.companies(handle), permission: 'customers.read' },
           ],
         },
-        { id: 'growth', label: 'Growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
+        { id: 'growth', label: 'Growth', labelKey: 'nav.store.growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
         soon({
           id: 'discounts',
           label: 'Discounts',
+          labelKey: 'nav.store.discounts',
           path: storePaths.discounts(handle),
           permission: 'store.read', position: 38,
           icon: 'discounts',
@@ -142,6 +165,7 @@ export function coreNavigation(handle: string): NavSection[] {
           // `/store/{h}/pages/new`.
           id: 'content',
           label: 'Content',
+          labelKey: 'nav.store.content',
           path: storePaths.pages(handle),
           permission: 'content.read', position: 40,
           icon: 'content',
@@ -159,16 +183,16 @@ export function coreNavigation(handle: string): NavSection[] {
              *
              * A child that matches the URL is worth more than a row saved.
              */
-            { id: 'pages', label: 'Pages', path: storePaths.pages(handle), permission: 'content.read' },
-            { id: 'metaobjects', label: 'Metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
-            soon({ id: 'files', label: 'Files', path: storePaths.files(handle), permission: 'content.read' }),
+            { id: 'pages', label: 'Pages', labelKey: 'nav.store.pages', path: storePaths.pages(handle), permission: 'content.read' },
+            { id: 'metaobjects', label: 'Metaobjects', labelKey: 'nav.store.metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
+            soon({ id: 'files', label: 'Files', labelKey: 'nav.store.files', path: storePaths.files(handle), permission: 'content.read' }),
             // Files is still `soon` above: it needs the CDN story (§22). These
             // two are real, so marking them unavailable would now be a lie.
-            { id: 'menus', label: 'Menus', path: storePaths.menus(handle), permission: 'content.read' },
-            { id: 'blog-posts', label: 'Blog posts', path: storePaths.articles(handle), permission: 'content.read' },
+            { id: 'menus', label: 'Menus', labelKey: 'nav.store.menus', path: storePaths.menus(handle), permission: 'content.read' },
+            { id: 'blog-posts', label: 'Blog posts', labelKey: 'nav.store.blogPosts', path: storePaths.articles(handle), permission: 'content.read' },
           ],
         },
-        soon({ id: 'markets', label: 'Markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),
+        soon({ id: 'markets', label: 'Markets', labelKey: 'nav.store.markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),
         /**
          * Present but not built, like Markets beside it.
          *
@@ -176,10 +200,11 @@ export function coreNavigation(handle: string): NavSection[] {
          * a merchant looking for where money reporting will live finds the
          * answer rather than an absence they have to ask about.
          */
-        soon({ id: 'finance', label: 'Finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance', position: 47 }),
+        soon({ id: 'finance', label: 'Finance', labelKey: 'nav.store.finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance', position: 47 }),
         {
           id: 'analytics',
           label: 'Analytics',
+          labelKey: 'nav.store.analytics',
           path: storePaths.analytics(handle),
           permission: 'store.read', position: 50,
           icon: 'analytics',
@@ -189,18 +214,20 @@ export function coreNavigation(handle: string): NavSection[] {
     {
       id: 'sales-channels',
       label: 'Sales channels',
+      labelKey: 'nav.section.salesChannels',
       items: [
         soon({
           id: 'online-store',
           label: 'Online Store',
+          labelKey: 'nav.store.onlineStore',
           path: storePaths.onlineStore(handle),
           permission: 'store.read', position: 10,
           icon: 'online-store',
         }),
-        soon({ id: 'agentic', label: 'Agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic', position: 20 }),
+        soon({ id: 'agentic', label: 'Agentic', labelKey: 'nav.store.agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic', position: 20 }),
       ],
     },
-    { id: 'apps', label: 'Apps', items: [] },
+    { id: 'apps', label: 'Apps', labelKey: 'nav.section.apps', items: [] },
   ];
 }
 
@@ -437,6 +464,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           // is what a contribution would claim, and renaming ids to match copy
           // is how a module's override silently stops matching.
           label: 'Home',
+          labelKey: 'nav.partner.overview',
           path: partnerPaths.root(partnerId),
           permission: 'partner.read',
           icon: 'home',
@@ -445,6 +473,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
         {
           id: 'stores',
           label: 'Stores',
+          labelKey: 'nav.partner.stores',
           path: developerPaths.stores(partnerId),
           permission: 'partner.read',
           icon: 'store',
@@ -456,6 +485,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           // more accurate one: this is what the organisation PUBLISHES, not the
           // apps installed on a store.
           label: 'App distribution',
+          labelKey: 'nav.partner.apps',
           path: partnerPaths.apps(partnerId),
           permission: 'partner.read',
           icon: 'apps',
@@ -486,6 +516,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
        */
       id: 'admin',
       label: 'Admin',
+      labelKey: 'nav.section.admin',
       items: [
         {
           // Only an owner holds `partner.staff.manage`, so only an owner is
@@ -494,6 +525,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           // single place that decision is made.
           id: 'team',
           label: 'Team',
+          labelKey: 'nav.partner.team',
           path: partnerPaths.team(partnerId),
           permission: 'partner.staff.manage',
           icon: 'team',
@@ -502,6 +534,7 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
         {
           id: 'settings',
           label: 'Settings',
+          labelKey: 'nav.partner.settings',
           path: partnerPaths.settings(partnerId),
           permission: 'partner.read',
           icon: 'settings',
@@ -593,6 +626,7 @@ export function coreDeveloperNavigation(orgId: string): NavSection[] {
         {
           id: 'stores',
           label: 'Stores',
+          labelKey: 'nav.developer.stores',
           path: developerPaths.stores(orgId),
           permission: 'partner.read',
           icon: 'store',
@@ -607,6 +641,7 @@ export function coreDeveloperNavigation(orgId: string): NavSection[] {
            */
           id: 'partner-organization',
           label: 'Partner organization',
+          labelKey: 'nav.developer.partnerOrganization',
           path: partnerPaths.root(orgId),
           permission: 'partner.read',
           icon: 'home',
@@ -658,33 +693,46 @@ export function composeDeveloperNavigation(
   });
 }
 
+/**
+ * A row in the settings overlay's rail.
+ *
+ * Named rather than inlined twice, so the two rails cannot drift — which is
+ * how one of them would end up with `labelKey` and the other without it.
+ */
+export interface SettingsNavRow {
+  readonly id: string;
+  readonly label: string;
+  readonly labelKey?: string;
+  readonly icon: string;
+}
+
 /** The settings rail, in the order the reference product renders it. */
-export const SETTINGS_NAV: readonly { id: string; label: string; icon: string }[] = [
-  { id: 'general', label: 'General', icon: 'general' },
-  { id: 'plan', label: 'Plan', icon: 'plan' },
-  { id: 'billing', label: 'Billing', icon: 'billing' },
-  { id: 'payments', label: 'Payments', icon: 'payments' },
-  { id: 'checkout', label: 'Checkout', icon: 'checkout' },
-  { id: 'customer_accounts', label: 'Customer accounts', icon: 'customer-accounts' },
-  { id: 'shipping', label: 'Shipping and delivery', icon: 'shipping' },
-  { id: 'taxes', label: 'Taxes and duties', icon: 'taxes' },
-  { id: 'locations', label: 'Locations', icon: 'locations' },
+export const SETTINGS_NAV: readonly SettingsNavRow[] = [
+  { id: 'general', label: 'General', labelKey: 'nav.settings.general', icon: 'general' },
+  { id: 'plan', label: 'Plan', labelKey: 'nav.settings.plan', icon: 'plan' },
+  { id: 'billing', label: 'Billing', labelKey: 'nav.settings.billing', icon: 'billing' },
+  { id: 'payments', label: 'Payments', labelKey: 'nav.settings.payments', icon: 'payments' },
+  { id: 'checkout', label: 'Checkout', labelKey: 'nav.settings.checkout', icon: 'checkout' },
+  { id: 'customer_accounts', label: 'Customer accounts', labelKey: 'nav.settings.customerAccounts', icon: 'customer-accounts' },
+  { id: 'shipping', label: 'Shipping and delivery', labelKey: 'nav.settings.shipping', icon: 'shipping' },
+  { id: 'taxes', label: 'Taxes and duties', labelKey: 'nav.settings.taxes', icon: 'taxes' },
+  { id: 'locations', label: 'Locations', labelKey: 'nav.settings.locations', icon: 'locations' },
   // Five rows reuse a glyph this set already had, because the concept is the
   // same one — not because a shape was close enough.
-  { id: 'markets', label: 'Markets', icon: 'markets' },
-  { id: 'apps', label: 'Apps', icon: 'apps' },
-  { id: 'sales_channels', label: 'Sales channels', icon: 'sales' },
-  { id: 'domains', label: 'Domains', icon: 'domains' },
-  { id: 'customer_events', label: 'Customer events', icon: 'customer-events' },
-  { id: 'notifications', label: 'Notifications', icon: 'bell' },
-  { id: 'custom_data', label: 'Metafields and metaobjects', icon: 'metafields' },
-  { id: 'languages', label: 'Languages', icon: 'languages' },
-  { id: 'privacy', label: 'Customer privacy', icon: 'privacy' },
-  { id: 'policies', label: 'Policies', icon: 'policies' },
+  { id: 'markets', label: 'Markets', labelKey: 'nav.settings.markets', icon: 'markets' },
+  { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps' },
+  { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales' },
+  { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains' },
+  { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events' },
+  { id: 'notifications', label: 'Notifications', labelKey: 'nav.settings.notifications', icon: 'bell' },
+  { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields' },
+  { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages' },
+  { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy' },
+  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies' },
 ];
 
 /** The two organisation-scoped rows the overlay draws above the store's. */
-export const SETTINGS_ORG_NAV: readonly { id: string; label: string; icon: string }[] = [
-  { id: 'organization-details', label: 'Organization', icon: 'organization' },
-  { id: 'organization-account', label: 'Users', icon: 'team' },
+export const SETTINGS_ORG_NAV: readonly SettingsNavRow[] = [
+  { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization' },
+  { id: 'organization-account', label: 'Users', labelKey: 'nav.settings.organizationAccount', icon: 'team' },
 ];

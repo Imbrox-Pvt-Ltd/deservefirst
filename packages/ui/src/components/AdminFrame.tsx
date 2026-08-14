@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
+import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import { COLOR_SCHEME_PREFERENCES, type ColorSchemePreference } from '../theme/color-scheme';
 import { useColorScheme } from '../theme/ColorSchemeProvider';
@@ -87,6 +88,20 @@ export function AdminFrame({
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const { preference, setPreference } = useColorScheme();
+
+  /**
+   * The rail's words, in the reader's language (**B70-004**).
+   *
+   * Navigation entries are DATA — declared in `navigation.ts` and in module
+   * manifests, neither of which has a translator or should have one — so this
+   * is the render edge where the key becomes a sentence. Falling back to the
+   * declared English rather than to the key itself is deliberate: a module
+   * written before `labelKey` existed shows `Discounts`, which is merely
+   * untranslated, where showing `nav.store.discounts` would be broken.
+   */
+  const t = useTranslate();
+  const words = (entry: { label: string; labelKey?: string }) =>
+    entry.labelKey ? t(entry.labelKey) : entry.label;
   const [term, setTerm] = useState(searchTerm);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -289,7 +304,7 @@ export function AdminFrame({
               <div className="df-nav__section" key={section.id}>
                 {section.label ? (
                   <button type="button" className="df-nav__title">
-                    {section.label}
+                    {words({ label: section.label, labelKey: section.labelKey })}
                     <Icon name="chevron-right" size={14} />
                   </button>
                 ) : null}
@@ -307,7 +322,7 @@ export function AdminFrame({
                   return (
                     <div key={item.id}>
                       <NavRow
-                        label={item.label}
+                        label={words(item)}
                         icon={item.icon}
                         selected={selected}
                         // The open section stays tinted while a child is
@@ -324,7 +339,7 @@ export function AdminFrame({
                           {item.children.map((child) => (
                             <NavRow
                               key={child.id}
-                              label={child.label}
+                              label={words(child)}
                               child
                               selected={isWithin(child.path)}
                               unavailable={child.unavailable}
@@ -338,7 +353,7 @@ export function AdminFrame({
                 })}
 
                 {section.id === 'apps' ? (
-                  <NavRow label="Add" icon="add" muted onClick={() => onNavigate('/')} />
+                  <NavRow label={t('nav.store.addApp')} icon="add" muted onClick={() => onNavigate('/')} />
                 ) : null}
               </div>
             ))}
@@ -346,7 +361,11 @@ export function AdminFrame({
 
           <div className="df-nav__footer">
             <NavRow
-              label="Settings"
+              // The last two rows of this rail are the frame's own rather than
+              // declared data, and they were the two still in English after
+              // sixty-five keys — a reminder that "the rail is translated" is a
+              // claim about what renders, not about what is declared.
+              label={t('nav.store.settings')}
               icon="settings"
               selected={settingsSelected}
               onClick={() => onNavigate(settingsPath)}

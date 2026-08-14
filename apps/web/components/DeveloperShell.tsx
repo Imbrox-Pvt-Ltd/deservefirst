@@ -65,6 +65,9 @@ export function DeveloperShell({
             item: {
               id: item.id,
               label: item.label,
+              // Same passthrough as the store shell — three rails, one rule
+              // (**B70-004**).
+              ...(item.labelKey === undefined ? {} : { labelKey: item.labelKey }),
               path: item.path,
               permission: item.permission,
               icon: item.icon,

@@ -228,6 +228,7 @@ export const catalogsManifest: ModuleManifest = {
        */
       id: 'catalogs',
       label: 'Catalogs',
+      labelKey: 'nav.developer.catalogs',
       path: developerPaths.catalogs(ORG),
       surface: 'developer',
       section: 'primary',

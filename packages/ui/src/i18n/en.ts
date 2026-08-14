@@ -241,6 +241,88 @@ export const EN: Catalogue = {
   'discount.rule.alreadyEnded':
     'That code ended on {ends} — change the end date before making it active.',
 
+  /**
+   * The navigation's own words — **B70-004 / R20**.
+   *
+   * A rail is DATA: `navigation.ts` and every module manifest declare entries,
+   * and neither has a translator or should have one. So the words were English
+   * literals a shell printed verbatim, and a French merchant read a French page
+   * inside an English rail — the half-translated state that reads worse than
+   * either. The entry now carries a `labelKey` and the three frames resolve it.
+   *
+   * Keyed by the WORDS rather than by the slot: the orders module claims the
+   * reference admin's `orders` row and relabels it "Requests", so keying by id
+   * would have made one key mean two things depending on which module was
+   * installed.
+   */
+  'nav.store.home': 'Home',
+  'nav.store.orders': 'Orders',
+  'nav.store.requests': 'Requests',
+  'nav.store.drafts': 'Drafts',
+  'nav.store.products': 'Products',
+  'nav.store.collections': 'Collections',
+  'nav.store.inventory': 'Inventory',
+  'nav.store.purchaseOrders': 'Purchase orders',
+  'nav.store.transfers': 'Transfers',
+  'nav.store.partnerCatalogs': 'Partner catalogs',
+  'nav.store.giftCards': 'Gift cards',
+  'nav.store.customers': 'Customers',
+  'nav.store.segments': 'Segments',
+  'nav.store.companies': 'Companies',
+  'nav.store.growth': 'Growth',
+  'nav.store.discounts': 'Discounts',
+  'nav.store.content': 'Content',
+  'nav.store.pages': 'Pages',
+  'nav.store.metaobjects': 'Metaobjects',
+  'nav.store.files': 'Files',
+  'nav.store.menus': 'Menus',
+  'nav.store.blogPosts': 'Blog posts',
+  'nav.store.markets': 'Markets',
+  'nav.store.finance': 'Finance',
+  'nav.store.analytics': 'Analytics',
+  'nav.store.onlineStore': 'Online Store',
+  'nav.store.agentic': 'Agentic',
+  'nav.store.addApp': 'Add',
+  'nav.store.settings': 'Settings',
+  'nav.store.urlRedirects': 'URL redirects',
+  'nav.section.salesChannels': 'Sales channels',
+  'nav.section.apps': 'Apps',
+  'nav.section.admin': 'Admin',
+  'nav.partner.overview': 'Home',
+  'nav.partner.stores': 'Stores',
+  'nav.partner.apps': 'App distribution',
+  'nav.partner.appAds': 'App ads',
+  'nav.partner.sales': 'Sales',
+  'nav.partner.themes': 'Themes',
+  'nav.partner.payouts': 'Payouts',
+  'nav.partner.team': 'Team',
+  'nav.partner.settings': 'Settings',
+  'nav.developer.stores': 'Stores',
+  'nav.developer.apps': 'Apps',
+  'nav.developer.catalogs': 'Catalogs',
+  'nav.developer.partnerOrganization': 'Partner organization',
+  'nav.settings.general': 'General',
+  'nav.settings.plan': 'Plan',
+  'nav.settings.billing': 'Billing',
+  'nav.settings.payments': 'Payments',
+  'nav.settings.checkout': 'Checkout',
+  'nav.settings.customerAccounts': 'Customer accounts',
+  'nav.settings.shipping': 'Shipping and delivery',
+  'nav.settings.taxes': 'Taxes and duties',
+  'nav.settings.locations': 'Locations',
+  'nav.settings.markets': 'Markets',
+  'nav.settings.apps': 'Apps',
+  'nav.settings.salesChannels': 'Sales channels',
+  'nav.settings.domains': 'Domains',
+  'nav.settings.customerEvents': 'Customer events',
+  'nav.settings.notifications': 'Notifications',
+  'nav.settings.customData': 'Metafields and metaobjects',
+  'nav.settings.languages': 'Languages',
+  'nav.settings.privacy': 'Customer privacy',
+  'nav.settings.policies': 'Policies',
+  'nav.settings.organizationDetails': 'Organization',
+  'nav.settings.organizationAccount': 'Users',
+
   // Pages — the list
   'pages.title': 'Pages',
   'pages.singular': 'page',

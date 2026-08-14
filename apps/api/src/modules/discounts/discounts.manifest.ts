@@ -119,6 +119,7 @@ export const discountsManifest: ModuleManifest = {
        */
       id: 'discounts',
       label: 'Discounts',
+      labelKey: 'nav.store.discounts',
       path: storePaths.discounts(HANDLE),
       surface: 'store',
       section: 'primary',

@@ -59,6 +59,7 @@ export const developerManifest: ModuleManifest = {
     {
       id: 'apps',
       label: 'Apps',
+      labelKey: 'nav.developer.apps',
       path: developerPaths.apps(ORG),
       surface: 'developer',
       section: 'primary',

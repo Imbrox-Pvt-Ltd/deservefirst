@@ -41,6 +41,7 @@ export const deliveryManifest: ModuleManifest = {
        */
       id: 'shipping-rates',
       label: 'Shipping and delivery',
+      labelKey: 'nav.settings.shipping',
       path: '/store/:handle/settings/shipping-rates',
       section: 'settings',
       position: 60,

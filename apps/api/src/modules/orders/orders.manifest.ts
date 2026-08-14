@@ -179,6 +179,7 @@ export const ordersManifest: ModuleManifest = {
        */
       id: 'orders-placed',
       label: 'Orders',
+      labelKey: 'nav.store.orders',
       path: '/store/:handle/orders',
       section: 'primary',
       position: 9,
@@ -196,6 +197,7 @@ export const ordersManifest: ModuleManifest = {
       // for one concept, which is worse than either name on its own.
       id: 'orders',
       label: 'Requests',
+      labelKey: 'nav.store.requests',
       path: '/store/:handle/requests',
       section: 'primary',
       position: 10,

@@ -136,6 +136,7 @@ export const filesManifest: ModuleManifest = {
        */
       id: 'files',
       label: 'Files',
+      labelKey: 'nav.store.files',
       path: storePaths.files(STORE),
       section: 'primary',
       parentId: 'content',

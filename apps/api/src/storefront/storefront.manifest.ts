@@ -293,6 +293,7 @@ export const storefrontManifest: ModuleManifest = {
        */
       id: 'online-store',
       label: 'Online Store',
+      labelKey: 'nav.store.onlineStore',
       // The kit's own name. `StoreIcon` is the vendor library's, which this
       // set cannot draw — and because a contribution overwrites the entry it
       // claims, naming it erased the reference row's glyph rather than adding
@@ -317,6 +318,7 @@ export const storefrontManifest: ModuleManifest = {
        */
       id: 'url-redirects',
       label: 'URL redirects',
+      labelKey: 'nav.store.urlRedirects',
       path: '/store/:handle/redirects',
       parentId: 'online-store',
       section: 'sales-channels',

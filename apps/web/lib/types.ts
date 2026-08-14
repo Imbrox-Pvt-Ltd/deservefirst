@@ -286,6 +286,14 @@ export interface NavigationDto {
   readonly moduleId: string;
   readonly id: string;
   readonly label: string;
+  /**
+   * The catalogue key the shell renders instead of `label` (**B70-004**).
+   *
+   * Optional on the wire as well as in the manifest: an older module — or an
+   * app contributing a menu entry through the `admin.menu` filter — sends only
+   * words, and the shell falls back to them rather than printing a raw key.
+   */
+  readonly labelKey?: string;
   readonly path: string;
   /** Which shell's rail this belongs to; absent means the store admin. */
   readonly surface?: 'store' | 'partner' | 'developer';

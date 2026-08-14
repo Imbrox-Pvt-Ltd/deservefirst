@@ -191,7 +191,27 @@ export type NavigationSurface = 'store' | 'partner' | 'developer';
 
 export interface NavigationDeclaration {
   readonly id: string;
+  /**
+   * The English words, kept as the fallback and as documentation.
+   *
+   * A module written before `labelKey` existed still renders — in English, in
+   * every language, which is the state **B70-004** measured. New entries should
+   * carry both: the key is what a shell renders, this is what a reader of the
+   * manifest sees without opening a catalogue.
+   */
   readonly label: string;
+  /**
+   * The catalogue key a shell translates at the render edge (**B70-004**).
+   *
+   * Nav labels are DATA a shell prints, so they cannot be `t()`-ed where they
+   * are written — a manifest has no translator and must not import one. The key
+   * travels with the entry and the shell resolves it, which is the same shape
+   * a refusal's `reason` uses one layer down (§4.9.4).
+   *
+   * Optional so an unmigrated module degrades to English rather than to a raw
+   * key on a merchant's rail.
+   */
+  readonly labelKey?: string;
   readonly path: string;
   readonly icon?: string;
   readonly surface?: NavigationSurface;

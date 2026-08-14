@@ -113,6 +113,7 @@ export const catalogManifest: ModuleManifest = {
     {
       id: 'collections',
       label: 'Collections',
+      labelKey: 'nav.store.collections',
       path: '/store/:handle/collections',
       parentId: 'products',
       section: 'primary',
@@ -122,6 +123,7 @@ export const catalogManifest: ModuleManifest = {
     {
       id: 'products',
       label: 'Products',
+      labelKey: 'nav.store.products',
       path: '/store/:handle/products',
       section: 'primary',
       position: 20,

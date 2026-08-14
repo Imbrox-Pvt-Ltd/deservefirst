@@ -176,6 +176,7 @@ export const contentManifest: ModuleManifest = {
       // rail for why the captured nav omits the child and this one does not.
       id: 'content',
       label: 'Content',
+      labelKey: 'nav.store.content',
       path: '/store/:handle/pages',
       section: 'primary',
       position: 40,
@@ -184,6 +185,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'pages',
       label: 'Pages',
+      labelKey: 'nav.store.pages',
       path: '/store/:handle/pages',
       parentId: 'content',
       section: 'primary',
@@ -193,6 +195,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'metaobjects',
       label: 'Metaobjects',
+      labelKey: 'nav.store.metaobjects',
       path: '/store/:handle/content/metaobjects',
       parentId: 'content',
       section: 'primary',
@@ -204,6 +207,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'menus',
       label: 'Menus',
+      labelKey: 'nav.store.menus',
       path: '/store/:handle/content/menus',
       parentId: 'content',
       section: 'primary',
@@ -213,6 +217,7 @@ export const contentManifest: ModuleManifest = {
     {
       id: 'blog-posts',
       label: 'Blog posts',
+      labelKey: 'nav.store.blogPosts',
       path: '/store/:handle/content/articles',
       parentId: 'content',
       section: 'primary',

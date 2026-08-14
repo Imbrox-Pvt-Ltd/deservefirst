@@ -59,6 +59,7 @@ export const distributionManifest: ModuleManifest = {
     {
       id: 'sales',
       label: 'Sales',
+      labelKey: 'nav.partner.sales',
       path: partnerPaths.leads(PARTNER),
       surface: 'partner',
       section: 'primary',
@@ -69,6 +70,7 @@ export const distributionManifest: ModuleManifest = {
     {
       id: 'themes',
       label: 'Themes',
+      labelKey: 'nav.partner.themes',
       path: partnerPaths.themes(PARTNER),
       surface: 'partner',
       section: 'primary',
@@ -79,6 +81,7 @@ export const distributionManifest: ModuleManifest = {
     {
       id: 'payouts',
       label: 'Payouts',
+      labelKey: 'nav.partner.payouts',
       path: partnerPaths.payouts(PARTNER),
       surface: 'partner',
       // Getting paid is something the ORGANISATION does, which is the group the

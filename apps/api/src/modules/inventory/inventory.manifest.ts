@@ -121,9 +121,9 @@ export const inventoryManifest: ModuleManifest = {
   // parentId rather than as top-level entries: inventory owns these screens,
   // but they belong under Products in the merchant's mental model.
   navigation: [
-    { id: 'inventory', label: 'Inventory', path: '/store/:handle/products/inventory', parentId: 'products', section: 'primary', position: 22, permission: 'inventory.read' },
-    { id: 'purchase-orders', label: 'Purchase orders', path: '/store/:handle/purchase_orders', parentId: 'products', section: 'primary', position: 23, permission: 'inventory.read' },
-    { id: 'transfers', label: 'Transfers', path: '/store/:handle/transfers', parentId: 'products', section: 'primary', position: 24, permission: 'inventory.read' },
+    { id: 'inventory', label: 'Inventory', labelKey: 'nav.store.inventory', path: '/store/:handle/products/inventory', parentId: 'products', section: 'primary', position: 22, permission: 'inventory.read' },
+    { id: 'purchase-orders', label: 'Purchase orders', labelKey: 'nav.store.purchaseOrders', path: '/store/:handle/purchase_orders', parentId: 'products', section: 'primary', position: 23, permission: 'inventory.read' },
+    { id: 'transfers', label: 'Transfers', labelKey: 'nav.store.transfers', path: '/store/:handle/transfers', parentId: 'products', section: 'primary', position: 24, permission: 'inventory.read' },
   ],
 
   dashboards: [
