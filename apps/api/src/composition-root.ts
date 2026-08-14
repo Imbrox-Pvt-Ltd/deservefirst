@@ -1052,6 +1052,13 @@ export async function bootstrap(): Promise<Platform> {
      */
     new SqlTranslationRepository(executor, 'pages_translations', dialect),
     localesHere,
+    /**
+     * A translated page address moves like any other (**B59-004**).
+     *
+     * The same writer products and collections use, so every `/fr-ca/…` rule
+     * this platform records is written by one thing and labelled the same way.
+     */
+    recordSystemRedirect,
   );
   const metaobjectToolkit = createToolkitPorts({
     executor,

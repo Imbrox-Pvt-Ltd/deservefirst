@@ -188,6 +188,19 @@ export function translatedData(
    */
   const COLLECTION_FIELDS = ['title', 'description', 'handle'] as const;
 
+  /**
+   * A page's fields, `handle` among them from Batch 61 (**B59-004**).
+   *
+   * `body` is the page — an About page IS the copy — and the address moves
+   * with it now that all four §37.6 parts exist for this entity. Policies read
+   * through `policyByKind` rather than this, and articles, blogs and policies
+   * still keep their source address.
+   */
+  const PAGE_FIELDS = ['title', 'body', 'handle'] as const;
+
+  const translatePage = async (row: PageRow | null): Promise<PageRow | null> =>
+    translateOneRow('pages_translations', row, [...PAGE_FIELDS]) as Promise<PageRow | null>;
+
   const translateCollection = async (row: CollectionRow | null): Promise<CollectionRow | null> =>
     translateOneRow('collections_translations', row, [
       ...COLLECTION_FIELDS,
@@ -267,7 +280,7 @@ export function translatedData(
           results.collections,
           [...COLLECTION_FIELDS],
         ),
-        pages: await translateRows('pages_translations', results.pages, ['title', 'body']),
+        pages: await translateRows('pages_translations', results.pages, [...PAGE_FIELDS]),
         articles: await translateRows('blog_posts_translations', results.articles, [
           'title',
           'body',
@@ -308,11 +321,22 @@ export function translatedData(
         ...COLLECTION_FIELDS,
       ]) as Promise<readonly CollectionRow[]>,
 
-    pageByHandle: async (handle) =>
-      translateOneRow('pages_translations', await data.pageByHandle(handle), [
-        'title',
-        'body',
-      ]) as Promise<PageRow | null>,
+    /**
+     * The page at this address, in this language (**B59-004**).
+     *
+     * Products, then collections, now pages — same rule, third time: both
+     * addresses resolve inside a locale and the handler 301s the source one
+     * onto the translated one. The reader behind the fallback repeats the
+     * page's publication rule, so a draft page cannot acquire a public French
+     * URL that its English address refuses to serve.
+     */
+    pageByHandle: async (handle) => {
+      const bySource = await data.pageByHandle(handle);
+      if (bySource) return translatePage(bySource);
+
+      const byTranslation = await data.pageByTranslatedHandle?.(handle, chain);
+      return byTranslation ? translatePage(byTranslation) : null;
+    },
 
     /**
      * A blog's own title (**B55-005**).

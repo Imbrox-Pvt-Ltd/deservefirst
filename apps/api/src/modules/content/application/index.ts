@@ -164,15 +164,18 @@ function contentChanged(before: { title: string; body: string }, after: { title:
  * list is derived: `pages_translations` is provisioned from the manifest, and
  * two lists that must agree are two lists that will not.
  *
- * **`handle` is excluded until its language has all three parts** (**B57-004**).
- * The entity declares it translatable and the panel offered it from Batch 52,
- * which meant a merchant could type an address the storefront never served —
- * a field that stored text nothing read. Products have the full §37.6 slice
- * now (router, redirect, canonical); this entity does not, so it stops
- * offering the field rather than pretending. It comes back with its router.
+ * **`handle` is offered again from Batch 61** (**B59-004**). It was withheld
+ * from Batch 57 to Batch 60, because the entity declared it translatable and
+ * the panel offered it from Batch 52 — which meant a merchant could type an
+ * address the storefront never served. It comes back only now that a
+ * translated page address has all four parts §37.6 asks for: the router
+ * resolves the translated handle and the source one, a rename records a 301,
+ * the canonical and alternates pick one address per language, and
+ * `sitemap_page_1.xml` lists each language's own. Blog posts, blogs and
+ * policies still withhold it, for the reason this entity used to.
  */
 export const PAGE_TRANSLATABLE_FIELDS: readonly string[] = pageResource.fields
-  .filter((field) => field.translatable && field.name !== 'handle')
+  .filter((field) => field.translatable)
   .map((field) => field.name);
 
 export class PageService {
@@ -198,6 +201,18 @@ export class PageService {
     /** This page's other languages, and which ones the store publishes in (**B53-005**). */
     private readonly translations?: TranslationPort,
     private readonly storeLocales?: StoreLocalesPort,
+    /**
+     * Where a moved TRANSLATED address is recorded (**B59-004**).
+     *
+     * Separate from `redirects` above, which records a source-handle rename
+     * through this module's own `UrlRedirect` shape. This one is the writer
+     * products and collections share — `recordSystemRedirect` in the
+     * composition root — so a rule the platform writes on a merchant's behalf
+     * lands marked `bySystem` and the redirects screen can say **Automatic**
+     * (**B58-007**), and so the swallowed-refusal path exists once rather than
+     * three times (**B60-003**).
+     */
+    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
   ) {}
 
   /**
@@ -215,13 +230,38 @@ export class PageService {
     return readTranslations(this.translationSubject(page), id, locale);
   }
 
+  /**
+   * Saves this page's text in one language (**B53-005**, **B59-004**).
+   *
+   * A translated handle is an ADDRESS, so moving it leaves a redirect — the
+   * rule a source rename has followed since Batch 44, a translated product
+   * handle since Batch 58 and a collection since Batch 60. Read BEFORE the
+   * write, because afterwards there is nothing left to compare against.
+   *
+   * Only when a handle that already existed MOVES. A first translation creates
+   * an address rather than moving one, and clearing one records nothing
+   * either: the source handle keeps resolving under the prefix by the router's
+   * own rule, so a redirect would point away from an address that still works.
+   */
   async saveTranslations(
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
-    return writeTranslations(this.translationSubject(page), id, locale, values);
+
+    const before = this.translations ? await this.translations.forOwner(id, locale) : {};
+
+    const saved = await writeTranslations(this.translationSubject(page), id, locale, values);
+
+    const was = before.handle?.value?.trim() ?? '';
+    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
+    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+      const prefix = locale.trim().toLowerCase();
+      await this.recordRedirect(`/${prefix}/pages/${was}`, `/${prefix}/pages/${now}`);
+    }
+
+    return saved;
   }
 
   private translationSubject(page: Page): TranslationSubject {

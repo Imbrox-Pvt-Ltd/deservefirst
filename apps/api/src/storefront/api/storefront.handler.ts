@@ -1523,8 +1523,9 @@ export class StorefrontHandler {
   /**
    * The record this URL addresses and what it is called in every language.
    *
-   * Two page types have a translated address — a product since Batch 58, a
-   * collection since Batch 60 — and both need the same two answers: the
+   * Three page types have a translated address — a product since Batch 58, a
+   * collection since Batch 60, a page since Batch 61 — and each needs the same
+   * two answers: the
    * SOURCE handle, so an alternate for a language with no translation names a
    * URL that resolves, and the handle per language, so the 301 and the
    * alternates agree about where each version lives.
@@ -1543,7 +1544,7 @@ export class StorefrontHandler {
     locale: string,
     languages: StoreLanguages,
   ): Promise<{
-    readonly segment: 'products' | 'collections';
+    readonly segment: 'products' | 'collections' | 'pages';
     readonly sourceHandle: string;
     readonly handles: Readonly<Record<string, string>>;
   } | null> {
@@ -1574,6 +1575,31 @@ export class StorefrontHandler {
         segment: 'collections',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfCollection?.(row.id, languages.locales)) ?? {},
+      };
+    }
+
+    /**
+     * A page, but NOT a policy (**B59-004**).
+     *
+     * Both are `pageType: 'page'` — a policy is a page with `policies` as its
+     * parent handle, which is what `canonicalPath` switches on. Policies are
+     * translated (Batch 57) and their panel deliberately does not offer
+     * `handle`, so treating them here would look up a `pages` row for a handle
+     * that lives in another table entirely and, finding none, quietly do
+     * nothing. Said out loud instead, because "does nothing by accident" and
+     * "does nothing on purpose" read identically six months later.
+     */
+    if (match.pageType === 'page' && match.parentHandle !== 'policies') {
+      const row =
+        (await store.data.pageByHandle(match.handle)) ??
+        (await store.data.pageByTranslatedHandle?.(match.handle, [locale])) ??
+        null;
+      if (!row) return null;
+
+      return {
+        segment: 'pages',
+        sourceHandle: row.handle,
+        handles: (await store.data.handlesOfPage?.(row.id, languages.locales)) ?? {},
       };
     }
 

@@ -351,3 +351,130 @@ test('a store with no other languages never asks about translated collections', 
   assert.equal(row, null);
   assert.deepEqual(seen, []);
 });
+
+// --- pages, the third entity (B59-004) ---------------------------------------
+
+const PAGES = [
+  { id: 'pg_1', handle: 'about', updated_at: '2026-08-06' },
+  { id: 'pg_2', handle: 'contact', updated_at: '2026-08-07' },
+];
+
+const PAGE_HANDLES = [{ owner_id: 'pg_1', locale: 'fr-CA', value: 'a-propos' }];
+
+const runPages = (locales, { rows = PAGES, handles = PAGE_HANDLES } = {}) => {
+  const { seen, executor } = guardedRecorder((index) =>
+    index === 0 ? [SHOP(locales)] : index === 1 ? rows : handles,
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  return withRequestContext(storefrontContext(STORE), () => data.sitemapEntries('page')).then(
+    (entries) => ({ seen, entries, locs: entries.map((entry) => entry.loc) }),
+  );
+};
+
+test('a page sitemap emits each language’s own address', async () => {
+  const { locs } = await runPages(['en', 'fr-CA']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/pages/about',
+    'https://demo.stores.example/fr-ca/pages/a-propos',
+    'https://demo.stores.example/pages/contact',
+    'https://demo.stores.example/fr-ca/pages/contact',
+  ]);
+});
+
+test('neither 301 is listed for a page either', async () => {
+  const { locs } = await runPages(['en', 'fr-CA']);
+
+  assert.ok(!locs.includes('https://demo.stores.example/fr-ca/pages/about'), locs.join('\n'));
+  assert.ok(
+    locs.every((loc) => !loc.includes('/en/pages/')),
+    locs.join('\n'),
+  );
+});
+
+test('an UNPUBLISHED page is listed in no language at all', async () => {
+  /**
+   * The condition the old `urlsFrom` call carried and this must not lose: a
+   * draft page 404s, so listing one — in any language — points a crawler at a
+   * page the store deliberately does not serve. Read off the bound parameters
+   * rather than the text, because `published` is a value now and not a literal.
+   */
+  const { seen } = await runPages(['en', 'fr-CA']);
+
+  assert.deepEqual(seen[1].parameters, [STORE, 'published', 50000]);
+  assert.match(seen[1].sql, /`deleted_at` IS NULL/);
+});
+
+test('a page carries the same alternates its own head emits', async () => {
+  const { entries } = await runPages(['en', 'fr-CA']);
+
+  assert.deepEqual(entries[0].alternates, [
+    { hreflang: 'en', href: 'https://demo.stores.example/pages/about' },
+    { hreflang: 'fr-CA', href: 'https://demo.stores.example/fr-ca/pages/a-propos' },
+    { hreflang: 'x-default', href: 'https://demo.stores.example/pages/about' },
+  ]);
+  assert.equal(entries[0].priority, 0.5, 'the priority pages have always had');
+});
+
+test('a monolingual shop’s page file is what it always was', async () => {
+  const { entries, locs, seen } = await runPages(['en']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/pages/about',
+    'https://demo.stores.example/pages/contact',
+  ]);
+  assert.equal(entries[0].alternates, undefined);
+  assert.equal(seen.length, 2, 'and no translations query at all');
+});
+
+test('the translated page handles come back in one query, published only', async () => {
+  const { seen } = await runPages(['en', 'fr-CA']);
+
+  assert.equal(seen.length, 3, 'store, pages, handles');
+  assert.match(seen[2].sql, /`pages_translations`/);
+  assert.match(seen[2].sql, /`owner_id` IN \(\?, \?\)/);
+  assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
+  assert.ok(seen[2].parameters.includes('handle'));
+  assert.ok(!seen[2].parameters.includes('en'), 'the default has no translated address');
+});
+
+test('a page addressed by its translated handle is read published-only', async () => {
+  /**
+   * The router's own lookup, at the layer where the rule lives. `p.status`
+   * repeats the source lookup's publication filter: an unpublished page must
+   * not be reachable through its French address (**H**).
+   */
+  const { seen, executor } = guardedRecorder([
+    { id: 'pg_1', handle: 'about', title: 'About us', body: '<p>x</p>' },
+  ]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.pageByTranslatedHandle('a-propos', ['fr-CA']),
+  );
+
+  assert.equal(row.id, 'pg_1');
+  assert.equal(row.handle, 'about', 'the SOURCE handle, which the alternates need');
+  assert.match(seen[0].sql, /`pages_translations`/);
+  assert.match(seen[0].sql, /`p`\.\*/, 'the alias, not a second copy of the schema');
+  assert.match(seen[0].sql, /`p`\.`deleted_at` IS NULL/);
+  assert.deepEqual(seen[0].parameters, [
+    'handle',
+    'published',
+    'a-propos',
+    STORE,
+    'fr-CA',
+    'published',
+    1,
+  ]);
+});
+
+test('a store with no other languages never asks about translated pages', async () => {
+  const { seen, executor } = guardedRecorder([]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.pageByTranslatedHandle('a-propos', []),
+  );
+
+  assert.equal(row, null);
+  assert.deepEqual(seen, []);
+});

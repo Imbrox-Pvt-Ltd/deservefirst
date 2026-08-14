@@ -483,18 +483,73 @@ export class SqlStorefrontData implements StorefrontData {
       .whereNull('deleted_at')
       .first();
 
-    return row
-      ? {
-          id: String(row.id),
-          handle: String(row.handle),
-          title: String(row.title),
-          body: row.body as string | null,
-          templateSuffix: row.template_suffix as string | null,
-          createdAt: row.created_at as string | null,
-          publishedAt: row.published_at as string | null,
-          updatedAt: row.updated_at as string | null,
-        }
-      : null;
+    return row ? toPage(row) : null;
+  }
+
+  /**
+   * A page addressed by its handle IN ANOTHER LANGUAGE (**B59-004**).
+   *
+   * The third entity to get one, and the first where the source lookup's own
+   * conditions carry a **publication rule**: a page is `draft` until the
+   * merchant publishes it, and `pageByHandle` refuses a draft. Repeating
+   * `status = 'published'` here is not defensive tidiness — without it a
+   * merchant could translate the handle of a page they have not published and
+   * hand the world a public URL for unpublished copy, through a door the
+   * unprefixed address keeps shut. Same for `deleted_at`.
+   *
+   * `p.*` behind the alias rather than a written-out column list (**B58-002**),
+   * and a join rather than two queries so a row published in one and not the
+   * other cannot slip through between them.
+   */
+  async pageByTranslatedHandle(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<PageRow | null> {
+    if (locales.length === 0) return null;
+
+    const row = await this.query
+      .table<Row>('pages', { alias: 'p' })
+      .select(star('p'))
+      .join(
+        'pages_translations',
+        and(
+          compare(col('t.store_id'), '=', col('p.store_id')),
+          compare(col('t.owner_id'), '=', col('p.id')),
+          compare(col('t.field'), '=', 'handle'),
+          compare(col('t.status'), '=', 'published'),
+          compare(col('t.value'), '=', handle),
+        ),
+        't',
+      )
+      .whereIn('t.locale', [...locales])
+      .where('p.status', 'published')
+      .whereNull('p.deleted_at')
+      .first();
+
+    return row ? toPage(row) : null;
+  }
+
+  /** What this page is called, per language, for `hreflang` (**B59-004**). */
+  async handlesOfPage(
+    pageId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+
+    const rows = await this.query
+      .table<Row>('pages_translations')
+      .select('locale', 'value')
+      .where('owner_id', pageId)
+      .where('field', 'handle')
+      .where('status', 'published')
+      .whereIn('locale', [...locales])
+      .get();
+
+    return Object.fromEntries(
+      rows
+        .filter((row) => String(row.value ?? '').trim() !== '')
+        .map((row) => [String(row.locale), String(row.value)]),
+    );
   }
 
   async blogByHandle(handle: string): Promise<BlogRow | null> {
@@ -2232,7 +2287,7 @@ export class SqlStorefrontData implements StorefrontData {
       case 'collection':
         return this.collectionUrls(origin, shop.enabledLocales ?? []);
       case 'page':
-        return this.urlsFrom('pages', `/pages/`, origin, [compare(col('status'), '=', 'published')], 0.5);
+        return this.pageUrls(origin, shop.enabledLocales ?? []);
       case 'index':
         return [{ loc: `${origin}/`, priority: 1.0, changefreq: 'daily' }];
       /**
@@ -2367,6 +2422,36 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   /**
+   * The same file for pages (**B59-004**).
+   *
+   * Its own method for the reason the collection's is: the table names have to
+   * be literals in this file, because that is what `tenant-scope-declared`
+   * reads and what anyone grepping for `pages_translations` expects
+   * (**B54-004**, **B60-002**). What is shared is the arithmetic, which is the
+   * part it would be dangerous to have two versions of.
+   *
+   * `status = 'published'` is the page's publication rule, exactly as the old
+   * `urlsFrom` call carried it: a draft page 404s, so listing one would point
+   * a crawler at a page the store deliberately does not serve.
+   */
+  private async pageUrls(
+    origin: string,
+    locales: readonly string[],
+  ): Promise<readonly SitemapEntry[]> {
+    const rows = await this.query
+      .table<Row>('pages')
+      .select('id', 'handle', 'updated_at')
+      .whereNull('deleted_at')
+      .where('status', 'published')
+      .orderBy('updated_at', 'DESC')
+      .limit(50000)
+      .get();
+
+    const translated = await this.translatedHandlesOf('pages_translations', rows, locales);
+    return localisedSitemapEntries(rows, translated, origin, '/pages/', locales, 0.5);
+  }
+
+  /**
    * Every published translated handle for these rows, in one query.
    *
    * The satellite is named by the caller as a literal and passed through as a
@@ -2376,7 +2461,7 @@ export class SqlStorefrontData implements StorefrontData {
    * translate English into English.
    */
   private async translatedHandlesOf(
-    table: 'products_translations' | 'collections_translations',
+    table: 'products_translations' | 'collections_translations' | 'pages_translations',
     rows: readonly Row[],
     locales: readonly string[],
   ): Promise<Map<string, Record<string, string>>> {
@@ -2385,24 +2470,7 @@ export class SqlStorefrontData implements StorefrontData {
     if (others.length === 0 || rows.length === 0) return byOwner;
 
     const ownerIds = rows.map((row) => String(row.id));
-    const handles =
-      table === 'products_translations'
-        ? await this.query
-            .table<Row>('products_translations')
-            .select('owner_id', 'locale', 'value')
-            .whereIn('owner_id', ownerIds)
-            .where('field', 'handle')
-            .where('status', 'published')
-            .whereIn('locale', [...others])
-            .get()
-        : await this.query
-            .table<Row>('collections_translations')
-            .select('owner_id', 'locale', 'value')
-            .whereIn('owner_id', ownerIds)
-            .where('field', 'handle')
-            .where('status', 'published')
-            .whereIn('locale', [...others])
-            .get();
+    const handles = await this.handlesFrom(table, ownerIds, others);
 
     for (const row of handles) {
       const value = String(row.value ?? '').trim();
@@ -2412,6 +2480,52 @@ export class SqlStorefrontData implements StorefrontData {
     }
 
     return byOwner;
+  }
+
+  /**
+   * The same read, per satellite, with each table name written out.
+   *
+   * Three near-identical queries rather than one with the name interpolated,
+   * and that is deliberate: `tenant-scope-declared` reads this file for the
+   * literal names, and a table that arrives as a string argument is invisible
+   * to it and to anyone grepping for `pages_translations` (**B54-004**,
+   * **B60-002**). The duplication is three lines of builder each; the thing it
+   * buys is that the tenancy guard can still see what this file touches.
+   */
+  private async handlesFrom(
+    table: 'products_translations' | 'collections_translations' | 'pages_translations',
+    ownerIds: readonly string[],
+    locales: readonly string[],
+  ): Promise<readonly Row[]> {
+    switch (table) {
+      case 'products_translations':
+        return this.query
+          .table<Row>('products_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+      case 'collections_translations':
+        return this.query
+          .table<Row>('collections_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+      case 'pages_translations':
+        return this.query
+          .table<Row>('pages_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+    }
   }
 
   private async urlsFrom(
@@ -2502,6 +2616,26 @@ function localisedSitemapEntries(
   }
 
   return entries;
+}
+
+/**
+ * A `pages` row as the storefront reads it.
+ *
+ * Shared by the source lookup and the translated one (**B59-004**). Two copies
+ * of a row mapping is how B58-002 happened — a hand-written list that named
+ * columns the schema did not have — so the second reader uses the first's.
+ */
+function toPage(row: Row): PageRow {
+  return {
+    id: String(row.id),
+    handle: String(row.handle),
+    title: String(row.title),
+    body: row.body as string | null,
+    templateSuffix: row.template_suffix as string | null,
+    createdAt: row.created_at as string | null,
+    publishedAt: row.published_at as string | null,
+    updatedAt: row.updated_at as string | null,
+  };
 }
 
 function toProduct(row: Row): ProductRow {

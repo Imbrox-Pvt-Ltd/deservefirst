@@ -148,6 +148,22 @@ export interface StorefrontData {
     collectionId: string,
     locales: readonly string[],
   ): Promise<Readonly<Record<string, string>>>;
+  /**
+   * A page addressed by its handle in another language (**B59-004**).
+   *
+   * The third of these, optional like the rest. A page has a publication rule,
+   * so the reader behind it repeats `status = 'published'`: a translated
+   * address must not open a door the unprefixed one keeps shut.
+   */
+  pageByTranslatedHandle?(
+    handle: string,
+    locales: readonly string[],
+  ): Promise<PageRow | null>;
+  /** What this page is called per language, for `hreflang` (**B59-004**). */
+  handlesOfPage?(
+    pageId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>>;
   translationsOfEntity?(
     table: TranslationTable,
     ownerIds: readonly string[],
