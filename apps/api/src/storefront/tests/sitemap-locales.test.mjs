@@ -478,3 +478,160 @@ test('a store with no other languages never asks about translated pages', async 
   assert.equal(row, null);
   assert.deepEqual(seen, []);
 });
+
+// --- articles, two handles in one address (B61-004) --------------------------
+
+const POSTS = [
+  { id: 'bp_1', handle: 'caring-for-linen', blog_handle: 'news', updated_at: '2026-08-06' },
+  { id: 'bp_2', handle: 'summer-linen', blog_handle: 'news', updated_at: '2026-08-07' },
+];
+
+const POST_HANDLES = [{ owner_id: 'bp_1', locale: 'fr-CA', value: 'prendre-soin-du-lin' }];
+
+const runArticles = (locales, { rows = POSTS, handles = POST_HANDLES } = {}) => {
+  const { seen, executor } = guardedRecorder((index) =>
+    index === 0 ? [SHOP(locales)] : index === 1 ? rows : handles,
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  return withRequestContext(storefrontContext(STORE), () => data.sitemapEntries('article')).then(
+    (entries) => ({ seen, entries, locs: entries.map((entry) => entry.loc) }),
+  );
+};
+
+test('an article sitemap moves the POST segment and keeps the BLOG segment', async () => {
+  /**
+   * The dual-handle decision, as a file: `news` in both languages, the post
+   * handle in its own. A `/fr-ca/blogs/nouvelles/…` here would be a URL no
+   * router serves, because a blog has no translated address.
+   */
+  const { locs } = await runArticles(['en', 'fr-CA']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/blogs/news/caring-for-linen',
+    'https://demo.stores.example/fr-ca/blogs/news/prendre-soin-du-lin',
+    'https://demo.stores.example/blogs/news/summer-linen',
+    'https://demo.stores.example/fr-ca/blogs/news/summer-linen',
+  ]);
+});
+
+test('neither 301 is listed for an article either', async () => {
+  const { locs } = await runArticles(['en', 'fr-CA']);
+
+  assert.ok(
+    !locs.includes('https://demo.stores.example/fr-ca/blogs/news/caring-for-linen'),
+    locs.join('\n'),
+  );
+  assert.ok(
+    locs.every((loc) => !loc.includes('/en/blogs/')),
+    locs.join('\n'),
+  );
+});
+
+test('a SCHEDULED post is listed in no language at all', async () => {
+  /**
+   * `published` is not `live`, and a sitemap is the worst place to confuse
+   * them — announcing an embargoed post early, now in two languages. The date
+   * predicate is SQL rather than a bound value, so it is read off the text.
+   */
+  const { seen } = await runArticles(['en', 'fr-CA']);
+
+  assert.match(seen[1].sql, /`p`\.`published_at` <= CURRENT_TIMESTAMP\(3\)/);
+  assert.match(seen[1].sql, /`p`\.`published_at` IS NOT NULL/);
+  assert.match(seen[1].sql, /`p`\.`deleted_at` IS NULL/);
+  assert.match(seen[1].sql, /`b`\.`deleted_at` IS NULL/);
+});
+
+test('an article carries alternates that keep the blog segment', async () => {
+  const { entries } = await runArticles(['en', 'fr-CA']);
+
+  assert.deepEqual(entries[0].alternates, [
+    { hreflang: 'en', href: 'https://demo.stores.example/blogs/news/caring-for-linen' },
+    {
+      hreflang: 'fr-CA',
+      href: 'https://demo.stores.example/fr-ca/blogs/news/prendre-soin-du-lin',
+    },
+    { hreflang: 'x-default', href: 'https://demo.stores.example/blogs/news/caring-for-linen' },
+  ]);
+  assert.equal(entries[0].priority, 0.6, 'the priority articles have always had');
+});
+
+test('a post under a DIFFERENT blog keeps its own blog segment', async () => {
+  /**
+   * The per-row base path, which is what makes an article different from every
+   * entity before it: two posts in two blogs must not borrow each other's
+   * container.
+   */
+  const { locs } = await runArticles(['en', 'fr-CA'], {
+    rows: [
+      { id: 'bp_1', handle: 'caring-for-linen', blog_handle: 'news', updated_at: '2026-08-06' },
+      { id: 'bp_3', handle: 'lookbook', blog_handle: 'style', updated_at: '2026-08-07' },
+    ],
+  });
+
+  assert.ok(locs.includes('https://demo.stores.example/fr-ca/blogs/style/lookbook'), locs.join('\n'));
+  assert.ok(
+    locs.every((loc) => !loc.includes('/blogs/news/lookbook')),
+    locs.join('\n'),
+  );
+});
+
+test('a monolingual shop’s article file is what it always was', async () => {
+  const { entries, locs, seen } = await runArticles(['en']);
+
+  assert.deepEqual(locs, [
+    'https://demo.stores.example/blogs/news/caring-for-linen',
+    'https://demo.stores.example/blogs/news/summer-linen',
+  ]);
+  assert.equal(entries[0].alternates, undefined);
+  assert.equal(seen.length, 2, 'and no translations query at all');
+});
+
+test('the translated post handles come back in one query, published only', async () => {
+  const { seen } = await runArticles(['en', 'fr-CA']);
+
+  assert.equal(seen.length, 3, 'store, posts, handles');
+  assert.match(seen[2].sql, /`blog_posts_translations`/);
+  assert.match(seen[2].sql, /`owner_id` IN \(\?, \?\)/);
+  assert.ok(seen[2].parameters.includes('published'), seen[2].parameters.join(','));
+  assert.ok(seen[2].parameters.includes('handle'));
+  assert.ok(!seen[2].parameters.includes('en'), 'the default has no translated address');
+});
+
+test('an article addressed by its translated handle repeats EVERY visibility rule', async () => {
+  /**
+   * The one that matters most in this batch. The source lookup carries four
+   * conditions — the blog's handle, `status = 'published'`, `LIVE_ARTICLE`,
+   * and two `deleted_at` checks — and the translated lookup must carry all of
+   * them, not merely the join. Anything less is a second door into a post the
+   * first one refuses to serve.
+   */
+  const { seen, executor } = guardedRecorder([
+    { id: 'bp_1', handle: 'caring-for-linen', title: 'Caring for linen' },
+  ]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.articleByTranslatedHandle('news', 'prendre-soin-du-lin', ['fr-CA']),
+  );
+
+  assert.equal(row.id, 'bp_1');
+  assert.equal(row.handle, 'caring-for-linen', 'the SOURCE handle, which the alternates need');
+  assert.match(seen[0].sql, /`blog_posts_translations`/);
+  assert.match(seen[0].sql, /`a`\.\*/, 'the alias, not a second copy of the schema');
+  assert.match(seen[0].sql, /`a`\.`published_at` <= CURRENT_TIMESTAMP\(3\)/);
+  assert.match(seen[0].sql, /`a`\.`deleted_at` IS NULL/);
+  assert.match(seen[0].sql, /`b`\.`deleted_at` IS NULL/);
+  assert.ok(seen[0].parameters.includes('news'), 'matched on the blog’s SOURCE handle');
+  assert.ok(seen[0].parameters.includes('published'));
+  assert.ok(seen[0].parameters.includes('prendre-soin-du-lin'));
+});
+
+test('a store with no other languages never asks about translated articles', async () => {
+  const { seen, executor } = guardedRecorder([]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const row = await withRequestContext(storefrontContext(STORE), () =>
+    data.articleByTranslatedHandle('news', 'prendre-soin-du-lin', []),
+  );
+
+  assert.equal(row, null);
+  assert.deepEqual(seen, []);
+});

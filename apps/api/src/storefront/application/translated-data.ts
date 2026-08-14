@@ -198,6 +198,21 @@ export function translatedData(
    */
   const PAGE_FIELDS = ['title', 'body', 'handle'] as const;
 
+  /**
+   * A post's fields, `handle` among them from Batch 62 (**B61-004**).
+   *
+   * The blog's index, the prev/next links and every search result build their
+   * URLs from this field, so they all move to the French address together —
+   * and they all keep the blog's source handle, which is the segment this
+   * batch deliberately does not translate.
+   */
+  const ARTICLE_FIELDS = ['title', 'body', 'excerpt', 'handle'] as const;
+
+  const translateArticle = async (row: ArticleRow | null): Promise<ArticleRow | null> =>
+    translateOneRow('blog_posts_translations', row, [
+      ...ARTICLE_FIELDS,
+    ]) as Promise<ArticleRow | null>;
+
   const translatePage = async (row: PageRow | null): Promise<PageRow | null> =>
     translateOneRow('pages_translations', row, [...PAGE_FIELDS]) as Promise<PageRow | null>;
 
@@ -282,9 +297,7 @@ export function translatedData(
         ),
         pages: await translateRows('pages_translations', results.pages, [...PAGE_FIELDS]),
         articles: await translateRows('blog_posts_translations', results.articles, [
-          'title',
-          'body',
-          'excerpt',
+          ...ARTICLE_FIELDS,
         ]),
       };
     },
@@ -395,12 +408,21 @@ export function translatedData(
       );
     },
 
-    articleByHandle: async (blogHandle, handle) =>
-      translateOneRow(
-        'blog_posts_translations',
-        await data.articleByHandle(blogHandle, handle),
-        ['title', 'body', 'excerpt'],
-      ) as Promise<ArticleRow | null>,
+    /**
+     * The article at this address, in this language (**B61-004**).
+     *
+     * Fourth entity, same rule, with one difference that is the whole of the
+     * dual-handle decision: `blogHandle` is matched against the blog's SOURCE
+     * handle in both lookups, because a blog has no translated address. Only
+     * the post segment moves.
+     */
+    articleByHandle: async (blogHandle, handle) => {
+      const bySource = await data.articleByHandle(blogHandle, handle);
+      if (bySource) return translateArticle(bySource);
+
+      const byTranslation = await data.articleByTranslatedHandle?.(blogHandle, handle, chain);
+      return byTranslation ? translateArticle(byTranslation) : null;
+    },
 
     /**
      * A blog's index, typed synchronous and actually a promise — the loader
@@ -408,7 +430,7 @@ export function translatedData(
      */
     articlesOfBlog: (blogId) =>
       Promise.resolve(data.articlesOfBlog(blogId)).then((rows) =>
-        translateRows('blog_posts_translations', rows, ['title', 'body', 'excerpt']),
+        translateRows('blog_posts_translations', rows, [...ARTICLE_FIELDS]),
       ) as unknown as readonly ArticleRow[],
   };
 }

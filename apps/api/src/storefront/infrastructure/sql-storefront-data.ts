@@ -591,6 +591,80 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   /**
+   * An article addressed by its POST handle in another language (**B61-004**).
+   *
+   * The blog segment is the blog's SOURCE handle, deliberately — see the
+   * dual-handle decision. A blog offers only `title` for translation
+   * (`BLOG_TRANSLATABLE_FIELDS`), so a translated blog handle cannot exist and
+   * `/fr-ca/blogs/{blog}/{post}` carries one translated segment at most. When
+   * blogs get their own address unit this reader gains a second lookup and
+   * every post address under a renamed blog needs a 301; that cost belongs to
+   * that batch and is written down rather than discovered.
+   *
+   * Every condition the source lookup carries is repeated — the blog's handle,
+   * `a.status = 'published'`, `LIVE_ARTICLE('a')`, and both `deleted_at`
+   * checks. **B61-002** is the whole reason: an article can be SCHEDULED, so a
+   * translated address that forgot `LIVE_ARTICLE` would publish an embargoed
+   * post early, in French, through a door the English address keeps shut until
+   * the hour the merchant chose.
+   */
+  async articleByTranslatedHandle(
+    blogHandle: string,
+    handle: string,
+    locales: readonly string[],
+  ): Promise<ArticleRow | null> {
+    if (locales.length === 0) return null;
+
+    const row = await this.query
+      .table<Row>('blog_posts', { alias: 'a' })
+      .select(star('a'))
+      .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
+      .join(
+        'blog_posts_translations',
+        and(
+          compare(col('t.store_id'), '=', col('a.store_id')),
+          compare(col('t.owner_id'), '=', col('a.id')),
+          compare(col('t.field'), '=', 'handle'),
+          compare(col('t.status'), '=', 'published'),
+          compare(col('t.value'), '=', handle),
+        ),
+        't',
+      )
+      .whereIn('t.locale', [...locales])
+      .where('b.handle', blogHandle)
+      .where('a.status', 'published')
+      .whereCondition(LIVE_ARTICLE('a'))
+      .whereNull('a.deleted_at')
+      .whereNull('b.deleted_at')
+      .first();
+
+    return row ? toArticle(row) : null;
+  }
+
+  /** What this post is called, per language, for `hreflang` (**B61-004**). */
+  async handlesOfArticle(
+    articleId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+
+    const rows = await this.query
+      .table<Row>('blog_posts_translations')
+      .select('locale', 'value')
+      .where('owner_id', articleId)
+      .where('field', 'handle')
+      .where('status', 'published')
+      .whereIn('locale', [...locales])
+      .get();
+
+    return Object.fromEntries(
+      rows
+        .filter((row) => String(row.value ?? '').trim() !== '')
+        .map((row) => [String(row.locale), String(row.value)]),
+    );
+  }
+
+  /**
    * Relations return promises through a synchronous signature.
    *
    * Drops read these while a template renders, and the engine awaits any
@@ -2300,7 +2374,7 @@ export class SqlStorefrontData implements StorefrontData {
        * post 404s, so listing one would be pointing a crawler at a 404.
        */
       case 'article':
-        return this.articleUrls(origin);
+        return this.articleUrls(origin, shop.enabledLocales ?? []);
       case 'blog':
         return this.urlsFrom('blogs', `/blogs/`, origin, [], 0.5);
       default:
@@ -2317,10 +2391,18 @@ export class SqlStorefrontData implements StorefrontData {
    * make two thousand-and-one queries to build one sitemap a crawler reads
    * twice a day.
    */
-  private async articleUrls(origin: string): Promise<readonly SitemapEntry[]> {
+  private async articleUrls(
+    origin: string,
+    locales: readonly string[],
+  ): Promise<readonly SitemapEntry[]> {
     const rows = await this.query
       .table<Row>('blog_posts', { alias: 'p' })
-      .select(col('p.handle'), as(col('b.handle'), 'blog_handle'), col('p.updated_at'))
+      .select(
+        col('p.id'),
+        col('p.handle'),
+        as(col('b.handle'), 'blog_handle'),
+        col('p.updated_at'),
+      )
       .join('blogs', compare(col('b.id'), '=', col('p.blog_id')), 'b')
       .where('p.status', 'published')
       /**
@@ -2340,11 +2422,21 @@ export class SqlStorefrontData implements StorefrontData {
       .limit(50000)
       .get();
 
-    return rows.map((row) => ({
-      loc: `${origin}/blogs/${String(row.blog_handle)}/${String(row.handle)}`,
-      lastmod: row.updated_at as string | null,
-      priority: 0.6,
-    }));
+    /**
+     * The blog segment comes off each row and stays on the SOURCE handle in
+     * every language — the dual-handle decision (**B61-004**). Only the post
+     * segment translates, so a French reader lands on
+     * `/fr-ca/blogs/news/prendre-soin-du-lin`.
+     */
+    const translated = await this.translatedHandlesOf('blog_posts_translations', rows, locales);
+    return localisedSitemapEntries(
+      rows,
+      translated,
+      origin,
+      (row) => `/blogs/${String(row.blog_handle)}/`,
+      locales,
+      0.6,
+    );
   }
 
   /**
@@ -2461,7 +2553,11 @@ export class SqlStorefrontData implements StorefrontData {
    * translate English into English.
    */
   private async translatedHandlesOf(
-    table: 'products_translations' | 'collections_translations' | 'pages_translations',
+    table:
+      | 'products_translations'
+      | 'collections_translations'
+      | 'pages_translations'
+      | 'blog_posts_translations',
     rows: readonly Row[],
     locales: readonly string[],
   ): Promise<Map<string, Record<string, string>>> {
@@ -2493,7 +2589,11 @@ export class SqlStorefrontData implements StorefrontData {
    * buys is that the tenancy guard can still see what this file touches.
    */
   private async handlesFrom(
-    table: 'products_translations' | 'collections_translations' | 'pages_translations',
+    table:
+      | 'products_translations'
+      | 'collections_translations'
+      | 'pages_translations'
+      | 'blog_posts_translations',
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly Row[]> {
@@ -2519,6 +2619,15 @@ export class SqlStorefrontData implements StorefrontData {
       case 'pages_translations':
         return this.query
           .table<Row>('pages_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+      case 'blog_posts_translations':
+        return this.query
+          .table<Row>('blog_posts_translations')
           .select('owner_id', 'locale', 'value')
           .whereIn('owner_id', [...ownerIds])
           .where('field', 'handle')
@@ -2575,7 +2684,15 @@ function localisedSitemapEntries(
   rows: readonly Row[],
   translated: ReadonlyMap<string, Record<string, string>>,
   origin: string,
-  prefix: string,
+  /**
+   * What comes before the handle — `/products/`, or a function of the row.
+   *
+   * A function because an article's address contains a second handle that is
+   * not its own: `/blogs/{blog}/{post}`. The blog segment comes off the row
+   * rather than off the entity, and it is the SOURCE handle in every language
+   * (**B61-004**, and see the dual-handle decision).
+   */
+  prefix: string | ((row: Row) => string),
   locales: readonly string[],
   priority: number,
 ): readonly SitemapEntry[] {
@@ -2583,12 +2700,13 @@ function localisedSitemapEntries(
   const entries: SitemapEntry[] = [];
 
   for (const row of rows) {
+    const base = typeof prefix === 'string' ? prefix : prefix(row);
     const source = String(row.handle);
     const byLocale = translated.get(String(row.id)) ?? {};
     const addressIn = (locale: string) =>
       locale === defaultLocale
-        ? `${origin}${prefix}${source}`
-        : `${origin}/${locale.toLowerCase()}${prefix}${byLocale[locale] ?? source}`;
+        ? `${origin}${base}${source}`
+        : `${origin}/${locale.toLowerCase()}${base}${byLocale[locale] ?? source}`;
 
     /**
      * The alternates every entry carries, computed once per record: each

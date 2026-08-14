@@ -1190,7 +1190,7 @@ export class StorefrontHandler {
     if (prefix !== '' && addressed) {
       const here = addressed.handles[locale];
       if (here && here !== match.handle) {
-        const moved = `${prefix}/${addressed.segment}/${here}`;
+        const moved = `${prefix}${addressed.basePath}/${here}`;
         return {
           status: 301,
           headers: {
@@ -1349,7 +1349,7 @@ export class StorefrontHandler {
        */
       (alternate) => {
         if (!addressed) return canonicalPath(match);
-        return `/${addressed.segment}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
+        return `${addressed.basePath}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
       },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
@@ -1523,9 +1523,9 @@ export class StorefrontHandler {
   /**
    * The record this URL addresses and what it is called in every language.
    *
-   * Three page types have a translated address — a product since Batch 58, a
-   * collection since Batch 60, a page since Batch 61 — and each needs the same
-   * two answers: the
+   * Four page types have a translated address — a product since Batch 58, a
+   * collection since Batch 60, a page since Batch 61, an article since Batch 62
+   * — and each needs the same two answers: the
    * SOURCE handle, so an alternate for a language with no translation names a
    * URL that resolves, and the handle per language, so the 301 and the
    * alternates agree about where each version lives.
@@ -1544,7 +1544,15 @@ export class StorefrontHandler {
     locale: string,
     languages: StoreLanguages,
   ): Promise<{
-    readonly segment: 'products' | 'collections' | 'pages';
+    /**
+     * What comes before the handle in this record's address.
+     *
+     * A string rather than an entity name because an article's address is
+     * `/blogs/{blog}/{post}` — the segment in front of the post handle
+     * contains a second record's handle, and it is that blog's SOURCE handle
+     * in every language (**B61-004**, the dual-handle decision).
+     */
+    readonly basePath: string;
     readonly sourceHandle: string;
     readonly handles: Readonly<Record<string, string>>;
   } | null> {
@@ -1558,7 +1566,7 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        segment: 'products',
+        basePath: '/products',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfProduct?.(row.id, languages.locales)) ?? {},
       };
@@ -1572,7 +1580,7 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        segment: 'collections',
+        basePath: '/collections',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfCollection?.(row.id, languages.locales)) ?? {},
       };
@@ -1597,9 +1605,34 @@ export class StorefrontHandler {
       if (!row) return null;
 
       return {
-        segment: 'pages',
+        basePath: '/pages',
         sourceHandle: row.handle,
         handles: (await store.data.handlesOfPage?.(row.id, languages.locales)) ?? {},
+      };
+    }
+
+    /**
+     * An article, whose address carries TWO handles (**B61-004**).
+     *
+     * `match.parentHandle` is the blog and stays on its source handle in every
+     * language, because a blog offers only `title` for translation and so has
+     * no translated address to move to. That is the dual-handle decision, and
+     * it is what makes the base path a per-record string: the French address
+     * of this post is `/fr-ca/blogs/news/prendre-soin-du-lin`, not
+     * `/fr-ca/blogs/nouvelles/…`.
+     */
+    if (match.pageType === 'article' && match.parentHandle) {
+      const blogHandle = match.parentHandle;
+      const row =
+        (await store.data.articleByHandle(blogHandle, match.handle)) ??
+        (await store.data.articleByTranslatedHandle?.(blogHandle, match.handle, [locale])) ??
+        null;
+      if (!row) return null;
+
+      return {
+        basePath: `/blogs/${blogHandle}`,
+        sourceHandle: row.handle,
+        handles: (await store.data.handlesOfArticle?.(row.id, languages.locales)) ?? {},
       };
     }
 

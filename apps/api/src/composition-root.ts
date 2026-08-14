@@ -2698,6 +2698,14 @@ export async function bootstrap(): Promise<Platform> {
           new SqlSeoRepository(executor, 'blog_posts_seo', dialect),
           new SqlTranslationRepository(executor, 'blog_posts_translations', dialect),
           localesHere,
+          /**
+           * A translated post address moves like any other (**B61-004**).
+           *
+           * The same writer products, collections and pages use, so every
+           * `/fr-ca/…` rule this platform records is written by one thing and
+           * labelled the same way.
+           */
+          recordSystemRedirect,
         ),
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with

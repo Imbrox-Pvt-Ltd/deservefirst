@@ -107,8 +107,23 @@ test('every read of posts in this file also applies the rule', () => {
   }
   if (current) methods.push(current.join('\n'));
 
+  /**
+   * `blog_posts`, not `blog_posts_translations` (**B62-002**).
+   *
+   * The satellites are named after the table they hang off, so a plain
+   * `includes('blog_posts')` matched a read of `blog_posts_translations` —
+   * which selects a merchant's translated handles, filters on the
+   * TRANSLATION's `status = 'published'`, and has no `published_at` to apply a
+   * date to. The rule reported a violation for a statement that reads no posts
+   * at all.
+   *
+   * Narrowed rather than exempted, for the reason B56-003 gives: an allowlist
+   * entry hides the next real one behind it. `(?!_)` keeps every read of the
+   * posts table — adapter chain or template literal — and drops the three
+   * satellites named after it.
+   */
   const reads = methods.filter(
-    (method) => method.includes('blog_posts') && /'published'/.test(method),
+    (method) => /blog_posts(?!_)/.test(method) && /'published'/.test(method),
   );
 
   assert.ok(reads.length >= 3, `found ${reads.length} statements reading published posts`);

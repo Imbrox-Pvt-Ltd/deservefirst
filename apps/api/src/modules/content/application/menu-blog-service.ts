@@ -233,11 +233,20 @@ export class BlogService {
 export const BLOG_TITLE_MAX = 255;
 
 /**
- * The fields a BlogPost may be translated in (**B53-005**), from the resource —
- * minus `handle`, which is an address and waits for its router (**B57-004**).
+ * The fields a BlogPost may be translated in (**B53-005**), from the resource.
+ *
+ * **`handle` is offered again from Batch 62** (**B61-004**). It was withheld
+ * from Batch 57 to Batch 61 because a merchant could otherwise type an address
+ * the storefront never served. It comes back only now that a translated
+ * article address has all four parts §37.6 asks for AND the dual-handle
+ * question is answered: an article lives at `/blogs/{blog}/{post}`, and only
+ * the POST segment translates. The blog segment stays on the blog's source
+ * handle in every language, because a blog offers only `title` for
+ * translation — see `BLOG_TRANSLATABLE_FIELDS` — so a translated blog handle
+ * cannot exist to move to. Blogs and policies still withhold `handle`.
  */
 export const BLOG_POST_TRANSLATABLE_FIELDS: readonly string[] = blogPostResource.fields
-  .filter((field) => field.translatable && field.name !== 'handle')
+  .filter((field) => field.translatable)
   .map((field) => field.name);
 
 export class BlogPostService {
@@ -257,6 +266,16 @@ export class BlogPostService {
     /** This post's other languages, and the store's list (**B53-005**). */
     private readonly translations?: TranslationPort,
     private readonly storeLocales?: StoreLocalesPort,
+    /**
+     * Where a moved TRANSLATED address is recorded (**B61-004**).
+     *
+     * The writer products, collections and pages already share —
+     * `recordSystemRedirect` in the composition root — so the rule lands
+     * marked `bySystem` and the redirects screen says **Automatic**
+     * (**B58-007**), and the swallowed-refusal path exists once rather than
+     * four times (**B60-003**).
+     */
+    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
   ) {}
 
   /**
@@ -272,13 +291,48 @@ export class BlogPostService {
     return readTranslations(this.translationSubject(post), id, locale);
   }
 
+  /**
+   * Saves this post's text in one language (**B53-005**, **B61-004**).
+   *
+   * A translated handle is an ADDRESS, so moving it leaves a redirect — the
+   * rule products, collections and pages already follow. The old address is
+   * built from the SAME blog segment as the new one, because the blog segment
+   * does not translate: `/fr-ca/blogs/news/ancien` → `/fr-ca/blogs/news/nouveau`.
+   *
+   * Only when a handle that already existed MOVES. A first translation creates
+   * an address rather than moving one, and clearing one records nothing
+   * either: the source handle keeps resolving under the prefix by the router's
+   * own rule.
+   *
+   * A post whose blog has been deleted records nothing at all — there is no
+   * address to keep alive when the container is gone, and `storefrontPath`
+   * already treats that case as an orphan rather than a URL.
+   */
   async saveTranslations(
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const post = await this.get(id);
-    return writeTranslations(this.translationSubject(post), id, locale, values);
+
+    const before = this.translations ? await this.translations.forOwner(id, locale) : {};
+
+    const saved = await writeTranslations(this.translationSubject(post), id, locale, values);
+
+    const was = before.handle?.value?.trim() ?? '';
+    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
+    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+      const blog = await this.blogs.findById(post.blogId);
+      if (blog) {
+        const prefix = locale.trim().toLowerCase();
+        await this.recordRedirect(
+          `/${prefix}/blogs/${blog.handle}/${was}`,
+          `/${prefix}/blogs/${blog.handle}/${now}`,
+        );
+      }
+    }
+
+    return saved;
   }
 
   private translationSubject(post: BlogPost): TranslationSubject {

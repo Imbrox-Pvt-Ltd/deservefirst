@@ -164,6 +164,23 @@ export interface StorefrontData {
     pageId: string,
     locales: readonly string[],
   ): Promise<Readonly<Record<string, string>>>;
+  /**
+   * An article addressed by its POST handle in another language (**B61-004**).
+   *
+   * The blog segment is the blog's SOURCE handle in every language — a blog
+   * offers only `title` for translation, so an article's address carries at
+   * most one translated segment. See the dual-handle decision.
+   */
+  articleByTranslatedHandle?(
+    blogHandle: string,
+    handle: string,
+    locales: readonly string[],
+  ): Promise<ArticleRow | null>;
+  /** What this post is called per language, for `hreflang` (**B61-004**). */
+  handlesOfArticle?(
+    articleId: string,
+    locales: readonly string[],
+  ): Promise<Readonly<Record<string, string>>>;
   translationsOfEntity?(
     table: TranslationTable,
     ownerIds: readonly string[],
