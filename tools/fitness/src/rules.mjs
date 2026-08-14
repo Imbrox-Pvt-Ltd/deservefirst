@@ -1249,6 +1249,22 @@ const WORKSPACE_MANIFESTS = [
 const I18N_DIR = 'packages/ui/src/i18n';
 const BASE_CATALOGUE = `${I18N_DIR}/en.ts`;
 
+/**
+ * The SHOPPER's catalogue, which is a different table for a different audience
+ * (**B67-002**).
+ *
+ * The platform-rendered checkout is not the admin and not a theme: it is served
+ * by the API, which cannot import the React admin bundle for a string table.
+ * So it has its own `EN`/`FR` in one file — and this rule, which knew about
+ * exactly one catalogue, reported all forty-nine of its keys as missing.
+ *
+ * Taught rather than exempted, for the reason B56-003 and B62-002 give: an
+ * allowlist entry would hide the next real violation on the same page. A file
+ * that reaches for `shopperMessage` is checked against THIS table; everything
+ * else is still checked against the admin's.
+ */
+const SHOPPER_CATALOGUE = 'apps/api/src/storefront/application/shopper-messages.ts';
+
 /** The keys a catalogue file defines, as `'some.key':` at one indent level. */
 function catalogueKeys(text) {
   return new Set([...text.matchAll(/^\s{2}'([a-zA-Z0-9._]+)':/gm)].map((match) => match[1]));
@@ -1294,21 +1310,40 @@ export const translationKeysResolve = {
 
     const defined = catalogueKeys(base.text);
 
+    /**
+     * The shopper catalogue's own `EN` block — the base its readers fall back
+     * to, exactly as `en.ts` is the admin's.
+     */
+    const shopper = sources.find((source) => source.relativePath === SHOPPER_CATALOGUE);
+    const shopperDefined = shopper
+      ? catalogueKeys((/const EN: Catalogue = \{[\s\S]*?\n\};/.exec(shopper.text) ?? [''])[0])
+      : new Set();
+
     for (const source of sources) {
       // The catalogues themselves, and the translator that reads them, are
       // where keys are DEFINED and described — not where they are asked for.
       if (source.relativePath.startsWith(I18N_DIR)) continue;
+      if (source.relativePath === SHOPPER_CATALOGUE) continue;
+
+      /**
+       * Which table this file's `t()` resolves against. A page that imports
+       * `shopperMessage` is talking to a shopper, and its keys live in the
+       * shopper catalogue rather than in the admin's.
+       */
+      const usesShopper = source.text.includes('shopperMessage');
+      const table = usesShopper ? shopperDefined : defined;
+      const catalogue = usesShopper ? SHOPPER_CATALOGUE : BASE_CATALOGUE;
 
       for (const match of source.text.matchAll(/\bt\(\s*['"`]([a-zA-Z0-9._]+)['"`]/g)) {
         const key = match[1];
-        if (defined.has(key)) continue;
+        if (table.has(key)) continue;
 
         violations.push(
           violation(
             source.relativePath,
             lineOf(source.text, match.index),
             'translation-keys-resolve',
-            `asks for the translation key "${key}", which ${BASE_CATALOGUE} does not define. ` +
+            `asks for the translation key "${key}", which ${catalogue} does not define. ` +
               'The fallback chain ends at `en` and returns the key itself, so this renders the ' +
               'raw identifier on a merchant\'s screen in every language (§4.9.1 / R20)',
           ),

@@ -23,6 +23,7 @@
 import { branding } from '@deservefirst/config';
 
 import { escapeHtml } from '../engine';
+import { shopperMessage } from './shopper-messages';
 
 export interface CheckoutLineView {
   readonly title: string;
@@ -83,7 +84,24 @@ export interface CheckoutPageView {
    * and silently did nothing. The page keeps the shopper where they are.
    */
   readonly rootPath?: string;
+  /**
+   * The language this shopper is buying in (**B66-004**).
+   *
+   * Empty falls back to English, which is what every store got before Batch 67
+   * — this page was English literals from the day it was written, and a
+   * catalogue arriving does not change what an unprefixed shop shows.
+   */
+  readonly locale?: string;
 }
+
+/**
+ * A label the shopper reads, from the catalogue rather than from a literal.
+ *
+ * Bound once per render because every string on the page needs the same
+ * locale, and threading it through forty call sites is how one of them ends up
+ * in English (**B66-004**).
+ */
+type Words = (key: string, values?: Readonly<Record<string, string | number>>) => string;
 
 /**
  * Minor units as the customer reads them.
@@ -105,15 +123,18 @@ export function money(minor: number, currency: string): string {
  *
  * The domain names these for programmers — `shipping_rate`, `payment_method`.
  * Showing those to somebody trying to buy a shirt would be rude and useless.
+ * The words moved to the catalogue in Batch 67 (**B66-004**); what stays here
+ * is the mapping from a domain code to a key, because that pairing belongs to
+ * the page rather than to the language.
  */
-const MISSING_LABELS: Readonly<Record<string, string>> = {
-  lines: 'There is nothing in this order.',
-  email: 'Enter an email address so we can send your confirmation.',
-  shipping_address: 'Enter the address this should be delivered to.',
-  phone: 'Add a phone number — the shop needs to ring you about collection.',
-  shipping_rate: 'Choose how you would like this delivered.',
-  tax: 'This store has not finished setting up tax. Please contact them.',
-  payment_method: 'Choose how you would like to pay.',
+const MISSING_KEYS: Readonly<Record<string, string>> = {
+  lines: 'checkout.missing.lines',
+  email: 'checkout.missing.email',
+  shipping_address: 'checkout.missing.shipping_address',
+  phone: 'checkout.missing.phone',
+  shipping_rate: 'checkout.missing.shipping_rate',
+  tax: 'checkout.missing.tax',
+  payment_method: 'checkout.missing.payment_method',
 };
 
 const STYLES = `
@@ -168,6 +189,10 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
    */
   const action = `${escapeHtml(view.rootPath ?? '')}/checkout/${token}`;
   const address = view.address ?? {};
+  const locale = view.locale ?? '';
+  const t: Words = (key, values) => shopperMessage(locale, key, values);
+  /** The document's own language, so a screen reader reads French as French. */
+  const lang = escapeHtml((locale === '' ? 'en' : locale).toLowerCase());
 
   const lines = view.lines
     .map(
@@ -179,14 +204,14 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
 
   const chosenRate = view.rates.find((rate) => rate.code === view.chosenRateCode);
   const shippingRow = chosenRate
-    ? `<div class="row"><span>Delivery — ${escapeHtml(chosenRate.name)}</span>
+    ? `<div class="row"><span>${escapeHtml(t('checkout.deliveryLine', { name: chosenRate.name }))}</span>
        <span>${escapeHtml(money(chosenRate.totalMinor, view.currency))}</span></div>`
     : '';
 
   const taxRow =
     view.taxMinor === null
       ? ''
-      : `<div class="row"><span>Tax</span><span>${escapeHtml(money(view.taxMinor, view.currency))}</span></div>`;
+      : `<div class="row"><span>${escapeHtml(t('checkout.tax'))}</span><span>${escapeHtml(money(view.taxMinor, view.currency))}</span></div>`;
 
   /**
    * Shown as its own line, named by the code that caused it.
@@ -197,7 +222,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
    */
   const discountRow =
     view.discountMinor > 0
-      ? `<div class="row"><span>Discount — ${escapeHtml(view.discountCode ?? '')}</span>
+      ? `<div class="row"><span>${escapeHtml(t('checkout.discountLine', { code: view.discountCode ?? '' }))}</span>
          <span>−${escapeHtml(money(view.discountMinor, view.currency))}</span></div>`
       : '';
 
@@ -213,7 +238,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
 
   const total =
     orderTotalMinor !== null
-      ? `<div class="row total"><span>Total</span>
+      ? `<div class="row total"><span>${escapeHtml(t('checkout.total'))}</span>
          <span>${escapeHtml(money(orderTotalMinor, view.currency))}</span></div>`
       : '';
 
@@ -227,15 +252,17 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
    */
   const giftCardRow =
     view.giftCardMinor > 0
-      ? `<div class="row"><span>Gift card${
-          view.giftCardLastFour ? ` — •••• ${escapeHtml(view.giftCardLastFour)}` : ''
-        }</span>
+      ? `<div class="row"><span>${escapeHtml(
+          view.giftCardLastFour
+            ? t('checkout.giftCardLineNamed', { lastFour: view.giftCardLastFour })
+            : t('checkout.giftCardLine'),
+        )}</span>
          <span>−${escapeHtml(money(view.giftCardMinor, view.currency))}</span></div>`
       : '';
 
   const dueRow =
     view.giftCardMinor > 0 && view.payableMinor !== null
-      ? `<div class="row total"><span>Left to pay</span>
+      ? `<div class="row total"><span>${escapeHtml(t('checkout.leftToPay'))}</span>
          <span>${escapeHtml(money(view.payableMinor, view.currency))}</span></div>`
       : '';
 
@@ -265,60 +292,66 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
 
   const todo =
     view.missing.length > 0
-      ? `<div class="todo"><strong>Before you can place this order:</strong><ul>${view.missing
-          .map((piece) => `<li>${escapeHtml(MISSING_LABELS[piece] ?? piece)}</li>`)
+      ? `<div class="todo"><strong>${escapeHtml(t('checkout.todo.title'))}</strong><ul>${view.missing
+          .map(
+            (piece) =>
+              `<li>${escapeHtml(MISSING_KEYS[piece] ? t(MISSING_KEYS[piece]!) : piece)}</li>`,
+          )
           .join('')}</ul></div>`
       : '';
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkout &middot; ${platform}</title>
+<title>${escapeHtml(t('checkout.title'))} &middot; ${platform}</title>
 <meta name="robots" content="noindex, nofollow">
 <style>${STYLES}</style>
 </head>
 <body>
 <main>
-  <h1>Checkout</h1>
+  <h1>${escapeHtml(t('checkout.heading'))}</h1>
   ${view.error ? `<div class="notice">${escapeHtml(view.error)}</div>` : ''}
   ${todo}
 
   <section>
-    <h2 style="margin-top:0">Your order</h2>
+    <h2 style="margin-top:0">${escapeHtml(t('checkout.section.order'))}</h2>
     ${lines}
-    <div class="row"><span>Subtotal</span><span>${escapeHtml(money(view.subtotalMinor, view.currency))}</span></div>
+    <div class="row"><span>${escapeHtml(t('checkout.subtotal'))}</span><span>${escapeHtml(money(view.subtotalMinor, view.currency))}</span></div>
     ${discountRow}${shippingRow}${taxRow}${total}${giftCardRow}${dueRow}
   </section>
 
   <form method="post" action="${action}">
     <section>
-      <h2 style="margin-top:0">Contact</h2>
-      ${field('email', 'Email', view.email ?? '', 'email')}
-      <h2>Delivery address</h2>
-      ${field('name', 'Full name', String(address.name ?? ''))}
-      ${field('line1', 'Address', String(address.line1 ?? ''))}
-      ${field('line2', 'Address line 2', String(address.line2 ?? ''), 'text', false)}
-      ${field('city', 'City', String(address.city ?? ''))}
-      ${field('postalCode', 'Postcode', String(address.postalCode ?? ''), 'text', false)}
-      ${field('countryCode', 'Country code (e.g. GB)', String(address.countryCode ?? ''))}
-      ${field('phone', 'Phone (needed for collection)', String(address.phone ?? ''), 'tel', false)}
-      <button type="submit">Save contact and address</button>
-      <h2>Discount code</h2>
-      ${field('discount_code', 'Discount code', view.discountCode ?? '', 'text', false)}
-      <button type="submit">Apply code</button>
+      <h2 style="margin-top:0">${escapeHtml(t('checkout.section.contact'))}</h2>
+      ${field('email', t('checkout.field.email'), view.email ?? '', 'email')}
+      <h2>${escapeHtml(t('checkout.section.address'))}</h2>
+      ${field('name', t('checkout.field.name'), String(address.name ?? ''))}
+      ${field('line1', t('checkout.field.line1'), String(address.line1 ?? ''))}
+      ${field('line2', t('checkout.field.line2'), String(address.line2 ?? ''), 'text', false)}
+      ${field('city', t('checkout.field.city'), String(address.city ?? ''))}
+      ${field('postalCode', t('checkout.field.postalCode'), String(address.postalCode ?? ''), 'text', false)}
+      ${field('countryCode', t('checkout.field.countryCode'), String(address.countryCode ?? ''))}
+      ${field('phone', t('checkout.field.phone'), String(address.phone ?? ''), 'tel', false)}
+      <button type="submit">${escapeHtml(t('checkout.action.saveContact'))}</button>
+      <h2>${escapeHtml(t('checkout.section.discount'))}</h2>
+      ${field('discount_code', t('checkout.field.discountCode'), view.discountCode ?? '', 'text', false)}
+      <button type="submit">${escapeHtml(t('checkout.action.applyCode'))}</button>
     </section>
   </form>
 
   <form method="post" action="${action}">
     <section>
-      <h2 style="margin-top:0">Gift card</h2>
+      <h2 style="margin-top:0">${escapeHtml(t('checkout.section.giftCard'))}</h2>
       ${
         view.giftCardLastFour
-          ? `<p>Card •••• ${escapeHtml(view.giftCardLastFour)} is paying ${escapeHtml(
-              money(view.giftCardMinor, view.currency),
-            )} of this order.</p>`
+          ? `<p>${escapeHtml(
+              t('checkout.giftCard.applied', {
+                lastFour: view.giftCardLastFour,
+                amount: money(view.giftCardMinor, view.currency),
+              }),
+            )}</p>`
           : ''
       }
       ${
@@ -327,35 +360,43 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
          * a shopper takes the card back off — the same gesture the discount box
          * uses, rather than a second button that means "remove".
          */
-        field('gift_card_code', 'Gift card code', '', 'text', false)
+        field('gift_card_code', t('checkout.field.giftCardCode'), '', 'text', false)
       }
-      <button type="submit" class="secondary">${
-        view.giftCardLastFour ? 'Replace or remove card' : 'Apply gift card'
-      }</button>
+      <button type="submit" class="secondary">${escapeHtml(
+        view.giftCardLastFour
+          ? t('checkout.action.replaceGiftCard')
+          : t('checkout.action.applyGiftCard'),
+      )}</button>
     </section>
   </form>
 
   ${
     view.rates.length > 0
       ? `<form method="post" action="${action}">
-    <section><h2 style="margin-top:0">Delivery</h2>${rates}
-      <button type="submit" class="secondary">Choose delivery</button></section></form>`
-      : `<section><h2 style="margin-top:0">Delivery</h2>
-      <p>No delivery methods are available for this address yet.</p></section>`
+    <section><h2 style="margin-top:0">${escapeHtml(t('checkout.section.delivery'))}</h2>${rates}
+      <button type="submit" class="secondary">${escapeHtml(
+        t('checkout.action.chooseDelivery'),
+      )}</button></section></form>`
+      : `<section><h2 style="margin-top:0">${escapeHtml(t('checkout.section.delivery'))}</h2>
+      <p>${escapeHtml(t('checkout.delivery.none'))}</p></section>`
   }
 
   ${
     view.methods.length > 0
       ? `<form method="post" action="${action}">
-    <section><h2 style="margin-top:0">Payment</h2>${methods}
-      <button type="submit" class="secondary">Choose payment</button></section></form>`
-      : `<section><h2 style="margin-top:0">Payment</h2>
-      <p>This store has no payment methods set up yet.</p></section>`
+    <section><h2 style="margin-top:0">${escapeHtml(t('checkout.section.payment'))}</h2>${methods}
+      <button type="submit" class="secondary">${escapeHtml(
+        t('checkout.action.choosePayment'),
+      )}</button></section></form>`
+      : `<section><h2 style="margin-top:0">${escapeHtml(t('checkout.section.payment'))}</h2>
+      <p>${escapeHtml(t('checkout.payment.none'))}</p></section>`
   }
 
   <form method="post" action="${action}/place">
     <section>
-      <button type="submit"${view.missing.length > 0 ? ' disabled' : ''}>Place order</button>
+      <button type="submit"${view.missing.length > 0 ? ' disabled' : ''}>${escapeHtml(
+        t('checkout.action.placeOrder'),
+      )}</button>
     </section>
   </form>
 </main>
@@ -380,8 +421,20 @@ export function renderOrderConfirmationPage(view: {
   readonly currency: string;
   readonly instructions: string | null;
   readonly paid: boolean;
+  /**
+   * The same language the checkout that placed this order was read in
+   * (**B66-004**). A receipt arriving in another language than the page the
+   * customer just agreed to reads as somebody else's order.
+   */
+  readonly locale?: string;
+  /** Keeps "continue shopping" inside the shopper's language. */
+  readonly rootPath?: string;
 }): string {
   const platform = escapeHtml(branding.platformName);
+  const locale = view.locale ?? '';
+  const t: Words = (key, values) => shopperMessage(locale, key, values);
+  const lang = escapeHtml((locale === '' ? 'en' : locale).toLowerCase());
+  const home = escapeHtml(view.rootPath ?? '') || '/';
 
   /**
    * The card and what it left owing, shown only when there was one.
@@ -393,38 +446,40 @@ export function renderOrderConfirmationPage(view: {
    */
   const giftCardRows =
     view.giftCardMinor > 0
-      ? `<div class="row"><span>Paid by gift card</span><span>−${escapeHtml(
+      ? `<div class="row"><span>${escapeHtml(t('confirmation.paidByGiftCard'))}</span><span>−${escapeHtml(
           money(view.giftCardMinor, view.currency),
         )}</span></div>
-    <div class="row total"><span>Left to pay</span><span>${escapeHtml(
+    <div class="row total"><span>${escapeHtml(t('confirmation.leftToPay'))}</span><span>${escapeHtml(
       money(view.amountDueMinor, view.currency),
     )}</span></div>`
       : '';
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order ${escapeHtml(view.reference)} &middot; ${platform}</title>
+<title>${escapeHtml(t('confirmation.title', { reference: view.reference }))} &middot; ${platform}</title>
 <meta name="robots" content="noindex, nofollow">
 <style>${STYLES}</style>
 </head>
 <body>
 <main>
-  <h1>Thank you — your order is placed</h1>
+  <h1>${escapeHtml(t('confirmation.heading'))}</h1>
   <section>
-    <div class="row"><span>Order reference</span><strong>${escapeHtml(view.reference)}</strong></div>
-    <div class="row"><span>Total</span><span>${escapeHtml(money(view.totalMinor, view.currency))}</span></div>
+    <div class="row"><span>${escapeHtml(t('confirmation.reference'))}</span><strong>${escapeHtml(view.reference)}</strong></div>
+    <div class="row"><span>${escapeHtml(t('confirmation.total'))}</span><span>${escapeHtml(money(view.totalMinor, view.currency))}</span></div>
     ${giftCardRows}
-    <div class="row"><span>Confirmation sent to</span><span>${escapeHtml(view.email)}</span></div>
+    <div class="row"><span>${escapeHtml(t('confirmation.sentTo'))}</span><span>${escapeHtml(view.email)}</span></div>
   </section>
   ${
     view.instructions
-      ? `<section><h2 style="margin-top:0">How to pay</h2><p>${escapeHtml(view.instructions)}</p></section>`
+      ? `<section><h2 style="margin-top:0">${escapeHtml(
+          t('confirmation.howToPay'),
+        )}</h2><p>${escapeHtml(view.instructions)}</p></section>`
       : ''
   }
-  <p><a href="/">Continue shopping</a></p>
+  <p><a href="${home}">${escapeHtml(t('confirmation.continue'))}</a></p>
 </main>
 </body>
 </html>`;

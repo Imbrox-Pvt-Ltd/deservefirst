@@ -8,17 +8,21 @@
  * never break the page that takes card details — and everything on it has been
  * an English literal since it was written.
  *
- * This is not that whole problem. It is the one piece this batch needs: a
- * discount refusal now arrives as a catalogue key with values, and something
- * has to turn that into a sentence a French shopper can read. Growing it into
- * the rest of the checkout's wording is a later pack, and naming it that way is
- * more honest than a helper called `t` that covers six strings.
+ * Batch 66 used it for one thing — a discount refusal — and left the rest of
+ * the page English, which read worse than the uniformly English page it
+ * replaced: a French sentence surrounded by English labels looks like a bug
+ * rather than like progress. **B66-004** was that gap, and Batch 67 closes it:
+ * every shopper-visible word on the checkout and the confirmation now lives
+ * here, in both languages.
  *
  * **Why not the admin's catalogue.** `packages/ui` is React and ships in the
- * admin bundle; the API does not depend on it and should not, for one string
- * table. The two are kept in step by `discount-refusals.test.mjs`, which
- * asserts every key the discounts domain can emit has an entry here in BOTH
- * languages — the guard that makes a deliberate duplication safe.
+ * admin bundle; the API does not depend on it and should not, for a string
+ * table a shopper needs and an admin never loads. The two are kept honest by
+ * tests rather than by convention: `discount-refusals.test.mjs` asserts every
+ * key the discounts domain can emit resolves here in BOTH languages, and
+ * `checkout-copy.test.mjs` asserts the two catalogues in THIS file hold the
+ * same key set and that the page renders no English literal it did not get
+ * from here.
  *
  * The fallback chain is the admin's: `fr-CA → fr → en → the key itself`. A
  * missing key renders as the key, because a shopper seeing `discount.notValid`
@@ -37,6 +41,64 @@ const EN: Catalogue = {
   'discount.usedUp': 'That code has been used as many times as it allows.',
   'discount.belowMinimum': 'Add {shortfall} more to use this code.',
   'discount.currencyMismatch': 'That code is in {expected}, and this basket is in {basket}.',
+
+  // --- the checkout's own chrome (**B66-004**) --------------------------------
+  'checkout.title': 'Checkout',
+  'checkout.heading': 'Checkout',
+  'checkout.section.order': 'Your order',
+  'checkout.subtotal': 'Subtotal',
+  'checkout.discountLine': 'Discount — {code}',
+  'checkout.deliveryLine': 'Delivery — {name}',
+  'checkout.tax': 'Tax',
+  'checkout.total': 'Total',
+  'checkout.giftCardLine': 'Gift card',
+  'checkout.giftCardLineNamed': 'Gift card — •••• {lastFour}',
+  'checkout.leftToPay': 'Left to pay',
+  'checkout.todo.title': 'Before you can place this order:',
+  'checkout.missing.lines': 'There is nothing in this order.',
+  'checkout.missing.email': 'Enter an email address so we can send your confirmation.',
+  'checkout.missing.shipping_address': 'Enter the address this should be delivered to.',
+  'checkout.missing.phone': 'Add a phone number — the shop needs to ring you about collection.',
+  'checkout.missing.shipping_rate': 'Choose how you would like this delivered.',
+  'checkout.missing.tax': 'This store has not finished setting up tax. Please contact them.',
+  'checkout.missing.payment_method': 'Choose how you would like to pay.',
+  'checkout.section.contact': 'Contact',
+  'checkout.field.email': 'Email',
+  'checkout.section.address': 'Delivery address',
+  'checkout.field.name': 'Full name',
+  'checkout.field.line1': 'Address',
+  'checkout.field.line2': 'Address line 2',
+  'checkout.field.city': 'City',
+  'checkout.field.postalCode': 'Postcode',
+  'checkout.field.countryCode': 'Country code (e.g. GB)',
+  'checkout.field.phone': 'Phone (needed for collection)',
+  'checkout.action.saveContact': 'Save contact and address',
+  'checkout.section.discount': 'Discount code',
+  'checkout.field.discountCode': 'Discount code',
+  'checkout.action.applyCode': 'Apply code',
+  'checkout.section.giftCard': 'Gift card',
+  'checkout.giftCard.applied': 'Card •••• {lastFour} is paying {amount} of this order.',
+  'checkout.field.giftCardCode': 'Gift card code',
+  'checkout.action.applyGiftCard': 'Apply gift card',
+  'checkout.action.replaceGiftCard': 'Replace or remove card',
+  'checkout.section.delivery': 'Delivery',
+  'checkout.action.chooseDelivery': 'Choose delivery',
+  'checkout.delivery.none': 'No delivery methods are available for this address yet.',
+  'checkout.section.payment': 'Payment',
+  'checkout.action.choosePayment': 'Choose payment',
+  'checkout.payment.none': 'This store has no payment methods set up yet.',
+  'checkout.action.placeOrder': 'Place order',
+
+  // --- the page the customer keeps -------------------------------------------
+  'confirmation.title': 'Order {reference}',
+  'confirmation.heading': 'Thank you — your order is placed',
+  'confirmation.reference': 'Order reference',
+  'confirmation.total': 'Total',
+  'confirmation.paidByGiftCard': 'Paid by gift card',
+  'confirmation.leftToPay': 'Left to pay',
+  'confirmation.sentTo': 'Confirmation sent to',
+  'confirmation.howToPay': 'How to pay',
+  'confirmation.continue': 'Continue shopping',
 };
 
 const FR: Catalogue = {
@@ -47,6 +109,64 @@ const FR: Catalogue = {
   'discount.usedUp': 'Ce code a été utilisé le nombre de fois qu’il autorise.',
   'discount.belowMinimum': 'Ajoutez {shortfall} de plus pour utiliser ce code.',
   'discount.currencyMismatch': 'Ce code est en {expected}, et ce panier est en {basket}.',
+
+  'checkout.title': 'Paiement',
+  'checkout.heading': 'Paiement',
+  'checkout.section.order': 'Votre commande',
+  'checkout.subtotal': 'Sous-total',
+  'checkout.discountLine': 'Remise — {code}',
+  'checkout.deliveryLine': 'Livraison — {name}',
+  'checkout.tax': 'Taxes',
+  'checkout.total': 'Total',
+  'checkout.giftCardLine': 'Carte-cadeau',
+  'checkout.giftCardLineNamed': 'Carte-cadeau — •••• {lastFour}',
+  'checkout.leftToPay': 'Reste à payer',
+  'checkout.todo.title': 'Avant de passer cette commande :',
+  'checkout.missing.lines': 'Cette commande est vide.',
+  'checkout.missing.email': 'Indiquez une adresse courriel pour recevoir votre confirmation.',
+  'checkout.missing.shipping_address': 'Indiquez l’adresse de livraison.',
+  'checkout.missing.phone':
+    'Ajoutez un numéro de téléphone — la boutique doit pouvoir vous joindre pour le retrait.',
+  'checkout.missing.shipping_rate': 'Choisissez le mode de livraison.',
+  'checkout.missing.tax':
+    'Cette boutique n’a pas terminé la configuration des taxes. Veuillez la contacter.',
+  'checkout.missing.payment_method': 'Choisissez le mode de paiement.',
+  'checkout.section.contact': 'Coordonnées',
+  'checkout.field.email': 'Courriel',
+  'checkout.section.address': 'Adresse de livraison',
+  'checkout.field.name': 'Nom complet',
+  'checkout.field.line1': 'Adresse',
+  'checkout.field.line2': 'Complément d’adresse',
+  'checkout.field.city': 'Ville',
+  'checkout.field.postalCode': 'Code postal',
+  'checkout.field.countryCode': 'Code de pays (par ex. CA)',
+  'checkout.field.phone': 'Téléphone (nécessaire pour le retrait)',
+  'checkout.action.saveContact': 'Enregistrer les coordonnées et l’adresse',
+  'checkout.section.discount': 'Code de remise',
+  'checkout.field.discountCode': 'Code de remise',
+  'checkout.action.applyCode': 'Appliquer le code',
+  'checkout.section.giftCard': 'Carte-cadeau',
+  'checkout.giftCard.applied': 'La carte •••• {lastFour} paie {amount} de cette commande.',
+  'checkout.field.giftCardCode': 'Code de carte-cadeau',
+  'checkout.action.applyGiftCard': 'Appliquer la carte-cadeau',
+  'checkout.action.replaceGiftCard': 'Remplacer ou retirer la carte',
+  'checkout.section.delivery': 'Livraison',
+  'checkout.action.chooseDelivery': 'Choisir la livraison',
+  'checkout.delivery.none': 'Aucun mode de livraison n’est disponible pour cette adresse.',
+  'checkout.section.payment': 'Paiement',
+  'checkout.action.choosePayment': 'Choisir le paiement',
+  'checkout.payment.none': 'Cette boutique n’a pas encore configuré de mode de paiement.',
+  'checkout.action.placeOrder': 'Passer la commande',
+
+  'confirmation.title': 'Commande {reference}',
+  'confirmation.heading': 'Merci — votre commande est enregistrée',
+  'confirmation.reference': 'Numéro de commande',
+  'confirmation.total': 'Total',
+  'confirmation.paidByGiftCard': 'Payé par carte-cadeau',
+  'confirmation.leftToPay': 'Reste à payer',
+  'confirmation.sentTo': 'Confirmation envoyée à',
+  'confirmation.howToPay': 'Comment payer',
+  'confirmation.continue': 'Continuer vos achats',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

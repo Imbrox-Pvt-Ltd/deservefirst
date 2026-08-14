@@ -748,7 +748,7 @@ export class StorefrontHandler {
     }
 
     if (path.startsWith('/checkout/')) {
-      return this.checkoutPage(store, path, route.prefix);
+      return this.checkoutPage(store, path, route.prefix, route.locale);
     }
 
     /**
@@ -2787,6 +2787,8 @@ export class StorefrontHandler {
     path: string,
     /** Keeps the page's forms in the language the shopper is reading in. */
     rootPath = '',
+    /** And its words (**B66-004**). */
+    locale = '',
   ): Promise<StorefrontResponse> {
     const checkout = store.checkout;
     if (!checkout) return text(404, 'This store cannot take orders yet.');
@@ -2797,7 +2799,7 @@ export class StorefrontHandler {
     if (tail === 'confirmation') {
       const placed = await checkout.confirmation(token);
       if (!placed) return text(404, 'No such order.');
-      return this.privatePage(renderOrderConfirmationPage(placed));
+      return this.privatePage(renderOrderConfirmationPage({ ...placed, rootPath, locale }));
     }
 
     const view = await checkout.view(token);
@@ -2818,7 +2820,7 @@ export class StorefrontHandler {
       };
     }
 
-    return this.privatePage(renderCheckoutPage({ ...view, rootPath, error: null }));
+    return this.privatePage(renderCheckoutPage({ ...view, rootPath, locale, error: null }));
   }
 
   /**
@@ -2848,6 +2850,20 @@ export class StorefrontHandler {
 
     const path = canonicalPathOf(input.path);
     const fields = input.form ?? {};
+
+    /**
+     * The language to word a refusal in, resolved once and only when needed.
+     *
+     * An empty `locale` is NOT English: a store whose own language is French
+     * serves its checkout unprefixed. Lazy because the happy path re-renders
+     * nothing, and reading the store's languages on every POST would be a
+     * query for a sentence nobody sees.
+     */
+    let resolved: string | null = null;
+    const spokenLocale = async (): Promise<string> => {
+      resolved ??= locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      return resolved;
+    };
 
     /**
      * Opening one needs the cart token, not a checkout token — this is the
@@ -2891,6 +2907,7 @@ export class StorefrontHandler {
           renderCheckoutPage({
             ...view,
             rootPath,
+            locale: await spokenLocale(),
             error: error instanceof Error ? error.message : 'That did not work.',
           }),
           422,
@@ -2933,7 +2950,7 @@ export class StorefrontHandler {
        * Amounts are formatted here rather than in the catalogue, so `Add £4.00
        * more` and the subtotal beside it agree about what money looks like.
        */
-      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      const spoken = await spokenLocale();
       const values = { ...(refusal.params ?? {}) };
       if (typeof values.shortfallMinor === 'number') {
         values.shortfall = money(values.shortfallMinor, String(values.currency ?? view.currency));
@@ -2946,6 +2963,7 @@ export class StorefrontHandler {
         renderCheckoutPage({
           ...view,
           rootPath,
+          locale: spoken,
           error: shopperMessage(spoken, refusal.code, values, refusal.message),
         }),
         422,
