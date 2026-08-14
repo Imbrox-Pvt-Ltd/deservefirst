@@ -59,21 +59,21 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `71` |
-| **Title** | ≥20h: admin nav labels — B70-004 |
-| **Status** | `WAITING_ANALYST_VERIFY` — coding agent finished Batch 71 |
-| **Gaps in scope** | **B70-004** (admin nav `label:` literals + `item.label` at the shell; 23 missing `discounts.*` fr form keys). Preserve DiscountRuleError `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found Accept-Language-only, checkout chrome, five handle units, five sitemaps. **B68-003** header must not decide a store URL. **B69-004** protocol English stays dated. |
-| **Detail brief** | `docs/parity/batches/BATCH-71-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `72` |
+| **Title** | ≥20h: AdminFrame operator chrome — B71-005 |
+| **Status** | `WAITING_ANALYST_VERIFY` — coding agent finished Batch 72 |
+| **Gaps in scope** | **B71-005** (`AdminFrame` / `PartnerFrame` chrome literals: Search, Assistant, Notifications, Appearance, Sign out). Preserve nav `labelKey`, DiscountRuleError `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found Accept-Language-only, checkout chrome, five handle units, five sitemaps. **B68-003** header must not decide a store URL. **B69-004** protocol English stays dated. |
+| **Detail brief** | `docs/parity/batches/BATCH-72-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
 | **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill the rest of admin French (159 absent); undeclared hook keys; Blogs nav; B52-004; gift-card E2E; translating protocol `Not found` / `405` (**B69-004**); B51-003; B45-001; a third shopper catalogue; granting `discounts.manage` / `giftCards.manage` |
 
-**Previous batch:** `70` — **ACCEPT** B70-001/002/003 (closes **B66-005**); B70-004 dated. Wall claimed **~33m** (A complete → not R9).  
-**Queued next after 71:** gift cards still wait on **B52-004**; metaobject route **B64-003** (needs a route first); protocol English **B69-004** stays a decision.  
+**Previous batch:** `71` — **ACCEPT** B71-001/002/003 (closes **B70-004**); B71-004 a correction to Batch 70's own count; B71-005 dated. Wall claimed **~29m** (A complete → not R9).  
+**Queued next after 72:** gift cards still wait on **B52-004**; metaobject route **B64-003** (needs a route first); protocol English **B69-004** stays a decision.  
 **Human 2026-08-14:** proceed — finalize modules one by one. When a pack opens a surface, the next finishes it.  
 **Human 2026-08-13 (plan):** finish remaining entities **one by one**. After blogs the handle-addressed core URL shape is complete. Batch 64: policies kind-addressed forever.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
-**Analyst note:** Batches 31–71 walls all ≪20h — human should revisit §3.6.1 (**41 packs** under floor).
+**Analyst note:** Batches 31–72 walls all ≪20h — human should revisit §3.6.1 (**42 packs** under floor).
 
 **Analyst 2026-08-14 Batch 70 ACCEPT:** admin `DiscountRuleError` is key+params+en/fr on the wire; screen `t(reason, params)`; demo still 403. Cart `return_to=//evil.test/x` **303 `/cart`**; localization **303 /**; Paiement + TENOFF intact. Nav chrome still English → Batch 71. See `BLOCK-D.md`.
 
@@ -776,6 +776,46 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 72 — the frame's own words (B71-005)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-14T16:58:12Z` |
+| ended_at | `2026-08-14T17:20:00Z` |
+| Wall | **~22 minutes** by my own stamps, or **~55m** commit-to-commit from Batch 71's close-out at 16:25Z. Forty-second consecutive pack under the ≥20h floor. Stream A is complete and B–H all ran, so **nothing was skipped**; R9 does not apply. |
+| CI | `pnpm check` **40 rules**, 835 files · `pnpm run ci` **2434 tests, 0 fail** (was 2431) · `platform smoke` **85 destinations + 6 isolation checks** green · `pnpm dialect:check` **28/28 on real Postgres** · `RAW_SQL_DEBT` **0 / 0 / 0** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Centerpiece** | yes — **B72-001** | B | **22 `chrome.*` keys** in en and fr. Every merchant-visible word `AdminFrame` prints that is not a nav `labelKey` — search, view-as, assistant, notifications, the unread count, the nav landmark, the unavailable dot, all-stores, appearance and its three values, sign out. **Nine of them are `aria-label` or `placeholder`**, which is why two packs missed them. |
+| **B · Companion** | yes | B | `PartnerFrame` shares the same vocabulary rather than getting a second one — the two already kept **two private copies of the same three appearance words**, so `COLOR_SCHEME_LABEL_KEYS` now lives beside `ColorSchemePreference`. Plus two surfaces the sweep found on the way: `TopProgress`'s announced `Loading`, and the settings overlay's own `placeholder="Search"` / `Close` / `Search settings` / empty-search sentence / `{count} store(s)`. The partner rail is still **307** for this seat — proved from source and unit, not by joining an org (**R11**). |
+| **C · Locale / address regression** | yes | B | Published `fr-CA`, proved, restored. Cart `return_to=//evil.test/x` → **303 `/cart`** (also `https://`, `javascript:`); localization → **303 /**; store-not-found still `Accept-Language` on unknown hosts only and a header still does not French-ify a store URL; `/fr-ca/checkout/{live}` **Paiement**, `lang="fr-ca"`; `NOSUCHCODE` bilingual; **TENOFF −$13.50**; Request draft-accept **`request.status.notQuoted {status:'draft'}`**; acme-us **`discount.rule.codeCharacters`**, demo **403**; nav rail still French. Five routers 200, **37 sitemap URLs all 200**, restored to **5 · 7 · 2 · 3 · 1**. |
+| **D · Dialect / adapter** | yes | B | **28/28**; debt **0 / 0 / 0**; no SQL touched. |
+| **E · Pilot regression** | yes, three named exceptions | B | HookManager **only `admin.menu`**, one handler; `sitemap_banana_1.xml` **404**; `/ads` **404**; **acme-us facets 3 / 3 / 4**; gift cards **5 / 13** and **1 / 3**. **Exceptions:** gift-card apply seat-blocked (**B52-004**); acme-us has no storefront; the partner and developer rails cannot be rendered by this seat. |
+| **F · Standards migrate-on-touch (§9.24)** | yes | B | No new refusals. 22 keys hand-written in both languages in the same commit; nothing machine-filled — the other **136 absent keys are untouched and still counted**. Catalogue assertions use `Object.hasOwn(EN/FR)`, never `createTranslator` (**B71-002**). |
+| **G · Exact clone** | n/a | A | Capture-blocked (**B25-005**). |
+| **H · Security + compose** | yes | B | Isolation green; both `return_to` readers still share one rule; SSRF suites **19 pass**; `preferredLocale` still one call site; no closed vocabulary invented and no hook key declared — `admin.menu` contributors still degrade to their English `label` by design. |
+
+### What this pass actually found
+
+**The blind spot was the accessibility layer** (**B72-002**). Nine of the twenty-two strings are `aria-label` or `placeholder`, and one — the progress bar's `Loading` — appears in no screenshot at all. Two packs swept this admin for English and both missed them because both looked at what a page SHOWS. A French admin whose search field announces itself as "Search" is broken for precisely the person who cannot see that everything else is French.
+
+**One vocabulary was already duplicated.** Both frames kept a private `APPEARANCE_LABEL` map of the same three English words — the exact shape that leaves one frame translated and the other not. The keys now sit beside `ColorSchemePreference`, so the type that defines the values also names them.
+
+**A plural did not need a plural engine.** `{storeCount} store/stores` was the one string that could have justified new machinery; this catalogue already interpolates a chosen noun (`list.empty` takes a `{plural}`), so it follows that instead. **4 boutiques** renders from the catalogue without anybody deciding what this platform's plural rules are.
+
+### Debt left explicit
+
+- **B72-003**: the `partners` brand suffix stays English by decision — a wordmark, not copy.
+- **136 admin keys still absent (86.5% translated)** — untouched, not machine-filled.
+- Partner and developer rails: **proved by unit and source, not by a live render** (seat is 307'd).
+- **B69-004** unchanged; **B64-003**, **B52-004**, **B51-003**, **B45-001** (twenty-fourth batch), **B46-002** dated. No hook keys declared, no seed roles changed, no role granted.
+- **The wall is ~22m (session) / ~55m (commit to commit).** No stream was skipped.
+
+---
 
 **Batch 71 — the words on the rail (B70-004)**
 
