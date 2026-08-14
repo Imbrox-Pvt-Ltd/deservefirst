@@ -135,7 +135,22 @@ export const policyResource: ResourceDefinition = {
       filterable: true,
     },
     { name: 'title', type: 'string', required: true, filterable: true, searchable: true, translatable: true },
-    { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true, translatable: true },
+    /**
+     * The address, and NOT translatable — decided in Batch 64 (**B63-004**).
+     *
+     * Every other entity on this platform earned a translated handle because
+     * its handle is a merchant's own words. A policy's is not: it is derived
+     * from a closed six-value KIND vocabulary this platform owns, and
+     * `/policies/refund-policy` is the address themes, the checkout and every
+     * payment provider's compliance check already know. Declaring it
+     * translatable said the opposite for eleven batches — it is why the panel
+     * had to withhold a field the entity advertised.
+     *
+     * A merchant who genuinely wants `/politique-de-remboursement` has two
+     * ways to it that do not move this one: a PAGE, whose handle is theirs and
+     * has been translatable since Batch 61, or a redirect rule.
+     */
+    { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true },
     { name: 'body', type: 'richtext', searchable: true, translatable: true },
     /**
      * A policy with no body is one the merchant has not written.

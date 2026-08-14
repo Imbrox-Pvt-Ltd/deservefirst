@@ -148,3 +148,55 @@ test('every language’s alternate names that language’s own address', () => {
     { hreflang: 'x-default', href: 'https://shop.test/pages/about' },
   ]);
 });
+
+// --- the one address that does not translate (B63-004) -----------------------
+
+test('a policy names the SAME path in every language', () => {
+  /**
+   * Decided in Batch 64. A policy is addressed by KIND, from a closed
+   * vocabulary this platform owns, so `/policies/refund-policy` is the path in
+   * every language and the prefix is the only thing that differs. The handler
+   * excludes policies from the record-address lookup by name (**B61-001**), so
+   * the alternates fall back to the page's own path — which is correct here and
+   * would be a bug for any of the five entities whose handles do move.
+   */
+  const store = { locales: ['en-US', 'fr-CA'], defaultLocale: 'en-US' };
+  const links = alternateLocaleLinks('/policies/refund-policy', store, 'https://shop.test');
+
+  assert.deepEqual(links, [
+    { hreflang: 'en-US', href: 'https://shop.test/policies/refund-policy' },
+    { hreflang: 'fr-CA', href: 'https://shop.test/fr-ca/policies/refund-policy' },
+    { hreflang: 'x-default', href: 'https://shop.test/policies/refund-policy' },
+  ]);
+});
+
+test('the footer’s policy links translate their WORDS and keep their address', async () => {
+  /**
+   * `shop.refund_policy.title` renders in the footer of every page, so the
+   * link that reaches a policy has to speak French even though the URL it
+   * points at does not change.
+   */
+  const rows = {
+    refund: { id: 'pol_1', policyType: 'refund', title: 'Refund policy', handle: 'refund-policy', body: '<p>Thirty days.</p>' },
+  };
+  const data = {
+    policies: async () => rows,
+    translationsOfProducts: async () => [],
+    translationsOfEntity: async (table, ownerIds, locales) =>
+      table === 'policies_translations' && ownerIds.includes('pol_1') && locales.includes('fr-CA')
+        ? [
+            { ownerId: 'pol_1', field: 'title', locale: 'fr-CA', value: 'Politique de remboursement', status: 'published', outdated: false },
+            { ownerId: 'pol_1', field: 'handle', locale: 'fr-CA', value: 'politique-de-remboursement', status: 'published', outdated: false },
+          ]
+        : [],
+  };
+
+  const { refund } = await translatedData(data, 'fr-CA', 'en-US').policies();
+
+  assert.equal(refund.title, 'Politique de remboursement');
+  assert.equal(
+    refund.handle,
+    'refund-policy',
+    'even a handle row that somehow existed would not move the address',
+  );
+});

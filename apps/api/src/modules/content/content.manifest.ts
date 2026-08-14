@@ -85,7 +85,17 @@ export const contentManifest: ModuleManifest = {
       tableName: 'policies',
       // A policy is a page a shopper lands on, so it gets the same SEO surface.
       toolkit: { seo: true },
-      translatableFields: ['title', 'body', 'handle'],
+      /**
+       * No `handle` — the one entity whose address does not translate
+       * (**B63-004**, decided in Batch 64).
+       *
+       * A policy is addressed by KIND, from a vocabulary this platform owns,
+       * so there is no merchant text to translate and nothing for the panel to
+       * offer. Declaring it here would provision space for a field nothing can
+       * ever write and would put it back on the panel, which is the state
+       * Batches 57–63 had to keep filtering out.
+       */
+      translatableFields: ['title', 'body'],
     },
     {
       name: 'Menu',

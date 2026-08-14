@@ -409,6 +409,15 @@ export function translatedData(
       const rows = Object.values(byKind);
       if (rows.length === 0) return byKind;
 
+      /**
+       * `title` and `body`, and deliberately not `handle` (**B63-004**).
+       *
+       * The one address on this platform that does not translate. A policy is
+       * addressed by KIND — `/policies/refund-policy` comes from a closed
+       * vocabulary this platform owns, not from words a merchant typed — so
+       * there is nothing to translate and the resource no longer claims there
+       * is. Decided in Batch 64; see `content/domain/policy.ts`.
+       */
       const translated = await translateRows('policies_translations', rows, ['title', 'body']);
       return Object.fromEntries(
         Object.entries(byKind).map(([kind, row]) => [

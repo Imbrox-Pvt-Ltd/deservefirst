@@ -8,7 +8,7 @@
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
-import { pageResource } from '../contracts';
+import { pageResource, policyResource } from '../contracts';
 
 import {
   markTranslationsOutdated,
@@ -725,14 +725,29 @@ export class PageService {
  * "create" it before editing it would be ceremony over a row that must exist.
  */
 /**
- * The fields a Policy may be translated in (**B56-004**).
+ * The fields a Policy may be translated in (**B56-004**, settled in Batch 64).
  *
- * `handle` is declared translatable and deliberately withheld, the same way it
- * is for every other entity: a policy's handle is its ADDRESS — themes and the
- * checkout link `/policies/{handle}` — and translating an address is the §37.6
- * decision this platform has not taken.
+ * Derived from the resource now, like every other entity's, because the
+ * resource finally says what is true: a policy's `handle` is **not**
+ * translatable and never will be (**B63-004**).
+ *
+ * The reason is what a policy IS. Five entities earned a translated address in
+ * Batches 58–63 because their handles are merchant text — a product called
+ * `linen-shirt` is called `chemise-en-lin` in French because a person decided
+ * so. A policy's handle is derived from a closed six-value kind vocabulary
+ * this platform owns: nobody typed `refund-policy`, and there is no French for
+ * a platform constant that would not be this platform inventing legal-page
+ * slugs in every language a merchant might enable. `/policies/refund-policy`
+ * is also the address the checkout, the theme's `shop.refund_policy` and a
+ * payment provider's compliance check already hold.
+ *
+ * So the address is the same in every language, and only what the shopper
+ * READS — the title and the body — changes. A merchant who wants a French URL
+ * has a page (translatable handle since Batch 61) or a redirect rule.
  */
-export const POLICY_TRANSLATABLE_FIELDS: readonly string[] = ['title', 'body'];
+export const POLICY_TRANSLATABLE_FIELDS: readonly string[] = policyResource.fields
+  .filter((field) => field.translatable)
+  .map((field) => field.name);
 
 export class PolicyService {
   constructor(
