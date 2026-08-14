@@ -99,6 +99,26 @@ const EN: Catalogue = {
   'confirmation.sentTo': 'Confirmation sent to',
   'confirmation.howToPay': 'How to pay',
   'confirmation.continue': 'Continue shopping',
+
+  // --- the replies a shopper hits when a step cannot happen (**B67-004**) -----
+  'checkout.error.noOrders': 'This store cannot take orders yet.',
+  'checkout.error.nothingToCheckOut': 'There is nothing to check out.',
+  'checkout.error.noSuchCheckout': 'No such checkout.',
+  'checkout.error.noSuchOrder': 'No such order.',
+
+  // --- the page on a host with no shop behind it ------------------------------
+  'store.notFound.title': 'Store not available',
+  'store.notFound.heading': 'There’s no store at this address',
+  'store.notFound.host': 'Nothing is published at {host}.',
+  'store.notFound.body':
+    'The address may be mistyped, or the store may have moved or closed. If you were sent here by a link, whoever shared it will know where the shop lives now.',
+  'store.notFound.about': 'About {platform}',
+  'store.notFound.start': 'Open your own store',
+  'store.noTheme.heading': 'This store has no theme yet',
+  'store.noTheme.host': 'Nothing is published at {host} until a theme is installed.',
+  'store.noTheme.body':
+    'If this is your store, choose a theme in your admin under Online Store and it will start answering here. Nothing else is wrong with it.',
+  'store.footer': 'Hosted on {platform}. Need a hand?',
 };
 
 const FR: Catalogue = {
@@ -167,6 +187,24 @@ const FR: Catalogue = {
   'confirmation.sentTo': 'Confirmation envoyée à',
   'confirmation.howToPay': 'Comment payer',
   'confirmation.continue': 'Continuer vos achats',
+
+  'checkout.error.noOrders': 'Cette boutique ne peut pas encore recevoir de commandes.',
+  'checkout.error.nothingToCheckOut': 'Il n’y a rien à commander.',
+  'checkout.error.noSuchCheckout': 'Cette commande est introuvable.',
+  'checkout.error.noSuchOrder': 'Cette commande est introuvable.',
+
+  'store.notFound.title': 'Boutique indisponible',
+  'store.notFound.heading': 'Il n’y a aucune boutique à cette adresse',
+  'store.notFound.host': 'Rien n’est publié à l’adresse {host}.',
+  'store.notFound.body':
+    'L’adresse est peut-être mal saisie, ou la boutique a déménagé ou fermé. Si vous êtes arrivé ici par un lien, la personne qui l’a partagé saura où se trouve la boutique.',
+  'store.notFound.about': 'À propos de {platform}',
+  'store.notFound.start': 'Ouvrir votre propre boutique',
+  'store.noTheme.heading': 'Cette boutique n’a pas encore de thème',
+  'store.noTheme.host': 'Rien n’est publié à l’adresse {host} tant qu’un thème n’est pas installé.',
+  'store.noTheme.body':
+    'S’il s’agit de votre boutique, choisissez un thème dans votre administration, sous Boutique en ligne, et elle commencera à répondre ici. Rien d’autre ne cloche.',
+  'store.footer': 'Hébergé sur {platform}. Besoin d’aide ?',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

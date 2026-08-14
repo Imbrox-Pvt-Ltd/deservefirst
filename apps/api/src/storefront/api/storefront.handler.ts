@@ -159,6 +159,20 @@ export interface StorefrontResponse {
   readonly nonce?: string | null;
 }
 
+/**
+ * The first language an `Accept-Language` header asks for (**B67-004**).
+ *
+ * Deliberately small: the first tag wins, quality values are ignored, and
+ * anything unparseable answers empty — which the catalogue reads as English.
+ * A full RFC 4647 negotiation would be a library and a decision surface for one
+ * page that is, by definition, the page where the platform knows least. The
+ * catalogue's own `fr-CA → fr → en` chain does the rest.
+ */
+export function preferredLocale(header: string | null | undefined): string {
+  const first = (header ?? '').split(',')[0]?.split(';')[0]?.trim() ?? '';
+  return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(first) ? first : '';
+}
+
 export interface StorefrontRequestInput {
   readonly host: string;
   readonly path: string;
@@ -177,6 +191,16 @@ export interface StorefrontRequestInput {
   readonly formLists?: Readonly<Record<string, readonly string[]>>;
   /** The Origin header, which is how a cross-site POST is recognised. */
   readonly origin?: string | null;
+  /**
+   * What the browser asked to read in (**B67-004**).
+   *
+   * Used for exactly one page: the one served on a host with NO store behind
+   * it, where there is no merchant's language to follow and the visitor's own
+   * preference is the only signal there is. Every other surface takes its
+   * language from the store or from the path prefix, both of which are better
+   * answers — a header is a preference, and a shop's URL is a decision.
+   */
+  readonly acceptLanguage?: string | null;
   /**
    * The scheme this request arrived on.
    *
@@ -475,6 +499,15 @@ export class StorefrontHandler {
             (await withRequestContext(platformContext(), () =>
               this.resolver.explain?.(normaliseHost(input.host)),
             )) ?? 'unknown',
+          /**
+           * The visitor's own preference, because there is no store here whose
+           * language could be followed (**B67-004**).
+           *
+           * Read from the header rather than guessed, and only on this page —
+           * every other surface has a store or a path prefix to take the
+           * answer from, both of which are decisions rather than preferences.
+           */
+          locale: preferredLocale(input.acceptLanguage),
         }),
         cacheKey: null,
       };
@@ -2790,20 +2823,35 @@ export class StorefrontHandler {
     /** And its words (**B66-004**). */
     locale = '',
   ): Promise<StorefrontResponse> {
+    /**
+     * The language for a bare refusal, resolved once and only if one happens
+     * (**B67-004**).
+     *
+     * These replies are the moments a shopper is most stuck — an empty cart, a
+     * dead link, a store that cannot sell yet — and they were the last plain
+     * English on this path. Lazy for the reason the POST side is: the happy
+     * path never needs it, and reading the store's languages per request would
+     * be a query for a sentence nobody sees.
+     */
+    const said = async (status: number, key: string): Promise<StorefrontResponse> => {
+      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      return text(status, shopperMessage(spoken, key));
+    };
+
     const checkout = store.checkout;
-    if (!checkout) return text(404, 'This store cannot take orders yet.');
+    if (!checkout) return said(404, 'checkout.error.noOrders');
 
     const [, , token = '', tail] = path.split('/');
-    if (token === '') return text(404, 'No such checkout.');
+    if (token === '') return said(404, 'checkout.error.noSuchCheckout');
 
     if (tail === 'confirmation') {
       const placed = await checkout.confirmation(token);
-      if (!placed) return text(404, 'No such order.');
+      if (!placed) return said(404, 'checkout.error.noSuchOrder');
       return this.privatePage(renderOrderConfirmationPage({ ...placed, rootPath, locale }));
     }
 
     const view = await checkout.view(token);
-    if (!view) return text(404, 'No such checkout.');
+    if (!view) return said(404, 'checkout.error.noSuchCheckout');
 
     /**
      * A placed checkout shows its confirmation instead of its form.
@@ -2844,13 +2892,6 @@ export class StorefrontHandler {
     /** The prefix this shopper's forms must keep posting to. */
     rootPath = '',
   ): Promise<StorefrontResponse> {
-    const checkout = store.checkout;
-    if (!checkout) return text(404, 'This store cannot take orders yet.');
-    if (!this.sameOrigin(input)) return text(403, 'That request did not come from this store.');
-
-    const path = canonicalPathOf(input.path);
-    const fields = input.form ?? {};
-
     /**
      * The language to word a refusal in, resolved once and only when needed.
      *
@@ -2865,16 +2906,27 @@ export class StorefrontHandler {
       return resolved;
     };
 
+    /** A bare refusal, in the shopper's language (**B67-004**). */
+    const said = async (status: number, key: string): Promise<StorefrontResponse> =>
+      text(status, shopperMessage(await spokenLocale(), key));
+
+    const checkout = store.checkout;
+    if (!checkout) return said(404, 'checkout.error.noOrders');
+    if (!this.sameOrigin(input)) return text(403, 'That request did not come from this store.');
+
+    const path = canonicalPathOf(input.path);
+    const fields = input.form ?? {};
+
     /**
      * Opening one needs the cart token, not a checkout token — this is the
      * moment a basket becomes something being bought.
      */
     if (path === '/checkout') {
       const cart = requestTokenFrom(input.cookies);
-      if (!cart) return text(422, 'There is nothing to check out.');
+      if (!cart) return said(422, 'checkout.error.nothingToCheckOut');
 
       const token = await checkout.open(cart);
-      if (!token) return text(422, 'There is nothing to check out.');
+      if (!token) return said(422, 'checkout.error.nothingToCheckOut');
 
       return {
         status: 303,
@@ -2889,7 +2941,7 @@ export class StorefrontHandler {
     }
 
     const [, , token = '', tail] = path.split('/');
-    if (token === '') return text(404, 'No such checkout.');
+    if (token === '') return said(404, 'checkout.error.noSuchCheckout');
 
     if (tail === 'place') {
       try {
@@ -2902,7 +2954,7 @@ export class StorefrontHandler {
          * typed and tells them nothing about which step to fix.
          */
         const view = await checkout.view(token);
-        if (!view) return text(404, 'No such checkout.');
+        if (!view) return said(404, 'checkout.error.noSuchCheckout');
         return this.privatePage(
           renderCheckoutPage({
             ...view,
@@ -2936,7 +2988,7 @@ export class StorefrontHandler {
      */
     if (refusal) {
       const view = await checkout.view(token);
-      if (!view) return text(404, 'No such checkout.');
+      if (!view) return said(404, 'checkout.error.noSuchCheckout');
 
       /**
        * The refusal, in the shopper's own language (**B66-001**).

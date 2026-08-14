@@ -29,6 +29,7 @@
 import { branding } from '@deservefirst/config';
 
 import { escapeHtml } from '../engine';
+import { shopperMessage } from './shopper-messages';
 
 export interface PlatformPageOptions {
   /** The hostname that was asked for, shown back so the typo is visible. */
@@ -46,6 +47,20 @@ export interface PlatformPageOptions {
    * that resolved, so it discloses nothing a visitor could not already infer.
    */
   readonly reason?: 'unknown' | 'no-theme';
+  /**
+   * The language to speak, when anything is known about it (**B67-004**).
+   *
+   * This page is the hardest one on the platform to localise honestly, because
+   * there is usually **no store** — so there is no merchant's language to
+   * follow. What the visitor's browser asked for is the only signal, and it is
+   * exactly the signal `Accept-Language` exists for. The `no-theme` case is
+   * different: a store DID resolve, so its own default language is known and
+   * is a better answer than the browser's preference — the audience there is
+   * almost always the merchant, looking at their own half-built shop.
+   *
+   * Empty falls back to English, which is what this page always was.
+   */
+  readonly locale?: string;
 }
 
 /**
@@ -59,13 +74,29 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
   const marketing = escapeHtml(`https://${branding.domains.marketing}`);
   const support = escapeHtml(branding.supportEmail);
   const host = options.host ? escapeHtml(options.host) : null;
+  const locale = options.locale ?? '';
+  const t = (key: string, values: Readonly<Record<string, string | number>> = {}): string =>
+    escapeHtml(shopperMessage(locale, key, values));
+  /**
+   * The same sentence, with one value allowed to carry markup.
+   *
+   * The template comes from our own catalogue and is trusted; the VALUE is a
+   * hostname somebody typed and is not. So the value is escaped first and the
+   * template is not escaped at all — which is what lets the host keep the
+   * `<code>` styling it has always had while the sentence around it moves into
+   * the catalogue. Escaping the assembled string instead would have printed
+   * `&lt;code&gt;` at a visitor.
+   */
+  const tWithHost = (key: string): string =>
+    shopperMessage(locale, key, { host: `<code>${escapeHtml(options.host ?? '')}</code>` });
+  const lang = escapeHtml((locale === '' ? 'en' : locale).toLowerCase());
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Store not available &middot; ${platform}</title>
+<title>${t('store.notFound.title')} &middot; ${platform}</title>
 <meta name="robots" content="noindex, nofollow">
 <style>
   :root { color-scheme: light dark; }
@@ -103,28 +134,22 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
 <main>
   ${
     options.reason === 'no-theme'
-      ? `<h1>This store has no theme yet</h1>
-  ${host ? `<p>Nothing is published at <code>${host}</code> until a theme is installed.</p>` : ''}
-  <p>
-    If this is your store, choose a theme in your admin under Online Store and it
-    will start answering here. Nothing else is wrong with it.
-  </p>
+      ? `<h1>${t('store.noTheme.heading')}</h1>
+  ${host ? `<p>${tWithHost('store.noTheme.host')}</p>` : ''}
+  <p>${t('store.noTheme.body')}</p>
   <div class="actions">
-    <a class="button" href="${marketing}">About ${platform}</a>
+    <a class="button" href="${marketing}">${t('store.notFound.about', { platform: branding.platformName })}</a>
   </div>`
-      : `<h1>There's no store at this address</h1>
-  ${host ? `<p>Nothing is published at <code>${host}</code>.</p>` : ''}
-  <p>
-    The address may be mistyped, or the store may have moved or closed.
-    If you were sent here by a link, whoever shared it will know where the shop lives now.
-  </p>
+      : `<h1>${t('store.notFound.heading')}</h1>
+  ${host ? `<p>${tWithHost('store.notFound.host')}</p>` : ''}
+  <p>${t('store.notFound.body')}</p>
   <div class="actions">
-    <a class="button" href="${marketing}">About ${platform}</a>
-    <a class="quiet" href="${marketing}/start">Open your own store</a>
+    <a class="button" href="${marketing}">${t('store.notFound.about', { platform: branding.platformName })}</a>
+    <a class="quiet" href="${marketing}/start">${t('store.notFound.start')}</a>
   </div>`
   }
   <footer>
-    Hosted on ${platform}. Need a hand? <a href="mailto:${support}">${support}</a>
+    ${t('store.footer', { platform: branding.platformName })} <a href="mailto:${support}">${support}</a>
   </footer>
 </main>
 </body>

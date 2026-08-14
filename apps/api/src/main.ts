@@ -589,6 +589,12 @@ async function start(): Promise<void> {
       formLists: parsedBody?.lists,
       origin: (request.headers.origin as string | undefined) ?? null,
       /**
+       * Only read for the store-not-found page (**B67-004**), which is served
+       * when no store owns the hostname and therefore has no language of its
+       * own to follow.
+       */
+      acceptLanguage: (request.headers['accept-language'] as string | undefined) ?? null,
+      /**
        * The scheme the page's own assets are requested on.
        *
        * Fastify's `protocol` honours `x-forwarded-proto` behind a proxy, which

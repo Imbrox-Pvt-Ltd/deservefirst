@@ -243,3 +243,92 @@ test('every key resolves in both languages, and differs between them', () => {
     }
   }
 });
+
+// --- the surfaces with no page and no store (B67-004) ------------------------
+
+import { renderStoreNotFoundPage } from '../../../dist/storefront/application/index.js';
+import { preferredLocale } from '../../../dist/storefront/api/storefront.handler.js';
+
+test('the store-not-found page speaks the language the browser asked for', () => {
+  /**
+   * The hardest page on the platform to localise honestly: there is no store,
+   * so there is no merchant's language to follow, and the visitor's own
+   * `Accept-Language` is the only signal that exists. Everywhere else takes
+   * its answer from the store or the path prefix, both of which are decisions
+   * rather than preferences — this page has neither.
+   */
+  const fr = renderStoreNotFoundPage({ host: 'boutique.example', locale: 'fr-CA' });
+
+  assert.match(fr, /<html lang="fr-ca">/);
+  assert.ok(fr.includes('Il n’y a aucune boutique à cette adresse'));
+  assert.ok(fr.includes('Rien n’est publié à l’adresse'));
+  assert.ok(fr.includes('Ouvrir votre propre boutique'));
+  assert.ok(!fr.includes('There’s no store at this address'));
+});
+
+test('and English when the browser said nothing', () => {
+  const en = renderStoreNotFoundPage({ host: 'shop.example' });
+
+  assert.match(en, /<html lang="en">/);
+  assert.ok(en.includes('There’s no store at this address'));
+});
+
+test('the host keeps its <code> styling and its escaping', () => {
+  /**
+   * The template comes from our catalogue and is trusted; the hostname is
+   * whatever somebody typed and is not. Escaping the assembled sentence would
+   * have printed `&lt;code&gt;` at a visitor; escaping the value and leaving
+   * the template is what keeps both true.
+   */
+  const html = renderStoreNotFoundPage({ host: '<script>x</script>.example', locale: 'fr-CA' });
+
+  assert.ok(html.includes('<code>&lt;script&gt;'), 'the host is wrapped and escaped');
+  assert.ok(!html.includes('<script>x</script>'), 'and never rendered as markup');
+});
+
+test('the no-theme page is a different page in both languages', () => {
+  /**
+   * Reached only for a host that DID resolve, so a store exists and its own
+   * language is the better answer — the audience is almost always the merchant
+   * looking at their own half-built shop.
+   */
+  const fr = renderStoreNotFoundPage({ host: 'demo.example', reason: 'no-theme', locale: 'fr-CA' });
+  const en = renderStoreNotFoundPage({ host: 'demo.example', reason: 'no-theme' });
+
+  assert.ok(fr.includes('Cette boutique n’a pas encore de thème'));
+  assert.ok(en.includes('This store has no theme yet'));
+  // Neither page ever suggests which stores exist.
+  assert.ok(!fr.includes('did you mean') && !en.includes('did you mean'));
+});
+
+test('the checkout’s bare refusals are catalogue keys in both languages', () => {
+  for (const key of [
+    'checkout.error.noOrders',
+    'checkout.error.nothingToCheckOut',
+    'checkout.error.noSuchCheckout',
+    'checkout.error.noSuchOrder',
+  ]) {
+    const en = shopperMessage('en', key, {});
+    const fr = shopperMessage('fr-CA', key, {});
+    assert.notEqual(en, key, `${key} has no English entry`);
+    assert.notEqual(fr, key, `${key} has no French entry`);
+    assert.notEqual(fr, en, `${key} is not translated, only copied`);
+  }
+});
+
+test('an Accept-Language header is read narrowly, and never trusted as a locale', () => {
+  /**
+   * The first tag wins and quality values are ignored — a full negotiation
+   * would be a library and a decision surface for the one page where the
+   * platform knows least. Anything unparseable answers empty, which the
+   * catalogue reads as English rather than as a key.
+   */
+  assert.equal(preferredLocale('fr-CA,fr;q=0.9,en;q=0.8'), 'fr-CA');
+  assert.equal(preferredLocale('fr'), 'fr');
+  assert.equal(preferredLocale('  en-GB , fr '), 'en-GB');
+  assert.equal(preferredLocale(''), '');
+  assert.equal(preferredLocale(null), '');
+  assert.equal(preferredLocale('*'), '');
+  assert.equal(preferredLocale('../../etc/passwd'), '', 'a path is not a language');
+  assert.equal(preferredLocale('<script>'), '', 'nor is markup');
+});
