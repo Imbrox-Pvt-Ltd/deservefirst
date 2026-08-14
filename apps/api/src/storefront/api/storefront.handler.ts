@@ -103,7 +103,9 @@ import {
   PageRenderer,
   translatedData,
   renderContentForHeader,
+  money,
   renderCheckoutPage,
+  shopperMessage,
   renderOrderConfirmationPage,
   renderStoreNotFoundPage,
   withTitleFallback,
@@ -528,7 +530,16 @@ export class StorefrontHandler {
         ? resolveLocalePath(posted, languages)
         : ({ locale: '', prefix: '', path: posted, redirectTo: null } as LocaleRoute);
 
-      if (route.path.startsWith('/checkout')) return this.checkoutPost(store, input);
+      if (route.path.startsWith('/checkout')) {
+        /**
+         * The STRIPPED path, so the token is parsed from `/checkout/{token}`
+         * whichever language the shopper is in (**B66-003**). Reading the raw
+         * path here made `checkout` itself the token on a prefixed URL, and a
+         * mis-parsed token updates nothing and refuses nothing — a French
+         * shopper's discount code vanished with no message at all.
+         */
+        return this.checkoutPost(store, { ...input, path: route.path }, route.locale, route.prefix);
+      }
 
       /**
        * `/cart` itself as well as `/cart/…`. The exact path is where every
@@ -737,7 +748,7 @@ export class StorefrontHandler {
     }
 
     if (path.startsWith('/checkout/')) {
-      return this.checkoutPage(store, path);
+      return this.checkoutPage(store, path, route.prefix);
     }
 
     /**
@@ -2771,7 +2782,12 @@ export class StorefrontHandler {
    * merchant-editable code — see `application/checkout-page.ts`. Never cached
    * and never indexed: it holds one person's address and total.
    */
-  private async checkoutPage(store: ResolvedStore, path: string): Promise<StorefrontResponse> {
+  private async checkoutPage(
+    store: ResolvedStore,
+    path: string,
+    /** Keeps the page's forms in the language the shopper is reading in. */
+    rootPath = '',
+  ): Promise<StorefrontResponse> {
     const checkout = store.checkout;
     if (!checkout) return text(404, 'This store cannot take orders yet.');
 
@@ -2796,13 +2812,13 @@ export class StorefrontHandler {
     if (view.placedReference) {
       return {
         status: 303,
-        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
+        headers: { ...SECURITY_HEADERS, location: `${rootPath}/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
         body: '',
         cacheKey: null,
       };
     }
 
-    return this.privatePage(renderCheckoutPage({ ...view, error: null }));
+    return this.privatePage(renderCheckoutPage({ ...view, rootPath, error: null }));
   }
 
   /**
@@ -2814,6 +2830,17 @@ export class StorefrontHandler {
   private async checkoutPost(
     store: ResolvedStore,
     input: StorefrontRequestInput,
+    /**
+     * The language this shopper is buying in (**B66-001**).
+     *
+     * Empty when the path carried no prefix, which is the common case and is
+     * NOT the same as "English": a store whose own language is French serves
+     * its checkout unprefixed. Resolved lazily below, only when there is
+     * actually a refusal to word, so the happy path costs no extra read.
+     */
+    locale = '',
+    /** The prefix this shopper's forms must keep posting to. */
+    rootPath = '',
   ): Promise<StorefrontResponse> {
     const checkout = store.checkout;
     if (!checkout) return text(404, 'This store cannot take orders yet.');
@@ -2835,7 +2862,11 @@ export class StorefrontHandler {
 
       return {
         status: 303,
-        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}`, 'cache-control': 'no-store' },
+        headers: {
+          ...SECURITY_HEADERS,
+          location: `${rootPath}/checkout/${token}`,
+          'cache-control': 'no-store',
+        },
         body: '',
         cacheKey: null,
       };
@@ -2857,14 +2888,18 @@ export class StorefrontHandler {
         const view = await checkout.view(token);
         if (!view) return text(404, 'No such checkout.');
         return this.privatePage(
-          renderCheckoutPage({ ...view, error: error instanceof Error ? error.message : 'That did not work.' }),
+          renderCheckoutPage({
+            ...view,
+            rootPath,
+            error: error instanceof Error ? error.message : 'That did not work.',
+          }),
           422,
         );
       }
 
       return {
         status: 303,
-        headers: { ...SECURITY_HEADERS, location: `/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
+        headers: { ...SECURITY_HEADERS, location: `${rootPath}/checkout/${token}/confirmation`, 'cache-control': 'no-store' },
         body: '',
         cacheKey: null,
       };
@@ -2885,12 +2920,45 @@ export class StorefrontHandler {
     if (refusal) {
       const view = await checkout.view(token);
       if (!view) return text(404, 'No such checkout.');
-      return this.privatePage(renderCheckoutPage({ ...view, error: refusal.message }), 422);
+
+      /**
+       * The refusal, in the shopper's own language (**B66-001**).
+       *
+       * A discount refusal arrives as a catalogue key with values; `message`
+       * is the fallback for the ones that have not been migrated — gift cards
+       * still carry English words and no key entry, and printing
+       * `gift_card.expired` at somebody mid-purchase would be worse than the
+       * English sentence they get today.
+       *
+       * Amounts are formatted here rather than in the catalogue, so `Add £4.00
+       * more` and the subtotal beside it agree about what money looks like.
+       */
+      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      const values = { ...(refusal.params ?? {}) };
+      if (typeof values.shortfallMinor === 'number') {
+        values.shortfall = money(values.shortfallMinor, String(values.currency ?? view.currency));
+      }
+      if (typeof values.minimumMinor === 'number') {
+        values.minimum = money(values.minimumMinor, String(values.currency ?? view.currency));
+      }
+
+      return this.privatePage(
+        renderCheckoutPage({
+          ...view,
+          rootPath,
+          error: shopperMessage(spoken, refusal.code, values, refusal.message),
+        }),
+        422,
+      );
     }
 
     return {
       status: 303,
-      headers: { ...SECURITY_HEADERS, location: `/checkout/${token}`, 'cache-control': 'no-store' },
+      headers: {
+        ...SECURITY_HEADERS,
+        location: `${rootPath}/checkout/${token}`,
+        'cache-control': 'no-store',
+      },
       body: '',
       cacheKey: null,
     };

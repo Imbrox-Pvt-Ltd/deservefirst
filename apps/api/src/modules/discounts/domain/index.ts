@@ -118,9 +118,42 @@ export function assertDiscountValid(input: {
   }
 }
 
+/**
+ * Why a code did not apply, as a catalogue key (**B66-001**).
+ *
+ * Every one of these used to be an English SENTENCE in the field called
+ * `reason` — `'That code is not active.'` — so the only thing a French cart
+ * could do with it was print English at a shopper mid-purchase. A key plus
+ * values is the same information a machine can translate, and it is what every
+ * other refusal on this platform has carried since Batch 28.
+ *
+ * `notValid` is deliberately shared by "no such code" and "archived": telling
+ * them apart would turn the checkout into an oracle for which codes exist.
+ */
+export type DiscountRefusal =
+  | 'discount.notValid'
+  | 'discount.notActive'
+  | 'discount.notStarted'
+  | 'discount.ended'
+  | 'discount.usedUp'
+  | 'discount.belowMinimum'
+  | 'discount.currencyMismatch';
+
+/** Values a catalogue interpolates — dates and amounts as DATA, never prose. */
+export type DiscountRefusalParams = Readonly<Record<string, string | number>>;
+
+/** A date as data, in the one format a machine can reformat from. */
+function isoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
 export type Evaluation =
   | { readonly ok: true; readonly amountMinor: number }
-  | { readonly ok: false; readonly reason: string };
+  | {
+      readonly ok: false;
+      readonly reason: DiscountRefusal;
+      readonly params: DiscountRefusalParams;
+    };
 
 /**
  * What this code takes off a basket, or why it does not.
@@ -134,29 +167,58 @@ export function evaluate(
   input: { subtotalMinor: number; currency: string; at: Date },
 ): Evaluation {
   if (discount.status !== 'active') {
-    return { ok: false, reason: 'That code is not active.' };
+    return { ok: false, reason: 'discount.notActive', params: {} };
   }
   if (discount.startsAt && input.at < discount.startsAt) {
-    return { ok: false, reason: `That code starts on ${discount.startsAt.toISOString().slice(0, 10)}.` };
+    /**
+     * The date travels as DATA (**B66-001**).
+     *
+     * It used to be baked into the sentence — `That code starts on
+     * 2026-09-01.` — which made the whole string untranslatable and froze the
+     * format at ISO for every shopper in the world. As a parameter, the
+     * catalogue decides the wording and the renderer can decide the format.
+     */
+    return {
+      ok: false,
+      reason: 'discount.notStarted',
+      params: { starts: isoDate(discount.startsAt) },
+    };
   }
   if (discount.endsAt && input.at >= discount.endsAt) {
-    return { ok: false, reason: `That code ended on ${discount.endsAt.toISOString().slice(0, 10)}.` };
+    return { ok: false, reason: 'discount.ended', params: { ends: isoDate(discount.endsAt) } };
   }
   if (discount.usageLimit !== null && discount.usageCount >= discount.usageLimit) {
-    return { ok: false, reason: 'That code has been used as many times as it allows.' };
+    return { ok: false, reason: 'discount.usedUp', params: {} };
   }
   if (
     discount.minimumSubtotalMinor !== null &&
     input.subtotalMinor < discount.minimumSubtotalMinor
   ) {
-    return { ok: false, reason: 'Your basket is below the minimum this code applies to.' };
+    /**
+     * The shortfall as minor units and the currency beside it, because a
+     * shopper's next move is "add £4 more" and a sentence cannot say that
+     * without the number.
+     */
+    return {
+      ok: false,
+      reason: 'discount.belowMinimum',
+      params: {
+        minimumMinor: discount.minimumSubtotalMinor,
+        shortfallMinor: discount.minimumSubtotalMinor - input.subtotalMinor,
+        currency: input.currency,
+      },
+    };
   }
   if (discount.kind === 'fixed' && discount.currency !== input.currency) {
     /**
      * A fixed £5 off a basket priced in dollars is not a conversion this
      * platform is entitled to invent — the same refusal catalog adoption makes.
      */
-    return { ok: false, reason: 'That code is in a different currency from this basket.' };
+    return {
+      ok: false,
+      reason: 'discount.currencyMismatch',
+      params: { expected: discount.currency ?? '', basket: input.currency },
+    };
   }
 
   const amount =

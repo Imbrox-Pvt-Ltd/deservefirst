@@ -120,9 +120,13 @@ export class DiscountService {
   }): Promise<Evaluation & { discountId?: string }> {
     const discount = await this.ports.findByCode(normaliseCode(input.code));
     if (!discount) {
-      // The same answer for "no such code" and "archived", so the endpoint
-      // cannot be used to find out which codes exist.
-      return { ok: false, reason: 'That code is not valid.' };
+      /**
+       * The same answer for "no such code" and "archived", so the endpoint
+       * cannot be used to find out which codes exist — now as a key rather
+       * than a sentence (**B66-001**). Deliberately NOT split into two keys:
+       * a distinguishable refusal is an oracle, however politely it is worded.
+       */
+      return { ok: false, reason: 'discount.notValid', params: {} };
     }
 
     const result = evaluate(discount, {
@@ -130,6 +134,27 @@ export class DiscountService {
       currency: input.currency,
       at: this.ports.now(),
     });
+
+    /**
+     * A code that EXISTS but is not active reads exactly like one that does
+     * not exist (**B66-002**).
+     *
+     * The comment above has claimed since this method was written that missing
+     * and archived share one answer. They did not: `findByCode` returns
+     * archived and draft rows — deliberately, they are real records — so
+     * `evaluate` answered `not active` for them and `not valid` for a code
+     * nobody ever created. Two different sentences, which is all an oracle
+     * needs: type codes at a checkout and learn which ones a shop has run.
+     *
+     * The hiding belongs HERE rather than in `evaluate`, because the two
+     * callers are different. This one is handed a string a stranger typed. The
+     * domain function is handed a record by somebody who already has it, and
+     * telling them "this is archived" is the truth they asked for.
+     */
+    if (!result.ok && result.reason === 'discount.notActive') {
+      return { ok: false, reason: 'discount.notValid', params: {} };
+    }
+
     return result.ok ? { ...result, discountId: discount.id } : result;
   }
 

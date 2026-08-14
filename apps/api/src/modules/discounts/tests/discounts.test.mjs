@@ -78,7 +78,8 @@ test('a fixed amount refuses a basket in another currency', () => {
    */
   const result = evaluate(discount({ kind: 'fixed', value: 500, currency: 'GBP' }), basket({ currency: 'USD' }));
   assert.equal(result.ok, false);
-  assert.match(result.reason, /different currency/);
+  assert.equal(result.reason, 'discount.currencyMismatch');
+  assert.deepEqual(result.params, { expected: 'GBP', basket: 'USD' });
 });
 
 // ------------------------------------------------------------- when it applies
@@ -91,25 +92,38 @@ test('a code that is not active does not apply', () => {
 });
 
 test('a code refuses before it starts and after it ends, and says which', () => {
+  /**
+   * The DATE travels as a value now (**B66-001**). It used to be baked into an
+   * English sentence — `That code starts on 2026-09-01.` — which froze both the
+   * wording and the format for every shopper in the world, and made the whole
+   * string untranslatable.
+   */
   const early = evaluate(
     discount({ startsAt: new Date('2026-09-01T00:00:00Z') }),
     basket({ at: new Date('2026-08-09T12:00:00Z') }),
   );
   assert.equal(early.ok, false);
-  assert.match(early.reason, /starts on 2026-09-01/);
+  assert.equal(early.reason, 'discount.notStarted');
+  assert.deepEqual(early.params, { starts: '2026-09-01' });
 
   const late = evaluate(
     discount({ endsAt: new Date('2026-08-03T00:00:00Z') }),
     basket({ at: new Date('2026-08-09T12:00:00Z') }),
   );
   assert.equal(late.ok, false);
-  assert.match(late.reason, /ended on 2026-08-03/, 'a shopper holding a code needs to know which rule failed');
+  assert.equal(late.reason, 'discount.ended', 'a shopper holding a code needs to know which rule failed');
+  assert.deepEqual(late.params, { ends: '2026-08-03' });
 });
 
 test('a basket below the minimum does not qualify', () => {
   const result = evaluate(discount({ minimumSubtotalMinor: 2000 }), basket({ subtotalMinor: 1500 }));
   assert.equal(result.ok, false);
-  assert.match(result.reason, /below the minimum/);
+  assert.equal(result.reason, 'discount.belowMinimum');
+  /**
+   * The SHORTFALL as well as the minimum, because a shopper's next move is
+   * "add £5 more" and no sentence can say that without the number.
+   */
+  assert.deepEqual(result.params, { minimumMinor: 2000, shortfallMinor: 500, currency: 'USD' });
 });
 
 test('a code stops applying once its usage limit is reached', () => {

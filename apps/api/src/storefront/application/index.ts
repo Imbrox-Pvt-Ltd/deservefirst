@@ -17,5 +17,6 @@ export * from './publish-service';
 export * from './domain-service';
 export * from './theme-install';
 export * from './checkout-page';
+export * from './shopper-messages';
 export * from './redirect-service';
 export * from './translated-data';

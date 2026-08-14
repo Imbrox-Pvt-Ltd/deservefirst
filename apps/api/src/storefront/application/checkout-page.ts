@@ -72,10 +72,28 @@ export interface CheckoutPageView {
   readonly missing: readonly string[];
   /** Shown above the form when a step was refused. */
   readonly error: string | null;
+  /**
+   * `/fr-ca` when the shopper is buying in a prefixed language, `''` otherwise
+   * (**B66-003**).
+   *
+   * Every form on this page posted to the bare `/checkout/{token}` before,
+   * which took a French shopper out of their language at the exact moment they
+   * were about to pay — and, because the POST handler reads the token out of
+   * the path, a form that DID carry the prefix parsed `checkout` as the token
+   * and silently did nothing. The page keeps the shopper where they are.
+   */
+  readonly rootPath?: string;
 }
 
-/** Minor units as the customer reads them. */
-function money(minor: number, currency: string): string {
+/**
+ * Minor units as the customer reads them.
+ *
+ * Exported since Batch 66 so a refusal carrying an AMOUNT as data can be
+ * rendered in the same words the totals beside it use — `Add £4.00 more` and
+ * a subtotal of `£46.00` disagreeing about how money looks would read as two
+ * different shops.
+ */
+export function money(minor: number, currency: string): string {
   const symbols: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', INR: '₹', JPY: '¥' };
   const symbol = symbols[currency.toUpperCase()];
   const amount = (minor / 100).toFixed(2);
@@ -144,6 +162,11 @@ function field(name: string, label: string, value: string, type = 'text', requir
 export function renderCheckoutPage(view: CheckoutPageView): string {
   const platform = escapeHtml(branding.platformName);
   const token = escapeHtml(view.token);
+  /**
+   * Where this page's forms post — the shopper's own language included
+   * (**B66-003**).
+   */
+  const action = `${escapeHtml(view.rootPath ?? '')}/checkout/${token}`;
   const address = view.address ?? {};
 
   const lines = view.lines
@@ -269,7 +292,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
     ${discountRow}${shippingRow}${taxRow}${total}${giftCardRow}${dueRow}
   </section>
 
-  <form method="post" action="/checkout/${token}">
+  <form method="post" action="${action}">
     <section>
       <h2 style="margin-top:0">Contact</h2>
       ${field('email', 'Email', view.email ?? '', 'email')}
@@ -288,7 +311,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
     </section>
   </form>
 
-  <form method="post" action="/checkout/${token}">
+  <form method="post" action="${action}">
     <section>
       <h2 style="margin-top:0">Gift card</h2>
       ${
@@ -314,7 +337,7 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
 
   ${
     view.rates.length > 0
-      ? `<form method="post" action="/checkout/${token}">
+      ? `<form method="post" action="${action}">
     <section><h2 style="margin-top:0">Delivery</h2>${rates}
       <button type="submit" class="secondary">Choose delivery</button></section></form>`
       : `<section><h2 style="margin-top:0">Delivery</h2>
@@ -323,14 +346,14 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
 
   ${
     view.methods.length > 0
-      ? `<form method="post" action="/checkout/${token}">
+      ? `<form method="post" action="${action}">
     <section><h2 style="margin-top:0">Payment</h2>${methods}
       <button type="submit" class="secondary">Choose payment</button></section></form>`
       : `<section><h2 style="margin-top:0">Payment</h2>
       <p>This store has no payment methods set up yet.</p></section>`
   }
 
-  <form method="post" action="/checkout/${token}/place">
+  <form method="post" action="${action}/place">
     <section>
       <button type="submit"${view.missing.length > 0 ? ' disabled' : ''}>Place order</button>
     </section>

@@ -486,6 +486,17 @@ export interface StorefrontCheckout {
 export interface CheckoutRefusal {
   readonly code: string;
   readonly message: string;
+  /**
+   * The values the code's sentence needs — dates, amounts, currencies
+   * (**B66-001**).
+   *
+   * Absent for a refusal that has not been migrated: gift cards still carry
+   * their English `message` and no values, and the renderer falls back to it
+   * rather than printing a raw key. That is the honest migration path — a
+   * catalogue entry arriving later changes what a shopper reads without
+   * changing what this port promises.
+   */
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 export interface CheckoutView {

@@ -86,7 +86,13 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
         currency: string;
       }): Promise<
         | { ok: true; amountMinor: number; discountId?: string }
-        | { ok: false; reason: string }
+        /**
+         * A catalogue key and its values, not a sentence (**B66-001**). The
+         * port names the shape rather than importing the module's union: the
+         * storefront must not depend on `discounts`, and what it needs to know
+         * is that the refusal is translatable, not which refusals exist.
+         */
+        | { ok: false; reason: string; params: Readonly<Record<string, string | number>> }
       >;
       /** Takes one use, or reports that there was none left to take. */
       countRedemption(id: string): Promise<boolean>;
@@ -337,9 +343,20 @@ export class SqlStorefrontCheckout implements StorefrontCheckout {
           subtotalMinor: subtotal,
           currency: checkout.currency,
         });
-        // A code that does not apply leaves the basket alone. The view reads
-        // the stored code back, so a refusal simply does not change anything.
+        /**
+         * A code that does not apply leaves the basket alone AND says why
+         * (**B66-001**).
+         *
+         * It used to do only the first half: the evaluation's refusal was
+         * discarded here, so a shopper typed a code, pressed the button, and
+         * watched it vanish with no explanation at all. The reason has been a
+         * catalogue key since this batch, so it can travel to the page and be
+         * read in the shopper's own language.
+         */
         patch.discount = result.ok ? { code: typed.toUpperCase(), amountMinor: result.amountMinor } : null;
+        if (!result.ok) {
+          refusal = { code: result.reason, params: result.params, message: result.reason };
+        }
       }
     }
 
