@@ -41,7 +41,7 @@ export class DiscountService {
 
   async get(id: string): Promise<Discount> {
     const discount = await this.ports.find(id);
-    if (!discount) throw new DiscountRuleError('id', 'That discount does not exist in this store.');
+    if (!discount) throw new DiscountRuleError('id', 'discount.rule.notFound');
     return discount;
   }
 
@@ -64,9 +64,13 @@ export class DiscountService {
      * Checked before writing rather than relying on the unique index alone, so
      * the merchant gets a sentence naming the clash instead of a constraint
      * error — and because a second `SAVE10` is a support call nobody can answer.
+     *
+     * The code travels as a value so the sentence can name it. It is the
+     * merchant's own string rather than anything this platform wrote, which is
+     * what makes it safe to interpolate into either language (**B58-005**).
      */
     if (await this.ports.findByCode(code)) {
-      throw new DiscountRuleError('code', 'A discount with that code already exists.');
+      throw new DiscountRuleError('code', 'discount.rule.codeTaken', { code });
     }
 
     const discount: Discount = {
@@ -96,10 +100,14 @@ export class DiscountService {
     if (discount.status === status) return discount;
 
     if (status === 'active' && discount.endsAt && discount.endsAt <= this.ports.now()) {
-      throw new DiscountRuleError(
-        'status',
-        'That code ended already — change the dates before making it active.',
-      );
+      /**
+       * The date it ended, as data. A merchant reading "that code ended
+       * already" has to go and look; one reading the date knows whether the
+       * fix is a new end date or a new code.
+       */
+      throw new DiscountRuleError('status', 'discount.rule.alreadyEnded', {
+        ends: discount.endsAt.toISOString().slice(0, 10),
+      });
     }
 
     const next = { ...discount, status, version: discount.version + 1 };

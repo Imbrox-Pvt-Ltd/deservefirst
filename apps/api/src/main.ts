@@ -3641,9 +3641,32 @@ async function start(): Promise<void> {
         );
     }
 
+    /**
+     * A refused discount, in a form a screen can translate (**B66-005**).
+     *
+     * Split out of the branch below in Batch 70. It shared that branch on the
+     * grounds that "the message was written for the reader" — which was true,
+     * and was the problem: the message was written for an ENGLISH reader, at
+     * the throw site, so a French merchant creating a code read English and the
+     * catalogue had nothing to key off. The sentence still travels as `detail`
+     * for a log and for any client that has not migrated; what a merchant
+     * reads now comes from `reason` (§4.9.4 / R32).
+     */
+    if (name === 'DiscountRuleError') {
+      const rule = error as { field?: string; reason?: string; params?: Record<string, string | number> };
+      return reply
+        .status(422)
+        .send(
+          failure(
+            [apiError('validation_failed', 'Refused', message, rule.field, rule.reason, rule.params)],
+            { requestId },
+          ),
+        );
+    }
+
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
-    if (name === 'InvitationError' || name === 'RoleRuleError' || name === 'DiscountRuleError') {
+    if (name === 'InvitationError' || name === 'RoleRuleError') {
       const rule = error as { field?: string };
       return reply
         .status(422)

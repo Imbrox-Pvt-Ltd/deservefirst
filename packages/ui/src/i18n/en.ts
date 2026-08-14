@@ -211,6 +211,36 @@ export const EN: Catalogue = {
   'discounts.column.status': 'Status',
   'discounts.column.used': 'Used',
 
+  /**
+   * Discount refusals, merchant side — **B66-005 / R32**.
+   *
+   * The shopper half of this module has spoken in keys since Batch 66; these
+   * are the fifteen the MERCHANT can hit, and until Batch 70 every one of them
+   * was an English sentence written at the throw site and forwarded to the
+   * screen as `detail`. As with the request refusals above, the English here is
+   * a TRANSLATION of the rule, not the rule — rewording it cannot break a
+   * client, because clients branch on `reason`.
+   *
+   * Each says what happened and what to do next, because they all arrive on a
+   * form the merchant is in the middle of filling in.
+   */
+  'discount.rule.codeRequired': 'Give the discount a code shoppers will type.',
+  'discount.rule.codeTooLong': 'That code is longer than {max} characters.',
+  'discount.rule.codeCharacters': 'Use letters, numbers and hyphens only — no spaces.',
+  'discount.rule.codeTaken': '{code} is already in use. Pick a different code.',
+  'discount.rule.kindRequired': 'Choose whether this takes a percentage or a fixed amount off.',
+  'discount.rule.valueWhole': 'The amount has to be a whole number greater than zero.',
+  'discount.rule.percentageTooHigh': 'A percentage cannot be more than {max}.',
+  'discount.rule.currencyRequired': 'A fixed amount needs the currency it is in.',
+  'discount.rule.endBeforeStart': 'The end date has to be after the start date.',
+  'discount.rule.minimumNegative': 'A minimum basket cannot be negative.',
+  'discount.rule.usageLimitWhole': 'A usage limit has to be a whole number, at least {min}.',
+  'discount.rule.dateUnreadable': 'That is not a date this platform can read.',
+  'discount.rule.statusUnknown': 'That is not a status a discount can have.',
+  'discount.rule.notFound': 'That discount does not exist in this store.',
+  'discount.rule.alreadyEnded':
+    'That code ended on {ends} — change the end date before making it active.',
+
   // Pages — the list
   'pages.title': 'Pages',
   'pages.singular': 'page',

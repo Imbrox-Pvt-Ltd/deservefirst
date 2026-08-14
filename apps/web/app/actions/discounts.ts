@@ -13,6 +13,17 @@ import { ApiError, apiFetch } from '../../lib/api';
 export interface DiscountResult {
   readonly ok: boolean;
   readonly error?: string;
+  /**
+   * The refusal's catalogue key and values (§4.9.4 / §9.24, **B66-005**).
+   *
+   * Forwarded rather than flattened to `error`, which is what this action did
+   * until Batch 70 — the comment below used to say the API's sentence "already
+   * names the rule that failed", and it did, in English, to a merchant who may
+   * have chosen French. `error` stays as the fallback for a refusal from
+   * somewhere else in the stack that has no key yet.
+   */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 async function call(handle: string, path: string, body: Record<string, unknown>): Promise<DiscountResult> {
@@ -21,8 +32,9 @@ async function call(handle: string, path: string, body: Record<string, unknown>)
     revalidatePath(`/store/${handle}/discounts`);
     return { ok: true };
   } catch (error) {
-    // The API's own sentence — it already names the rule that failed.
-    if (error instanceof ApiError) return { ok: false, error: error.message };
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+    }
     return { ok: false, error: 'That did not work.' };
   }
 }

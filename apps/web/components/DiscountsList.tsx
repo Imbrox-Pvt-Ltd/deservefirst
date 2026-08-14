@@ -79,12 +79,40 @@ export function DiscountsList({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const act = (run: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) =>
+  /**
+   * A refusal in the merchant's own language (§4.9.4 / §9.24, **B66-005**).
+   *
+   * This screen printed `result.error` — the API's English `detail` — so a
+   * French merchant who typed a code with a space in it, or reused one, read
+   * English on a French screen. `reason` is a catalogue key and its params are
+   * data, so `t()` renders the whole sentence.
+   *
+   * Nothing is translated before interpolation here, unlike the request screen
+   * (**B65-004**): none of these refusals carries a closed-vocabulary word. The
+   * four values are a width, a percentage ceiling, a date, and the merchant's
+   * own code — the last of which must NOT be translated, for the same reason a
+   * theme's field names are not (**B67-003**).
+   */
+  const explain = (result: {
+    reason?: string;
+    params?: Readonly<Record<string, string | number>>;
+    error?: string;
+  }) => (result.reason ? t(result.reason, result.params ?? {}) : result.error ?? t('discounts.failed'));
+
+  const act = (
+    run: () => Promise<{
+      ok: boolean;
+      error?: string;
+      reason?: string;
+      params?: Readonly<Record<string, string | number>>;
+    }>,
+    after?: () => void,
+  ) =>
     startTransition(async () => {
       setError(null);
       const result = await run();
       if (!result.ok) {
-        setError(result.error ?? t('discounts.failed'));
+        setError(explain(result));
         return;
       }
       after?.();

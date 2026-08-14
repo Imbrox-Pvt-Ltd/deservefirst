@@ -9,7 +9,7 @@
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import type { DiscountService } from '../application';
-import type { Discount, DiscountStatus } from '../domain';
+import { DiscountRuleError, type Discount, type DiscountStatus } from '../domain';
 
 export interface DiscountsServices {
   discounts: DiscountService;
@@ -30,16 +30,21 @@ const toDto = (discount: Discount) => ({
   version: discount.version,
 });
 
-/** A date the browser sent, refused loudly rather than silently dropped. */
+/**
+ * A date the browser sent, refused loudly rather than silently dropped.
+ *
+ * Refused as a `DiscountRuleError` rather than a hand-rolled 422 (**B66-005**).
+ * The old throw carried an English sentence with the field name inside it, so
+ * it was merchant-visible copy no catalogue could reach — and it sat two
+ * functions away from the rules that had just been migrated. The FIELD is the
+ * pointer, so the sentence does not have to name it and no English identifier
+ * has to be interpolated into French (**B58-005**).
+ */
 function dateOf(value: unknown, field: string): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const at = new Date(String(value));
   if (Number.isNaN(at.getTime())) {
-    throw Object.assign(new Error(`${field} is not a date this platform can read`), {
-      status: 422,
-      code: 'validation_failed',
-      pointer: field,
-    });
+    throw new DiscountRuleError(field, 'discount.rule.dateUnreadable');
   }
   return at;
 }
@@ -95,11 +100,9 @@ export function discountsController(services: DiscountsServices): ModuleControll
       handle: async (request: RouteRequest) => {
         const wanted = request.body.status;
         if (!isStatus(wanted)) {
-          throw Object.assign(new Error('That is not a status a discount can have'), {
-            status: 422,
-            code: 'validation_failed',
-            pointer: 'status',
-          });
+          // A key rather than a sentence, same as every other refusal this
+          // module can raise (**B66-005**).
+          throw new DiscountRuleError('status', 'discount.rule.statusUnknown');
         }
         return toDto(await services.discounts.setStatus(request.params.id!, wanted));
       },

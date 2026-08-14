@@ -54,6 +54,41 @@ export const FR: Catalogue = {
   'discounts.status.active': 'Actif',
   'discounts.activate': 'Activer',
   'discounts.field.code': 'Code',
+  /**
+   * Le titre de la bannière que rend le refus ci-dessous.
+   *
+   * Traduit ici plutôt que laissé au comptage des clés absentes : cet écran
+   * affiche désormais un refus en français à l’intérieur d’une bannière dont
+   * le titre serait resté anglais, ce qui est pire qu’une bannière entièrement
+   * anglaise — cela donne l’impression d’une traduction incomplète.
+   */
+  'discounts.failed': 'Cela n’a pas fonctionné',
+  /**
+   * Les refus côté marchand (**B66-005 / R32**), en regard de `en.ts`.
+   *
+   * `{max}`, `{min}`, `{code}` et `{ends}` sont des données — un nombre, le
+   * code saisi par le marchand, une date — et jamais des mots écrits par la
+   * plateforme (**B58-005**).
+   */
+  'discount.rule.codeRequired': 'Donnez à la réduction un code que les clients saisiront.',
+  'discount.rule.codeTooLong': 'Ce code dépasse {max} caractères.',
+  'discount.rule.codeCharacters':
+    'Utilisez uniquement des lettres, des chiffres et des traits d’union — pas d’espaces.',
+  'discount.rule.codeTaken': '{code} est déjà utilisé. Choisissez un autre code.',
+  'discount.rule.kindRequired':
+    'Choisissez si la réduction retire un pourcentage ou un montant fixe.',
+  'discount.rule.valueWhole': 'Le montant doit être un nombre entier supérieur à zéro.',
+  'discount.rule.percentageTooHigh': 'Un pourcentage ne peut pas dépasser {max}.',
+  'discount.rule.currencyRequired': 'Un montant fixe doit indiquer sa devise.',
+  'discount.rule.endBeforeStart': 'La date de fin doit être postérieure à la date de début.',
+  'discount.rule.minimumNegative': 'Un panier minimum ne peut pas être négatif.',
+  'discount.rule.usageLimitWhole':
+    'Une limite d’utilisation doit être un nombre entier, au moins {min}.',
+  'discount.rule.dateUnreadable': 'Cette date n’est pas lisible par la plateforme.',
+  'discount.rule.statusUnknown': 'Ce n’est pas un statut qu’une réduction peut avoir.',
+  'discount.rule.notFound': 'Cette réduction n’existe pas dans cette boutique.',
+  'discount.rule.alreadyEnded':
+    'Ce code s’est terminé le {ends} — modifiez la date de fin avant de l’activer.',
   'pages.title': 'Pages',
   'pages.plural': 'pages',
   'pages.singular': 'page',

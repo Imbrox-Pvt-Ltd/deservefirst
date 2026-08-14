@@ -46,14 +46,103 @@ export interface Discount {
   readonly version: number;
 }
 
+/**
+ * Why a merchant's discount was refused, as a catalogue key (**B66-005**).
+ *
+ * Batch 66 gave the SHOPPER half of this module keys and dated the admin half.
+ * This is that half. Every one of these was an English sentence handed to
+ * `DiscountRuleError` at the throw site and forwarded to the screen as
+ * `detail` — so the merchant creating a code read English whatever language
+ * they had chosen, and the catalogue could not reach the string at all.
+ *
+ * Named per RULE rather than per field, for the same reason the request module
+ * is: `code` covers four different problems, and telling a merchant which one
+ * they hit is the entire value of the message.
+ */
+export type DiscountRuleRefusal =
+  | 'discount.rule.codeRequired'
+  | 'discount.rule.codeTooLong'
+  | 'discount.rule.codeCharacters'
+  | 'discount.rule.codeTaken'
+  | 'discount.rule.kindRequired'
+  | 'discount.rule.valueWhole'
+  | 'discount.rule.percentageTooHigh'
+  | 'discount.rule.currencyRequired'
+  | 'discount.rule.endBeforeStart'
+  | 'discount.rule.minimumNegative'
+  | 'discount.rule.usageLimitWhole'
+  | 'discount.rule.dateUnreadable'
+  | 'discount.rule.statusUnknown'
+  | 'discount.rule.notFound'
+  | 'discount.rule.alreadyEnded';
+
+/**
+ * The English fragment a LOG carries for a refusal.
+ *
+ * Beside the union rather than at the throw site, and this is the point of the
+ * shape: an `Error` needs a `message`, and a `message` written at the throw
+ * site is exactly the string that reached the merchant before this batch. Here
+ * there is one copy, it is plainly labelled as an operator's sentence, and
+ * nothing renders it to a person — what a merchant reads is looked up from
+ * `reason` in the catalogue (§4.9.4 / **B58-005**).
+ */
+export function ruleDetail(reason: DiscountRuleRefusal, params: DiscountRefusalParams): string {
+  switch (reason) {
+    case 'discount.rule.codeRequired':
+      return 'the code is empty';
+    case 'discount.rule.codeTooLong':
+      return `the code is longer than ${String(params.max)} characters`;
+    case 'discount.rule.codeCharacters':
+      return 'the code holds characters other than letters, digits and hyphens';
+    case 'discount.rule.codeTaken':
+      return 'another discount already uses that code';
+    case 'discount.rule.kindRequired':
+      return 'the kind is neither percentage nor fixed';
+    case 'discount.rule.valueWhole':
+      return 'the value is not a whole number greater than zero';
+    case 'discount.rule.percentageTooHigh':
+      return `the percentage is above ${String(params.max)}`;
+    case 'discount.rule.currencyRequired':
+      return 'a fixed amount arrived without a currency';
+    case 'discount.rule.endBeforeStart':
+      return 'the end is not after the start';
+    case 'discount.rule.minimumNegative':
+      return 'the minimum basket is negative';
+    case 'discount.rule.usageLimitWhole':
+      return `the usage limit is not a whole number of at least ${String(params.min)}`;
+    case 'discount.rule.dateUnreadable':
+      return 'a date field held something that is not a date';
+    case 'discount.rule.statusUnknown':
+      return 'that is not a status a discount can have';
+    case 'discount.rule.notFound':
+      return 'no discount with that id in this store';
+    case 'discount.rule.alreadyEnded':
+      return `the code ended on ${String(params.ends)}`;
+  }
+}
+
 export class DiscountRuleError extends Error {
   readonly status = 422;
+  readonly params: DiscountRefusalParams;
+
   constructor(
+    /** Which input to mark on the form. Kept — a key says WHY, not WHERE. */
     readonly field: string,
-    detail: string,
+    /**
+     * The rule that failed, as a key (**B66-005**).
+     *
+     * Required rather than optional, unlike the request module's equivalent —
+     * there the parameter was added to an error thrown from dozens of places
+     * and had to arrive gradually. This module has fifteen throw sites in two
+     * files, so making it mandatory costs one batch and means a throw with no
+     * key cannot compile rather than merely being noticed later.
+     */
+    readonly reason: DiscountRuleRefusal,
+    params: DiscountRefusalParams = {},
   ) {
-    super(detail);
+    super(ruleDetail(reason, params));
     this.name = 'DiscountRuleError';
+    this.params = params;
   }
 }
 
@@ -68,6 +157,11 @@ export function normaliseCode(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
+/** The column's width, named once so the message and the check agree. */
+export const MAX_CODE_LENGTH = 64;
+export const MAX_PERCENTAGE = 100;
+export const MIN_USAGE_LIMIT = 1;
+
 export function assertDiscountValid(input: {
   code: string;
   kind: string;
@@ -79,42 +173,57 @@ export function assertDiscountValid(input: {
   usageLimit: number | null;
 }): void {
   const code = normaliseCode(input.code);
-  if (code === '') throw new DiscountRuleError('code', 'Give the discount a code shoppers will type.');
-  if (code.length > 64) throw new DiscountRuleError('code', 'That code is too long for the field it is stored in.');
+  if (code === '') throw new DiscountRuleError('code', 'discount.rule.codeRequired');
+  if (code.length > MAX_CODE_LENGTH) {
+    /**
+     * The width travels as a VALUE, not baked into the sentence. It is the
+     * same reason the shopper half sends `{shortfall}`: the number is the part
+     * of the message a merchant acts on, and a catalogue cannot reformat a
+     * number that has already been glued into English.
+     */
+    throw new DiscountRuleError('code', 'discount.rule.codeTooLong', { max: MAX_CODE_LENGTH });
+  }
   if (!/^[A-Z0-9][A-Z0-9-]*$/.test(code)) {
     /**
      * Letters, digits and hyphens. A code with a space in it is one a shopper
      * cannot reliably type and a support agent cannot reliably read out.
      */
-    throw new DiscountRuleError('code', 'Use letters, numbers and hyphens only — no spaces.');
+    throw new DiscountRuleError('code', 'discount.rule.codeCharacters');
   }
 
   if (input.kind !== 'percentage' && input.kind !== 'fixed') {
-    throw new DiscountRuleError('kind', 'Choose whether this takes a percentage or a fixed amount off.');
+    throw new DiscountRuleError('kind', 'discount.rule.kindRequired');
   }
 
   if (!Number.isInteger(input.value) || input.value <= 0) {
-    throw new DiscountRuleError('value', 'The amount has to be a whole number greater than zero.');
+    throw new DiscountRuleError('value', 'discount.rule.valueWhole');
   }
-  if (input.kind === 'percentage' && input.value > 100) {
-    throw new DiscountRuleError('value', 'A percentage cannot be more than 100.');
+  if (input.kind === 'percentage' && input.value > MAX_PERCENTAGE) {
+    throw new DiscountRuleError('value', 'discount.rule.percentageTooHigh', {
+      max: MAX_PERCENTAGE,
+    });
   }
   if (input.kind === 'fixed' && !input.currency) {
     /**
      * A fixed amount without a currency is a number nobody can act on — 5 of
      * what? The same pairing rule the catalog lines already enforce.
      */
-    throw new DiscountRuleError('currency', 'A fixed amount needs the currency it is in.');
+    throw new DiscountRuleError('currency', 'discount.rule.currencyRequired');
   }
 
   if (input.startsAt && input.endsAt && input.endsAt <= input.startsAt) {
-    throw new DiscountRuleError('endsAt', 'The end date has to be after the start date.');
+    throw new DiscountRuleError('endsAt', 'discount.rule.endBeforeStart');
   }
   if (input.minimumSubtotalMinor !== null && input.minimumSubtotalMinor < 0) {
-    throw new DiscountRuleError('minimumSubtotalMinor', 'A minimum basket cannot be negative.');
+    throw new DiscountRuleError('minimumSubtotalMinor', 'discount.rule.minimumNegative');
   }
-  if (input.usageLimit !== null && (!Number.isInteger(input.usageLimit) || input.usageLimit < 1)) {
-    throw new DiscountRuleError('usageLimit', 'A usage limit has to be a whole number of at least one.');
+  if (
+    input.usageLimit !== null &&
+    (!Number.isInteger(input.usageLimit) || input.usageLimit < MIN_USAGE_LIMIT)
+  ) {
+    throw new DiscountRuleError('usageLimit', 'discount.rule.usageLimitWhole', {
+      min: MIN_USAGE_LIMIT,
+    });
   }
 }
 
