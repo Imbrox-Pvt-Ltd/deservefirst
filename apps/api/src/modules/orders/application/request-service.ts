@@ -20,6 +20,7 @@ import {
   buildReference,
   canAccept,
   canSendQuote,
+  verdictDetail as detailFor,
   subtotal,
   isQuoteExpired,
   isTerminal,
@@ -309,11 +310,21 @@ export class RequestService {
     const request = await this.get(id);
     const verdict = canSendQuote(request);
     if (!verdict.ok) {
+      /**
+       * The verdict's own key, not one this method chose (**B60-004**).
+       *
+       * It used to hard-code `cannotSendQuote` for both of the predicate's
+       * failures, so "your lines are not priced yet" was reported as "a
+       * submitted request cannot be quoted" — a sentence that contradicts
+       * itself and tells the merchant to do nothing in particular. The
+       * English `detail` stays for logs, built from the key so the two cannot
+       * drift.
+       */
       throw new RequestInvariantError(
         'status',
+        detailFor(verdict),
         verdict.reason,
-        'request.status.cannotSendQuote',
-        { status: request.status },
+        verdict.params,
       );
     }
 
@@ -386,7 +397,15 @@ export class RequestService {
   async accept(id: string, expectedVersion: number): Promise<Request> {
     const request = await this.get(id);
     const verdict = canAccept(request, this.ports.now());
-    if (!verdict.ok) throw new RequestInvariantError('status', verdict.reason);
+    if (!verdict.ok) {
+      /**
+       * **B60-004**, the line this batch exists for. It raised the predicate's
+       * English sentence as the `detail` and passed NO key, so the refusal
+       * reached the merchant as `code: validation_failed` with nothing a
+       * catalogue could translate.
+       */
+      throw new RequestInvariantError('status', detailFor(verdict), verdict.reason, verdict.params);
+    }
 
     const saved = await this.transitionAndSave(
       request,

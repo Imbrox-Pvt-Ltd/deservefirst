@@ -768,6 +768,26 @@ export const EN: Catalogue = {
   'translation.field.notTranslatable': '{field} is not a field this record can be translated in.',
   'request.status.transitionNotAllowed': 'A request cannot move from {from} to {to}.',
   'request.status.cannotSendQuote': 'A {status} request cannot be quoted.',
+  /**
+   * The three `canAccept` / `canSendQuote` refusals (**B60-004**).
+   *
+   * Each says what happened AND what to do next, because these three arrive on
+   * a screen where the merchant is mid-task: one is the wrong request, one has
+   * run out of time, and one just needs prices typed in.
+   */
+  /**
+   * The two the request screen itself needs (**B60-004**).
+   *
+   * `failed` is the fallback for a refusal that has no key yet — it should read
+   * as "something went wrong here", not as an explanation it cannot give. The
+   * conflict wrapper keeps the refusal's own sentence and adds what to do.
+   */
+  'requests.failed': 'That did not work.',
+  'requests.conflict': '{detail} Reload to see the current version.',
+  'request.status.notQuoted': 'A {status} request cannot be accepted — only a quoted one can.',
+  'request.quote.expired': 'This quote has expired. Send a new one to accept it.',
+  'request.lines.notAllPriced':
+    '{unpriced} line(s) still need a price before the quote can be sent.',
   'request.contact.required': 'Add a customer or a contact email address.',
   'request.lines.required': 'A submitted request needs at least one line.',
   'request.lines.tooMany': 'A request can hold at most {max} lines.',

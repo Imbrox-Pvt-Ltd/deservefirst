@@ -498,6 +498,13 @@ export const FR: Catalogue = {
   'translation.field.notTranslatable': '{field} n’est pas un champ traduisible pour cette fiche.',
   'request.status.transitionNotAllowed': 'Une demande ne peut pas passer de {from} à {to}.',
   'request.status.cannotSendQuote': 'Une demande {status} ne peut pas être chiffrée.',
+  'requests.failed': 'Cela n’a pas fonctionné.',
+  'requests.conflict': '{detail} Rechargez pour voir la version actuelle.',
+  'request.status.notQuoted':
+    'Une demande {status} ne peut pas être acceptée — seule une demande chiffrée le peut.',
+  'request.quote.expired': 'Ce devis a expiré. Envoyez-en un nouveau pour l’accepter.',
+  'request.lines.notAllPriced':
+    '{unpriced} ligne(s) doivent encore être chiffrées avant l’envoi du devis.',
   'request.contact.required': 'Ajoutez un client ou une adresse e-mail de contact.',
   'request.lines.required': 'Une demande soumise doit comporter au moins une ligne.',
   'request.lines.tooMany': 'Une demande peut contenir au plus {max} lignes.',

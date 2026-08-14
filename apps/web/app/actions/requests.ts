@@ -18,6 +18,16 @@ export interface ActionResult<T> {
   readonly data?: T;
   readonly error?: string;
   readonly conflict?: boolean;
+  /**
+   * The refusal's catalogue key and values (§4.9.4 / §9.24, **B60-004**).
+   *
+   * Forwarded rather than flattened to the English `detail`, which is what
+   * this screen showed until Batch 65 — so a French merchant declining a draft
+   * or accepting an expired quote read an English sentence the catalogue could
+   * not reach. `error` stays as the fallback for anything not yet migrated.
+   */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 
@@ -36,7 +46,13 @@ async function call(
     return { ok: true, data: response.data };
   } catch (error) {
     if (error instanceof ApiError) {
-      return { ok: false, error: error.message, conflict: error.code === 'conflict' };
+      return {
+        ok: false,
+        error: error.message,
+        conflict: error.code === 'conflict',
+        reason: error.reason,
+        params: error.params,
+      };
     }
     return { ok: false, error: error instanceof Error ? error.message : 'Unknown error' };
   }

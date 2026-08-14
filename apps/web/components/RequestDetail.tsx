@@ -25,7 +25,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { DetailScreen, type DetailSection } from '@deservefirst/ui';
+import { DetailScreen, useTranslate, type DetailSection } from '@deservefirst/ui';
 import { ExtensionHost } from './ExtensionHost';
 
 import {
@@ -65,12 +65,47 @@ export function RequestDetail({
   extensionUrl?: string | null;
 }) {
   const router = useRouter();
+  const t = useTranslate();
   const [current, setCurrent] = useState(request);
   const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  const run = (action: () => Promise<{ ok: boolean; data?: RequestDto; error?: string; conflict?: boolean }>, success?: string) =>
+  /**
+   * A refusal in the merchant's own language (§4.9.4 / §9.24, **B60-004**).
+   *
+   * Two steps, and the second is the one that is easy to miss. `reason` is a
+   * catalogue key, so `t()` renders the sentence — but this module's refusals
+   * carry STATUS CODES in their values (`{status}`, `{from}`, `{to}`), and a
+   * code interpolated raw puts the English word "draft" inside a French
+   * sentence. That is exactly what **B58-005** named one module over. The codes
+   * are a closed vocabulary with its own catalogue entries, so they are
+   * translated before they are interpolated.
+   */
+  const STATUS_VALUES = ['status', 'from', 'to'] as const;
+
+  const explain = (result: { reason?: string; params?: Readonly<Record<string, string | number>>; error?: string }) => {
+    if (!result.reason) return result.error ?? t('requests.failed');
+
+    const values = { ...(result.params ?? {}) };
+    for (const key of STATUS_VALUES) {
+      const code = values[key];
+      if (typeof code === 'string') values[key] = t(`request.status.${code}`);
+    }
+    return t(result.reason, values);
+  };
+
+  const run = (
+    action: () => Promise<{
+      ok: boolean;
+      data?: RequestDto;
+      error?: string;
+      conflict?: boolean;
+      reason?: string;
+      params?: Readonly<Record<string, string | number>>;
+    }>,
+    success?: string,
+  ) =>
     startTransition(async () => {
       const result = await action();
       if (result.ok && result.data) {
@@ -82,9 +117,7 @@ export function RequestDetail({
       setBanner({
         tone: result.conflict ? 'warning' : 'critical',
         // A refusal here is usually a rule, not a fault — the service explains why.
-        message: result.conflict
-          ? `${result.error} Reload to see the current version.`
-          : (result.error ?? 'That did not work.'),
+        message: result.conflict ? t('requests.conflict', { detail: explain(result) }) : explain(result),
       });
     });
 

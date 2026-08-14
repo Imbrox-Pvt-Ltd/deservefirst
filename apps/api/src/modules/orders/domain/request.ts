@@ -116,6 +116,19 @@ export type RequestRefusal =
   | 'request.status.transitionNotAllowed'
   | 'request.status.notMutable'
   | 'request.status.cannotSendQuote'
+  /**
+   * The three added in Batch 65, closing **B60-004**.
+   *
+   * `canAccept` and `canSendQuote` used to answer with an English sentence and
+   * no key at all, so the service raised a 422 a French admin could not read
+   * and a catalogue could not reach. Each of the three cases they actually
+   * distinguish gets its own key, because "the request is not quoted", "the
+   * quote has run out" and "the lines are not priced yet" are three different
+   * things for a merchant to do next.
+   */
+  | 'request.status.notQuoted'
+  | 'request.quote.expired'
+  | 'request.lines.notAllPriced'
   | 'request.quote.blockedByApp'
   | 'request.price.malformed';
 
@@ -315,12 +328,77 @@ export function isFullyQuoted(request: Request): boolean {
   return request.lines.length > 0 && request.lines.every((line) => line.quotedPrice !== null);
 }
 
-export function canSendQuote(request: Request): { ok: true } | { ok: false; reason: string } {
+/**
+ * A verdict a caller can raise without inventing words (**B60-004**).
+ *
+ * `reason` is a catalogue key and `params` its values, which is what every
+ * other refusal in this module has carried since it was written. These two
+ * predicates answered with an English sentence instead, so the service had
+ * nothing to pass on: the 422 arrived with `code: validation_failed`, an
+ * English `detail`, and **no `reason` field at all**. A French admin read
+ * English; a catalogue could not have helped even if somebody had written the
+ * entry.
+ */
+export interface RequestVerdict {
+  readonly reason: RequestRefusal;
+  readonly params: RefusalParams;
+}
+
+export type Verdict = { ok: true } | ({ ok: false } & RequestVerdict);
+
+/**
+ * The English fragment a log carries for a verdict.
+ *
+ * Beside the verdicts rather than at the throw site, so the sentence and the
+ * key it belongs to are edited together — the two drifting apart is how a log
+ * ends up describing a refusal the merchant never saw. This is the ONLY place
+ * these words exist: what the merchant reads comes from the catalogue, keyed by
+ * `reason`, and never from here (§4.9.4 / B58-005).
+ */
+export function verdictDetail(verdict: RequestVerdict): string {
+  switch (verdict.reason) {
+    case 'request.quote.expired':
+      return 'the quote has expired';
+    case 'request.status.notQuoted':
+      return `cannot accept a request that is ${String(verdict.params.status)}`;
+    case 'request.lines.notAllPriced':
+      return `${String(verdict.params.unpriced)} line(s) still need a price`;
+    case 'request.status.cannotSendQuote':
+      return `cannot quote a request that is ${String(verdict.params.status)}`;
+    default:
+      return verdict.reason;
+  }
+}
+
+/**
+ * Whether this request can be sent as a quote, and if not, WHICH of the two
+ * reasons applies (**B60-004**).
+ *
+ * They were one key until this batch — both failures raised
+ * `request.status.cannotSendQuote` with `{status}`, so a submitted request
+ * whose lines were simply not priced yet was told "a submitted request cannot
+ * be quoted", which is false and unactionable: a submitted request is exactly
+ * what a quote is sent from. The merchant's next move differs too — one is
+ * "this is the wrong request", the other is "type the prices".
+ */
+export function canSendQuote(request: Request): Verdict {
   if (request.status !== REQUEST_STATUS.submitted) {
-    return { ok: false, reason: `Only a submitted request can be quoted; this one is ${request.status}.` };
+    return {
+      ok: false,
+      reason: 'request.status.cannotSendQuote',
+      params: { status: request.status },
+    };
   }
   if (!isFullyQuoted(request)) {
-    return { ok: false, reason: 'Every line needs a price before the quote can be sent.' };
+    return {
+      ok: false,
+      reason: 'request.lines.notAllPriced',
+      /**
+       * How many are missing, because "three lines still need a price" is a
+       * merchant looking down a list and knowing when to stop.
+       */
+      params: { unpriced: request.lines.filter((line) => line.quotedPrice === null).length },
+    };
   }
   return { ok: true };
 }
@@ -335,12 +413,30 @@ export function isQuoteExpired(request: Request, now: Date): boolean {
   return request.quoteExpiresAt.getTime() <= now.getTime();
 }
 
-export function canAccept(request: Request, now: Date): { ok: true } | { ok: false; reason: string } {
-  if (request.status !== REQUEST_STATUS.quoted) {
-    return { ok: false, reason: 'Only a quoted request can be accepted.' };
+/**
+ * Whether this quote can be accepted (**B60-004**).
+ *
+ * The expiry case is checked FIRST, and the order is the whole point. The
+ * service reads a request through `get`, which lazily flips a lapsed quote to
+ * `expired` before anything else sees it — so by the time this ran, an expired
+ * quote had already stopped being `quoted` and fell into the wrong branch. The
+ * merchant whose quote ran out yesterday was told "only a quoted request can
+ * be accepted", which is true, useless, and hides the one fact that tells them
+ * what to do next.
+ *
+ * Both spellings of expiry are handled: the status the lazy transition leaves
+ * behind, and a quote whose validity has passed but which nothing has read yet.
+ */
+export function canAccept(request: Request, now: Date): Verdict {
+  if (request.status === REQUEST_STATUS.expired || isQuoteExpired(request, now)) {
+    return { ok: false, reason: 'request.quote.expired', params: {} };
   }
-  if (isQuoteExpired(request, now)) {
-    return { ok: false, reason: 'This quote has expired. Ask for a new one.' };
+  if (request.status !== REQUEST_STATUS.quoted) {
+    return {
+      ok: false,
+      reason: 'request.status.notQuoted',
+      params: { status: request.status },
+    };
   }
   return { ok: true };
 }
