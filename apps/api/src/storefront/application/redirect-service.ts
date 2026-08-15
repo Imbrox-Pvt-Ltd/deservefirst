@@ -16,20 +16,49 @@
 
 import { parseCsv } from '../../core/entity-toolkit';
 import type { RedirectRecord, SqlUrlRedirects } from '../infrastructure/sql-redirects';
-import { assertRedirectValid, normaliseRedirectPath, RedirectError } from '../domain/redirects';
+import {
+  assertRedirectValid,
+  normaliseRedirectPath,
+  refusalDetail,
+  RedirectError,
+  type RedirectRefusal,
+  type RedirectRefusalParams,
+} from '../domain/redirects';
 import {
   missingTargetReason,
   redirectTargetOf,
   type RedirectTarget,
+  type StaleReason,
 } from '../domain/stale-redirects';
 
+/**
+ * A refusal on its way to a merchant, carrying the key it will be READ from.
+ *
+ * `code` decides the status; `reason` decides the words. They are separate
+ * because two refusals with the same status say different things — a source
+ * already redirected and a target on another host are both "no", and a merchant
+ * can only act on the difference (**B74-002**, §4.9.4).
+ *
+ * `reason` is required, not optional. The discounts module made the same call
+ * for the same arithmetic: this file has ten throw sites, so mandatory costs
+ * one batch and means a throw with no key cannot compile — rather than being
+ * noticed a year later by a merchant reading English.
+ */
 export class RedirectRefused extends Error {
+  readonly params: RedirectRefusalParams;
+
   constructor(
     readonly code: 'invalid' | 'taken' | 'not_found',
-    message: string,
+    readonly reason: RedirectRefusal,
+    params: RedirectRefusalParams = {},
+    /** Which input to mark on the form. A key says WHY, a pointer says WHERE. */
+    readonly pointer?: 'from' | 'to' | 'csv',
+    message?: string,
   ) {
-    super(message);
+    // The operator's sentence, from one place. Never rendered to a merchant.
+    super(message ?? refusalDetail(reason, params));
     this.name = 'RedirectRefused';
+    this.params = params;
   }
 }
 
@@ -81,13 +110,29 @@ export class RedirectService {
        * That is the problem: it sends every visitor away from the store, and
        * the merchant cannot reach the admin's storefront link to undo it.
        */
-      throw new RedirectRefused('invalid', 'The home page cannot be redirected.');
+      throw new RedirectRefused('invalid', 'redirect.rule.homePage', {}, 'from');
     }
 
     try {
       assertRedirectValid({ from, to });
     } catch (error) {
-      if (error instanceof RedirectError) throw new RedirectRefused('invalid', error.message);
+      /**
+       * The domain's key travels; its sentence does not.
+       *
+       * This line used to read `new RedirectRefused('invalid', error.message)`,
+       * and that assignment is the whole of **B74-002**: the only thing crossing
+       * the boundary was English prose, so no layer above could ever have
+       * rendered it in another language.
+       */
+      if (error instanceof RedirectError) {
+        throw new RedirectRefused(
+          'invalid',
+          error.reason,
+          error.params,
+          error.reason === 'redirect.rule.targetOffSite' ? 'to' : 'from',
+          error.message,
+        );
+      }
       throw error;
     }
 
@@ -103,7 +148,11 @@ export class RedirectService {
     if (existing) {
       throw new RedirectRefused(
         'taken',
-        `"${from}" already redirects to "${existing.to}". Remove that rule first.`,
+        'redirect.rule.sourceTaken',
+        // Both values are the merchant's own paths — one just typed, one
+        // already stored against it (**B58-005**).
+        { from, to: existing.to },
+        'from',
       );
     }
 
@@ -135,7 +184,7 @@ export class RedirectService {
    */
   async importCsv(text: string): Promise<RedirectImportReport> {
     const { headers, rows } = parseCsv(text);
-    if (rows.length === 0) throw new RedirectRefused('invalid', 'That file has no rows.');
+    if (rows.length === 0) throw new RedirectRefused('invalid', 'redirect.import.noRows', {}, 'csv');
 
     const column = (row: Record<string, string>, aliases: readonly string[]): string => {
       for (const [header, value] of Object.entries(row)) {
@@ -159,14 +208,20 @@ export class RedirectService {
     if (!known) {
       throw new RedirectRefused(
         'invalid',
-        `No column in that file names a path to redirect. It has: ${headers.slice(0, 8).join(', ')}.`,
+        'redirect.import.noPathColumn',
+        // The merchant's own column names, joined by punctuation rather than by
+        // a word: `and` would be English inside a parameter (**B58-005**).
+        { headers: headers.slice(0, 8).join(', ') },
+        'csv',
       );
     }
 
     if (rows.length > REDIRECT_IMPORT_MAX_ROWS) {
       throw new RedirectRefused(
         'invalid',
-        `That file has ${rows.length} rules and this import takes ${REDIRECT_IMPORT_MAX_ROWS} at a time.`,
+        'redirect.import.tooManyRows',
+        { count: rows.length, max: REDIRECT_IMPORT_MAX_ROWS },
+        'csv',
       );
     }
 
@@ -180,15 +235,26 @@ export class RedirectService {
         await this.create({ from, to });
         results.push({ line, from, to, status: 'created' });
       } catch (error) {
+        /**
+         * A refused ROW carries the same key a refused form does.
+         *
+         * It used to carry `error.message`, so an import of nine bad rules
+         * printed nine English sentences under a French banner — the same
+         * defect as the form, nine times, on a screen where nobody would think
+         * to look for it (**B74-002**).
+         *
+         * `redirect.rule.unknown` is the honest answer for a throw this service
+         * did not author: it is a key with a sentence in both languages, rather
+         * than an English string smuggled in as data.
+         */
+        const refusal = error instanceof RedirectRefused ? error : null;
         results.push({
           line,
           from,
           to,
           status: 'refused',
-          reason:
-            error instanceof RedirectRefused || error instanceof Error
-              ? error.message
-              : 'could not be saved',
+          reason: refusal?.reason ?? 'redirect.rule.unknown',
+          ...(refusal && Object.keys(refusal.params).length > 0 ? { params: refusal.params } : {}),
         });
       }
     }
@@ -202,7 +268,7 @@ export class RedirectService {
 
   async remove(id: string): Promise<void> {
     const removed = await this.redirects.remove(id);
-    if (!removed) throw new RedirectRefused('not_found', 'That redirect is no longer here.');
+    if (!removed) throw new RedirectRefused('not_found', 'redirect.rule.notFound');
   }
 
   /**
@@ -277,7 +343,9 @@ export interface RedirectImportRow {
   readonly from: string;
   readonly to: string;
   readonly status: 'created' | 'refused';
-  readonly reason?: string;
+  /** A catalogue KEY, never a sentence (§4.9.4 / **B74-002**). */
+  readonly reason?: RedirectRefusal;
+  readonly params?: RedirectRefusalParams;
 }
 
 export interface RedirectImportReport {
@@ -291,7 +359,8 @@ export interface StaleRedirect {
   readonly id: string;
   readonly from: string;
   readonly to: string;
-  readonly reason: string;
+  /** A catalogue KEY, so the column reads in the merchant's language. */
+  readonly reason: StaleReason;
 }
 
 /**

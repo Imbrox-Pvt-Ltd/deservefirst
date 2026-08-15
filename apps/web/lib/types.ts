@@ -155,7 +155,15 @@ export interface RedirectImportReportDto {
     readonly from: string;
     readonly to: string;
     readonly status: 'created' | 'refused';
+    /**
+     * A catalogue KEY and its values, never a sentence (**B74-002**).
+     *
+     * A refused row used to carry the API's English message, so an import of
+     * nine bad rules printed nine English lines under a French banner — the
+     * same defect as the form, multiplied, somewhere nobody thought to look.
+     */
     readonly reason?: string;
+    readonly params?: Readonly<Record<string, string | number>>;
   }[];
 }
 

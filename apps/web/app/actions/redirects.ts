@@ -17,14 +17,28 @@ import { revalidatePath } from 'next/cache';
 
 import type { RedirectImportReportDto } from '../../lib/types';
 
-import { apiFetch } from '../../lib/api';
+import { ApiError, apiFetch } from '../../lib/api';
 
 export interface RedirectResult {
   readonly ok: boolean;
   readonly error?: string;
+  /**
+   * The refusal's catalogue key and values (§4.9.4 / §9.24, **B74-002**).
+   *
+   * Forwarded rather than flattened into `error`, which is what this action did
+   * until Batch 75: the API's English `detail` was the only thing that reached
+   * the screen, so a French merchant who typed a target on another host read an
+   * English lecture inside a French banner. `error` stays as the fallback for a
+   * refusal from somewhere else in the stack that has no key yet.
+   */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 function failed(error: unknown): RedirectResult {
+  if (error instanceof ApiError) {
+    return { ok: false, error: error.message, reason: error.reason, params: error.params };
+  }
   return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
 }
 

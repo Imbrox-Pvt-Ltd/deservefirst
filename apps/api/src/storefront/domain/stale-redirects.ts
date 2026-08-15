@@ -39,7 +39,38 @@ export type RedirectTarget =
   | { readonly kind: 'page'; readonly handle: string }
   | { readonly kind: 'blog'; readonly handle: string }
   | { readonly kind: 'article'; readonly blogHandle: string; readonly handle: string }
-  | { readonly kind: 'unverifiable'; readonly why: string };
+  /**
+   * Not checkable, and WHY as a catalogue key rather than a sentence.
+   *
+   * `why: string` held eight English sentences inside a domain type — copy in
+   * a data structure, which is the shape Batch 74 caught in the design system
+   * and the same one that hid **B74-002** here: a French merchant read the
+   * whole stale column in English because nothing above this could look these
+   * up. Same move as `Banner`'s `wordKey` (§4.9.4).
+   */
+  | { readonly kind: 'unverifiable'; readonly whyKey: StaleReason };
+
+/**
+ * Every sentence this report can say to a merchant, as keys.
+ *
+ * A closed vocabulary, so a screen that renders one of these renders a
+ * translated one, and adding a ninth means adding it to both catalogues or
+ * failing CI (**R25** / §4.9.4).
+ */
+export type StaleReason =
+  | 'redirect.stale.productMissing'
+  | 'redirect.stale.collectionMissing'
+  | 'redirect.stale.pageMissing'
+  | 'redirect.stale.blogMissing'
+  | 'redirect.stale.articleMissing'
+  | 'redirect.stale.otherSite'
+  | 'redirect.stale.noProductHandle'
+  | 'redirect.stale.noCollectionHandle'
+  | 'redirect.stale.noPageHandle'
+  | 'redirect.stale.noBlogHandle'
+  | 'redirect.stale.noArticleHandle'
+  | 'redirect.stale.policyAlwaysPublished'
+  | 'redirect.stale.pathNotChecked';
 
 export function redirectTargetOf(to: string): RedirectTarget {
   /**
@@ -50,7 +81,7 @@ export function redirectTargetOf(to: string): RedirectTarget {
    * verify it, and saying so is more useful than calling it broken.
    */
   if (/^[a-z][a-z0-9+.-]*:/i.test(to) || to.startsWith('//')) {
-    return { kind: 'unverifiable', why: 'The target is on another site.' };
+    return { kind: 'unverifiable', whyKey: 'redirect.stale.otherSite' };
   }
 
   // The query is not part of what a path resolves to; `?variant=` on a product
@@ -62,11 +93,11 @@ export function redirectTargetOf(to: string): RedirectTarget {
     case 'product':
       return match.handle
         ? { kind: 'product', handle: match.handle }
-        : { kind: 'unverifiable', why: 'The target has no product handle.' };
+        : { kind: 'unverifiable', whyKey: 'redirect.stale.noProductHandle' };
     case 'collection':
       return match.handle
         ? { kind: 'collection', handle: match.handle }
-        : { kind: 'unverifiable', why: 'The target has no collection handle.' };
+        : { kind: 'unverifiable', whyKey: 'redirect.stale.noCollectionHandle' };
     case 'page':
       /**
        * A policy renders as a page and lives under `/policies/`, where the
@@ -74,18 +105,18 @@ export function redirectTargetOf(to: string): RedirectTarget {
        * than answered wrongly.
        */
       return match.parentHandle === 'policies'
-        ? { kind: 'unverifiable', why: 'Policy pages are always published.' }
+        ? { kind: 'unverifiable', whyKey: 'redirect.stale.policyAlwaysPublished' }
         : match.handle
           ? { kind: 'page', handle: match.handle }
-          : { kind: 'unverifiable', why: 'The target has no page handle.' };
+          : { kind: 'unverifiable', whyKey: 'redirect.stale.noPageHandle' };
     case 'blog':
       return match.handle
         ? { kind: 'blog', handle: match.handle }
-        : { kind: 'unverifiable', why: 'The target has no blog handle.' };
+        : { kind: 'unverifiable', whyKey: 'redirect.stale.noBlogHandle' };
     case 'article':
       return match.handle && match.parentHandle
         ? { kind: 'article', blogHandle: match.parentHandle, handle: match.handle }
-        : { kind: 'unverifiable', why: 'The target has no article handle.' };
+        : { kind: 'unverifiable', whyKey: 'redirect.stale.noArticleHandle' };
     default:
       /**
        * Index, search, cart, account, and anything the router calls 404.
@@ -95,24 +126,27 @@ export function redirectTargetOf(to: string): RedirectTarget {
        * served by a theme template. Treating "I do not recognise it" as "it is
        * broken" is the failure mode that would make this column noise.
        */
-      return { kind: 'unverifiable', why: 'This kind of path is not checked.' };
+      return { kind: 'unverifiable', whyKey: 'redirect.stale.pathNotChecked' };
   }
 }
 
-/** What a merchant is told when the target names a record that is not there. */
-export function missingTargetReason(target: RedirectTarget): string {
+/**
+ * What a merchant is told when the target names a record that is not there —
+ * as a KEY, so they are told it in their own language (**B74-002**).
+ */
+export function missingTargetReason(target: RedirectTarget): StaleReason {
   switch (target.kind) {
     case 'product':
-      return 'No published product with this handle.';
+      return 'redirect.stale.productMissing';
     case 'collection':
-      return 'No published collection with this handle.';
+      return 'redirect.stale.collectionMissing';
     case 'page':
-      return 'No published page with this handle.';
+      return 'redirect.stale.pageMissing';
     case 'blog':
-      return 'No blog with this handle.';
+      return 'redirect.stale.blogMissing';
     case 'article':
-      return 'No published post with this handle in that blog.';
+      return 'redirect.stale.articleMissing';
     case 'unverifiable':
-      return target.why;
+      return target.whyKey;
   }
 }

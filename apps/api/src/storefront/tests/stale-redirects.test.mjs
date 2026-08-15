@@ -103,7 +103,16 @@ test('the report names the rule, the target and the reason', async () => {
   assert.equal(rest.length, 0);
   assert.equal(finding.from, '/products/paper-notebook');
   assert.equal(finding.to, '/products/paper-notebook-a5');
-  assert.match(finding.reason, /No published product/);
+  /**
+   * A KEY, not a sentence (**B74-002**).
+   *
+   * This assertion used to read `/No published product/`, and it passing was
+   * the problem: it pinned an English string travelling from the API to a
+   * screen that had no way to translate it, so a French merchant read the
+   * column in English. What the report owes the screen is the reason; the words
+   * are the catalogue's business.
+   */
+  assert.equal(finding.reason, 'redirect.stale.productMissing');
 });
 
 test('a rule whose target resolves is not reported', async () => {
@@ -171,10 +180,21 @@ test('a redirect map imports rule by rule, and every refusal keeps its reason', 
 
   assert.equal(report.created, 1);
   assert.equal(report.refused, 4);
-  assert.match(report.rows[1].reason, /already redirects/);
-  assert.match(report.rows[2].reason, /home page/);
-  assert.match(report.rows[3].reason, /cannot redirect to itself/);
-  assert.match(report.rows[4].reason, /only point at a path on this store/);
+
+  // Keys, in both languages by the time a merchant sees them (**B74-002**).
+  assert.equal(report.rows[1].reason, 'redirect.rule.sourceTaken');
+  assert.equal(report.rows[2].reason, 'redirect.rule.homePage');
+  assert.equal(report.rows[3].reason, 'redirect.rule.selfLoop');
+  assert.equal(report.rows[4].reason, 'redirect.rule.targetOffSite');
+
+  /**
+   * And the values a row carries are the merchant's own paths.
+   *
+   * `sourceTaken` is the one that needs them: "that path already redirects
+   * somewhere" is useless without saying where. Both are strings the merchant
+   * typed, never a platform phrase (**B58-005**).
+   */
+  assert.deepEqual(report.rows[1].params, { from: '/taken', to: '/a' });
 });
 
 test('a file that names no path to redirect is refused as a file', async () => {

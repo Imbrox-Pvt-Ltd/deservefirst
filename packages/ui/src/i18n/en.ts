@@ -20,6 +20,7 @@ export const EN: Catalogue = {
   'list.filters.add': 'Add filter…',
   'list.filters.clearAll': 'Clear all',
   'list.selected.all': 'All {count} {plural} selected',
+  'list.selected.one': '{count} selected',
   'list.selected.some': '{count} selected',
 
   // Orders — the built-in views. Named as keys so the tabs translate; a saved
@@ -242,6 +243,59 @@ export const EN: Catalogue = {
     'That code ended on {ends} — change the end date before making it active.',
 
   /**
+   * Why a redirect was refused — **B74-002** (§4.9.4 / R32 / §9.24).
+   *
+   * Batch 74 raised one of these to prove a Banner's tone word and found the
+   * banner French around an English sentence: `Erreur :` announced, and then
+   * *"/not-a-path" → "also-not-a-path": a redirect may only point at a path on
+   * this store*. That sentence was the platform's LOG line, written at the
+   * throw site, delivered to a merchant because nothing else was on the wire.
+   *
+   * These are what a merchant reads. The operator's version still exists,
+   * beside the union in `domain/redirects.ts`, and nothing renders it to a
+   * person. `{from}`, `{to}` and `{headers}` are the merchant's own words —
+   * paths they typed, columns their file had — never a platform phrase
+   * (**B58-005**).
+   */
+  'redirect.rule.targetOffSite':
+    'A redirect can only point somewhere on this store, so the target has to start with “/”.',
+  'redirect.rule.fromNotPath': 'The path being redirected has to start with “/”.',
+  'redirect.rule.selfLoop': 'That path already leads there — a rule cannot point at itself.',
+  'redirect.rule.homePage':
+    'The home page cannot be redirected. Every visitor would be sent away from your store.',
+  'redirect.rule.sourceTaken': '{from} already redirects to {to}. Remove that rule first.',
+  'redirect.rule.notFound': 'That redirect is no longer here.',
+  'redirect.rule.unknown': 'That rule could not be saved.',
+  'redirect.import.emptyFile': 'There was no file content to import.',
+  'redirect.import.noRows': 'That file has no rows.',
+  'redirect.import.noPathColumn':
+    'No column in that file names a path to redirect. It has: {headers}.',
+  'redirect.import.tooManyRows':
+    'That file has {count} rules and this import takes {max} at a time.',
+  'redirect.failed': 'That did not work.',
+
+  /**
+   * Why a rule no longer leads anywhere (**B41-003**, keyed in Batch 75).
+   *
+   * A report rather than a refusal, and it sits on the same screen: leaving it
+   * English would have made a French redirects page French in the banner and
+   * English in the column underneath it.
+   */
+  'redirect.stale.productMissing': 'No published product with this handle.',
+  'redirect.stale.collectionMissing': 'No published collection with this handle.',
+  'redirect.stale.pageMissing': 'No published page with this handle.',
+  'redirect.stale.blogMissing': 'No blog with this handle.',
+  'redirect.stale.articleMissing': 'No published post with this handle in that blog.',
+  'redirect.stale.otherSite': 'The target is on another site.',
+  'redirect.stale.noProductHandle': 'The target has no product handle.',
+  'redirect.stale.noCollectionHandle': 'The target has no collection handle.',
+  'redirect.stale.noPageHandle': 'The target has no page handle.',
+  'redirect.stale.noBlogHandle': 'The target has no blog handle.',
+  'redirect.stale.noArticleHandle': 'The target has no article handle.',
+  'redirect.stale.policyAlwaysPublished': 'Policy pages are always published.',
+  'redirect.stale.pathNotChecked': 'This kind of path is not checked.',
+
+  /**
    * The kit's own words, and the Entity Toolkit's — **B72-004 / R20**.
    *
    * The third layer of the same defect, and the one that proves the rule Batch
@@ -276,6 +330,48 @@ export const EN: Catalogue = {
   'panel.timeline.comment': 'Leave a comment',
   'panel.timeline.commentPlaceholder': 'Leave a comment…',
   'panel.timeline.post': 'Post',
+
+  /**
+   * The kit holes the attribute denylist could not see — **B73-004 / R20**.
+   *
+   * Batch 73 keyed every attribute a grep for `aria-label="…"` can find and
+   * closed by naming the shapes that grep cannot: a **default parameter**
+   * (`accessibilityLabel = 'Loading'`), a **fallback** (`?? `Select item ${id}``,
+   * `?? 'Back'`, `|| 'Untitled'`), a **ternary** (`revealed ? 'Hide' : 'Show'`)
+   * and a **word held in a data table** (the banner tones). Every one of them is
+   * copy that never appears beside the attribute it ends up in, which is why
+   * three packs of sweeping the attributes themselves left them all standing.
+   *
+   * `{plural}`, `{id}`, `{title}` and `{module}` are VALUES: a resource name, a
+   * row's id, the section a merchant clicked and the module that would provide
+   * it. The key gives French its own word order; the value is interpolated
+   * exactly as it arrived (**B67-003**).
+   */
+  'kit.loading': 'Loading',
+  'kit.selectAll': 'Select all {plural}',
+  'kit.selectRow.item': 'Select item {id}',
+  'kit.row.position': 'row {position}',
+  // The banner's tone as a WORD, for a reader who cannot see the colour.
+  'kit.banner.info': 'Note',
+  'kit.banner.success': 'Done',
+  'kit.banner.warning': 'Warning',
+  'kit.banner.critical': 'Error',
+  'kit.saveBar.unsaved': 'Unsaved changes',
+  'kit.save': 'Save',
+  'kit.discard': 'Discard',
+  'kit.back': 'Back',
+  // Named for what pressing it DOES, and it changes with the state.
+  'kit.password.show': 'Show password',
+  'kit.password.hide': 'Hide password',
+  'kit.password.showShort': 'Show',
+  'kit.password.hideShort': 'Hide',
+  'kit.columns': 'Columns',
+  'panel.seo.untitled': 'Untitled',
+  'panel.seo.noDescription': 'No description yet.',
+  'kit.unavailable.heading': '{title} is not part of this install',
+  'kit.unavailable.body':
+    'This section exists in the navigation because it belongs to the product’s structure, but no module in this install provides it yet. Nothing is broken and nothing is missing from your store.',
+  'kit.unavailable.providedBy': 'It will appear here as soon as the {module} module is enabled.',
 
   /**
    * The frame's own words — **B71-005 / R20**.

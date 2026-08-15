@@ -31,13 +31,117 @@ export interface RedirectRule {
   readonly to: string;
 }
 
+/**
+ * Why a redirect was refused, as a KEY (§4.9.4 / R32 / **B74-002**).
+ *
+ * Every one of these used to be an English sentence written at the throw site,
+ * which is where it stayed all the way to the merchant: Batch 74 proved a
+ * French banner announcing **Erreur :** with an English lecture inside it. A
+ * key is the only thing a catalogue can look up, and the sentence a merchant
+ * reads is built from it in their own language.
+ *
+ * Named for the rule that failed rather than the field it failed on. A field
+ * says WHERE and a `pointer` already carries that; this says WHY, which is the
+ * entire value of the message.
+ */
+export type RedirectRefusal =
+  | 'redirect.rule.targetOffSite'
+  | 'redirect.rule.fromNotPath'
+  | 'redirect.rule.selfLoop'
+  | 'redirect.rule.homePage'
+  | 'redirect.rule.sourceTaken'
+  | 'redirect.rule.notFound'
+  | 'redirect.import.emptyFile'
+  | 'redirect.import.noRows'
+  | 'redirect.import.noPathColumn'
+  | 'redirect.import.tooManyRows'
+  /**
+   * A throw this service did not author, seen while importing a row.
+   *
+   * Deliberately a key rather than the caught error's `message`: a sentence
+   * from somewhere else is still English, and passing it through as data is how
+   * the English gets back in after a batch like this one.
+   */
+  | 'redirect.rule.unknown';
+
+/**
+ * The values a refusal carries, and the whole list on purpose.
+ *
+ * Every member is either a NUMBER or something the merchant typed — a path
+ * from the form, the target already stored against it, the column names in
+ * their own file. **No member is a platform-written English phrase**, which is
+ * the rule **B58-005** exists to hold: a `{param}` carrying a sentence
+ * translates nothing, it just moves the English one level in and hides it from
+ * every check.
+ */
+export interface RedirectRefusalParams {
+  /** A path the merchant typed. */
+  readonly from?: string;
+  /** A target the merchant typed, or one already stored for that source. */
+  readonly to?: string;
+  /** The column names their file actually had, joined by punctuation. */
+  readonly headers?: string;
+  readonly count?: number;
+  readonly max?: number;
+}
+
+/**
+ * The English fragment a LOG carries for a refusal.
+ *
+ * Beside the union rather than at the throw site, and that placement IS the
+ * fix: an `Error` needs a `message`, and a `message` written where it is thrown
+ * is exactly the string that reached the merchant before this batch. Here there
+ * is one copy, it is plainly an operator's sentence, and nothing renders it to
+ * a person — what a merchant reads is looked up from `reason` (§4.9.4).
+ *
+ * Same shape as the discounts module's `ruleDetail`, deliberately: two modules
+ * inventing two ways to say "here is why" is how the second one ends up without
+ * a catalogue.
+ */
+export function refusalDetail(reason: RedirectRefusal, params: RedirectRefusalParams): string {
+  switch (reason) {
+    case 'redirect.rule.targetOffSite':
+      return 'a redirect may only point at a path on this store, starting with "/"';
+    case 'redirect.rule.fromNotPath':
+      return 'the path being redirected must start with "/"';
+    case 'redirect.rule.selfLoop':
+      return 'a path cannot redirect to itself';
+    case 'redirect.rule.homePage':
+      return 'the home page cannot be redirected';
+    case 'redirect.rule.sourceTaken':
+      return `that path already redirects to "${String(params.to)}"`;
+    case 'redirect.rule.notFound':
+      return 'no redirect with that id in this store';
+    case 'redirect.import.emptyFile':
+      return 'the import arrived with no file content';
+    case 'redirect.import.noRows':
+      return 'that file has no rows';
+    case 'redirect.import.noPathColumn':
+      return `no column names a path to redirect; the file has: ${String(params.headers)}`;
+    case 'redirect.import.tooManyRows':
+      return `that file has ${String(params.count)} rules and this import takes ${String(params.max)} at a time`;
+    case 'redirect.rule.unknown':
+      return 'the rule was refused by something that did not say why';
+  }
+}
+
 export class RedirectError extends Error {
+  readonly params: RedirectRefusalParams;
+
   constructor(
     readonly rule: RedirectRule,
-    detail: string,
+    readonly reason: RedirectRefusal,
+    params: RedirectRefusalParams = {},
   ) {
-    super(`"${rule.from}" → "${rule.to}": ${detail}`);
+    /**
+     * The rule is still in the MESSAGE, because a log line naming neither path
+     * is useless to whoever is reading it at 3am. It is not in the merchant's
+     * sentence: the screen has the form in front of it and does not need to be
+     * told what was just typed.
+     */
+    super(`"${rule.from}" → "${rule.to}": ${refusalDetail(reason, params)}`);
     this.name = 'RedirectError';
+    this.params = params;
   }
 }
 
@@ -88,17 +192,14 @@ export function isSafeRedirectTarget(target: string): boolean {
 
 export function assertRedirectValid(rule: RedirectRule): void {
   if (!isSafeRedirectTarget(rule.to)) {
-    throw new RedirectError(
-      rule,
-      'a redirect may only point at a path on this store, starting with "/"',
-    );
+    throw new RedirectError(rule, 'redirect.rule.targetOffSite', { to: rule.to });
   }
   if (!rule.from.startsWith('/')) {
-    throw new RedirectError(rule, 'the path being redirected must start with "/"');
+    throw new RedirectError(rule, 'redirect.rule.fromNotPath', { from: rule.from });
   }
   if (normaliseRedirectPath(rule.from) === normaliseRedirectPath(rule.to)) {
     // A rule pointing at itself is an immediate loop.
-    throw new RedirectError(rule, 'a path cannot redirect to itself');
+    throw new RedirectError(rule, 'redirect.rule.selfLoop', { from: rule.from });
   }
 }
 

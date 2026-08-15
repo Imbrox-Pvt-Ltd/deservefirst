@@ -31,7 +31,22 @@ function asHttp(error: unknown): never {
       taken: { status: 409, code: 'conflict' },
       not_found: { status: 404, code: 'not_found' },
     }[error.code];
-    throw Object.assign(new Error(error.message), { status, code });
+    /**
+     * `reason` and `params` travel with the status (§4.9.4 / **B74-002**).
+     *
+     * They were dropped here, and that one omission is what a French merchant
+     * saw: the envelope carried `reason: null` and the screen had nothing to
+     * translate, so it printed the English `detail` the platform wrote for a
+     * log. The generic error branch in `main.ts` has forwarded both fields
+     * since B54 — this only ever had to hand them over.
+     */
+    throw Object.assign(new Error(error.message), {
+      status,
+      code,
+      reason: error.reason,
+      params: error.params,
+      ...(error.pointer === undefined ? {} : { pointer: error.pointer }),
+    });
   }
   throw error;
 }
@@ -70,11 +85,9 @@ export function redirectsController(services: RedirectServices): ModuleControlle
       handle: async (request: RouteRequest) => {
         const csv = typeof request.body.csv === 'string' ? request.body.csv : '';
         if (csv.trim() === '') {
-          throw Object.assign(new Error('There was no file content to import.'), {
-            status: 422,
-            code: 'validation_failed',
-            pointer: 'csv',
-          });
+          // Through the service's own refusal rather than a hand-built error, so
+          // it carries a key like every other one on this route (**B74-002**).
+          asHttp(new RedirectRefused('invalid', 'redirect.import.emptyFile', {}, 'csv'));
         }
         try {
           return await services.redirects().importCsv(csv);

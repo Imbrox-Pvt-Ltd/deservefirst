@@ -29,6 +29,7 @@ import {
   Page,
   Text,
   TextField,
+  useTranslate,
 } from '@deservefirst/ui';
 import { useState, useTransition } from 'react';
 
@@ -48,6 +49,7 @@ export interface StaleRedirectDto {
   readonly id: string;
   readonly from: string;
   readonly to: string;
+  /** A catalogue key, not a sentence — the column translates (**B74-002**). */
   readonly reason: string;
 }
 
@@ -72,6 +74,24 @@ export interface RedirectListProps {
 }
 
 export function RedirectList({ handle, redirects, stale = [] }: RedirectListProps) {
+  const t = useTranslate();
+
+  /**
+   * A refusal in the merchant's own language (§4.9.4 / §9.24, **B74-002**).
+   *
+   * This screen printed `result.error` — the API's English `detail`, written
+   * for a log — inside a Banner whose own chrome Batch 74 had just translated.
+   * `reason` is a catalogue key and its params are data the merchant typed, so
+   * `t()` renders the whole sentence. `error` remains the fallback for a
+   * refusal that has not been migrated: showing yesterday's English beats
+   * showing nothing.
+   */
+  const explain = (result: {
+    reason?: string;
+    params?: Readonly<Record<string, string | number>>;
+    error?: string;
+  }) => (result.reason ? t(result.reason, result.params ?? {}) : (result.error ?? t('redirect.failed')));
+
   const brokenById = new Map(stale.map((entry) => [entry.id, entry.reason]));
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -85,7 +105,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
       setError(null);
       const result = await createRedirect(handle, { from, to });
       if (!result.ok) {
-        setError(result.error ?? 'That redirect could not be saved.');
+        setError(explain(result));
         return;
       }
       setFrom('');
@@ -96,7 +116,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
     startTransition(async () => {
       setError(null);
       const result = await deleteRedirect(handle, id);
-      if (!result.ok) setError(result.error ?? 'That redirect could not be removed.');
+      if (!result.ok) setError(explain(result));
     });
 
   /**
@@ -113,7 +133,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
       setMapReport(null);
       const result = await importRedirects(handle, map);
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'That file could not be imported.');
+        setError(explain(result));
         return;
       }
       setMapReport(result.data);
@@ -233,7 +253,8 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                     .filter((row) => row.status === 'refused')
                     .map((row) => (
                       <Text key={row.line} as="p" tone="subdued" variant="bodySm">
-                        {`Line ${row.line} — ${row.from || '(blank)'}: ${row.reason ?? 'refused'}`}
+                        {`Line ${row.line} — ${row.from || '(blank)'}: `}
+                        {row.reason ? t(row.reason, row.params ?? {}) : t('redirect.failed')}
                       </Text>
                     ))}
                 </BlockStack>
@@ -315,7 +336,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                           <InlineStack gap="100" blockAlign="center">
                             <Badge tone="warning">Target missing</Badge>
                             <Text as="span" tone="subdued" variant="bodySm">
-                              {brokenById.get(redirect.id)}
+                              {t(brokenById.get(redirect.id) as string)}
                             </Text>
                           </InlineStack>
                         ) : null}

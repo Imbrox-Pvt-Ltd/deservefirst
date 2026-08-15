@@ -120,6 +120,48 @@ export const FR: Catalogue = {
   'discount.rule.notFound': 'Cette réduction n’existe pas dans cette boutique.',
   'discount.rule.alreadyEnded':
     'Ce code s’est terminé le {ends} — modifiez la date de fin avant de l’activer.',
+
+  /**
+   * Pourquoi une redirection est refusée (**B74-002**), en regard de `en.ts`.
+   *
+   * `{from}`, `{to}` et `{headers}` portent les mots du marchand — des chemins
+   * qu’il a saisis, les colonnes de son propre fichier — et ne sont jamais
+   * traduits (**B67-003** / **B58-005**). L’ordre des mots est celui du
+   * français : « {from} redirige déjà vers {to} » ne s’obtient pas en
+   * traduisant l’anglais mot à mot.
+   */
+  'redirect.rule.targetOffSite':
+    'Une redirection ne peut mener que vers cette boutique : la cible doit commencer par « / ».',
+  'redirect.rule.fromNotPath': 'Le chemin redirigé doit commencer par « / ».',
+  'redirect.rule.selfLoop':
+    'Ce chemin y mène déjà — une règle ne peut pas pointer vers elle-même.',
+  'redirect.rule.homePage':
+    'La page d’accueil ne peut pas être redirigée : tous les visiteurs quitteraient votre boutique.',
+  'redirect.rule.sourceTaken': '{from} redirige déjà vers {to}. Supprimez d’abord cette règle.',
+  'redirect.rule.notFound': 'Cette redirection n’existe plus.',
+  'redirect.rule.unknown': 'Cette règle n’a pas pu être enregistrée.',
+  'redirect.import.emptyFile': 'Aucun contenu de fichier à importer.',
+  'redirect.import.noRows': 'Ce fichier ne contient aucune ligne.',
+  'redirect.import.noPathColumn':
+    'Aucune colonne de ce fichier n’indique un chemin à rediriger. Il contient : {headers}.',
+  'redirect.import.tooManyRows':
+    'Ce fichier contient {count} règles ; cet import en accepte {max} à la fois.',
+  'redirect.failed': 'Cela n’a pas fonctionné.',
+
+  /** Pourquoi une règle ne mène plus nulle part (**B41-003**). */
+  'redirect.stale.productMissing': 'Aucun produit publié avec cet identifiant.',
+  'redirect.stale.collectionMissing': 'Aucune collection publiée avec cet identifiant.',
+  'redirect.stale.pageMissing': 'Aucune page publiée avec cet identifiant.',
+  'redirect.stale.blogMissing': 'Aucun blogue avec cet identifiant.',
+  'redirect.stale.articleMissing': 'Aucun article publié avec cet identifiant dans ce blogue.',
+  'redirect.stale.otherSite': 'La cible se trouve sur un autre site.',
+  'redirect.stale.noProductHandle': 'La cible n’indique aucun identifiant de produit.',
+  'redirect.stale.noCollectionHandle': 'La cible n’indique aucun identifiant de collection.',
+  'redirect.stale.noPageHandle': 'La cible n’indique aucun identifiant de page.',
+  'redirect.stale.noBlogHandle': 'La cible n’indique aucun identifiant de blogue.',
+  'redirect.stale.noArticleHandle': 'La cible n’indique aucun identifiant d’article.',
+  'redirect.stale.policyAlwaysPublished': 'Les pages de politiques sont toujours publiées.',
+  'redirect.stale.pathNotChecked': 'Ce type de chemin n’est pas vérifié.',
   /**
    * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de
    * `en.ts`.
@@ -149,6 +191,42 @@ export const FR: Catalogue = {
   'panel.timeline.comment': 'Laisser un commentaire',
   'panel.timeline.commentPlaceholder': 'Laisser un commentaire…',
   'panel.timeline.post': 'Publier',
+
+  /**
+   * Les trous du kit que la liste d’attributs ne pouvait pas voir
+   * (**B73-004**), en regard de `en.ts`.
+   *
+   * `Note` est le même mot dans les deux langues : c’est la traduction, pas une
+   * ligne oubliée. `{plural}`, `{id}`, `{title}` et `{module}` sont des
+   * VALEURS — un nom de ressource, l’identifiant d’une ligne, la section
+   * demandée et le module qui la fournirait — interpolées telles quelles
+   * (**B67-003**). La clé donne au français son propre ordre des mots :
+   * « Sélectionner tous les {plural} » ne s’obtient pas en traduisant
+   * « Select all » mot à mot.
+   */
+  'kit.loading': 'Chargement…',
+  'kit.selectAll': 'Sélectionner tous les {plural}',
+  'kit.selectRow.item': 'Sélectionner l’élément {id}',
+  'kit.row.position': 'ligne {position}',
+  'kit.banner.info': 'Note',
+  'kit.banner.success': 'Terminé',
+  'kit.banner.warning': 'Avertissement',
+  'kit.banner.critical': 'Erreur',
+  'kit.saveBar.unsaved': 'Modifications non enregistrées',
+  'kit.save': 'Enregistrer',
+  'kit.discard': 'Annuler les modifications',
+  'kit.back': 'Retour',
+  'kit.password.show': 'Afficher le mot de passe',
+  'kit.password.hide': 'Masquer le mot de passe',
+  'kit.password.showShort': 'Afficher',
+  'kit.password.hideShort': 'Masquer',
+  'kit.columns': 'Colonnes',
+  'panel.seo.untitled': 'Sans titre',
+  'panel.seo.noDescription': 'Aucune description pour l’instant.',
+  'kit.unavailable.heading': '{title} ne fait pas partie de cette installation',
+  'kit.unavailable.body':
+    'Cette section figure dans la navigation parce qu’elle appartient à la structure du produit, mais aucun module de cette installation ne la fournit encore. Rien n’est cassé et rien ne manque à votre boutique.',
+  'kit.unavailable.providedBy': 'Elle apparaîtra ici dès que le module {module} sera activé.',
 
   /**
    * Les mots du cadre lui-même (**B71-005**), en regard de `en.ts`.
@@ -324,6 +402,8 @@ export const FR: Catalogue = {
   'list.empty.search.description': 'Modifiez les filtres ou le terme recherché',
   'list.filters.clearAll': 'Tout effacer',
   'list.selected.all': 'Les {count} {plural} sélectionnés',
+  // Un et plusieurs sont deux clés : « 1 sélectionnés » n’est pas du français.
+  'list.selected.one': '{count} sélectionné',
   'list.selected.some': '{count} sélectionnés',
   'orders.views.all': 'Toutes',
   'orders.views.unfulfilled': 'Non traitées',
