@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react';
 
 import { color } from '../system/colors';
+import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
 import { InlineStack } from './Stack';
@@ -101,6 +102,10 @@ export function Page({
   fullWidth,
   children,
 }: PageProps) {
+  // The back link's word when the screen does not give it one — a FALLBACK,
+  // which is a shape a sweep for `content="Back"` never sees (**B73-004**).
+  const t = useTranslate();
+
   return (
     /**
      * Measure and padding come from the stylesheet so a shell can set its own —
@@ -129,7 +134,7 @@ export function Page({
                 }
                 style={{ color: color('link'), textDecoration: 'none', fontSize: 13 }}
               >
-                ← {backAction.content ?? 'Back'}
+                ← {backAction.content ?? t('kit.back')}
               </a>
             </div>
           ) : null}

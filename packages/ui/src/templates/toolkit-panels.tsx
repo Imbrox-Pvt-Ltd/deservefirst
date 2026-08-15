@@ -171,13 +171,16 @@ export function SeoPanel({
         <Box padding="300" background="surfaceSecondary" borderRadius="200">
           <BlockStack gap="50">
             <Link url={preview.url} removeUnderline>
-              {preview.title || 'Untitled'}
+              {/* What the listing says before the merchant has written a title.
+                  A fallback, so the panel migration one batch ago keyed every
+                  label in this file and left these two (**B73-004**). */}
+              {preview.title || t('panel.seo.untitled')}
             </Link>
             <Text as="p" tone="subdued" variant="bodySm">
               {preview.url}
             </Text>
             <Text as="p" variant="bodySm">
-              {preview.description || 'No description yet.'}
+              {preview.description || t('panel.seo.noDescription')}
             </Text>
           </BlockStack>
         </Box>

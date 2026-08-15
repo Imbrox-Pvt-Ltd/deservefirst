@@ -66,7 +66,7 @@ export function BeginCreate({
   }, [currency, handle, kind, router, spec]);
 
   return (
-    <Page title={spec.title} backAction={{ content: 'Back', onAction: () => router.push(spec.listPath(handle)) }}>
+    <Page title={spec.title} backAction={{ onAction: () => router.push(spec.listPath(handle)) }}>
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title="Could not create">

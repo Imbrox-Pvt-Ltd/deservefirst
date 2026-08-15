@@ -67,7 +67,11 @@ export function DetailScreen({
     <>
       {dirty && (
         <ContextualSaveBar
-          message="Unsaved changes"
+          /**
+           * No `message`, deliberately. The bar's own catalogue entry says this
+           * in the reader's language; passing the English literal from here was
+           * how a keyed component still printed English (**B73-004**).
+           */
           saveAction={{ onAction: onSave, loading: saving, disabled: saving, formId: FORM_ID }}
           discardAction={{ onAction: onDiscard }}
         />
@@ -76,7 +80,9 @@ export function DetailScreen({
       <Page
         title={title}
         subtitle={subtitle}
-        backAction={backAction ? { content: 'Back', onAction: backAction.onAction } : undefined}
+        // Same reason: `Page` names its own back link, in French when the
+        // reader is reading French.
+        backAction={backAction ? { onAction: backAction.onAction } : undefined}
         secondaryActions={secondaryActions.map((action) => ({
           content: action.label,
           destructive: action.destructive,

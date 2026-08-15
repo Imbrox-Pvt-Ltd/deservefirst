@@ -24,11 +24,20 @@ import { useTranslate } from '../i18n/provider';
 
 export type BannerTone = 'info' | 'success' | 'warning' | 'critical';
 
-const TONES: Record<BannerTone, { bg: string; fg: string; edge: string; word: string }> = {
-  info: { bg: color('surfaceSecondary'), fg: color('text'), edge: color('borderStrong'), word: 'Note' },
-  success: { bg: color('successSurface'), fg: color('successText'), edge: color('success'), word: 'Done' },
-  warning: { bg: color('warningSurface'), fg: color('warningText'), edge: color('warning'), word: 'Warning' },
-  critical: { bg: color('criticalSurface'), fg: color('criticalText'), edge: color('critical'), word: 'Error' },
+/**
+ * The tone's colours and the KEY of its word — never the word itself.
+ *
+ * A word sitting in a lookup table is copy that never appears beside an
+ * attribute, so three packs of sweeping attributes left `Note` / `Done` /
+ * `Warning` / `Error` here untouched (**B73-004**). Colours resolve at module
+ * load and a translation cannot: the key travels, and the render edge asks for
+ * the word in the reader's language. Same shape as `COLOR_SCHEME_LABEL_KEYS`.
+ */
+const TONES: Record<BannerTone, { bg: string; fg: string; edge: string; wordKey: string }> = {
+  info: { bg: color('surfaceSecondary'), fg: color('text'), edge: color('borderStrong'), wordKey: 'kit.banner.info' },
+  success: { bg: color('successSurface'), fg: color('successText'), edge: color('success'), wordKey: 'kit.banner.success' },
+  warning: { bg: color('warningSurface'), fg: color('warningText'), edge: color('warning'), wordKey: 'kit.banner.warning' },
+  critical: { bg: color('criticalSurface'), fg: color('criticalText'), edge: color('critical'), wordKey: 'kit.banner.critical' },
 };
 
 export interface BannerProps {
@@ -54,8 +63,10 @@ export interface BannerProps {
 
 export function Banner({ tone = 'info', title, onDismiss, action, children }: BannerProps) {
   const skin = TONES[tone];
-  // The close button's name. `×` is announced as "times" or skipped, so this
-  // attribute IS the control for anybody not using a mouse (**B72-004**).
+  // The close button's name — `×` is announced as "times" or skipped, so that
+  // attribute IS the control for anybody not using a mouse (**B72-004**) — and
+  // the tone's own word, which is the only thing a reader gets when a banner
+  // has no title (**B73-004**).
   const t = useTranslate();
 
   return (
@@ -92,7 +103,7 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
             whiteSpace: 'nowrap',
           }}
         >
-          {skin.word}:
+          {t(skin.wordKey)}:
         </span>
       )}
 

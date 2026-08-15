@@ -163,7 +163,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
     <Page
       title={props.reference}
       titleMetadata={<Badge tone={TONE[props.status]}>{props.status.replace('-', ' ')}</Badge>}
-      backAction={{ content: 'Back', onAction: () => router.push(props.backPath) }}
+      backAction={{ onAction: () => router.push(props.backPath) }}
       primaryAction={
         advance.when
           ? { content: advance.label, loading: pending, onAction: () => run(advance.action) }

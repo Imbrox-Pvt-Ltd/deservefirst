@@ -81,7 +81,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
   return (
     <Page
       title={spec.title}
-      backAction={{ content: 'Back', onAction: () => router.push(spec.listPath(handle)) }}
+      backAction={{ onAction: () => router.push(spec.listPath(handle)) }}
       primaryAction={{
         content: spec.submitLabel,
         // Associated with the form below, so Enter in any field saves. The

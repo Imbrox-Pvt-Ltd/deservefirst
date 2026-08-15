@@ -19,6 +19,7 @@
 import { useId, useState, type ReactNode } from 'react';
 
 import { color } from '../system/colors';
+import { useTranslate } from '../i18n/provider';
 import { CONTROL_HEIGHT, RADIUS, SPACE, TYPE, type ControlSize } from '../system/scales';
 
 export interface TextFieldProps {
@@ -121,6 +122,7 @@ export function TextField({
   multiline,
 }: TextFieldProps) {
   const id = useId();
+  const t = useTranslate();
   const [revealed, setRevealed] = useState(false);
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
@@ -255,9 +257,16 @@ export function TextField({
           <button
             type="button"
             onClick={() => setRevealed((current) => !current)}
-            // Named for what pressing it DOES, and it changes — a control
-            // labelled "password" tells a screen reader nothing about state.
-            aria-label={revealed ? 'Hide password' : 'Show password'}
+            /**
+             * Named for what pressing it DOES, and it changes — a control
+             * labelled "password" tells a screen reader nothing about state.
+             *
+             * A TERNARY of two literals, which is the third shape the attribute
+             * denylist could not see (**B73-004**): the attribute is an
+             * expression, so a sweep for `aria-label="…"` reads straight past
+             * two English sentences.
+             */
+            aria-label={revealed ? t('kit.password.hide') : t('kit.password.show')}
             aria-pressed={revealed}
             style={{
               position: 'absolute',
@@ -273,7 +282,7 @@ export function TextField({
               fontFamily: 'inherit',
             }}
           >
-            {revealed ? 'Hide' : 'Show'}
+            {revealed ? t('kit.password.hideShort') : t('kit.password.showShort')}
           </button>
         </div>
       ) : (

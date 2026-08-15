@@ -137,9 +137,18 @@ export function IndexTable({
           }}
         >
           <Text as="span" variant="bodyMd" fontWeight="medium">
+            {/**
+              * One and many are different KEYS, not one string with a count in
+              * it. English gets away with "1 selected"; French does not —
+              * `1 sélectionnés` is what a single interpolated template produced
+              * here, and it is wrong in the language, not just unidiomatic.
+              * The same shape `FilesLibrary` already uses for its own count.
+              */}
             {allSelectedProp
               ? t('list.selected.all', { count: itemCount, plural: resourceName.plural })
-              : t('list.selected.some', { count: selectedCount })}
+              : t(selectedCount === 1 ? 'list.selected.one' : 'list.selected.some', {
+                  count: selectedCount,
+                })}
           </Text>
           <InlineStack gap="200">
             {[...promotedBulkActions, ...bulkActions].map((action) => (
@@ -177,7 +186,14 @@ export function IndexTable({
               {selectable ? (
                 <th scope="col" style={{ ...cellStyle, width: 44 }}>
                   <Checkbox
-                    label={`Select all ${resourceName.plural}`}
+                    /**
+                     * A key with the resource name as a VALUE, never a
+                     * template literal (**B73-004**). `` `Select all ${plural}` ``
+                     * hard-codes an English word order as well as English
+                     * words, and it hides from a sweep for `label="…"` by not
+                     * being a string literal at all.
+                     */
+                    label={t('kit.selectAll', { plural: resourceName.plural })}
                     labelHidden
                     checked={allSelected}
                     // Neither on nor off when some but not all are picked —
@@ -238,6 +254,7 @@ function Row({
   // From the table, so a row can never disagree with the header about how many
   // columns there are.
   const { selectable, onSelectionChange } = useContext(Selection);
+  const t = useTranslate();
 
   return (
     <tr
@@ -257,7 +274,15 @@ function Row({
           onClick={(event) => event.stopPropagation()}
         >
           <Checkbox
-            label={accessibilityLabel ?? `Select item ${id}`}
+            /**
+             * The last resort, and the one a sweep for copy attributes walks
+             * straight past: a FALLBACK, on a prop called `label` rather than
+             * `accessibilityLabel` (**B73-004**). A screen that gives its rows
+             * a name never reaches this — `ListScreen` does — but a table used
+             * directly does, and the id is what tells two of these apart, so it
+             * stays as a value.
+             */
+            label={accessibilityLabel ?? t('kit.selectRow.item', { id })}
             labelHidden
             checked={Boolean(selected)}
             onChange={(checked) => onSelectionChange?.('single', checked, id)}

@@ -21,6 +21,14 @@
  *   3. a manifest claiming a core row by id agrees with core about the words,
  *      or deliberately does not — the orders module relabels the `orders` slot
  *      to "Requests", so keys name WORDS and ids name SLOTS.
+ *
+ * Batches 72–74 added the layers underneath, each one a place the layer above
+ * could not see: the frames' own words, then every literal copy ATTRIBUTE in
+ * the design system (**B72-004** / **B73-002**), and then the four shapes an
+ * attribute sweep is blind to (**B73-004**) — a defaulted prop, a fallback, a
+ * literal inside a `{…}` expression, and copy sitting in a data table. The
+ * rules read CODE rather than text, because the first version of them went red
+ * on the comments explaining them.
  * Layer: ui/tests.
  */
 
@@ -284,6 +292,52 @@ function uiSources(dir = join(ROOT, 'packages/ui/src'), out = []) {
 }
 
 /**
+ * One file's CODE, with its comments removed.
+ *
+ * Added in Batch 74 for a reason worth writing down: the first version of the
+ * widened rule below went red on the prose that explains it. A comment reading
+ * *“a sweep for `aria-label="…"` never sees this”* is not an English string a
+ * merchant hears — it is the documentation of the very defect — and a rule that
+ * fires on its own explanation gets satisfied by rewording the explanation,
+ * which is the worst possible outcome for a file whose comments are the reason
+ * anybody understands it.
+ *
+ * Only comments are removed. Strings and template literals stay exactly as they
+ * are, because those are what the rules are looking for: this is not an escape
+ * hatch, and a literal cannot be hidden by moving it into a comment — moving it
+ * into a comment means it no longer renders.
+ */
+function code(text) {
+  let out = '';
+  let mode = 'code';
+
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    const next = text[i + 1];
+
+    if (mode === 'code') {
+      // `://` is a URL, not a comment. Without this a `http://…` in JSX text
+      // would swallow the rest of its line — and with it, anything after.
+      if (char === '/' && next === '/' && text[i - 1] !== ':') { mode = 'line'; i += 1; continue; }
+      if (char === '/' && next === '*') { mode = 'block'; i += 1; continue; }
+      if (char === "'" || char === '"' || char === '`') mode = char;
+      out += char;
+      continue;
+    }
+
+    if (mode === 'line') { if (char === '\n') { mode = 'code'; out += char; } continue; }
+    if (mode === 'block') { if (char === '*' && next === '/') { mode = 'code'; i += 1; } continue; }
+
+    // Inside a string or a template: kept verbatim, escapes included.
+    out += char;
+    if (char === '\\') { out += next ?? ''; i += 1; continue; }
+    if (char === mode) mode = 'code';
+  }
+
+  return out;
+}
+
+/**
  * Attributes that carry words a person reads or hears.
  *
  * `aria-hidden`, `aria-expanded` and the rest are states, not copy — listing
@@ -308,7 +362,7 @@ test('no file in the design system carries a literal copy attribute', () => {
    */
   const offenders = [];
   for (const file of uiSources()) {
-    for (const match of readFileSync(file, 'utf8').matchAll(COPY_ATTRIBUTES)) {
+    for (const match of code(readFileSync(file, 'utf8')).matchAll(COPY_ATTRIBUTES)) {
       offenders.push(`${file.slice(ROOT.length)}: ${match[0]}`);
     }
   }
@@ -324,7 +378,8 @@ test('every kit and panel key has an entry in BOTH catalogues', () => {
     }
   }
 
-  assert.ok(keys.size >= 20, `expected the kit vocabulary, found ${keys.size}`);
+  // 21 after Batch 73, 43 after Batch 74's three invisible shapes.
+  assert.ok(keys.size >= 40, `expected the kit vocabulary, found ${keys.size}`);
   for (const key of keys) {
     assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
     assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
@@ -341,4 +396,235 @@ test('a name a merchant wrote travels as a value and is never translated', () =>
   assert.equal(EN['kit.tag.remove'], 'Remove {name}');
   assert.equal(FR['kit.tag.remove'], 'Retirer {name}');
   assert.match(FR['kit.selectRow'], /\{name\}/);
+});
+
+// --- the shapes the attribute denylist could not see (B73-004) ----------------
+
+/**
+ * Prop names that hold words a person reads or hears.
+ *
+ * The same judgement as `COPY_ATTRIBUTES` one section up, applied to a
+ * different position: there it was the attribute an element carries, here it is
+ * the parameter, the fallback and the expression that FEED one. `size`,
+ * `type`, `tone` and `variant` are vocabularies the component switches on and
+ * are deliberately absent — naming what is copy stays shorter than naming what
+ * is not, and does not go stale when a new state prop arrives.
+ */
+const COPY_PROP =
+  '(?:aria-label|accessibilityLabel|label|placeholder|alt|title|message|content|helpText|caption|heading|word|description)';
+
+/** A literal that reads like `kit.selectAll` is a KEY, which is the fix, not the defect. */
+const KEY_SHAPED = /^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$/;
+
+/**
+ * Does this literal carry words?
+ *
+ * Interpolations are stripped before the question is asked, because `${id}` is
+ * a VALUE — the whole point of `` `Select item ${id}` `` being wrong is the
+ * English around the value, not the value.
+ */
+function carriesCopy(literal) {
+  const quote = literal[0];
+  let inner = literal.slice(1, -1);
+  if (quote === '`') inner = inner.replace(/\$\{[^}]*\}/g, '');
+  if (KEY_SHAPED.test(inner.trim())) return false;
+  return /[A-Za-z]{2}/.test(inner);
+}
+
+/**
+ * `typeof children === 'string'` is a type check, not a sentence.
+ *
+ * The only English-looking literal that legitimately appears inside a copy
+ * attribute's expression, and it appears there for a good reason: `Tag` asks
+ * whether its child is a plain string before using it as a name. Removed
+ * before the scan rather than allow-listed by value, so a banner that really
+ * did say "string" would still be caught.
+ */
+const TYPE_CHECK = /typeof\s+[\w.$[\]]+\s*[=!]==?\s*(['"])\w+\1/g;
+
+/** Every string and template literal inside one expression, quotes included. */
+function literalsIn(expression) {
+  const found = [];
+  for (let i = 0; i < expression.length; i += 1) {
+    const quote = expression[i];
+    if (quote !== "'" && quote !== '"' && quote !== '`') continue;
+
+    let end = i + 1;
+    while (end < expression.length && expression[end] !== quote) {
+      end += expression[end] === '\\' ? 2 : 1;
+    }
+    found.push(expression.slice(i, end + 1));
+    i = end;
+  }
+  return found;
+}
+
+/** The `{…}` value of a JSX attribute, read to its matching brace. */
+function braced(text, from) {
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === "'" || char === '"' || char === '`') {
+      i += 1;
+      while (i < text.length && text[i] !== char) i += text[i] === '\\' ? 2 : 1;
+      continue;
+    }
+    if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(from, i + 1);
+    }
+  }
+  return text.slice(from);
+}
+
+function sweep(pattern, pick) {
+  const offenders = [];
+  for (const file of uiSources()) {
+    const source = code(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(pattern)) {
+      const hit = pick(match, source);
+      if (hit) offenders.push(`${file.slice(ROOT.length)}: ${hit}`);
+    }
+  }
+  return offenders;
+}
+
+test('no copy prop is defaulted to an English string', () => {
+  /**
+   * **B73-004**, the first of three shapes the attribute sweep is blind to.
+   *
+   * `Spinner({ accessibilityLabel = 'Loading' })` could not have been fixed
+   * where it stood, no matter how many translators the component acquired: a
+   * default parameter binds before the body runs, so the string is already
+   * chosen by the time `useTranslate()` exists. It is also nowhere near the
+   * attribute it ends up in, which is why three packs of grepping for
+   * `aria-label="…"` walked past it — twice, after naming it in a handoff.
+   *
+   * The same regex catches a module-level `const message = 'Unsaved changes'`,
+   * which is the identical defect with a longer fuse.
+   */
+  const offenders = sweep(
+    new RegExp(`\\b${COPY_PROP}\\s*=\\s*('[^']*'|"[^"]*"|\`[^\`]*\`)`, 'g'),
+    (match) => (carriesCopy(match[1]) ? match[0] : null),
+  );
+
+  assert.deepEqual(offenders, [], 'a defaulted string prop is English in every locale');
+});
+
+test('no copy prop falls back to an English string', () => {
+  /**
+   * The second shape: `backAction.content ?? 'Back'`, `preview.title ||
+   * 'Untitled'`, `` accessibilityLabel ?? `Select item ${id}` ``.
+   *
+   * A fallback looks like the safe half of a decision, and it is the half that
+   * actually renders on the screens nobody passed the prop on — every list
+   * built directly on `IndexTable`, every page whose back link is unnamed. It
+   * hides from an attribute sweep by not being an attribute, and from a
+   * literal sweep by being interpolated.
+   */
+  const offenders = sweep(
+    new RegExp(`(?:^|[^\\w$])${COPY_PROP}\\s*(?:\\?\\?|\\|\\|)\\s*('[^']*'|"[^"]*"|\`[^\`]*\`)`, 'g'),
+    (match) => (carriesCopy(match[1]) ? match[0].trim() : null),
+  );
+
+  assert.deepEqual(offenders, [], 'a fallback renders on exactly the screens nobody thought about');
+});
+
+test('no copy prop is handed an English literal inside an expression', () => {
+  /**
+   * The third shape, and the one that defeats the existing denylist most
+   * completely: the attribute IS there, and its value is `{…}`.
+   *
+   *   aria-label={revealed ? 'Hide password' : 'Show password'}
+   *   label={`Select all ${resourceName.plural}`}
+   *
+   * A sweep for `aria-label="…"` sees an expression and moves on. What is
+   * inside it is two English sentences and an English word order.
+   *
+   * A catalogue key is a literal too, so `label={t('kit.selectAll', …)}` would
+   * trip a naive version of this — `KEY_SHAPED` is what tells the fix apart
+   * from the defect, and it is why the rule can be this blunt.
+   */
+  const offenders = sweep(new RegExp(`\\b${COPY_PROP}=\\{`, 'g'), (match, source) => {
+    const expression = braced(source, match.index + match[0].length - 1).replace(TYPE_CHECK, '');
+    const guilty = literalsIn(expression).filter(carriesCopy);
+    return guilty.length > 0 ? `${match[0]}…} → ${guilty.join(' / ')}` : null;
+  });
+
+  assert.deepEqual(offenders, [], 'these are read aloud in English whatever the locale');
+});
+
+test('no copy field in a data table holds an English string', () => {
+  /**
+   * The fourth shape, and the one that actually shipped the defect: `Banner`
+   * kept its tone words in a lookup table — `word: 'Note'` — a hundred lines
+   * from the element that announces them. Copy in a data structure reads as
+   * configuration, and configuration is what nobody thinks to translate.
+   *
+   * Two exemptions, both principled rather than a list of files:
+   *
+   *   1. a `label:` with a `labelKey:` beside it is a DECLARATION that names
+   *      its own key — the rail, covered by the first test in this file;
+   *   2. a value shaped like `richtext.bold` is already a key.
+   *
+   * `RichTextEditor`'s sample text needed neither. Its field was called
+   * `placeholder` and held `bold text`, which is not a placeholder and not
+   * chrome — it is content written into the merchant's document. It was
+   * renamed to `sample` rather than exempted, because a rule that arrives with
+   * an exemption list is a rule nobody believes.
+   */
+  const offenders = sweep(
+    new RegExp(`\\b${COPY_PROP}:\\s*('[^']*'|"[^"]*"|\`[^\`]*\`)(,\\s*labelKey)?`, 'g'),
+    (match) => (match[2] === undefined && carriesCopy(match[1]) ? match[0] : null),
+  );
+
+  assert.deepEqual(offenders, [], 'copy in a data structure is copy nobody remembers to translate');
+});
+
+test('the shapes that could not be seen resolve at the render edge', () => {
+  /**
+   * **B70-002** again, one layer down: twenty-two keys and two catalogues prove
+   * nothing if the component still holds the English. The rules above say the
+   * literals are gone; this says what replaced them, because "gone" is also
+   * what deleting the label would look like.
+   */
+  const edges = [
+    ['packages/ui/src/kit/Spinner.tsx', /accessibilityLabel \?\? t\('kit\.loading'\)/],
+    ['packages/ui/src/kit/IndexTable.tsx', /t\('kit\.selectAll', \{ plural/],
+    ['packages/ui/src/kit/IndexTable.tsx', /accessibilityLabel \?\? t\('kit\.selectRow\.item', \{ id \}\)/],
+    ['packages/ui/src/kit/Banner.tsx', /wordKey: 'kit\.banner\.info'/],
+    ['packages/ui/src/kit/Banner.tsx', /\{t\(skin\.wordKey\)\}/],
+    ['packages/ui/src/kit/ContextualSaveBar.tsx', /message \?\? t\('kit\.saveBar\.unsaved'\)/],
+    ['packages/ui/src/kit/Page.tsx', /backAction\.content \?\? t\('kit\.back'\)/],
+    ['packages/ui/src/templates/ListScreen.tsx', /nameOfRow\(row\) \?\? t\('kit\.row\.position'/],
+  ];
+
+  for (const [file, pattern] of edges) {
+    assert.match(readFileSync(join(ROOT, file), 'utf8'), pattern, `${file} must resolve the key itself`);
+  }
+});
+
+test('the tone a banner announces is a key, and every tone has one', () => {
+  /**
+   * A banner with no title says its tone out loud and draws nothing — the
+   * whole point being that a message distinguishable only by being pink is not
+   * distinguishable to somebody who cannot see pink. Which means this word is
+   * the ONLY thing a screen reader gets, and it was English in every locale.
+   *
+   * Read from the component's own table rather than listed here: a fifth tone
+   * added without a key would otherwise pass by not being in this test.
+   */
+  const source = readFileSync(join(ROOT, 'packages/ui/src/kit/Banner.tsx'), 'utf8');
+  const tones = [...code(source).matchAll(/^\s{2}(\w+): \{.*wordKey: '([^']+)'/gm)];
+
+  assert.equal(tones.length, 4, 'every tone in the table must carry a key');
+  for (const [, tone, key] of tones) {
+    assert.ok(Object.hasOwn(EN, key), `${tone} has no English word`);
+    assert.ok(Object.hasOwn(FR, key), `${tone} has no French word`);
+  }
+
+  // The one deliberate sameness: `Note` is the French word too.
+  assert.equal(FR['kit.banner.info'], 'Note');
+  assert.equal(FR['kit.banner.critical'], 'Erreur');
 });

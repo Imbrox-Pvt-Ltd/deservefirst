@@ -182,8 +182,15 @@ export function ListScreen<T extends { id: string }>({
                  * Without this it fell back to the id, so every row in every
                  * list was announced as "Select item 6daa1017-6a16-410f-…".
                  * Thirty rows of that is thirty indistinguishable controls.
+                 *
+                 * The position fallback is a KEY now rather than the English
+                 * `row 4` this template used to build (**B73-004**): the row's
+                 * own title is the merchant's and passes through untranslated,
+                 * and the word for "row" is ours and does not.
                  */
-                accessibilityLabel={t('kit.selectRow', { name: nameOfRow(row, index) })}
+                accessibilityLabel={t('kit.selectRow', {
+                  name: nameOfRow(row) ?? t('kit.row.position', { position: index + 1 }),
+                })}
                 selected={selectedResources.includes(row.id)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
@@ -225,6 +232,9 @@ export function ColumnPicker({
   selected: readonly string[];
   onChange(next: readonly string[]): void;
 }) {
+  // The group's own word. Plain JSX text rather than an attribute, which is why
+  // the sweep that keyed this file's row labels walked past it (**B73-004**).
+  const t = useTranslate();
   const isVisible = (id: string) => selected.length === 0 || selected.includes(id);
   return (
     <ButtonGroup>
@@ -244,7 +254,7 @@ export function ColumnPicker({
         </Button>
       ))}
       <Text as="span" tone="subdued" variant="bodySm">
-        Columns
+        {t('kit.columns')}
       </Text>
     </ButtonGroup>
   );

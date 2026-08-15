@@ -40,8 +40,18 @@ interface Wrap {
   readonly title: string;
   readonly before: string;
   readonly after: string;
-  /** Used when nothing is selected, so the button is never a no-op. */
-  readonly placeholder: string;
+  /**
+   * Written into the DOCUMENT when nothing is selected, so the button is never
+   * a no-op.
+   *
+   * Called `sample` rather than `placeholder`, which is what it was: a
+   * `placeholder` is chrome a person reads and never keeps, and this is
+   * content the merchant is about to overwrite inside their own page. The
+   * rename is not cosmetic — Batch 74 taught the sweep to fail on a copy-named
+   * field holding an English string, and a field wearing the name of an
+   * attribute it is not would have had to be exempted by hand (**B73-004**).
+   */
+  readonly sample: string;
 }
 
 /**
@@ -53,19 +63,19 @@ interface Wrap {
  */
 const WRAPS: readonly Wrap[] = [
   /**
-   * Labels are KEYS; the markup and the placeholder are not.
+   * Labels are KEYS; the markup and the sample text are not.
    *
-   * `<strong>` is the same tag in every language, and the placeholder is sample
-   * text the merchant immediately overwrites — translating those would be
-   * translating the document, not the chrome.
+   * `<strong>` is the same tag in every language, and the sample is text the
+   * merchant immediately overwrites — translating those would be translating
+   * the document, not the chrome (**B67-003**).
    */
-  { label: 'richtext.bold', title: 'richtext.bold', before: '<strong>', after: '</strong>', placeholder: 'bold text' },
-  { label: 'richtext.italic', title: 'richtext.italic', before: '<em>', after: '</em>', placeholder: 'italic text' },
-  { label: 'richtext.heading', title: 'richtext.heading', before: '<h2>', after: '</h2>', placeholder: 'Heading' },
-  { label: 'richtext.paragraph', title: 'richtext.paragraph', before: '<p>', after: '</p>', placeholder: 'Text' },
-  { label: 'richtext.quote', title: 'richtext.quote', before: '<blockquote>', after: '</blockquote>', placeholder: 'Quoted' },
-  { label: 'richtext.list', title: 'richtext.list.title', before: '<ul>\n  <li>', after: '</li>\n</ul>', placeholder: 'First item' },
-  { label: 'richtext.link', title: 'richtext.link', before: '<a href="https://example.com">', after: '</a>', placeholder: 'link text' },
+  { label: 'richtext.bold', title: 'richtext.bold', before: '<strong>', after: '</strong>', sample: 'bold text' },
+  { label: 'richtext.italic', title: 'richtext.italic', before: '<em>', after: '</em>', sample: 'italic text' },
+  { label: 'richtext.heading', title: 'richtext.heading', before: '<h2>', after: '</h2>', sample: 'Heading' },
+  { label: 'richtext.paragraph', title: 'richtext.paragraph', before: '<p>', after: '</p>', sample: 'Text' },
+  { label: 'richtext.quote', title: 'richtext.quote', before: '<blockquote>', after: '</blockquote>', sample: 'Quoted' },
+  { label: 'richtext.list', title: 'richtext.list.title', before: '<ul>\n  <li>', after: '</li>\n</ul>', sample: 'First item' },
+  { label: 'richtext.link', title: 'richtext.link', before: '<a href="https://example.com">', after: '</a>', sample: 'link text' },
 ];
 
 export function RichTextEditor({
@@ -94,7 +104,7 @@ export function RichTextEditor({
 
     const start = element.selectionStart ?? value.length;
     const end = element.selectionEnd ?? start;
-    const selected = value.slice(start, end) || wrap.placeholder;
+    const selected = value.slice(start, end) || wrap.sample;
 
     const next = `${value.slice(0, start)}${wrap.before}${selected}${wrap.after}${value.slice(end)}`;
     onChange(next);

@@ -14,6 +14,7 @@
  */
 
 import { color } from '../system/colors';
+import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
 import { InlineStack } from './Stack';
@@ -38,14 +39,24 @@ export interface ContextualSaveBarProps {
 }
 
 export function ContextualSaveBar({
-  message = 'Unsaved changes',
+  message,
   saveAction,
   discardAction,
 }: ContextualSaveBarProps) {
+  /**
+   * The bar's own three words, which were a default parameter and two literal
+   * children (**B73-004**). The default could not be reached from the body —
+   * it is bound before the body runs — so a French form carried an English
+   * landmark name AND an English Save button while every attribute in the file
+   * was already keyed.
+   */
+  const t = useTranslate();
+  const label = message ?? t('kit.saveBar.unsaved');
+
   return (
     <div
       role="region"
-      aria-label={message}
+      aria-label={label}
       style={{
         position: 'sticky',
         insetBlockStart: 0,
@@ -61,13 +72,13 @@ export function ContextualSaveBar({
       }}
     >
       <Text as="span" variant="bodyMd" tone="onBrand">
-        {message}
+        {label}
       </Text>
 
       <InlineStack gap="200" wrap={false}>
         {discardAction ? (
           <Button size="slim" onClick={discardAction.onAction}>
-            Discard
+            {t('kit.discard')}
           </Button>
         ) : null}
         {saveAction ? (
@@ -79,7 +90,7 @@ export function ContextualSaveBar({
             formId={saveAction.formId}
             onClick={saveAction.onAction}
           >
-            Save
+            {t('kit.save')}
           </Button>
         ) : null}
       </InlineStack>
