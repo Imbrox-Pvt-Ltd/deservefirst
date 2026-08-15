@@ -183,7 +183,7 @@ export function ListScreen<T extends { id: string }>({
                  * list was announced as "Select item 6daa1017-6a16-410f-…".
                  * Thirty rows of that is thirty indistinguishable controls.
                  */
-                accessibilityLabel={`Select ${nameOfRow(row, index)}`}
+                accessibilityLabel={t('kit.selectRow', { name: nameOfRow(row, index) })}
                 selected={selectedResources.includes(row.id)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >

@@ -270,3 +270,75 @@ test('the appearance words are named once, beside the preference', () => {
     assert.ok(Object.hasOwn(FR, `chrome.appearance.${preference}`));
   }
 });
+
+// --- the kit's own attributes (B72-004) ---------------------------------------
+
+/** Every file in the design system, found rather than listed. */
+function uiSources(dir = join(ROOT, 'packages/ui/src'), out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) uiSources(path, out);
+    else if (/\.tsx?$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+/**
+ * Attributes that carry words a person reads or hears.
+ *
+ * `aria-hidden`, `aria-expanded` and the rest are states, not copy — listing
+ * the ones that ARE copy is shorter and does not go stale when a new state
+ * attribute appears.
+ */
+const COPY_ATTRIBUTES = /(?:\baria-label|\bplaceholder|\balt|\btitle|\baccessibilityLabel)=(?:"[^"]+"|\{`[^`]*[A-Za-z]{3}[^`]*`\})/g;
+
+test('no file in the design system carries a literal copy attribute', () => {
+  /**
+   * The sweep this batch exists for, kept as a rule rather than as a list.
+   *
+   * Three packs walked this admin looking for English and each found a layer
+   * the last could not see: declared nav data, the frames' visible words, and
+   * finally these — `aria-label="Dismiss"`, `aria-label="Pagination"`,
+   * `placeholder="Leave a comment…"`. They survived because every audit read
+   * what a page SHOWS, and an attribute is precisely the string a screenshot
+   * cannot contain (**B72-002**).
+   *
+   * Template literals count: ``aria-label={`Remove ${name}`}`` is an English
+   * verb and an English word order that no catalogue can reach.
+   */
+  const offenders = [];
+  for (const file of uiSources()) {
+    for (const match of readFileSync(file, 'utf8').matchAll(COPY_ATTRIBUTES)) {
+      offenders.push(`${file.slice(ROOT.length)}: ${match[0]}`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'these attributes are read aloud in English whatever the locale');
+});
+
+test('every kit and panel key has an entry in BOTH catalogues', () => {
+  const keys = new Set();
+  for (const file of uiSources()) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/'((?:kit|panel)\.[a-zA-Z.]+)'/g)) {
+      keys.add(match[1]);
+    }
+  }
+
+  assert.ok(keys.size >= 20, `expected the kit vocabulary, found ${keys.size}`);
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+});
+
+test('a name a merchant wrote travels as a value and is never translated', () => {
+  /**
+   * `Remove {name}` and `Select {name}` carry a tag or a row title — the
+   * merchant's own words (**B67-003**). The key gives French its word order;
+   * the value stays exactly as typed, which is what stops a French sentence
+   * from claiming to rename somebody's data.
+   */
+  assert.equal(EN['kit.tag.remove'], 'Remove {name}');
+  assert.equal(FR['kit.tag.remove'], 'Retirer {name}');
+  assert.match(FR['kit.selectRow'], /\{name\}/);
+});

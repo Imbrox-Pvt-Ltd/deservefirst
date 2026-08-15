@@ -121,6 +121,36 @@ export const FR: Catalogue = {
   'discount.rule.alreadyEnded':
     'Ce code s’est terminé le {ends} — modifiez la date de fin avant de l’activer.',
   /**
+   * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de
+   * `en.ts`.
+   *
+   * `Pagination` est identique dans les deux langues : c’est la traduction, pas
+   * une ligne oubliée. `{name}` porte le mot du marchand — une étiquette qu’il a
+   * écrite — et n’est jamais traduit (**B67-003**).
+   */
+  'kit.dismiss': 'Fermer',
+  'kit.pagination': 'Pagination',
+  'kit.pagination.previous': 'Page précédente',
+  'kit.pagination.next': 'Page suivante',
+  'kit.views': 'Vues',
+  'kit.selectRow': 'Sélectionner {name}',
+  'kit.tag.remove': 'Retirer {name}',
+  'kit.tag.item': 'cet élément',
+  'panel.tags': 'Étiquettes',
+  'panel.tags.add': 'Ajouter',
+  'panel.metafields.fromCategory': 'De la catégorie',
+  'panel.seo': 'Fiche dans les moteurs de recherche',
+  'panel.seo.title': 'Titre de la page',
+  'panel.seo.description': 'Méta-description',
+  'panel.edit': 'Modifier',
+  'panel.translations': 'Traductions',
+  'panel.translations.outdated': 'À revoir',
+  'panel.timeline': 'Chronologie',
+  'panel.timeline.comment': 'Laisser un commentaire',
+  'panel.timeline.commentPlaceholder': 'Laisser un commentaire…',
+  'panel.timeline.post': 'Publier',
+
+  /**
    * Les mots du cadre lui-même (**B71-005**), en regard de `en.ts`.
    *
    * Plusieurs sont des attributs `aria-label` ou `placeholder` : invisibles à

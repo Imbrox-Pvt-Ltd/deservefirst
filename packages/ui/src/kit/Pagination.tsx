@@ -13,6 +13,7 @@
 
 import { Button } from './Button';
 import { InlineStack } from './Stack';
+import { useTranslate } from '../i18n/provider';
 
 export interface PaginationProps {
   readonly hasPrevious?: boolean;
@@ -24,19 +25,27 @@ export interface PaginationProps {
 }
 
 export function Pagination({ hasPrevious, hasNext, onPrevious, onNext, label }: PaginationProps) {
+  /**
+   * Three strings nobody sees (**B72-004**). The landmark name is how a screen
+   * reader user jumps to these controls, and the two button names are the only
+   * thing distinguishing `‹` from `›` — glyphs that are announced, if at all,
+   * as punctuation.
+   */
+  const t = useTranslate();
+
   return (
-    <nav aria-label="Pagination">
+    <nav aria-label={t('kit.pagination')}>
       <InlineStack gap="200" align="center">
         <Button
           size="slim"
           disabled={!hasPrevious}
           onClick={onPrevious}
-          accessibilityLabel="Previous page"
+          accessibilityLabel={t('kit.pagination.previous')}
         >
           ‹
         </Button>
         {label ? <span>{label}</span> : null}
-        <Button size="slim" disabled={!hasNext} onClick={onNext} accessibilityLabel="Next page">
+        <Button size="slim" disabled={!hasNext} onClick={onNext} accessibilityLabel={t('kit.pagination.next')}>
           ›
         </Button>
       </InlineStack>

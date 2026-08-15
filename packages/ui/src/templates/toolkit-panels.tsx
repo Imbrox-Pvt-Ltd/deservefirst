@@ -8,6 +8,8 @@
 
 import { useState } from 'react';
 
+import { useTranslate } from '../i18n/provider';
+
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
@@ -22,6 +24,7 @@ export function TagsPanel({
   tags: readonly string[];
   onChange(next: readonly string[]): void;
 }) {
+  const t = useTranslate();
   const [draft, setDraft] = useState('');
 
   const add = () => {
@@ -36,12 +39,12 @@ export function TagsPanel({
   return (
     <BlockStack gap="200">
       <TextField
-        label="Tags"
+        label={t('panel.tags')}
         autoComplete="off"
         value={draft}
         onChange={setDraft}
         onBlur={add}
-        connectedRight={<Button onClick={add}>Add</Button>}
+        connectedRight={<Button onClick={add}>{t('panel.tags.add')}</Button>}
       />
       <InlineStack gap="100" wrap>
         {tags.map((tag) => (
@@ -78,6 +81,7 @@ export function MetafieldsPanel({
   title: string;
   fields: readonly MetafieldFieldProps[];
 }) {
+  const t = useTranslate();
   if (fields.length === 0) return null;
 
   return (
@@ -88,7 +92,7 @@ export function MetafieldsPanel({
             {title}
           </Text>
           {fields.some((field) => field.source === 'category') && (
-            <Badge tone="info">From category</Badge>
+            <Badge tone="info">{t('panel.metafields.fromCategory')}</Badge>
           )}
         </InlineStack>
 
@@ -152,14 +156,15 @@ export function SeoPanel({
   onDescriptionChange(value: string): void;
   onEdit?(): void;
 }) {
+  const t = useTranslate();
   return (
     <Card>
       <BlockStack gap="300">
         <InlineStack align="space-between">
           <Text as="h2" variant="headingMd">
-            Search engine listing
+            {t('panel.seo')}
           </Text>
-          {onEdit && <Button variant="tertiary" onClick={onEdit}>Edit</Button>}
+          {onEdit && <Button variant="tertiary" onClick={onEdit}>{t('panel.edit')}</Button>}
         </InlineStack>
 
         {/* The preview is what the merchant is actually editing — show it first. */}
@@ -177,9 +182,9 @@ export function SeoPanel({
           </BlockStack>
         </Box>
 
-        <TextField label="Page title" autoComplete="off" value={title} onChange={onTitleChange} />
+        <TextField label={t('panel.seo.title')} autoComplete="off" value={title} onChange={onTitleChange} />
         <TextField
-          label="Meta description"
+          label={t('panel.seo.description')}
           autoComplete="off"
           multiline={3}
           value={description}
@@ -211,12 +216,13 @@ export function TranslationsPanel({
   onLocaleChange(locale: string): void;
   onChange(field: string, value: string): void;
 }) {
+  const t = useTranslate();
   return (
     <Card>
       <BlockStack gap="300">
         <InlineStack align="space-between" blockAlign="center">
           <Text as="h2" variant="headingMd">
-            Translations
+            {t('panel.translations')}
           </Text>
           <Box minWidth="180px">
             <Select label="" labelHidden options={[...locales]} value={activeLocale} onChange={onLocaleChange} />
@@ -230,7 +236,7 @@ export function TranslationsPanel({
                 {entry.label}
               </Text>
               {/* Outdated means the source changed after this was translated. */}
-              {entry.outdated && <Badge tone="warning">Needs review</Badge>}
+              {entry.outdated && <Badge tone="warning">{t('panel.translations.outdated')}</Badge>}
             </InlineStack>
             <Box padding="200" background="surfaceSecondary" borderRadius="100">
               <Text as="p" variant="bodySm" tone="subdued">
@@ -260,19 +266,20 @@ export function TimelinePanel({
   entries: readonly { id: string; actorLabel: string; message: string; occurredAt: string; kind: string }[];
   onComment(message: string): void;
 }) {
+  const t = useTranslate();
   const [draft, setDraft] = useState('');
 
   return (
     <Card>
       <BlockStack gap="300">
         <Text as="h2" variant="headingMd">
-          Timeline
+          {t('panel.timeline')}
         </Text>
 
         <TextField
-          label="Leave a comment"
+          label={t('panel.timeline.comment')}
           labelHidden
-          placeholder="Leave a comment…"
+          placeholder={t('panel.timeline.commentPlaceholder')}
           autoComplete="off"
           value={draft}
           onChange={setDraft}
@@ -284,7 +291,7 @@ export function TimelinePanel({
                 setDraft('');
               }}
             >
-              Post
+              {t('panel.timeline.post')}
             </Button>
           }
         />

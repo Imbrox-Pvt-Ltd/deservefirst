@@ -61,13 +61,23 @@ export function IndexFilters({
   selected = 0,
   onSelect,
   queryValue = '',
-  queryPlaceholder = 'Search',
+  queryPlaceholder,
   onQueryChange,
   appliedFilters = [],
   onClearAll,
   filterChoices = [],
 }: IndexFiltersProps) {
   const t = useTranslate();
+
+  /**
+   * The default when a caller names no placeholder (**B72-004**).
+   *
+   * It was the literal `'Search'` in the parameter list, which is a default a
+   * hook cannot reach — so it is resolved here instead, and it reuses the
+   * frame's own key rather than adding a second word for the same thing.
+   */
+  const placeholder = queryPlaceholder ?? t('chrome.search');
+
   return (
     <div style={{ borderBlockEnd: `1px solid ${color('border')}` }}>
       <div
@@ -80,7 +90,7 @@ export function IndexFilters({
         }}
       >
         {tabs.length > 0 ? (
-          <div role="tablist" aria-label="Views" style={{ display: 'flex', gap: SPACE['100'] }}>
+          <div role="tablist" aria-label={t('kit.views')} style={{ display: 'flex', gap: SPACE['100'] }}>
             {tabs.map((tab, index) => (
               <button
                 key={tab.id}
@@ -129,11 +139,11 @@ export function IndexFilters({
         {onQueryChange ? (
           <div style={{ flex: 1, minWidth: 200 }}>
             <TextField
-              label={queryPlaceholder}
+              label={placeholder}
               labelHidden
               type="search"
               size="slim"
-              placeholder={queryPlaceholder}
+              placeholder={placeholder}
               value={queryValue}
               onChange={(value) => onQueryChange(value)}
             />

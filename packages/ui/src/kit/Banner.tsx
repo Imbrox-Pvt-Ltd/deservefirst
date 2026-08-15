@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import { Button } from './Button';
 import { color } from '../system/colors';
 import { RADIUS, SPACE, TYPE } from '../system/scales';
+import { useTranslate } from '../i18n/provider';
 
 export type BannerTone = 'info' | 'success' | 'warning' | 'critical';
 
@@ -53,6 +54,9 @@ export interface BannerProps {
 
 export function Banner({ tone = 'info', title, onDismiss, action, children }: BannerProps) {
   const skin = TONES[tone];
+  // The close button's name. `×` is announced as "times" or skipped, so this
+  // attribute IS the control for anybody not using a mouse (**B72-004**).
+  const t = useTranslate();
 
   return (
     <div
@@ -115,7 +119,7 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
             type="button"
             onClick={onDismiss}
             // Named, because "×" is announced as "times" or skipped entirely.
-            aria-label="Dismiss"
+            aria-label={t('kit.dismiss')}
             style={{
               flexShrink: 0,
               border: 0,

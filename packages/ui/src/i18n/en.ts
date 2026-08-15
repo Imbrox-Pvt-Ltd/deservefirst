@@ -242,6 +242,42 @@ export const EN: Catalogue = {
     'That code ended on {ends} — change the end date before making it active.',
 
   /**
+   * The kit's own words, and the Entity Toolkit's — **B72-004 / R20**.
+   *
+   * The third layer of the same defect, and the one that proves the rule Batch
+   * 72 wrote down: **six of these are attributes nobody can see.** `Dismiss` on
+   * a banner's `×`, `Pagination` as a landmark, `Views` on a tablist, the two
+   * page buttons whose visible text is `‹` and `›`, and the name of the thing a
+   * tag's X removes. A merchant reading French heard every one of them in
+   * English, and no screenshot of any screen would ever have shown it.
+   *
+   * The panels beside them are the same file's visible copy. Migrated together
+   * rather than left for a fourth pack, because a French timeline whose Post
+   * button says Post is the half-translated state these packs exist to end.
+   */
+  'kit.dismiss': 'Dismiss',
+  'kit.pagination': 'Pagination',
+  'kit.pagination.previous': 'Previous page',
+  'kit.pagination.next': 'Next page',
+  'kit.views': 'Views',
+  'kit.selectRow': 'Select {name}',
+  'kit.tag.remove': 'Remove {name}',
+  'kit.tag.item': 'item',
+  'panel.tags': 'Tags',
+  'panel.tags.add': 'Add',
+  'panel.metafields.fromCategory': 'From category',
+  'panel.seo': 'Search engine listing',
+  'panel.seo.title': 'Page title',
+  'panel.seo.description': 'Meta description',
+  'panel.edit': 'Edit',
+  'panel.translations': 'Translations',
+  'panel.translations.outdated': 'Needs review',
+  'panel.timeline': 'Timeline',
+  'panel.timeline.comment': 'Leave a comment',
+  'panel.timeline.commentPlaceholder': 'Leave a comment…',
+  'panel.timeline.post': 'Post',
+
+  /**
    * The frame's own words — **B71-005 / R20**.
    *
    * Batch 71 keyed every nav label and closed with the sentence that named
