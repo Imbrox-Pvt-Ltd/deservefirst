@@ -903,3 +903,87 @@ test('the hint is merchant copy, and the pnpm command is gone from all of them',
   assert.ok(!/pnpm/.test(Object.values(EN).join(' ')), 'no catalogue entry names a package manager');
   assert.ok(!/pnpm/.test(Object.values(FR).join(' ')));
 });
+
+// --- agreement that does not depend on the value (B77-002) --------------------
+
+/**
+ * Words whose form is decided by the gender of the noun beside them.
+ *
+ * French only — this is a fact about French, not about translation in general,
+ * and the rule below says so. A catalogue that grows Spanish or German needs
+ * its own list; English needs none, which is exactly why the defect was
+ * invisible to everyone reading the English side.
+ */
+const GENDERED_BEFORE =
+  '(tous|toutes|tout|toute|aucun|aucune|certains|certaines|nouveaux|nouvelles|quel|quelle|quels|quelles|ce|cet|cette|un|une)';
+
+/** A participle or adjective that would agree with what precedes it. */
+const AGREES_AFTER = /^\s*(\{count\}\s*)?[a-zàâçéèêëîïôûùüÿœ]+(é|ée|és|ées|eux|euse|euses|if|ive|ifs|ives)\b/i;
+
+/** Placeholders that carry a NOUN whose gender the catalogue cannot know. */
+const INTERPOLATED_NOUN = /\{(plural|singular|resource|name|title|module)\}/;
+
+test('no French sentence agrees with a noun it is handed', () => {
+  /**
+   * **B77-002.** `kit.selectAll` said « Sélectionner tous les {plural} », which
+   * imposes a gender on whatever is interpolated: right for « les produits »,
+   * wrong for « les commandes ». Batch 77 found it while designing the error
+   * nouns and dated it as one string on a table with no bulk actions — the
+   * measurement was too small. **Five** entries assumed a gender, in BOTH
+   * directions, and three of them render on every list in the admin:
+   * « Aucune {plural} » was already printing « Aucune commandes » on the French
+   * orders list, and nobody had reported it because the English reads fine.
+   *
+   * The fix is not plural machinery. It is a sentence that agrees with nothing
+   * it is given: `de` and `des` serve both genders, `correspondant` is
+   * invariable, « Tout est sélectionné » agrees with nothing, and where a
+   * participle is unavoidable it hangs off a FIXED noun (« élément ») rather
+   * than off the value.
+   *
+   * Deliberately a rule about ADJACENCY rather than a grammar checker: what
+   * can be checked mechanically is whether a gendered word sits next to a
+   * placeholder, and that is precisely the shape of every one of the five.
+   */
+  const before = new RegExp(`\\b${GENDERED_BEFORE}\\b(\\s+(les|des|de|du|l’|l'))?\\s*(\\{count\\}\\s*)?$`, 'i');
+
+  const offenders = [];
+  for (const [key, value] of Object.entries(FR)) {
+    const at = INTERPOLATED_NOUN.exec(value);
+    if (!at) continue;
+    if (before.test(value.slice(0, at.index))) offenders.push(`${key}: gendered word before ${at[0]} — ${value}`);
+    if (AGREES_AFTER.test(value.slice(at.index + at[0].length))) {
+      offenders.push(`${key}: agreement after ${at[0]} — ${value}`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'these French strings are wrong for half the screens that use them');
+});
+
+test('the same sentence is right for a masculine AND a feminine resource', () => {
+  /**
+   * The other half, through the real translator rather than by reading source:
+   * the point of the rewrite is that ONE string serves both, so both are
+   * asserted. `produits` is masculine, `commandes` and `redirections` feminine
+   * — all three are real `resourceName` values in this admin today.
+   */
+  const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+
+  for (const plural of ['produits', 'commandes', 'redirections']) {
+    assert.equal(fr('kit.selectAll', { plural }), `Sélectionner l’ensemble des ${plural}`);
+    assert.equal(fr('list.empty', { plural }), `Pas encore de ${plural}.`);
+    assert.equal(fr('list.empty.filtered', { plural }), `Pas de ${plural} correspondant à ces filtres.`);
+    assert.equal(fr('list.empty.search.title', { plural }), `Pas de ${plural} dans les résultats`);
+    assert.equal(fr('list.selected.all', { count: 3, plural }), `Tout est sélectionné (3 ${plural})`);
+  }
+
+  // And the count strings, which have no noun to agree with, hang their
+  // participle on a fixed one (**B74-003** keeps one and many apart).
+  assert.equal(fr('list.selected.one', { count: 1 }), '1 élément sélectionné');
+  assert.equal(fr('list.selected.some', { count: 4 }), '4 éléments sélectionnés');
+
+  // English is untouched by any of it.
+  const en = createTranslator({ en: EN }, 'en');
+  assert.equal(en('kit.selectAll', { plural: 'products' }), 'Select all products');
+  assert.equal(en('list.selected.all', { count: 3, plural: 'products' }), 'All 3 products selected');
+  assert.equal(en('list.empty', { plural: 'orders' }), 'No orders yet.');
+});

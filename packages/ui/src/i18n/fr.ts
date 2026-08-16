@@ -360,12 +360,16 @@ export const FR: Catalogue = {
    * ligne oubliée. `{plural}`, `{id}`, `{title}` et `{module}` sont des
    * VALEURS — un nom de ressource, l’identifiant d’une ligne, la section
    * demandée et le module qui la fournirait — interpolées telles quelles
-   * (**B67-003**). La clé donne au français son propre ordre des mots :
-   * « Sélectionner tous les {plural} » ne s’obtient pas en traduisant
-   * « Select all » mot à mot.
+   * (**B67-003**). La clé donne au français son propre ordre des mots.
+   *
+   * Et son propre ACCORD (**B77-002**). Cette clé disait « Sélectionner tous
+   * les {plural} », ce qui impose le masculin au nom qu’on y insère : juste
+   * pour « les produits », faux pour « les commandes ». La phrase ne doit rien
+   * accorder avec la valeur — « l’ensemble des » vaut pour les deux genres,
+   * et l’accord, s’il y en a un, porte sur un mot fixe de la phrase.
    */
   'kit.loading': 'Chargement…',
-  'kit.selectAll': 'Sélectionner tous les {plural}',
+  'kit.selectAll': 'Sélectionner l’ensemble des {plural}',
   'kit.selectRow.item': 'Sélectionner l’élément {id}',
   'kit.row.position': 'ligne {position}',
   'kit.banner.info': 'Note',
@@ -554,17 +558,32 @@ export const FR: Catalogue = {
   'orders.fulfilment.partial': 'Partiellement traitée',
   'orders.fulfilment.unfulfilled': 'Non traitée',
   'orders.fulfilment.cancelled': 'Annulée',
-  'list.empty': 'Aucune {plural} pour le moment.',
-  'list.empty.filtered': 'Aucune {plural} ne correspond à ces filtres.',
+  /**
+   * Les listes — et l’accord qui ne doit jamais dépendre de la valeur
+   * (**B77-002**).
+   *
+   * Ces phrases interpolent le nom de la ressource : « produits » (masculin),
+   * « commandes » (féminin), « redirections » (féminin). Elles supposaient un
+   * genre — « Aucune {plural} », « tous les {plural} », « {plural}
+   * sélectionnés » — donc chacune était fausse pour la moitié des écrans, et
+   * « Aucune commandes » s’affichait déjà.
+   *
+   * La règle : rien dans la phrase ne s’accorde avec la valeur. « de » et
+   * « des » valent pour les deux genres ; « correspondant » est invariable ;
+   * « Tout est sélectionné » n’accorde rien ; et là où un participe est
+   * nécessaire, il porte sur un mot fixe (« élément »), pas sur le nom inséré.
+   */
+  'list.empty': 'Pas encore de {plural}.',
+  'list.empty.filtered': 'Pas de {plural} correspondant à ces filtres.',
   'list.search': 'Rechercher des {plural}',
   'list.filters.add': 'Ajouter un filtre…',
-  'list.empty.search.title': 'Aucune {plural} trouvée',
+  'list.empty.search.title': 'Pas de {plural} dans les résultats',
   'list.empty.search.description': 'Modifiez les filtres ou le terme recherché',
   'list.filters.clearAll': 'Tout effacer',
-  'list.selected.all': 'Les {count} {plural} sélectionnés',
+  'list.selected.all': 'Tout est sélectionné ({count} {plural})',
   // Un et plusieurs sont deux clés : « 1 sélectionnés » n’est pas du français.
-  'list.selected.one': '{count} sélectionné',
-  'list.selected.some': '{count} sélectionnés',
+  'list.selected.one': '{count} élément sélectionné',
+  'list.selected.some': '{count} éléments sélectionnés',
   'orders.views.all': 'Toutes',
   'orders.views.unfulfilled': 'Non traitées',
   'orders.views.unpaid': 'Impayées',
