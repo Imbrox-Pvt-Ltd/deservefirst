@@ -32,10 +32,11 @@ export default async function SegmentPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Segment"
-        title="Could not load this segment"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.segments"
+        title="error.load"
+        resource="error.resource.segment"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

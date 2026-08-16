@@ -53,9 +53,10 @@ export default async function DeveloperStoresPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Stores"
-        title="Could not load stores"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.developer.stores"
+        title="error.load"
+        resource="error.resource.stores"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

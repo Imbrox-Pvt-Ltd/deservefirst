@@ -61,16 +61,17 @@ export default async function CollectionDetailPage({
     const notFound = isNotFound(error);
     return (
       <ErrorState
-        pageTitle="Collection"
+        pageTitle="nav.store.collections"
         backUrl={`/store/${handle}/collections`}
         tone={notFound ? 'warning' : 'critical'}
-        title={notFound ? 'Collection not found' : 'Could not load collection'}
+        title={notFound ? 'error.notFound' : 'error.load'}
+        resource="error.resource.collection"
         message={
           notFound
-            ? 'This collection does not exist in this store.'
+            ? 'error.notFound.body'
             : error instanceof Error
               ? error.message
-              : 'Unknown error'
+              : 'error.unknown'
         }
       />
     );

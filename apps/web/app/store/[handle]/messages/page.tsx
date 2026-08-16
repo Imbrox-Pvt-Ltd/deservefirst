@@ -129,10 +129,11 @@ export default async function MessagesPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Contact messages"
-        title="Could not load messages"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="error.page.messages"
+        title="error.load"
+        resource="error.resource.messages"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

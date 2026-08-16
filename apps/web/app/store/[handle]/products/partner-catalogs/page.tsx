@@ -31,9 +31,10 @@ export default async function PartnerCatalogsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Partner catalogs"
-        title="Could not load partner catalogs"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.partnerCatalogs"
+        title="error.load"
+        resource="error.resource.partnerCatalogs"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

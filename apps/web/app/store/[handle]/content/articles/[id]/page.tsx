@@ -55,9 +55,10 @@ export default async function BlogPostDetail({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Blog post"
-        title="Could not load this post"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.blogPosts"
+        title="error.load"
+        resource="error.resource.post"
+        message={error instanceof Error ? error.message : 'error.unknown'}
         backUrl={storePaths.articles(handle)}
       />
     );

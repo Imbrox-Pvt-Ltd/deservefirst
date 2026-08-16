@@ -44,9 +44,10 @@ export default async function CatalogsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Catalogs"
-        title="Could not load catalogs"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.developer.catalogs"
+        title="error.load"
+        resource="error.resource.catalogs"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

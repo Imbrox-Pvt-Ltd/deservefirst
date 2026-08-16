@@ -38,9 +38,10 @@ export default async function DeveloperAppWebhooksPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Webhooks"
-        title="Could not load this app's webhooks"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.webhooks"
+        title="error.load"
+        resource="error.resource.appWebhooks"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

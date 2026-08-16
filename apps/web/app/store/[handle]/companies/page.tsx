@@ -82,10 +82,11 @@ export default async function CompaniesPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Companies"
-        title="Could not load companies"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.companies"
+        title="error.load"
+        resource="error.resource.companies"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

@@ -70,10 +70,11 @@ export default async function OrdersPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Orders"
-        title="Could not load orders"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.orders"
+        title="error.load"
+        resource="error.resource.orders"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

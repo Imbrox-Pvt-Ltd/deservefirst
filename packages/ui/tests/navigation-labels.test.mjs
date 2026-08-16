@@ -644,6 +644,9 @@ test('the tone a banner announces is a key, and every tone has one', () => {
 const FINISHED_SCREENS = [
   // Batch 75 keyed its refusals; Batch 76 keyed the page around them.
   'apps/web/components/RedirectList.tsx',
+  // Batch 77 keyed the failure page it falls back to, so the route is done in
+  // both directions — which is the bar for joining this list.
+  'apps/web/app/store/[handle]/redirects/page.tsx',
 ];
 
 /**
@@ -738,7 +741,10 @@ test('a finished screen carries no English of its own', () => {
 
     for (const match of source.matchAll(COPY_ATTRIBUTES)) {
       const literal = match[0].slice(match[0].indexOf('=') + 1).replace(/^[{"'`]+|[}"'`]+$/g, '');
-      if (sample(literal)) continue;
+      // A key is the fix, not the defect — `title="error.load"` on a server
+      // component is how a page with no hook still reaches the catalogue
+      // (**B38-002**). Same allowance the expression rule already makes.
+      if (sample(literal) || !carriesCopy(`'${literal}'`)) continue;
       offenders.push(`${file}: ${match[0]}`);
     }
 
@@ -769,4 +775,131 @@ test('the redirects screen asks for every word it draws', () => {
     assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
     assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
   }
+});
+
+// --- the failure page every screen shares (B76-001) ---------------------------
+
+/** Every `<ErrorState …/>` in the admin, read from source rather than listed. */
+function errorStates() {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.tsx')) {
+        const source = code(readFileSync(path, 'utf8'));
+        for (const match of source.matchAll(/<ErrorState\b/g)) {
+          let depth = 0;
+          let i = match.index;
+          for (; i < source.length; i += 1) {
+            if (source[i] === '{') depth += 1;
+            else if (source[i] === '}') depth -= 1;
+            else if (source[i] === '>' && depth === 0 && source[i - 1] === '/') break;
+          }
+          found.push({ file: path.slice(ROOT.length), call: source.slice(match.index, i + 1) });
+        }
+      }
+    }
+  };
+  walk(join(ROOT, 'apps/web'));
+  return found;
+}
+
+test('no failure page announces itself in English', () => {
+  /**
+   * **B76-001.** `ErrorState` is drawn by 55 routes, and every one of them
+   * passed its own English: `Could not load redirects`, `Could not load this
+   * transfer`, and forty copies of `Is the API running? pnpm --filter
+   * @deservefirst/api start`. The redirects screen was French when it worked
+   * and English the moment its API call failed — the one moment a merchant
+   * most needs to read it.
+   *
+   * `message` is deliberately NOT checked. It carries the runtime's own words
+   * — `fetch failed`, a status line — which is diagnostic detail for whoever
+   * is fixing it, the same call as a refusal's `detail` on the wire (§4.9.4).
+   * A caller that has something better to say passes a key there instead, and
+   * four not-found screens do.
+   */
+  const states = errorStates();
+  assert.ok(states.length >= 55, `expected every failure page, found ${states.length}`);
+
+  const offenders = [];
+  for (const { file, call } of states) {
+    for (const match of call.matchAll(/\b(pageTitle|title|hint|resource)="([^"]*)"/g)) {
+      if (/^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/.test(match[2])) continue;
+      offenders.push(`${file}: ${match[1]}="${match[2]}"`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a failure page must name its words, not spell them');
+});
+
+test('every key a failure page asks for is in BOTH catalogues', () => {
+  /**
+   * The coverage half. A `pageTitle="nav.store.produits"` typo renders the key
+   * itself on a broken page, which is the one screen nobody is watching.
+   */
+  const keys = new Set();
+  for (const { call } of errorStates()) {
+    for (const match of call.matchAll(/\b(?:pageTitle|title|hint|resource|message)="([^"]*)"/g)) {
+      if (/^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/.test(match[1])) keys.add(match[1]);
+    }
+    for (const match of call.matchAll(/'((?:error|themes|nav)\.[a-zA-Z.]+)'/g)) keys.add(match[1]);
+  }
+
+  assert.ok(keys.size >= 60, `expected the failure vocabulary, found ${keys.size}`);
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+});
+
+test('a resource is a noun phrase with its own article, never a sentence', () => {
+  /**
+   * The seam this batch turns on, and the one worth guarding.
+   *
+   * `error.load` interpolates a translated NOUN, which is the only nested
+   * translation this repository allows — and it is safe for exactly one
+   * reason: the noun carries its own article, so French agreement is decided
+   * by the noun rather than by the sentence borrowing it. A sentence that said
+   * `Impossible de charger les {resource}` would be wrong the first time it
+   * met `la bibliothèque de médias`.
+   *
+   * So: every resource is short, lower-case, and has no full stop — if one
+   * ever grows into a sentence, this fails rather than quietly producing
+   * "Impossible de charger Le produit n'existe pas.".
+   */
+  const resources = Object.keys(EN).filter((key) => key.startsWith('error.resource.'));
+  assert.ok(resources.length >= 40, `expected the resource nouns, found ${resources.length}`);
+
+  for (const key of resources) {
+    for (const [locale, catalogue] of [['en', EN], ['fr', FR]]) {
+      const phrase = catalogue[key];
+      assert.ok(!phrase.endsWith('.'), `${key} (${locale}) reads as a sentence`);
+      assert.ok(phrase.length <= 44, `${key} (${locale}) is too long to be a noun phrase`);
+      assert.equal(phrase[0], phrase[0].toLowerCase(), `${key} (${locale}) is capitalised mid-sentence`);
+    }
+  }
+
+  // And the sentence they go into says the same thing in both languages.
+  assert.match(EN['error.load'], /\{resource\}/);
+  assert.match(FR['error.load'], /\{resource\}/);
+  assert.notEqual(EN['error.load'], FR['error.load']);
+});
+
+test('the hint is merchant copy, and the pnpm command is gone from all of them', () => {
+  /**
+   * The decision this batch was asked to make once: a package-manager command
+   * is an instruction to whoever runs the server, not to whoever runs the
+   * shop. Forty screens carried it. What a merchant can act on is "try again",
+   * so that is what the hint says; the diagnostic still reaches an operator as
+   * the `message` line.
+   */
+  for (const { file, call } of errorStates()) {
+    assert.ok(!/pnpm|npm run|yarn /.test(call), `${file} still tells a merchant to run a command`);
+  }
+
+  assert.match(EN['error.hint.temporary'], /try again/i);
+  assert.ok(!/pnpm/.test(Object.values(EN).join(' ')), 'no catalogue entry names a package manager');
+  assert.ok(!/pnpm/.test(Object.values(FR).join(' ')));
 });

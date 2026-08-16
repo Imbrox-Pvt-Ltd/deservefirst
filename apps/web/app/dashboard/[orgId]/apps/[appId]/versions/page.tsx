@@ -44,9 +44,10 @@ export default async function DeveloperAppVersionsPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Versions"
-        title="Could not load this app's versions"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.versions"
+        title="error.load"
+        resource="error.resource.appVersions"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

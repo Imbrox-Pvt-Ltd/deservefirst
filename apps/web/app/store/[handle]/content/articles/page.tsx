@@ -101,10 +101,11 @@ export default async function BlogPostsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Blog posts"
-        title="Could not load blog posts"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.blogPosts"
+        title="error.load"
+        resource="error.resource.posts"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

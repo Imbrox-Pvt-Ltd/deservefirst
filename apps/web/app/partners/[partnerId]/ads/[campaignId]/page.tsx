@@ -43,9 +43,10 @@ export default async function PartnerAdDetailPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="App ads"
-        title="Could not load this request"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.partner.appAds"
+        title="error.load"
+        resource="error.resource.adRequest"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

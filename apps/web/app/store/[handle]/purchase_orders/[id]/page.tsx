@@ -64,10 +64,11 @@ export default async function PurchaseOrderPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Purchase order"
-        title="Could not load this purchase order"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.purchaseOrders"
+        title="error.load"
+        resource="error.resource.purchaseOrder"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

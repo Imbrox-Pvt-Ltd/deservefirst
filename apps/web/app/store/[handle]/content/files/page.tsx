@@ -59,9 +59,10 @@ export default async function FilesPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Files"
-        title="Could not load the media library"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.files"
+        title="error.load"
+        resource="error.resource.mediaLibrary"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

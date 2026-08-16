@@ -40,10 +40,11 @@ export default async function BlogDetailPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Blog"
+        pageTitle="error.page.blogs"
         backUrl={`/store/${handle}/content/blogs`}
-        title="Could not load this blog"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        title="error.load"
+        resource="error.resource.blog"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

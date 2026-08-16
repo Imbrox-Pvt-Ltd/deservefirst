@@ -39,9 +39,10 @@ export default async function DiscountsPage({ params }: { params: Promise<{ hand
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Discounts"
-        title="Could not load discounts"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.discounts"
+        title="error.load"
+        resource="error.resource.discounts"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

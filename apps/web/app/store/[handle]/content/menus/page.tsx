@@ -62,10 +62,11 @@ export default async function MenusPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Menus"
-        title="Could not load menus"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.menus"
+        title="error.load"
+        resource="error.resource.menus"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

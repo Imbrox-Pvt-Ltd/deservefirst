@@ -24,16 +24,17 @@ export default async function CustomerDetailPage({
     const notFound = isNotFound(error);
     return (
       <ErrorState
-        pageTitle="Customer"
+        pageTitle="nav.store.customers"
         backUrl={`/store/${handle}/customers`}
         tone={notFound ? 'warning' : 'critical'}
-        title={notFound ? 'Customer not found' : 'Could not load customer'}
+        title={notFound ? 'error.notFound' : 'error.load'}
+        resource="error.resource.customer"
         message={
           notFound
-            ? 'This customer does not exist in this store.'
+            ? 'error.notFound.body'
             : error instanceof Error
               ? error.message
-              : 'Unknown error'
+              : 'error.unknown'
         }
       />
     );

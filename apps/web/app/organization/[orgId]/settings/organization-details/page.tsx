@@ -34,9 +34,10 @@ export default async function OrganizationDetailsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Organization"
-        title="Could not load this organisation"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.organization"
+        title="error.load"
+        resource="error.resource.organisation"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

@@ -33,9 +33,10 @@ export default async function DeveloperAppPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="App"
-        title="Could not load this app"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.app"
+        title="error.load"
+        resource="error.resource.app"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

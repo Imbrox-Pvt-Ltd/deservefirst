@@ -105,10 +105,11 @@ export default async function RequestsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Requests"
-        title="Could not load requests"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.requests"
+        title="error.load"
+        resource="error.resource.requests"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

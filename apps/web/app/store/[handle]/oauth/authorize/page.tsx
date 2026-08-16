@@ -53,10 +53,10 @@ export default async function AuthorizePage({
   if (!clientId || !redirectUri) {
     return (
       <ErrorState
-        pageTitle="Install app"
-        title="This install link is incomplete"
-        message="It is missing the app, or the address to return to."
-        hint="Ask the app to send you a new install link."
+        pageTitle="error.page.installApp"
+        title="error.install.incomplete"
+        message="error.install.incomplete.body"
+        hint="error.hint.newInstallLink"
         backUrl={`/store/${handle}/settings/apps`}
       />
     );
@@ -99,9 +99,9 @@ export default async function AuthorizePage({
     // verified is the same disclosure as sending a code there.
     return (
       <ErrorState
-        pageTitle="Install app"
-        title="This app cannot be installed"
-        message={error instanceof Error ? error.message : 'The install could not be started.'}
+        pageTitle="error.page.installApp"
+        title="error.install.refused"
+        message={error instanceof Error ? error.message : 'error.install.notStarted'}
         backUrl={`/store/${handle}/settings/apps`}
       />
     );

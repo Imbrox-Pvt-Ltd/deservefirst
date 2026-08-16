@@ -27,9 +27,10 @@ export default async function MenuDetail({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Menu"
-        title="Could not load this menu"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.menus"
+        title="error.load"
+        resource="error.resource.menu"
+        message={error instanceof Error ? error.message : 'error.unknown'}
         backUrl={storePaths.menus(handle)}
       />
     );

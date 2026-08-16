@@ -71,10 +71,11 @@ export default async function InventoryPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Inventory"
-        title="Could not load inventory"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.inventory"
+        title="error.load"
+        resource="error.resource.inventory"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

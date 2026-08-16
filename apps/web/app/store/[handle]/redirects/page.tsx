@@ -53,10 +53,11 @@ export default async function RedirectsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="URL redirects"
-        title="Could not load redirects"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.urlRedirects"
+        title="error.load"
+        resource="error.resource.redirects"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

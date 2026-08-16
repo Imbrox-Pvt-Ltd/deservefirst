@@ -89,16 +89,17 @@ export default async function ProductDetailPage({
     const notFound = isNotFound(error);
     return (
       <ErrorState
-        pageTitle="Product"
+        pageTitle="nav.store.products"
         backUrl={`/store/${handle}/products`}
         tone={notFound ? 'warning' : 'critical'}
-        title={notFound ? 'Product not found' : 'Could not load product'}
+        title={notFound ? 'error.notFound' : 'error.load'}
+        resource="error.resource.product"
         message={
           notFound
-            ? 'This product does not exist in this store. It may belong to another store in the organization.'
+            ? 'error.notFound.body'
             : error instanceof Error
               ? error.message
-              : 'Unknown error'
+              : 'error.unknown'
         }
       />
     );

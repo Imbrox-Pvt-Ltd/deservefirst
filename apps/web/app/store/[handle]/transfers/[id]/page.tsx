@@ -60,10 +60,11 @@ export default async function TransferPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Transfer"
-        title="Could not load this transfer"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.transfers"
+        title="error.load"
+        resource="error.resource.transfer"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

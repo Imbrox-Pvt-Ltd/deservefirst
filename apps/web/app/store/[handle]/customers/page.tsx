@@ -114,10 +114,11 @@ export default async function CustomersPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Customers"
-        title="Could not load customers"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.customers"
+        title="error.load"
+        resource="error.resource.customers"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

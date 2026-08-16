@@ -348,6 +348,110 @@ export const EN: Catalogue = {
   'redirect.resource.plural': 'redirects',
 
   /**
+   * The failure page every screen shares — **B76-001** (§4.9.1 / R20).
+   *
+   * Fifty-five routes drew `ErrorState` with eighty-four English props between
+   * them: `Could not load redirects`, `Could not load this transfer`, and forty
+   * copies of `Is the API running? pnpm --filter @deservefirst/api start`. The
+   * redirects page was French when it worked and English the moment its API
+   * call failed, which is the one moment a merchant most needs to read it.
+   *
+   * ONE sentence, and a noun to put in it. `{resource}` is itself a catalogue
+   * key — the only nested translation this repository allows, and only ever a
+   * NOUN PHRASE carrying its own article, because French agreement belongs to
+   * the noun and not to the sentence that borrows it.
+   *
+   * The **hint** was decided here rather than translated: a pnpm command is an
+   * instruction to whoever runs the server, not to whoever runs the shop, and
+   * it had no business on a merchant's screen in any language. What a merchant
+   * can act on is "try again", so that is what the hint says now. The
+   * diagnostic itself still reaches an operator — it is the `message` line,
+   * which stays the runtime's own words on purpose.
+   */
+  'error.load': 'Could not load {resource}.',
+  'error.notFound': 'Could not find {resource}.',
+  'error.notFound.body':
+    'Nothing at that address exists in this store. It may belong to another store in your organisation.',
+  'error.unknown': 'Something failed without saying what.',
+  'error.hint.temporary': 'This is usually temporary. Try again in a moment.',
+  'error.hint.noPublishedTheme': 'Does this store have a published theme?',
+  'error.hint.newInstallLink': 'Ask the app to send you a new install link.',
+  'error.searchFailed': 'Could not run that search.',
+  'error.install.incomplete': 'This install link is incomplete.',
+  'error.install.refused': 'This app cannot be installed.',
+  'error.install.incomplete.body': 'It is missing the app, or the address to return to.',
+  'error.install.notStarted': 'The install could not be started.',
+
+  /**
+   * The nouns, each with the article its own language needs.
+   *
+   * Lower-case and mid-sentence, because that is the only place they are used.
+   * A screen's TITLE comes from the rail's key instead (`nav.store.*`), so the
+   * two never have to agree about capitalisation.
+   */
+  'error.page.appLogs': 'Logs',
+  'error.page.apiHealth': 'API health',
+  'error.page.functions': 'Functions',
+  'error.page.webhooks': 'Webhooks',
+  'error.page.app': 'App',
+  'error.page.versions': 'Versions',
+  'error.page.organization': 'Organization',
+  'error.page.search': 'Search',
+  'error.page.blogs': 'Blogs',
+  'error.page.messages': 'Contact messages',
+  'error.page.installApp': 'Install app',
+  'error.page.themeEditor': 'Theme editor',
+  'error.resource.app': 'this app',
+  'error.resource.appLog': "this app's log",
+  'error.resource.appApiHealth': "this app's API health",
+  'error.resource.appFunctions': "this app's functions",
+  'error.resource.appWebhooks': "this app's webhooks",
+  'error.resource.appVersions': "this app's versions",
+  'error.resource.adRequest': 'this request',
+  'error.resource.adRequests': 'your requests',
+  'error.resource.blog': 'this blog',
+  'error.resource.blogs': 'blogs',
+  'error.resource.catalog': 'this catalog',
+  'error.resource.catalogs': 'catalogs',
+  'error.resource.collection': 'this collection',
+  'error.resource.collections': 'collections',
+  'error.resource.companies': 'companies',
+  'error.resource.company': 'this company',
+  'error.resource.contentType': 'this content type',
+  'error.resource.contentTypes': 'content types',
+  'error.resource.customer': 'this customer',
+  'error.resource.customers': 'customers',
+  'error.resource.discounts': 'discounts',
+  'error.resource.entry': 'this entry',
+  'error.resource.giftCards': 'gift cards',
+  'error.resource.inventory': 'inventory',
+  'error.resource.locations': 'locations',
+  'error.resource.mediaLibrary': 'the media library',
+  'error.resource.menu': 'this menu',
+  'error.resource.menus': 'menus',
+  'error.resource.messages': 'messages',
+  'error.resource.orders': 'orders',
+  'error.resource.organisation': 'this organisation',
+  'error.resource.page': 'this page',
+  'error.resource.pages': 'pages',
+  'error.resource.partnerCatalogs': 'partner catalogs',
+  'error.resource.post': 'this post',
+  'error.resource.posts': 'blog posts',
+  'error.resource.product': 'this product',
+  'error.resource.products': 'products',
+  'error.resource.purchaseOrder': 'this purchase order',
+  'error.resource.purchaseOrders': 'purchase orders',
+  'error.resource.redirects': 'redirects',
+  'error.resource.request': 'this request',
+  'error.resource.requests': 'requests',
+  'error.resource.segment': 'this segment',
+  'error.resource.segments': 'segments',
+  'error.resource.stores': 'stores',
+  'error.resource.transfer': 'this transfer',
+  'error.resource.transfers': 'transfers',
+
+
+  /**
    * The kit's own words, and the Entity Toolkit's — **B72-004 / R20**.
    *
    * The third layer of the same defect, and the one that proves the rule Batch

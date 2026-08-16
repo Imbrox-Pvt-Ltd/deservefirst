@@ -96,10 +96,11 @@ export default async function CollectionsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Collections"
-        title="Could not load collections"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.collections"
+        title="error.load"
+        resource="error.resource.collections"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

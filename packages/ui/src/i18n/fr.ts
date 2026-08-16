@@ -210,6 +210,95 @@ export const FR: Catalogue = {
   'redirect.row.delete': 'Supprimer',
   'redirect.resource.singular': 'redirection',
   'redirect.resource.plural': 'redirections',
+
+  /**
+   * La page d’échec partagée par tous les écrans (**B76-001**), en regard de
+   * `en.ts`.
+   *
+   * UNE phrase, et un nom à y mettre. `{resource}` est lui-même une clé — la
+   * seule traduction imbriquée autorisée ici, et toujours un GROUPE NOMINAL,
+   * jamais une phrase : il porte son propre article, parce que l’accord
+   * appartient au nom et non à la phrase qui l’emprunte. « les redirections »,
+   * « ce produit », « la bibliothèque de médias ».
+   *
+   * L’indice ne dit plus de lancer pnpm : une commande s’adresse à qui fait
+   * tourner le serveur, pas à qui tient la boutique.
+   */
+  'error.load': 'Impossible de charger {resource}.',
+  'error.notFound': 'Impossible de trouver {resource}.',
+  'error.notFound.body':
+    'Rien n’existe à cette adresse dans cette boutique. Cela appartient peut-être à une autre boutique de votre organisation.',
+  'error.unknown': 'Quelque chose a échoué sans dire quoi.',
+  'error.hint.temporary': 'C’est généralement temporaire. Réessayez dans un instant.',
+  'error.hint.noPublishedTheme': 'Cette boutique a-t-elle un thème publié ?',
+  'error.hint.newInstallLink': 'Demandez à l’application de vous envoyer un nouveau lien d’installation.',
+  'error.searchFailed': 'Impossible d’effectuer cette recherche.',
+  'error.install.incomplete': 'Ce lien d’installation est incomplet.',
+  'error.install.refused': 'Cette application ne peut pas être installée.',
+  'error.install.incomplete.body': 'Il lui manque l’application, ou l’adresse de retour.',
+  'error.install.notStarted': 'L’installation n’a pas pu être lancée.',
+
+  'error.page.appLogs': 'Journaux',
+  'error.page.apiHealth': 'État de l’API',
+  'error.page.functions': 'Fonctions',
+  'error.page.webhooks': 'Webhooks',
+  'error.page.app': 'Application',
+  'error.page.versions': 'Versions',
+  'error.page.organization': 'Organisation',
+  'error.page.search': 'Recherche',
+  'error.page.blogs': 'Blogues',
+  'error.page.messages': 'Messages de contact',
+  'error.page.installApp': 'Installer l’application',
+  'error.page.themeEditor': 'Éditeur de thème',
+  'error.resource.app': 'cette application',
+  'error.resource.appLog': 'le journal de cette application',
+  'error.resource.appApiHealth': 'l’état de l’API de cette application',
+  'error.resource.appFunctions': 'les fonctions de cette application',
+  'error.resource.appWebhooks': 'les webhooks de cette application',
+  'error.resource.appVersions': 'les versions de cette application',
+  'error.resource.adRequest': 'cette demande',
+  'error.resource.adRequests': 'vos demandes',
+  'error.resource.blog': 'ce blogue',
+  'error.resource.blogs': 'les blogues',
+  'error.resource.catalog': 'ce catalogue',
+  'error.resource.catalogs': 'les catalogues',
+  'error.resource.collection': 'cette collection',
+  'error.resource.collections': 'les collections',
+  'error.resource.companies': 'les entreprises',
+  'error.resource.company': 'cette entreprise',
+  'error.resource.contentType': 'ce type de contenu',
+  'error.resource.contentTypes': 'les types de contenu',
+  'error.resource.customer': 'ce client',
+  'error.resource.customers': 'les clients',
+  'error.resource.discounts': 'les réductions',
+  'error.resource.entry': 'cette entrée',
+  'error.resource.giftCards': 'les cartes-cadeaux',
+  'error.resource.inventory': 'l’inventaire',
+  'error.resource.locations': 'les emplacements',
+  'error.resource.mediaLibrary': 'la bibliothèque de médias',
+  'error.resource.menu': 'ce menu',
+  'error.resource.menus': 'les menus',
+  'error.resource.messages': 'les messages',
+  'error.resource.orders': 'les commandes',
+  'error.resource.organisation': 'cette organisation',
+  'error.resource.page': 'cette page',
+  'error.resource.pages': 'les pages',
+  'error.resource.partnerCatalogs': 'les catalogues partenaires',
+  'error.resource.post': 'cet article',
+  'error.resource.posts': 'les articles de blogue',
+  'error.resource.product': 'ce produit',
+  'error.resource.products': 'les produits',
+  'error.resource.purchaseOrder': 'ce bon de commande',
+  'error.resource.purchaseOrders': 'les bons de commande',
+  'error.resource.redirects': 'les redirections',
+  'error.resource.request': 'cette demande',
+  'error.resource.requests': 'les demandes',
+  'error.resource.segment': 'ce segment',
+  'error.resource.segments': 'les segments',
+  'error.resource.stores': 'les boutiques',
+  'error.resource.transfer': 'ce transfert',
+  'error.resource.transfers': 'les transferts',
+
   /**
    * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de
    * `en.ts`.

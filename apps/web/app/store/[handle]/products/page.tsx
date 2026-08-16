@@ -80,10 +80,11 @@ export default async function ProductsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Products"
-        title="Could not load products"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.products"
+        title="error.load"
+        resource="error.resource.products"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

@@ -32,10 +32,11 @@ export default async function NewPurchaseOrderPage({ params }: { params: Promise
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="New Purchase order"
-        title="Could not load locations"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.purchaseOrders"
+        title="error.load"
+        resource="error.resource.locations"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

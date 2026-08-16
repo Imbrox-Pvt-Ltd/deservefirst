@@ -43,9 +43,10 @@ export default async function GiftCardsPage({ params }: { params: Promise<{ hand
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Gift cards"
-        title="Could not load gift cards"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.store.giftCards"
+        title="error.load"
+        resource="error.resource.giftCards"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

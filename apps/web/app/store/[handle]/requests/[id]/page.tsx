@@ -41,16 +41,17 @@ export default async function RequestDetailPage({
     const notFound = isNotFound(error);
     return (
       <ErrorState
-        pageTitle="Request"
+        pageTitle="nav.store.requests"
         backUrl={`/store/${handle}/requests`}
         tone={notFound ? 'warning' : 'critical'}
-        title={notFound ? 'Request not found' : 'Could not load request'}
+        title={notFound ? 'error.notFound' : 'error.load'}
+        resource="error.resource.request"
         message={
           notFound
-            ? 'This request does not exist in this store.'
+            ? 'error.notFound.body'
             : error instanceof Error
               ? error.message
-              : 'Unknown error'
+              : 'error.unknown'
         }
       />
     );

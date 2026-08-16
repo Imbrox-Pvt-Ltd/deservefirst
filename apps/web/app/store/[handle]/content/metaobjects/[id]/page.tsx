@@ -37,10 +37,11 @@ export default async function DefinitionDetail({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Content type"
-        title="Could not load this content type"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.metaobjects"
+        title="error.load"
+        resource="error.resource.contentType"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

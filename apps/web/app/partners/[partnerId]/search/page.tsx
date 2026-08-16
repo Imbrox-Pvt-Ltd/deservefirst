@@ -44,9 +44,9 @@ export default async function PartnerSearchPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Search"
-        title="Could not run that search"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.search"
+        title="error.searchFailed"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

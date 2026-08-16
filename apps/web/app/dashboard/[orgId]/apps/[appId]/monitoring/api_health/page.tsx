@@ -37,9 +37,10 @@ export default async function DeveloperAppHealthPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="API health"
-        title="Could not load this app's API health"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.apiHealth"
+        title="error.load"
+        resource="error.resource.appApiHealth"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

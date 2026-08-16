@@ -91,10 +91,11 @@ export default async function PurchaseOrdersPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Purchase orders"
-        title="Could not load purchase orders"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.purchaseOrders"
+        title="error.load"
+        resource="error.resource.purchaseOrders"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

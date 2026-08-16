@@ -24,8 +24,8 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
       <ErrorState
         pageTitle="themes.title"
         title="themes.loadFailed"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

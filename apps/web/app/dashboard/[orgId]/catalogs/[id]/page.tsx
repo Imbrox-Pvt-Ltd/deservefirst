@@ -66,9 +66,10 @@ export default async function CatalogDetailPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Catalog"
-        title="Could not load this catalog"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="nav.developer.catalogs"
+        title="error.load"
+        resource="error.resource.catalog"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

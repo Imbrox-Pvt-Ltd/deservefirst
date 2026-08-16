@@ -87,10 +87,11 @@ export default async function TransfersPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Transfers"
-        title="Could not load transfers"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.transfers"
+        title="error.load"
+        resource="error.resource.transfers"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

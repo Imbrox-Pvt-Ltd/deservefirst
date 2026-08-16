@@ -65,10 +65,11 @@ export default async function MetaobjectsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Metaobjects"
-        title="Could not load content types"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.metaobjects"
+        title="error.load"
+        resource="error.resource.contentTypes"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

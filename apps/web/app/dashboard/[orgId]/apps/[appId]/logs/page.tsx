@@ -56,9 +56,10 @@ export default async function DeveloperAppLogsPage({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Logs"
-        title="Could not load this app's log"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        pageTitle="error.page.appLogs"
+        title="error.load"
+        resource="error.resource.appLog"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }

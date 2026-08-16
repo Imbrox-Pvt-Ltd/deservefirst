@@ -35,10 +35,11 @@ export default async function EntryDetail({
     if (isNotFound(error)) notFound();
     return (
       <ErrorState
-        pageTitle="Entry"
-        title="Could not load this entry"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Is the API running? pnpm --filter @deservefirst/api start"
+        pageTitle="nav.store.metaobjects"
+        title="error.load"
+        resource="error.resource.entry"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.temporary"
       />
     );
   }

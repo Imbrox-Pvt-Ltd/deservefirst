@@ -51,10 +51,10 @@ export default async function ThemeEditorPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Theme editor"
+        pageTitle="error.page.themeEditor"
         title="themes.editor.openFailed"
-        message={error instanceof Error ? error.message : 'Unknown error'}
-        hint="Does this store have a published theme?"
+        message={error instanceof Error ? error.message : 'error.unknown'}
+        hint="error.hint.noPublishedTheme"
       />
     );
   }

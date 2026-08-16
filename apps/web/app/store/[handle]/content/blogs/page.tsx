@@ -80,10 +80,11 @@ export default async function BlogsPage({
   } catch (error) {
     return (
       <ErrorState
-        pageTitle="Blogs"
+        pageTitle="error.page.blogs"
         backUrl={`/store/${handle}/content/articles`}
-        title="Could not load blogs"
-        message={error instanceof Error ? error.message : 'Unknown error'}
+        title="error.load"
+        resource="error.resource.blogs"
+        message={error instanceof Error ? error.message : 'error.unknown'}
       />
     );
   }
