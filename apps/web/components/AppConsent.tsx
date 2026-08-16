@@ -17,17 +17,7 @@
 
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { approveInstall } from '../app/actions/consent';
 import type { AppConsentDto } from '../lib/types';
@@ -39,6 +29,7 @@ export interface AppConsentProps {
 }
 
 export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +50,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
       });
       // On success the action redirects to the app's callback and never
       // returns; reaching here at all means it did not.
-      if (!result.ok) setError(result.error ?? 'Could not complete the install');
+      if (!result.ok) setError(result.error ?? t('state.actionFailed'));
     });
 
   return (

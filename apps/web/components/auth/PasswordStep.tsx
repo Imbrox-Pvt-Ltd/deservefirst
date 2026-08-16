@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { signIn } from '../../app/actions/auth';
 
@@ -32,13 +32,14 @@ export function PasswordStep({
   returnPath: string;
 }) {
   const router = useRouter();
+  const t = useTranslate();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const { pending, run } = useAction(async () => {
     const result = await signIn(email, password, rid);
     if (!result.ok) {
-      setError(result.error ?? 'Could not sign in');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     setError(null);
@@ -77,7 +78,7 @@ export function PasswordStep({
         onSubmit={(event) => {
           event.preventDefault();
           if (!password) {
-            setError('Enter your password.');
+            setError(t('state.password.required'));
             return;
           }
           setError(null);

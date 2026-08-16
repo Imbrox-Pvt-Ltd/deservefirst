@@ -77,7 +77,7 @@ export function PartnerAccessSettings({
       setError(null);
       const result = await action();
       if (!result.ok) {
-        setError(result.error ?? 'The request failed');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setAnswering(null);

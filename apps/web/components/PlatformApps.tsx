@@ -15,18 +15,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  IndexTable,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, IndexTable, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { setSuspension } from '../app/actions/platform';
 import type { PlatformAppDto } from '../lib/types';
@@ -35,6 +24,7 @@ const TONE = { published: 'success', draft: undefined, suspended: 'critical' } a
 
 export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [suspending, setSuspending] = useState<string | null>(null);
@@ -45,7 +35,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
       setError(null);
       const result = await setSuspension(appId, { suspend, reason });
       if (!result.ok) {
-        setError(result.error ?? 'Could not change that app');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setSuspending(null);

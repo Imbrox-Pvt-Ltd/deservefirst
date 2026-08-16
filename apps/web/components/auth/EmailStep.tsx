@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import { AuthShell, Banner, BlockStack, Button, Text, TextField, themeMeta, useAction } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
@@ -36,13 +36,14 @@ export function EmailStep({
   initialEmail: string;
 }) {
   const router = useRouter();
+  const t = useTranslate();
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
 
   const { pending, run } = useAction(async () => {
     const result = await lookupEmail(email, returnPath, intent);
     if (!result.ok) {
-      setError(result.error ?? 'Could not continue');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     setError(null);
@@ -67,7 +68,7 @@ export function EmailStep({
            * did not — so a typo cost a round trip to be told off.
            */
           if (!isValidEmail(email)) {
-            setError('Enter a valid email address.');
+            setError(t('state.email.invalid'));
             return;
           }
           setError(null);

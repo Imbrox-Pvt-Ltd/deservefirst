@@ -91,7 +91,7 @@ export function BlogPostEditor({
       setError(null);
       const result = await saveBlogPost(handle, post.id, post.version, patch);
       if (!result.ok) {
-        setError(result.error ?? 'Could not save this post');
+        setError(result.error ?? t('state.saveFailed'));
         return;
       }
       router.refresh();

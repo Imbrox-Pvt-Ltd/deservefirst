@@ -16,7 +16,7 @@
  * Layer: web.
  */
 
-import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -43,6 +43,7 @@ export function PartnerCatalogs({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const adopt = (entry: AvailableCatalogDto) =>
@@ -51,11 +52,11 @@ export function PartnerCatalogs({
       setNote(null);
       const result = await adoptPartnerCatalog(handle, entry.partnerId, entry.catalogId);
       if (!result.ok) {
-        setError(result.error ?? 'That import did not work.');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setNote(
-        `Imported ${result.created} ${result.created === 1 ? 'product' : 'products'} as drafts.`,
+        t(result.created === 1 ? 'state.import.drafts.one' : 'state.import.drafts.many', { count: result.created ?? 0 }),
       );
       router.refresh();
     });

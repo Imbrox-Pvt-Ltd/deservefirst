@@ -16,15 +16,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  InlineStack,
-  SettingsCard,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 import { uninstallApp } from '../app/actions/apps';
 import type { InstalledAppDto } from '../lib/types';
@@ -37,6 +29,7 @@ export interface InstalledAppsProps {
 
 export function InstalledApps({ handle, installed, canManage }: InstalledAppsProps) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +38,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
       setError(null);
       const result = await uninstallApp(handle, appId);
       if (!result.ok) {
-        setError(result.error ?? 'Could not remove the app');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       router.refresh();

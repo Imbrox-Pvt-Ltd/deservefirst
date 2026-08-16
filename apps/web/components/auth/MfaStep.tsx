@@ -20,17 +20,7 @@ import { useRouter } from 'next/navigation';
 import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
-import {
-  AuthShell,
-  Banner,
-  BlockStack,
-  Button,
-  Link,
-  Text,
-  TextField,
-  themeMeta,
-  useAction,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { submitMfaCode } from '../../app/actions/auth';
 
@@ -38,6 +28,7 @@ const BRAND = themeMeta.platformName;
 
 export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }) {
   const router = useRouter();
+  const t = useTranslate();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +36,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
   const { pending, run } = useAction(async () => {
     const result = await submitMfaCode({ rid, code, useRecoveryCode: useRecovery });
     if (!result.ok) {
-      setError(result.error ?? 'That code was not accepted');
+      setError(result.error ?? t('state.code.rejected'));
       return;
     }
     setError(null);
@@ -76,7 +67,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
         onSubmit={(event) => {
           event.preventDefault();
           if (!code.trim()) {
-            setError(useRecovery ? 'Enter a recovery code.' : 'Enter the six-digit code.');
+            setError(useRecovery ? t('state.code.recovery') : t('state.code.sixDigits'));
             return;
           }
           setError(null);

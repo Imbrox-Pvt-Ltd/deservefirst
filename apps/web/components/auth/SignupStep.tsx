@@ -22,21 +22,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  AuthShell,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  InlineGrid,
-  Link,
-  Select,
-  Text,
-  TextField,
-  PasswordStrength,
-  themeMeta,
-  useAction,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { createAccount } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
@@ -81,6 +67,8 @@ export function SignupStep({
   const router = useRouter();
   const variant = BY_INTENT[intent];
 
+  const t = useTranslate();
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
@@ -90,7 +78,7 @@ export function SignupStep({
   const { pending, run } = useAction(async () => {
     const result = await createAccount({ rid, password, firstName, lastName, country });
     if (!result.ok) {
-      setError(result.error ?? 'Could not create your account');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     setError(null);
@@ -142,7 +130,7 @@ export function SignupStep({
         onSubmit={(event) => {
           event.preventDefault();
           if (password.length < MIN_PASSWORD) {
-            setError(`Your password must be at least ${MIN_PASSWORD} characters.`);
+            setError(t('state.password.tooShort', { min: MIN_PASSWORD }));
             return;
           }
           setError(null);

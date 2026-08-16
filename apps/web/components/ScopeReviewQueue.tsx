@@ -18,23 +18,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { decideScope } from '../app/actions/platform';
 import type { ScopeReviewDto } from '../lib/types';
 
 export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -45,7 +36,7 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
       const key = `${appId}:${scope}`;
       const result = await decideScope(appId, { scope, approve, reason: reasons[key] ?? '' });
       if (!result.ok) {
-        setError(result.error ?? 'Could not record that decision');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       router.refresh();

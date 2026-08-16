@@ -14,17 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Banner,
-  BlockStack,
-  Box,
-  Card,
-  Layout,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Banner, BlockStack, Box, Card, Layout, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createRecord } from '../app/actions/create';
 import { CREATE_FORMS, type CreateField, type CreateKind } from '../lib/create-forms';
@@ -50,6 +40,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
     return start;
   });
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const optionsFor = (field: CreateField) =>
@@ -75,7 +66,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
         router.refresh();
         return;
       }
-      setError(result.error ?? 'Could not create this record');
+      setError(result.error ?? t('state.actionFailed'));
     });
 
   return (

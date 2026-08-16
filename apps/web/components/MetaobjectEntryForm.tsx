@@ -14,18 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  Checkbox,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createEntry, saveEntry } from '../app/actions/content';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
@@ -45,6 +34,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
     ),
   );
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -63,7 +53,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         router.refresh();
         return;
       }
-      setError(result.error ?? 'Could not save');
+      setError(result.error ?? t('state.saveFailed'));
       setConflict(Boolean(result.conflict));
     });
 
@@ -74,7 +64,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         status: entry.status === 'published' ? 'draft' : 'published',
       });
       if (result.ok) router.refresh();
-      else setError(result.error ?? 'Could not save');
+      else setError(result.error ?? t('state.saveFailed'));
     });
 
   return (

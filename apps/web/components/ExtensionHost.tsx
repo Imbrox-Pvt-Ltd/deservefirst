@@ -29,16 +29,7 @@ import {
   type ExtensionNode,
   type ExtensionPropValue,
 } from '@deservefirst/contracts';
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Divider,
-  InlineStack,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Divider, InlineStack, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 export interface ExtensionHostProps {
   /** Where the extension's worker script is served from. */
@@ -70,6 +61,7 @@ export function ExtensionHost({
   onAction,
   timeoutMs = 2_000,
 }: ExtensionHostProps) {
+  const t = useTranslate();
   const [tree, setTree] = useState<ExtensionNode | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +85,7 @@ export function ExtensionHost({
       // fetches without the merchant's cookies.
       worker = new Worker(scriptUrl, { type: 'module', credentials: 'omit' });
     } catch {
-      setError('This extension could not be loaded.');
+      setError(t('state.extension.loadFailed'));
       return;
     }
 

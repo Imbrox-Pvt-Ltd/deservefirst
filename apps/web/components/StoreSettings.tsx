@@ -255,7 +255,7 @@ export function StoreSettings({
   const reset = (field: SettingDto) =>
     startTransition(async () => {
       const result = await resetSetting(handle, field.key);
-      setError(result.ok ? null : (result.error ?? 'Could not reset this setting'));
+      setError(result.ok ? null : (result.error ?? t('state.actionFailed')));
       if (result.ok) {
         setValues((current) => {
           const next = { ...current };

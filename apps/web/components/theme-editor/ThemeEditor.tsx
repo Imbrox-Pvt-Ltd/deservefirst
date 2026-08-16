@@ -132,7 +132,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
            * honest resolution — merging silently would discard one of them.
            */
           if (result.code === 'conflict') setConflict(true);
-          setError(result.error ?? 'That change could not be applied.');
+          setError(result.error ?? t('state.actionFailed'));
           return;
         }
 

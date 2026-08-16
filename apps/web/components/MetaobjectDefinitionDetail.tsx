@@ -14,20 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  Checkbox,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveDefinition } from '../app/actions/content';
 import type {
@@ -61,6 +48,7 @@ export function MetaobjectDefinitionDetail({
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const [fields, setFields] = useState<MetaobjectFieldDto[]>([...definition.fields]);
+  const t = useTranslate();
   const [name, setName] = useState(definition.name);
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +71,7 @@ export function MetaobjectDefinitionDetail({
         setError(null);
         router.refresh();
       } else {
-        setError(result.error ?? 'Could not save');
+        setError(result.error ?? t('state.saveFailed'));
       }
     });
 

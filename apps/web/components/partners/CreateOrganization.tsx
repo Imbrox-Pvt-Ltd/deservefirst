@@ -70,7 +70,7 @@ export function CreateOrganization() {
   const { pending, run } = useAction(async () => {
     const result = await createPartner({ name, websiteUrl: websiteUrl || null });
     if (!result.ok) {
-      setError(result.error ?? 'Could not create the organization');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     router.push(`/partners/${result.id}`);
@@ -158,11 +158,11 @@ export function CreateOrganization() {
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === '') {
-            setError('Enter the name merchants will see.');
+            setError(t('state.name.required'));
             return;
           }
           if (!agreed) {
-            setError('Accept the partner agreement to continue.');
+            setError(t('state.agreement.required'));
             return;
           }
           setError(null);

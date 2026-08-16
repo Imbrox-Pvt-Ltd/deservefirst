@@ -16,7 +16,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { Banner, BlockStack, Page, Text } from '@deservefirst/ui';
+import { Banner, BlockStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { createRecord } from '../app/actions/create';
 import { CREATE_FORMS } from '../lib/create-forms';
@@ -47,6 +47,7 @@ export function BeginCreate({
 }) {
   const spec = CREATE_FORMS[kind];
   const router = useRouter();
+  const t = useTranslate();
   const started = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +62,7 @@ export function BeginCreate({
         router.refresh();
         return;
       }
-      setError(result.error ?? 'Could not start this record');
+      setError(result.error ?? t('state.actionFailed'));
     })();
   }, [currency, handle, kind, router, spec]);
 

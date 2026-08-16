@@ -15,19 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  ButtonGroup,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, ButtonGroup, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import {
   purchaseOrderAction,
@@ -101,6 +89,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
     Object.fromEntries(props.lines.map((line) => [line.id, String(line.received)])),
   );
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -145,7 +134,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
         router.refresh();
         return;
       }
-      setError(result.error ?? 'Could not save');
+      setError(result.error ?? t('state.saveFailed'));
       setConflict(Boolean(result.conflict));
     });
   };

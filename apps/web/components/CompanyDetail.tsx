@@ -14,19 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveCompanyContacts, saveCompanyLocations, setCompanyStatus } from '../app/actions/companies';
 import type { CompanyContactDto, CompanyDto, CompanyLocationDto, CustomerDto } from '../lib/types';
@@ -59,6 +47,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
   const [locations, setLocations] = useState<CompanyLocationDto[]>([...company.locations]);
   const [contacts, setContacts] = useState<CompanyContactDto[]>([...company.contacts]);
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const nameOf = (customerId: string) =>
@@ -69,7 +58,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
       setError(null);
       router.refresh();
     } else {
-      setError(result.error ?? 'Could not save');
+      setError(result.error ?? t('state.saveFailed'));
     }
   };
 

@@ -17,15 +17,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  InlineStack,
-  SettingsCard,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 import { decideCharge } from '../app/actions/billing';
 import type { AppChargeDto } from '../lib/types';
@@ -62,6 +54,7 @@ export function AppCharges({
   readonly canApprove: boolean;
 }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +63,7 @@ export function AppCharges({
       setError(null);
       const result = await decideCharge(handle, chargeId, decision);
       if (!result.ok) {
-        setError(result.error ?? 'Could not do that');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       router.refresh();

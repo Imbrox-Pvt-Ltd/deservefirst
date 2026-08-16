@@ -483,6 +483,51 @@ export const EN: Catalogue = {
   'access.denied.moduleDisabledStore': '{module} is not enabled for this store.',
   'access.denied.notEntitled': 'This store’s plan does not include {module}.',
 
+  /**
+   * The English a component holds in its STATE — **B74-001** (§4.9.1 / R20).
+   *
+   * Batch 74 keyed the design system's attributes and dated these: strings that
+   * never appear in markup because they are assembled in an event handler and
+   * put into `useState`. `setBusy(\`Uploading ${file.name}…\`)` is the shape —
+   * invisible to a sweep for `aria-label=`, to a count of `title=`, and to
+   * anyone reading JSX. The register said 13. Running the detector against the
+   * tree before touching it found **81 across 51 files**.
+   *
+   * **Shared shapes share keys.** Forty-seven of those literals were one fact —
+   * *the write did not go through* — spelled forty-seven ways: `Could not
+   * save`, `Could not publish`, `Could not do that`, `The request failed`.
+   * They are `state.actionFailed` and `state.saveFailed` now. The rule that
+   * decided it: **if the sentence only says it failed, it is one key; if it
+   * says what to do next, it keeps its own.** That is why the eight validation
+   * messages stayed separate — "Enter the six-digit code." is an instruction,
+   * not a status.
+   *
+   * `{name}`, `{count}` and `{min}` are the merchant's own file, their own
+   * total, and a number this platform chose — never a phrase (**B58-005**).
+   */
+  'state.saved': 'Saved.',
+  'state.saveFailed': 'Could not save.',
+  'state.actionFailed': 'That did not work.',
+  'state.staleWrite': 'Somebody else changed this first. Reload to see the current version.',
+  'state.publishedOnlineStore': 'Published to Online Store.',
+  'state.upload.busy': 'Uploading {name}…',
+  'state.upload.failed': '{name} could not be uploaded.',
+  'state.import.drafts.one': 'Imported 1 product as a draft.',
+  'state.import.drafts.many': 'Imported {count} products as drafts.',
+  'state.email.invalid': 'Enter a valid email address.',
+  'state.password.required': 'Enter your password.',
+  'state.password.tooShort': 'Your password must be at least {min} characters.',
+  'state.password.mismatch': 'Those two passwords are not the same.',
+  'state.code.sixDigits': 'Enter the six-digit code.',
+  'state.code.recovery': 'Enter a recovery code.',
+  'state.code.rejected': 'That code was not accepted.',
+  'state.name.required': 'Enter the name merchants will see.',
+  'state.agreement.required': 'Accept the partner agreement to continue.',
+  'state.notFoundInStore': 'not found in this store',
+  'state.extension.loadFailed': 'This extension could not be loaded.',
+  'state.extension.recalculated': 'The extension asked for a recalculation.',
+
+
 
 
   /**

@@ -77,7 +77,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         permissions: [],
       });
       if (!result.ok) {
-        setError(result.error ?? 'Could not send the request');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setStoreRef('');
@@ -204,7 +204,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                     setError(null);
                     const result = await transferStore(partnerId, transferring);
                     if (!result.ok) {
-                      setError(result.error ?? 'Could not transfer the store');
+                      setError(result.error ?? t('state.actionFailed'));
                       return;
                     }
                     setTransferring(null);
@@ -250,7 +250,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                       handle: devHandle.trim().toLowerCase(),
                     });
                     if (!result.ok) {
-                      setError(result.error ?? 'Could not create the store');
+                      setError(result.error ?? t('state.actionFailed'));
                       return;
                     }
                     setDevName('');

@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField } from '@deservefirst/ui';
+import { Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -24,6 +24,7 @@ import { createCatalog } from '../app/actions/catalogs';
 
 export function CatalogCreate({ orgId }: { orgId: string }) {
   const router = useRouter();
+  const t = useTranslate();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function CatalogCreate({ orgId }: { orgId: string }) {
     startTransition(async () => {
       const result = await createCatalog(orgId, { name, description });
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'That catalog could not be created.');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       // Straight to the thing that was just made, which is where somebody who

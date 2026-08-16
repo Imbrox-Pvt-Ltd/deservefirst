@@ -14,19 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveSegment } from '../app/actions/segments';
 import type { CustomerDto, SegmentConditionDto, SegmentDto } from '../lib/types';
@@ -55,6 +43,7 @@ export interface SegmentDetailProps {
 
 export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) {
   const router = useRouter();
+  const t = useTranslate();
   const [name, setName] = useState(segment.name);
   const [match, setMatch] = useState<'all' | 'any'>(segment.match);
   const [conditions, setConditions] = useState<SegmentConditionDto[]>([...segment.conditions]);
@@ -77,7 +66,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
         setError(null);
         router.refresh();
       } else {
-        setError(result.error ?? 'Could not save this segment');
+        setError(result.error ?? t('state.saveFailed'));
       }
     });
 

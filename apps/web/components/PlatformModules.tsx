@@ -15,23 +15,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { setModuleEnabled } from '../app/actions/platform';
 import type { PlatformModuleStateDto } from '../lib/types';
 
 export function PlatformModules({ modules }: { modules: readonly PlatformModuleStateDto[] }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [disabling, setDisabling] = useState<string | null>(null);
@@ -42,7 +33,7 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
       setError(null);
       const result = await setModuleEnabled(moduleId, { enabled, reason });
       if (!result.ok) {
-        setError(result.error ?? 'Could not change that module');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setDisabling(null);

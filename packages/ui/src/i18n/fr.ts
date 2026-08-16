@@ -321,6 +321,43 @@ export const FR: Catalogue = {
   'access.denied.moduleDisabledStore': '{module} n’est pas activé pour cette boutique.',
   'access.denied.notEntitled': 'Le forfait de cette boutique n’inclut pas {module}.',
 
+  /**
+   * L’anglais qu’un composant garde dans son ÉTAT (**B74-001**), en regard de
+   * `en.ts`.
+   *
+   * Quarante-sept de ces chaînes disaient une seule chose — *l’écriture n’a pas
+   * abouti* — de quarante-sept façons. Une clé suffit. Les huit messages de
+   * validation gardent la leur : « Saisissez le code à six chiffres » dit quoi
+   * faire, pas seulement que ça a échoué.
+   *
+   * `{name}` porte le nom de fichier du marchand et n’est jamais traduit
+   * (**B67-003**). Rien dans ces phrases ne s’accorde avec lui (**B77-002**) :
+   * « Téléversement de {name}… » vaut pour n’importe quel nom.
+   */
+  'state.saved': 'Enregistré.',
+  'state.saveFailed': 'Impossible d’enregistrer.',
+  'state.actionFailed': 'Cela n’a pas fonctionné.',
+  'state.staleWrite':
+    'Quelqu’un d’autre a modifié ceci avant vous. Rechargez pour voir la version actuelle.',
+  'state.publishedOnlineStore': 'Publié sur la boutique en ligne.',
+  'state.upload.busy': 'Téléversement de {name}…',
+  'state.upload.failed': 'Échec du téléversement de {name}.',
+  'state.import.drafts.one': '1 produit importé comme brouillon.',
+  'state.import.drafts.many': '{count} produits importés comme brouillons.',
+  'state.email.invalid': 'Saisissez une adresse courriel valide.',
+  'state.password.required': 'Saisissez votre mot de passe.',
+  'state.password.tooShort': 'Votre mot de passe doit compter au moins {min} caractères.',
+  'state.password.mismatch': 'Les deux mots de passe ne sont pas identiques.',
+  'state.code.sixDigits': 'Saisissez le code à six chiffres.',
+  'state.code.recovery': 'Saisissez un code de récupération.',
+  'state.code.rejected': 'Ce code n’a pas été accepté.',
+  'state.name.required': 'Saisissez le nom que les marchands verront.',
+  'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
+  'state.notFoundInStore': 'introuvable dans cette boutique',
+  'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
+  'state.extension.recalculated': 'L’extension a demandé un recalcul.',
+
+
 
   /**
    * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de

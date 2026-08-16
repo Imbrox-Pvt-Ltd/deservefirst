@@ -17,17 +17,7 @@
 
 import { useState, useTransition } from 'react';
 
-import {
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Banner, BlockStack, Box, Button, Card, InlineStack, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 export interface DraftLine {
   readonly productId: string;
@@ -55,6 +45,7 @@ export function DraftLines({
 }: DraftLinesProps) {
   const [draft, setDraft] = useState<DraftLine[]>(() => [...lines]);
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(lines);
@@ -81,7 +72,7 @@ export function DraftLines({
         setError(null);
         onSaved();
       } else {
-        setError(result.error ?? 'Could not save these lines');
+        setError(result.error ?? t('state.saveFailed'));
       }
     });
 

@@ -65,7 +65,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
         requestedScopes: chosen,
       });
       if (!result.ok || !result.clientSecret) {
-        setError(result.error ?? 'Could not register the app');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setIssued({ clientId: result.clientId!, clientSecret: result.clientSecret });
@@ -175,7 +175,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                             'published',
                             entry.version,
                           );
-                          if (!result.ok) setError(result.error ?? 'Could not publish');
+                          if (!result.ok) setError(result.error ?? t('state.actionFailed'));
                           router.refresh();
                         })
                       }

@@ -78,7 +78,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
       const result = await work();
 
       if (!result.ok) {
-        setError(result.error ?? 'That did not work.');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       // The platform decides the wording of a check's outcome; repeating that

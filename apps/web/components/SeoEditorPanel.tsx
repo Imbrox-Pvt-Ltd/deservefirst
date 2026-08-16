@@ -111,7 +111,7 @@ export function SeoEditorPanel({
         noFollow,
       });
       if (!result.ok || !result.data) {
-        setError(result.error ?? 'Could not save the search listing.');
+        setError(result.error ?? t('state.saveFailed'));
         return;
       }
       /**

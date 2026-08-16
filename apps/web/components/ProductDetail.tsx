@@ -256,7 +256,7 @@ export function ProductDetail({
         setSaved(result.data);
         setDraft(result.data);
         setTags([]);
-        setBanner({ tone: 'success', message: 'Saved.' });
+        setBanner({ tone: 'success', message: t('state.saved') });
         return;
       }
 
@@ -266,7 +266,7 @@ export function ProductDetail({
         tone: result.conflict ? 'warning' : 'critical',
         message: result.conflict
           ? `${result.error} Reload to see the current version, then reapply your change.`
-          : (result.error ?? 'Could not save.'),
+          : (result.error ?? t('state.saveFailed')),
       });
     });
 
@@ -422,9 +422,9 @@ export function ProductDetail({
               if (result.ok && result.data) {
                 setSaved(result.data);
                 setDraft(result.data);
-                setBanner({ tone: 'success', message: 'Published to Online Store.' });
+                setBanner({ tone: 'success', message: t('state.publishedOnlineStore') });
               } else {
-                setBanner({ tone: 'critical', message: result.error ?? 'Could not publish.' });
+                setBanner({ tone: 'critical', message: result.error ?? t('state.saveFailed') });
               }
             }),
         },
@@ -435,7 +435,7 @@ export function ProductDetail({
             startTransition(async () => {
               const result = await archiveProduct(handle, saved.id, saved.version);
               if (result.ok) router.push(`/store/${handle}/products`);
-              else setBanner({ tone: 'critical', message: result.error ?? 'Could not archive.' });
+              else setBanner({ tone: 'critical', message: result.error ?? t('state.saveFailed') });
             }),
         },
       ]}

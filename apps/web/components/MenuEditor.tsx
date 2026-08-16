@@ -21,19 +21,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { storePaths } from '@deservefirst/contracts';
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveMenu } from '../app/actions/content-editing';
 import type { MenuDto, MenuItemDto } from '../lib/types';
@@ -86,6 +74,7 @@ function edit(
 
 export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState(menu.title);
   const [items, setItems] = useState<readonly MenuItemDto[]>(menu.items);
@@ -100,7 +89,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
       setSaved(false);
       const result = await saveMenu(handle, menu.id, menu.version, { title, items });
       if (!result.ok) {
-        setError(result.error ?? 'Could not save this menu');
+        setError(result.error ?? t('state.saveFailed'));
         return;
       }
       setSaved(true);

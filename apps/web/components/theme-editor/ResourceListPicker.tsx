@@ -103,7 +103,7 @@ export function ResourceListPicker({
             byHandle.get(handle) ?? {
               handle,
               title: handle,
-              subtitle: 'not found in this store',
+              subtitle: t('state.notFoundInStore'),
               published: false,
             },
         ),

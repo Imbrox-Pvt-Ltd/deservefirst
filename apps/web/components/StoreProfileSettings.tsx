@@ -92,7 +92,7 @@ export function StoreProfileSettings({
       }
       setSaved(result.data);
       setDraft(result.data);
-      setNote('Saved.');
+      setNote(t('state.saved'));
     });
 
   const value = (key: keyof StoreProfileDto) => (draft[key] ?? '') as string;
@@ -125,7 +125,7 @@ export function StoreProfileSettings({
       setSaved(result.data);
       setDraft(result.data);
       setAddress(result.data.address);
-      setNote('Saved.');
+      setNote(t('state.saved'));
     });
 
   /**
@@ -160,7 +160,7 @@ export function StoreProfileSettings({
       // From the response: the API folds the default language in and orders the
       // list, so what the card shows next is what the store actually publishes.
       setLocales(result.data.locales);
-      setNote('Saved.');
+      setNote(t('state.saved'));
     });
 
   const DETAILS = ['name', 'contactEmail', 'contactPhone'] as const;

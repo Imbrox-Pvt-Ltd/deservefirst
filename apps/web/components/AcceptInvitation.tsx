@@ -19,7 +19,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Text, TextField } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { acceptInvitation } from '../app/actions/auth';
 
@@ -38,6 +38,7 @@ export function AcceptInvitation({
   readonly brandName: string;
 }) {
   const router = useRouter();
+  const t = useTranslate();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +55,13 @@ export function AcceptInvitation({
     startTransition(async () => {
       setError(null);
       if (needsPassword && password !== confirm) {
-        setError('Those two passwords are not the same.');
+        setError(t('state.password.mismatch'));
         return;
       }
 
       const result = await acceptInvitation(token, needsPassword ? password : undefined);
       if (!result.ok) {
-        setError(result.error ?? 'That invitation could not be accepted.');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       router.push('/lookup');

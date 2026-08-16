@@ -16,18 +16,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -103,6 +92,7 @@ export function CatalogDetail({
   canManage,
 }: CatalogDetailProps) {
   const router = useRouter();
+  const t = useTranslate();
   const [itemTitle, setItemTitle] = useState('');
   const [itemSku, setItemSku] = useState('');
   const [itemAmount, setItemAmount] = useState('');
@@ -119,7 +109,7 @@ export function CatalogDetail({
     startTransition(async () => {
       const result = await action();
       if (!result.ok) {
-        setError(result.error ?? 'That did not work.');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       if (after) after();

@@ -16,18 +16,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  AuthShell,
-  Banner,
-  BlockStack,
-  Button,
-  InlineStack,
-  Link,
-  Text,
-  TextField,
-  themeMeta,
-  useAction,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, InlineStack, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { createStore } from '../../app/actions/stores';
 import { generateStoreHandle } from '../../lib/store-handle';
@@ -46,6 +35,7 @@ const INTENTS = [
 export function CreateStore() {
   const router = useRouter();
   const [chosen, setChosen] = useState<readonly string[]>(['online']);
+  const t = useTranslate();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +47,7 @@ export function CreateStore() {
     });
 
     if (!result.ok) {
-      setError(result.error ?? 'Could not create the store');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     // Through /enter, so the session is scoped on the way in.

@@ -14,24 +14,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  ResourceItem,
-  ResourceList,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Banner, BlockStack, Button, Card, InlineStack, Page, ResourceItem, ResourceList, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createPartner } from '../app/actions/partners';
 import type { PartnerSummaryDto } from '../lib/types';
 
 export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryDto[] }) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +31,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
       setError(null);
       const result = await createPartner({ name: name.trim() });
       if (!result.ok || !result.id) {
-        setError(result.error ?? 'Could not create the partner account');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       router.push(`/partners/${result.id}`);

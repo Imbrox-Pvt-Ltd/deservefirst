@@ -83,7 +83,7 @@ export function WebhookSettings({
       setError(null);
       const result = await registerWebhook(handle, { eventType, url: url.trim() });
       if (!result.ok) {
-        setError(result.error ?? 'Could not register the endpoint');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setIssuedSecret(result.data?.secret ?? null);

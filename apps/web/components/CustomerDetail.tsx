@@ -8,17 +8,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  Checkbox,
-  InlineStack,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, Checkbox, InlineStack, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -36,6 +26,7 @@ const CONSENT_TONE: Record<string, 'success' | 'attention' | undefined> = {
 
 export function CustomerDetail({ handle, customer }: { handle: string; customer: CustomerDto }) {
   const router = useRouter();
+  const t = useTranslate();
   const [saved, setSaved] = useState(customer);
   const [firstName, setFirstName] = useState(customer.firstName ?? '');
   const [lastName, setLastName] = useState(customer.lastName ?? '');
@@ -59,8 +50,8 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
     setBanner({
       tone: result.conflict ? 'warning' : 'critical',
       message: result.conflict
-        ? `${result.error} Reload to see the current version.`
-        : (result.error ?? 'That did not work.'),
+        ? t('state.staleWrite')
+        : (result.error ?? t('state.actionFailed')),
     });
   };
 

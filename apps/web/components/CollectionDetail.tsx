@@ -133,8 +133,8 @@ export function CollectionDetail({
     setBanner({
       tone: result.conflict ? 'warning' : 'critical',
       message: result.conflict
-        ? `${result.error} Reload to see the current version.`
-        : (result.error ?? 'Could not save.'),
+        ? t('state.staleWrite')
+        : (result.error ?? t('state.saveFailed')),
     });
   };
 
@@ -166,7 +166,7 @@ export function CollectionDetail({
         return apply(result, 'Saved.');
       }
 
-      setBanner({ tone: 'success', message: 'Saved.' });
+      setBanner({ tone: 'success', message: t('state.saved') });
     });
 
   const sections: DetailSection[] = [

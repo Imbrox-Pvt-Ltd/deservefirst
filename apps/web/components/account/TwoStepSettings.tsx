@@ -53,7 +53,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
 
   const begin = useAction(async () => {
     const result = await beginMfaEnrolment();
-    if (!result.ok) return setError(result.error ?? 'Could not start setup');
+    if (!result.ok) return setError(result.error ?? t('state.actionFailed'));
     setSecret(result.secret ?? '');
     setError(null);
     setPhase('enrolling');
@@ -61,7 +61,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
 
   const confirm = useAction(async () => {
     const result = await confirmMfaEnrolment(code);
-    if (!result.ok) return setError(result.error ?? 'That code was not accepted');
+    if (!result.ok) return setError(result.error ?? t('state.code.rejected'));
     setCodes(result.recoveryCodes ?? []);
     setEnabled(true);
     setCode('');
@@ -71,7 +71,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
 
   const turnOff = useAction(async () => {
     const result = await disableMfa(password);
-    if (!result.ok) return setError(result.error ?? 'Could not turn it off');
+    if (!result.ok) return setError(result.error ?? t('state.actionFailed'));
     setEnabled(false);
     setPassword('');
     setError(null);
@@ -80,7 +80,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
 
   const newCodes = useAction(async () => {
     const result = await regenerateRecoveryCodes(password);
-    if (!result.ok) return setError(result.error ?? 'Could not issue new codes');
+    if (!result.ok) return setError(result.error ?? t('state.actionFailed'));
     setCodes(result.recoveryCodes ?? []);
     setPassword('');
     setError(null);

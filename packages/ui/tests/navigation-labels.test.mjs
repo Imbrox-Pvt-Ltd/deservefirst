@@ -987,3 +987,121 @@ test('the same sentence is right for a masculine AND a feminine resource', () =>
   assert.equal(en('list.selected.all', { count: 3, plural: 'products' }), 'All 3 products selected');
   assert.equal(en('list.empty', { plural: 'orders' }), 'No orders yet.');
 });
+
+// --- English held in STATE, not in markup (B74-001) ---------------------------
+
+/** Every `.tsx` under `apps/web`, found rather than listed. */
+function webSources(dir = join(ROOT, 'apps/web'), out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) webSources(path, out);
+    else if (entry.name.endsWith('.tsx')) out.push(path);
+  }
+  return out;
+}
+
+/** The balanced `(…)` beginning at `from`, strings skipped. */
+function callArguments(text, from) {
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === "'" || char === '"' || char === '`') {
+      i += 1;
+      while (i < text.length && text[i] !== char) i += text[i] === '\\' ? 2 : 1;
+      continue;
+    }
+    if (char === '(') depth += 1;
+    else if (char === ')') { depth -= 1; if (depth === 0) return text.slice(from, i + 1); }
+  }
+  return text.slice(from);
+}
+
+/**
+ * Is this literal a SENTENCE, as opposed to a key, an id, a path or a name?
+ *
+ * Two shapes count: two or more words, or one word ending the way a sentence
+ * ends. Everything else is data — and the two things that shape deliberately
+ * lets through are the reason this rule needs no exemption list:
+ *
+ *   - `Field {n}` is the default NAME of a metafield the merchant then renames.
+ *     One word and a number: a generated identifier, and translating it would
+ *     put French into somebody's schema (**B67-003**).
+ *   - an `<img …>` tag is markup written into the merchant's own document.
+ *     Content, not chrome, so `<` excludes it.
+ */
+function isSentence(literal) {
+  const quote = literal[0];
+  let inner = literal.slice(1, -1);
+  if (quote === '`') inner = inner.replace(/\$\{[^}]*\}/g, ' ');
+  inner = inner.trim();
+
+  if (inner === '' || inner.includes('<')) return false;
+  if (KEY_SHAPED.test(inner)) return false;
+  if (/^[/#.]/.test(inner) || inner.includes(',') || /^[a-z0-9_-]+$/.test(inner)) return false;
+  return /[A-Za-z]{2,}\s+\S/.test(inner) || /^[A-Za-z]+[.…!?]$/.test(inner);
+}
+
+test('no component puts an English sentence into its own state', () => {
+  /**
+   * **B74-001.** Batch 74 keyed the design system's attributes and dated this:
+   * strings that never appear in markup because they are assembled in an event
+   * handler and handed to `useState`. `setBusy` with an interpolated file name
+   * is the shape — invisible to a sweep for `aria-label=`, to a count of
+   * `title=`, and to anybody reading JSX, which is why it survived four packs
+   * of sweeping.
+   *
+   * The register said 13. Running this rule against the tree before touching
+   * it found **81 across 51 files** — the second pack running where the
+   * inherited count was a floor rather than a number (**B79-001**).
+   *
+   * Scoped to state setters on purpose: markup titles are **B73-003**, still
+   * open and deliberately unswept, and a rule that fired on those would have
+   * to ship with sixty exceptions.
+   */
+  const CALLS = /\b(set[A-Z]\w*|useState)\s*\(/g;
+
+  const offenders = [];
+  for (const file of webSources()) {
+    const source = code(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(CALLS)) {
+      const args = callArguments(source, match.index + match[0].length - 1);
+      for (const literal of literalsIn(args.length > 400 ? args.slice(0, 400) : args)) {
+        if (isSentence(literal)) offenders.push(`${file.slice(ROOT.length)}: ${match[1]}(${literal})`);
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'these sentences are English in every locale, and no sweep of markup can see them');
+});
+
+test('the state vocabulary is in both catalogues, and shared shapes share keys', () => {
+  /**
+   * The coverage half, plus the arithmetic that makes this a migration rather
+   * than a rename: **47** of the 81 literals said one thing — *the write did
+   * not go through* — in 47 different sentences. They are two keys now
+   * (`state.actionFailed`, `state.saveFailed`), which is the difference
+   * between a catalogue somebody can maintain and 47 strings nobody will keep
+   * consistent.
+   */
+  const keys = new Set();
+  for (const file of webSources()) {
+    for (const match of code(readFileSync(file, 'utf8')).matchAll(/'(state\.[a-zA-Z.]+)'/g)) {
+      keys.add(match[1]);
+    }
+  }
+
+  assert.ok(keys.size >= 18, `expected the state vocabulary, found ${keys.size}`);
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+
+  // The merchant's own file name is a value; the sentence around it is ours.
+  const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+  assert.equal(fr('state.upload.busy', { name: 'Reçu 2026.pdf' }), 'Téléversement de Reçu 2026.pdf…');
+  assert.match(fr('state.password.tooShort', { min: 12 }), /12/);
+  // One and many stay two keys (**B74-003**), and neither agrees with a value
+  // it is handed (**B77-002**).
+  assert.equal(fr('state.import.drafts.one'), '1 produit importé comme brouillon.');
+  assert.equal(fr('state.import.drafts.many', { count: 4 }), '4 produits importés comme brouillons.');
+});

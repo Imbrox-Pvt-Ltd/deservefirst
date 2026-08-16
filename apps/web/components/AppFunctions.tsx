@@ -16,18 +16,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { deployFunction, disableFunction } from '../app/actions/functions';
 import type { FunctionDeploymentDto, FunctionPointDto } from '../lib/types';
@@ -48,6 +37,7 @@ export function AppFunctions({
   points,
 }: AppFunctionsProps) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [point, setPoint] = useState(points[0]?.key ?? '');
@@ -74,7 +64,7 @@ export function AppFunctions({
       setError(null);
       const result = await deployFunction(partnerId, appId, { point, name: name.trim(), wasmBase64 });
       if (!result.ok) {
-        setError(result.error ?? 'Could not deploy this function');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setName('');
@@ -135,7 +125,7 @@ export function AppFunctions({
                       onClick={() =>
                         startTransition(async () => {
                           const result = await disableFunction(partnerId, appId, entry.id);
-                          if (!result.ok) setError(result.error ?? 'Could not disable it');
+                          if (!result.ok) setError(result.error ?? t('state.actionFailed'));
                           router.refresh();
                         })
                       }

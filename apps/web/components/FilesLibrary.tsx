@@ -177,7 +177,7 @@ export function FilesLibrary({
     // bodies in flight, and the first failure in a parallel batch is the one
     // nobody sees.
     for (const file of Array.from(picked)) {
-      setBusy(`Uploading ${file.name}…`);
+      setBusy(t('state.upload.busy', { name: file.name }));
       try {
         const result = await uploadFile(handle, {
           name: file.name,
@@ -185,11 +185,11 @@ export function FilesLibrary({
           contentBase64: await readAsBase64(file),
         });
         if (!result.ok) {
-          setError(result.error ?? `${file.name} could not be uploaded.`);
+          setError(result.error ?? t('state.upload.failed', { name: file.name }));
           break;
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : `${file.name} could not be uploaded.`);
+        setError(cause instanceof Error ? cause.message : t('state.upload.failed', { name: file.name }));
         break;
       }
     }

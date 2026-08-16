@@ -296,7 +296,7 @@ export function RequestDetail({
             // Only the ids the surface declared. Anything else is dropped
             // rather than guessed at.
             onAction={(action) => {
-              if (action === 'recalculate') setBanner({ tone: 'success', message: 'The extension asked for a recalculation.' });
+              if (action === 'recalculate') setBanner({ tone: 'success', message: t('state.extension.recalculated') });
             }}
           />
         ) : null,

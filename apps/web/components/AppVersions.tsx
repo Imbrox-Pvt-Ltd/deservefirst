@@ -14,18 +14,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  Checkbox,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, Checkbox, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { draftVersion, releaseVersion, updateVersion } from '../app/actions/versions';
 import type { AppScopeDto, AppVersionDto } from '../lib/types';
@@ -56,6 +45,7 @@ export function AppVersions({
   scopes,
 }: AppVersionsProps) {
   const router = useRouter();
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -69,7 +59,7 @@ export function AppVersions({
       setError(null);
       const result = await action();
       if (!result.ok) {
-        setError(result.error ?? 'Could not do that');
+        setError(result.error ?? t('state.actionFailed'));
         return;
       }
       setName('');

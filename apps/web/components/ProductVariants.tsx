@@ -59,7 +59,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
       setError(null);
       router.refresh();
     } else {
-      setError(result.error ?? 'Could not save');
+      setError(result.error ?? t('state.saveFailed'));
     }
   };
 

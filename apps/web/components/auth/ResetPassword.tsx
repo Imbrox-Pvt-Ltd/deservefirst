@@ -13,18 +13,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  AuthShell,
-  Banner,
-  BlockStack,
-  Button,
-  Link,
-  Text,
-  TextField,
-  PasswordStrength,
-  themeMeta,
-  useAction,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { resetPassword } from '../../app/actions/auth';
 
@@ -33,6 +22,7 @@ const MIN_PASSWORD = 8;
 
 export function ResetPassword({ token }: { token: string }) {
   const router = useRouter();
+  const t = useTranslate();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -40,7 +30,7 @@ export function ResetPassword({ token }: { token: string }) {
   const { pending, run } = useAction(async () => {
     const result = await resetPassword({ token, password });
     if (!result.ok) {
-      setError(result.error ?? 'Could not reset your password');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     setDone(true);
@@ -90,7 +80,7 @@ export function ResetPassword({ token }: { token: string }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (password.length < MIN_PASSWORD) {
-            setError(`Your password must be at least ${MIN_PASSWORD} characters.`);
+            setError(t('state.password.tooShort', { min: MIN_PASSWORD }));
             return;
           }
           setError(null);

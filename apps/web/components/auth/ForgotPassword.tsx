@@ -13,23 +13,14 @@
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import {
-  AuthShell,
-  Banner,
-  BlockStack,
-  Button,
-  Link,
-  Text,
-  TextField,
-  themeMeta,
-  useAction,
-} from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { requestPasswordReset } from '../../app/actions/auth';
 
 const BRAND = themeMeta.platformName;
 
 export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string }) {
+  const t = useTranslate();
   const [email, setEmail] = useState(initialEmail);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +61,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
         onSubmit={(event) => {
           event.preventDefault();
           if (!isValidEmail(email)) {
-            setError('Enter a valid email address.');
+            setError(t('state.email.invalid'));
             return;
           }
           setError(null);

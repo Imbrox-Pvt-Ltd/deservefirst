@@ -17,18 +17,19 @@
 
 import { useState } from 'react';
 
-import { Banner, Text, useAction } from '@deservefirst/ui';
+import { Banner, Text, useAction, useTranslate } from '@deservefirst/ui';
 
 import { resendVerification } from '../../app/actions/security';
 
 export function VerifyEmailNotice({ email }: { email: string }) {
+  const t = useTranslate();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { pending, run } = useAction(async () => {
     const result = await resendVerification();
     if (!result.ok) {
-      setError(result.error ?? 'Could not send it');
+      setError(result.error ?? t('state.actionFailed'));
       return;
     }
     setError(null);
