@@ -628,3 +628,145 @@ test('the tone a banner announces is a key, and every tone has one', () => {
   assert.equal(FR['kit.banner.info'], 'Note');
   assert.equal(FR['kit.banner.critical'], 'Erreur');
 });
+
+// --- screens that are finished, and must stay finished (B75-001) -------------
+
+/**
+ * Admin screens whose copy has been migrated, by batch.
+ *
+ * This is the opposite of an exemption list, and the difference matters. A
+ * repo-wide sweep of `apps/web` cannot be switched on today — **B73-003**
+ * counts Banner `title=` 37 / Page `title=` 23 / `placeholder=` 9 still
+ * standing, and a rule introduced with thirty exceptions is a rule nobody
+ * believes. So this names what IS done. It grows by one line per pack, and the
+ * day it holds every screen it becomes the repo-wide rule for free.
+ */
+const FINISHED_SCREENS = [
+  // Batch 75 keyed its refusals; Batch 76 keyed the page around them.
+  'apps/web/components/RedirectList.tsx',
+];
+
+/**
+ * Text a JSX element renders directly, rather than through `{…}`.
+ *
+ * Two things this has to get right, both found by running it:
+ *
+ *   - `&rsquo;` is punctuation spelled with letters. Dropped first, because a
+ *     rule that reads it as prose teaches people to avoid typography.
+ *   - `=>` is not a closing tag. Without the guard, every arrow function whose
+ *     body returns JSX looks like a text node — `(part) => values.includes(part)
+ *     ? <code…` reads as the words "values.includes(part) ?".
+ */
+function jsxText(source) {
+  return [...source.replace(/&[a-z]+;/g, '').matchAll(/(?<![=!<>-])>([^<>{}]*[A-Za-z]{2}[^<>{}]*)</g)]
+    .map((match) => match[1].trim())
+    // A semicolon or a call is code that slipped through, never copy.
+    .filter((text) => text && !/[;()]/.test(text));
+}
+
+/**
+ * Every `t(…)` call removed, so what a catalogue already owns is not re-read.
+ *
+ * Its own paren matcher rather than the brace one above, and the first version
+ * of this test got that wrong in a way worth recording: handing `braced` an
+ * index pointing at `(` made it run to the next `}` ANYWHERE in the file, so
+ * the sweep silently skipped most of the screen and reported it clean. Found by
+ * putting `Target missing` back and watching the test stay green.
+ */
+function withoutTranslated(source) {
+  let out = '';
+  for (let i = 0; i < source.length; i += 1) {
+    if (!/\bt\($/.test(source.slice(Math.max(0, i - 2), i + 2)) || source[i + 1] !== '(') {
+      out += source[i];
+      continue;
+    }
+
+    let depth = 0;
+    let j = i + 1;
+    for (; j < source.length; j += 1) {
+      const char = source[j];
+      if (char === "'" || char === '"' || char === '`') {
+        j += 1;
+        while (j < source.length && source[j] !== char) j += source[j] === '\\' ? 2 : 1;
+        continue;
+      }
+      if (char === '(') depth += 1;
+      else if (char === ')') {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    i = j;
+  }
+  return out;
+}
+
+test('a finished screen carries no English of its own', () => {
+  /**
+   * **B75-001.** Batch 75 keyed the refusals this screen shows and left the
+   * screen itself in English, so a French merchant read a French refusal and
+   * then looked up at `URL redirects`, `Add a redirect` and `Target missing`.
+   * That is the half-translated state these packs exist to end, and it is
+   * invisible to every rule this repository had: the design system's sweep
+   * walks `packages/ui`, and the catalogue check only sees keys somebody asked
+   * for.
+   *
+   * What is allowed to stay a literal on a finished screen: anything with no
+   * letters, and the merchant's own sample data — a path like
+   * `/pages/summer-sale` or a CSV sample. Those are illustrations of THEIR
+   * address space, not chrome (**B67-003**), and the shape tells them apart
+   * without a list: a sample has no spaces between words.
+   */
+  /**
+   * A sample of the merchant's own address space, not chrome.
+   *
+   * Told apart by SHAPE rather than by a list of allowed strings: a path starts
+   * with `/`, a CSV sample carries commas, and neither has a space between two
+   * words. `/pages/summer-sale` stays exactly as it is in French, because the
+   * store has no French URL to offer instead (**B67-003**).
+   */
+  const sample = (literal) => /^[/{]/.test(literal.trim()) || literal.includes(',');
+
+  const offenders = [];
+  for (const file of FINISHED_SCREENS) {
+    const source = withoutTranslated(code(readFileSync(join(ROOT, file), 'utf8')));
+
+    for (const text of jsxText(source)) {
+      if (sample(text)) continue;
+      offenders.push(`${file}: >${text}<`);
+    }
+
+    for (const match of source.matchAll(COPY_ATTRIBUTES)) {
+      const literal = match[0].slice(match[0].indexOf('=') + 1).replace(/^[{"'`]+|[}"'`]+$/g, '');
+      if (sample(literal)) continue;
+      offenders.push(`${file}: ${match[0]}`);
+    }
+
+    for (const match of source.matchAll(
+      new RegExp(`\\b${COPY_PROP}[=:]\\s*('[^']*'|"[^"]*"|\`[^\`]*\`)`, 'g'),
+    )) {
+      const literal = match[1].slice(1, -1);
+      if (!carriesCopy(match[1]) || sample(literal)) continue;
+      offenders.push(`${file}: ${match[0]}`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a finished screen must say nothing a catalogue has not seen');
+});
+
+test('the redirects screen asks for every word it draws', () => {
+  /**
+   * The coverage half. The rule above proves no English is LEFT; this proves
+   * what replaced it is real — every key the screen asks for exists in both
+   * catalogues, so nothing renders as `redirect.badge.automatic` on somebody's
+   * rail.
+   */
+  const source = readFileSync(join(ROOT, 'apps/web/components/RedirectList.tsx'), 'utf8');
+  const keys = [...source.matchAll(/'(redirect\.[a-zA-Z.]+)'/g)].map((match) => match[1]);
+
+  assert.ok(keys.length >= 25, `expected the screen's vocabulary, found ${keys.length}`);
+  for (const key of new Set(keys)) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+});

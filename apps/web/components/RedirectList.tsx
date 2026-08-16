@@ -31,10 +31,31 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 
 import { createRedirect, deleteRedirect, importRedirects } from '../app/actions/redirects';
 import type { RedirectImportReportDto } from '../lib/types';
+
+/**
+ * A translated sentence with some of its values still in `<code>`.
+ *
+ * The import's help text names two CSV column names, and they were `<code>`
+ * elements sitting inside an English sentence — so keying the sentence would
+ * have meant either losing the styling or hard-coding where the names fall,
+ * which is exactly the word-order assumption a template literal makes
+ * (**B73-004**). The catalogue decides where they go; this walks the rendered
+ * string and re-wraps them wherever French put them.
+ *
+ * The names themselves are never translated: `from` and `to` are what the
+ * merchant's file must literally contain.
+ */
+function withCode(sentence: string, values: readonly string[]): ReactNode[] {
+  const pattern = new RegExp(`(${values.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
+
+  return sentence.split(pattern).map((part, index) =>
+    values.includes(part) ? <code key={`${part}-${index}`}>{part}</code> : part,
+  );
+}
 
 export interface RedirectDto {
   readonly id: string;
@@ -145,10 +166,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
   const automatic = redirects.filter((redirect) => redirect.createdBySystem).length;
 
   return (
-    <Page
-      title="URL redirects"
-      subtitle="Addresses that no longer exist, and where a visitor goes instead"
-    >
+    <Page title={t('redirect.page.title')} subtitle={t('redirect.page.subtitle')}>
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" onDismiss={() => setError(null)}>
@@ -160,19 +178,26 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
           <BlockStack gap="300">
             <BlockStack gap="100">
               <Text as="h2" variant="headingMd">
-                Add a redirect
+                {t('redirect.form.heading')}
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                Both are paths on this store, starting with a slash — a redirect can only send
-                someone somewhere else on your own storefront.
+                {t('redirect.form.help')}
               </Text>
             </BlockStack>
 
             <InlineStack gap="200" blockAlign="end">
               <Box width="100%">
                 <TextField
-                  label="Redirect from"
+                  label={t('redirect.form.from')}
                   autoComplete="off"
+                  /**
+                   * The example path stays English, and stays a path.
+                   *
+                   * It is a SAMPLE of the merchant's own address space, not
+                   * chrome — the same call as `Linen apron` in the catalog
+                   * screens (**B67-003**). Translating it would invent a French
+                   * URL this store does not have.
+                   */
                   placeholder="/pages/summer-sale"
                   value={from}
                   disabled={pending}
@@ -181,7 +206,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
               </Box>
               <Box width="100%">
                 <TextField
-                  label="Redirect to"
+                  label={t('redirect.form.to')}
                   autoComplete="off"
                   placeholder="/collections/sale"
                   value={to}
@@ -195,7 +220,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                 disabled={from.trim() === '' || to.trim() === ''}
                 onClick={create}
               >
-                Add redirect
+                {t('redirect.form.submit')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -205,17 +230,17 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
           <BlockStack gap="300">
             <BlockStack gap="100">
               <Text as="h2" variant="headingMd">
-                Import a redirect map
+                {t('redirect.import.heading')}
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                Moving from another store? Paste a CSV of old and new paths — one rule per line,
-                with a <code>from</code> and a <code>to</code> column. Bad rules are refused and
-                named; the rest are saved.
+                {/* The two column names keep their `<code>` styling inside a
+                    translated sentence — see `withCode`. */}
+                {withCode(t('redirect.import.help', { from: 'from', to: 'to' }), ['from', 'to'])}
               </Text>
             </BlockStack>
 
             <TextField
-              label="Redirect map"
+              label={t('redirect.import.label')}
               autoComplete="off"
               value={map}
               disabled={pending}
@@ -239,7 +264,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
 
             <InlineStack gap="200">
               <Button loading={pending} disabled={map.trim() === ''} onClick={importMap}>
-                Import map
+                {t('redirect.import.submit')}
               </Button>
             </InlineStack>
 
@@ -247,13 +272,26 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
               <Banner tone={mapReport.refused > 0 ? 'warning' : 'success'}>
                 <BlockStack gap="100">
                   <Text as="p">
-                    {`${mapReport.created} saved · ${mapReport.refused} refused`}
+                    {t('redirect.import.summary', {
+                      created: mapReport.created,
+                      refused: mapReport.refused,
+                    })}
                   </Text>
                   {mapReport.rows
                     .filter((row) => row.status === 'refused')
                     .map((row) => (
                       <Text key={row.line} as="p" tone="subdued" variant="bodySm">
-                        {`Line ${row.line} — ${row.from || '(blank)'}: `}
+                        {/**
+                          * The line's own words and the refusal's are TWO keys,
+                          * never one sentence interpolated into another: a
+                          * translated sentence travelling as a `{param}` is the
+                          * same hiding place as an English one (**B58-005**),
+                          * and it takes French's word order away from it.
+                          */}
+                        {t('redirect.import.row', {
+                          line: row.line,
+                          from: row.from || t('redirect.import.blankPath'),
+                        })}{' '}
                         {row.reason ? t(row.reason, row.params ?? {}) : t('redirect.failed')}
                       </Text>
                     ))}
@@ -267,12 +305,10 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                No redirects yet
+                {t('redirect.empty.heading')}
               </Text>
               <Text as="p" tone="subdued">
-                Rename a page and one appears here automatically, so the old address keeps
-                working. Add your own for links you printed, shared or advertised before the
-                page existed.
+                {t('redirect.empty.body')}
               </Text>
             </BlockStack>
           </Card>
@@ -284,31 +320,41 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                * not seen the badges — and the point of this report is that
                * nobody was looking.
                */
-              <Banner tone="warning" title="Some redirects lead nowhere">
+              <Banner tone="warning" title={t('redirect.stale.bannerTitle')}>
                 <Text as="p">
-                  {stale.length === 1
-                    ? 'One rule points at something that is no longer published. Anyone following that old link gets a redirect into a missing page.'
-                    : `${stale.length} rules point at something that is no longer published. Anyone following those old links gets a redirect into a missing page.`}
+                  {/* One and many are two keys, not one string with a count in
+                      it — the lesson `list.selected.one` cost a batch. */}
+                  {t(stale.length === 1 ? 'redirect.stale.bannerOne' : 'redirect.stale.bannerMany', {
+                    count: stale.length,
+                  })}
                 </Text>
               </Banner>
             ) : null}
 
             {automatic > 0 ? (
               <Text as="p" tone="subdued" variant="bodySm">
-                {automatic === 1
-                  ? '1 of these was created for you when something was renamed.'
-                  : `${automatic} of these were created for you when something was renamed.`}
+                {t(automatic === 1 ? 'redirect.automatic.one' : 'redirect.automatic.many', {
+                  count: automatic,
+                })}
               </Text>
             ) : null}
 
             <Card padding="0">
               <IndexTable
-                resourceName={{ singular: 'redirect', plural: 'redirects' }}
+                /**
+                 * The resource's own name, which a screen reader says on
+                 * arrival — "15 redirections" — and which the select-all
+                 * checkbox interpolates (`kit.selectAll`, **B73-004**).
+                 */
+                resourceName={{
+                  singular: t('redirect.resource.singular'),
+                  plural: t('redirect.resource.plural'),
+                }}
                 itemCount={redirects.length}
                 headings={[
-                  { title: 'From' },
-                  { title: 'To' },
-                  { title: 'Created' },
+                  { title: t('redirect.table.from') },
+                  { title: t('redirect.table.to') },
+                  { title: t('redirect.table.created') },
                   { title: '' },
                 ]}
               >
@@ -334,7 +380,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                           */}
                         {brokenById.has(redirect.id) ? (
                           <InlineStack gap="100" blockAlign="center">
-                            <Badge tone="warning">Target missing</Badge>
+                            <Badge tone="warning">{t('redirect.badge.targetMissing')}</Badge>
                             <Text as="span" tone="subdued" variant="bodySm">
                               {t(brokenById.get(redirect.id) as string)}
                             </Text>
@@ -347,9 +393,9 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                         * The answer to "I never set this up".
                         */}
                       {redirect.createdBySystem ? (
-                        <Badge tone="info">Automatic</Badge>
+                        <Badge tone="info">{t('redirect.badge.automatic')}</Badge>
                       ) : (
-                        <Badge>Added by you</Badge>
+                        <Badge>{t('redirect.badge.manual')}</Badge>
                       )}
                     </IndexTable.Cell>
                     <IndexTable.Cell>
@@ -369,7 +415,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                         onClick={() => remove(redirect.id)}
                       >
                         <Text as="span" tone="critical" variant="bodySm">
-                          Delete
+                          {t('redirect.row.delete')}
                         </Text>
                       </Button>
                     </IndexTable.Cell>

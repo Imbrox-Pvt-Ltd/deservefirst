@@ -296,6 +296,58 @@ export const EN: Catalogue = {
   'redirect.stale.pathNotChecked': 'This kind of path is not checked.',
 
   /**
+   * The redirects screen's own words — **B75-001** (§4.9.1 / R20).
+   *
+   * Batch 75 made the refusal inside the banner speak French and left the page
+   * around it in English: a merchant read *« Une redirection ne peut mener que
+   * vers cette boutique… »* and then looked up at **URL redirects**, **Add a
+   * redirect** and **Target missing**. One screen, migrated whole, because a
+   * half-translated page is the state these packs exist to end.
+   *
+   * What stays English on purpose: the example paths (`/pages/summer-sale`,
+   * `/collections/sale`, the CSV sample) are samples of the merchant's own
+   * address space (**B67-003**), and `from` / `to` are the literal column
+   * names their file must contain.
+   */
+  'redirect.page.title': 'URL redirects',
+  'redirect.page.subtitle': 'Addresses that no longer exist, and where a visitor goes instead',
+  'redirect.form.heading': 'Add a redirect',
+  'redirect.form.help':
+    'Both are paths on this store, starting with a slash — a redirect can only send someone somewhere else on your own storefront.',
+  'redirect.form.from': 'Redirect from',
+  'redirect.form.to': 'Redirect to',
+  'redirect.form.submit': 'Add redirect',
+  'redirect.import.heading': 'Import a redirect map',
+  'redirect.import.help':
+    'Moving from another store? Paste a CSV of old and new paths — one rule per line, with a {from} and a {to} column. Bad rules are refused and named; the rest are saved.',
+  'redirect.import.label': 'Redirect map',
+  'redirect.import.submit': 'Import map',
+  'redirect.import.summary': '{created} saved · {refused} refused',
+  'redirect.import.row': 'Line {line} — {from}:',
+  'redirect.import.blankPath': '(blank)',
+  'redirect.empty.heading': 'No redirects yet',
+  'redirect.empty.body':
+    'Rename a page and one appears here automatically, so the old address keeps working. Add your own for links you printed, shared or advertised before the page existed.',
+  'redirect.stale.bannerTitle': 'Some redirects lead nowhere',
+  'redirect.stale.bannerOne':
+    'One rule points at something that is no longer published. Anyone following that old link gets a redirect into a missing page.',
+  'redirect.stale.bannerMany':
+    '{count} rules point at something that is no longer published. Anyone following those old links gets a redirect into a missing page.',
+  'redirect.automatic.one': '1 of these was created for you when something was renamed.',
+  'redirect.automatic.many': '{count} of these were created for you when something was renamed.',
+  'redirect.table.from': 'From',
+  'redirect.table.to': 'To',
+  'redirect.table.created': 'Created',
+  'redirect.badge.targetMissing': 'Target missing',
+  'redirect.badge.automatic': 'Automatic',
+  'redirect.badge.manual': 'Added by you',
+  'redirect.row.delete': 'Delete',
+  // Announced on arrival — "15 redirects" — and interpolated by the select-all
+  // checkbox's own key (`kit.selectAll`, **B73-004**).
+  'redirect.resource.singular': 'redirect',
+  'redirect.resource.plural': 'redirects',
+
+  /**
    * The kit's own words, and the Entity Toolkit's — **B72-004 / R20**.
    *
    * The third layer of the same defect, and the one that proves the rule Batch

@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-16 (analyst — Batch 74 **ACCEPT**; Batch 75 **READY**) |
-| **Batch** | `75` — ≥~20h: redirect refusal still an English sentence — B74-002 |
-| **Phase** | **READY** — coding agent; read `BATCH-75-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 74 **ACCEPT** (B73-004 closed; B74-003/004 fixed; B74-001 / B74-002 dated) |
-| **Handoff D** | `docs/parity/handoff/BLOCK-D.md` — 74 ACCEPT; **next_action START Batch 75** |
+| **Updated** | 2026-08-16 (analyst — Batch 75 **ACCEPT**; Batch 76 **READY**) |
+| **Batch** | `76` — ≥~20h: the redirects screen's own words — B75-001 |
+| **Phase** | **READY** — coding agent; read `BATCH-76-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 75 **ACCEPT** (B74-002 closed; B75-002 fixed; B75-001 dated) |
+| **Handoff D** | `docs/parity/handoff/BLOCK-D.md` — 75 ACCEPT; **next_action START Batch 76** |
 
 Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to the coding agent.

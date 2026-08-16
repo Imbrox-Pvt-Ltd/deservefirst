@@ -162,6 +162,54 @@ export const FR: Catalogue = {
   'redirect.stale.noArticleHandle': 'La cible n’indique aucun identifiant d’article.',
   'redirect.stale.policyAlwaysPublished': 'Les pages de politiques sont toujours publiées.',
   'redirect.stale.pathNotChecked': 'Ce type de chemin n’est pas vérifié.',
+
+  /**
+   * L’écran des redirections lui-même (**B75-001**), en regard de `en.ts`.
+   *
+   * Les chemins d’exemple (`/pages/summer-sale`, `/collections/sale`) et les
+   * noms de colonnes `from` / `to` ne sont pas traduits : ce sont des
+   * échantillons de l’espace d’adresses du marchand et le contenu littéral que
+   * son fichier doit porter (**B67-003**).
+   *
+   * Le deux-points français prend une espace insécable avant lui — d’où
+   * « Ligne {line} — {from} : », qui n’est pas une faute de frappe.
+   */
+  'redirect.page.title': 'Redirections d’URL',
+  'redirect.page.subtitle':
+    'Les adresses qui n’existent plus, et où le visiteur est envoyé à la place',
+  'redirect.form.heading': 'Ajouter une redirection',
+  'redirect.form.help':
+    'Les deux sont des chemins de cette boutique, commençant par une barre oblique — une redirection ne peut envoyer quelqu’un qu’ailleurs sur votre propre vitrine.',
+  'redirect.form.from': 'Rediriger depuis',
+  'redirect.form.to': 'Rediriger vers',
+  'redirect.form.submit': 'Ajouter la redirection',
+  'redirect.import.heading': 'Importer une table de redirections',
+  'redirect.import.help':
+    'Vous migrez depuis une autre boutique ? Collez un CSV d’anciens et de nouveaux chemins — une règle par ligne, avec une colonne {from} et une colonne {to}. Les règles fautives sont refusées et nommées ; les autres sont enregistrées.',
+  'redirect.import.label': 'Table de redirections',
+  'redirect.import.submit': 'Importer la table',
+  'redirect.import.summary': '{created} enregistrées · {refused} refusées',
+  'redirect.import.row': 'Ligne {line} — {from} :',
+  'redirect.import.blankPath': '(vide)',
+  'redirect.empty.heading': 'Aucune redirection pour l’instant',
+  'redirect.empty.body':
+    'Renommez une page et une redirection apparaît ici automatiquement, pour que l’ancienne adresse continue de fonctionner. Ajoutez les vôtres pour les liens que vous avez imprimés, partagés ou annoncés avant l’existence de la page.',
+  'redirect.stale.bannerTitle': 'Certaines redirections ne mènent nulle part',
+  'redirect.stale.bannerOne':
+    'Une règle pointe vers quelque chose qui n’est plus publié. Toute personne suivant cet ancien lien est redirigée vers une page manquante.',
+  'redirect.stale.bannerMany':
+    '{count} règles pointent vers quelque chose qui n’est plus publié. Toute personne suivant ces anciens liens est redirigée vers une page manquante.',
+  'redirect.automatic.one': '1 d’entre elles a été créée pour vous lors d’un renommage.',
+  'redirect.automatic.many': '{count} d’entre elles ont été créées pour vous lors d’un renommage.',
+  'redirect.table.from': 'Depuis',
+  'redirect.table.to': 'Vers',
+  'redirect.table.created': 'Créée le',
+  'redirect.badge.targetMissing': 'Cible introuvable',
+  'redirect.badge.automatic': 'Automatique',
+  'redirect.badge.manual': 'Ajoutée par vous',
+  'redirect.row.delete': 'Supprimer',
+  'redirect.resource.singular': 'redirection',
+  'redirect.resource.plural': 'redirections',
   /**
    * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de
    * `en.ts`.
