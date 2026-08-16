@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
 const COLUMNS = [
   { field: 'reference', label: 'Request', defaultVisible: true },
@@ -108,7 +108,7 @@ export default async function RequestsPage({
         pageTitle="nav.store.requests"
         title="error.load"
         resource="error.resource.requests"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

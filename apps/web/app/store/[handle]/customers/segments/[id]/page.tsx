@@ -8,7 +8,7 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { SegmentDetail } from '../../../../../../components/SegmentDetail';
-import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { CustomerDto, SegmentDto } from '../../../../../../lib/types';
 
 export default async function SegmentPage({
@@ -35,7 +35,7 @@ export default async function SegmentPage({
         pageTitle="nav.store.segments"
         title="error.load"
         resource="error.resource.segment"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

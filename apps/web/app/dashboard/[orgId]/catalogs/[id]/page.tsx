@@ -6,7 +6,7 @@
 
 import { notFound } from 'next/navigation';
 
-import { apiFetch, isNotFound } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import {
   CatalogDetail,
   type CatalogAdoptionDto,
@@ -69,7 +69,7 @@ export default async function CatalogDetailPage({
         pageTitle="nav.developer.catalogs"
         title="error.load"
         resource="error.resource.catalog"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

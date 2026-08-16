@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, facetsFor, withSearch } from '../../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
@@ -104,7 +104,7 @@ export default async function BlogPostsPage({
         pageTitle="nav.store.blogPosts"
         title="error.load"
         resource="error.resource.posts"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

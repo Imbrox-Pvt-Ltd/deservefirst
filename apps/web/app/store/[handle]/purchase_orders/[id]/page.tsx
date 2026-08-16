@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
 import { purchaseOrderLines } from '../../../../../lib/receiving';
-import { apiFetch, isNotFound, withSearch } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
 import type { LocationDto, PurchaseOrderDto } from '../../../../../lib/types';
 
 export default async function PurchaseOrderPage({
@@ -67,7 +67,7 @@ export default async function PurchaseOrderPage({
         pageTitle="nav.store.purchaseOrders"
         title="error.load"
         resource="error.resource.purchaseOrder"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

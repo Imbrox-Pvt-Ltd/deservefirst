@@ -13,7 +13,7 @@
  * Layer: web.
  */
 
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { FilesLibrary } from '../../../../../components/FilesLibrary';
@@ -62,7 +62,7 @@ export default async function FilesPage({
         pageTitle="nav.store.files"
         title="error.load"
         resource="error.resource.mediaLibrary"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

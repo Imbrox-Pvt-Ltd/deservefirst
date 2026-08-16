@@ -6,7 +6,7 @@
 
 import { DiscountsList, type DiscountDto } from '../../../../components/DiscountsList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { currentSession } from '../../../../lib/stores';
 
 export default async function DiscountsPage({ params }: { params: Promise<{ handle: string }> }) {
@@ -42,7 +42,7 @@ export default async function DiscountsPage({ params }: { params: Promise<{ hand
         pageTitle="nav.store.discounts"
         title="error.load"
         resource="error.resource.discounts"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

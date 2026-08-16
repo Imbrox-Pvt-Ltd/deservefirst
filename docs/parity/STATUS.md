@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-16 (analyst — Batch 76 **ACCEPT**; Batch 77 **READY**) |
-| **Batch** | `77` — ≥~20h: ErrorState and the 55 routes that share it — B76-001 |
-| **Phase** | **READY** — coding agent; read `BATCH-77-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 76 **ACCEPT** (B75-001 closed; B76-002 fixed; B76-001 dated) |
-| **Handoff D** | `docs/parity/handoff/BLOCK-D.md` — 76 ACCEPT; **next_action START Batch 77** |
+| **Updated** | 2026-08-16 (analyst — Batch 77 **ACCEPT**; Batch 78 **READY**) |
+| **Batch** | `78` — ≥~20h: a permission denial still an English sentence — B77-001 |
+| **Phase** | **READY** — coding agent; read `BATCH-78-AGENT-BRIEF.md` |
+| **Last verdict** | Batch 77 **ACCEPT** (B76-001 closed; B77-003 fixed; B77-001 / B77-002 dated) |
+| **Handoff D** | `docs/parity/handoff/BLOCK-D.md` — 77 ACCEPT; **next_action START Batch 78** |
 
 Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to the coding agent.

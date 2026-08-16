@@ -8,7 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -90,7 +90,7 @@ export default async function TransfersPage({
         pageTitle="nav.store.transfers"
         title="error.load"
         resource="error.resource.transfers"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

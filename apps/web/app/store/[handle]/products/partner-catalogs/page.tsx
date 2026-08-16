@@ -6,7 +6,7 @@
 
 import { PartnerCatalogs, type AvailableCatalogDto } from '../../../../../components/PartnerCatalogs';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 
 export default async function PartnerCatalogsPage({
@@ -34,7 +34,7 @@ export default async function PartnerCatalogsPage({
         pageTitle="nav.store.partnerCatalogs"
         title="error.load"
         resource="error.resource.partnerCatalogs"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

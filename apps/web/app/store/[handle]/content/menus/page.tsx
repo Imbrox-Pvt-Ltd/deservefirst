@@ -8,7 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../../lib/api';
+import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
@@ -65,7 +65,7 @@ export default async function MenusPage({
         pageTitle="nav.store.menus"
         title="error.load"
         resource="error.resource.menus"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

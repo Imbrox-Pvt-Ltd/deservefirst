@@ -11,7 +11,7 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { GiftCardsList, type GiftCardDto } from '../../../../components/GiftCardsList';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { currentSession } from '../../../../lib/stores';
 
 export default async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
@@ -46,7 +46,7 @@ export default async function GiftCardsPage({ params }: { params: Promise<{ hand
         pageTitle="nav.store.giftCards"
         title="error.load"
         resource="error.resource.giftCards"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

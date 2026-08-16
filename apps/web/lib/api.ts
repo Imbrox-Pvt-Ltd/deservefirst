@@ -43,6 +43,27 @@ export class ApiError extends Error {
 }
 
 /**
+ * A refusal, in the two props `ErrorState` needs (**B77-001**).
+ *
+ * Spread into the component — `<ErrorState … {...refusal(error)} />` — so a
+ * screen never has to know whether the API answered with a key or with a
+ * runtime diagnostic. When the envelope carries `reason`, that key and its
+ * values are what a merchant reads; when it does not, the runtime's own words
+ * pass through untranslated, which is Batch 77's decision for `fetch failed`
+ * and friends.
+ */
+export function refusal(error: unknown): {
+  message: string;
+  messageValues?: Readonly<Record<string, string | number>>;
+} {
+  if (error instanceof ApiError && error.reason) {
+    return { message: error.reason, messageValues: error.params };
+  }
+  if (error instanceof Error && error.message !== '') return { message: error.message };
+  return { message: 'error.unknown' };
+}
+
+/**
  * Calls the API as the signed-in person.
  *
  * The session cookie is forwarded from the incoming request, because this runs

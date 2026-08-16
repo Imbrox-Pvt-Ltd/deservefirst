@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { ProductsList } from '../../../../components/ProductsList';
-import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import type { ProductDto } from '../../../../lib/types';
 
 /** Saved views come from the toolkit's saved_views table; these are the defaults. */
@@ -83,7 +83,7 @@ export default async function ProductsPage({
         pageTitle="nav.store.products"
         title="error.load"
         resource="error.resource.products"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

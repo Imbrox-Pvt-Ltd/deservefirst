@@ -18,7 +18,7 @@
 
 import { DEV_STORE_TABS, type DevStoreTab } from '@deservefirst/contracts';
 
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { DeveloperStores } from '../../../../components/DeveloperStores';
 import { ErrorState } from '../../../../components/ErrorState';
 import type { PartnerStoreDto, PartnerSummaryDto } from '../../../../lib/types';
@@ -56,7 +56,7 @@ export default async function DeveloperStoresPage({
         pageTitle="nav.developer.stores"
         title="error.load"
         resource="error.resource.stores"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

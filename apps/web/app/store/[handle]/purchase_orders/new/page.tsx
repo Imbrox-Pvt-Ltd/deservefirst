@@ -8,7 +8,7 @@
 
 import { CreateForm } from '../../../../../components/CreateForm';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 import type { LocationDto } from '../../../../../lib/types';
 
 export default async function NewPurchaseOrderPage({ params }: { params: Promise<{ handle: string }> }) {
@@ -35,7 +35,7 @@ export default async function NewPurchaseOrderPage({ params }: { params: Promise
         pageTitle="nav.store.purchaseOrders"
         title="error.load"
         resource="error.resource.locations"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

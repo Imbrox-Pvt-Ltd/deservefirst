@@ -11,7 +11,7 @@ import {
   type RedirectDto,
   type StaleRedirectDto,
 } from '../../../../components/RedirectList';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 
 export default async function RedirectsPage({
   params,
@@ -56,7 +56,7 @@ export default async function RedirectsPage({
         pageTitle="nav.store.urlRedirects"
         title="error.load"
         resource="error.resource.redirects"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

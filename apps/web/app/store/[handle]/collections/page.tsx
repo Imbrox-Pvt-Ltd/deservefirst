@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch, facetsFor, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
 /** Declared on the resource; mirrored here until the registry serves them. */
 const COLUMNS = [
@@ -99,7 +99,7 @@ export default async function CollectionsPage({
         pageTitle="nav.store.collections"
         title="error.load"
         resource="error.resource.collections"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

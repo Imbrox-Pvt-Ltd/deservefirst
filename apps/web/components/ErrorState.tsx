@@ -17,6 +17,7 @@ export function ErrorState({
   title,
   pageTitle,
   message,
+  messageValues,
   hint,
   resource,
   tone = 'critical',
@@ -25,6 +26,14 @@ export function ErrorState({
   title: string;
   pageTitle: string;
   message: string;
+  /**
+   * Values for `message` when it is a key (**B77-001**).
+   *
+   * Separate from `resource`, which belongs to the title's sentence: a refusal
+   * names a permission or a module, and those are the merchant's to read and
+   * quote, not the title's to interpolate.
+   */
+  readonly messageValues?: Readonly<Record<string, string | number>>;
   hint?: string;
   /**
    * The thing that could not be loaded, as a KEY (**B76-001**).
@@ -76,15 +85,20 @@ export function ErrorState({
         {/**
          * The runtime's own words, deliberately NOT translated.
          *
-         * `message` carries what the failure actually said — `fetch failed`, a
-         * status line, a stack's first sentence. That is diagnostic detail, the
-         * same thing a refusal's `detail` is on the wire (§4.9.4): written for
-         * whoever is fixing it, not for the merchant, who is told what happened
-         * by the title and what to do by the hint. A caller that passes a KEY
-         * here gets it translated like anything else — which is what the
-         * not-found screens do.
+         * Two audiences, told apart by what the API sent (**B77-001**).
+         *
+         * When the envelope carries a `reason`, this is that KEY and the
+         * merchant reads a sentence in their own language — a refused
+         * permission, an expired support session, a module their plan does not
+         * include. When it does not, this is what the failure actually said
+         * — `fetch failed`, a status line — which is diagnostic detail written
+         * for whoever is fixing it, and passing it through untranslated is
+         * Batch 77's decision, not an oversight.
+         *
+         * `refusal(error)` in `lib/api.ts` picks between them, so no screen has
+         * to know which kind it is holding.
          */}
-        <p>{text(message)}</p>
+        <p>{t(message, messageValues)}</p>
         {hint && <p>{text(hint)}</p>}
       </Banner>
     </Page>

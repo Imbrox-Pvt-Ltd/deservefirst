@@ -26,3 +26,7 @@ dist/
 node_modules/
 out/
 recording/
+
+# Claude Code local settings and its backups — personal, not team config
+.claude/settings.local.json
+.claude/settings.local.json.bak-*

@@ -11,7 +11,7 @@
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ThemeEditor } from '../../../../../components/theme-editor/ThemeEditor';
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 
 interface EditorPayload {
   readonly themeId: string;
@@ -53,7 +53,7 @@ export default async function ThemeEditorPage({
       <ErrorState
         pageTitle="error.page.themeEditor"
         title="themes.editor.openFailed"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.noPublishedTheme"
       />
     );

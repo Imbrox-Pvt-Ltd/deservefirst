@@ -25,7 +25,7 @@ import {
   withRequestContext,
 } from './core';
 import { boundaryOf, parseMultipartAll } from './storefront/domain';
-import { AccessDeniedError } from './auth/application';
+import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { headline, pathIsAutomatable, summarise } from './apps/domain';
@@ -2753,6 +2753,27 @@ async function start(): Promise<void> {
         )
       : null;
 
+  /**
+   * A missing permission, in a form a screen can translate (**B77-001**).
+   *
+   * The platform guard sent `This action needs "…"` and the access evaluator
+   * sent `No assigned role grants "…"` — two English sentences for one fact,
+   * neither with a key. They share `access.denied.permissionMissing` now: what
+   * a person needs to know is which permission is missing, and that is the
+   * PARAM. The identifier travels because a merchant can quote it to whoever
+   * administers their roles; the sentence around it is the catalogue's
+   * (**B58-005**).
+   */
+  const permissionRefusal = (permission: string) =>
+    apiError(
+      'forbidden',
+      'Access denied',
+      denialDetail('access.denied.permissionMissing', { permission }),
+      undefined,
+      'access.denied.permissionMissing',
+      { permission },
+    );
+
   const enforceAppBudget = async (context: RequestContext, moduleId: string) => {
     if (context.actorType !== 'app') return;
     await platform.rateLimiter.enforce(
@@ -2789,18 +2810,14 @@ async function start(): Promise<void> {
       // that the endpoint exists and they are the wrong KIND of caller is more
       // than they need, and maps the operator surface for anyone probing it.
       reply.status(403).send(
-        failure([apiError('forbidden', 'Access denied', `This action needs "${permission}".`)], {
-          requestId: context.requestId,
-        }),
+        failure([permissionRefusal(permission)], { requestId: context.requestId }),
       );
       return null;
     }
 
     if (!context.permissions.includes(permission)) {
       reply.status(403).send(
-        failure([apiError('forbidden', 'Access denied', `This action needs "${permission}".`)], {
-          requestId: context.requestId,
-        }),
+        failure([permissionRefusal(permission)], { requestId: context.requestId }),
       );
       return null;
     }
@@ -3701,10 +3718,24 @@ async function start(): Promise<void> {
     }
 
     if (error instanceof AccessDeniedError) {
+      /**
+       * The key travels with the status (§4.9.4 / **B77-001**).
+       *
+       * This branch sent `message` alone — the operator's sentence — so a
+       * merchant read `No assigned role grants "giftCards.read".` under a
+       * French heading, and the screen had nothing to translate. The status
+       * still comes from `decision.reason` (an entitlement failure is a billing
+       * problem, not an authorisation one); the WORDS come from `reason`.
+       */
       const code = error.decision.reason === 'not-entitled' ? 'not_entitled' : 'forbidden';
       return reply
         .status(error.status)
-        .send(failure([apiError(code, 'Access denied', message)], { requestId }));
+        .send(
+          failure(
+            [apiError(code, 'Access denied', message, undefined, error.reason ?? undefined, { ...error.params })],
+            { requestId },
+          ),
+        );
     }
 
     // A lost update is a conflict the client can resolve by reloading, not a

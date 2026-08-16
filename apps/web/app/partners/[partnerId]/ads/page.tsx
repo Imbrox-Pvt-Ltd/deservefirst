@@ -6,7 +6,7 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { PartnerAds, type AdCampaignDto } from '../../../../components/PartnerAds';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { currentSession } from '../../../../lib/stores';
 
 export default async function PartnerAdsPage({
@@ -39,7 +39,7 @@ export default async function PartnerAdsPage({
         pageTitle="nav.partner.appAds"
         title="error.load"
         resource="error.resource.adRequests"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

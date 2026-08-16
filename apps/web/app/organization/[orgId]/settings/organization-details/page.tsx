@@ -15,7 +15,7 @@ import {
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 
 export default async function OrganizationDetailsPage({
@@ -37,7 +37,7 @@ export default async function OrganizationDetailsPage({
         pageTitle="error.page.organization"
         title="error.load"
         resource="error.resource.organisation"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

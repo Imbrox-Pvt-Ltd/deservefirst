@@ -9,7 +9,7 @@ import {
   type PartnerSearchHitDto,
 } from '../../../../components/PartnerSearchResults';
 import { ErrorState } from '../../../../components/ErrorState';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 
 interface SearchResponse {
   readonly term: string;
@@ -46,7 +46,7 @@ export default async function PartnerSearchPage({
       <ErrorState
         pageTitle="error.page.search"
         title="error.searchFailed"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

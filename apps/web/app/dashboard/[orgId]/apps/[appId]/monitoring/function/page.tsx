@@ -13,7 +13,7 @@ import { notFound } from 'next/navigation';
 
 import { AppFunctions } from '../../../../../../../components/AppFunctions';
 import { ErrorState } from '../../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 import type { FunctionDeploymentDto, FunctionPointDto, PartnerAppDto } from '../../../../../../../lib/types';
 
 export default async function DeveloperAppFunctionsPage({
@@ -49,7 +49,7 @@ export default async function DeveloperAppFunctionsPage({
         pageTitle="error.page.functions"
         title="error.load"
         resource="error.resource.appFunctions"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

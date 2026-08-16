@@ -450,6 +450,40 @@ export const EN: Catalogue = {
   'error.resource.transfer': 'this transfer',
   'error.resource.transfers': 'transfers',
 
+  /**
+   * Why an action was refused — **B77-001** (§4.9.4 / R32 / §9.24).
+   *
+   * Batch 77 keyed the failure page and left this English underneath it: a
+   * French merchant read « Impossible de charger les cartes-cadeaux. » above
+   * `No assigned role grants "giftCards.read".` The page was translated; the
+   * refusal it displayed was not, and it arrived with `reason: null`, so no
+   * screen could have translated it.
+   *
+   * `{permission}` and `{module}` are IDENTIFIERS — `giftCards.read`,
+   * `gift-cards` — the same strings this platform uses in its own config, and
+   * exactly what a merchant needs to quote to whoever administers their roles.
+   * A param carrying `No assigned role grants` would move the English one level
+   * in and hide it from every check (**B58-005**).
+   *
+   * Two keys for one `DenialReason`: a role that is short and a support session
+   * issued with an explicit list are different facts, and the difference is the
+   * only useful half of the message.
+   */
+  'access.denied.permissionMissing':
+    'Your role does not include {permission}. Ask whoever manages roles in this store to add it.',
+  'access.denied.supportPermissionMissing':
+    'This support session was issued without {permission}, so it cannot do this.',
+  'access.denied.supportSessionExpired':
+    'This support session has expired or been revoked. Start a new one to continue.',
+  'access.denied.noStoreContext': 'Choose a store first — this action belongs to one.',
+  'access.denied.storeMismatch':
+    'That belongs to another store. Switch to it and try again.',
+  'access.denied.moduleDisabledPlatform':
+    '{module} is switched off for everyone right now. Nothing you can change from here.',
+  'access.denied.moduleDisabledStore': '{module} is not enabled for this store.',
+  'access.denied.notEntitled': 'This store’s plan does not include {module}.',
+
+
 
   /**
    * The kit's own words, and the Entity Toolkit's — **B72-004 / R20**.

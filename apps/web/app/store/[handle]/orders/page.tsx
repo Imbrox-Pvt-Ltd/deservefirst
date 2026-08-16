@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { OrdersList } from '../../../../components/OrdersList';
-import { apiFetch, withSearch } from '../../../../lib/api';
+import { apiFetch, refusal, withSearch } from '../../../../lib/api';
 import type { OrderDto } from '../../../../lib/types';
 
 /**
@@ -73,7 +73,7 @@ export default async function OrdersPage({
         pageTitle="nav.store.orders"
         title="error.load"
         resource="error.resource.orders"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

@@ -11,7 +11,7 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { ThemeLibrary, type ThemeDto } from '../../../../components/ThemeLibrary';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 
 export default async function ThemesPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
@@ -24,7 +24,7 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
       <ErrorState
         pageTitle="themes.title"
         title="themes.loadFailed"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

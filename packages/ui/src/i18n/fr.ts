@@ -300,6 +300,29 @@ export const FR: Catalogue = {
   'error.resource.transfers': 'les transferts',
 
   /**
+   * Pourquoi une action est refusée (**B77-001**), en regard de `en.ts`.
+   *
+   * `{permission}` et `{module}` sont des IDENTIFIANTS — `giftCards.read`,
+   * `gift-cards` — jamais traduits : ce sont les chaînes que la plateforme
+   * utilise dans sa propre configuration, et précisément ce qu’un marchand doit
+   * citer à la personne qui administre les rôles (**B58-005**).
+   */
+  'access.denied.permissionMissing':
+    'Votre rôle n’inclut pas {permission}. Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
+  'access.denied.supportPermissionMissing':
+    'Cette session d’assistance a été ouverte sans {permission} : elle ne peut pas faire cela.',
+  'access.denied.supportSessionExpired':
+    'Cette session d’assistance a expiré ou a été révoquée. Ouvrez-en une nouvelle pour continuer.',
+  'access.denied.noStoreContext': 'Choisissez d’abord une boutique — cette action appartient à l’une d’elles.',
+  'access.denied.storeMismatch':
+    'Cela appartient à une autre boutique. Basculez vers celle-ci et réessayez.',
+  'access.denied.moduleDisabledPlatform':
+    '{module} est désactivé pour tout le monde en ce moment. Rien à changer de votre côté.',
+  'access.denied.moduleDisabledStore': '{module} n’est pas activé pour cette boutique.',
+  'access.denied.notEntitled': 'Le forfait de cette boutique n’inclut pas {module}.',
+
+
+  /**
    * Le kit et les panneaux de l’Entity Toolkit (**B72-004**), en regard de
    * `en.ts`.
    *

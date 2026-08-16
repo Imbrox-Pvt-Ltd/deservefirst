@@ -10,7 +10,7 @@ import { storePaths } from '@deservefirst/contracts';
 
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type {
   BlogPostDto,
   BlogPostSeoDto,
@@ -58,7 +58,7 @@ export default async function BlogPostDetail({
         pageTitle="nav.store.blogPosts"
         title="error.load"
         resource="error.resource.post"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         backUrl={storePaths.articles(handle)}
       />
     );

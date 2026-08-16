@@ -8,7 +8,7 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
-import { apiFetch, isNotFound } from '../../../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../../lib/types';
 
 export default async function EntryDetail({
@@ -38,7 +38,7 @@ export default async function EntryDetail({
         pageTitle="nav.store.metaobjects"
         title="error.load"
         resource="error.resource.entry"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

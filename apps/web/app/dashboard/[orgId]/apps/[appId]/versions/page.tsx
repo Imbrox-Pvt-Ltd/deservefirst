@@ -10,7 +10,7 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppVersions } from '../../../../../../components/AppVersions';
 import { ErrorState } from '../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { AppScopeDto, AppVersionDto, PartnerAppDto } from '../../../../../../lib/types';
 
 export default async function DeveloperAppVersionsPage({
@@ -47,7 +47,7 @@ export default async function DeveloperAppVersionsPage({
         pageTitle="error.page.versions"
         title="error.load"
         resource="error.resource.appVersions"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

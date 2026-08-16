@@ -12,7 +12,7 @@ import {
   type PageHistoryEntry,
   type PageRevisionEntry,
 } from '../../../../../components/PageEditor';
-import { apiFetch, isNotFound } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type {
   FileDto,
   PageDto,
@@ -108,7 +108,7 @@ export default async function PageDetail({
         pageTitle="nav.store.pages"
         title="error.load"
         resource="error.resource.page"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

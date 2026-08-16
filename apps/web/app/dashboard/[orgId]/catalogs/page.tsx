@@ -8,7 +8,7 @@
  * Layer: web.
  */
 
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { CatalogList } from '../../../../components/CatalogList';
 import { ErrorState } from '../../../../components/ErrorState';
 import type { CatalogDto, PartnerSummaryDto } from '../../../../lib/types';
@@ -47,7 +47,7 @@ export default async function CatalogsPage({
         pageTitle="nav.developer.catalogs"
         title="error.load"
         resource="error.resource.catalogs"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

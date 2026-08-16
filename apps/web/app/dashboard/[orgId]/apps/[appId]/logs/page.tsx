@@ -13,7 +13,7 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppLogs, type AppLogsDto } from '../../../../../../components/AppLogs';
 import { ErrorState } from '../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 
 export default async function DeveloperAppLogsPage({
   params,
@@ -59,7 +59,7 @@ export default async function DeveloperAppLogsPage({
         pageTitle="error.page.appLogs"
         title="error.load"
         resource="error.resource.appLog"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

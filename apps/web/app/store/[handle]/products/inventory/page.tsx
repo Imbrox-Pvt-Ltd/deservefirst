@@ -11,7 +11,7 @@
 
 import { InventoryList } from '../../../../../components/InventoryList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, withSearch } from '../../../../../lib/api';
+import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 import type { InventoryLevelDto, LocationDto } from '../../../../../lib/types';
 
@@ -74,7 +74,7 @@ export default async function InventoryPage({
         pageTitle="nav.store.inventory"
         title="error.load"
         resource="error.resource.inventory"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

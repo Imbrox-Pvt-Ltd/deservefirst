@@ -11,7 +11,7 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppHealth } from '../../../../../../../components/AppHealth';
 import { ErrorState } from '../../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 import type { AppHealthDto, PartnerAppDto } from '../../../../../../../lib/types';
 
 export default async function DeveloperAppHealthPage({
@@ -40,7 +40,7 @@ export default async function DeveloperAppHealthPage({
         pageTitle="error.page.apiHealth"
         title="error.load"
         resource="error.resource.appApiHealth"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }

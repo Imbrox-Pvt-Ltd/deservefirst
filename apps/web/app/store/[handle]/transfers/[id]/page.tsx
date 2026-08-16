@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
 import { transferLines } from '../../../../../lib/receiving';
-import { apiFetch, isNotFound, withSearch } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
 import type { LocationDto, TransferDto } from '../../../../../lib/types';
 
 export default async function TransferPage({
@@ -63,7 +63,7 @@ export default async function TransferPage({
         pageTitle="nav.store.transfers"
         title="error.load"
         resource="error.resource.transfer"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
         hint="error.hint.temporary"
       />
     );

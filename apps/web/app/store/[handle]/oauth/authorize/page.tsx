@@ -13,7 +13,7 @@ import { redirect } from 'next/navigation';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
 
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, refusal } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 import { AppConsent } from '../../../../../components/AppConsent';
 import { ErrorState } from '../../../../../components/ErrorState';
@@ -101,7 +101,7 @@ export default async function AuthorizePage({
       <ErrorState
         pageTitle="error.page.installApp"
         title="error.install.refused"
-        message={error instanceof Error ? error.message : 'error.install.notStarted'}
+        {...refusal(error)}
         backUrl={`/store/${handle}/settings/apps`}
       />
     );

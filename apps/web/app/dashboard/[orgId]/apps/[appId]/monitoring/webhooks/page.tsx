@@ -14,7 +14,7 @@ import {
   type AppWebhookMonitoringDto,
 } from '../../../../../../../components/AppWebhookMonitoring';
 import { ErrorState } from '../../../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 
 export default async function DeveloperAppWebhooksPage({
   params,
@@ -41,7 +41,7 @@ export default async function DeveloperAppWebhooksPage({
         pageTitle="error.page.webhooks"
         title="error.load"
         resource="error.resource.appWebhooks"
-        message={error instanceof Error ? error.message : 'error.unknown'}
+        {...refusal(error)}
       />
     );
   }
