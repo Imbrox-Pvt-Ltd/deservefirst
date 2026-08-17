@@ -85,8 +85,8 @@ export function CreateOrganization() {
     return (
       <AuthShell
         brandName={BRAND}
-        title={`What is your main focus as a ${BRAND} partner?`}
-        subtitle="We use this to suggest resources and training."
+        title={t('partner.focus.question', { brand: BRAND })}
+        subtitle="auth.organization.goal.sub"
         pageNote={
           <>
             {t('createOrg.notOwner')}{' '}
@@ -120,7 +120,7 @@ export function CreateOrganization() {
       <AuthShell
         brandName={BRAND}
         title={t('createOrg.location')}
-        subtitle="This sets your payout region and the tax rules that apply."
+        subtitle="auth.organization.region.sub"
       >
         <BlockStack gap="400">
           <Select
@@ -152,7 +152,7 @@ export function CreateOrganization() {
     <AuthShell
       brandName={BRAND}
       title={t('createOrg.contact')}
-      subtitle="We use this to create your organization. You can change it later in settings."
+      subtitle="auth.organization.name.sub"
     >
       <form
         onSubmit={(event) => {

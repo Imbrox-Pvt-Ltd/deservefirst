@@ -38,10 +38,10 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
     });
 
   return (
-    <Page title="Partner accounts">
+    <Page title={t('page.partnerAccounts')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not create that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

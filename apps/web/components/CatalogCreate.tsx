@@ -46,13 +46,13 @@ export function CatalogCreate({ orgId }: { orgId: string }) {
 
   return (
     <Page
-      title="Create catalog"
+      title={t('page.createCatalog')}
       narrowWidth
       backAction={{ content: 'Catalogs', url: developerPaths.catalogs(orgId) }}
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="That did not work">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

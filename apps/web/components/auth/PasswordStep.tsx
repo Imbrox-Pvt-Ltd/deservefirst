@@ -73,7 +73,7 @@ export function PasswordStep({
   });
 
   return (
-    <AuthShell brandName={BRAND} title="Log in" subtitle={email} pageNote={NEED_HELP}>
+    <AuthShell brandName={BRAND} title={t('auth.login')} subtitle={email} pageNote={NEED_HELP}>
       <form
         onSubmit={(event) => {
           event.preventDefault();

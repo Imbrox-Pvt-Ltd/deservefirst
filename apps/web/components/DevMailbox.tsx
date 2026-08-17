@@ -11,17 +11,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import type { CapturedMail } from '../app/dev/mail/page';
 
@@ -38,10 +28,12 @@ function when(iso: string): string {
 }
 
 export function DevMailbox({ messages }: { messages: readonly CapturedMail[] | null }) {
+  const t = useTranslate();
+
   if (messages === null) {
     return (
-      <Page title="Developer mailbox" narrowWidth>
-        <Banner tone="critical" title="Not available">
+      <Page title={t('page.developerMailbox')} narrowWidth>
+        <Banner tone="critical" title={t('banner.mailbox.unavailable')}>
           <Text as="p" variant="bodyMd">
             This exists only while email is captured locally. A real transport is configured, or
             the API is not running — either way the messages here would be real mail to real
@@ -54,8 +46,8 @@ export function DevMailbox({ messages }: { messages: readonly CapturedMail[] | n
 
   return (
     <Page
-      title="Developer mailbox"
-      subtitle="Messages the local transport captured instead of sending. Newest first."
+      title={t('page.developerMailbox')}
+      subtitle={t('page.developerMailbox.sub')}
       narrowWidth
     >
       <BlockStack gap="400">

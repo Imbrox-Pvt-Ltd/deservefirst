@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, Link, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { partnerPaths } from '@deservefirst/contracts';
 
 export interface PartnerSettingsProps {
@@ -34,8 +34,10 @@ export function PartnerSettings({
 }: PartnerSettingsProps) {
   const mayManageStaff = permissions.includes('partner.staff.manage');
 
+  const t = useTranslate();
+
   return (
-    <Page title="Settings" subtitle={`Settings for ${partnerName}`}>
+    <Page title={t('nav.partner.settings')} subtitle={t('page.partnerSettings.sub', { name: partnerName })}>
       <BlockStack gap="400">
         <Card>
           <Box padding="600">

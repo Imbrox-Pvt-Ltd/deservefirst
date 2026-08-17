@@ -50,7 +50,7 @@ export default async function InvitationPage({
   return (
     <AuthShell
       brandName={platformName}
-      title="That invitation did not work"
+      title="auth.invitationFailed"
       subtitle={preview.error}
       pageNote="Need help? Contact whoever invited you."
     >

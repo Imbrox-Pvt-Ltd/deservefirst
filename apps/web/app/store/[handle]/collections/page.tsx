@@ -81,7 +81,7 @@ export default async function CollectionsPage({
 
     return (
       <EntityList
-        title="Collections"
+        title="nav.store.collections"
         handle={handle}
         urlSegment="collections"
         resourceName={{ singular: 'collection', plural: 'collections' }}

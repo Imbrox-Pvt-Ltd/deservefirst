@@ -93,7 +93,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not save this segment">
+          <Banner tone="critical" title={t('state.saveFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

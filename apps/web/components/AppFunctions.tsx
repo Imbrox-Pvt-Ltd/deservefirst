@@ -80,7 +80,7 @@ export function AppFunctions({
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="This function was not deployed">
+          <Banner tone="critical" title={t('banner.apps.notDeployed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
@@ -179,7 +179,7 @@ export function AppFunctions({
               </Banner>
             ) : null}
 
-            <Banner tone="info" title="What the sandbox allows">
+            <Banner tone="info" title={t('banner.apps.sandbox')}>
               <BlockStack gap="100">
                 <Text as="p" variant="bodySm">
                   Your module may import <code>deservefirst.log</code> and{' '}

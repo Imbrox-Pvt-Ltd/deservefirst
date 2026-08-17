@@ -261,7 +261,7 @@ export function RequestDetail({
   return (
     <DetailScreen
       title={current.reference}
-      subtitle={`${current.currency} · version ${current.version}`}
+      subtitle={t('page.currencyVersion.sub', { currency: current.currency, version: current.version })}
       backAction={{ onAction: () => router.push(`/store/${handle}/requests`) }}
       sections={sections}
       dirty={false}

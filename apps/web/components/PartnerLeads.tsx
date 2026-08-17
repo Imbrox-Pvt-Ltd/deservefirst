@@ -16,7 +16,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, EmptyState, InlineStack, Page, Tag, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, EmptyState, InlineStack, Page, Tag, Text, useTranslate } from '@deservefirst/ui';
 import { PARTNER_LEAD_KINDS, type PartnerLeadKind } from '@deservefirst/contracts';
 
 /** How each kind reads to a person; the contract carries the identifier only. */
@@ -31,10 +31,12 @@ export interface PartnerLeadsProps {
 }
 
 export function PartnerLeads(_props: PartnerLeadsProps) {
+  const t = useTranslate();
+
   return (
     <Page
-      title="Sales"
-      subtitle="Merchants you have referred, and what came of them"
+      title={t('nav.partner.sales')}
+      subtitle={t('page.partnerLeads.sub')}
     >
       <BlockStack gap="400">
         <Card padding="0">

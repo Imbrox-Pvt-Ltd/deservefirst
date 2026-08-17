@@ -17,18 +17,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineGrid,
-  InlineStack,
-  Layout,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, BlockStack, Box, Button, Card, InlineGrid, InlineStack, Layout, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { formatMoney, type OrderDto, type OrderLineDto } from '../lib/types';
 
@@ -75,16 +64,24 @@ function placedAt(value: string | null): string {
   });
 }
 
-/** A card for something the model does not carry yet. */
+/**
+ * A card for something the model does not carry yet.
+ *
+ * Both props are KEYS. The title became one in Batch 81 and the body followed
+ * in the same batch rather than the next: a French section heading sitting on
+ * top of an English paragraph is a worse screen than either half alone, and
+ * these four sentences live only here, so there was nothing to co-ordinate.
+ */
 function NotStoredYet({ title, what }: { title: string; what: string }) {
+  const t = useTranslate();
   return (
     <Card>
       <BlockStack gap="200">
         <Text as="h2" variant="headingMd">
-          {title}
+          {t(title)}
         </Text>
         <Text as="p" variant="bodyMd" tone="subdued">
-          {what}
+          {t(what)}
         </Text>
       </BlockStack>
     </Card>
@@ -101,6 +98,8 @@ export function OrderDetail({
   /** Null when the read failed, which is different from an order with none. */
   lines: readonly OrderLineDto[] | null;
 }) {
+  const t = useTranslate();
+
   return (
     <Page
       title={order.reference}
@@ -122,19 +121,19 @@ export function OrderDetail({
           <BlockStack gap="400">
             {lines === null ? (
               <NotStoredYet
-                title="Products"
-                what="This order's items could not be read just now. The order itself is unaffected."
+                title="nav.store.products"
+                what="order.items.unreadable"
               />
             ) : lines.length === 0 ? (
               <NotStoredYet
-                title="Products"
-                what="This order has no items recorded against it."
+                title="nav.store.products"
+                what="order.items.none"
               />
             ) : (
               <Card>
                 <BlockStack gap="300">
                   <Text as="h2" variant="headingMd">
-                    Products
+                    {t('nav.store.products')}
                   </Text>
                   {lines.map((line) => (
                     <InlineGrid columns="1fr auto" gap="200" key={line.id}>
@@ -164,7 +163,7 @@ export function OrderDetail({
             <Card>
               <BlockStack gap="400">
                 <Text as="h2" variant="headingMd">
-                  Payment
+                  {t('order.section.payment')}
                 </Text>
 
                 {/**
@@ -263,7 +262,7 @@ export function OrderDetail({
             <Card>
               <BlockStack gap="300">
                 <Text as="h2" variant="headingMd">
-                  Customer
+                  {t('order.section.customer')}
                 </Text>
                 <BlockStack gap="100">
                   <Text as="p" variant="bodyMd" breakWord>
@@ -284,7 +283,7 @@ export function OrderDetail({
               <Card>
                 <BlockStack gap="200">
                   <Text as="h2" variant="headingMd">
-                    Shipping address
+                    {t('order.section.shippingAddress')}
                   </Text>
                   {/* One line per part, skipping the ones nobody filled in —
                       a blank line reads as missing data rather than as an
@@ -308,14 +307,14 @@ export function OrderDetail({
               </Card>
             ) : (
               <NotStoredYet
-                title="Shipping address"
-                what="This order has no address on it. One is captured at checkout."
+                title="order.section.shippingAddress"
+                what="order.address.none"
               />
             )}
 
             <NotStoredYet
-              title="Notes and tags"
-              what="Not available until orders can be edited, which is Phase 3."
+              title="order.section.notesAndTags"
+              what="order.notes.notYet"
             />
           </BlockStack>
         </Layout.Section>

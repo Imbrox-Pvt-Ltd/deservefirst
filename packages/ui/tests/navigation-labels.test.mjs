@@ -1105,3 +1105,141 @@ test('the state vocabulary is in both catalogues, and shared shapes share keys',
   assert.equal(fr('state.import.drafts.one'), '1 produit importé comme brouillon.');
   assert.equal(fr('state.import.drafts.many', { count: 4 }), '4 produits importés comme brouillons.');
 });
+
+// --- the titles a screen writes in its own markup (B73-003) -------------------
+
+/**
+ * Screens whose markup titles are done, by batch.
+ *
+ * A second finished-list, and deliberately not merged with `FINISHED_SCREENS`:
+ * that one means a whole screen is migrated, and a title without its state or
+ * its refusals is not a finished screen. This one means exactly what it says —
+ * every `title=` / `subtitle=` / `placeholder=` in these files is either a key
+ * or a tenant sample. It grows per pack; when it holds every file it becomes
+ * the repo-wide rule, with nothing to delete.
+ */
+const TITLED_FILES_EXCLUDED = [
+  // Server components: the kit's `Page` renders `{title}` raw, and a hook is
+  // not available in a page. Dated (**B81-001**) rather than fixed by widening
+  // a primitive every screen draws.
+  'apps/web/app/store/[handle]/content/blogs/page.tsx',
+  'apps/web/app/account/security/page.tsx',
+];
+
+/**
+ * Tenant-shaped samples, told apart by what they ARE rather than by a list.
+ *
+ * A `placeholder` that shows the merchant what to type is an example of THEIR
+ * data — a product name, a SKU, a currency code, a store name, a path on their
+ * own storefront. Translating those invents French data this store does not
+ * have (**B67-003**). Everything in that position is a sample, which is why
+ * this rule checks the ATTRIBUTE rather than the words.
+ *
+ * With ONE known exception, dated rather than hidden (**B81-004**): the theme
+ * editor's two resource pickers write `Search ${noun}s by name or handle` —
+ * chrome, not a sample, and blanket-skipping `placeholder` lets it through.
+ * They are left because the placeholder is two of TWELVE sentences those two
+ * files assemble the same way (`Add ${noun}`, `This store has no ${noun}s
+ * yet.`), all of them pluralising an English noun by appending an `s`, which
+ * no catalogue can do. Keying two of the twelve would make the screen look
+ * migrated and translate none of it.
+ */
+const SAMPLE_ATTRIBUTES = new Set(['placeholder']);
+
+test('no screen writes an English title into its own markup', () => {
+  /**
+   * **B73-003**, dated by Batch 73 and left standing by Batches 74 and 80 —
+   * each of which keyed a layer this one could not see. Batch 80 took the
+   * English a component holds in STATE; these are the strings it writes in
+   * markup, on the same screens, on the same visit.
+   *
+   * The register said 37 Banner / 23 Page / 9 placeholder. Attributing each
+   * hit to the element that owns it found **92 across 57 files**, and two
+   * things the count could not say: **thirty** of them belong to `AuthShell`,
+   * `EntityList`, `SettingsCard` and an order-detail section header rather than
+   * to Banner or Page, and **all six** placeholders are tenant samples that
+   * must stay English. A third of the gap was never work.
+   *
+   * Deliberately NOT an extension of **B80-001**: that rule reads state
+   * setters, this one reads JSX attributes, and merging them would produce one
+   * rule with two exemption lists instead of two rules with none.
+   */
+  const OPEN = /<([A-Z][A-Za-z]*)\b/g;
+  const excluded = new Set(TITLED_FILES_EXCLUDED);
+
+  const offenders = [];
+  for (const file of webSources()) {
+    const relative = file.slice(ROOT.length);
+    if (excluded.has(relative)) continue;
+    const source = code(readFileSync(file, 'utf8'));
+
+    for (const tag of source.matchAll(OPEN)) {
+      let i = tag.index + tag[0].length;
+      let depth = 0;
+      for (; i < source.length; i += 1) {
+        const char = source[i];
+        if (char === '{') depth += 1;
+        else if (char === '}') depth -= 1;
+        else if (char === '>' && depth === 0) break;
+      }
+
+      for (const attr of source.slice(tag.index, i).matchAll(/\b(title|subtitle|placeholder)="([^"]+)"/g)) {
+        if (SAMPLE_ATTRIBUTES.has(attr[1])) continue;
+        if (!/[A-Za-z]{2}/.test(attr[2]) || KEY_SHAPED.test(attr[2])) continue;
+        offenders.push(`${relative}: <${tag[1]} ${attr[1]}="${attr[2]}">`);
+      }
+
+      /**
+       * The same three attributes, ASSEMBLED rather than written.
+       *
+       * The quoted-string half of this rule went green while sixteen titles
+       * still said `Welcome to ${storeName}`, `Continue to ${BRAND}`,
+       * `${count} variants will be removed` — every one of them English, on
+       * the working path, one backtick away from a rule that claimed the
+       * screens were done. A green rule that cannot see a third of its own
+       * subject is worse than no rule, so it reads templates too.
+       *
+       * What survives is the shape with no prose in it — `/${handle} ·
+       * ${version}`, `${currency} · ${code}` — a line assembled out of the
+       * merchant's own values and punctuation, which has no English to move.
+       */
+      for (const attr of source.slice(tag.index, i).matchAll(/\b(title|subtitle|placeholder)=\{([^}]*`[^`]*`[^}]*)\}/g)) {
+        if (SAMPLE_ATTRIBUTES.has(attr[1])) continue;
+        const words = attr[2].replace(/\$\{[^}]*\}/g, ' ');
+        if (!/[A-Za-z]{2,}\s+\S|^\s*[A-Z][a-z]+\s*$/.test(words)) continue;
+        offenders.push(`${relative}: <${tag[1]} ${attr[1]}={\`${attr[2]}\`}>`);
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'these titles are English on a French screen');
+});
+
+test('a title that says what a body already says shares its key', () => {
+  /**
+   * The arithmetic that keeps this a migration rather than a rename.
+   *
+   * Nineteen Banner titles were the summary above a body Batch 80 had already
+   * keyed — `Could not save` over `state.saveFailed`, `Saved` over
+   * `state.saved`. They reuse those keys. Growing `banner.saveFailed` beside
+   * `state.saveFailed` would have been two vocabularies for one sentence, and
+   * the second one drifts.
+   */
+  const banners = new Set();
+  for (const file of webSources()) {
+    for (const match of code(readFileSync(file, 'utf8')).matchAll(/title=\{t\('([a-z][a-zA-Z.]+)'\)\}/g)) {
+      banners.add(match[1]);
+    }
+  }
+
+  assert.ok(banners.has('state.saveFailed'), 'the save banner must reuse the state key');
+  assert.ok(banners.has('state.actionFailed'), 'and so must the generic one');
+  assert.ok(banners.has('state.saved'), 'and the success one');
+  assert.ok(!banners.has('banner.saveFailed'), 'a parallel title vocabulary is the defect, not the fix');
+
+  // Every key any title asks for exists in both catalogues.
+  for (const key of banners) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+});

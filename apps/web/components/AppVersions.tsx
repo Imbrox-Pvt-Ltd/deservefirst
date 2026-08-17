@@ -81,12 +81,12 @@ export function AppVersions({
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not do that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
-        <Banner tone="info" title="What merchants install">
+        <Banner tone="info" title={t('banner.apps.merchantsInstall')}>
           <Text as="p">
             {live
               ? `Everyone installing this app now gets ${live.name}. Merchants already on an older version stay there until a wider release asks them again.`

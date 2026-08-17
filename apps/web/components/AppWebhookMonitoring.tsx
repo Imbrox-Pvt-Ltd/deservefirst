@@ -15,15 +15,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  BlockStack,
-  Card,
-  IndexTable,
-  InlineStack,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, BlockStack, Card, IndexTable, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 export interface AppWebhookSubscriptionDto {
   readonly id: string;
@@ -64,10 +56,12 @@ export function AppWebhookMonitoring({
 }) {
   const { subscriptions, deliveries } = monitoring;
 
+  const t = useTranslate();
+
   return (
     <Page
-      title="Webhooks"
-      subtitle={`What ${monitoring.appName} asked to hear about, and whether it heard`}
+      title={t('error.page.webhooks')}
+      subtitle={t('page.app.webhooks.sub', { name: monitoring.appName })}
       backAction={{ content: 'App', url: backUrl }}
       fullWidth
     >

@@ -59,23 +59,23 @@ Binding in standards §2.2 dual tracks, §3.5–§3.20, **§4.4 / §4.4.2–§4.
 
 | Field | Value |
 |---|---|
-| **Batch ID** | `80` |
-| **Title** | ≥20h: English held in STATE, not markup — B74-001 |
-| **Status** | `WAITING_ANALYST_VERIFY` — Batch 80 delivered; see `docs/parity/handoff/BLOCK-B.md` |
-| **Gaps in scope** | **B74-001** (13 English state literals; `setBusy(\`Uploading ${file.name}…\`)` on Files). Preserve 8 `access.denied.*`, 72 `error.*`, 55 `redirect.*`, 43 `kit.*` / `panel.*`, 22 `chrome.*`, gender-neutral `kit.selectAll` / `list.empty*` / `list.selected.*`, `FINISHED_SCREENS`, nav `labelKey`, Banner `wordKey`, Spinner `kit.loading`, DiscountRuleError `reason`+`params`, redirect `reason`+`params`, access 403 `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found Accept-Language-only, checkout chrome, five handle units, five sitemaps, French ErrorState, French 403. **B68-003** header must not decide a store URL. **B69-004** protocol English stays dated. **B72-003** `partners` wordmark stays dated. **B73-003** working-path screen titles stay dated. **B78-001** token 403s stay a decision. Products select-all is now **Sélectionner l’ensemble des produits**. |
-| **Detail brief** | `docs/parity/batches/BATCH-80-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
+| **Batch ID** | `81` |
+| **Title** | ≥20h: working-path markup titles — B73-003 |
+| **Status** | `WAITING_ANALYST_VERIFY` — Batch 81 coding agent done; see `docs/parity/handoff/BLOCK-B.md` |
+| **Gaps in scope** | **B73-003** (37 Banner `title=` / 23 Page `title=` / 9 `placeholder=` — count is a hypothesis). Preserve 21 `state.*`, 8 `access.denied.*`, 72 `error.*`, 55 `redirect.*`, 43 `kit.*` / `panel.*`, 22 `chrome.*`, gender-neutral `kit.selectAll` / `list.empty*` / `list.selected.*`, `FINISHED_SCREENS`, nav `labelKey`, Banner `wordKey`, Spinner `kit.loading`, DiscountRuleError `reason`+`params`, redirect `reason`+`params`, access 403 `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found Accept-Language-only, checkout chrome, five handle units, five sitemaps, French ErrorState, French 403, Files `state.upload.busy`. **B68-003** header must not decide a store URL. **B69-004** protocol English stays dated. **B72-003** `partners` wordmark stays dated. **B78-001** token 403s stay a decision. Products select-all stays **Sélectionner l’ensemble des produits**. Tenant samples stay English (**B67-003**). |
+| **Detail brief** | `docs/parity/batches/BATCH-81-AGENT-BRIEF.md` (**hour budget ≥20h binding**) |
 | **Gap register** | `docs/parity/GAP-REGISTER.md` |
 | **Standards** | §2.2, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, §3.5–§3.20, **§3.6.1 ≥~20h**, **§4.10 / R30**, ADR 0002 · ADR 0007 · §9.20–§9.24 |
-| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill the rest of admin French (136 absent); machine-fill **B73-003** working-path titles; translating token-audience 403s (**B78-001**); undeclared hook keys; Blogs nav; B52-004; gift-card E2E; translating protocol `Not found` / `405` (**B69-004**); translating `partners` (**B72-003**); example placeholders (`Linen apron`, `/pages/summer-sale`); B51-003; B45-001; a third shopper catalogue; granting `discounts.manage` / `giftCards.manage` / `giftCards.read`; restoring « tous les {plural} » |
+| **Out of scope** | Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); machine-fill the rest of admin French (136 absent) as a dump; translating token-audience 403s (**B78-001**); undeclared hook keys; Blogs nav; B52-004; gift-card E2E; translating protocol `Not found` / `405` (**B69-004**); translating `partners` (**B72-003**); tenant samples (`Linen apron`, `AP-01`, `GBP`, `My Store`); B51-003; B45-001; a third shopper catalogue; granting `discounts.manage` / `giftCards.manage` / `giftCards.read`; restoring « tous les {plural} » |
 
-**Previous batch:** `79` — **ACCEPT** B77-002 closed (five gender-neutral sentences; Products **Sélectionner l’ensemble des produits**); B79-001 detector; B74-001 / B73-003 / B78-001 dated. Wall claimed **~11m** (A complete → not R9).  
-**Queued next after 80:** other screen titles **B73-003**; gift cards still wait on **B52-004**; metaobject route **B64-003** (needs a route first); protocol English **B69-004** and token 403s **B78-001** stay decisions.  
+**Previous batch:** `80` — **ACCEPT** B74-001 closed (21 `state.*`; 81 literals → keys; Files busy « Téléversement de {name}… »); B80-001 detector; B73-003 / B78-001 dated. Wall claimed **~32m** (A complete → not R9).  
+**Queued next after 81:** remaining dated i18n (not a 136-key dump); gift cards still wait on **B52-004**; metaobject route **B64-003** (needs a route first); protocol English **B69-004** and token 403s **B78-001** stay decisions.  
 **Human 2026-08-14:** proceed — finalize modules one by one. When a pack opens a surface, the next finishes it.  
 **Human 2026-08-13 (plan):** finish remaining entities **one by one**. After blogs the handle-addressed core URL shape is complete. Batch 64: policies kind-addressed forever.  
 **Human 2026-08-09 (sizing):** ≥~20h floor from Batch 25.  
-**Analyst note:** Batches 31–79 walls all ≪20h — human should revisit §3.6.1 (**49 packs** under floor).
+**Analyst note:** Batches 31–80 walls all ≪20h — human should revisit §3.6.1 (**50 packs** under floor).
 
-**Analyst 2026-08-16 Batch 79 ACCEPT:** French Products **Sélectionner l’ensemble des produits**; filtered empty **Pas de commandes correspondant**. Cart evil **303 `/cart`**; Paiement + TENOFF Remise. State literals still dated → Batch 80. See `BLOCK-D.md`.
+**Analyst 2026-08-16 Batch 80 ACCEPT:** Files `setBusy(t('state.upload.busy', { name }))`; 21 `state.*`; French Products still **Sélectionner l’ensemble des produits**. Cart evil **303 `/cart`**; Paiement + TENOFF Remise. Markup titles still dated → Batch 81. See `BLOCK-D.md`.
 
 ---
 
@@ -86,17 +86,17 @@ You are the **senior implementer**. Not the analyst.
 ### Required reading
 
 1. Current batch table  
-2. `docs/parity/batches/BATCH-80-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, **B74-001**)  
+2. `docs/parity/batches/BATCH-81-AGENT-BRIEF.md` (entire — streams A–H, **≥20h**, **B73-003**)  
 3. Standards §2, §2.1, **§3.6.1**, **§3.5.2**, **§3.15 / R25**, **§4.11 / R33**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, §4.6, §5–§6, **§9.20–§9.24**  
 4. ADR 0002 · ADR 0007  
-5. Do not regress Batch 79 gender-neutral kit / B79-001 / Batch 78 403 / 8 `access.denied.*` / B78-002 / Batch 77 ErrorState / 72 `error.*` / B77-003 / Batch 76 redirects chrome / `FINISHED_SCREENS` / Batch 75 `redirect.*` refusals / Batch 74 kit / Banner `wordKey` / Spinner `kit.loading` / Batch 72 frame `chrome.*` / Batch 71 nav `labelKey` / Batch 70 DiscountRuleError keys / Batch 69 cart `return_to` / Batch 68 store-not-found / Batch 67 checkout chrome / five handle units / B68-003 / B69-004 / B72-003 / B73-003 / B74-002 / B75-001 / B77-001 / B77-002 / B78-001  
+5. Do not regress Batch 80 state keys / B80-001 / Batch 79 gender-neutral kit / B79-001 / Batch 78 403 / 8 `access.denied.*` / B78-002 / Batch 77 ErrorState / 72 `error.*` / B77-003 / Batch 76 redirects chrome / `FINISHED_SCREENS` / Batch 75 `redirect.*` refusals / Batch 74 kit / Banner `wordKey` / Spinner `kit.loading` / Batch 72 frame `chrome.*` / Batch 71 nav `labelKey` / Batch 70 DiscountRuleError keys / Batch 69 cart `return_to` / Batch 68 store-not-found / Batch 67 checkout chrome / five handle units / B68-003 / B69-004 / B72-003 / B74-001 / B74-002 / B75-001 / B77-001 / B77-002 / B78-001  
 
-### Implementation rules (Batch 80)
+### Implementation rules (Batch 81)
 
 1. Follow **hour-budget streams A–H** — planned work **≥ ~20h**.  
-2. **Stream A:** the 13 English state literals become keys. Shared shapes share keys. Merchant-typed names are `{params}`. Write the detector first. Prove a French Files busy line no longer announces **Uploading …**. English locale unchanged. Restore locale.  
-3. **Stream B:** do not translate token 403s (**B78-001**). Do not machine-fill **B73-003**. Do not restore « tous les ». Do not translate `partners`. Do not machine-fill 136 admin keys.  
-4. Preserve 8 `access.denied.*`, 72 `error.*`, 55 `redirect.*`, 43 `kit.*` / `panel.*`, 22 `chrome.*`, gender-neutral kit/list sentences, nav `labelKey`, DiscountRuleError `reason`+`params`, redirect `reason`+`params`, access 403 `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found FR/EN, French checkout chrome + TENOFF + `notValid` bilingual + Request keys + five handle units + five sitemaps + French ErrorState + French 403 + B67-003 + B68-003 + B69-004 + B72-003 + B73-001 + B73-004 + B74-002 + B75-001 + B76-001 + B77-001 + B77-002 + B77-003 + B78-002 + B79-001.  
+2. **Stream A:** Banner `title=` / Page `title=` / `placeholder=` English becomes keys. Shared shapes share keys. Tenant samples stay English. Write the detector first. Prove a French working-path title or placeholder no longer announces platform English. English locale unchanged. Restore locale. Scope the rewrite to those attributes (file-wide replacement broke eight screens in Batch 80).  
+3. **Stream B:** do not translate token 403s (**B78-001**). Do not machine-fill the remaining 136 admin keys as a dump. Do not restore « tous les ». Do not translate `partners`. Do not widen **B80-001** onto markup.  
+4. Preserve 21 `state.*`, 8 `access.denied.*`, 72 `error.*`, 55 `redirect.*`, 43 `kit.*` / `panel.*`, 22 `chrome.*`, gender-neutral kit/list sentences, nav `labelKey`, DiscountRuleError `reason`+`params`, redirect `reason`+`params`, access 403 `reason`+`params`, cart `return_to` **303 `/cart`**, localization **303 /**, store-not-found FR/EN, French checkout chrome + TENOFF + `notValid` bilingual + Request keys + five handle units + five sitemaps + French ErrorState + French 403 + Files `state.upload.busy` + B67-003 + B68-003 + B69-004 + B72-003 + B73-001 + B73-004 + B74-001 + B74-002 + B75-001 + B76-001 + B77-001 + B77-002 + B77-003 + B78-002 + B79-001 + B80-001.  
 5. **Any new refusal → reason+params+en/fr+UI t() same batch (§9.24) or REJECT R32.** Catalogue tests assert against EN/FR directly (**B71-002**). A `{param}` must not carry platform-written English (**B58-005**).  
 6. If wall **&lt; 10h**, list skipped streams in BLOCK B. Write BLOCK B to `docs/parity/handoff/BLOCK-B.md`.  
 7. Do **not** enable policy `handle`. Do **not** invent a metaobject route. Do **not** add hook keys. Do **not** grant `giftCards.read` / `giftCards.manage` / `discounts.manage`. Do **not** translate protocol `Not found` / `405`. Do **not** translate `partners`. Record a real `started_at`.
@@ -119,20 +119,21 @@ You are the CODING AGENT (senior implementer) for DeserveFirst parity.
 Open and follow ONLY the section "CODING AGENT — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
-Current batch = Batch 80: ≥~20h — English held in STATE, not markup (B74-001)
-(state literals through keys; merchant-typed names as {params}; do not grant roles; do not translate partners or token 403s; do not machine-fill B73-003; do not restore tous les).
+Current batch = Batch 81: ≥~20h — working-path markup titles (B73-003)
+(Banner title= / Page title= / placeholder= through keys; tenant samples stay English; do not grant roles; do not translate partners or token 403s; do not restore tous les; do not dump 136 admin keys).
 
 Do NOT follow BLOCK C or BLOCK D. Do NOT act as analyst.
 
-≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-80-AGENT-BRIEF.md.
-Land ONE centerpiece: a French Files busy line no longer announces Uploading …; shared shapes share keys; file name is a {param}.
-This is finishing the state-literal family Batch 74 dated. NOT gift-card apply. NOT protocol Not found. NOT working-path titles (B73-003). NOT token 403s (B78-001).
+≥ ~20 hours planned MANDATORY with hour-budget streams A–H in BATCH-81-AGENT-BRIEF.md.
+Land ONE centerpiece: a French working-path Banner title / Page title / placeholder no longer announces platform English; shared shapes share keys; tenant words stay English.
+This is finishing the markup-title family Batch 73 dated and Batch 80 left standing. NOT gift-card apply. NOT protocol Not found. NOT token 403s (B78-001). NOT a 136-key dump.
 Do NOT enable policy handle. Do NOT invent a metaobject storefront route.
 Do NOT grant giftCards.read, giftCards.manage, or discounts.manage. Do NOT add a third shopper catalogue file.
 Do NOT let Accept-Language decide a store URL (B68-003).
 Do NOT translate Not found / Method not allowed (B69-004).
 Do NOT translate the partners brand suffix (B72-003).
 Do NOT restore « tous les {plural} » (B77-002).
+Do NOT widen B80-001 onto markup titles.
 Keep product AND collection AND page AND article AND blog FR handles and all five sitemaps,
 six entity panels, AJAX locale, path-prefix model, Core translation reason/params,
 Timeline, Metafields, metafield import, Image Src SSRF, HookManager admin.menu,
@@ -142,6 +143,7 @@ French checkout chrome throughout, discount notValid bilingual, TENOFF still app
 admin DiscountRuleError reason+params on the wire, nav labelKey still resolving,
 frame chrome still Rechercher, Products list still Vues / Sélectionner l’ensemble des produits,
 French ErrorState still Impossible de charger {resource}, French 403 still Votre rôle n’inclut pas giftCards.read,
+Files busy still Téléversement de {name}…,
 cart return_to 303 /cart never off-site, localization 303 /,
 store-not-found Accept-Language only on unknown hosts (B68-001/003),
 tenant words untranslated (B67-003), fitness rule split (B67-002).
@@ -150,13 +152,13 @@ Any new merchant-visible refusal MUST ship reason+params+en/fr catalogue {placeh
 in THIS batch (§4.9.4 / §9.24) or it is REJECT R32.
 A {param} must not carry platform-written English (B58-005).
 Do not open core status filters. Do not expand API debt without migrations. Do not adopt Knex/Kysely/ORM.
-If wall < 10h, list skipped streams in BLOCK B. Record a real started_at (do not copy Batch 79).
+If wall < 10h, list skipped streams in BLOCK B. Record a real started_at (do not copy Batch 80).
 
 Use:
-- docs/parity/batches/BATCH-80-AGENT-BRIEF.md
+- docs/parity/batches/BATCH-81-AGENT-BRIEF.md
 - docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §3.5.2, §3.6.1, §3.15, §4.11, §4.9.4, §4.10, §4–§6, §9.20–§9.24
 - docs/adr/0007-owned-query-adapter.md
-- docs/parity/GAP-REGISTER.md (B74-001)
+- docs/parity/GAP-REGISTER.md (B73-003)
 
 When finished: update ACTIVE-AGENT-ISSUE.md + filled fields,
 write EXACTLY BLOCK B to docs/parity/handoff/BLOCK-B.md, reply with it.
@@ -194,13 +196,13 @@ standards_self_check: «R1–R33 … especially R5 / R25 / R33 / R22 / R30 / R32
 ## ANALYST — START HERE
 
 1. Read Current batch + **§3.5.2 / R22** + **§3.15 / R25** + **§4.11 / R33** + **§4.10 / R30** + **§4.9.4 / R32 / §9.24** + §4.6. Prefer `docs/parity/handoff/BLOCK-B.md`.  
-2. Verify chosen centerpiece (**B74-001:** a French Files busy line no longer announces **Uploading …**; shared shapes share keys; file name is a `{param}`); French Products still **Sélectionner l’ensemble des produits**; French 403 still « Votre rôle n’inclut pas giftCards.read. »; French ErrorState still Impossible de charger {resource}; working redirects page still Redirections d’URL / Cible introuvable; Products list still Vues; frame chrome still Rechercher; cart `return_to=//evil.test/x` still **303 `/cart`**; localization still **303 /**; store-not-found still Accept-Language-only; French checkout still **Paiement** throughout; TENOFF still applies; unknown code still `notValid` both languages; Request `notQuoted` not regressed; admin discount 422 still `discount.rule.*` on acme-us; redirect create still `redirect.rule.*` (not `reason: null`); nav rail still French when locale is fr-CA; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
+2. Verify chosen centerpiece (**B73-003:** a French working-path Banner `title=` / Page `title=` / `placeholder=` no longer announces platform English; shared shapes share keys; tenant samples stay English); French Products still **Sélectionner l’ensemble des produits**; French 403 still « Votre rôle n’inclut pas giftCards.read. »; French ErrorState still Impossible de charger {resource}; working redirects page still Redirections d’URL / Cible introuvable; Products list still Vues; frame chrome still Rechercher; Files busy still `t('state.upload.busy', { name })`; cart `return_to=//evil.test/x` still **303 `/cart`**; localization still **303 /**; store-not-found still Accept-Language-only; French checkout still **Paiement** throughout; TENOFF still applies; unknown code still `notValid` both languages; Request `notQuoted` not regressed; admin discount 422 still `discount.rule.*` on acme-us; redirect create still `redirect.rule.*` (not `reason: null`); nav rail still French when locale is fr-CA; five handle entities + five sitemaps not regressed; **every sitemap `<loc>` 200** if locales published.  
 3. Confirm QueryGuard not bypassed; API allowlist still 0; localization **and cart** open-redirect safe; reason/params still on wire. `Accept-Language` must not French-ify a store URL (**B68-003**). Do not grant `discounts.manage` / `giftCards.read`. Restore user locale.  
-4. Spot-check no sitemap URL that 404s/301s; no half-fake handle translation; no undeclared hook keys; SSRF intact; new refusals obey **§9.24**. A `{param}` must not carry platform-written English (**B58-005**). No third shopper catalogue. Gift-card English still dated (**B52-004**). Protocol `Not found` still dated (**B69-004**). `partners` wordmark still dated (**B72-003**). Working-path titles still dated (**B73-003**). Token 403s still a decision (**B78-001**). Do not restore « tous les ».  
+4. Spot-check no sitemap URL that 404s/301s; no half-fake handle translation; no undeclared hook keys; SSRF intact; new refusals obey **§9.24**. A `{param}` must not carry platform-written English (**B58-005**). No third shopper catalogue. Gift-card English still dated (**B52-004**). Protocol `Not found` still dated (**B69-004**). `partners` wordmark still dated (**B72-003**). Token 403s still a decision (**B78-001**). 21 `state.*` still present. Do not restore « tous les ».  
 5. **Security:** store-switch (**R22**); gift codes not logged clear; Image Src checks still hold; do not confirm which discount codes exist.  
 6. Give coder **concrete** feedback. **Analyst does not ship product code.**  
 7. Update gap register + this file.  
-8. ACCEPT → next module; REJECT → rework Batch 80 only.  
+8. ACCEPT → next module; REJECT → rework Batch 81 only.  
 9. Write **exactly BLOCK D** to `docs/parity/handoff/BLOCK-D.md` and reply with it.  
 
 ---
@@ -215,7 +217,7 @@ Open and follow ONLY the section "ANALYST — START HERE" in:
 docs/parity/ACTIVE-AGENT-ISSUE.md
 
 Obey docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md §2, §2.1, §5, §6 (esp. §3.5.2 / R22, §3.6.1 ≥20h, §3.15 / R25, §4.11 / R33, §4.10 / R30, §4.6, §4.9.4 / §9.24, §9.20–§9.24).
-Verify Batch 80 centerpiece (B74-001 — French Files busy line no longer announces Uploading; shared shapes share keys; file name is a {param}; French Products still Sélectionner l’ensemble des produits; French 403 still Votre rôle n’inclut pas giftCards.read; French ErrorState still Impossible de charger {resource}; working redirects still Redirections d’URL / Cible introuvable; Products list still Vues; frame chrome still Rechercher); cart return_to=//evil.test/x still 303 /cart; localization still 303 /; store-not-found still Accept-Language-only; French checkout still Paiement throughout; confirmation same language; TENOFF still applies; unknown code still notValid both languages; request notQuoted/notAllPriced/transitionNotAllowed; admin discount 422 still discount.rule.* on acme-us; redirect create still redirect.rule.* not reason: null; nav rail still French when locale is fr-CA; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief. No third shopper catalogue. Gift-card English stays dated. Protocol Not found stays dated. partners wordmark stays dated. B73-003 working-path titles stay dated. B78-001 token 403s stay a decision. Do not restore tous les. Accept-Language must not decide a store URL. Do not grant discounts.manage or giftCards.read. A {param} must not carry platform-written English.
+Verify Batch 81 centerpiece (B73-003 — French working-path Banner title / Page title / placeholder no longer announces platform English; shared shapes share keys; tenant samples stay English; French Products still Sélectionner l’ensemble des produits; French 403 still Votre rôle n’inclut pas giftCards.read; French ErrorState still Impossible de charger {resource}; working redirects still Redirections d’URL / Cible introuvable; Products list still Vues; frame chrome still Rechercher; Files busy still Téléversement de {name}…); cart return_to=//evil.test/x still 303 /cart; localization still 303 /; store-not-found still Accept-Language-only; French checkout still Paiement throughout; confirmation same language; TENOFF still applies; unknown code still notValid both languages; request notQuoted/notAllPriced/transitionNotAllowed; admin discount 422 still discount.rule.* on acme-us; redirect create still redirect.rule.* not reason: null; nav rail still French when locale is fr-CA; product/collection/page/article/blog handles; five sitemaps every loc 200; unpublished/scheduled articles 404 at translated URLs; six panels; AJAX locale; path locale model; Core translations; within URLs; Timeline; Metafields; metafield import; Image Src SSRF; variants + soft-delete + B47-001; HookManager; SEO; stale-redirect; header/footer; Products facets; gift-card apply; ListEngine page-2; LIVE_ARTICLE; payableMinor; pilots; wall honesty vs ≥20h brief. No third shopper catalogue. Gift-card English stays dated. Protocol Not found stays dated. partners wordmark stays dated. B78-001 token 403s stay a decision. 21 state.* stay. Do not restore tous les. Accept-Language must not decide a store URL. Do not grant discounts.manage or giftCards.read. A {param} must not carry platform-written English.
 **Security: switch stores (R22); QueryGuard not bypassed; gift codes not logged clear; SSRF checklist intact; localization AND cart open-redirect safe (no 303 to //host); Accept-Language must not decide a store URL; no sitemap URL that 404s or 301s; no half handle-translation; no undeclared hook keys; §9.24 same-batch on new refusals.** Give coder concrete feedback. Do not ship product code.
 Prefer handoff file docs/parity/handoff/BLOCK-B.md when present.
 When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply with it.
@@ -231,22 +233,30 @@ When done: write EXACTLY BLOCK D to docs/parity/handoff/BLOCK-D.md and reply wit
 
 ```
 ### PARITY_VERDICT
-batch: 80
+batch: 81
 verdict: «ACCEPT|REJECT»
 gaps_accepted: «list or none»
 gaps_rejected: «list or none»
 reject_codes: «e.g. R5, R25, R33, R30, R9, R22, R32, R10, R11 — or none»
 evidence:
-- «centerpiece French Files no longer Uploading + shared keys + name is a param + Products still Sélectionner l’ensemble des produits + French 403 still keyed + ErrorState still French + redirects still Redirections d’URL + Products still Vues + frame chrome still Rechercher + cart return_to still 303 /cart + localization still 303 / + Paiement still + TENOFF + notValid bilingual + discount.rule.* still + redirect.rule.* still + access.denied.* still + nav rail still French + request notQuoted still + five sitemaps every loc 200 + §9.24 + B58-005 + no role granted + wall vs ≥20h»
+- «centerpiece French working-path titles/placeholders no longer English + shared keys + tenant samples stay English + Products still Sélectionner l’ensemble des produits + Files still Téléversement de {name}… + French 403 still keyed + ErrorState still French + redirects still Redirections d’URL + Products still Vues + frame chrome still Rechercher + cart return_to still 303 /cart + localization still 303 / + Paiement still + TENOFF + notValid bilingual + discount.rule.* still + redirect.rule.* still + access.denied.* still + 21 state.* still + nav rail still French + request notQuoted still + five sitemaps every loc 200 + §9.24 + B58-005 + no role granted + wall vs ≥20h»
 rework_required:
 - «if REJECT: exact fix; if ACCEPT: none»
-next_action_for_coding_agent: «IDLE|REWORK batch 80|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
+next_action_for_coding_agent: «IDLE|REWORK batch 81|START next batch — paste BLOCK A from updated ACTIVE-AGENT-ISSUE.md»
 active_issue_file_updated: yes
 gap_register_updated: yes
 ### END_PARITY_VERDICT
 ```
 
 ---
+
+## Analyst filled fields (Batch 80 — ACCEPT)
+
+| Field | Value |
+|---|---|
+| Verdict | **ACCEPT** |
+| Evidence | Source `FilesLibrary` `setBusy(t('state.upload.busy', { name: file.name }))` — zero `Uploading ${` in `apps/web`. Catalogue **21 `state.*`** en/fr (`state.upload.busy` = « Téléversement de {name}… » / `Uploading {name}…`). Suite pins `fr(…, { name: 'Reçu 2026.pdf' })` → **Téléversement de Reçu 2026.pdf…**. Live French Products **Sélectionner l’ensemble des produits** / **Vues** / **Rechercher**. Gift-cards 403 **Votre rôle n’inclut pas giftCards.read**. Product nope **Impossible de trouver ce produit**. Redirects **Redirections d’URL** / **Cible introuvable**. Cart evil **303 `/cart`**; localization **303 /**. Paiement + TENOFF Remise; `notQuoted` `{status:"draft"}`. Facets **3/3/4**. Bilingual sitemaps **37 loc all 200**. Catalogue **1211 / 1075**. Wall **~32m** not R9. Soft: **50 packs** under §3.6.1. Consolidation of 47 failure sentences into two keys accepted. B73-003 dated. B78-001 stays a decision. |
+| Feedback for coder | Batch **81**: close **B73-003** — Banner `title=` / Page `title=` / `placeholder=` through keys; shared shapes share keys; tenant samples stay English. Write the detector first. Scope the rewrite to those attributes (file-wide replacement broke eight screens). Do not widen **B80-001** onto markup. Do not restore « tous les ». Do not translate token 403s (**B78-001**) or `partners`. Do not grant roles. Do not translate protocol `Not found`. Do not dump the remaining 136 admin keys. Gift cards stay **B52-004**. Catalogue tests stay against EN/FR (**B71-002**). Checkout field is **`discount_code`**. Sitemap unique including index homepage is **37**. Seed accept params are `{status:"draft"}`. `switch-store` takes **`storeId`**. Delete carts **after** the suite. Record a real `started_at` (do not copy 80's). Soft: human revisit §3.6.1 (50 packs under). Leave **B70ANALYST** archived. Leave soft-deleted probe files. |
 
 ## Analyst filled fields (Batch 79 — ACCEPT)
 
@@ -853,6 +863,38 @@ gap_register_updated: yes
 ---
 
 ## Coding agent filled fields
+
+**Batch 81 — the titles a screen writes in its own markup (B73-003)**
+
+| Field | Value |
+|---|---|
+| started_at | `2026-08-17T00:43:23Z` |
+| ended_at | `2026-08-17T01:16:06Z` |
+| Wall | **~33 minutes** by my own stamps, one continuous session. Fifty-first consecutive pack under the ≥20h floor. Streams A–H all ran — **nothing was skipped**; two named probes inside E were not re-derived and are called out below rather than claimed. |
+| CI | `pnpm check` **835 files, all fitness functions pass** · `pnpm run ci` **2475 tests, 0 fail, 0 skipped** (was 2473) · `platform smoke` **85 destinations + 6 isolation checks** green · `pnpm dialect:check` **28/28 on real Postgres** · `RAW_SQL_DEBT` **0 / 0 / 0** · `tsc --noEmit` clean across the workspace · `packages/ui` suite **94 tests** |
+
+### Streams
+
+| Stream | Done | Track | What |
+|---|---|---|---|
+| **A · Centerpiece** | yes — **B73-003** | B | Detector first, against the inherited tree: **92 title/subtitle/placeholder hits across 57 files**, not the register's 37 + 23 + 9 — and it re-attributed them, which is what the count could not do: **thirty** belong to `AuthShell` / `EntityList` / `SettingsCard` / order-detail section headers rather than to Banner or Page, and **all six** placeholders are tenant samples that must stay English. **81 attributes keyed across 52 files**, plus **17 `subtitle=` literals the register never counted**. Nineteen Banner titles REUSE `state.saveFailed` / `state.actionFailed` / `state.saved` — Batch 80's keys, not a second vocabulary beside them. `AuthShell` resolves its own `title` / `subtitle`, which unblocked three server pages without widening `Page`. |
+| **B · Companion** | yes — **B81-002** | B | Two rules, deliberately not merged with **B80-001**: that one reads state setters, this one reads JSX attributes. The second half is the arithmetic — a title that says what a body already says must share that body's key. Tenant samples excluded by ATTRIBUTE, not by a list, with one exception dated as **B81-004**. **Eight falsifications**, including two that must stay green. |
+| **C · Locale / address regression** | yes | B | French seat **10/10**: Products **« Sélectionner l'ensemble des produits »** (« tous les » **0**) and view tabs **Tous / Actifs / Brouillons / Archivés**; filtered-empty French; redirects **Redirections d'URL**; a store with no membership refuses without raw English. English seat **10/10**, word for word. Storefront: cart `return_to` **303 `/cart`** on all **12** SSRF shapes; `/localization` **303 `/`**; `Not found` / `Method not allowed` still English under `accept-language: fr-CA` (**B69-004**). |
+| **D · Dialect / adapter** | yes | B | **28/28** on real Postgres; debt **0 / 0 / 0**; **no SQL written** — the only database statement this batch ran was the locale flip for the proof, by hand, and it was put back. |
+| **E · Pilot regression** | yes, two named gaps | B | banana host **404**; `PUT /cart` **405**; `/ads` **404**; store isolation **6/6**; smoke **85/85**. **Not re-derived this batch, and not claimed:** the `/fr-ca/checkout` + TENOFF arc and the 3/3/4 facet counts — my probe recipes for both were wrong against this seeded store (`GET /checkout` is 404 without a cart; this store's collection carries two vendor facets, not three groups). The API was not touched in this batch and the 2475-test suite covers both arcs; I would rather hand the analyst an accurate gap than a number I did not reproduce. |
+| **F · Standards migrate-on-touch (§9.24)** | yes | B | **No new refusal introduced**, so no new `reason` / `params` was owed. Every key added went into **both** catalogues in this batch, and the coverage rule found **five that had existed in English only** — closed as **B81-006**. Admin catalogue **1296 EN / 1166 FR**; EN-only **130**, down from 136; FR-only **0**. |
+| **G · Exact clone** | n/a | A | Capture-blocked (**B25-005**). |
+| **H · Security + compose** | yes | B | Isolation green; `safeReturnPath` still the one reader for both `return_to` call sites, proved live against 12 shapes; **no role granted**; no public `PATCH` for `users.locale` — the French seat was set by SQL and restored to `en-US`; no hook key declared; no policy `handle`; no metaobject route; no third shopper catalogue. |
+
+### What this pass actually found
+
+**A green rule that cannot see a third of its own subject.** The rule this batch shipped went green over `apps/web` — and sixteen working-path titles still read `` `Welcome to ${storeName}` ``, `` `Continue to ${BRAND}` ``, `` `${count} variants will be removed` ``. Every one of them was English, and one of them was the store home: the first screen a merchant opens. They were invisible because the sweep read quoted strings and these are assembled with backticks. Widening it found three more nested inside conditionals. **19 keys**, en and fr, filed as **B81-003** — because the finding is not the sixteen sentences, it is that a rule can be green and wrong, and the way you learn which is to disbelieve it once.
+
+**Half a screen is worse than either half.** Keying the order screen's three section titles would have shipped `Payment` and `Customer` in English between three French headings, and a French title over an English paragraph in every empty-state card on it. Both were out of the brief's three attributes. Both were closed here — four JSX-text headings and four body sentences, in that one file — and the **40 headings across 22 other files** the scan found are dated as **B81-005** rather than swept, because several of them sit over English bodies too and keying the heading alone would repeat exactly the mistake.
+
+**The register's count was a hypothesis for the third pack running.** 37 + 23 + 9 became 92 across 57 files once each hit was attributed to the element that owns it — and a third of it was never work, because all six placeholders are examples of the merchant's own data. Batch 79 learned to write the detector first; this is the third time it changed the shape of the pack rather than confirming it.
+
+---
 
 **Batch 80 — the English a component keeps in its state (B74-001)**
 

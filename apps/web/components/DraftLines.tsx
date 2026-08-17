@@ -96,7 +96,7 @@ export function DraftLines({
 
       {error ? (
         <Box padding="400" borderBlockEndWidth="025" borderColor="border">
-          <Banner tone="critical" title="Could not save these lines">
+          <Banner tone="critical" title={t('state.saveFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         </Box>

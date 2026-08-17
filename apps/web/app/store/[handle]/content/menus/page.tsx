@@ -49,7 +49,7 @@ export default async function MenusPage({
 
     return (
       <EntityList
-        title="Menus"
+        title="nav.store.menus"
         handle={handle}
         urlSegment="content/menus"
         resourceName={{ singular: 'menu', plural: 'menus' }}

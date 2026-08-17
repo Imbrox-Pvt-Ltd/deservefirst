@@ -44,10 +44,10 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
     });
 
   return (
-    <Page title="Apps">
+    <Page title={t('nav.partner.apps')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not do that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

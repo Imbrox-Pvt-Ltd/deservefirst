@@ -11,7 +11,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, InlineGrid, Link, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, InlineGrid, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 
 import type { PartnerAppDto } from '../lib/types';
@@ -50,8 +50,10 @@ export function AppOverview({ orgId, app }: AppOverviewProps) {
     },
   ];
 
+  const t = useTranslate();
+
   return (
-    <Page title={app.name} subtitle="What this app is, and what it is doing" backAction={{ content: 'Apps', url: developerPaths.apps(orgId) }}>
+    <Page title={app.name} subtitle={t('page.apps.sub')} backAction={{ content: 'Apps', url: developerPaths.apps(orgId) }}>
       <BlockStack gap="500">
         <Card>
           <BlockStack gap="200">

@@ -527,6 +527,147 @@ export const EN: Catalogue = {
   'state.extension.loadFailed': 'This extension could not be loaded.',
   'state.extension.recalculated': 'The extension asked for a recalculation.',
 
+  /**
+   * The titles a screen writes in its own markup — **B73-003** (§4.9.1 / R20).
+   *
+   * Batch 73 counted them and refused to sweep them inside a kit pack; Batch 80
+   * keyed the same screens' STATE and left these standing. The register said
+   * 37 Banner / 23 Page / 9 placeholder. Attributing each hit to the element
+   * that owns it found **92 across 57 files** — and three things the count did
+   * not say:
+   *
+   *   1. **30 of them are not Banner or Page at all** — `AuthShell` (13),
+   *      `EntityList` (8), `SettingsCard` (5) and one order-detail section
+   *      header carry titles too;
+   *   2. **all six placeholders are tenant samples** — `Linen apron`, `AP-01`,
+   *      `GBP`, `My Store`, `/pages/summer-sale`, `/collections/sale` — which
+   *      must STAY English (**B67-003**). That third of the gap was never work;
+   *   3. **nineteen Banner titles already had keys.** `Could not save`,
+   *      `Could not do that`, `Saved` are the summary above a body Batch 80
+   *      keyed as `state.saveFailed` / `state.actionFailed` / `state.saved`.
+   *      They reuse those keys rather than growing a parallel title vocabulary.
+   *
+   * What is below is only what had no key: a screen's own name, and the
+   * banners that say something specific enough to be worth their own sentence.
+   * Section names reuse the rail (`nav.*`) — the Batch 77 rule that an error
+   * page is titled by the same key as the link that leads to it applies to the
+   * working page too.
+   */
+  'auth.login': 'Log in',
+  'auth.resetPassword': 'Reset your password',
+  'auth.setNewPassword': 'Set a new password',
+  'auth.passwordChanged': 'Password changed',
+  'auth.checkInbox': 'Check your inbox',
+  'auth.linkIncomplete': 'That link is incomplete',
+  'auth.linkFailed': 'That link did not work',
+  'auth.invitationFailed': 'That invitation did not work',
+  'auth.emailConfirmed': 'Email confirmed',
+  'auth.twoStep': 'Two-step verification',
+  'auth.partnerStart': 'How would you like to get started as a partner?',
+  'auth.storeStart': 'What can we help you do?',
+  'page.apiExplorer': 'API explorer',
+  'page.modules': 'Modules',
+  'page.developerMailbox': 'Developer mailbox',
+  'page.chooseStore': 'Choose a store',
+  'page.createCatalog': 'Create catalog',
+  'page.partnerAccounts': 'Partner accounts',
+  'page.scopeRequests': 'Scope requests',
+  'page.security': 'Security',
+  'page.installedApps': 'Installed apps',
+  'page.activeCharges': 'Active charges',
+  'page.pastCharges': 'Past',
+  'page.chargesWaiting': 'Waiting for you',
+  'page.customData': 'Metafields and metaobjects',
+  'order.section.notesAndTags': 'Notes and tags',
+  'order.items.unreadable': 'This order’s items could not be read just now. The order itself is unaffected.',
+  'order.items.none': 'This order has no items recorded against it.',
+  'order.address.none': 'This order has no address on it. One is captured at checkout.',
+  'order.notes.notYet': 'Not available until orders can be edited, which is Phase 3.',
+  /**
+   * Titles a screen BUILT rather than wrote (**B81-003**).
+   *
+   * The rule this batch shipped reads quoted strings, so sixteen titles
+   * assembled with backticks walked straight past it — a false green worth
+   * more than the sixteen sentences. Every one that names a tenant thing takes
+   * it as a {param}: the store's name, the app's name, the partner's. That is
+   * the merchant's own word travelling through a platform sentence, not
+   * platform English in a param (**B58-005**).
+   *
+   * The two counted ones are two keys each, because a French plural is not an
+   * English plural with an `s` on it (**B74-003**).
+   */
+  'invitation.join': 'Join {name}',
+  'page.app.apiHealth.titled': '{name} — API health',
+  'page.app.logs.sub': 'Every call {name} made in the last {days} days',
+  'page.app.webhooks.sub': 'What {name} asked to hear about, and whether it heard',
+  'page.handleVersion.sub': '/{handle} · version {version}',
+  'page.currencyVersion.sub': '{currency} · version {version}',
+  'extension.notShowing': '{name} is not showing',
+  'metaobject.entriesUsing.one': '{count} entry uses this type',
+  'metaobject.entriesUsing.many': '{count} entries use this type',
+  'page.partnerSettings.sub': 'Settings for {name}',
+  'variants.willBeRemoved.one': '{count} variant will be removed',
+  'variants.willBeRemoved.many': '{count} variants will be removed',
+  'auth.continueTo': 'Continue to {brand}',
+  'partner.focus.question': 'What is your main focus as a {brand} partner?',
+  'page.storeHome.welcome': 'Welcome to {name}',
+  'company.theirReference': 'Their reference: {reference}',
+  'page.newOfType': 'New {name}',
+  'page.search.results.sub': 'Results for “{term}”',
+  'page.partnerSearch.sub': 'Stores, apps and catalogs this organisation can see',
+  'order.section.payment': 'Payment',
+  'order.section.customer': 'Customer',
+  'order.section.shippingAddress': 'Shipping address',
+  'banner.consent.personalData': 'This app is asking for personal data',
+  'banner.consent.blocked': 'You cannot install apps in this store',
+  'banner.apps.stopped': 'We stopped this app',
+  'banner.apps.merchantsInstall': 'What merchants install',
+  'banner.apps.sandbox': 'What the sandbox allows',
+  'banner.apps.notDeployed': 'This function was not deployed',
+  'banner.apps.worthLooking': 'Worth looking at',
+  'banner.platform.everyStore': 'This applies to every store',
+  'banner.explorer.realApi': 'This is the real API',
+  'banner.mailbox.unavailable': 'Not available',
+  'banner.company.onHold': 'On hold',
+  'banner.receiving.complete': 'Complete',
+  'banner.create.opening': 'Opening editor…',
+  'banner.email.confirm': 'Confirm your email',
+  'banner.email.sent': 'Confirmation sent',
+
+  /**
+   * The line under the title, on the same screens — found by the same rule.
+   *
+   * Not in the register's count and not in the brief's three attributes, but a
+   * `subtitle` is the Page's own words sitting directly under a title this
+   * pack just translated: leaving them English would have shipped the exact
+   * half-translated screen these packs exist to end. Seventeen of them.
+   */
+  'page.security.sub': 'How you sign in to your account.',
+  'page.apps.sub': 'What this app is, and what it is doing',
+  'page.catalogs.sub':
+    'Sets of products this organisation offers to the merchants it works with',
+  'page.partnerCatalogs.sub':
+    'Sets of products the agencies you work with have published to this store',
+  'page.developerStores.sub': 'Development stores, transfers, and stores you collaborate on',
+  'page.developerMailbox.sub':
+    'Messages the local transport captured instead of sending. Newest first.',
+  'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
+  'page.partnerOverview.sub': 'What this organisation is waiting on, and what it can reach',
+  'page.storePicker.sub': 'One organization, two business entities',
+  'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
+  'auth.resetPassword.sub': 'We will email you a link to set a new one.',
+  'auth.setNewPassword.sub': 'Choose something you have not used here before.',
+  'auth.linkIncomplete.sub': 'Open the link from your email again, or ask for a new one.',
+  'auth.passwordChanged.sub': 'Sign in with your new password.',
+  'auth.organization.region.sub': 'This sets your payout region and the tax rules that apply.',
+  'auth.organization.name.sub':
+    'We use this to create your organization. You can change it later in settings.',
+  'auth.organization.goal.sub': 'We use this to suggest resources and training.',
+  'auth.storeStart.sub':
+    'Pick anything that applies. We will tailor the setup — none of it is binding.',
+
+
+
 
 
 

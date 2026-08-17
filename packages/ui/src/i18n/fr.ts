@@ -357,6 +357,142 @@ export const FR: Catalogue = {
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
   'state.extension.recalculated': 'L’extension a demandé un recalcul.',
 
+  /**
+   * Les titres qu’un écran écrit dans son propre balisage (**B73-003**), en
+   * regard de `en.ts`.
+   *
+   * Dix-neuf titres de bannière ne figurent pas ici : ils réutilisent les clés
+   * que le lot 80 a déjà créées pour le corps de la même bannière
+   * (`state.saveFailed`, `state.actionFailed`, `state.saved`). Deux
+   * vocabulaires pour une seule phrase, c’est la duplication que ces lots
+   * existent pour supprimer.
+   *
+   * Les six `placeholder=` restent en anglais : ce sont des exemples de
+   * données du marchand (`Linen apron`, `AP-01`, `GBP`, `My Store`) et des
+   * chemins (**B67-003**).
+   */
+  'auth.login': 'Connexion',
+  'auth.resetPassword': 'Réinitialiser votre mot de passe',
+  'auth.setNewPassword': 'Choisir un nouveau mot de passe',
+  'auth.passwordChanged': 'Mot de passe modifié',
+  'auth.checkInbox': 'Consultez votre boîte de réception',
+  'auth.linkIncomplete': 'Ce lien est incomplet',
+  'auth.linkFailed': 'Ce lien n’a pas fonctionné',
+  'auth.invitationFailed': 'Cette invitation n’a pas fonctionné',
+  'auth.emailConfirmed': 'Adresse courriel confirmée',
+  'auth.twoStep': 'Vérification en deux étapes',
+  'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
+  'auth.storeStart': 'Que pouvons-nous faire pour vous ?',
+  'page.apiExplorer': 'Explorateur d’API',
+  'page.modules': 'Modules',
+  'page.developerMailbox': 'Boîte de réception du développeur',
+  'page.chooseStore': 'Choisir une boutique',
+  'page.createCatalog': 'Créer un catalogue',
+  'page.partnerAccounts': 'Comptes partenaires',
+  'page.scopeRequests': 'Demandes de portée',
+  'page.security': 'Sécurité',
+  'page.installedApps': 'Applications installées',
+  'page.activeCharges': 'Frais actifs',
+  'page.pastCharges': 'Passés',
+  'page.chargesWaiting': 'En attente de votre part',
+  'page.customData': 'Métachamps et métaobjets',
+  'order.section.notesAndTags': 'Notes et étiquettes',
+  'order.items.unreadable': 'Les articles de cette commande n’ont pas pu être lus à l’instant. La commande elle-même n’est pas touchée.',
+  'order.items.none': 'Aucun article n’est enregistré sur cette commande.',
+  'order.address.none': 'Aucune adresse ne figure sur cette commande. Elle est saisie au paiement.',
+  'order.notes.notYet': 'Disponible seulement quand les commandes pourront être modifiées, en phase 3.',
+  /**
+   * Les titres que l’écran ASSEMBLAIT (**B81-003**).
+   *
+   * Aucune de ces phrases ne s’accorde avec le mot interpolé (**B77-002**) :
+   * « Paramètres du partenaire {name} » plutôt que « Paramètres de {name} »,
+   * qui aurait exigé une élision que le catalogue ne peut pas décider.
+   */
+  'invitation.join': 'Rejoindre {name}',
+  'page.app.apiHealth.titled': '{name} — Santé de l’API',
+  'page.app.logs.sub': 'Chaque appel fait par {name} dans les {days} derniers jours',
+  'page.app.webhooks.sub': 'Ce que {name} a demandé à recevoir, et ce qui a été reçu',
+  'page.handleVersion.sub': '/{handle} · version {version}',
+  'page.currencyVersion.sub': '{currency} · version {version}',
+  'extension.notShowing': '{name} ne s’affiche pas',
+  'metaobject.entriesUsing.one': '{count} entrée utilise ce type',
+  'metaobject.entriesUsing.many': '{count} entrées utilisent ce type',
+  'page.partnerSettings.sub': 'Paramètres du partenaire {name}',
+  'variants.willBeRemoved.one': '{count} variante sera retirée',
+  'variants.willBeRemoved.many': '{count} variantes seront retirées',
+  'auth.continueTo': 'Continuer vers {brand}',
+  'partner.focus.question': 'Quel est votre axe principal comme partenaire {brand} ?',
+  'page.storeHome.welcome': 'Bienvenue chez {name}',
+  'company.theirReference': 'Leur référence : {reference}',
+  'page.newOfType': 'Nouvelle entrée : {name}',
+  'page.search.results.sub': 'Résultats pour « {term} »',
+  'page.partnerSearch.sub': 'Boutiques, applications et catalogues que cette organisation peut voir',
+  'order.section.payment': 'Paiement',
+  'order.section.customer': 'Client',
+  'order.section.shippingAddress': 'Adresse de livraison',
+  'banner.consent.personalData': 'Cette application demande des données personnelles',
+  'banner.consent.blocked': 'Vous ne pouvez pas installer d’applications dans cette boutique',
+  'banner.apps.stopped': 'Nous avons arrêté cette application',
+  'banner.apps.merchantsInstall': 'Ce que les marchands installent',
+  'banner.apps.sandbox': 'Ce que le bac à sable autorise',
+  'banner.apps.notDeployed': 'Cette fonction n’a pas été déployée',
+  'banner.apps.worthLooking': 'À regarder de près',
+  'banner.platform.everyStore': 'Ceci s’applique à toutes les boutiques',
+  'banner.explorer.realApi': 'Ceci est la véritable API',
+  'banner.mailbox.unavailable': 'Indisponible',
+  'banner.company.onHold': 'En attente',
+  'banner.receiving.complete': 'Terminé',
+  'banner.create.opening': 'Ouverture de l’éditeur…',
+  'banner.email.confirm': 'Confirmez votre adresse courriel',
+  'banner.email.sent': 'Confirmation envoyée',
+
+  /**
+   * La ligne sous le titre, sur les mêmes écrans (**B73-003**).
+   *
+   * Rien ici ne s’accorde avec une valeur qu’on lui passe (**B77-002**), et
+   * aucun exemple de données du marchand n’est traduit (**B67-003**).
+   */
+  'page.security.sub': 'Comment vous vous connectez à votre compte.',
+  'page.apps.sub': 'Ce qu’est cette application, et ce qu’elle fait',
+  'page.catalogs.sub':
+    'Ensembles de produits que cette organisation propose aux marchands avec qui elle travaille',
+  'page.partnerCatalogs.sub':
+    'Ensembles de produits que les agences avec qui vous travaillez ont publiés dans cette boutique',
+  'page.developerStores.sub':
+    'Boutiques de développement, transferts, et boutiques sur lesquelles vous collaborez',
+  'page.developerMailbox.sub':
+    'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
+  'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
+  'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
+  'page.storePicker.sub': 'Une organisation, deux entités commerciales',
+  'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
+  'auth.resetPassword.sub': 'Nous vous enverrons un lien par courriel pour en choisir un nouveau.',
+  'auth.setNewPassword.sub': 'Choisissez quelque chose que vous n’avez pas déjà utilisé ici.',
+  'auth.linkIncomplete.sub':
+    'Ouvrez de nouveau le lien reçu par courriel, ou demandez-en un autre.',
+  'auth.passwordChanged.sub': 'Connectez-vous avec votre nouveau mot de passe.',
+  'auth.organization.region.sub':
+    'Cela détermine votre région de versement et les règles fiscales applicables.',
+  'auth.organization.name.sub':
+    'Nous l’utilisons pour créer votre organisation. Vous pourrez le modifier plus tard dans les paramètres.',
+  'auth.organization.goal.sub': 'Nous l’utilisons pour suggérer des ressources et des formations.',
+  'auth.storeStart.sub':
+    'Choisissez ce qui s’applique. Nous adapterons la configuration — rien n’est définitif.',
+  /**
+   * Cinq clés que la règle de ce lot a trouvées : elles existaient en anglais
+   * seulement, donc l’écran français affichait la clé anglaise sans que rien
+   * n’échoue. Deux d’entre elles disent ce que `state.*` dit déjà — signalé
+   * plutôt que fusionné ici (**B81-002**).
+   */
+  'organization.error.title': 'L’enregistrement a échoué',
+  'organization.users.removed.title': 'Retiré',
+  'organization.invitations.sent.title': 'Invitation envoyée',
+  'page.sanitised.title': 'Une partie du balisage a été retirée',
+  'products.archive.failed.title': 'Impossible d’archiver',
+  'page.seo.error': 'L’enregistrement a échoué',
+
+
+
 
 
   /**

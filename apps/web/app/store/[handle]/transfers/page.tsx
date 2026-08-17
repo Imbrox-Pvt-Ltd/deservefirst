@@ -72,7 +72,7 @@ export default async function TransfersPage({
 
     return (
       <EntityList
-        title="Transfers"
+        title="nav.store.transfers"
         handle={handle}
         urlSegment="transfers"
         resourceName={{ singular: 'transfer', plural: 'transfers' }}

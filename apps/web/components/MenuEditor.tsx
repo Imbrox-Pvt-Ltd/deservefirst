@@ -210,13 +210,13 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not save">
+          <Banner tone="critical" title={t('state.saveFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         {saved && !dirty ? (
-          <Banner tone="success" title="Saved">
+          <Banner tone="success" title={t('state.saved')}>
             <Text as="p">Your storefront navigation is updated.</Text>
           </Banner>
         ) : null}

@@ -72,7 +72,9 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
     <Page
       title={company.name}
       titleMetadata={<Badge tone={STATUS_TONE[company.status]}>{company.status}</Badge>}
-      subtitle={company.externalId ? `Their reference: ${company.externalId}` : undefined}
+      subtitle={
+        company.externalId ? t('company.theirReference', { reference: company.externalId }) : undefined
+      }
       backAction={{ content: 'Companies', onAction: () => router.push(`/store/${handle}/companies`) }}
       secondaryActions={
         company.status === 'closed'
@@ -100,13 +102,13 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not save">
+          <Banner tone="critical" title={t('state.saveFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         {company.status === 'on-hold' ? (
-          <Banner tone="warning" title="On hold">
+          <Banner tone="warning" title={t('banner.company.onHold')}>
             <Text as="p">
               Nobody at this company can place an order while it is on hold. The relationship and
               its terms are kept — resuming picks up exactly where it left off.

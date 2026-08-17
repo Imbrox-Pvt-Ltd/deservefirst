@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Link, SettingsCard, Text } from '@deservefirst/ui';
+import { BlockStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 export function CustomDataSettings({
   handle,
@@ -24,8 +24,10 @@ export function CustomDataSettings({
   readonly handle: string;
   readonly definitionCount: number;
 }) {
+  const t = useTranslate();
+
   return (
-    <SettingsCard title="Metafields and metaobjects">
+    <SettingsCard title={t('page.customData')}>
       <BlockStack gap="300">
         <Text as="p" tone="subdued" variant="bodySm">
           Metaobjects are content types you define yourself — an author, a size guide, a

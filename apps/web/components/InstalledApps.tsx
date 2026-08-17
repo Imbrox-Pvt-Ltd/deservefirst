@@ -49,12 +49,12 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
   return (
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not remove that">
+        <Banner tone="critical" title={t('state.actionFailed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
-      <SettingsCard title="Installed apps">
+      <SettingsCard title={t('page.installedApps')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued">
             Software other people wrote, running against your store with the access you approved.
@@ -91,7 +91,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                       * fails, and the merchant blames their own store.
                       */}
                     {entry.appStatus === 'suspended' ? (
-                      <Banner tone="critical" title="We stopped this app">
+                      <Banner tone="critical" title={t('banner.apps.stopped')}>
                         <Text as="p">
                           {entry.suspendedReason ??
                             'It has been suspended across every store while we look into it.'}

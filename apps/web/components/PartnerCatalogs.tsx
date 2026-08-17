@@ -63,12 +63,12 @@ export function PartnerCatalogs({
 
   return (
     <Page
-      title="Partner catalogs"
-      subtitle="Sets of products the agencies you work with have published to this store"
+      title={t('nav.store.partnerCatalogs')}
+      subtitle={t('page.partnerCatalogs.sub')}
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="That did not work" onDismiss={() => setError(null)}>
+          <Banner tone="critical" title={t('state.actionFailed')} onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

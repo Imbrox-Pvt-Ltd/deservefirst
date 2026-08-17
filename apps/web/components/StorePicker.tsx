@@ -8,7 +8,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Card, InlineStack, Page, Text } from '@deservefirst/ui';
+import { Badge, BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 import Link from 'next/link';
 
 export interface StoreOption {
@@ -19,8 +19,10 @@ export interface StoreOption {
 }
 
 export function StorePicker({ stores }: { stores: readonly StoreOption[] }) {
+  const t = useTranslate();
+
   return (
-    <Page title="Choose a store" subtitle="One organization, two business entities">
+    <Page title={t('page.chooseStore')} subtitle={t('page.storePicker.sub')}>
       <BlockStack gap="300">
         {stores.map((store) => (
           <Card key={store.handle}>

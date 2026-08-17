@@ -17,16 +17,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  BlockStack,
-  Card,
-  IndexTable,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, BlockStack, Card, IndexTable, InlineStack, Page, Select, Text, useTranslate } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 
 export interface AppLogEntryDto {
@@ -82,6 +73,7 @@ export interface AppLogsProps {
 }
 
 export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsProps) {
+  const t = useTranslate();
   const router = useRouter();
 
   /** Every narrowing lives in the URL, so a filtered log can be linked to. */
@@ -112,8 +104,8 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
 
   return (
     <Page
-      title="Logs"
-      subtitle={`Every call ${logs.appName} made in the last ${logs.days} days`}
+      title={t('error.page.appLogs')}
+      subtitle={t('page.app.logs.sub', { name: logs.appName, days: logs.days })}
       backAction={{ content: 'App', url: backUrl }}
       fullWidth
     >

@@ -19,19 +19,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Select,
-  Text,
-  TextField,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { sendApiRequest } from '../app/actions/explorer';
 
@@ -44,6 +32,7 @@ export interface ApiOperation {
 }
 
 export function ApiExplorer({ operations }: { operations: readonly ApiOperation[] }) {
+  const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [tag, setTag] = useState('all');
   const [selected, setSelected] = useState<ApiOperation | null>(null);
@@ -81,9 +70,9 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
     });
 
   return (
-    <Page title="API explorer">
+    <Page title={t('page.apiExplorer')}>
       <BlockStack gap="400">
-        <Banner tone="info" title="This is the real API">
+        <Banner tone="info" title={t('banner.explorer.realApi')}>
           <Text as="p">
             Requests are sent with your own session, so you see exactly what your permissions allow
             — including the refusals. Anything you change here is changed for real.

@@ -66,8 +66,8 @@ export function CreateStore() {
   return (
     <AuthShell
       brandName={BRAND}
-      title="What can we help you do?"
-      subtitle="Pick anything that applies. We will tailor the setup — none of it is binding."
+      title={t('auth.storeStart')}
+      subtitle="auth.storeStart.sub"
     >
       <form
         onSubmit={(event) => {

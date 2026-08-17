@@ -55,7 +55,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
   return (
     <AuthShell
       brandName={BRAND}
-      title="Two-step verification"
+      title={t('auth.twoStep')}
       subtitle={
         useRecovery
           ? 'Enter one of the recovery codes you saved.'

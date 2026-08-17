@@ -14,17 +14,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Card,
-  IndexTable,
-  InlineGrid,
-  InlineStack,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Card, IndexTable, InlineGrid, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import type { AppHealthDto } from '../lib/types';
 
@@ -51,14 +41,16 @@ export function AppHealth({
     { label: 'Deprecated', value: health.deprecatedCalls, hint: 'Calls that will stop working' },
   ];
 
+  const t = useTranslate();
+
   return (
     <Page
-      title={`${appName} — API health`}
+      title={t('page.app.apiHealth.titled', { name: appName })}
       backAction={{ content: 'Apps', url: backUrl }}
     >
       <BlockStack gap="400">
         {health.headline ? (
-          <Banner tone={health.deprecatedCalls > 0 ? 'warning' : 'critical'} title="Worth looking at">
+          <Banner tone={health.deprecatedCalls > 0 ? 'warning' : 'critical'} title={t('banner.apps.worthLooking')}>
             <Text as="p">{health.headline}</Text>
           </Banner>
         ) : null}

@@ -7,7 +7,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Card, InlineGrid, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Card, InlineGrid, Page, Text, useTranslate } from '@deservefirst/ui';
 
 export function StoreHomeView({
   total,
@@ -18,8 +18,10 @@ export function StoreHomeView({
   active: number;
   draft: number;
 }) {
+  const t = useTranslate();
+
   return (
-    <Page title="Home">
+    <Page title={t('nav.store.home')}>
       <BlockStack gap="400">
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           <Metric label="Products" value={String(total)} />

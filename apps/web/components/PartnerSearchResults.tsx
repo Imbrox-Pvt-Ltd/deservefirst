@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Card, InlineStack, Link, Page, Text } from '@deservefirst/ui';
+import { Badge, BlockStack, Card, InlineStack, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 
 export interface PartnerSearchHitDto {
   readonly kind: 'store' | 'app' | 'catalog';
@@ -39,10 +39,14 @@ const KIND_LABEL: Record<PartnerSearchHitDto['kind'], string> = {
 };
 
 export function PartnerSearchResults({ term, tooShort, hits, minLength }: PartnerSearchResultsProps) {
+  const t = useTranslate();
+
   return (
     <Page
-      title="Search"
-      subtitle={term ? `Results for “${term}”` : 'Stores, apps and catalogs this organisation can see'}
+      title={t('error.page.search')}
+      subtitle={
+        term ? t('page.search.results.sub', { term }) : t('page.partnerSearch.sub')
+      }
     >
       <BlockStack gap="400">
         {tooShort ? (

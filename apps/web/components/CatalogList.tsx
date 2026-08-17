@@ -13,16 +13,7 @@
  * Layer: web.
  */
 
-import {
-  Badge,
-  BlockStack,
-  Card,
-  IndexFilters,
-  IndexTable,
-  Link,
-  Page,
-  Text,
-} from '@deservefirst/ui';
+import { Badge, BlockStack, Card, IndexFilters, IndexTable, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 
@@ -50,13 +41,14 @@ const TONE: Record<CatalogDto['status'], 'success' | 'info' | undefined> = {
 };
 
 export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListProps) {
+  const t = useTranslate();
   const router = useRouter();
   const selected = Math.max(0, TABS.findIndex((tab) => tab.id === status));
 
   return (
     <Page
-      title="Catalogs"
-      subtitle="Sets of products this organisation offers to the merchants it works with"
+      title={t('nav.developer.catalogs')}
+      subtitle={t('page.catalogs.sub')}
       primaryAction={
         canManage
           ? { content: 'Create catalog', url: developerPaths.catalogNew(orgId) }

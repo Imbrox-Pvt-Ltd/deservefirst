@@ -139,7 +139,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
             )}
 
             {losing.length > 0 ? (
-              <Banner tone="warning" title={`${losing.length} ${losing.length === 1 ? 'variant' : 'variants'} will be removed`}>
+              <Banner tone="warning" title={t(losing.length === 1 ? 'variants.willBeRemoved.one' : 'variants.willBeRemoved.many', { count: losing.length })}>
                 <Text as="p">
                   {losing.map((variant) => describe(variant, product.optionNames)).join(', ')} —
                   their prices and stock go with them. Everything else keeps what it has.

@@ -40,8 +40,8 @@ export function ResetPassword({ token }: { token: string }) {
     return (
       <AuthShell
         brandName={BRAND}
-        title="Password changed"
-        subtitle="Sign in with your new password."
+        title={t('auth.passwordChanged')}
+        subtitle="auth.passwordChanged.sub"
         pageNote="Need help? Contact your store owner or administrator."
       >
         <Button variant="primary" size="large" fullWidth onClick={() => router.push('/lookup')}>
@@ -55,8 +55,8 @@ export function ResetPassword({ token }: { token: string }) {
     return (
       <AuthShell
         brandName={BRAND}
-        title="That link is incomplete"
-        subtitle="Open the link from your email again, or ask for a new one."
+        title={t('auth.linkIncomplete')}
+        subtitle="auth.linkIncomplete.sub"
         pageNote="Need help? Contact your store owner or administrator."
       >
         <Link url="/forgot-password">Ask for a new link</Link>
@@ -67,8 +67,8 @@ export function ResetPassword({ token }: { token: string }) {
   return (
     <AuthShell
       brandName={BRAND}
-      title="Set a new password"
-      subtitle="Choose something you have not used here before."
+      title={t('auth.setNewPassword')}
+      subtitle="auth.setNewPassword.sub"
       pageNote="Need help? Contact your store owner or administrator."
       footer={
         <Text as="span" variant="bodySm" tone="subdued">

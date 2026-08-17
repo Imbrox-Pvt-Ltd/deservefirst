@@ -43,10 +43,10 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
     });
 
   return (
-    <Page title="Scope requests">
+    <Page title={t('page.scopeRequests')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not record that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

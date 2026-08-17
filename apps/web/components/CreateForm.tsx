@@ -90,7 +90,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
         <Layout.Section>
           <BlockStack gap="400">
             {error ? (
-              <Banner tone="critical" title="Could not create this record">
+              <Banner tone="critical" title={t('state.actionFailed')}>
                 <Text as="p">{error}</Text>
               </Banner>
             ) : null}

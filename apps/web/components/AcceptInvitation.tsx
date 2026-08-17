@@ -70,7 +70,7 @@ export function AcceptInvitation({
   return (
     <AuthShell
       brandName={brandName}
-      title={`Join ${organizationName}`}
+      title={t('invitation.join', { name: organizationName })}
       subtitle={
         needsPassword
           ? 'Choose a password and you are in.'
@@ -80,7 +80,7 @@ export function AcceptInvitation({
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="That did not work" onDismiss={() => setError(null)}>
+          <Banner tone="critical" title={t('state.actionFailed')} onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}

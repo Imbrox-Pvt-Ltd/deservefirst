@@ -52,7 +52,7 @@ export default async function MetaobjectsPage({
 
     return (
       <EntityList
-        title="Metaobjects"
+        title="nav.store.metaobjects"
         handle={handle}
         urlSegment="content/metaobjects"
         resourceName={{ singular: 'content type', plural: 'content types' }}

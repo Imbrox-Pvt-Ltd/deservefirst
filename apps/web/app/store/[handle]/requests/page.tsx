@@ -90,7 +90,7 @@ export default async function RequestsPage({
 
     return (
       <EntityList
-        title="Requests"
+        title="nav.store.requests"
         handle={handle}
         urlSegment="requests"
         resourceName={{ singular: 'request', plural: 'requests' }}

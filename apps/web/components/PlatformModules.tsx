@@ -42,15 +42,15 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
     });
 
   return (
-    <Page title="Modules">
+    <Page title={t('page.modules')}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not do that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
-        <Banner tone="warning" title="This applies to every store">
+        <Banner tone="warning" title={t('banner.platform.everyStore')}>
           <Text as="p">
             Turning a module off here overrides each store&rsquo;s own setting and cannot be undone
             from a store. Merchants who switch it back on in their settings will get nothing.

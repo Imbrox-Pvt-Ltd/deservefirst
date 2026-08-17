@@ -38,7 +38,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
 
   if (sent) {
     return (
-      <Banner tone="success" title="Confirmation sent">
+      <Banner tone="success" title={t('banner.email.sent')}>
         <Text as="p" variant="bodyMd">
           Check {email}. The link works for 24 hours.
         </Text>
@@ -49,7 +49,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
   return (
     <Banner
       tone="warning"
-      title="Confirm your email"
+      title={t('banner.email.confirm')}
       action={{ content: pending ? 'Sending…' : 'Resend confirmation', onAction: () => void run() }}
     >
       <Text as="p" variant="bodyMd">

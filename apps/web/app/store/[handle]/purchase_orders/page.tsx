@@ -76,7 +76,7 @@ export default async function PurchaseOrdersPage({
 
     return (
       <EntityList
-        title="Purchase orders"
+        title="nav.store.purchaseOrders"
         handle={handle}
         urlSegment="purchase_orders"
         resourceName={{ singular: 'purchase order', plural: 'purchase orders' }}

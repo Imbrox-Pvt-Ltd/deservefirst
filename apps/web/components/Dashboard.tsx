@@ -22,6 +22,7 @@ import {
   InlineStack,
   Page,
   Text,
+  useTranslate,
 } from '@deservefirst/ui';
 
 import type { DashboardWidgetDto } from '../lib/types';
@@ -36,6 +37,7 @@ export interface DashboardProps {
 
 export function Dashboard({ handle, storeName, widgets, heading }: DashboardProps) {
   const router = useRouter();
+  const t = useTranslate();
 
   /**
    * Split by kind rather than rendered in one grid: a checklist is full width
@@ -46,7 +48,7 @@ export function Dashboard({ handle, storeName, widgets, heading }: DashboardProp
   const metrics = widgets.filter((widget) => widget.kind !== 'checklist');
 
   return (
-    <Page title={heading ?? `Welcome to ${storeName}`} subtitle={heading ? storeName : undefined}>
+    <Page title={heading ?? t('page.storeHome.welcome', { name: storeName })} subtitle={heading ? storeName : undefined}>
       <BlockStack gap="400">
         {widgets.length === 0 ? (
           <Card>

@@ -259,7 +259,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
         )}
 
         {props.status === 'received' ? (
-          <Banner tone="success" title="Complete">
+          <Banner tone="success" title={t('banner.receiving.complete')}>
             <Text as="p">
               Stock has been added at its destination and recorded in the adjustment log.
             </Text>

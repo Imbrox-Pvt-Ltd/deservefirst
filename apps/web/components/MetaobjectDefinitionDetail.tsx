@@ -113,13 +113,13 @@ export function MetaobjectDefinitionDetail({
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not save">
+          <Banner tone="critical" title={t('state.saveFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
         {locked ? (
-          <Banner tone="info" title={`${entries.length} ${entries.length === 1 ? 'entry uses' : 'entries use'} this type`}>
+          <Banner tone="info" title={t(entries.length === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: entries.length })}>
             <Text as="p">
               Existing fields cannot be removed or retyped, and a new field cannot start out
               required — that would leave entries nobody can save. Add it optional, fill it in, then

@@ -67,7 +67,7 @@ export default async function CompaniesPage({
 
     return (
       <EntityList
-        title="Companies"
+        title="nav.store.companies"
         handle={handle}
         urlSegment="companies"
         resourceName={{ singular: 'company', plural: 'companies' }}

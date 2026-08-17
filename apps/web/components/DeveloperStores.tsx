@@ -16,7 +16,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, IndexFilters, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, IndexFilters, Page, Text, useTranslate } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 
 import { PartnerStores } from './PartnerStores';
@@ -75,13 +75,14 @@ function storesFor(tab: DevStoreTab, stores: readonly PartnerStoreDto[]): Partne
 }
 
 export function DeveloperStores({ orgId, tab, stores, canRequest }: DeveloperStoresProps) {
+  const t = useTranslate();
   const router = useRouter();
   const selected = Math.max(0, TABS.findIndex((entry) => entry.id === tab));
   const shown = storesFor(tab, stores);
   const active = TABS[selected]!;
 
   return (
-    <Page title="Stores" subtitle="Development stores, transfers, and stores you collaborate on">
+    <Page title={t('nav.developer.stores')} subtitle={t('page.developerStores.sub')}>
       <BlockStack gap="400">
         {/**
           * `IndexFilters` rather than a row of buttons: it renders a real

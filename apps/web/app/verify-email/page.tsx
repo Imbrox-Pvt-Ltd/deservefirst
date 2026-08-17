@@ -34,8 +34,8 @@ export default async function VerifyEmailPage({
     return (
       <AuthShell
         brandName={platformName}
-        title="Email confirmed"
-        subtitle="Thanks — we know we can reach you."
+        title="auth.emailConfirmed"
+        subtitle="auth.emailConfirmed.sub"
         pageNote="Need help? Contact your store owner or administrator."
       >
         <BlockStack gap="400">
@@ -53,7 +53,7 @@ export default async function VerifyEmailPage({
   return (
     <AuthShell
       brandName={platformName}
-      title="That link did not work"
+      title="auth.linkFailed"
       subtitle={result.error}
       pageNote="Need help? Contact your store owner or administrator."
     >

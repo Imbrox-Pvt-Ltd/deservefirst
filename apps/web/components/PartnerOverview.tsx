@@ -9,7 +9,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, InlineGrid, InlineStack, Link, Page, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Card, InlineGrid, InlineStack, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
 import type { PartnerStoreDto } from '../lib/types';
@@ -73,8 +73,10 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
     },
   ];
 
+  const t = useTranslate();
+
   return (
-    <Page title={partnerName} subtitle="What this organisation is waiting on, and what it can reach">
+    <Page title={partnerName} subtitle={t('page.partnerOverview.sub')}>
       <BlockStack gap="500">
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           {tiles.map((tile) => (

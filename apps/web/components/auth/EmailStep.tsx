@@ -54,8 +54,8 @@ export function EmailStep({
   return (
     <AuthShell
       brandName={BRAND}
-      title="Log in"
-      subtitle={`Continue to ${BRAND}`}
+      title={t('auth.login')}
+      subtitle={t('auth.continueTo', { brand: BRAND })}
       pageNote={NEED_HELP}
       footer={<SignInAlternatives methods={methods} />}
     >

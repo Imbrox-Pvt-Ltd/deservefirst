@@ -57,7 +57,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
     <Page title={consent.alreadyInstalled ? 'Update access' : 'Install app'} narrowWidth>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not complete that">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
@@ -76,7 +76,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
             </BlockStack>
 
             {sensitive.length > 0 ? (
-              <Banner tone="warning" title="This app is asking for personal data">
+              <Banner tone="warning" title={t('banner.consent.personalData')}>
                 <BlockStack gap="100">
                   {sensitive.map((scope) => (
                     <Text as="p" key={scope.key}>
@@ -135,7 +135,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
             ) : (
               // Not a disabled button: the person needs to know WHY, and that
               // the answer is somebody else rather than a broken page.
-              <Banner tone="info" title="You cannot install apps in this store">
+              <Banner tone="info" title={t('banner.consent.blocked')}>
                 <Text as="p">
                   Ask someone with permission to manage apps to complete this install.
                 </Text>

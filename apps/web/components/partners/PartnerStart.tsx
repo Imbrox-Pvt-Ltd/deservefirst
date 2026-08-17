@@ -10,23 +10,17 @@
  * Layer: web.
  */
 
-import {
-  AuthShell,
-  BlockStack,
-  Button,
-  InlineStack,
-  Link,
-  Text,
-  themeMeta,
-} from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, InlineStack, Link, Text, themeMeta, useTranslate } from '@deservefirst/ui';
 
 const BRAND = themeMeta.platformName;
 
 export function PartnerStart() {
+  const t = useTranslate();
+
   return (
     <AuthShell
       brandName={BRAND}
-      title="How would you like to get started as a partner?"
+      title={t('auth.partnerStart')}
       pageNote={
         <>
           Signed in already. <Link url="/logout">Log out</Link>

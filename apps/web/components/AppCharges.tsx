@@ -111,13 +111,13 @@ export function AppCharges({
   return (
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title="Could not do that">
+        <Banner tone="critical" title={t('state.actionFailed')}>
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
 
       {waiting.length > 0 ? (
-        <SettingsCard title="Waiting for you">
+        <SettingsCard title={t('page.chargesWaiting')}>
           <BlockStack gap="400">
             <Text as="p" tone="subdued">
               These apps have asked to charge your store. Nothing is billed until you approve.
@@ -145,7 +145,7 @@ export function AppCharges({
         </SettingsCard>
       ) : null}
 
-      <SettingsCard title="Active charges">
+      <SettingsCard title={t('page.activeCharges')}>
         <BlockStack gap="400">
           {running.length === 0 ? (
             <Text as="p" tone="subdued">
@@ -172,7 +172,7 @@ export function AppCharges({
       </SettingsCard>
 
       {past.length > 0 ? (
-        <SettingsCard title="Past">
+        <SettingsCard title={t('page.pastCharges')}>
           <BlockStack gap="400">{past.map((charge) => row(charge, null))}</BlockStack>
         </SettingsCard>
       ) : null}

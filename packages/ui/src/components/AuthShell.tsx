@@ -28,6 +28,7 @@
 import type { ReactNode } from 'react';
 
 import { BlockStack, Box, Card, Text } from '../primitives';
+import { useTranslate } from '../i18n/provider';
 
 export interface AuthShellProps {
   readonly brandName: string;
@@ -66,6 +67,19 @@ export function AuthShell({
   pageNote,
   children,
 }: AuthShellProps) {
+  /**
+   * The sign-in chrome resolves its own keys (**B73-003**).
+   *
+   * Every screen this frames is either a client component that could call the
+   * hook itself or a SERVER page that cannot — `verify-email` and `invitation`
+   * are pages, not components, and a hook there is not an option. Resolving
+   * here costs one line and unblocks both, and it is safe in a way the kit's
+   * `Page` is not: an auth screen's title is always chrome, never a record a
+   * merchant named. `t()` returns anything it does not recognise unchanged, so
+   * a caller still passing a sentence keeps working (**B38-002**).
+   */
+  const t = useTranslate();
+
   return (
     <div
       style={{
@@ -124,11 +138,11 @@ export function AuthShell({
           <BlockStack gap="600">
             <BlockStack gap="100">
               <Text as="h1" variant="headingXl">
-                {title}
+                {t(title)}
               </Text>
               {subtitle ? (
                 <Text as="p" variant="bodyMd" tone="subdued">
-                  {subtitle}
+                  {typeof subtitle === 'string' ? t(subtitle) : subtitle}
                 </Text>
               ) : null}
             </BlockStack>

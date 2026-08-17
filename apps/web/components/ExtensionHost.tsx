@@ -141,7 +141,7 @@ export function ExtensionHost({
 
   if (error) {
     return (
-      <Banner tone="warning" title={`${extensionName} is not showing`}>
+      <Banner tone="warning" title={t('extension.notShowing', { name: extensionName })}>
         <Text as="p">{error}</Text>
       </Banner>
     );

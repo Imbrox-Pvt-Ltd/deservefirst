@@ -402,7 +402,7 @@ export function ProductDetail({
   return (
     <DetailScreen
       title={draft.title}
-      subtitle={`${draft.price.currency} · version ${saved.version}`}
+      subtitle={t('page.currencyVersion.sub', { currency: draft.price.currency, version: saved.version })}
       backAction={{ onAction: () => router.push(`/store/${handle}/products`) }}
       sections={sections}
       dirty={dirty}

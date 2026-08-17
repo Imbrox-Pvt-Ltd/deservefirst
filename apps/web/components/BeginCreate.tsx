@@ -70,11 +70,11 @@ export function BeginCreate({
     <Page title={spec.title} backAction={{ onAction: () => router.push(spec.listPath(handle)) }}>
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title="Could not create">
+          <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : (
-          <Banner tone="info" title="Opening editor…">
+          <Banner tone="info" title={t('banner.create.opening')}>
             <Text as="p">
               Creating a draft so you can edit everything on one screen — the same path as Add in
               the reference admin.

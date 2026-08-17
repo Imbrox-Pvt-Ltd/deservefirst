@@ -69,7 +69,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
 
   return (
     <Page
-      title={entry ? entry.displayName : `New ${definition.name.toLowerCase()}`}
+      title={entry ? entry.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
       titleMetadata={
         entry ? (
           <Badge tone={entry.status === 'published' ? 'success' : 'info'}>{entry.status}</Badge>

@@ -327,7 +327,7 @@ export function CollectionDetail({
   return (
     <DetailScreen
       title={saved.title}
-      subtitle={`/${saved.handle} · version ${saved.version}`}
+      subtitle={t('page.handleVersion.sub', { handle: saved.handle, version: saved.version })}
       backAction={{ onAction: () => router.push(`/store/${handle}/collections`) }}
       sections={sections}
       dirty={detailsDirty || rulesDirty}

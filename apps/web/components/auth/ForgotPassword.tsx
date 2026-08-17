@@ -34,7 +34,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
     return (
       <AuthShell
         brandName={BRAND}
-        title="Check your inbox"
+        title={t('auth.checkInbox')}
         subtitle={sent}
         pageNote="Need help? Contact your store owner or administrator."
       >
@@ -52,8 +52,8 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
   return (
     <AuthShell
       brandName={BRAND}
-      title="Reset your password"
-      subtitle="We will email you a link to set a new one."
+      title={t('auth.resetPassword')}
+      subtitle="auth.resetPassword.sub"
       pageNote="Need help? Contact your store owner or administrator."
       footer={<Link url="/lookup">Back to sign in</Link>}
     >
