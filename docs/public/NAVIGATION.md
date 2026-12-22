@@ -137,9 +137,20 @@ not an error.
 
 ### Answering "what can this user see?"
 
-Today: sign in as that seat, or read the role's permissions against the entries in the navigation
-model. There is **no API that returns a seat's menu** — it is on the roadmap and is deliberately
-not documented here until it is served. We would rather this page be short than wrong.
+Two endpoints answer it without signing in as anybody, using your own session:
+
+| | |
+|---|---|
+| `GET /platform/navigation?shell=store` | Every module's navigation entry, each with `permitted` — whether the calling seat may open it |
+| `GET /platform/permissions` | The permission vocabulary the platform declares, the grants this seat holds, and `undeclared`: anything held that nothing declares |
+
+`undeclared` should normally be empty. It exists because the opposite mistake is the quiet one: a
+permission string that matches nothing fails closed and silently, so a control simply never appears
+for anybody and no error is logged anywhere.
+
+The core rail's own rows — Home, Orders, Products and the rest — are declared in the admin rather
+than by a module, so they are not in the navigation response. That is a known limit, not an
+oversight; what the endpoint answers is every entry a *module* contributes.
 
 ### The administrative interface
 

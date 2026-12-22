@@ -2627,9 +2627,30 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
     const shell = (request.query as Record<string, string> | undefined)?.shell;
 
+    /**
+     * `permitted` answers the question the rail could only be rendered to
+     * answer: can THIS seat open this entry?
+     *
+     * The shells already filter by permission in the browser, so the menu a
+     * person sees was knowable only by being that person. That cost a real
+     * defect: an Add menu shipped with four permissions no role grants and
+     * rendered two of its twelve rows, with every test green, because an
+     * unknown permission is indistinguishable from an ungranted one from the
+     * outside (**B82-007**). Saying it here makes the difference visible to
+     * support and to an app developer without a login.
+     *
+     * Nothing is removed. The list stays complete and each entry carries its
+     * own answer, because a caller asking what the platform declares and a
+     * caller asking what one seat sees are both legitimate.
+     */
+    const held = new Set(context.permissions);
     const entries = platform.registry
       .navigation()
-      .map((entry) => ({ moduleId: entry.moduleId, ...entry.item }));
+      .map((entry) => ({
+        moduleId: entry.moduleId,
+        ...entry.item,
+        permitted: held.has(entry.item.permission),
+      }));
 
     return success(
       await platform.hooks.applyFilters('admin.menu', entries, {
@@ -2638,6 +2659,37 @@ async function start(): Promise<void> {
         userId: context.userId ?? null,
         ...(shell ? { data: { shell } } : {}),
       }),
+      { requestId: context.requestId },
+    );
+  });
+
+  /**
+   * The permission vocabulary, and which of it this seat holds.
+   *
+   * Every permission any loaded module declares, plus the caller's own grants —
+   * and `undeclared`, the grants held that no module declares. That last list
+   * should always be empty; it is here because the inverse mistake is the one
+   * that bites. A permission string that matches nothing fails CLOSED and
+   * silently: no error, no log, just a control that never appears for anybody.
+   * **B82-007** was exactly that, four times over, and it took a browser to see
+   * it. One request now answers it.
+   */
+  app.get(`/${API_VERSION}/platform/permissions`, async (request) => {
+    const context = await contextFor(request as never);
+    const declared = platform.registry.permissions().map((entry) => ({
+      moduleId: entry.moduleId,
+      key: entry.item.key,
+      label: entry.item.label,
+      categories: entry.item.categories,
+    }));
+    const declaredKeys = new Set(declared.map((entry) => entry.key));
+
+    return success(
+      {
+        declared,
+        held: [...context.permissions].sort(),
+        undeclared: [...context.permissions].filter((key) => !declaredKeys.has(key)).sort(),
+      },
       { requestId: context.requestId },
     );
   });

@@ -37,11 +37,14 @@ which is where the reference puts it.
 
 ## Stream B — two improvements, both small
 
-1. **`GET /platform/navigation`** — the menu a given seat would see, as JSON: ids, paths,
-   permissions, availability. Today the rail is knowable only by rendering it, so an app developer
-   guesses where their entry landed, and a support engineer cannot answer "what can this user see?"
-   without logging in as them. **It does not exist today** — PLAN §5.2 describes a reflection API
-   that was never served over HTTP. Build it or do not mention it; do not document it as present.
+1. **`GET /platform/navigation`** — ~~does not exist~~ **it does**, and this charter said otherwise.
+   `main.ts` has served it since the `admin.menu` hook landed, alongside `/platform/routes` and
+   `/platform/hooks`; it is absent from `openapi.json`, which is why a search for it came back empty.
+   What was actually missing is the part that matters: it returned every contribution to every
+   caller with **no answer about the seat**, so the menu a person sees was still knowable only by
+   being that person. **Done 2026-12-22:** each entry now carries `permitted`, and
+   `GET /platform/permissions` returns the declared vocabulary, the caller's grants, and anything
+   held that nothing declares.
 2. **Permission-aware emptiness.** An entry the seat lacks permission for should say which
    permission, the way `access.denied.permissionMissing` already does on 403s. "Easy to fix things"
    means the screen names the missing grant instead of vanishing.
