@@ -34,24 +34,49 @@ export interface ResourceBinding {
 /**
  * Maps every REST-exposed resource to its table, from the manifests. An entity
  * with no matching table is skipped rather than guessed at.
+ *
+ * So is an entity that does not live on the STORE boundary (**B82-018**). This
+ * reader injects `store_id = ?` into every statement it builds, which is the
+ * only reason it can be generic at all — and the manifests declare three
+ * boundaries, not one. `users` and `partners` are `scope: 'platform'`;
+ * `stores` and `business_entities` are `scope: 'organization'`. None of the
+ * four carries a `store_id` column, so binding them produced
+ * `Unknown column 'store_id' in 'WHERE'` on every list and get: six routes that
+ * answered 500 from the day they were declared.
+ *
+ * Skipping is the fix rather than dropping the predicate, because dropping it
+ * is worse than the 500. `users` has neither a `store_id` nor an
+ * `organization_id` — a user is global and reached through `memberships` — so
+ * an unscoped generic read would hand any session holding
+ * `organization.users.read` every user row on the platform. A route that is
+ * absent is honest; a route that quietly answers with another tenant's rows is
+ * the defect this reader exists to make impossible.
+ *
+ * What the skipped resources already have is a hand-written surface that scopes
+ * through the join the row actually hangs off: `GET /auth/organization/users`
+ * answers from `memberships`, and the partner routes prove the caller works at
+ * the partner before returning anything. Serving organisation-scoped resources
+ * generically is a real gap and a bigger change — `compileListQuery` hardcodes
+ * the store predicate too — so it is left to the list engine rather than
+ * half-done here.
  */
 export function bindResources(registry: ModuleRegistry): Map<string, ResourceBinding> {
   const bindings = new Map<string, ResourceBinding>();
 
   for (const entry of registry.enabled()) {
-    const tables = new Map(
-      (entry.manifest.entities ?? []).map((entity) => [entity.name, entity.tableName]),
-    );
+    const entities = new Map((entry.manifest.entities ?? []).map((entity) => [entity.name, entity]));
 
     for (const resource of entry.manifest.resources ?? []) {
       if (!resource.api.rest) continue;
-      const tableName = tables.get(resource.entity);
-      if (!tableName) continue;
+      const entity = entities.get(resource.entity);
+      if (!entity) continue;
+      // `store` is the default, so an entity that says nothing is store-scoped.
+      if ((entity.scope ?? 'store') !== 'store') continue;
 
       bindings.set(`${entry.manifest.id}:${resource.urlSegment}`, {
         moduleId: entry.manifest.id,
         resource,
-        tableName,
+        tableName: entity.tableName,
       });
     }
   }
@@ -187,6 +212,10 @@ export class GenericReader {
      * from it per call. Every entity this reader serves is store-scoped — that
      * is what makes it generic — and the adapter injects the tenant rather than
      * this method naming it.
+     *
+     * That sentence used to be an assumption; `bindResources` now enforces it,
+     * which is what stopped `users` reaching this line and asking the database
+     * for a `store_id` it has never had (**B82-018**).
      */
     return (
       (await new Query(this.executor, this.dialect, { storeScopedTables: [binding.tableName] })
