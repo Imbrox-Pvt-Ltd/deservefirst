@@ -106,3 +106,61 @@ test('the limit is a throttle, not a lockout — it refills', async () => {
   const recovered = await limiter.enforce('auth:ip:throttle', AUTH);
   assert.equal(recovered.allowed, true);
 });
+
+test('the declared per-account bucket refuses the guess after its capacity', async () => {
+  const spec = rateLimitBuckets.authPerAccount;
+  const limiter = new RateLimiter(new MemoryTokenBucketStore(), at(0));
+  for (let i = 0; i < spec.capacity; i += 1) {
+    await limiter.enforce('auth:account:pair', spec);
+  }
+  await assert.rejects(
+    () => limiter.enforce('auth:account:pair', spec),
+    (error) => error instanceof RateLimitedError && error.status === 429,
+    `guess ${spec.capacity + 1} must be refused — this is the per-account half of B82-042`,
+  );
+});
+
+test('the declared admin API bucket refuses the request after its capacity', async () => {
+  const spec = rateLimitBuckets.adminApi;
+  const limiter = new RateLimiter(new MemoryTokenBucketStore(), at(0));
+  for (let i = 0; i < spec.capacity; i += 1) {
+    await limiter.enforce('admin:session:one', spec);
+  }
+  await assert.rejects(() => limiter.enforce('admin:session:one', spec), RateLimitedError);
+});
+
+test('the declared storefront bucket refuses the request after its capacity', async () => {
+  const spec = rateLimitBuckets.storefrontApi;
+  const limiter = new RateLimiter(new MemoryTokenBucketStore(), at(0));
+  for (let i = 0; i < spec.capacity; i += 1) {
+    await limiter.enforce('storefront:ip:1.2.3.4', spec);
+  }
+  await assert.rejects(() => limiter.enforce('storefront:ip:1.2.3.4', spec), RateLimitedError);
+});
+
+test('GraphQL cost is charged as cost, not as one request', async () => {
+  /**
+   * The property a request counter cannot have. Capacity 1000: one query of
+   * cost 600 leaves room for another of 400, and a second of 600 is refused.
+   * If `enforceQueryCost` ignored the cost and charged 1, both would pass.
+   */
+  const spec = rateLimitBuckets.graphqlCost;
+  const limiter = new RateLimiter(new MemoryTokenBucketStore(), at(0));
+  const storeId = 'store-cost';
+  await limiter.enforceQueryCost(storeId, spec, 600);
+  await limiter.enforceQueryCost(storeId, spec, 400);
+  await assert.rejects(
+    () => limiter.enforceQueryCost(storeId, spec, 1),
+    RateLimitedError,
+    'the budget is spent by cost, so a further query of any size is refused',
+  );
+});
+
+test('a deep GraphQL query exhausts the budget faster than a shallow one', async () => {
+  const spec = { refillPerSecond: 0, capacity: 20 };
+  const limiter = new RateLimiter(new MemoryTokenBucketStore(), at(0));
+  // Two shallow queries of cost 5 leave room; one deep query of cost 21 does not.
+  await limiter.enforceQueryCost('store-depth', spec, 5);
+  await limiter.enforceQueryCost('store-depth', spec, 5);
+  await assert.rejects(() => limiter.enforceQueryCost('store-depth', spec, 21), RateLimitedError);
+});
