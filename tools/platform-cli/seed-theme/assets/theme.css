@@ -1,0 +1,37 @@
+/**
+ * Starter theme · assets/theme.css
+ * Enough styling to make the seeded storefront readable, and no more.
+ * Layer: theme (seed fixture).
+ */
+
+:root { color-scheme: light dark; }
+
+body {
+  margin: 0;
+  font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.site-header,
+.site-footer {
+  display: flex;
+  gap: 1.5rem;
+  align-items: baseline;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.site-footer { border-bottom: 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.site-name { font-weight: 600; text-decoration: none; }
+.site-nav { display: flex; gap: 1rem; }
+.site-main { padding: 1.5rem; max-width: 60rem; }
+
+.shop-facts,
+.product-grid,
+.collection-grid,
+.cart-items,
+.search-results,
+.article-list { list-style: none; padding: 0; }
+
+.product-card,
+.collection-card,
+.cart-item { padding: 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }

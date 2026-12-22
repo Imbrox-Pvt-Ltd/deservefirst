@@ -16,7 +16,7 @@
     "doctor": "node tools/platform-cli/bin/platform.mjs doctor",
     "test": "node tools/platform-cli/bin/platform.mjs test",
     "ci": "node tools/platform-cli/bin/platform.mjs ci",
-    "typecheck": "pnpm -r exec tsc --noEmit",
+    "typecheck": "node tools/platform-cli/bin/platform.mjs typecheck",
     "smoke:browser": "node tools/smoke/browser-sweep.mjs",
     "dialect:check": "node tools/platform-cli/bin/platform.mjs dialect:check",
     "parity:paste": "node tools/parity/paste.mjs",

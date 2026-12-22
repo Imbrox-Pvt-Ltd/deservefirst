@@ -7,7 +7,12 @@
  * must be unreachable from store B — through the repository, through the list
  * engine, and at the guard.
  *
- * Skips cleanly when no database is reachable.
+ * Skips cleanly when `DATABASE_URL` does not name a database, and runs in THIS
+ * worktree's own schema rather than in the shared one it used to default to
+ * (**B82-017**). Its row ids were already per-run; the schema was not, and a
+ * suite that writes organizations, stores and role assignments into whichever
+ * database happened to be configured is a suite that can corrupt a colleague's
+ * evidence without failing itself.
  * Layer: tests.
  */
 
@@ -17,6 +22,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { parseListQuery } from '@deservefirst/contracts';
 
+import { skipNote, worktreeDatabase } from './stack.mjs';
 import { createMysqlPool, MysqlExecutor } from '../dist/core/database/mysql-executor.js';
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { ListEngine } from '../dist/core/list-engine/index.js';
@@ -31,8 +37,6 @@ import { hashPassword, SYSTEM_ROLES, verifyPassword } from '../dist/auth/domain/
 import { SqlIdentityRepository } from '../dist/auth/infrastructure/index.js';
 import { productResource } from '../dist/modules/catalog/contracts/index.js';
 import { ProductRepositoryImpl } from '../dist/modules/catalog/infrastructure/index.js';
-
-const DATABASE_URL = process.env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3306/deservefirst_db';
 
 const suffix = randomUUID().slice(0, 8);
 const ids = {
@@ -75,8 +79,20 @@ let available = false;
 
 describe('identity isolation (e2e)', { concurrency: 1 }, () => {
   before(async () => {
+    let url;
     try {
-      pool = await createMysqlPool(DATABASE_URL);
+      url = await worktreeDatabase();
+    } catch (error) {
+      console.log(`      (skipped — ${error.message})`);
+      return;
+    }
+    if (url === null) {
+      console.log(skipNote('database', 'DATABASE_URL'));
+      return;
+    }
+
+    try {
+      pool = await createMysqlPool(url);
       await pool.query('SELECT 1');
       available = true;
     } catch {

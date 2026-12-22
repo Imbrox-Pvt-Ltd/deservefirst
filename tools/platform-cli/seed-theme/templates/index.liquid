@@ -1,0 +1,23 @@
+{% comment %}
+  Starter theme · templates/index.liquid
+  The home page.
+
+  The counts are the point. A storefront that renders its own name proves the
+  theme was found; one that renders `products_count` proves the request reached
+  this store's rows — which is the difference between "the server is up" and
+  "the storefront works", and the difference a clean-install check has to be
+  able to see.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1>{{ shop.name }}</h1>
+
+<p class="shop-description">{{ shop.description | default: 'A development store, seeded by `platform seed`.' }}</p>
+
+<ul class="shop-facts">
+  <li data-fact="products">{{ shop.products_count }} products</li>
+  <li data-fact="collections">{{ shop.collections_count }} collections</li>
+  <li data-fact="currency">{{ shop.currency }}</li>
+</ul>
+
+<p><a href="{{ routes.collections_url }}">Browse the collections</a></p>

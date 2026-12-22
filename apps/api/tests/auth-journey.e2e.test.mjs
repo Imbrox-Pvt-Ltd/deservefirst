@@ -7,8 +7,10 @@
  * could create, a screen with no colours. They exercise the HTTP surface the
  * browser actually uses, in the order a person uses it.
  *
- * SKIPPED, not failed, when the API is not up. A developer running `pnpm test`
- * without a server should not be told their change broke something.
+ * SKIPPED, not failed, when `API_TEST_URL` does not name a reachable API. A
+ * developer running `pnpm test` without a server should not be told their change
+ * broke something — and should not have their writes land in somebody else's
+ * stack either, which is why there is no default port (**B82-017**).
  * Layer: tests.
  */
 
@@ -16,12 +18,26 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { before, describe, test } from 'node:test';
 
-const BASE = process.env.API_TEST_URL ?? 'http://127.0.0.1:5100';
+import { apiBaseUrl, skipNote } from './stack.mjs';
+
+/**
+ * No default (**B82-017**).
+ *
+ * This was `?? 'http://127.0.0.1:5100'`, and this suite signs up users, creates
+ * stores and issues sessions — so `pnpm test` in any worktree wrote all of that
+ * into whatever answered on 5100, which was another developer's stack twice in
+ * one afternoon. `API_TEST_URL` names a stack or the suite skips.
+ */
+const BASE = apiBaseUrl();
 const V = '2026-01';
 
 let reachable = false;
 
 before(async () => {
+  if (BASE === null) {
+    console.log(skipNote('running API', 'API_TEST_URL'));
+    return;
+  }
   try {
     const response = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2000) });
     reachable = response.ok;
