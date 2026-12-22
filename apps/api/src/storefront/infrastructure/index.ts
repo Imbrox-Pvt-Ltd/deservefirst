@@ -6,6 +6,7 @@
 export {};
 
 export * from './filesystem-theme-source';
+export * from './theme-file-cache';
 
 export * from './sql-storefront-data';
 export * from './sql-store-resolver';

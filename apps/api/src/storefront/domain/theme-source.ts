@@ -146,4 +146,23 @@ export interface ThemeSource {
   exists(path: string): Promise<boolean>;
   /** File names within one theme directory, without the directory prefix. */
   list(directory: string): Promise<readonly string[]>;
+  /**
+   * A token that changes whenever these files might have (**B82-023**).
+   *
+   * The engine keeps COMPILED templates between requests, and a compiled
+   * template is only valid for as long as the source it was parsed from. This
+   * is the whole of what makes that safe: two sources answering the same key
+   * must serve byte-identical files, and a source whose files change must
+   * answer differently afterwards.
+   *
+   * OPTIONAL, and absence means "do not reuse anything" rather than "nothing
+   * changes" — the safe reading of silence. An in-memory source for a test or
+   * for the editor's unsaved buffer simply does not have one, and is parsed
+   * fresh every time, which is what those callers want anyway.
+   *
+   * Asynchronous because answering it honestly may require looking: a source
+   * over a mutable directory has to check what moved before it can say that
+   * nothing did.
+   */
+  reuseKey?(): Promise<string>;
 }

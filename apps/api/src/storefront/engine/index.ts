@@ -8,7 +8,12 @@
  * Layer: engine.
  */
 
-export { createThemeEngine, type EngineOptions } from './liquid';
+export {
+  createThemeEngine,
+  clearThemeEngines,
+  themeEngineStats,
+  type EngineOptions,
+} from './liquid';
 export { defaultContext, type MoneyFormats, type RenderContext } from './context';
 export type { FilterArgs, FilterDefinition, FilterGroup, ThemeEngine } from './types';
 export { FILTER_GROUPS, allFilters, handleize } from './filters';
