@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
-import { railSections } from './rail-sections';
+import { navSectionTitleId, railSections } from './rail-sections';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -78,6 +78,24 @@ export interface AdminFrameProps {
   readonly onSearch: (term: string) => void;
   readonly onSwitchStore: (handle: string) => void;
   readonly onSignOut: () => void;
+  /**
+   * The three top-bar affordances the reference draws, each drawn here only
+   * when it can act (**B82-016**).
+   *
+   * The reference bar carries a "View as" pill, an assistant glyph and a
+   * notification bell. All three shipped as `<button type="button">` with no
+   * handler: focusable, announced as buttons, inert. That is the same dead
+   * control `createOptions` above already refuses to draw, and this is that
+   * rule applied to the bar instead of the rail — the one place the kit is
+   * allowed to diverge from the reference layout.
+   *
+   * Optional, so no shell changes to keep compiling, and a pod that wires
+   * notifications passes `onNotifications` and the bell returns with no edit
+   * here. Absent is not "hidden forever"; it is "not yet real".
+   */
+  readonly onViewAs?: () => void;
+  readonly onAssistant?: () => void;
+  readonly onNotifications?: () => void;
   readonly children: ReactNode;
 }
 
@@ -108,6 +126,9 @@ export function AdminFrame({
   onSearch,
   onSwitchStore,
   onSignOut,
+  onViewAs,
+  onAssistant,
+  onNotifications,
   children,
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
@@ -207,25 +228,41 @@ export function AdminFrame({
             </span>
           </form>
 
-          <button type="button" className="df-topbar__pill">
-            <Icon name="view" size={16} />
-            <span>{t('chrome.viewAs')}</span>
-          </button>
+          {onViewAs ? (
+            <button type="button" className="df-topbar__pill" onClick={onViewAs}>
+              <Icon name="view" size={16} />
+              <span>{t('chrome.viewAs')}</span>
+            </button>
+          ) : null}
         </div>
 
         <div className="df-topbar__account">
-          <button type="button" className="df-iconbutton" aria-label={t('chrome.assistant')}>
-            <Icon name="assistant" size={20} />
-          </button>
+          {onAssistant ? (
+            <button
+              type="button"
+              className="df-iconbutton"
+              aria-label={t('chrome.assistant')}
+              onClick={onAssistant}
+            >
+              <Icon name="assistant" size={20} />
+            </button>
+          ) : null}
 
-          <button type="button" className="df-iconbutton" aria-label={t('chrome.notifications')}>
-            <Icon name="bell" size={20} />
-            {notificationCount > 0 ? (
-              <span className="df-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
-                {notificationCount > 9 ? '9+' : notificationCount}
-              </span>
-            ) : null}
-          </button>
+          {onNotifications ? (
+            <button
+              type="button"
+              className="df-iconbutton"
+              aria-label={t('chrome.notifications')}
+              onClick={onNotifications}
+            >
+              <Icon name="bell" size={20} />
+              {notificationCount > 0 ? (
+                <span className="df-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
+                  {notificationCount > 9 ? '9+' : notificationCount}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
 
           <div className="df-storemenu">
             <button
@@ -326,12 +363,49 @@ export function AdminFrame({
         <nav className="df-nav" aria-label={t('chrome.navMain')}>
           <div className="df-nav__scroll">
             {railSections(sections).map((section) => (
-              <div className="df-nav__section" key={section.id}>
+              /**
+               * A named section is a GROUP, named by its heading (**B82-016**).
+               *
+               * `role="group"` with `aria-labelledby` is what makes the heading
+               * do the one job it has: a screen reader entering these rows is
+               * told which group they belong to. Without it the heading was
+               * decoration — the rows below it carried no relationship to the
+               * word above them, in either frame.
+               *
+               * Only when there IS a heading. An anonymous group announces
+               * "group" and nothing else, which is noise, so the unlabelled
+               * section stays a plain div.
+               */
+              <div
+                className="df-nav__section"
+                key={section.id}
+                {...(section.label
+                  ? { role: 'group', 'aria-labelledby': navSectionTitleId(section.id) }
+                  : {})}
+              >
                 {section.label ? (
-                  <button type="button" className="df-nav__title">
+                  /**
+                   * A heading, not a button (**B82-016**).
+                   *
+                   * This was `<button type="button">` carrying a chevron and no
+                   * `onClick`: focusable, announced as "Sales channels, button",
+                   * and inert on Enter and Space. The chevron promised a
+                   * disclosure, and there is none to promise — section collapse
+                   * does not exist anywhere in this rail. `open` is derived per
+                   * ITEM from the pathname, so there is no section state to
+                   * disclose; inventing one would mean deciding what happens
+                   * when the selected row sits inside a collapsed section, and
+                   * hiding the row that says where you are is the cue this rail
+                   * exists to give. That is a feature, not a fix.
+                   *
+                   * So the chevron goes and the element becomes what it always
+                   * was: the name of the group beneath it. `PartnerFrame` drew
+                   * the same heading as a non-control already — the two frames
+                   * disagreed, and this is the half that was lying.
+                   */
+                  <h2 className="df-nav__title" id={navSectionTitleId(section.id)}>
                     {words({ label: section.label, labelKey: section.labelKey })}
-                    <Icon name="chevron-right" size={14} />
-                  </button>
+                  </h2>
                 ) : null}
 
                 {section.items.map((item) => {

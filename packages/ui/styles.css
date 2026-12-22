@@ -447,16 +447,21 @@ html.df-scheme-light .df-shell {
   margin-top: 16px;
 }
 
+/* A quiet label, not a control — the same rule `.dfp-nav__title` already
+   stated. This carried `cursor: pointer` and the three button resets (`border`,
+   `background`, `font: inherit`) because it WAS a `<button>` with no handler:
+   the pointer cursor was the last part of the lie still visible after the
+   chevron came out. `font: inherit` stays — it neutralises the heading's UA
+   font so the rail's type scale is the one that decides — and `margin: 0`
+   joins it, because a heading brings margins a button did not. */
 .df-nav__title {
   display: flex;
   align-items: center;
   gap: 4px;
   width: 100%;
+  margin: 0;
   padding: 6px 8px;
-  border: 0;
-  background: transparent;
   color: var(--df-ink);
-  cursor: pointer;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -1071,6 +1076,7 @@ html.df-scheme-light .dfp-shell {
 /* "Admin" / "Resources": a quiet label, not a control. The reference does not
    let you collapse these groups, and drawing a chevron would promise that. */
 .dfp-nav__title {
+  margin: 0;
   padding: 4px 14px 6px;
   color: var(--dfp-ink-muted);
   font-size: 12px;

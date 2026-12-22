@@ -28,6 +28,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
+import { navSectionTitleId } from './rail-sections';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -53,6 +54,15 @@ export interface PartnerFrameProps {
   /** Shown under the organisation name, as the reference shows the person. */
   readonly accountName?: string;
   readonly notificationCount?: number;
+  /**
+   * Optional, and the bell follows it (**B82-016**).
+   *
+   * Exactly the rule `onSearch` below already states, applied to the other dead
+   * control in this bar: no handler, no bell. It shipped as a handler-less
+   * button, and `notificationCount` was never passed by either shell — so it
+   * was a button that did nothing and said nothing it could have said.
+   */
+  readonly onNotifications?: () => void;
   readonly searchTerm?: string;
   readonly onNavigate: (path: string) => void;
   /**
@@ -94,6 +104,7 @@ export function PartnerFrame({
   organisations,
   accountName,
   notificationCount = 0,
+  onNotifications,
   searchTerm = '',
   onNavigate,
   onSearch,
@@ -167,14 +178,21 @@ export function PartnerFrame({
         </div>
 
         <div className="dfp-topbar__account">
-          <button type="button" className="dfp-iconbutton" aria-label={t('chrome.notifications')}>
-            <Icon name="bell" size={20} />
-            {notificationCount > 0 ? (
-              <span className="dfp-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
-                {notificationCount > 9 ? '9+' : notificationCount}
-              </span>
-            ) : null}
-          </button>
+          {onNotifications ? (
+            <button
+              type="button"
+              className="dfp-iconbutton"
+              aria-label={t('chrome.notifications')}
+              onClick={onNotifications}
+            >
+              <Icon name="bell" size={20} />
+              {notificationCount > 0 ? (
+                <span className="dfp-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
+                  {notificationCount > 9 ? '9+' : notificationCount}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
 
           <div className="dfp-accountmenu">
             <button
@@ -264,11 +282,27 @@ export function PartnerFrame({
       <div className="dfp-body">
         <nav className="dfp-nav" aria-label={t('chrome.navPartner')}>
           {sections.map((section) => (
-            <div className="dfp-nav__section" key={section.id}>
+            /** A named section is a group, named by its heading — see `AdminFrame` (**B82-016**). */
+            <div
+              className="dfp-nav__section"
+              key={section.id}
+              {...(section.label
+                ? { role: 'group', 'aria-labelledby': navSectionTitleId(section.id) }
+                : {})}
+            >
               {section.label ? (
-                <div className="dfp-nav__title">
+                /**
+                 * A heading, not a styled div (**B82-016**).
+                 *
+                 * This frame never drew the heading as a dead button — that was
+                 * `AdminFrame`'s half of the bug — but a `<div>` is not much
+                 * better: it named the group to a sighted reader and to nobody
+                 * else. As a heading with an id the section points at, it names
+                 * the group to both, and the two rails now agree on one shape.
+                 */
+                <h2 className="dfp-nav__title" id={navSectionTitleId(section.id)}>
                   {section.labelKey ? t(section.labelKey) : section.label}
-                </div>
+                </h2>
               ) : null}
               {section.items.map((item) => {
                 const path = stripQuery(item.path);
