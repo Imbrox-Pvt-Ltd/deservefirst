@@ -1,0 +1,41 @@
+{% comment %}
+  Starter theme · layout/theme.liquid
+  The frame every storefront page is rendered into.
+
+  Deliberately plain. This theme exists so that a clean checkout has a
+  storefront that answers, not so that it looks like a shop — a developer who
+  wants a real theme drops one into `theme/` and repoints the row. Keeping it
+  small means a storefront check reads as a check of the PLATFORM: when a drop
+  stops resolving, the missing value is visible in the page instead of being
+  swallowed by three hundred files of someone else's markup.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<!doctype html>
+<html lang="{{ request.locale | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title | default: shop.name }}</title>
+  <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
+  {{ content_for_header }}
+</head>
+<body data-template="{{ template.name }}">
+  <header class="site-header">
+    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name }}</a>
+    <nav class="site-nav">
+      <a href="{{ routes.collections_url }}">Collections</a>
+      <a href="{{ routes.search_url }}">Search</a>
+      <a href="{{ routes.cart_url }}">Cart</a>
+    </nav>
+  </header>
+
+  <main class="site-main">
+    {{ content_for_layout }}
+  </main>
+
+  <footer class="site-footer">
+    <p>{{ shop.name }} — {{ shop.currency }}</p>
+  </footer>
+</body>
+</html>

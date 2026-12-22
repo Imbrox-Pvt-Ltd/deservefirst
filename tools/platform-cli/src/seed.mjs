@@ -4,11 +4,20 @@
  * two legal entities, two stores and a handful of products — enough to exercise
  * the admin against real data, including the case that matters most: the same
  * product handle existing in two stores.
+ *
+ * And a STOREFRONT. For a long time it did not, and the consequence was that
+ * every storefront proof on this project rested on one developer's hand-built
+ * database: the seed wrote no `themes` row, so nothing could be rendered, and
+ * no `store_domains` row, so no hostname resolved to a store. A clean checkout
+ * produced an admin full of data in front of a storefront that answered "Store
+ * not available" on every host, and nobody could reproduce a single storefront
+ * finding from it (**B82-021**).
  * Layer: tooling.
  */
 
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 
@@ -39,7 +48,70 @@ export const SEED = {
    */
   operator: 'seed-operator',
   operatorRole: 'seed-role-operator',
+  /**
+   * The theme directory the seeded stores render from.
+   *
+   * A name, not a path: `SqlStoreResolver` reads `source_ref` as one directory
+   * under the theme root and refuses anything that is not a bare, safe name.
+   */
+  theme: 'starter',
 };
+
+/**
+ * Handle per store, in one place.
+ *
+ * The storefront hostname is derived from it, so a handle written twice is a
+ * hostname that stops resolving the day somebody changes one of them.
+ */
+const STORE_HANDLES = {
+  [SEED.storeA]: 'acme-us',
+  [SEED.storeB]: 'acme-in',
+};
+
+/** The theme this repository ships for the seed to install. */
+const SEED_THEME_SOURCE = 'tools/platform-cli/seed-theme';
+
+/**
+ * Where the running API will look for theme directories.
+ *
+ * Mirrors `resolveFromInstall(process.env.DF_THEME_ROOT ?? 'theme')` in the
+ * composition root. It has to: the seed writes the theme's files and records a
+ * row pointing at them, and if the two disagreed about the root the row would
+ * name a directory the storefront cannot open — which is the "This theme is
+ * incomplete" failure B10-003 already cost this project once.
+ */
+export function themeRootOf(root) {
+  const configured = process.env.DF_THEME_ROOT ?? 'theme';
+  return isAbsolute(configured) ? configured : join(root, configured);
+}
+
+/**
+ * Puts the starter theme where the storefront can read it.
+ *
+ * The theme root is gitignored — a licensed commercial theme is kept there to
+ * validate against and must never be committed — so a fresh worktree has no
+ * theme files at all. The seed therefore COPIES the small theme this repository
+ * does ship into that directory rather than referencing it where it lives:
+ * `source_ref` is one directory name under the theme root by design, so a row
+ * pointing into `tools/` is not expressible.
+ *
+ * Never overwrites. A developer who has edited the installed copy, or dropped a
+ * real theme under this name, keeps what they have; re-running the seed is for
+ * the data, not for their files.
+ */
+export function installSeedTheme(root) {
+  const source = join(root, SEED_THEME_SOURCE);
+  const target = join(themeRootOf(root), SEED.theme);
+
+  if (!existsSync(source)) {
+    throw new Error(`The starter theme is missing from this checkout (${SEED_THEME_SOURCE}).`);
+  }
+  if (existsSync(target)) return { path: target, installed: false };
+
+  mkdirSync(dirname(target), { recursive: true });
+  cpSync(source, target, { recursive: true });
+  return { path: target, installed: true };
+}
 
 const PRODUCTS = [
   ['The Collection Snowboard: Liquid', 'liquid-snowboard', 74995, 'Hydrogen Vendor', 'Snowboard', 'active', 50],
@@ -151,6 +223,12 @@ export async function seed(root, options = {}) {
   try {
     // Idempotent: clear the seed's own rows, never anyone else's.
     for (const [table, column, value] of [
+      ['themes', 'store_id', [SEED.storeA, SEED.storeB]],
+      ['store_domains', 'store_id', [SEED.storeA, SEED.storeB]],
+      // Before the products they hang off: deleting the product leaves the
+      // variant row behind, and the next seed's unique index on
+      // (product, option values) then refuses the combination it just removed.
+      ['product_variants', 'store_id', [SEED.storeA, SEED.storeB]],
       ['products', 'store_id', [SEED.storeA, SEED.storeB]],
       ['role_assignments', 'organization_id', [SEED.org]],
       ['roles', 'organization_id', [SEED.org]],
@@ -179,8 +257,71 @@ export async function seed(root, options = {}) {
     });
 
     const base = { organizationId: SEED.org, type: 'live', status: 'active', defaultLocale: 'en-US', timeZone: 'UTC', featurePreviews: ['extended-variants'], createdAt: now };
-    await identity.createStore({ ...base, id: SEED.storeA, handle: 'acme-us', name: 'Acme US', businessEntityId: SEED.entityUs, baseCurrency: 'USD' });
-    await identity.createStore({ ...base, id: SEED.storeB, handle: 'acme-in', name: 'Acme India', businessEntityId: SEED.entityIn, baseCurrency: 'INR' });
+    await identity.createStore({ ...base, id: SEED.storeA, handle: STORE_HANDLES[SEED.storeA], name: 'Acme US', businessEntityId: SEED.entityUs, baseCurrency: 'USD' });
+    await identity.createStore({ ...base, id: SEED.storeB, handle: STORE_HANDLES[SEED.storeB], name: 'Acme India', businessEntityId: SEED.entityIn, baseCurrency: 'INR' });
+
+    /**
+     * A storefront, which is two rows and a directory.
+     *
+     * `SqlStoreResolver` answers nothing without a `themes` row whose role is
+     * `main` — not "a page with no sections", nothing: the host resolves to
+     * null and every URL on the store returns the platform's branded "Store
+     * not available". So without this the storefront is not degraded, it is
+     * absent, and that is why this belongs in the seed rather than in a
+     * developer's notes.
+     */
+    const theme = installSeedTheme(root);
+    let themes = 0;
+    let domains = 0;
+
+    for (const storeId of [SEED.storeA, SEED.storeB]) {
+      await executor.query(
+        `INSERT INTO themes (id, store_id, handle, name, role, source_kind, source_ref,
+           theme_version, author, published_at, published_channels, version)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`,
+        [
+          `seed-theme-${storeId}`, storeId, `seed-theme-${storeId}`, 'Starter',
+          'main', 'filesystem', SEED.theme, '1.0.0', 'DeserveFirst', now, '[]',
+        ],
+      );
+      themes += 1;
+
+      /**
+       * A hostname, so the storefront resolves with no environment set at all.
+       *
+       * `<handle>.localhost` because browsers and resolvers send every
+       * `*.localhost` label to the loopback address without anything in
+       * `/etc/hosts`, which makes it the one name a clean checkout can actually
+       * reach. The platform's own subdomain route works too — that is what
+       * `DF_STOREFRONT_HOST=localhost` selects — but it needs a variable set,
+       * and a storefront that only answers for somebody who knew to set it is
+       * the state this row exists to end.
+       *
+       * Written directly rather than through `normaliseDomain`, which refuses
+       * reserved TLDs: a name nobody can own is a name nobody can prove they
+       * own, which is the right rule for a merchant connecting a real domain
+       * and the wrong one for a development seed whose whole requirement is to
+       * be reachable from this machine.
+       *
+       * `alias`, not `primary`. A primary domain is a canonicalisation
+       * instruction — `canonicalRedirect` 301s every other hostname to
+       * `https://<primary>` — so seeding one would redirect the platform
+       * subdomain to an https URL nothing serves in development. An alias
+       * resolves and redirects nothing, which is what a development hostname
+       * should do.
+       */
+      await executor.query(
+        `INSERT INTO store_domains (id, store_id, handle, host, role, status,
+           reaches_us, verified_at, last_checked_at, verification_token, published_channels, version)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`,
+        [
+          `seed-domain-${storeId}`, storeId, `seed-domain-${storeId}`,
+          `${STORE_HANDLES[storeId]}.localhost`, 'alias', 'verified',
+          1, now, now, `seed-verification-${storeId}`, '[]',
+        ],
+      );
+      domains += 1;
+    }
 
     await identity.createUser(
       { id: SEED.user, email: 'dev@acme.test', emailVerifiedAt: now, secondaryEmail: null, firstName: 'Dev', lastName: 'User', status: 'active', mfaEnabled: false, providerRef: null, locale: 'en-US', timeZone: 'UTC', createdAt: now },
@@ -271,17 +412,43 @@ export async function seed(root, options = {}) {
             ...PRODUCTS,
             STORE_ONLY_PRODUCTS[storeId],
           ]) {
+            const productId = `seed-${storeId}-${handle}`;
+            /**
+             * One default variant, which is what makes the product BUYABLE.
+             *
+             * The seed wrote `variants: []` and nothing else, and `insert`
+             * does not touch the variant table — so every seeded product had
+             * no variant row at all. A storefront can render such a product
+             * perfectly: the title, the price and the add-to-cart form all
+             * come off the product. Only the POST fails, with "That product is
+             * not available", because `addToRequest` reads a VARIANT before it
+             * writes a line. A seeded shop that browses and cannot sell is the
+             * same class of defect as one that cannot render (**B82-021**).
+             *
+             * No option values: a product with one unnamed variant is what
+             * `has_only_default_variant` describes, and giving it an option
+             * nobody chose would make every theme draw a pointless selector.
+             */
+            const variant = {
+              id: `${productId}-v1`,
+              sku: handle.toUpperCase(),
+              optionValues: {},
+              price: { amountMinor: BigInt(price), currency },
+              inventoryQuantity: inventory,
+            };
+
             await products.insert({
-              id: `seed-${storeId}-${handle}`, handle, title,
+              id: productId, handle, title,
               description: `<p>${title} — seeded for development.</p>`,
               status, vendor, productType: type,
               price: { amountMinor: BigInt(price), currency },
               compareAtPrice: null,
               costPerItem: { amountMinor: BigInt(Math.round(price * 0.4)), currency },
-              variants: [], optionNames: [],
+              variants: [variant], optionNames: [],
               publishedChannels: status === 'active' ? ['online-store'] : [],
               version: 1,
             });
+            await products.replaceVariants(productId, [variant]);
             count += 1;
           }
         },
@@ -416,7 +583,32 @@ export async function seed(root, options = {}) {
       }
     }
 
-    return { organizations: 1, businessEntities: 2, stores: 2, users: 1, products: count, collections, customers, orders, messages, requests };
+    return {
+      organizations: 1,
+      businessEntities: 2,
+      stores: 2,
+      users: 1,
+      products: count,
+      collections,
+      customers,
+      orders,
+      messages,
+      requests,
+      themes,
+      domains,
+      /**
+       * Reported, not merely done.
+       *
+       * Where the theme went and which hostnames now answer are the two things
+       * a developer needs in order to open the storefront at all, and they are
+       * exactly what nobody could discover before.
+       */
+      storefront: {
+        themePath: theme.path,
+        themeInstalled: theme.installed,
+        hosts: [SEED.storeA, SEED.storeB].map((storeId) => `${STORE_HANDLES[storeId]}.localhost`),
+      },
+    };
   } finally {
     await pool.end();
   }

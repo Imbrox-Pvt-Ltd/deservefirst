@@ -1,0 +1,18 @@
+{
+  "general": {
+    "search": {
+      "placeholder": "Search",
+      "submit": "Search"
+    },
+    "cart": {
+      "title": "Cart",
+      "empty": "Your cart is empty."
+    }
+  },
+  "products": {
+    "product": {
+      "add_to_cart": "Add to cart",
+      "quantity": "Quantity"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{% comment %}
+  Starter theme · templates/404.liquid
+  A handle that does not exist.
+
+  Present so an unknown URL is a themed 404 rather than the platform's
+  plain-text "Not found" — the status is the same either way, and a check that
+  reads only the status cannot tell the two apart.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1>Not found</h1>
+<p class="not-found">There is nothing at <code>{{ request.path }}</code>.</p>
+<p><a href="{{ routes.root_url }}">Back to {{ shop.name }}</a></p>

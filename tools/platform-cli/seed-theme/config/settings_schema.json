@@ -1,0 +1,27 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "Starter",
+    "theme_version": "1.0.0",
+    "theme_author": "DeserveFirst",
+    "theme_documentation_url": "",
+    "theme_support_url": ""
+  },
+  {
+    "name": "Appearance",
+    "settings": [
+      {
+        "type": "color",
+        "id": "accent_colour",
+        "label": "Accent colour",
+        "default": "#1a1a1a"
+      },
+      {
+        "type": "checkbox",
+        "id": "show_vendor",
+        "label": "Show the vendor on a product",
+        "default": true
+      }
+    ]
+  }
+]
