@@ -29,6 +29,7 @@ import {
   readableParams,
   requestDrop,
 } from '../../../dist/storefront/domain/index.js';
+import { explainRefusedLookups } from '../../../dist/storefront/api/index.js';
 
 const engine = createThemeEngine(defaultContext());
 
@@ -179,6 +180,65 @@ test('going over budget yields nil, not an error', async () => {
 
   assert.equal(html, 'Linen Shirt|Summer Hat|no');
   assert.deepEqual(budget.refused(), ['another']);
+});
+
+test('a refused lookup says so where a theme developer can see it', async () => {
+  /**
+   * The other half of the budget, which until **B82-033**'s sweep did not
+   * exist.
+   *
+   * `refused()` is documented as holding the refused handles "for logging and
+   * for the editor", and it was read by nothing but the case above. The cap
+   * itself was always real — the test above proves it — so what was missing was
+   * any way to learn it had fired: a theme developer saw the twenty-first named
+   * product missing and nothing anywhere said why, which is precisely the
+   * silent-section failure this module has shipped twice (**B40-005**,
+   * **B31-004**).
+   *
+   * Development and the editor only. A shopper must never see it, and a page on
+   * which nothing was refused must be byte-identical — which is every page of
+   * every normal theme, so the explanation costs nothing.
+   */
+  const page = '<html><body>page</body></html>';
+
+  assert.equal(
+    explainRefusedLookups(page, [], true),
+    page,
+    'a render that refused nothing must be left exactly as it was',
+  );
+  assert.equal(
+    explainRefusedLookups(page, ['winter-coat'], false),
+    page,
+    'a customer must never be told about the theme’s budget',
+  );
+
+  const explained = explainRefusedLookups(page, ['winter-coat', 'summer-hat'], true);
+  assert.match(explained, /^<html><body>page<\/body><\/html>/, 'the page itself must be untouched');
+  assert.match(explained, /2 lookup\(s\) refused/);
+  assert.match(explained, new RegExp(`${MAX_LOOKUPS_PER_RENDER}-handle budget`));
+  assert.match(explained, /winter-coat, summer-hat/);
+
+  /**
+   * A handle is attacker-controlled: it arrives as a theme's own subscript.
+   *
+   * The first version of this stripped `-->` and left `<script>` sitting inside
+   * a comment, which is inert only while the comment stays closed — this
+   * assertion is what showed that. So the property asserted is that nothing a
+   * handle contains survives at all, rather than that one sequence does not.
+   * `handleize` already reduces these, so nothing is removed in practice.
+   */
+  const hostile = explainRefusedLookups(page, ['evil--><script>alert(1)</script>'], true);
+  assert.equal(
+    hostile.split('-->').length - 1,
+    1,
+    'a refused handle must not be able to close the comment it is named in',
+  );
+  assert.match(hostile, /before evil-scriptalert1script -->/);
+  assert.doesNotMatch(
+    hostile,
+    /<script|<\/script|alert\(/,
+    'markup from a refused handle survived inside the comment',
+  );
 });
 
 // ------------------------------------------------------- normalised keys

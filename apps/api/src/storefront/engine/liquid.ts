@@ -59,6 +59,19 @@ interface FilterCallSite {
 }
 
 /**
+ * liquidjs's own render context, as much of it as the ceiling needs.
+ *
+ * `renderLimit` is a `Limiter` liquidjs builds per `render()` call, holding an
+ * ABSOLUTE `performance.now()` deadline rather than a duration — see
+ * `remainingBudget`. Declared structurally for the same reason as
+ * `FilterCallSite`: liquidjs does not export `Context` or `Limiter` from its
+ * entry point, and reaching into `dist` is a dependency on its build layout.
+ */
+interface LimitedContext {
+  readonly renderLimit?: { readonly limit?: number };
+}
+
+/**
  * Where a render's own state is hidden, and why it has to be hidden there.
  *
  * Filters used to close over the `RenderContext` handed to the constructor,
@@ -116,6 +129,98 @@ function stateIn(holder: unknown): RenderState {
   return state;
 }
 
+/**
+ * The ceiling a render is abandoned at when nobody passes one.
+ *
+ * A default, not a seam. **B82-033** was not "the option is unset" — it was
+ * that the option could not be set at all, because nothing read it; and an
+ * option that only protects the callers who remember it protects nobody, since
+ * the four `createThemeEngine` calls on the hot path are exactly the ones a
+ * future caller will be copied from. So the ceiling exists unless it is
+ * explicitly removed.
+ *
+ * 2000 ms is roughly 60× the p95 of a storefront render measured on this
+ * machine after **B82-023** (33.60 ms) and 5× the pre-fix p99 (374.62 ms), so a
+ * page that hits it is not a slow page. It is wall clock, so an operator whose
+ * database is the slow part raises `DF_RENDER_TIMEOUT_MS` rather than
+ * discovering the number in a stack trace.
+ */
+const DEFAULT_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.DF_RENDER_TIMEOUT_MS ?? 2_000);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 2_000;
+})();
+
+/**
+ * A render that was stopped because it had used its whole budget.
+ *
+ * Its own type rather than the engine's, and that is load-bearing in two
+ * places. `PageRenderer` catches every section failure and renders the next
+ * section, so without a way to tell THIS failure from a theme's broken
+ * `{{ product.titel }}` a page with one runaway section would spend the ceiling
+ * again for every section after it — the ceiling would bound a section and not
+ * a page. And an operator reading a log needs "this theme was cut off" to be
+ * distinguishable from "liquidjs threw", because the two have different
+ * remedies.
+ *
+ * Matching liquidjs's message text would do neither safely: it is a string in
+ * somebody else's package and it changes on a patch release without being a
+ * breaking change.
+ */
+export class RenderCeilingExceeded extends Error {
+  constructor(
+    readonly timeoutMs: number,
+    /**
+     * liquidjs's own error, kept.
+     *
+     * `override` because `Error.cause` is standard — and it is the field worth
+     * keeping, since liquidjs's message carries the line and column the render
+     * was standing on when the budget ran out, which is the one piece of
+     * information a theme developer actually needs.
+     */
+    override readonly cause?: unknown,
+  ) {
+    super(`the theme did not finish rendering within ${timeoutMs}ms and was stopped`);
+    this.name = 'RenderCeilingExceeded';
+  }
+}
+
+/**
+ * liquidjs's name for having run out of render budget.
+ *
+ * Read once, here, and never relied on anywhere else — every other file in the
+ * platform sees `RenderCeilingExceeded`. A liquidjs release that reworded this
+ * turns a cut-off render back into a generic failure, which `theme:check` will
+ * report and the page cache will not store, rather than into a silent pass.
+ */
+function isRenderLimitError(error: unknown): boolean {
+  return /render limit exceeded/i.test((error as Error | undefined)?.message ?? '');
+}
+
+/**
+ * What is left of the enclosing render's budget, in milliseconds.
+ *
+ * `{% section %}` starts a NEW liquidjs render — `tagContext.renderFile` calls
+ * `liquid.renderFile`, which builds its own `Context` and therefore its own
+ * `Limiter`. Left alone, every section would restart the clock, and a theme
+ * whose header renders a runaway section would be bounded per section rather
+ * than per page. So the deadline is carried down.
+ *
+ * It is read off liquidjs's own `Limiter` rather than tracked beside it,
+ * because liquidjs stores the deadline as an absolute `performance.now()` —
+ * `now + renderLimit` at construction. So `limit - now` is the remainder
+ * exactly, with no second clock to keep in step.
+ *
+ * `Infinity` in means `Infinity` out: a render with no ceiling does not acquire
+ * one by going through a section.
+ */
+function remainingBudget(context: unknown): number | undefined {
+  const limit = (context as LimitedContext | undefined)?.renderLimit?.limit;
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return undefined;
+  // Never negative: liquidjs reads a negative limit as "already over", which is
+  // what we want, but `0` is how its own default means "no limit at all".
+  return Math.max(limit - performance.now(), 0.001);
+}
+
 export interface EngineOptions {
   /** Where `{% render %}` and `{% section %}` look for files. */
   readonly root?: string | readonly string[];
@@ -125,6 +230,25 @@ export interface EngineOptions {
    * A theme is untrusted code and Liquid has loops. Without a ceiling, one
    * template with a pathological `for` holds a worker thread until the request
    * times out somewhere less specific and harder to attribute.
+   *
+   * **B82-033**: for eleven months this said exactly that and nothing read it.
+   * It is now liquidjs's `renderLimit`, passed as a RENDER option rather than a
+   * constructor option — which is the whole of why it is safe beside a pooled
+   * core, see `renderBudget`. Omitted, it falls back to
+   * `DF_RENDER_TIMEOUT_MS`; `0` or a non-finite value means no ceiling, which
+   * is the only way to ask for the behaviour this comment used to describe.
+   *
+   * Two properties of the ceiling, stated rather than left to be discovered:
+   *
+   * - It is WALL CLOCK, not CPU. A render that awaits a drop's database query
+   *   is spending the budget. That is the right accounting for "do not hold a
+   *   request open", and the wrong one for "do not burn a core", so an operator
+   *   raising it under load is raising the right number.
+   * - It is checked at TEMPLATE boundaries, where liquidjs checks it. A loop
+   *   whose body renders anything is bounded; a single filter that never
+   *   returns is not, and neither is the allocation of `(1..100000000)` — the
+   *   range is built before the next boundary is reached. See
+   *   `tests/render-ceiling.test.mjs`, which measures both.
    */
   readonly timeoutMs?: number;
   /**
@@ -490,8 +614,16 @@ class ThemeEngineCore {
        * BASE globals rather than the current ones, which is what keeps the
        * outer section's `section` object from following the inner one in.
        */
-      renderFile: (path: string, extra: Record<string, unknown>) =>
-        this.liquid.renderFile(path, extra, { globals: state.globals }),
+      renderFile: (path: string, extra: Record<string, unknown>) => {
+        const remaining = remainingBudget(context);
+        return this.liquid.renderFile(path, extra, {
+          globals: state.globals,
+          // Carried, not restarted — see `remainingBudget`. Omitted entirely
+          // when the enclosing render has no ceiling, because liquidjs reads
+          // `renderLimit: 0` as "already over" rather than as "no limit".
+          ...(remaining === undefined ? {} : { renderLimit: remaining }),
+        });
+      },
     };
   }
 
@@ -706,10 +838,27 @@ let built = 0;
  * filters are resolved into the template at parse time, so one would answer to
  * the other platform's filter names and the other would not.
  */
+/**
+ * `timeoutMs` is deliberately NOT part of this, and the reason is the fix.
+ *
+ * It was in the key when the key was written, because the key has to name
+ * everything that changes a core's behaviour and nobody could tell whether this
+ * one did — which is how **B82-033** was found: it changed nothing, because it
+ * was never applied anywhere. It is now a per-RENDER option, so it still does
+ * not configure the core, and now that is a statement rather than an accident.
+ *
+ * That it cannot be a constructor option is the same property restated: a
+ * ceiling baked into a pooled core would be a deadline shared by every request
+ * that core ever serves. liquidjs builds the `Limiter` per `render()` call from
+ * `performance.now()`, so the budget is born and dies with one render and a
+ * render that was cut off leaves nothing on the core but the templates it had
+ * already parsed — which were parsed correctly. `tests/render-ceiling.test.mjs`
+ * proves that by rendering normally through the SAME core afterwards and
+ * asserting `built` has not moved.
+ */
 function coreVariant(options: EngineOptions): string {
   return [
     options.compatibility ? 'compat' : 'strict',
-    options.timeoutMs ?? 0,
     Array.isArray(options.root) ? options.root.join(',') : (options.root ?? ''),
   ].join('|');
 }
@@ -779,6 +928,15 @@ class LiquidThemeEngine implements ThemeEngine {
    */
   private chosen: ThemeEngineCore | null = null;
 
+  /**
+   * This render's ceiling in milliseconds, or `null` for none.
+   *
+   * Resolved once, in the constructor, so that every render through this facade
+   * answers to the same number and a test reading it back gets the number that
+   * will actually be applied.
+   */
+  private readonly timeoutMs: number | null;
+
   constructor(
     private readonly context: RenderContext,
     private readonly options: EngineOptions = {},
@@ -786,6 +944,13 @@ class LiquidThemeEngine implements ThemeEngine {
     this.base = { ...(options.globals ?? {}) };
     const state: RenderState = { render: context, globals: this.base };
     (this.base as Record<symbol, unknown>)[RENDER_STATE] = state;
+
+    const requested = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    // `0` and anything non-finite are how a caller says "no ceiling". They have
+    // to be translated rather than passed on: liquidjs computes the deadline as
+    // `performance.now() + renderLimit`, so `0` would abandon every render on
+    // its first template and `NaN` would abandon it too.
+    this.timeoutMs = Number.isFinite(requested) && requested > 0 ? requested : null;
   }
 
   /**
@@ -832,9 +997,41 @@ class LiquidThemeEngine implements ThemeEngine {
     return this.sync().analyse(file, source);
   }
 
+  /**
+   * The ceiling, as liquidjs's render options want it.
+   *
+   * A fresh deadline per top-level render, which is what the option documents:
+   * `{% section %}` and `{% render %}` inside this render inherit what is left
+   * of it, never a new one — see `remainingBudget` and `Context.spawn`.
+   */
+  private budget(): { renderLimit?: number } {
+    return this.timeoutMs === null ? {} : { renderLimit: this.timeoutMs };
+  }
+
+  /**
+   * Runs a render and translates running out of budget into our own error.
+   *
+   * Every other failure passes through untouched: a theme's broken filter and a
+   * theme that will not stop are different problems with different remedies,
+   * and `PageRenderer` has to be able to tell them apart to keep the ceiling a
+   * ceiling on a PAGE rather than on each of its sections.
+   */
+  private async bounded(run: () => Promise<string>): Promise<string> {
+    try {
+      return await run();
+    } catch (error) {
+      if (this.timeoutMs !== null && isRenderLimitError(error)) {
+        throw new RenderCeilingExceeded(this.timeoutMs, error);
+      }
+      throw error;
+    }
+  }
+
   async render(template: string, scope: Record<string, unknown>): Promise<string> {
     const core = await this.core();
-    return core.liquid.parseAndRender(template, scope, { globals: this.base });
+    return this.bounded(() =>
+      core.liquid.parseAndRender(template, scope, { globals: this.base, ...this.budget() }),
+    );
   }
 
   /**
@@ -861,9 +1058,12 @@ class LiquidThemeEngine implements ThemeEngine {
     ambient?: Record<string, unknown>,
   ): Promise<string> {
     const core = await this.core();
-    return core.liquid.renderFile(path, scope, {
-      globals: ambient ? { ...this.base, ...ambient } : this.base,
-    });
+    return this.bounded(() =>
+      core.liquid.renderFile(path, scope, {
+        globals: ambient ? { ...this.base, ...ambient } : this.base,
+        ...this.budget(),
+      }),
+    );
   }
 }
 

@@ -26,7 +26,7 @@ import {
 } from '../domain/template-resolution';
 import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
-import { resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderCeilingExceeded, resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
 import {
   defaultsOf,
@@ -104,6 +104,30 @@ export class PageRenderer {
    * the four sections on a page.
    */
   private readonly defaults = new Map<string, SectionDefaults>();
+
+  /**
+   * Whether this page has already been cut off by the render ceiling.
+   *
+   * The ceiling (**B82-033**) bounds one render, and a page is several: the
+   * template, every section, every section in every group the layout asks for,
+   * and the layout. `renderOne` catches a failure and renders the next section
+   * — correctly, since one broken section must not take a storefront down —
+   * which means a theme with a runaway `{% for %}` in a snippet twenty sections
+   * use would pay the ceiling twenty times over. The ceiling would bound a
+   * section and not a page, and a page is what holds the worker thread.
+   *
+   * So the first time a render is cut off, the remaining SECTIONS are abandoned
+   * rather than each being given its own full budget. The layout still renders:
+   * at worst that is one more ceiling, and a merchant looking at a header and a
+   * footer with a hole between them can see what happened, where a blank
+   * response tells them nothing. The page's total is bounded by a small
+   * constant times the ceiling rather than by how many sections the merchant
+   * added.
+   *
+   * A renderer is built per request, beside the engine it renders through, so
+   * this latches for one page and no longer.
+   */
+  private exhausted = false;
 
   private async defaultsFor(type: string): Promise<SectionDefaults> {
     const cached = this.defaults.get(type);
@@ -299,6 +323,22 @@ export class PageRenderer {
       // stays in the file so its settings survive being switched back on.
       if (section.disabled) continue;
 
+      /**
+       * The page's budget is gone, so the rest of it is not attempted.
+       *
+       * Named as its own failure rather than left as silence, because a section
+       * that is missing from a page and says nothing about why is the shape of
+       * bug this module has shipped twice (**B40-005**, **B31-004**).
+       */
+      if (this.exhausted) {
+        failures.push({
+          sectionId: section.id,
+          sectionType: section.type,
+          message: 'not rendered: an earlier section used the whole page render budget',
+        });
+        continue;
+      }
+
       const defaults = await this.defaultsFor(section.type);
 
       const html = await this.renderOne(
@@ -366,6 +406,10 @@ export class PageRenderer {
     try {
       return await render();
     } catch (error) {
+      // A cut-off render is the one failure that says something about the rest
+      // of the page rather than only about this section — see `exhausted`.
+      if (error instanceof RenderCeilingExceeded) this.exhausted = true;
+
       const message = (error as Error).message.split('\n')[0] ?? 'unknown error';
       failures.push({ sectionId: section.id, sectionType: section.type, message });
 

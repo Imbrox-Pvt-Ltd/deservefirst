@@ -43,17 +43,25 @@ export interface CspOptions {
    * `X-Frame-Options` is deliberately absent — it cannot express this.
    */
   readonly frameAncestors?: readonly string[];
-  /**
-   * Report-only, for rolling one out without breaking every existing theme.
-   *
-   * A policy switched straight to enforcing is a policy that takes storefronts
-   * down on the day it ships. This is how it gets measured first.
-   */
-  readonly reportOnly?: boolean;
   readonly reportUri?: string | null;
 }
 
-/** The header name, which differs between enforcing and measuring. */
+/**
+ * The header name, which differs between enforcing and measuring.
+ *
+ * **This is the whole of report-only, and `CspOptions` deliberately has no
+ * `reportOnly` field.** It had one. It was documented as "report-only, for
+ * rolling one out without breaking every existing theme", the handler set it on
+ * every render, and `buildCsp` never read it — found in **B82-033**'s sweep for
+ * declared-but-unread bounds.
+ *
+ * It was removed rather than wired, because wiring it would have been wrong: a
+ * report-only policy and an enforcing one have the SAME body. Measuring differs
+ * only in which header carries it, and a second place to say so is a second
+ * place to disagree. The caller computes the predicate once, for this function,
+ * and `reportUri` — which is the part of report-only that really does change the
+ * body — is still its own option.
+ */
 export function cspHeaderName(reportOnly: boolean): string {
   return reportOnly ? 'content-security-policy-report-only' : 'content-security-policy';
 }

@@ -12,6 +12,7 @@ export {
   createThemeEngine,
   clearThemeEngines,
   themeEngineStats,
+  RenderCeilingExceeded,
   type EngineOptions,
 } from './liquid';
 export { defaultContext, type MoneyFormats, type RenderContext } from './context';
