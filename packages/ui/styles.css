@@ -497,9 +497,10 @@ html.df-scheme-light .df-shell {
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
-.df-navrow--muted .df-navrow__label {
-  color: var(--df-ink-muted);
-}
+/* `.df-navrow--muted` was here. Its only caller was the "Add" row under the
+   Apps heading (**B82-006**), and a row variant no row asks for is the same
+   dead thing one level down — the next person to need a quiet row would have
+   found a rule styling nothing and had to work out whether it was load-bearing. */
 
 .df-navrow__icon {
   display: flex;
