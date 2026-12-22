@@ -137,14 +137,25 @@ export const storePaths = {
   purchaseOrderNew: (h: string) => `${store(h)}/purchase_orders/new`,
   purchaseOrder: (h: string, id: string) => `${store(h)}/purchase_orders/${id}`,
   transfers: (h: string) => `${store(h)}/transfers`,
+  transferNew: (h: string) => `${store(h)}/transfers/new`,
   transfer: (h: string, id: string) => `${store(h)}/transfers/${id}`,
   giftCards: (h: string) => `${store(h)}/gift_cards`,
+
+  /**
+   * Requests (the RFQ object). These routes have existed since Phase-1 commerce
+   * shipped request-only; they were simply never declared here, so every caller
+   * built the path itself and the grammar could not be checked against them.
+   */
+  requests: (h: string) => `${store(h)}/requests`,
+  requestNew: (h: string) => `${store(h)}/requests/new`,
+  request: (h: string, id: string) => `${store(h)}/requests/${id}`,
 
   // Customers
   customers: (h: string) => `${store(h)}/customers`,
   customerNew: (h: string) => `${store(h)}/customers/new`,
   customer: (h: string, id: string) => `${store(h)}/customers/${id}`,
   customerSegments: (h: string) => `${store(h)}/customers/segments`,
+  customerSegmentNew: (h: string) => `${store(h)}/customers/segments/new`,
   customerSegment: (h: string, id: string) => `${store(h)}/customers/segments/${id}`,
   companies: (h: string) => `${store(h)}/companies`,
   companyNew: (h: string) => `${store(h)}/companies/new`,
@@ -160,6 +171,7 @@ export const storePaths = {
   // Content
   content: (h: string) => `${store(h)}/content`,
   metaobjects: (h: string) => `${store(h)}/content/metaobjects`,
+  metaobjectNew: (h: string) => `${store(h)}/content/metaobjects/new`,
   metaobject: (h: string, id: string) => `${store(h)}/content/metaobjects/${id}`,
   metaobjectEntries: (h: string, definitionId: string) =>
     `${store(h)}/content/metaobjects/${definitionId}/entries`,

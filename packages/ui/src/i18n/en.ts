@@ -829,6 +829,7 @@ export const EN: Catalogue = {
   'nav.store.onlineStore': 'Online Store',
   'nav.store.agentic': 'Agentic',
   'nav.store.addApp': 'Add',
+  'nav.store.add': 'Add',
   'nav.store.settings': 'Settings',
   'nav.store.urlRedirects': 'URL redirects',
   'nav.section.salesChannels': 'Sales channels',
@@ -874,6 +875,17 @@ export const EN: Catalogue = {
   'pages.singular': 'page',
   'pages.plural': 'pages',
   'pages.add': 'Add page',
+  // The Add menu's rows. `products.add`, `customers.add`, `pages.add` and
+  // `articles.add` already existed and are REUSED rather than duplicated under a
+  // create.* prefix — one sentence, one key, whichever screen says it.
+  'collections.add': 'Add collection',
+  'requests.add': 'Create request',
+  'menus.add': 'Add menu',
+  'transfers.add': 'Create transfer',
+  'segments.add': 'Create segment',
+  'companies.add': 'Add company',
+  'purchaseOrders.add': 'Create purchase order',
+  'metaobjects.add': 'Add metaobject definition',
   'pages.column.title': 'Title',
   'pages.column.status': 'Visibility',
   'pages.column.url': 'URL',

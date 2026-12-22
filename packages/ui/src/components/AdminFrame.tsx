@@ -37,6 +37,23 @@ export interface AdminFrameStore {
   readonly name: string;
 }
 
+/**
+ * One creatable record in the Add menu.
+ *
+ * The frame is handed a resolved list rather than reading one: what a store can
+ * create is `apps/web`'s `CREATE_FORMS` table, and the kit cannot import from an
+ * application. The caller filters by permission before passing it, so an entry
+ * appearing here is one the seat may actually create.
+ */
+export interface AdminFrameCreateOption {
+  readonly id: string;
+  /** English fallback, as `NavItem.label`. */
+  readonly label: string;
+  /** Catalogue key, resolved here at the render edge, as `NavItem.labelKey`. */
+  readonly labelKey?: string;
+  readonly path: string;
+}
+
 export interface AdminFrameProps {
   readonly brandName: string;
   /** Small pill beside the wordmark — the reference shows its release train. */
@@ -44,6 +61,13 @@ export interface AdminFrameProps {
   readonly sections: readonly NavSection[];
   readonly settingsPath: string;
   readonly settingsSelected: boolean;
+  /**
+   * What the Add row offers. Empty or absent renders no row at all — the
+   * reference pins Add above Settings, but a create menu with nothing in it is
+   * worse than no menu, and that is the one case where matching the reference
+   * layout would mean shipping a dead control.
+   */
+  readonly createOptions?: readonly AdminFrameCreateOption[];
   readonly pathname: string;
   readonly store: AdminFrameStore;
   readonly stores: readonly AdminFrameStore[];
@@ -73,6 +97,7 @@ export function AdminFrame({
   sections,
   settingsPath,
   settingsSelected,
+  createOptions = [],
   pathname,
   store,
   stores,
@@ -85,6 +110,7 @@ export function AdminFrame({
   children,
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const { preference, setPreference } = useColorScheme();
 
   /**
@@ -358,6 +384,37 @@ export function AdminFrame({
           </div>
 
           <div className="df-nav__footer">
+            {createOptions.length > 0 ? (
+              <div className="df-addmenu">
+                <NavRow
+                  label={t('nav.store.add')}
+                  icon="add"
+                  open={addMenuOpen}
+                  onClick={() => setAddMenuOpen((open) => !open)}
+                />
+                {addMenuOpen ? (
+                  <>
+                    <div className="df-addmenu__scrim" onClick={() => setAddMenuOpen(false)} />
+                    <div className="df-addmenu__list" role="menu">
+                      {createOptions.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="menuitem"
+                          className="df-addmenu__item"
+                          onClick={() => {
+                            setAddMenuOpen(false);
+                            onNavigate(option.path);
+                          }}
+                        >
+                          {option.labelKey ? t(option.labelKey) : option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
             <NavRow
               // The last two rows of this rail are the frame's own rather than
               // declared data, and they were the two still in English after

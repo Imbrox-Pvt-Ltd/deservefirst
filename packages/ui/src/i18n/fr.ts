@@ -632,6 +632,7 @@ export const FR: Catalogue = {
   'nav.store.onlineStore': 'Boutique en ligne',
   'nav.store.agentic': 'Agentique',
   'nav.store.addApp': 'Ajouter',
+  'nav.store.add': 'Ajouter',
   'nav.store.settings': 'Paramètres',
   'nav.store.urlRedirects': 'Redirections d’URL',
   'nav.section.salesChannels': 'Canaux de vente',
@@ -675,6 +676,17 @@ export const FR: Catalogue = {
   'pages.plural': 'pages',
   'pages.singular': 'page',
   'pages.add': 'Ajouter une page',
+  // Les entrées du menu Ajouter. Chaque verbe s'accorde avec le genre de son
+  // propre nom — « une page », « un menu » — plutôt qu'avec une formule unique
+  // appliquée à tous les noms (B77-002).
+  'collections.add': 'Ajouter une collection',
+  'requests.add': 'Créer une demande',
+  'menus.add': 'Ajouter un menu',
+  'transfers.add': 'Créer un transfert',
+  'segments.add': 'Créer un segment',
+  'companies.add': 'Ajouter une entreprise',
+  'purchaseOrders.add': 'Créer un bon de commande',
+  'metaobjects.add': 'Ajouter une définition de métaobjet',
   'pages.column.title': 'Titre',
   'pages.column.status': 'Visibilité',
   'pages.views.published': 'Publiées',

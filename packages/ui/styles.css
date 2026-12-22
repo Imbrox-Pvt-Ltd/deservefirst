@@ -329,17 +329,20 @@ html.df-scheme-light .df-shell {
   font-size: 10px;
 }
 
-.df-storemenu {
+.df-storemenu,
+.df-addmenu {
   position: relative;
 }
 
-.df-storemenu__scrim {
+.df-storemenu__scrim,
+.df-addmenu__scrim {
   position: fixed;
   inset: 0;
   z-index: 20;
 }
 
-.df-storemenu__list {
+.df-storemenu__list,
+.df-addmenu__list {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
@@ -351,7 +354,8 @@ html.df-scheme-light .df-shell {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 
-.df-storemenu__item {
+.df-storemenu__item,
+.df-addmenu__item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -367,7 +371,16 @@ html.df-scheme-light .df-shell {
   text-align: left;
 }
 
-.df-storemenu__item:hover {
+.df-addmenu__list {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 220px;
+}
+
+.df-storemenu__item:hover,
+.df-addmenu__item:hover {
   background: var(--df-surface-hover);
 }
 

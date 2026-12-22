@@ -11,7 +11,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import type { Connection, SavedView } from '@deservefirst/contracts';
+import { storePaths, type Connection, type SavedView } from '@deservefirst/contracts';
 
 import { archiveProduct } from '../app/actions/products';
 import { formatMoney, type ProductDto } from '../lib/types';
@@ -196,7 +196,7 @@ export function ProductsList({
       filterChoices={filterChoices}
       primaryAction={{
         label: t('products.add'),
-        onAction: () => router.push(`/store/${handle}/products/new`),
+        onAction: () => router.push(storePaths.productNew(handle)),
       }}
       /**
        * Import is back (**B17-009**).

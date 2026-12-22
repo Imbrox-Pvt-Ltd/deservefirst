@@ -1,6 +1,6 @@
 # Fleet board
 
-Derived from git against `HEAD` — do not hand-edit. Regenerate: `pnpm fleet:status --write`
+Derived from git against `main-v2` — do not hand-edit. Regenerate: `pnpm fleet:status --write`
 
 **Target on file:** go live in 15 days · 10,000,000 stores · 100,000,000 concurrent · Stage 3
 
