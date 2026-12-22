@@ -1,0 +1,51 @@
+# Batch 81 — REWORK brief (B81-007, and the heading layer that finishes the surface)
+
+**Verdict being reworked:** Batch 81 **REJECT** — **R9**, **R20**. Read `docs/parity/handoff/BLOCK-D.md` first; it carries the proof and the offender list.
+**Protocol:** `docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md` §2.1, **§2.2**, **§3.5.2 / R22**, **§3.6.1 (≥~20h)**, **§3.15 / R25**, **§4.9.1 / R20**, **§4.9.4 / R32 / §9.24**, **§4.10 / R30**, **§4.11 / R33**, §4.6, §5–§6 · ADR 0002 · ADR 0007 · **§9.20–§9.24**
+**Sized for:** **≥ ~20 hours** continuous coding-agent work — **binding**. The rejected pack ran **33 minutes** and stopped at its first green; that is the proximate cause of the defect, not a separate statistic.
+**Track:** **B** (product).
+**Depends on:** Batch 81's own work, which **stands** — 81 attributes keyed across 52 files, `AuthShell` resolving its own props, nineteen Banner titles reusing `state.*`, **B81-002** the rule, **B81-003** the backtick half, **B81-006** five EN-only keys. Do not revert any of it.
+
+---
+
+## What went wrong, in one paragraph
+
+The pack wrote a rule, found that its quoted-string half went green while sixteen assembled titles were still English, called that out as **B81-003**, taught the rule to read templates — and then stopped. The rule still reads exactly two forms, `attr="…"` and ``attr={`…`}``. It does not read `attr={'…'}`, `attr={cond ? 'a' : 'b'}`, `attr={x ?? 'a'}`, and its template branch is defeated by a `${…}` because a `[^}]` scan stops at the brace inside the interpolation. Nine offenders across eight files survived, **seven of those files were edited by this batch**, and the rule's own comment now claims that what survives "has no English to move". On a French seat the merchant-facing consent screen renders **`<h1>Update access</h1>`** and the app versions screen renders **`<h1>quoteblocker — versions</h1>`** while CI is green. That is **R9** stated exactly, and **R20** because the copy is raw in touched UI with no dated debt.
+
+## Hour budget (binding — must total ≥20h)
+
+| Stream | ~Hours | Deliverable |
+|---|---:|---|
+| **A · B81-007 — the third form** | 6.0 | Teach the rule to read `title=` / `subtitle=` **expressions**: `{'…'}`, `{cond ? 'a' : 'b'}`, `{a ?? 'b'}`, `{cond ? t('k') : 'raw'}` (a raw fallback **beside** a `t()` call is the sneakiest of them), and read templates with **balanced** braces so `${appName} — versions` cannot hide. Then fix what it finds: **9 offenders, 8 files, 15 strings** — `AcceptInvitation`, `AppConsent`, `AppFunctions`, `AppVersions`, `CustomerDetail`, `MetaobjectEntryForm`, `ReceivingDetail`, `auth/MfaStep`. **Re-derive the list yourself; do not copy BLOCK D's.** Prove on a French seat that `/store/{handle}/oauth/authorize` no longer says **Update access** and the app versions `<h1>` no longer says **— versions**. English locale unchanged, word for word. Restore locale. |
+| **B · Shared shapes still share keys** | 2.0 | `'Could not save'` in `ReceivingDetail` and `MetaobjectEntryForm` reuses **`state.saveFailed`** — do not grow `banner.saveFailed`. "Someone else changed this / this entry" **instructs**, so it earns its own key: **one** key serving both files, with the noun as a `{param}` if it must vary — not one key per file. `${appName} — functions` / `— versions`: the app name is the merchant's (**B58-005**), the noun is ours — key the whole title with `{name}`. New French must agree with nothing it is handed (**B77-002**). |
+| **C · The heading layer — B81-005** | 5.0 | The same screens, the same visit, the next shape down: English sitting as **JSX text inside a heading** (`<h2>Start a new version</h2>`, `Released`, `Slowest endpoints`, `Who has taken this`, `Nothing captured yet`). The register says 40 across 22 files; the analyst's independent sweep of `<h1>`–`<h6>` and `Text variant="heading…"` says **41 across 23 files**, so for once **the arithmetic agrees** and you may size from it — but still run your own detector first (**R22**). Four were already closed in `OrderDetail.tsx`. This is a screen-by-screen pack, not a codemod: several of these sit over bodies that are already keyed. |
+| **D · Locale / address regression** | 2.5 | Everything BLOCK D proved, re-proved: both `return_to` readers at **12 off-site shapes each** (`POST /cart` **303 `/cart`**, `POST /cart/add` **303 `/cart`**, `POST /localization` **303 `/`**) **and** an on-site `return_to` still honoured. Store-not-found still Accept-Language-only (**B68-003**). French checkout still **Paiement**; `NOSUCHCODE` still bilingual on the **422 body**; TENOFF still applies. `redirect.rule.targetOffSite` `{to}`. `discount.rule.codeCharacters`. `request.status.notQuoted` `{status:"draft"}`. Demo gift cards still **403** `access.denied.permissionMissing` `{permission:"giftCards.read"}`. Products still **« Sélectionner l'ensemble des produits »** with zero « tous les ». Redirects still **« Redirections d'URL » / « Cible introuvable »**. Filtered empty still « Pas de commandes correspondant ». Files busy still `t('state.upload.busy', { name })`. |
+| **E · Dialect / adapter** | 1.0 | `dialect:check` **28/28** on real Postgres; `RAW_SQL_DEBT` **0 / 0 / 0**. Write no SQL. |
+| **F · Pilot regression** | 2.0 | Hook catalogue **`admin.menu` only**, one handler. Facets on acme-us **3 / 2 / 2 is the wrong answer** — it is **3 / 3 / 4**; the wrong one comes from reading while the session is bound to **demo**. **One session id serves every cookie jar: switching store in one jar switches all of them.** `banana.localhost` **404**, `/ads` **404**, `PUT /cart` **405** and still English under `accept-language: fr-CA` (**B69-004**). Sitemaps **37** bilingual / **19** restored. |
+| **G · Standards migrate-on-touch** | 1.0 | §9.24 on any new refusal (en+fr **in the same batch**). Catalogue tests `Object.hasOwn(EN/FR)` (**B71-002**). The 130 EN-only keys stay — **do not dump them** (**R20**). |
+| **H · Security + compose + isolation** | 1.5 | Bound to acme-us, another store's product by id **404** and its request by id **404**; own **200**. Smoke's 6 isolation checks green. A `{param}` must not carry platform-written English (**B58-005**). **Do not grant roles** (**R11**). |
+| **Total** | **≥21.0** | |
+
+## The rule's comment is part of the deliverable
+
+`TITLED_FILES_EXCLUDED` is a **finished-files** list. It may hold **only** B81-001's two server components. Parking B81-007's eight files in it converts a migration into an exemption list and will be rejected again. And the comment that currently says what survives is "a line assembled out of the merchant's own values and punctuation, which has no English to move" must either become **true** or be deleted — a rule that misdescribes its own subject is how this defect reached handoff twice.
+
+## Out of scope (unchanged — do not "finish" these)
+
+Knex/Kysely/ORM; Postgres cutover; a sixth handle unit; policy `handle`; metaobject route (**B64-003**); dumping the remaining **130** admin keys (**R20**); **B81-001** server-component `Page` titles (whether `Page` accepts a key is the human's decision); **B81-004** the theme editor's twelve assembled picker sentences (needs a singular/plural noun table first); token-audience 403s (**B78-001**); protocol `Not found` / `405` (**B69-004**); the `partners` brand suffix (**B72-003**); gift-card English (**B52-004**); **B51-003**; **B45-001**; **B46-002**; a third shopper catalogue; granting `discounts.manage` / `giftCards.manage` / `giftCards.read`; a public `PATCH` for `users.locale`; translating tenant samples — **all six are samples** (`Linen apron`, `AP-01`, `GBP`, `My Store`, `/pages/summer-sale`, `/collections/sale`) (**B67-003**); restoring « tous les {plural} »; adding bulk actions to redirects.
+
+## Hand-off rule
+
+A French working-path `title=` / `subtitle=` that still prints platform English in **any** form — quoted, templated, ternary or `??` fallback — means the centerpiece missed again → **R9** + **R20**. Shipping the rule with B81-007's files in the exclusion list → rejected. Granting roles → **R11**. Translating token 403s → reopens **B78-001**. Translating protocol replies → reopens **B69-004**. Dumping the 130 keys → **R20**. Cart or localization honouring an off-site `return_to` → **R5**. Restoring « tous les {plural} » → reopens **B77-002**. Widening **B80-001** onto markup → ships with sixty exceptions.
+
+## Concrete coder notes
+
+- Seed: `dev@acme.test` / `a-perfectly-fine-passphrase`. Login → `step: store-select` → `POST /2026-01/auth/switch-store` **`{storeId:"seed-store-us"}`** (a handle **401**s). Admin **:5200**, API + storefront **:5100**, demo Host `demo.localhost`.
+- **One session id serves every cookie jar.** Copying a jar and switching store in the copy switches the original too. This is what made BLOCK B report two vendor facets; verify which store you are bound to **before** you read a count.
+- `/cart/add` needs a **real** variant — `var_demo_shirt_l` on demo. A made-up id refuses with `storefront.error.productUnavailable` **before** the redirect guard is reached, so a 422 there is a bad recipe, **not** a closed hole. Cart cookie is `df_request`; POSTs need `Origin: http://demo.localhost:5100`; the cart's own form posts `form_type=localization` to `/localization`.
+- `/fr-ca/*` is **404** until `fr-CA` is in demo's `locales`. Publish it for the checkout and sitemap proofs, then **restore `["en"]`** and re-check that the prefixed checkout is 404 again.
+- Checkout field is **`discount_code`**; read the **422 body** for `notValid`. The request transition routes are `/2026-01/orders/requests/{id}/{accept|decline}` with `{"version":N}`.
+- `users.locale` is an SQL write — **restore `en-US`**. Store locales restored to `["en"]`. **TENOFF `usage_count` stays 1.** Leave seed request `req_82dd69b37423409f8ab96afc50b47301` **draft v1**. Leave **B70ANALYST** archived. Leave the soft-deleted `df-b80-probe.png` / `df-b74-probe.png`.
+- **Delete the carts and checkouts you open after the suite, not before.**
+- The **first** request to a route after the web dev server restarts can answer **500** on cold compile. Re-run before believing it — and if you report the second run, say what the first one said.
+- Record a real `started_at` / `ended_at`. **Do not copy Batch 81's stamps.**
