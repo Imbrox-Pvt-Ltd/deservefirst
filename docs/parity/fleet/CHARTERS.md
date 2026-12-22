@@ -18,7 +18,12 @@ carries platform-written English (B58-005).
 ### `contracts-fitness`
 **Job** Publish every interface waves 2–3 build against, on day 1. Then two new rules: a hot-path
 handler may not read the primary database, and a sharded table must declare its shard key.
+Then **B82-001**: move the closed lists (`TIME_ZONES`, `LOCALES`, `CURRENCIES`, `COUNTRIES`) out of
+`apps/api/src/auth/domain` — which `apps/web` cannot import — into contracts, so the API and the
+admin read one copy. `closed-lists-single-source` already fails on the duplicate; this removes it.
 **Proof** Both rules falsified — revert a known-good file and watch them fail with a useful message.
+For B82-001: the admin's currency select offers all five the API accepts, `CAD` included, with the
+domain's own labels.
 **REJECT if** a contract changes after day 2. Thirteen pods rebase on it.
 
 ### `db-postgres`
