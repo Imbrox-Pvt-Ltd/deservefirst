@@ -400,9 +400,10 @@ export function AdminFrame({
                   * and labelling a list-and-uninstall screen "Add" would have
                   * swapped a dead control for a lying one.
                   *
-                  * `nav.store.addApp` is now an unused catalogue key and a
-                  * duplicate of `nav.store.add` in both locales. Left in place:
-                  * the catalogues are another pod's file this batch.
+                  * `nav.store.addApp` was an unused catalogue key and an exact
+                  * duplicate of `nav.store.add` in both locales. Deleted at
+                  * integration, once the catalogues were no longer another
+                  * pod's open file.
                   */}
               </div>
             ))}

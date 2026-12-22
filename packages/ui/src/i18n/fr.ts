@@ -642,7 +642,6 @@ export const FR: Catalogue = {
   'nav.store.analytics': 'Analyses',
   'nav.store.onlineStore': 'Boutique en ligne',
   'nav.store.agentic': 'Agentique',
-  'nav.store.addApp': 'Ajouter',
   'nav.store.add': 'Ajouter',
   'nav.store.settings': 'Paramètres',
   'nav.store.urlRedirects': 'Redirections d’URL',
