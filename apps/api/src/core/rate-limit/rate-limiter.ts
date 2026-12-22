@@ -29,10 +29,38 @@ export interface TokenBucketStore {
    * room for one.
    */
   consume(key: string, spec: BucketSpec, cost: number, now: number): Promise<RateLimitDecision>;
+
+  /**
+   * Returns tokens a caller turned out not to owe, never above capacity.
+   *
+   * Needed because a limit on ATTEMPTS has to be charged before the attempt —
+   * refusing afterwards still pays for the password hash, which is the cost an
+   * attacker is trying to spend. Charging first and giving it back on success
+   * is what lets one bucket say "ten guesses" without also saying "ten
+   * sign-ins": a person logging in repeatedly spends nothing.
+   *
+   * There is no peek instead, deliberately. `consume` with `cost: 0` always
+   * allows — a bucket at zero still has `0 >= 0` — so a peek cannot refuse, and
+   * a limiter whose check cannot refuse is the shape this repo keeps finding.
+   */
+  refund(key: string, spec: BucketSpec, cost: number, now: number): Promise<void>;
 }
 
 export class MemoryTokenBucketStore implements TokenBucketStore {
   private readonly buckets = new Map<string, { tokens: number; updatedAt: number }>();
+
+  async refund(key: string, spec: BucketSpec, cost: number, now: number): Promise<void> {
+    const existing = this.buckets.get(key);
+    // Nothing recorded means nothing was spent; inventing a full bucket here
+    // would hand capacity to a key that never consumed.
+    if (!existing) return;
+    const elapsedSeconds = Math.max(0, (now - existing.updatedAt) / 1000);
+    const refilled = Math.min(spec.capacity, existing.tokens + elapsedSeconds * spec.refillPerSecond);
+    this.buckets.set(key, {
+      tokens: Math.min(spec.capacity, refilled + cost),
+      updatedAt: now,
+    });
+  }
 
   async consume(
     key: string,
@@ -85,6 +113,11 @@ export class RateLimiter {
 
   async check(key: string, spec: BucketSpec, cost = 1): Promise<RateLimitDecision> {
     return this.store.consume(key, spec, cost, this.now());
+  }
+
+  /** Gives back tokens an attempt turned out not to owe. See `TokenBucketStore.refund`. */
+  async refund(key: string, spec: BucketSpec, cost = 1): Promise<void> {
+    await this.store.refund(key, spec, cost, this.now());
   }
 
   async enforce(key: string, spec: BucketSpec, cost = 1): Promise<RateLimitDecision> {

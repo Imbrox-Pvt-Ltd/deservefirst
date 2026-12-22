@@ -57,6 +57,8 @@ import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, sentenceFor } from './auth/domain';
+import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
+
 import { contentTypeOf } from './modules/files/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
@@ -702,12 +704,52 @@ async function start(): Promise<void> {
 
   app.post(`/${API_VERSION}/auth/login`, async (request, reply) => {
     const context = await contextFor(request as never);
+
+    /**
+     * The credential-stuffing limit, which was declared and called by nothing.
+     *
+     * `rateLimitBuckets.authPerIp` has existed since the limiter was written,
+     * with the comment "Auth is deliberately tight — credential stuffing
+     * (§4.6)" above it, and the constant had **two** occurrences in the whole
+     * tree: its own declaration and the generated `.d.ts`. Sixty consecutive
+     * failed logins for one account from one address returned sixty 401s and
+     * never a 429. The ceiling was real, the enforcement was not.
+     *
+     * Per ATTEMPT rather than per failure, because that is what the declared
+     * bucket describes and because an attacker learns nothing from being
+     * refused: 10 burst then one per five seconds is invisible to a person
+     * signing in and ruinous to a list of passwords.
+     *
+     * Keyed on the address alone. `authPerAccount` is deliberately NOT wired
+     * here — keying a limit on an attacker-supplied identifier lets anyone lock
+     * a known account out by burning its bucket, and choosing between that and
+     * per-account stuffing cover is a security decision rather than an
+     * implementation one. It is recorded as its own gap.
+     *
+     * Charged BEFORE the attempt and refunded on success. Charging after would
+     * still pay for the password hash, which is the cost an attacker spends;
+     * not refunding would make this a limit on SIGN-INS, which is what it
+     * looked like when the auth journey's sixteen legitimate logins turned into
+     * eight 429s.
+     */
+    const loginBucket = `auth:ip:${request.ip ?? 'unknown'}`;
+    await platform.rateLimiter.enforce(loginBucket, rateLimitBuckets.authPerIp);
+
     const outcome = await auth.login({
       body: (request.body ?? {}) as Record<string, unknown>,
       cookie: null,
       ip: request.ip ?? null,
       userAgent: (request.headers['user-agent'] as string | undefined) ?? null,
     });
+
+    /**
+     * A step forward is not a guess. `store-select` and `mfa` are successful
+     * first factors, so they cost nothing either — only an answer that failed
+     * leaves the token spent.
+     */
+    if (outcome.session || outcome.step) {
+      await platform.rateLimiter.refund(loginBucket, rateLimitBuckets.authPerIp);
+    }
 
     if (outcome.session) {
       setSessionCookie(
