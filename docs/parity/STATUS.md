@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Updated** | 2026-08-16 (analyst — Batch 80 **ACCEPT**; Batch 81 **READY**) |
-| **Batch** | `81` — ≥~20h: working-path markup titles — B73-003 |
-| **Phase** | **READY** — coding agent; read `BATCH-81-AGENT-BRIEF.md` |
-| **Last verdict** | Batch 80 **ACCEPT** (B74-001 closed; B80-001 fixed; B73-003 / B78-001 dated) |
-| **Handoff D** | `docs/parity/handoff/BLOCK-D.md` — 80 ACCEPT; **next_action START Batch 81** |
+| **Updated** | 2026-12-22 (fleet run — seven pods dispatched, seven returned) |
+| **Batch** | `81` — **REJECT**, on the report rather than the code |
+| **Phase** | **REWORK (documentary)** — four figures in `handoff/BLOCK-B.md` to correct; no screen needs touching |
+| **Last verdict** | Batch 81 **REJECT** — `docs/parity/fleet/handoff/admin-shell.md` |
+| **Fleet board** | `pnpm fleet:status` · charters in `docs/parity/fleet/CHARTERS.md` |
 
-Paste BLOCK A from `ACTIVE-AGENT-ISSUE.md` to the coding agent.
+All six Proof-required steps re-derive and the rule falsifies. The rejection is for
+four numbers that do not survive re-derivation, not for the product work.
+
+**Open decision for the human:** the brief's **≥20h floor has now been missed 51 consecutive
+times** (Batch 81 ran 32m43s). Stream A completing means the brief's own rule does not make it
+R9 — but a floor missed fifty-one times is not a floor. Either the number changes or the rule does.
