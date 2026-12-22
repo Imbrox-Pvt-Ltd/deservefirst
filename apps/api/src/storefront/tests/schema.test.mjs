@@ -17,6 +17,7 @@ import {
   MAX_BLOCKS_PER_SECTION,
   SIDEBAR_SETTING_TYPES,
   allowedOnTemplate,
+  applySectionWrapper,
   assertNoDuplicateIds,
   assertPlacementCoherent,
   assertSchemaValid,
@@ -24,6 +25,8 @@ import {
   blockCapacity,
   defaultValueFor,
   isInputSetting,
+  schemaProblemsInTheme,
+  wrapperFor,
 } from '../../../dist/storefront/domain/index.js';
 
 /** Shaped like a real theme's rich-text section, including a preset. */
@@ -201,6 +204,83 @@ test('enabled_on and disabled_on cannot both be declared', () => {
   assert.equal(allowedOnTemplate({ name: 'X', enabled_on: { templates: ['index'] } }, 'product'), false);
   assert.equal(allowedOnTemplate({ name: 'X', disabled_on: { templates: ['product'] } }, 'product'), false);
   assert.equal(allowedOnTemplate({ name: 'X' }, 'anything'), true);
+});
+
+test('a class beside tag null is refused, because there is no wrapper to put it on', () => {
+  assert.throws(
+    () => assertSchemaValid('x', { name: 'X', tag: null, class: 'hero' }),
+    /no wrapper to put the class on/,
+  );
+  assert.doesNotThrow(() => assertSchemaValid('x', { name: 'X', tag: null }));
+  assert.doesNotThrow(() => assertSchemaValid('x', { name: 'X', class: 'hero' }));
+});
+
+test('visible_if and accept are shape-checked even though nothing evaluates them yet', () => {
+  assert.doesNotThrow(() =>
+    assertSettingValid('s', { type: 'text', id: 't', visible_if: '{{ section.settings.show }}' }),
+  );
+  assert.throws(
+    () => assertSettingValid('s', { type: 'text', id: 't', visible_if: '' }),
+    /visible_if must be a non-empty condition/,
+  );
+  assert.doesNotThrow(() =>
+    assertSettingValid('s', { type: 'image_picker', id: 'img', accept: ['image/png'] }),
+  );
+  assert.throws(
+    () => assertSettingValid('s', { type: 'image_picker', id: 'img', accept: 'image/png' }),
+    /accept must be a list of MIME types/,
+  );
+});
+
+test('locales on a schema must be strings, and a well-formed table is accepted', () => {
+  assert.doesNotThrow(() =>
+    assertSchemaValid('x', { name: 'X', locales: { fr: { title: 'Titre' } } }),
+  );
+  assert.throws(
+    () => assertSchemaValid('x', { name: 'X', locales: { fr: { title: 1 } } }),
+    /must be a string/,
+  );
+});
+
+test('schemaProblemsInTheme is the upload-time caller assertSchemaValid lacked', () => {
+  const problems = schemaProblemsInTheme([
+    {
+      path: 'sections/broken.liquid',
+      contents: '{% schema %}{"tag":"script"}{% endschema %}',
+    },
+  ]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0].reason, /needs a name|wrapper tag/);
+
+  const clean = schemaProblemsInTheme([
+    {
+      path: 'sections/hero.liquid',
+      contents: '{% schema %}{"name":"Hero","tag":"section","class":"hero"}{% endschema %}',
+    },
+  ]);
+  assert.deepEqual(clean, []);
+});
+
+test('the wrapper a section asked for is the one that is emitted', () => {
+  const identity = { className: 'shopify-section', idPrefix: 'shopify-section-' };
+  const absent = wrapperFor('hero', { name: 'Hero', class: 'section-overlay-header' }, identity);
+  assert.equal(absent.tag, 'div');
+  assert.equal(absent.className, 'shopify-section section-overlay-header');
+  assert.equal(absent.id, 'shopify-section-hero');
+
+  const named = wrapperFor('hero', { name: 'Hero', tag: 'section' });
+  assert.equal(named.tag, 'section');
+
+  assert.equal(wrapperFor('hero', { name: 'Hero', tag: null }), null);
+
+  // A tag the allow-list refuses cannot reach the page even if it got past upload.
+  assert.equal(wrapperFor('hero', { name: 'Hero', tag: 'script' }).tag, 'div');
+
+  const html = applySectionWrapper('<p>Hi</p>', absent);
+  assert.equal(
+    html,
+    '<div id="shopify-section-hero" class="shopify-section section-overlay-header"><p>Hi</p></div>',
+  );
 });
 
 test('a setting with no default gets one that renders as nothing', () => {

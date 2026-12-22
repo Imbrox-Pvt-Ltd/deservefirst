@@ -48,6 +48,13 @@ export interface CompatMap {
    * `internal-links.ts`.
    */
   readonly linkSchemes: readonly string[];
+  /**
+   * The wrapper class and id prefix a theme written elsewhere already selects.
+   *
+   * Null when the data file names none. The names themselves live in the data
+   * file; nothing in TypeScript spells them.
+   */
+  readonly sectionWrapper: { readonly className: string; readonly idPrefix: string } | null;
 }
 
 export interface CompatFinding {
@@ -67,6 +74,7 @@ const EMPTY: CompatMap = {
   tags: {},
   properties: {},
   linkSchemes: [],
+  sectionWrapper: null,
 };
 
 /**
@@ -121,7 +129,19 @@ export function resolveCompatMap(raw: unknown, slug: string): CompatMap {
     linkSchemes: Array.isArray(schemes)
       ? schemes.filter((scheme): scheme is string => typeof scheme === 'string' && scheme !== '')
       : [],
+    sectionWrapper: readSectionWrapper((raw as Record<string, unknown>).sectionWrapper),
   };
+}
+
+function readSectionWrapper(
+  raw: unknown,
+): { readonly className: string; readonly idPrefix: string } | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const className = (raw as { className?: unknown }).className;
+  const idPrefix = (raw as { idPrefix?: unknown }).idPrefix;
+  if (typeof className !== 'string' || className.trim() === '') return null;
+  if (typeof idPrefix !== 'string' || idPrefix.trim() === '') return null;
+  return { className: className.trim(), idPrefix: idPrefix.trim() };
 }
 
 /**

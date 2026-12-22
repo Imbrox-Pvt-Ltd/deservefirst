@@ -41,6 +41,7 @@ import {
   requestTokenFrom,
   canonicalRedirect,
   cspHeaderName,
+  isUsableNonce,
   decideCacheable,
   DEFAULT_TTL_SECONDS,
   fullCacheKey,
@@ -1309,7 +1310,7 @@ export class StorefrontHandler {
      * `randomUUID` rather than anything derived from the request — two visitors
      * on the same cached path must not share one.
      */
-    const nonce = this.options.csp?.enabled ? randomUUID().replace(/-/g, '') : null;
+    const nonce = this.options.csp?.enabled ? issuedNonce() : null;
 
     /**
      * Where this page's own files live: the host the visitor is actually on.
@@ -3354,7 +3355,7 @@ export class StorefrontHandler {
  * — which is not a nonce — or no cache at all.
  */
 function fromCache(entry: CachedPage): StorefrontResponse {
-  const nonce = entry.noncePlaceholder ? randomUUID().replace(/-/g, '') : null;
+  const nonce = entry.noncePlaceholder ? issuedNonce() : null;
   const swap = (value: string): string =>
     entry.noncePlaceholder && nonce ? substitute(value, entry.noncePlaceholder, nonce) : value;
 
@@ -3371,6 +3372,22 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     cacheKey: null,
     nonce,
   };
+}
+
+/**
+ * A nonce the emitters will actually write.
+ *
+ * `randomUUID` with the hyphens stripped is 32 hex characters, which
+ * `isUsableNonce` accepts. Checking anyway is the point of the predicate: a
+ * later change of generator that produced something shorter would otherwise
+ * ship a nonce the comment said was checked.
+ */
+function issuedNonce(): string {
+  const nonce = randomUUID().replace(/-/g, '');
+  if (!isUsableNonce(nonce)) {
+    throw new Error('generated a CSP nonce that isUsableNonce refused');
+  }
+  return nonce;
 }
 
 /**

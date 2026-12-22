@@ -29,6 +29,7 @@ import {
   hasBlockingFinding,
   lintTemplate,
   readThemePackage,
+  schemaProblemsInTheme,
   themeNameFrom,
   versionRefFor,
   type CompatMap,
@@ -175,6 +176,10 @@ export class ThemeInstallService {
    * Lint findings are different. `severity: 'error'` blocks; the rest are
    * advisory and travel back with the install, because refusing a merchant's
    * theme over a heuristic is worse than the mistake.
+   *
+   * Schema errors refuse, like a lint error. **B82-044**: until this ran,
+   * `assertSchemaValid` had no production caller and a theme with a nameless
+   * section or a `<script>` wrapper installed as though it were fine.
    */
   private check(files: readonly PackagedFile[]): readonly TemplateFinding[] {
     /**
@@ -209,6 +214,16 @@ export class ThemeInstallService {
     }
 
     const findings = liquid.flatMap((file) => lintTemplate(file.path, file.contents));
+
+    const schemaProblems = schemaProblemsInTheme(files);
+    if (schemaProblems.length > 0) {
+      throw new ThemeInstallError(
+        'will-not-run',
+        `This theme has ${schemaProblems.length} schema problem${schemaProblems.length === 1 ? '' : 's'} ` +
+          'that would make the editor or the storefront wrong rather than fail.',
+        schemaProblems,
+      );
+    }
 
     if (hasBlockingFinding(findings)) {
       const blocking = findings.filter((finding) => finding.severity === 'error');

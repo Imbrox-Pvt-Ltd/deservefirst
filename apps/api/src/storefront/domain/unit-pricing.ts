@@ -113,6 +113,8 @@ export function unitPriceOf(priceMinor: unknown, fields: UnitFields): UnitPricin
   const quantityUnit = String(fields.quantityUnit ?? '').trim().toLowerCase();
   const referenceUnit = String(fields.referenceUnit ?? '').trim().toLowerCase();
 
+  if (!isKnownUnit(quantityUnit) || !isKnownUnit(referenceUnit)) return null;
+
   const quantity = UNITS[quantityUnit];
   const reference = UNITS[referenceUnit];
   if (!quantity || !reference) return null;
@@ -138,7 +140,12 @@ export function unitPriceOf(priceMinor: unknown, fields: UnitFields): UnitPricin
   };
 }
 
-/** Whether a unit is one a merchant may price by. Used to validate input. */
+/**
+ * Whether a unit is one a merchant may price by.
+ *
+ * `unitPriceOf` is the caller: an unknown unit is a reason to return no unit
+ * price rather than a conversion with a guessed factor.
+ */
 export function isKnownUnit(unit: unknown): boolean {
   return typeof unit === 'string' && unit.trim().toLowerCase() in UNITS;
 }

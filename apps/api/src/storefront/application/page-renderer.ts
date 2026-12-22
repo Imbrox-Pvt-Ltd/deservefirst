@@ -26,7 +26,7 @@ import {
 } from '../domain/template-resolution';
 import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
-import { RenderCeilingExceeded, resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
 import {
   defaultsOf,
@@ -35,6 +35,7 @@ import {
   withDefaults,
   type SectionDefaults,
 } from '../domain/section-defaults';
+import { applySectionWrapper, wrapperFor } from '../domain/section-schema';
 
 export interface PageRequest {
   readonly pageType: PageType;
@@ -103,7 +104,7 @@ export class PageRenderer {
    * A whole-theme read at construction would parse seventy schemas to render
    * the four sections on a page.
    */
-  private readonly defaults = new Map<string, SectionDefaults>();
+  private readonly defaults = new Map<string, { defaults: SectionDefaults; schema: unknown }>();
 
   /**
    * Whether this page has already been cut off by the render ceiling.
@@ -129,12 +130,16 @@ export class PageRenderer {
    */
   private exhausted = false;
 
-  private async defaultsFor(type: string): Promise<SectionDefaults> {
+  private async defaultsFor(type: string): Promise<{ defaults: SectionDefaults; schema: unknown }> {
     const cached = this.defaults.get(type);
     if (cached) return cached;
 
     const liquid = await this.source.read(`sections/${type}.liquid`);
-    const resolved = liquid === null ? NO_DEFAULTS : defaultsOf(schemaOf(liquid));
+    const schema = liquid === null ? null : schemaOf(liquid);
+    const resolved = {
+      defaults: schema === null ? NO_DEFAULTS : defaultsOf(schema),
+      schema,
+    };
     this.defaults.set(type, resolved);
     return resolved;
   }
@@ -339,7 +344,7 @@ export class PageRenderer {
         continue;
       }
 
-      const defaults = await this.defaultsFor(section.type);
+      const meta = await this.defaultsFor(section.type);
 
       const html = await this.renderOne(
         () =>
@@ -369,11 +374,11 @@ export class PageRenderer {
                * A template writing `"settings": {}` means "use the defaults",
                * not "this section has no settings" — see `domain/section-defaults`.
                */
-              settings: this.resolveSettings(withDefaults(defaults.settings, section.settings)),
+              settings: this.resolveSettings(withDefaults(meta.defaults.settings, section.settings)),
               blocks: section.blocks.map((block, position) => ({
                 ...block,
                 settings: this.resolveSettings(
-                  withDefaults(defaults.blocks[block.type] ?? {}, block.settings),
+                  withDefaults(meta.defaults.blocks[block.type] ?? {}, block.settings),
                 ),
                 index: position,
               })),
@@ -384,7 +389,17 @@ export class PageRenderer {
         failures,
       );
 
-      rendered.push(html);
+      /**
+       * The wrapper the schema asked for (**B82-045**).
+       *
+       * Applied after the section renders, including when it failed: a hole
+       * where a section should be still occupies the slot the layout CSS
+       * selects, and a missing wrapper would make the next section look like
+       * the first.
+       */
+      rendered.push(
+        applySectionWrapper(html, wrapperFor(section.id, meta.schema, compatMap().sectionWrapper)),
+      );
     }
 
     return rendered.join('\n');
@@ -406,9 +421,19 @@ export class PageRenderer {
     try {
       return await render();
     } catch (error) {
-      // A cut-off render is the one failure that says something about the rest
-      // of the page rather than only about this section — see `exhausted`.
-      if (error instanceof RenderCeilingExceeded) this.exhausted = true;
+      /**
+       * A render that ran out of budget is the one failure that says something
+       * about the rest of the page rather than only about this section — see
+       * `exhausted`.
+       *
+       * Caught on the SUPERTYPE, which covers both the time ceiling and the
+       * allocation ceiling (**B82-046**). Naming one of them here would have
+       * left the other bounding a section instead of a page, which for the
+       * allocation ceiling is the more expensive mistake of the two: forty
+       * sections sharing one runaway snippet would each be allowed the whole
+       * allowance, and the thing being allowed is heap.
+       */
+      if (error instanceof RenderBudgetExhausted) this.exhausted = true;
 
       const message = (error as Error).message.split('\n')[0] ?? 'unknown error';
       failures.push({ sectionId: section.id, sectionType: section.type, message });

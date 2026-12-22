@@ -34,6 +34,8 @@
  * Layer: domain (pure).
  */
 
+import { usableNonce } from './csp';
+
 export interface ThemeGlobalFacts {
   /** True only while the theme editor is rendering the preview. */
   readonly designMode: boolean;
@@ -115,7 +117,8 @@ export function renderThemeGlobal(
       `if(typeof c==="function")c(e)};`
     : '';
 
-  const attribute = nonce ? ` nonce="${nonce}"` : '';
+  const usable = usableNonce(nonce);
+  const attribute = usable ? ` nonce="${usable}"` : '';
 
   /**
    * Assigned onto whatever is already there rather than replacing it.

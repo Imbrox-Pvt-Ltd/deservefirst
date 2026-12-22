@@ -156,7 +156,16 @@ export function buildCsp(options: CspOptions): string {
  * Base64url, at least 128 bits. Checked rather than assumed because a nonce
  * that a theme could predict or supply is not a nonce — it is a bypass with
  * ceremony.
+ *
+ * Both producers in `storefront.handler.ts` call this on the value they just
+ * generated, and the markup emitters refuse a nonce that fails it. A check
+ * nobody runs is how this comment used to be a lie.
  */
 export function isUsableNonce(nonce: string): boolean {
   return /^[A-Za-z0-9_-]{22,}$/.test(nonce);
+}
+
+/** The nonce if it is usable, otherwise null — emitters never write a bad one. */
+export function usableNonce(nonce: string | null | undefined): string | null {
+  return typeof nonce === 'string' && isUsableNonce(nonce) ? nonce : null;
 }
