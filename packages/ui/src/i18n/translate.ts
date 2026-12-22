@@ -82,3 +82,36 @@ export function createTranslator(catalogues: Catalogues, locale: string): Transl
     return key;
   };
 }
+
+/**
+ * The reader's word for one value of a platform enum (**B82-019**).
+ *
+ * Twenty-six badges across the admin printed the wire's own word — `active`,
+ * `draft`, `in-transit` — next to filter chips and banners the same screens had
+ * already translated. The fix is the same three lines everywhere, which is
+ * exactly why it belongs here once instead of four times: before this existed,
+ * `ProductsList` had it as a closure, `CompanyDetail` and `ReceivingDetail` as
+ * records, and the next screen would have invented a fourth spelling.
+ *
+ * Two things it does that a bare `` t(`ns.${value}`) `` cannot:
+ *
+ *   1. **Separators.** A catalogue key is `[a-zA-Z0-9]` between dots — no
+ *      hyphen, no underscore — so `in-transit` and `client_transfer` have to
+ *      become `inTransit` and `clientTransfer` before they can be looked up.
+ *      Doing that at each call site is how one of them ends up spelled
+ *      differently from the catalogue and silently renders the key.
+ *   2. **The fallback.** `t()` returns an unrecognised key unchanged, so a
+ *      value with no entry would put `stores.type.franchise` on somebody's
+ *      screen — worse than the English it replaced. Comparing the result to the
+ *      key tells the two apart, and an unknown value renders as the wire's own
+ *      word instead.
+ *
+ * Only for PLATFORM enums. A merchant's own product type or vendor name must
+ * never come through here: it would either return unchanged or, far worse, hit
+ * a catalogue key by accident (**B67-003**).
+ */
+export function enumLabel(t: Translator, namespace: string, value: string): string {
+  const key = `${namespace}.${value.replace(/[-_]([a-z0-9])/g, (_, char: string) => char.toUpperCase())}`;
+  const label = t(key);
+  return label === key ? value : label;
+}

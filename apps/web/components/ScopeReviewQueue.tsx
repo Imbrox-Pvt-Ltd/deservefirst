@@ -92,10 +92,13 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                           </Text>
                           {decision ? (
                             <Badge tone={decision.status === 'approved' ? 'success' : 'critical'}>
-                              {decision.status}
+                              {t(`scopeReview.decision.${decision.status}`)}
                             </Badge>
                           ) : (
-                            <Badge tone="warning">Waiting</Badge>
+                            // The third state, written as a literal beside two
+                            // read off the wire — so a sweep for either shape
+                            // alone misses one of them (**B82-019**).
+                            <Badge tone="warning">{t('scopeReview.decision.waiting')}</Badge>
                           )}
                         </InlineStack>
 

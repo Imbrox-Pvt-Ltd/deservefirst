@@ -75,7 +75,7 @@ export function AppFunctions({
 
   return (
     <Page
-      title={`${appName} — functions`}
+      title={t('page.app.functions.titled', { name: appName })}
       backAction={{ content: 'Apps', url: `/partners/${partnerId}/apps` }}
     >
       <BlockStack gap="400">
@@ -104,7 +104,7 @@ export function AppFunctions({
                         {entry.name}
                       </Text>
                       <Badge tone={entry.status === 'active' ? 'success' : 'critical'}>
-                        {entry.status}
+                        {t(`functions.status.${entry.status}`)}
                       </Badge>
                     </InlineStack>
                     <Text as="span" tone="subdued" variant="bodySm">
@@ -157,8 +157,8 @@ export function AppFunctions({
                 tone={selected.onFailure === 'deny' ? 'warning' : 'info'}
                 title={
                   selected.onFailure === 'deny'
-                    ? 'If your function breaks, this action is blocked'
-                    : 'If your function breaks, the merchant carries on'
+                    ? t('banner.apps.failureBlocks')
+                    : t('banner.apps.failureAllows')
                 }
               >
                 <BlockStack gap="200">

@@ -91,6 +91,7 @@ export default async function CollectionsPage({
         connection={connection}
         views={VIEWS}
         createLabel="Create collection"
+        statusNamespaces={{ type: 'collections.type', sortOrder: 'collections.sortOrder' }}
       />
     );
   } catch (error) {

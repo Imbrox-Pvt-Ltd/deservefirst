@@ -16,7 +16,14 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
-import { ListScreen, useListState, useTranslate, type ListColumn } from '@deservefirst/ui';
+import {
+  enumLabel,
+  ListScreen,
+  useListState,
+  useTranslate,
+  type ListColumn,
+  type Translator,
+} from '@deservefirst/ui';
 
 import { formatMoney, type MoneyDto } from '../lib/types';
 
@@ -91,6 +98,24 @@ export interface EntityListProps<T extends { id: string }> {
    * same thing here.
    */
   readonly facets?: Record<string, readonly string[]>;
+  /**
+   * Which catalogue vocabulary each enum column speaks, by field (**B82-019**).
+   *
+   * `{ state: 'customers.status', emailConsent: 'customers.consent' }`. Per
+   * FIELD rather than per list because one list can carry two: the customers
+   * list has an account status AND an email-subscription state, and they are
+   * different words. Per LIST rather than one shared `status.*` because French
+   * agrees with the noun, not with the English (**B77-002**).
+   *
+   * A field with no entry renders exactly as it did before, so this is
+   * additive: an unmigrated list is unchanged, and migrating one is one line
+   * in its route.
+   *
+   * Only for PLATFORM enums. A metaobject definition's `type` column is a
+   * handle the merchant typed and deliberately has no entry here — it must read
+   * identically in every locale (**B67-003**).
+   */
+  readonly statusNamespaces?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -124,19 +149,62 @@ const STATUS_TONE: Record<string, 'success' | 'info' | 'attention' | undefined> 
  * cases that cover almost every column — status-like strings, money, booleans
  * and plain values — so a resource only supplies a renderer when it genuinely
  * needs one.
+ *
+ * **B82-019, and this function is where most of that gap actually lived.**
+ *
+ * It used to render `` <Badge>{text.replace(/-/g, ' ')}</Badge> `` — the WIRE's
+ * own word, with its hyphen swapped for a space so `not-subscribed` read as
+ * English. On a French seat the collections list said `manual` / `automated`,
+ * requests said `declined` / `accepted` / `quoted` / `submitted`, customers
+ * said `disabled` / `active` / `invited`, and messages said `spam` / `replied`
+ * / `read` / `new`. Four screens the register did not name, all of them through
+ * this one line, because "products, collections and customers all render
+ * through this".
+ *
+ * The de-hyphenation is the tell. It is a cosmetic that only works in English
+ * and cannot survive translation: there is nothing to swap a hyphen for in a
+ * language that spells the state differently.
+ *
+ * `namespace` rather than a shared `status.*` family, because French agrees
+ * with its own noun (**B77-002**): `active` is `Actif` for a `point de
+ * terminaison` and `Active` for a `boutique`, and one shared key would be wrong
+ * half the time. The list says which vocabulary its column speaks.
+ *
+ * With no namespace it falls back to exactly the old behaviour, so a list that
+ * has not been migrated keeps working and migrating one is adding a line to the
+ * route — the same bargain `t(column.label)` already makes above.
  */
-function renderValue(value: unknown): ReactNode {
+function renderValue(value: unknown, t: Translator, namespace?: string): ReactNode {
   if (value === null || value === undefined || value === '') return '—';
 
   if (typeof value === 'object' && value !== null && 'amount' in value && 'currency' in value) {
     return formatMoney(value as MoneyDto);
   }
 
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no');
 
   const text = String(value);
   if (Object.prototype.hasOwnProperty.call(STATUS_TONE, text)) {
-    return <Badge tone={STATUS_TONE[text]}>{text.replace(/-/g, ' ')}</Badge>;
+    return (
+      <Badge tone={STATUS_TONE[text]}>
+        {namespace ? enumLabel(t, namespace, text) : text.replace(/-/g, ' ')}
+      </Badge>
+    );
+  }
+
+  /**
+   * A value the tone map has never heard of is still a status when the column
+   * declares a vocabulary.
+   *
+   * `manual`, `automated`, `ordered`, `received` and `in-transit` are all
+   * absent from `STATUS_TONE`, so they fell past the badge branch entirely and
+   * were printed as bare text — which is why the collections list said
+   * `manual`. Tone and translation are two questions and this answers the
+   * second one whether or not the first has an answer.
+   */
+  if (namespace) {
+    const label = enumLabel(t, namespace, text);
+    if (label !== text) return label;
   }
 
   return text;
@@ -155,6 +223,7 @@ export function EntityList<T extends { id: string }>({
   renderers = {},
   filters = [],
   facets,
+  statusNamespaces = {},
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -184,10 +253,14 @@ export function EntityList<T extends { id: string }>({
         render: (row) => {
           const custom = renderers[column.field];
           if (custom) return custom(row);
-          return renderValue((row as Record<string, unknown>)[column.field]);
+          return renderValue(
+            (row as Record<string, unknown>)[column.field],
+            t,
+            statusNamespaces[column.field],
+          );
         },
       })),
-    [columns, renderers, t],
+    [columns, renderers, statusNamespaces, t],
   );
 
   /**

@@ -54,7 +54,10 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
     });
 
   return (
-    <Page title={consent.alreadyInstalled ? 'Update access' : 'Install app'} narrowWidth>
+    <Page
+      title={consent.alreadyInstalled ? t('page.app.updateAccess') : t('page.app.install')}
+      narrowWidth
+    >
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title={t('state.actionFailed')}>

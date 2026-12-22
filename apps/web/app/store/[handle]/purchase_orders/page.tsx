@@ -86,6 +86,7 @@ export default async function PurchaseOrdersPage({
         connection={connection}
         views={VIEWS}
         createLabel="Create purchase order"
+        statusNamespaces={{ status: 'receiving.status' }}
       />
     );
   } catch (error) {

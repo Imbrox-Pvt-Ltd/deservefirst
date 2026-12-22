@@ -45,7 +45,7 @@ const FILTERS = [
     label: 'customers.column.consent',
     options: [
       { label: 'customers.consent.subscribed', value: 'subscribed' },
-      { label: 'customers.consent.no', value: 'not-subscribed' },
+      { label: 'customers.consent.notSubscribed', value: 'not-subscribed' },
       { label: 'customers.consent.pending', value: 'pending' },
       { label: 'customers.consent.unknown', value: 'unknown' },
     ],
@@ -109,6 +109,7 @@ export default async function CustomersPage({
         connection={connection}
         views={VIEWS}
         createLabel="customers.add"
+        statusNamespaces={{ state: 'customers.status', emailConsent: 'customers.consent' }}
       />
     );
   } catch (error) {

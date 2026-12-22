@@ -15,7 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, ButtonGroup, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, ButtonGroup, Card, enumLabel, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import {
   purchaseOrderAction,
@@ -37,6 +37,7 @@ const TONE: Partial<Record<Status, 'success' | 'info' | 'attention' | 'critical'
   received: 'success',
   cancelled: undefined as never,
 };
+
 
 /**
  * Saves a draft's lines through whichever aggregate owns them.
@@ -151,7 +152,16 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
   return (
     <Page
       title={props.reference}
-      titleMetadata={<Badge tone={TONE[props.status]}>{props.status.replace('-', ' ')}</Badge>}
+      /**
+       * This badge used to print `props.status.replace('-', ' ')` — the wire's
+       * own value with its hyphen swapped for a space, so `in-transit` read as
+       * English prose. That is not a translation and does not survive one: it
+       * produces an English phrase in every locale (**B82-019**). `enumLabel`
+       * does the `in-transit` → `inTransit` conversion a catalogue key needs.
+       */
+      titleMetadata={
+        <Badge tone={TONE[props.status]}>{enumLabel(t, 'receiving.status', props.status)}</Badge>
+      }
       backAction={{ onAction: () => router.push(props.backPath) }}
       primaryAction={
         advance.when
@@ -168,7 +178,10 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone={conflict ? 'warning' : 'critical'} title={conflict ? 'Someone else changed this' : 'Could not save'}>
+          <Banner
+            tone={conflict ? 'warning' : 'critical'}
+            title={conflict ? t('banner.receiving.conflict') : t('state.saveFailed')}
+          >
             <Text as="p">{error}</Text>
             {conflict ? (
               <Box paddingBlockStart="200">

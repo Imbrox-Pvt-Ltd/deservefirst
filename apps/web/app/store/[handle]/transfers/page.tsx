@@ -82,6 +82,7 @@ export default async function TransfersPage({
         connection={connection}
         views={VIEWS}
         createLabel="Create transfer"
+        statusNamespaces={{ status: 'receiving.status' }}
       />
     );
   } catch (error) {

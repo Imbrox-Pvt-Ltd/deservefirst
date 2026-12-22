@@ -124,6 +124,7 @@ export default async function MessagesPage({
         facets={facets}
         connection={connection}
         views={VIEWS}
+        statusNamespaces={{ status: 'messages.status' }}
       />
     );
   } catch (error) {

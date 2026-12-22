@@ -77,6 +77,7 @@ export default async function CompaniesPage({
         connection={connection}
         views={VIEWS}
         createLabel="Add company"
+        statusNamespaces={{ status: 'companies.status' }}
       />
     );
   } catch (error) {

@@ -129,7 +129,10 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
           </InlineStack>
           <InlineStack align="space-between">
             <Text as="span" tone="subdued">Account</Text>
-            <Badge>{saved.state}</Badge>
+            {/* `customers.status.*` already held all four of this union's
+                values in both catalogues and this badge printed the wire's
+                word anyway (**B82-019**). */}
+            <Badge>{t(`customers.status.${saved.state}`)}</Badge>
           </InlineStack>
         </BlockStack>
       ),
@@ -139,7 +142,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
   return (
     <DetailScreen
       title={saved.displayName}
-      subtitle={saved.email ?? saved.phone ?? 'No contact details'}
+      subtitle={saved.email ?? saved.phone ?? t('customers.noContact')}
       backAction={{ onAction: () => router.push(`/store/${handle}/customers`) }}
       sections={sections}
       dirty={dirty}

@@ -72,7 +72,9 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
       title={entry ? entry.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
       titleMetadata={
         entry ? (
-          <Badge tone={entry.status === 'published' ? 'success' : 'info'}>{entry.status}</Badge>
+          <Badge tone={entry.status === 'published' ? 'success' : 'info'}>
+            {t(`metaobject.status.${entry.status}`)}
+          </Badge>
         ) : undefined
       }
       backAction={{ content: definition.name, onAction: () => router.push(backPath) }}
@@ -87,7 +89,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         {error ? (
           <Banner
             tone={conflict ? 'warning' : 'critical'}
-            title={conflict ? 'Someone else changed this entry' : 'Could not save'}
+            title={conflict ? t('banner.metaobject.conflict') : t('state.saveFailed')}
           >
             <Text as="p">{error}</Text>
             {conflict ? (

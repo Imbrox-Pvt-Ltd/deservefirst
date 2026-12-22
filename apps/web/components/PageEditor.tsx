@@ -211,7 +211,9 @@ export function PageEditor({
     <Page
       title={page.title || t('page.untitled')}
       titleMetadata={
-        <Badge tone={page.status === 'published' ? 'success' : 'info'}>{page.status}</Badge>
+        <Badge tone={page.status === 'published' ? 'success' : 'info'}>
+          {t(`pages.status.${page.status}`)}
+        </Badge>
       }
       backAction={{ content: t('pages.title'), onAction: () => router.push(`/store/${handle}/pages`) }}
       primaryAction={{ content: t('page.save'), disabled: !dirty, loading: pending, onAction: save }}

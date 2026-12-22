@@ -96,6 +96,7 @@ export default async function BlogPostsPage({
          * blog management, and it adds nothing to the rail.
          */
         secondaryActions={[{ label: 'blogs.manage', href: 'content/blogs' }]}
+        statusNamespaces={{ status: 'articles.status' }}
       />
     );
   } catch (error) {

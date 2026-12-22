@@ -100,6 +100,7 @@ export default async function RequestsPage({
         connection={connection}
         views={VIEWS}
         createLabel="Create request"
+        statusNamespaces={{ status: 'request.status' }}
       />
     );
   } catch (error) {
