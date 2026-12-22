@@ -28,7 +28,7 @@ import { boundaryOf, parseMultipartAll } from './storefront/domain';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
-import { headline, pathIsAutomatable, summarise } from './apps/domain';
+import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
 import { assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
@@ -373,7 +373,22 @@ async function start(): Promise<void> {
      */
     if (bearer?.startsWith(AUTOMATION_PREFIX)) {
       const automation = await platform.automation.resolve(bearer);
-      if (!automation) throw new InvalidTokenError('This automation token is not valid.');
+      // The service's own reason, not a sentence invented here. "Not valid"
+      // when the truth is "the app was suspended for exfiltrating the customer
+      // list" sends a partner to debug their CI secret for a day.
+      if (!automation.ok) {
+        throw new InvalidTokenError(automation.reason ?? 'This automation token is not valid.');
+      }
+
+      /**
+       * Stashed for the capability check in `requireUser`.
+       *
+       * `RequestContext` carries no capability list and should not: it is the
+       * shape every caller arrives in, and automation is the only one of them
+       * that has capabilities. The alternative — looking the token up a second
+       * time per route — is how the check got skipped in the first place.
+       */
+      (request as { deserveAutomation?: AutomationToken }).deserveAutomation = automation.token;
 
       return {
         ...base,
@@ -381,8 +396,8 @@ async function start(): Promise<void> {
         userId: null,
         organizationId: null,
         storeId: null,
-        partnerId: automation.partnerId as never,
-        appId: automation.appId,
+        partnerId: automation.token.partnerId as never,
+        appId: automation.token.appId,
         accessType: 'partner',
         roleKeys: [],
         // Deliberately empty. Automation deploys; it does not read store data,
@@ -1077,25 +1092,41 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
 
     /**
-     * A CI token is allowed here, but only on paths automation may touch.
+     * A CI token is allowed here, but only on paths automation may touch AND
+     * only for the capability it was issued with.
      *
-     * The path check is coarse on purpose and sits in front of the capability
-     * check: a route added later is refused by default rather than reachable
-     * because nobody thought about it.
+     * Two gates, in that order. The path check is coarse on purpose, so a route
+     * added later is refused by default rather than reachable because nobody
+     * thought about it. The capability check is the one the token's whole
+     * design rests on — and it was missing: `capabilities` was stored, shown on
+     * the partner's screen and validated at issue, and then no route ever asked
+     * for it, so a token issued to push a VERSION could deploy a WebAssembly
+     * module that runs inside every installed merchant's checkout.
      */
     if (context.actorType === 'system' && context.partnerId) {
       const url = new URL(request.url, 'http://internal');
-      if (pathIsAutomatable(url.pathname)) return context;
+      const needed = capabilityFor(url.pathname);
+      const automation = (request as { deserveAutomation?: AutomationToken }).deserveAutomation;
+
+      if (needed !== null && automation && can(automation, needed)) return context;
 
       reply.status(403).send(
         failure(
           [
-            apiError(
-              'forbidden',
-              'Not available to automation',
-              'An automation token can deploy versions and functions. It cannot read store ' +
-                'data, and there is no capability that would let it.',
-            ),
+            needed !== null && automation
+              ? apiError(
+                  'forbidden',
+                  'Not in this token',
+                  `This automation token does not carry "${needed}". It holds ` +
+                    `${automation.capabilities.join(', ') || 'nothing'}. Issue a token with the ` +
+                    'capability rather than widening this one, so a leak stays worth what it was.',
+                )
+              : apiError(
+                  'forbidden',
+                  'Not available to automation',
+                  'An automation token can deploy versions and functions. It cannot read store ' +
+                    'data, and there is no capability that would let it.',
+                ),
           ],
           { requestId: context.requestId },
         ),

@@ -26,6 +26,7 @@ import {
   assertInstallable,
   assertPublishable,
   assertVerifier,
+  appCodeMayRun,
   effectiveScopes,
   needsReconsent,
   permissionsForScopes,
@@ -458,6 +459,23 @@ export class AppService {
 
   async installedOn(storeId: StoreId) {
     return this.ports.apps.installationsForStore(storeId);
+  }
+
+  /**
+   * The apps whose code the platform may execute on this store.
+   *
+   * Asked by anything that RUNS a partner's bytes rather than answering a call
+   * from them — Functions today, and whatever else arrives at the same seam.
+   * The suspension check cannot live at the call site: this list was built from
+   * installation rows alone, which know nothing about the app, so a suspended
+   * app's function kept deciding merchants' quotes in every store it was
+   * installed on.
+   */
+  async liveAppIdsOn(storeId: StoreId): Promise<readonly string[]> {
+    const entries = await this.ports.apps.installationsForStore(storeId);
+    return entries
+      .filter((entry) => appCodeMayRun(entry.appStatus, entry.installation.status))
+      .map((entry) => entry.installation.appId);
   }
 
   /**

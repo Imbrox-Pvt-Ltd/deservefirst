@@ -9,9 +9,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AppRuleError } from '../domain/app';
 import {
   assertTokenValid,
-  can,
   isUsable,
-  pathIsAutomatable,
   type AutomationCapability,
   type AutomationToken,
 } from '../domain/automation-token';
@@ -75,24 +73,51 @@ export class AutomationService {
   }
 
   /**
-   * Turns a presented secret back into a token, or null.
+   * Turns a presented secret back into a token, or says why not.
    *
    * Records that it was used, so a leaked token being used shows up as a token
    * being used — the only signal anybody gets before the damage.
+   *
+   * The reason travels because this returned a bare null and the transport
+   * turned every refusal into "this automation token is not valid" — the same
+   * misleading fall-through the app-token path was fixed for. A pipeline
+   * failing because the token expired, because it was revoked, and because the
+   * app it belongs to has been SUSPENDED are three different days' work for
+   * whoever is reading the build log.
    */
-  async resolve(secret: string): Promise<AutomationToken | null> {
+  async resolve(
+    secret: string,
+  ): Promise<{ ok: true; token: AutomationToken } | { ok: false; reason: string | null }> {
     const token = await this.apps.findAutomationTokenByHash(digestOf(secret));
-    if (!token) return null;
+    // No reason for a token we have never seen: there is nothing true to say,
+    // and inventing one tells a stranger which tokens exist.
+    if (!token) return { ok: false, reason: null };
 
     const usable = isUsable(token, new Date());
-    if (!usable.ok) return null;
+    if (!usable.ok) return { ok: false, reason: usable.reason };
+
+    /**
+     * The app, on every call.
+     *
+     * A suspension is meant to stop a misbehaving app everywhere at once, and
+     * this token exists to PUSH NEW CODE — the one thing a stopped app must
+     * not be able to do. Without this, an operator suspended an app and its
+     * build server went on releasing versions and deploying functions, which
+     * are exactly the two things that decide what runs next time it is let
+     * back in.
+     */
+    const app = await this.apps.findApp(token.appId);
+    if (app && app.status === 'suspended') {
+      return {
+        ok: false,
+        reason: app.suspendedReason
+          ? `This app has been suspended: ${app.suspendedReason}`
+          : 'This app has been suspended.',
+      };
+    }
 
     await this.apps.touchAutomationToken(token.id, new Date());
-    return token;
+    return { ok: true, token };
   }
 
-  /** Both gates: the path is automatable at all, and this token may do it. */
-  allows(token: AutomationToken, pathname: string, capability: AutomationCapability): boolean {
-    return pathIsAutomatable(pathname) && can(token, capability);
-  }
 }
