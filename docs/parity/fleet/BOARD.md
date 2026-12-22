@@ -4,7 +4,7 @@ Derived from git against `HEAD` — do not hand-edit. Regenerate: `pnpm fleet:st
 
 **Target on file:** go live in 15 days · 10,000,000 stores · 100,000,000 concurrent · Stage 3
 
-**15 pods:** · 15 not started
+**16 pods:** · 16 not started
 
 ## Orchestrators
 
@@ -22,6 +22,7 @@ Derived from git against `HEAD` — do not hand-edit. Regenerate: `pnpm fleet:st
 | · | `db-postgres` | 1 | dev-01 | qa-01 | NOT_STARTED | 0 | — |  |
 | · | `design-system` | 1 | dev-07 | qa-04 | NOT_STARTED | 0 | — |  |
 | · | `load-observability` | 1 | dev-05 | qa-03 | NOT_STARTED | 0 | — |  |
+| · | `navigation` | 1 | dev-16 | qa-04 | NOT_STARTED | 0 | — |  |
 | · | `tenant-shard` | 1 | dev-03 | qa-02 | NOT_STARTED | 0 | — |  |
 | · | `admin-shell` | 2 | dev-09 | qa-05 | NOT_STARTED | 0 | — |  |
 | · | `catalog` | 2 | dev-10 | qa-06 | NOT_STARTED | 0 | — |  |
@@ -44,6 +45,7 @@ No collisions. Single-writer rule holding.
 | `db-postgres` | MySQL -> Postgres on the dialect flip (ADR 0002/0007) | `apps/api/src/core/query` · `migrations` | * |
 | `design-system` | Kit primitives. Server-component title resolution (B81-001) | `packages/ui/src/components` · `packages/ui/src/theme` | — |
 | `load-observability` | THE capacity table. Load harness on day 1 or there is no evidence on day 15 | `tools/smoke` · `tools/load` | — |
+| `navigation` | Information architecture: reference order exactly, the Add button, and the published navigation reference | `packages/ui/src/navigation.ts` · `packages/ui/tests/navigation.test.mjs` · `packages/ui/tests/navigation-canonical.test.mjs` · `packages/ui/tests/navigation-labels.test.mjs` · `packages/ui/tests/partner-navigation.test.mjs` · `packages/ui/tests/developer-navigation.test.mjs` · `docs/public` | — |
 | `tenant-shard` | Shard key + shard-directory indirection wired. NOT sharded (Stage 3 design, Stage 1 build) | `apps/api/src/core/tenant-context` · `apps/api/src/core/platform` | db-postgres |
 | `admin-shell` | Admin routes. Batch 81 verified and closed | `apps/web/app` · `apps/web/components` | design-system, i18n-catalogue |
 | `catalog` | Catalog depth; collection facets | `apps/api/src/modules/catalog` · `apps/api/src/modules/catalogs` · `apps/api/src/modules/inventory` | db-postgres |

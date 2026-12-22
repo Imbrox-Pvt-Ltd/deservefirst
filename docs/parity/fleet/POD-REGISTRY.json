@@ -1,27 +1,262 @@
 {
   "$comment": "The fleet. One row per agent. `owns` is EXCLUSIVE write territory — the single-writer rule (ownership-check enforces it). An agent may READ anything.",
   "updated": "2026-12-22",
-  "target": { "goLiveDays": 15, "stores": 10000000, "concurrentUsers": 100000000, "stage": 3 },
+  "target": {
+    "goLiveDays": 15,
+    "stores": 10000000,
+    "concurrentUsers": 100000000,
+    "stage": 3
+  },
   "orchestrators": [
-    { "id": "orch-scheduler", "role": "Scheduler", "owns": ["docs/parity/fleet/BOARD.md", "docs/parity/STATUS.md"], "duty": "Assigns batches, owns the board, writes no product code" },
-    { "id": "orch-integrator", "role": "Integrator", "owns": ["<merge>"], "duty": "Only agent that writes main-v2. Merges in dependency order, re-runs ci + smoke + dialect:check" },
-    { "id": "orch-acceptance", "role": "Acceptance", "owns": ["docs/parity/GAP-REGISTER.md", "docs/parity/ACTIVE-AGENT-ISSUE.md"], "duty": "Final ACCEPT/REJECT, owns gap ids, owns release gate" }
+    {
+      "id": "orch-scheduler",
+      "role": "Scheduler",
+      "owns": [
+        "docs/parity/fleet/BOARD.md",
+        "docs/parity/STATUS.md"
+      ],
+      "duty": "Assigns batches, owns the board, writes no product code"
+    },
+    {
+      "id": "orch-integrator",
+      "role": "Integrator",
+      "owns": [
+        "<merge>"
+      ],
+      "duty": "Only agent that writes main-v2. Merges in dependency order, re-runs ci + smoke + dialect:check"
+    },
+    {
+      "id": "orch-acceptance",
+      "role": "Acceptance",
+      "owns": [
+        "docs/parity/GAP-REGISTER.md",
+        "docs/parity/ACTIVE-AGENT-ISSUE.md"
+      ],
+      "duty": "Final ACCEPT/REJECT, owns gap ids, owns release gate"
+    }
   ],
   "pods": [
-    { "id": "db-postgres",      "wave": 1, "dev": "dev-01", "qa": "qa-01", "owns": ["apps/api/src/core/query", "migrations"], "goal": "MySQL -> Postgres on the dialect flip (ADR 0002/0007)", "blocks": ["*"] },
-    { "id": "contracts-fitness","wave": 1, "dev": "dev-02", "qa": "qa-01", "owns": ["packages/contracts", "tools/fitness"], "goal": "Day-1 contracts; new rules: hot-path has no primary read, sharded table has a shard key", "blocks": ["*"] },
-    { "id": "tenant-shard",     "wave": 1, "dev": "dev-03", "qa": "qa-02", "owns": ["apps/api/src/core/tenant-context", "apps/api/src/core/platform"], "goal": "Shard key + shard-directory indirection wired. NOT sharded (Stage 3 design, Stage 1 build)", "blocks": ["db-postgres"] },
-    { "id": "hotpath-identity", "wave": 2, "dev": "dev-04", "qa": "qa-02", "owns": ["apps/api/src/auth", "apps/api/src/core/cache", "apps/api/src/core/rate-limit"], "goal": "Steps 1-5 of every request are cache/crypto only; zero primary-DB reads", "blocks": ["db-postgres"] },
-    { "id": "load-observability","wave": 1,"dev": "dev-05", "qa": "qa-03", "owns": ["tools/smoke", "tools/load"], "goal": "THE capacity table. Load harness on day 1 or there is no evidence on day 15", "blocks": [] },
-    { "id": "storefront-edge",  "wave": 2, "dev": "dev-06", "qa": "qa-03", "owns": ["apps/api/src/storefront"], "goal": "Edge/CDN caching with a measured hit ratio", "blocks": ["db-postgres", "tenant-shard"] },
-    { "id": "design-system",    "wave": 1, "dev": "dev-07", "qa": "qa-04", "owns": ["packages/ui/src/components", "packages/ui/src/theme"], "goal": "Kit primitives. Server-component title resolution (B81-001)", "blocks": [] },
-    { "id": "i18n-catalogue",   "wave": 2, "dev": "dev-08", "qa": "qa-04", "owns": ["packages/ui/src/i18n"], "goal": "130 EN-only keys + B81-003/004/005. SINGLE WRITER - this file collides more than any other", "blocks": ["design-system"] },
-    { "id": "admin-shell",      "wave": 2, "dev": "dev-09", "qa": "qa-05", "owns": ["apps/web/app", "apps/web/components"], "goal": "Admin routes. Batch 81 verified and closed", "blocks": ["design-system", "i18n-catalogue"] },
-    { "id": "catalog",          "wave": 2, "dev": "dev-10", "qa": "qa-06", "owns": ["apps/api/src/modules/catalog", "apps/api/src/modules/catalogs", "apps/api/src/modules/inventory"], "goal": "Catalog depth; collection facets", "blocks": ["db-postgres"] },
-    { "id": "commerce-checkout","wave": 2, "dev": "dev-11", "qa": "qa-07", "owns": ["apps/api/src/modules/checkout", "apps/api/src/modules/payments"], "goal": "Phase-2 coupling: checkout + payment + rates + tax light up together", "blocks": ["db-postgres"] },
-    { "id": "commerce-orders",  "wave": 2, "dev": "dev-12", "qa": "qa-07", "owns": ["apps/api/src/modules/orders", "apps/api/src/modules/delivery"], "goal": "Order ledger integrity - every order's own numbers must add up (B26-003)", "blocks": ["commerce-checkout"] },
-    { "id": "growth",           "wave": 3, "dev": "dev-13", "qa": "qa-08", "owns": ["apps/api/src/modules/discounts", "apps/api/src/modules/gift-cards", "apps/api/src/modules/ads"], "goal": "Gift-card ledger (B52-004)", "blocks": ["commerce-orders"] },
-    { "id": "content-cms",      "wave": 3, "dev": "dev-14", "qa": "qa-09", "owns": ["apps/api/src/modules/content", "apps/api/src/modules/files"], "goal": "CMS depth - the WordPress wedge", "blocks": [] },
-    { "id": "app-platform",     "wave": 3, "dev": "dev-15", "qa": "qa-10", "owns": ["apps/api/src/modules/developer", "apps/api/src/modules/distribution"], "goal": "The four 'unsafe for strangers' items: suspension, per-app rate limits, scope approval, self-uninstall", "blocks": [] }
+    {
+      "id": "db-postgres",
+      "wave": 1,
+      "dev": "dev-01",
+      "qa": "qa-01",
+      "owns": [
+        "apps/api/src/core/query",
+        "migrations"
+      ],
+      "goal": "MySQL -> Postgres on the dialect flip (ADR 0002/0007)",
+      "blocks": [
+        "*"
+      ]
+    },
+    {
+      "id": "contracts-fitness",
+      "wave": 1,
+      "dev": "dev-02",
+      "qa": "qa-01",
+      "owns": [
+        "packages/contracts",
+        "tools/fitness"
+      ],
+      "goal": "Day-1 contracts; new rules: hot-path has no primary read, sharded table has a shard key",
+      "blocks": [
+        "*"
+      ]
+    },
+    {
+      "id": "tenant-shard",
+      "wave": 1,
+      "dev": "dev-03",
+      "qa": "qa-02",
+      "owns": [
+        "apps/api/src/core/tenant-context",
+        "apps/api/src/core/platform"
+      ],
+      "goal": "Shard key + shard-directory indirection wired. NOT sharded (Stage 3 design, Stage 1 build)",
+      "blocks": [
+        "db-postgres"
+      ]
+    },
+    {
+      "id": "hotpath-identity",
+      "wave": 2,
+      "dev": "dev-04",
+      "qa": "qa-02",
+      "owns": [
+        "apps/api/src/auth",
+        "apps/api/src/core/cache",
+        "apps/api/src/core/rate-limit"
+      ],
+      "goal": "Steps 1-5 of every request are cache/crypto only; zero primary-DB reads",
+      "blocks": [
+        "db-postgres"
+      ]
+    },
+    {
+      "id": "load-observability",
+      "wave": 1,
+      "dev": "dev-05",
+      "qa": "qa-03",
+      "owns": [
+        "tools/smoke",
+        "tools/load"
+      ],
+      "goal": "THE capacity table. Load harness on day 1 or there is no evidence on day 15",
+      "blocks": []
+    },
+    {
+      "id": "storefront-edge",
+      "wave": 2,
+      "dev": "dev-06",
+      "qa": "qa-03",
+      "owns": [
+        "apps/api/src/storefront"
+      ],
+      "goal": "Edge/CDN caching with a measured hit ratio",
+      "blocks": [
+        "db-postgres",
+        "tenant-shard"
+      ]
+    },
+    {
+      "id": "design-system",
+      "wave": 1,
+      "dev": "dev-07",
+      "qa": "qa-04",
+      "owns": [
+        "packages/ui/src/components",
+        "packages/ui/src/theme"
+      ],
+      "goal": "Kit primitives. Server-component title resolution (B81-001)",
+      "blocks": []
+    },
+    {
+      "id": "navigation",
+      "wave": 1,
+      "dev": "dev-16",
+      "qa": "qa-04",
+      "owns": [
+        "packages/ui/src/navigation.ts",
+        "packages/ui/tests/navigation.test.mjs",
+        "packages/ui/tests/navigation-canonical.test.mjs",
+        "packages/ui/tests/navigation-labels.test.mjs",
+        "packages/ui/tests/partner-navigation.test.mjs",
+        "packages/ui/tests/developer-navigation.test.mjs",
+        "docs/public"
+      ],
+      "goal": "Information architecture: reference order exactly, the Add button, and the published navigation reference",
+      "blocks": []
+    },
+    {
+      "id": "i18n-catalogue",
+      "wave": 2,
+      "dev": "dev-08",
+      "qa": "qa-04",
+      "owns": [
+        "packages/ui/src/i18n"
+      ],
+      "goal": "130 EN-only keys + B81-003/004/005. SINGLE WRITER - this file collides more than any other",
+      "blocks": [
+        "design-system"
+      ]
+    },
+    {
+      "id": "admin-shell",
+      "wave": 2,
+      "dev": "dev-09",
+      "qa": "qa-05",
+      "owns": [
+        "apps/web/app",
+        "apps/web/components"
+      ],
+      "goal": "Admin routes. Batch 81 verified and closed",
+      "blocks": [
+        "design-system",
+        "i18n-catalogue"
+      ]
+    },
+    {
+      "id": "catalog",
+      "wave": 2,
+      "dev": "dev-10",
+      "qa": "qa-06",
+      "owns": [
+        "apps/api/src/modules/catalog",
+        "apps/api/src/modules/catalogs",
+        "apps/api/src/modules/inventory"
+      ],
+      "goal": "Catalog depth; collection facets",
+      "blocks": [
+        "db-postgres"
+      ]
+    },
+    {
+      "id": "commerce-checkout",
+      "wave": 2,
+      "dev": "dev-11",
+      "qa": "qa-07",
+      "owns": [
+        "apps/api/src/modules/checkout",
+        "apps/api/src/modules/payments"
+      ],
+      "goal": "Phase-2 coupling: checkout + payment + rates + tax light up together",
+      "blocks": [
+        "db-postgres"
+      ]
+    },
+    {
+      "id": "commerce-orders",
+      "wave": 2,
+      "dev": "dev-12",
+      "qa": "qa-07",
+      "owns": [
+        "apps/api/src/modules/orders",
+        "apps/api/src/modules/delivery"
+      ],
+      "goal": "Order ledger integrity - every order's own numbers must add up (B26-003)",
+      "blocks": [
+        "commerce-checkout"
+      ]
+    },
+    {
+      "id": "growth",
+      "wave": 3,
+      "dev": "dev-13",
+      "qa": "qa-08",
+      "owns": [
+        "apps/api/src/modules/discounts",
+        "apps/api/src/modules/gift-cards",
+        "apps/api/src/modules/ads"
+      ],
+      "goal": "Gift-card ledger (B52-004)",
+      "blocks": [
+        "commerce-orders"
+      ]
+    },
+    {
+      "id": "content-cms",
+      "wave": 3,
+      "dev": "dev-14",
+      "qa": "qa-09",
+      "owns": [
+        "apps/api/src/modules/content",
+        "apps/api/src/modules/files"
+      ],
+      "goal": "CMS depth - the WordPress wedge",
+      "blocks": []
+    },
+    {
+      "id": "app-platform",
+      "wave": 3,
+      "dev": "dev-15",
+      "qa": "qa-10",
+      "owns": [
+        "apps/api/src/modules/developer",
+        "apps/api/src/modules/distribution"
+      ],
+      "goal": "The four 'unsafe for strangers' items: suspension, per-app rate limits, scope approval, self-uninstall",
+      "blocks": []
+    }
   ]
 }

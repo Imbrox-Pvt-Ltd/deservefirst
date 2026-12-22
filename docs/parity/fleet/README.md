@@ -1,4 +1,4 @@
-# The fleet — 15 dev pods, 10 QA, 3 orchestrators
+# The fleet — 16 dev pods, 10 QA, 3 orchestrators
 
 The parity shuttle (`docs/PARITY-TEST-AND-ACCEPTANCE-STANDARDS.md`) runs **one** batch at a time.
 That rule is what kept 292 of 350 gaps honest, and it is also the throughput ceiling. The fleet
@@ -10,6 +10,9 @@ other pod may write.
 | Who owns what | `POD-REGISTRY.json` — the single source of truth |
 | Live status | `pnpm fleet:status` · persisted to `BOARD.md` by `pnpm fleet:board` |
 | A pod's own report | `handoff/<pod-id>.md` |
+| What each pod is for | `CHARTERS.md` — all sixteen, one page |
+| Navigation in detail | `charters/NAVIGATION.md` |
+| Is the public doc still true? | `pnpm fleet:navdoc` — reads the model, not the doc's word for it |
 
 ## The four rules
 
