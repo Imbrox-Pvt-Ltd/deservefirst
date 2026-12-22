@@ -101,7 +101,7 @@ function grantedBySeededRoles(distRoot) {
 
 /** The shell's own rail, which is data in a source file rather than a manifest. */
 function shellNavigationReferences(rootDir) {
-  const relative = 'packages/ui/src/navigation.ts';
+  const relative = 'packages/contracts/src/navigation.ts';
   const path = join(rootDir, relative);
   if (!existsSync(path)) return [];
 

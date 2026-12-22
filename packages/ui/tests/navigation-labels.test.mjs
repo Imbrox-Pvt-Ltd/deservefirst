@@ -53,7 +53,14 @@ function declarations() {
     }
   };
 
-  walk(readFileSync(join(ROOT, 'packages/ui/src/navigation.ts'), 'utf8'), 'navigation.ts');
+  // The model moved to contracts (B82-013) so the API could read the core rail;
+  // `packages/ui/src/navigation.ts` is now a re-export. This walk reads the file
+  // as TEXT, so it has to follow — pointed at the shim it found 26 declarations
+  // instead of the whole rail and the assertion caught it.
+  walk(
+    readFileSync(join(ROOT, 'packages/contracts/src/navigation.ts'), 'utf8'),
+    'contracts/navigation.ts',
+  );
   for (const file of manifests()) walk(readFileSync(file, 'utf8'), file);
   return found;
 }

@@ -258,8 +258,8 @@ function navigationPaths(rootDir) {
       const { coreNavigation } = require(navDist);
       for (const section of coreNavigation('__handle__')) {
         for (const item of section.items) {
-          add(item.path, 'packages/ui/src/navigation.ts');
-          for (const child of item.children ?? []) add(child.path, 'packages/ui/src/navigation.ts');
+          add(item.path, 'packages/contracts/src/navigation.ts');
+          for (const child of item.children ?? []) add(child.path, 'packages/contracts/src/navigation.ts');
         }
       }
     } catch {
@@ -738,7 +738,7 @@ export const partnerNavDestinations = {
     if (typeof nav.composePartnerNavigation !== 'function') {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'partner-nav-destinations',
           'composePartnerNavigation is gone — the partner rail is no longer composed ' +
@@ -818,7 +818,7 @@ export const partnerNavDestinations = {
     if (contributed.length === 0) {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'partner-nav-destinations',
           'no manifest contributes partner navigation — either the surface stopped being ' +
@@ -868,7 +868,7 @@ export const partnerNavDestinations = {
       if (!declared.has(item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'partner-nav-destinations',
             `the partner rail entry "${item.label}" points at "${item.path}", which no ` +
@@ -882,7 +882,7 @@ export const partnerNavDestinations = {
       if (!servesPath(tree, item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'partner-nav-destinations',
             `the partner rail entry "${item.label}" advertises "${item.path}" ` +
@@ -907,7 +907,7 @@ export const partnerNavDestinations = {
           if (!FEATURES.has(item.id)) continue;
           violations.push(
             violation(
-              'packages/ui/src/navigation.ts',
+              'packages/contracts/src/navigation.ts',
               1,
               'partner-nav-destinations',
               `"${item.id}" is hardcoded into the partner skeleton — it belongs in a ` +
@@ -1062,7 +1062,7 @@ export const developerNavDestinations = {
     if (typeof nav.composeDeveloperNavigation !== 'function') {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'developer-nav-destinations',
           'composeDeveloperNavigation is gone — the Dev Dashboard rail is no longer ' +
@@ -1141,7 +1141,7 @@ export const developerNavDestinations = {
       if (!declared.has(item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'developer-nav-destinations',
             `the Dev Dashboard rail entry "${item.label}" points at "${item.path}", which no ` +
@@ -1154,7 +1154,7 @@ export const developerNavDestinations = {
       if (!servesPath(tree, item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'developer-nav-destinations',
             `the Dev Dashboard rail entry "${item.label}" advertises "${item.path}" ` +
@@ -1203,7 +1203,7 @@ export const settingsIconsAreDrawable = {
   description: 'Every settings rail row draws a distinct glyph the kit knows (§4.4.1)',
   run(_sources, rootDir) {
     const violations = [];
-    const source = 'packages/ui/src/navigation.ts';
+    const source = 'packages/contracts/src/navigation.ts';
 
     let icons;
     let nav;

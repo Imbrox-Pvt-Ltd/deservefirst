@@ -68,6 +68,7 @@ import {
   type RequestContext,
   type StoreId,
   type UserId,
+  describeNavigation,
 } from '@deservefirst/contracts';
 
 /**
@@ -2652,15 +2653,44 @@ async function start(): Promise<void> {
         permitted: held.has(entry.item.permission),
       }));
 
-    return success(
-      await platform.hooks.applyFilters('admin.menu', entries, {
+    /**
+     * `?handle=` adds the CORE rail — the twelve rows a merchant looks at most.
+     *
+     * Those are declared in the navigation model, which lived in the design
+     * system until **B82-013** and so could not be read here at all: the answer
+     * covered every entry a MODULE contributes and none of Home, Orders,
+     * Products, Customers, Growth, Discounts, Content, Markets, Finance,
+     * Analytics, Sales channels or Apps. An operator asking "what can this seat
+     * see?" got the smaller half of the rail.
+     *
+     * A handle rather than the session's store because the model builds real
+     * paths and a store id does not spell one. Absent, the answer is exactly
+     * what it was before, so the admin's existing call is untouched.
+     *
+     * `describeNavigation` rather than `composeNavigation`: the composer REMOVES
+     * what the seat cannot open, and this endpoint deliberately returns
+     * everything annotated. Calling the composer here would quietly undo the
+     * completeness **B82-007** was fixed to give it.
+     */
+    const handle = (request.query as Record<string, string> | undefined)?.handle;
+    const core = handle ? describeNavigation(handle, held) : null;
+
+    /**
+     * The filter still sees the contributed ARRAY it has always seen. A handler
+     * registered against `admin.menu` refines module entries; handing it a
+     * different shape because a query parameter was present would break it for
+     * the one caller that passes one.
+     */
+    const contributed = await platform.hooks.applyFilters('admin.menu', entries, {
         surface: 'admin',
         storeId: context.storeId ?? null,
         userId: context.userId ?? null,
         ...(shell ? { data: { shell } } : {}),
-      }),
-      { requestId: context.requestId },
-    );
+      });
+
+    return success(core ? { core, contributed } : contributed, {
+      requestId: context.requestId,
+    });
   });
 
   /**
