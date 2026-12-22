@@ -45,10 +45,12 @@ Below those, pinned to the bottom and always in the same place:
 
 | | |
 |---|---|
+| **Add** | Create anything — a product, a page, a customer — without first finding its section |
 | **Settings** | Opens over the admin. Your place stays behind it; closing returns you there |
 
-A global **Add** button — create anything without first finding its section — is the one piece of
-the reference layout we have not built yet. Until it lands, create from the section you are in.
+**Add only ever offers what you can actually create.** It lists the record types your store has
+*and* your role permits, so nothing in it can fail on arrival. If a type you expect is missing, it
+is a permission or a module, not a bug — the same two reasons anything else is missing from the rail.
 
 ### Two things worth knowing
 
