@@ -1,12 +1,23 @@
 /**
  * UI · i18n/fr.ts
- * A deliberately PARTIAL second locale.
+ * The second locale — now complete but for one recorded exception.
  *
- * It exists to prove the fallback chain with something real rather than with a
- * test double: a French admin gets French where French exists and the English
- * sentence everywhere else, and no screen shows a blank or a raw key. It is not
- * a claim that this admin is translated into French — that is a content job,
- * not an engineering one, and the gap register says so.
+ * It began as a deliberately PARTIAL catalogue, there to prove the fallback
+ * chain with something real rather than with a test double. That framing has
+ * stopped being true and the header should not keep claiming it: 1295 of the
+ * admin's 1296 keys are French, and the one that is not is named in
+ * `apps/web/tests/i18n.test.mjs` with the reason it was left.
+ *
+ * The reason the gap closed late is worth keeping. A missing French key is
+ * INVISIBLE: the chain resolves `fr → en`, so a French merchant reads an English
+ * sentence on a French screen and nothing is logged — the fallback is silent by
+ * design, which is the property that makes a partial catalogue safe to ship and
+ * also the property that hides an incomplete one. It took a key-set diff of the
+ * two catalogues, not a screen or a translator call, to find the 130.
+ *
+ * What is NOT here is as deliberate as what is. Machine-to-machine replies, the
+ * brand lockup and a tenant's own sample values stay English by recorded
+ * decision, and this file is not where that gets reopened.
  * Layer: ui.
  */
 
@@ -1501,4 +1512,239 @@ export const FR: Catalogue = {
   'team.field.userId': 'Identifiant utilisateur',
   'team.field.userId.help': 'Ils doivent déjà avoir un compte.',
   'team.field.role': 'Rôle',
+
+  /**
+   * Les 130 clés qui n’existaient qu’en anglais (**B82-00X**).
+   *
+   * Une marchande francophone atteignant l’une d’elles lisait de l’anglais sans
+   * qu’aucune trace ne soit écrite — le repli est silencieux par conception
+   * (**B71-002**). Traduites par écran plutôt qu’en vrac, parce qu’un vidage
+   * massif ne peut pas s’accorder : chaque phrase s’accorde avec SON nom, et
+   * c’est la leçon de **B77-002**. Les échantillons de données d’une boutique
+   * restent en anglais (**B67-003**), et aucun `{param}` ne transporte de
+   * l’anglais écrit par la plateforme (**B58-005**).
+   */
+
+  // Clients — colonnes, vues, filtres et valeurs de filtre
+  'customers.column.consent': 'Abonnement aux courriels',
+  'customers.column.orders': 'Commandes',
+  'customers.column.spent': 'Montant dépensé',
+  'customers.views.subscribed': 'Abonnés aux courriels',
+  'customers.views.active': 'Avec un compte',
+  'customers.filters.status': 'Statut du compte',
+  'customers.filters.consent': 'Abonnement aux courriels',
+  /**
+   * Valeurs du filtre « Statut du compte » : elles s’accordent avec *le compte*,
+   * le nom que porte leur propre colonne, et non avec la personne.
+   */
+  'customers.status.active': 'Actif',
+  'customers.status.invited': 'Invité',
+  'customers.status.declined': 'Refusé',
+  'customers.status.disabled': 'Désactivé',
+  'customers.consent.subscribed': 'Abonné',
+  'customers.consent.no': 'Non abonné',
+  'customers.consent.pending': 'En attente',
+  'customers.consent.unknown': 'Inconnu',
+
+  // Produits — archivage
+  'products.archive.pending': 'Archivage…',
+  'products.archive.body.one':
+    'Un produit archivé est masqué sur votre boutique en ligne. Il reste dans la vue Archivés, et son statut peut être rétabli.',
+  'products.archive.body.many':
+    'Les produits archivés sont masqués sur votre boutique en ligne. Ils restent dans la vue Archivés, et leur statut peut être rétabli.',
+  'products.archive.failed': 'Impossible d’archiver.',
+  /**
+   * « Archivés : {done} sur {total} » plutôt que « Archivé {done} sur {total} » :
+   * la forme avec deux-points n’a pas à s’accorder avec un nombre qui peut
+   * valoir 1 (**B77-002**).
+   */
+  'products.archive.partial': 'Archivés : {done} sur {total}. {detail}',
+  'products.archive.rest': 'Les autres n’ont pas été archivés.',
+
+  // Pages — liste
+  'pages.column.url': 'URL',
+  'pages.column.published': 'Publiée le',
+  /**
+   * « Toutes » pour des pages, « Tous » pour des clients : la même vue « All »
+   * ne peut pas avoir une seule traduction (**B77-002**).
+   */
+  'pages.views.all': 'Toutes',
+  'pages.filters.status': 'Visibilité',
+  'pages.status.published': 'Publiée',
+  'pages.status.draft': 'Brouillon',
+
+  // Articles de blog — un article est masculin, une page est féminine
+  'articles.singular': 'article',
+  'articles.filters.status': 'Visibilité',
+  'articles.status.published': 'Publié',
+  'articles.status.draft': 'Brouillon',
+
+  // Messages de contact
+  'messages.singular': 'message',
+  'messages.column.body': 'Message',
+  'messages.column.status': 'Statut',
+  'messages.column.received': 'Reçu le',
+  'messages.filters.status': 'Statut',
+  'messages.status.read': 'Lu',
+  'messages.status.replied': 'Répondu',
+  'messages.status.spam': 'Indésirable',
+
+  // Commandes — l’absence de valeur dans une cellule
+  'orders.column.empty': '—',
+
+  // Page — l’éditeur
+  'page.untitled': 'Page sans titre',
+  'page.viewOnStore': 'Voir sur votre boutique',
+  'page.reload': 'Recharger',
+  'page.field.content.help':
+    'Une page publiée ne peut pas être vide. La mise en forme est enregistrée en HTML.',
+  'page.field.handle.help':
+    'Les anciens liens continuent de fonctionner : renommer ajoute une redirection, listée sous Boutique en ligne → Redirections d’URL.',
+  'page.images.insert': 'Insérer une image',
+  'page.images.close': 'Fermer le sélecteur d’images',
+  'page.images.empty':
+    'Téléversez une image dans Contenu → Fichiers pour pouvoir en insérer une ici.',
+  'page.error.save': 'Impossible d’enregistrer',
+  'page.error.duplicate': 'Impossible de dupliquer cette page',
+  'page.error.conflict': 'Quelqu’un d’autre a modifié cette page',
+  /**
+   * `{removed}` transporte des noms de balises et d’attributs — `script`,
+   * `onerror`, `a[href]` — que la plateforme n’a pas écrits comme de la prose
+   * et qui ne se traduisent pas.
+   */
+  'page.sanitised.body':
+    'Enregistré, sans {removed}. Le corps d’une page est rendu tel quel sur votre boutique en ligne : les scripts, les intégrations et les gestionnaires d’événements ne peuvent donc pas être enregistrés.',
+  'page.visibility.firstPublished': 'Première publication le {date}',
+  'page.schedule.set': 'Mise en ligne le {date}. Les heures sont celles de votre navigateur.',
+  'page.schedule.empty':
+    'Laissez vide pour publier manuellement. Les heures sont celles de votre navigateur.',
+  'page.template.note':
+    'Chaque page utilise le modèle par défaut du thème. En choisir un autre ne fait pas partie de cette installation.',
+
+  // Page — versions et historique
+  'page.versions.empty':
+    'Aucune version enregistrée pour le moment. Chaque enregistrement conservera désormais une copie du titre et du contenu, à laquelle vous pourrez revenir.',
+  'page.versions.version': 'Version {number}',
+  'page.versions.current': 'Actuelle',
+  'page.versions.restoredFrom': 'Restaurée depuis la version {version}',
+  'page.versions.hide': 'Masquer',
+  'page.versions.empty.body': '(vide)',
+  'page.history.empty':
+    'Rien d’enregistré pour le moment. Les modifications faites à partir de maintenant figureront ici.',
+  'page.history.note':
+    'Un relevé de ce qui a changé, et quand. Le texte lui-même vit dans Versions ci-dessus — les modifications faites avant que les versions soient conservées ont une ligne ici et rien vers quoi revenir.',
+
+  // Éditeur de texte enrichi
+  'richtext.list.title': 'Liste à puces',
+  'richtext.preview.note': 'Aperçu — voici ce que votre boutique en ligne affichera',
+
+  /**
+   * Fiche de recherche — le panneau est partagé par les pages, les collections
+   * et les articles de blog, donc « Masqué » ne peut s’accorder avec aucun des
+   * trois : `page.seo.hidden` est une locution sans participe accordé.
+   */
+  'page.seo.title': 'Fiche de recherche',
+  'page.seo.description':
+    'Comment cette page apparaît dans les résultats de recherche. Laissez un champ vide et le titre et le contenu de la page sont utilisés.',
+  'page.seo.pageTitle': 'Titre de la page',
+  'page.seo.metaDescription': 'Méta-description',
+  'page.seo.canonical': 'URL canonique',
+  'page.seo.canonical.help':
+    'Facultatif. Indiquez l’original aux moteurs de recherche lorsque cette page en duplique une.',
+  'page.seo.noIndex': 'Masquer des moteurs de recherche',
+  'page.seo.noIndex.help':
+    'Ajoute noindex. La page reste accessible à toute personne qui en connaît l’adresse.',
+  'page.seo.noFollow': 'Ne pas suivre les liens de cette page',
+  'page.seo.hidden': 'Hors des résultats de recherche',
+  'page.seo.save': 'Enregistrer la fiche de recherche',
+
+  // Organisation — nom et accès en lecture seule
+  'organization.name.help': 'Ce que le personnel voit au-dessus de chaque boutique de cette organisation.',
+  'organization.readOnly': 'Votre accès permet de consulter ceci mais pas de le modifier.',
+  'organization.counts.stores.one': '1 boutique',
+  'organization.rename.failed': 'Impossible de renommer cette organisation.',
+  'organization.failed': 'Cela n’a pas fonctionné.',
+
+  // Organisation — entités juridiques
+  'organization.entities.description':
+    'Les entreprises juridiques sous lesquelles cette organisation opère. Une boutique appartient à l’une d’elles, ce qui détermine qui facture un client et où la taxe est due.',
+  'organization.entities.empty':
+    'Aucune entité enregistrée. Les boutiques d’ici ne sont pas encore rattachées à une entreprise juridique.',
+  'organization.entities.failed': 'Impossible d’ajouter cette entreprise.',
+  'organization.entities.save': 'Ajouter l’entreprise',
+  'organization.entities.cancel': 'Annuler',
+  'organization.entities.type': 'Type d’entreprise',
+  /**
+   * Les formes juridiques citées en exemple restent telles quelles : ce sont des
+   * valeurs qu’une entreprise porte, pas de la prose (**B67-003**).
+   */
+  'organization.entities.type.help': 'Facultatif — Corporation, GmbH, Private company.',
+  'organization.entities.tax': 'Immatriculation fiscale',
+  'organization.entities.tax.help':
+    'Facultatif. Une entreprise qui ne s’est pas encore immatriculée est un état valide.',
+  'organization.entities.taxOnFile': 'Numéro fiscal enregistré',
+  'organization.entities.invoiceHelp': 'Ce qui apparaît sur les factures.',
+  /** Une entité est féminine, un produit est masculin — d’où « Archivée » ici. */
+  'organization.entities.archived': 'Archivée',
+  'organization.entities.archive': 'Archiver',
+  'organization.entities.restore': 'Restaurer',
+  'organization.entities.none': 'Aucune entité',
+
+  // Organisation — les personnes qui y ont un accès
+  'organization.users.description':
+    'Toute personne ayant un accès dans cette organisation. Quelqu’un qui peut atteindre trois boutiques est une seule personne ici, et non trois lignes.',
+  'organization.users.empty': 'Personne n’a encore d’accès dans cette organisation.',
+  'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
+  'organization.users.noRole': 'Aucun rôle',
+  'organization.users.stores.one': '1 boutique',
+  'organization.users.stores.many': '{count} boutiques',
+  /**
+   * Le sujet est une personne : la phrase ne porte donc aucun participe accordé
+   * (« n’a plus accès » et non « a été retiré·e »).
+   */
+  'organization.users.removed.body':
+    '{name} n’a plus accès, et toute session ouverte a été fermée.',
+  'organization.users.remove.failed': 'Impossible de retirer cette personne.',
+
+  // Organisation — invitations
+  'organization.invitations.description':
+    'Une invitation envoie un lien par courriel. Personne n’obtient d’accès avant de l’avoir suivi — jusque-là, l’invitation figure ici et peut être retirée.',
+  'organization.invitations.empty': 'Aucune invitation en attente.',
+  'organization.invitations.role': 'Peut agir en tant que',
+  'organization.invitations.sent.body':
+    'Nous avons écrit à {email}. Cette personne apparaîtra parmi vos collègues dès qu’elle aura accepté.',
+  'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
+  'organization.invitations.noRoles':
+    'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',
+  'organization.invitations.oneRole':
+    'Cette organisation n’a qu’un seul rôle, et il permet de gérer l’organisation. Tant qu’il n’existe pas de rôles plus restreints, toute personne que vous invitez pourra faire tout ce que vous faites.',
+  /**
+   * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
+   * choisi un genre pour elle, donc la phrase s’accorde avec l’invitation.
+   */
+  'organization.invitations.invited': 'Invitation envoyée',
+  'organization.invitations.withdrawn': 'Invitation retirée',
+  'organization.invitations.withdraw': 'Retirer',
+  'organization.invitations.invitedBy': 'invitation envoyée par {name}',
+  'organization.invitations.failed': 'Impossible d’envoyer cette invitation.',
+  'organization.invitations.withdraw.failed': 'Impossible de retirer cette invitation.',
+
+  // Organisation — ce qui n’existe pas encore
+  'organization.missing.body':
+    'La politique de sécurité de l’organisation — durée des sessions, exigences de double authentification, règles d’adresses IP — ne fait pas partie de cette installation.',
+
+  // Organisation — rôles
+  'organization.roles.description':
+    'Ce qu’un collègue peut faire. Les rôles intégrés ne peuvent pas être modifiés ; créez le vôtre pour quelque chose de plus restreint.',
+  /** `{permissions}` et `{people}` sont des nombres, jamais des mots. */
+  'organization.roles.summary': '{permissions} permissions · {people} titulaires',
+  'organization.roles.name': 'Nom du rôle',
+  'organization.roles.choose': 'Choisissez ce que ce rôle permet de faire.',
+  'organization.roles.notYours': 'vous ne l’avez pas vous-même',
+  'organization.roles.edit': 'Modifier',
+  'organization.roles.cancelEdit': 'Annuler',
+  'organization.roles.save': 'Enregistrer le rôle',
+  'organization.roles.editing':
+    'Modification d’un rôle existant. L’enregistrement remplace ce qu’il permet de faire.',
+  'organization.roles.failed': 'Impossible d’enregistrer ce rôle.',
 };
