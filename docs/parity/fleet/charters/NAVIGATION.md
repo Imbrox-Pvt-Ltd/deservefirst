@@ -55,6 +55,9 @@ rail · a mega-menu · anything described as "modernising" the IA.
 
 1. A test asserts the primary order as a **literal list**, so a reorder fails rather than passing
    quietly. Same for the settings rail's 21 rows.
+   *This is the one place a literal copy of the rail is correct.* A test's expected value is an
+   assertion, not a second source of truth — derive it from `navigation.ts` and it can no longer
+   catch the reorder it exists to catch. Do not "fix" this into reading the model.
 2. `Add` opens on a French seat and an English seat, listing only creatable records that exist.
 3. Every entry still resolves: no orphan route, no collision, honest placeholder where unavailable.
 4. `docs/public/NAVIGATION.md` matches what `navigation.ts` declares — verified by reading both,
