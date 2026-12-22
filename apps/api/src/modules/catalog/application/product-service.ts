@@ -63,6 +63,8 @@ export interface ProductRepository {
   ownerOfHandle?(handle: string): Promise<{ id: string; title: string; deleted: boolean } | null>;
   /** Replaces a product's tags (**B44-001**). Optional so test doubles need not. */
   setTags?(productId: string, tags: readonly string[]): Promise<void>;
+  /** The tags currently on a product. Optional for the same reason as `setTags`. */
+  tagsFor?(productId: string): Promise<readonly string[]>;
   /** Custom fields: the store's definitions, this product's values (**B49-003**). */
   metafields?: ProductMetafieldPort;
   /** This product's fields in the store's other languages (**B51-004**). */
@@ -505,6 +507,28 @@ export class ProductService {
       });
     }
     await this.repository.setTags(id, tags);
+  }
+
+  /**
+   * The tags on this product.
+   *
+   * `get` first, for the same reason SEO and metafields do it: `products_tags`
+   * is keyed by owner id, and an id is guessable. A product in another store
+   * must 404 before its satellite is read.
+   *
+   * A missing reader is a 500 rather than `[]`. An empty list is a real answer
+   * — this product has no tags — and using it for "we cannot read tags" is how
+   * a Sale collection stays empty while every screen reports success.
+   */
+  async tagsFor(id: string): Promise<readonly string[]> {
+    await this.get(id);
+    if (!this.repository.tagsFor) {
+      throw Object.assign(new Error('This store cannot read tags for products.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+    return this.repository.tagsFor(id);
   }
 
   async handleOwner(handle: string): Promise<{ id: string; title: string; deleted: boolean } | null> {

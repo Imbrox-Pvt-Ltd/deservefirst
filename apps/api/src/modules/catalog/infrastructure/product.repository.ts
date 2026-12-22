@@ -275,6 +275,24 @@ export class ProductRepositoryImpl implements ProductRepository {
     );
   }
 
+  /**
+   * The tags currently on a product, in the order they were stored.
+   *
+   * The storefront has read this table for collection rules and tag facets
+   * since those drops were written. Until this reader existed, the only way
+   * to put a row in it was an import — a merchant tagging a product from the
+   * admin had nowhere to send the write, and nowhere to read it back.
+   */
+  async tagsFor(productId: string): Promise<readonly string[]> {
+    this.storeId();
+    const rows = await this.query
+      .table<{ tag: string }>(TAG_TABLE)
+      .select('tag')
+      .where('owner_id', productId)
+      .get();
+    return rows.map((row) => String(row.tag));
+  }
+
   async insert(product: Product): Promise<Product> {
     await this.products().insert([{ ...this.columnsOf(product), id: product.id }]);
     return product;
