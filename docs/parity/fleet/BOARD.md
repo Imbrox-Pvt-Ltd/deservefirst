@@ -1,10 +1,10 @@
 # Fleet board
 
-Derived from git against `main-v2` — do not hand-edit. Regenerate: `pnpm fleet:status --write`
+Derived from git against `HEAD` — do not hand-edit. Regenerate: `pnpm fleet:status --write`
 
 **Target on file:** go live in 15 days · 10,000,000 stores · 100,000,000 concurrent · Stage 3
 
-**16 pods:** · 16 not started
+**16 pods:** · 9 not started · ● 7 merged
 
 ## Orchestrators
 
@@ -18,20 +18,20 @@ Derived from git against `main-v2` — do not hand-edit. Regenerate: `pnpm fleet
 
 | | Pod | W | Dev | QA | Phase | Files | Last commit | Stray |
 |---|---|---:|---|---|---|---:|---|---:|
-| · | `contracts-fitness` | 1 | dev-02 | qa-01 | NOT_STARTED | 0 | — |  |
+| ● | `contracts-fitness` | 1 | dev-02 | qa-01 | MERGED | 0 | `3923b0c` 5 hours ago |  |
 | · | `db-postgres` | 1 | dev-01 | qa-01 | NOT_STARTED | 0 | — |  |
-| · | `design-system` | 1 | dev-07 | qa-04 | NOT_STARTED | 0 | — |  |
-| · | `load-observability` | 1 | dev-05 | qa-03 | NOT_STARTED | 0 | — |  |
-| · | `navigation` | 1 | dev-16 | qa-04 | NOT_STARTED | 0 | — |  |
+| ● | `design-system` | 1 | dev-07 | qa-04 | MERGED | 0 | `40f7779` 5 hours ago |  |
+| ● | `load-observability` | 1 | dev-05 | qa-03 | MERGED | 0 | `0375968` 4 hours ago |  |
+| ● | `navigation` | 1 | dev-16 | qa-04 | MERGED | 0 | `e390c5e` 5 hours ago |  |
 | · | `tenant-shard` | 1 | dev-03 | qa-02 | NOT_STARTED | 0 | — |  |
-| · | `admin-shell` | 2 | dev-09 | qa-05 | NOT_STARTED | 0 | — |  |
+| ● | `admin-shell` | 2 | dev-09 | qa-05 | MERGED | 0 | `9d62ed0` 4 hours ago |  |
 | · | `catalog` | 2 | dev-10 | qa-06 | NOT_STARTED | 0 | — |  |
 | · | `commerce-checkout` | 2 | dev-11 | qa-07 | NOT_STARTED | 0 | — |  |
 | · | `commerce-orders` | 2 | dev-12 | qa-07 | NOT_STARTED | 0 | — |  |
 | · | `hotpath-identity` | 2 | dev-04 | qa-02 | NOT_STARTED | 0 | — |  |
-| · | `i18n-catalogue` | 2 | dev-08 | qa-04 | NOT_STARTED | 0 | — |  |
+| ● | `i18n-catalogue` | 2 | dev-08 | qa-04 | MERGED | 0 | `22f46b2` 5 hours ago |  |
 | · | `storefront-edge` | 2 | dev-06 | qa-03 | NOT_STARTED | 0 | — |  |
-| · | `app-platform` | 3 | dev-15 | qa-10 | NOT_STARTED | 0 | — |  |
+| ● | `app-platform` | 3 | dev-15 | qa-10 | MERGED | 0 | `5476435` 5 hours ago |  |
 | · | `content-cms` | 3 | dev-14 | qa-09 | NOT_STARTED | 0 | — |  |
 | · | `growth` | 3 | dev-13 | qa-08 | NOT_STARTED | 0 | — |  |
 

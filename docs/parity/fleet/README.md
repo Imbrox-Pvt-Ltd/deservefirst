@@ -9,6 +9,7 @@ other pod may write.
 |---|---|
 | Who owns what | `POD-REGISTRY.json` — the single source of truth |
 | Live status | `pnpm fleet:status` · persisted to `BOARD.md` by `pnpm fleet:board` |
+| What the board diffs against | **`HEAD`, the integration tip** — not `conventions.integrationBranch`, which is only where the work eventually lands. Diffing against that branch counted the integrator's own commits as each pod's and buried a genuinely unmerged lane under fifteen false alarms (**B82-047**). |
 | A pod's own report | `handoff/<pod-id>.md` |
 | What each pod is for | `CHARTERS.md` — all sixteen, one page |
 | Navigation in detail | `charters/NAVIGATION.md` |

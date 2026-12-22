@@ -77,6 +77,24 @@ function branchExists(branch) {
   return git(['rev-parse', '--verify', '--quiet', branch]) !== '';
 }
 
+/**
+ * Has this branch already been merged into the integration tip?
+ *
+ * Without this a pod that finished and merged still reads IN_PROGRESS forever,
+ * because its branch keeps its commits. The board's whole claim is that it
+ * reports what git shows rather than what anyone says, so "done" has to be
+ * answerable from git too.
+ */
+function isMerged(branch, base) {
+  if (!branchExists(branch)) return false;
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', branch, base], { cwd: root, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Files a pod's branch changes relative to the integration branch. */
 export function changedFiles(branch, base) {
   if (!branchExists(branch)) return null;
@@ -141,7 +159,16 @@ export function lastCommit(branch) {
  */
 export function fleetState({ base } = {}) {
   const reg = readRegistry();
-  const integration = base ?? reg.conventions.integrationBranch;
+  /**
+   * `HEAD`, not the registry's named branch.
+   *
+   * The named branch is where this work eventually lands, and diffing against
+   * it counted every commit the INTEGRATOR had made as the pod's own: each lane
+   * showed thirty to ninety changed files and thirty-plus strays, none of them
+   * the pod's. A board whose every row cries wolf is worse than no board, and
+   * this one was mine.
+   */
+  const integration = base ?? 'HEAD';
   const podFiles = {};
   const rows = [];
 
@@ -152,8 +179,11 @@ export function fleetState({ base } = {}) {
     const report = podReport(pod.id);
     const commit = lastCommit(branch);
 
+    const merged = isMerged(branch, integration);
+
     let phase;
     if (files === null) phase = 'NOT_STARTED';
+    else if (merged) phase = 'MERGED';
     else if (files.length === 0) phase = 'BRANCHED_NO_WORK';
     else if (report?.status?.includes('WAITING')) phase = 'WAITING_QA';
     else if (report?.status?.includes('REWORK')) phase = 'REWORK';

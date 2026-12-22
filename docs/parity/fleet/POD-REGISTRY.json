@@ -1,5 +1,5 @@
 {
-  "$comment": "The fleet. One row per agent. `owns` is EXCLUSIVE write territory — the single-writer rule (ownership-check enforces it). An agent may READ anything.",
+  "$comment": "The fleet. One row per agent. `owns` is EXCLUSIVE write territory \u2014 the single-writer rule (ownership-check enforces it). An agent may READ anything.",
   "updated": "2026-12-22",
   "target": {
     "goLiveDays": 15,
@@ -8,7 +8,7 @@
     "stage": 3
   },
   "conventions": {
-    "$comment": "Every convention the fleet tooling needs. Nothing below is repeated in code — lib/fleet.mjs reads it from here.",
+    "$comment": "Every convention the fleet tooling needs. Nothing below is repeated in code \u2014 lib/fleet.mjs reads it from here. integrationBranch is where work eventually lands; the board diffs against HEAD so a pod row shows only that pod.",
     "integrationBranch": "main-v2",
     "branchPrefix": "fleet/",
     "handoffDir": "docs/parity/fleet/handoff",
@@ -20,28 +20,32 @@
     ],
     "phases": {
       "NOT_STARTED": {
-        "mark": "·",
+        "mark": "\u00b7",
         "meaning": "no branch"
       },
       "BRANCHED_NO_WORK": {
-        "mark": "○",
+        "mark": "\u25cb",
         "meaning": "branch exists, no diff"
       },
       "IN_PROGRESS": {
-        "mark": "▶",
+        "mark": "\u25b6",
         "meaning": "committing"
       },
       "WAITING_QA": {
-        "mark": "◆",
+        "mark": "\u25c6",
         "meaning": "reported, awaiting verify"
       },
       "REWORK": {
-        "mark": "✗",
+        "mark": "\u2717",
         "meaning": "rejected"
       },
       "ACCEPTED": {
-        "mark": "✓",
+        "mark": "\u2713",
         "meaning": "verified"
+      },
+      "MERGED": {
+        "mark": "\u25cf",
+        "meaning": "landed on the integration tip"
       }
     }
   },
