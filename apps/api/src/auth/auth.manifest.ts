@@ -335,6 +335,35 @@ export const authManifest: ModuleManifest = {
     { key: 'stores.read', label: 'View stores', description: 'See stores in the organization.', categories: ['organization'] },
     { key: 'stores.create', label: 'Create stores', description: 'Create development and live stores.', categories: ['organization'] },
 
+    /**
+     * Declared late (**B82-008**): six permissions the seeded roles already
+     * granted and auth's own routes already enforced, which no manifest named.
+     *
+     * `organization.manage` is the clearest case — `PATCH /auth/organization`
+     * asserts it with `moduleId: 'auth'`, so this module was enforcing a
+     * permission it had never declared. The categories are copied from the auth
+     * catalogue the seeded roles are built from, so no role's GRANT changes.
+     *
+     * What DOES change, and is worth a reader's attention: a newly created
+     * store's "Store administrator" role is composed from
+     * `registry.permissions()` filtered by `isStoreGrantable`, and that helper
+     * treats `organization` as a tenant category — so declaring these here puts
+     * five organisation-scoped permissions into that store role, `stores.close`
+     * and `stores.transfer` among them. That is not new behaviour invented
+     * here: `organization.users.manage`, `stores.create` and three others above
+     * already reach store roles by exactly the same route. It is the same
+     * defect getting larger, and the fix belongs where the filter is chosen,
+     * not in the categories — narrowing them here would make the manifest
+     * disagree with the catalogue the seeded roles are built from, which is the
+     * drift this batch exists to close. Filed rather than papered over.
+     */
+    { key: 'organization.manage', label: 'Manage the organization', description: 'Rename the organization and change the details every store under it inherits.', categories: ['organization'] },
+    { key: 'organization.roles.manage', label: 'Manage roles', description: 'Create and edit the roles staff are given, and choose which permissions each role carries. Anyone holding this can widen their own access, so it is given sparingly.', categories: ['organization'] },
+    { key: 'organization.security.manage', label: 'Manage the security policy', description: 'Require two-step sign-in, set how long a session lasts before it has to be renewed, and decide which actions need a second person to approve them.', categories: ['organization'] },
+    { key: 'stores.close', label: 'Pause and close stores', description: 'Pause a store so it stops selling, or close it for good. Customers can no longer reach a closed store.', categories: ['organization'] },
+    { key: 'stores.transfer', label: 'Transfer stores', description: 'Hand a store to a client or to another organization. The store, its records and its billing all move with it, and the organization handing it over loses access.', categories: ['organization'] },
+    { key: 'store.staff.manage', label: 'Manage staff on this store', description: 'Invite somebody to work on this store, change what they are allowed to do, and remove them when they leave.', categories: ['store', 'organization'] },
+
     // Held by partner staff, inside the partner — never by store staff.
     { key: 'partner.read', label: 'View partner', description: 'See the partner account and its client stores.', categories: ['partner'] },
     { key: 'partner.manage', label: 'Manage partner', description: 'Change partner details and payout settings.', categories: ['partner'] },

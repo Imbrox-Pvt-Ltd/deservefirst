@@ -37,7 +37,11 @@ export const platformManifest: ModuleManifest = {
   version: '1.0.0',
   label: 'Platform',
   description: 'Module availability and layered settings — the controls an operator uses.',
-  capabilities: ['entities', 'dashboards'],
+  // `permissions` was missing while three were already declared below. Nothing
+  // broke — the registry collects permissions without consulting the capability
+  // list — but the manifest was describing itself wrongly, and §31.7's reverse
+  // check (content without its capability) does not yet cover permissions.
+  capabilities: ['entities', 'dashboards', 'permissions'],
   // Core is never itself gated by a plan: the switch cannot live behind the
   // thing it switches, and a plan that "does not include" module availability
   // would make the platform unadministrable. The key exists because the
@@ -225,7 +229,57 @@ export const platformManifest: ModuleManifest = {
     },
   ],
 
+  /**
+   * The store-wide permissions, declared here because no module owns them.
+   *
+   * These five were granted by the seeded roles and enforced by Core's own
+   * routes, and no manifest declared any of them (**B82-008**). The categories
+   * are copied from the auth catalogue the seeded roles are built from, so
+   * declaring them states what was already being granted rather than widening
+   * or narrowing anybody's access.
+   *
+   * `store.read` is the one that was costing the most: it guards the rail rows
+   * that belong to no module — Home, Growth, Markets, Finance, Analytics — and
+   * a new store's administrator role is composed from the registry, so a
+   * permission no manifest declared never reached the role and the rows it
+   * guards never rendered.
+   */
   permissions: [
+    {
+      key: 'store.read',
+      label: 'Open the store admin',
+      description:
+        'Get into this store at all, and see the sections that belong to no single area — Home, Growth, Markets, Finance and Analytics. Without it the menu has nothing in it to open.',
+      categories: ['store', 'organization'],
+    },
+    {
+      key: 'store.settings.read',
+      label: 'View store settings',
+      description:
+        'See how this store is set up: its name and address, the currencies and languages it sells in, and which features are switched on.',
+      categories: ['store', 'organization'],
+    },
+    {
+      key: 'store.settings.manage',
+      label: 'Change store settings',
+      description:
+        'Edit those settings, and switch a feature on or off for this store. A change here applies to everyone working in it, not only to you.',
+      categories: ['store', 'organization'],
+    },
+    {
+      key: 'store.activity.read',
+      label: 'View the activity log',
+      description:
+        'Read what has been done in this store, by whom and when. This is the record an incident gets reconstructed from, so it is kept even when the thing it describes is deleted.',
+      categories: ['store', 'organization'],
+    },
+    {
+      key: 'analytics.read',
+      label: 'View reports and dashboards',
+      description:
+        'Open Analytics and read the numbers behind the store — sales over time, where visitors came from, what sold. Reading only: nothing here changes an order, a product or a price.',
+      categories: ['point-of-sale', 'store', 'organization'],
+    },
     {
       key: 'platform.modules.manage',
       label: 'Enable and disable modules platform-wide',
