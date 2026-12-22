@@ -22,5 +22,12 @@ export default async function GrowthPage({ params }: { params: Promise<{ handle:
     widgets = [];
   }
 
-  return <Dashboard handle={handle} storeName="What needs attention" widgets={widgets} heading="Growth" />;
+  return (
+    <Dashboard
+      handle={handle}
+      widgets={widgets}
+      titleKey="nav.store.growth"
+      subtitleKey="page.growth.sub"
+    />
+  );
 }

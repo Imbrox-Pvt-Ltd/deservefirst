@@ -12,14 +12,14 @@ import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'title', label: 'Title', defaultVisible: true },
-  { field: 'handle', label: 'Handle', defaultVisible: true },
+  { field: 'title', label: 'menus.column.title', defaultVisible: true },
+  { field: 'handle', label: 'menus.column.handle', defaultVisible: true },
 ];
 
 // One view: a menu has no lifecycle to filter on. Inventing tabs here would be
 // chrome the reference product does not have.
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Menu', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'all', entity: 'Menu', name: 'menus.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
 export default async function MenusPage({
@@ -52,11 +52,11 @@ export default async function MenusPage({
         title="nav.store.menus"
         handle={handle}
         urlSegment="content/menus"
-        resourceName={{ singular: 'menu', plural: 'menus' }}
+        resourceName={{ singular: 'menus.singular', plural: 'menus.plural' }}
         columns={COLUMNS}
         connection={connection}
         views={VIEWS}
-        createLabel="Add menu"
+        createLabel="menus.add"
       />
     );
   } catch (error) {

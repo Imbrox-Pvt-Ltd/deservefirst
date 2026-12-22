@@ -22,7 +22,6 @@ import type { SignInMethod } from '../../lib/sign-in-methods';
 import { SignInAlternatives } from '../SignInAlternatives';
 
 const BRAND = themeMeta.platformName;
-const NEED_HELP = 'Need help? Contact your store owner or administrator.';
 
 export function EmailStep({
   returnPath,
@@ -56,7 +55,7 @@ export function EmailStep({
       brandName={BRAND}
       title={t('auth.login')}
       subtitle={t('auth.continueTo', { brand: BRAND })}
-      pageNote={NEED_HELP}
+      pageNote={t('auth.needHelp.store')}
       footer={<SignInAlternatives methods={methods} />}
     >
       <form

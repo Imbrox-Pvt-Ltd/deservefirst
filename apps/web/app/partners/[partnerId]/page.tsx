@@ -24,7 +24,12 @@ export default async function PartnerOverviewPage({
 
   // The heading names the organisation, as the reference's home does. A page
   // called "Overview" tells somebody with two agencies open nothing at all.
-  let partnerName = 'Overview';
+  //
+  // The stand-in is a KEY (**B82-029**): the read it falls back from is the one
+  // that fails on a bad day, so this is the word a French partner actually
+  // sees. `PartnerOverview` resolves it, and `t()` returns a real organisation
+  // name unchanged (**B67-003**).
+  let partnerName = 'partners.overview.unnamed';
   try {
     const partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
     partnerName = partners.find((partner) => partner.id === partnerId)?.name ?? partnerName;

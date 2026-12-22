@@ -10,11 +10,15 @@
  * token. That is acceptable here and would not be for a destructive action:
  * the worst case is somebody arriving at an already-verified address, which is
  * the outcome they wanted anyway.
+ *
+ * **B82-028.** The route redeems; `VerifyEmailScreen` says the words. This file
+ * cannot call `useTranslate` — it is a page, not a component — which is why its
+ * `pageNote` and its body were English on a French seat, and why the fix is a
+ * client component rather than anything in the design system.
  * Layer: web.
  */
 
-import { AuthShell, BlockStack, Button, Link, Text } from '@deservefirst/ui';
-
+import { VerifyEmailScreen } from '../../components/auth/VerifyEmailScreen';
 import { verifyEmail } from '../actions/auth';
 import { platformName } from '../../lib/brand';
 
@@ -26,43 +30,20 @@ export default async function VerifyEmailPage({
   const params = await searchParams;
   const token = typeof params.token === 'string' ? params.token : '';
 
+  /**
+   * A link with no token is the route's OWN refusal, so it travels as a key.
+   * `auth.linkIncomplete.sub` already existed in both catalogues and said
+   * exactly this — the route was writing its own English beside it.
+   */
   const result = token
     ? await verifyEmail(token)
-    : { ok: false, error: 'That link is incomplete. Open it from your email again.' };
-
-  if (result.ok) {
-    return (
-      <AuthShell
-        brandName={platformName}
-        title="auth.emailConfirmed"
-        subtitle="auth.emailConfirmed.sub"
-        pageNote="Need help? Contact your store owner or administrator."
-      >
-        <BlockStack gap="400">
-          <Text as="p" variant="bodyMd" tone="subdued">
-            Nothing else to do. You can close this tab.
-          </Text>
-          <Button variant="primary" size="large" fullWidth url="/lookup">
-            Go to sign in
-          </Button>
-        </BlockStack>
-      </AuthShell>
-    );
-  }
+    : { ok: false, error: 'auth.linkIncomplete.sub' };
 
   return (
-    <AuthShell
+    <VerifyEmailScreen
       brandName={platformName}
-      title="auth.linkFailed"
-      subtitle={result.error}
-      pageNote="Need help? Contact your store owner or administrator."
-    >
-      <BlockStack gap="400">
-        <Text as="p" variant="bodyMd" tone="subdued">
-          Sign in and we will send another from your account settings.
-        </Text>
-        <Link url="/lookup">Go to sign in</Link>
-      </BlockStack>
-    </AuthShell>
+      confirmed={result.ok}
+      reason={result.ok ? undefined : result.error}
+    />
   );
 }

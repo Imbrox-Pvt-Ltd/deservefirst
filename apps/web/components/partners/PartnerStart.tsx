@@ -23,13 +23,13 @@ export function PartnerStart() {
       title={t('auth.partnerStart')}
       pageNote={
         <>
-          Signed in already. <Link url="/logout">Log out</Link>
+          {t('auth.signedIn')} <Link url="/logout">{t('auth.logOut')}</Link>
         </>
       }
     >
       <BlockStack gap="300">
         <Button size="large" fullWidth textAlign="left" url="/partners/signup/create-organization">
-          Create and set up a new partner organization
+          {t('partnerStart.create')}
         </Button>
 
         {/**
@@ -38,12 +38,12 @@ export function PartnerStart() {
          * looking for a screen that does not exist.
          */}
         <Button size="large" fullWidth textAlign="left" disabled>
-          Join an existing partner organization
+          {t('partnerStart.join')}
         </Button>
 
         <InlineStack align="start">
           <Text as="span" variant="bodySm" tone="subdued">
-            Joining is by invitation — ask an admin of that organization to send you one.
+            {t('partnerStart.join.help')}
           </Text>
         </InlineStack>
       </BlockStack>

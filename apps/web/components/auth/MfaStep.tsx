@@ -57,7 +57,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
       brandName={BRAND}
       title={t('auth.twoStep')}
       subtitle={useRecovery ? t('auth.twoStep.sub.recovery') : t('auth.twoStep.sub.app')}
-      pageNote="Need help? Contact your store owner or administrator."
+      pageNote={t('auth.needHelp.store')}
     >
       <form
         onSubmit={(event) => {

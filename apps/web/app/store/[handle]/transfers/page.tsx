@@ -12,9 +12,9 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'reference', label: 'Transfer', defaultVisible: true },
-  { field: 'status', label: 'Status', defaultVisible: true },
-  { field: 'lineCount', label: 'Items', defaultVisible: true },
+  { field: 'reference', label: 'transfers.column.reference', defaultVisible: true },
+  { field: 'status', label: 'transfers.column.status', defaultVisible: true },
+  { field: 'lineCount', label: 'transfers.column.items', defaultVisible: true },
 ];
 
 /**
@@ -24,20 +24,23 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Status',
+    label: 'transfers.filters.status',
+    // The same `receiving.status.*` the badge column resolves — and the same
+    // keys the purchase-order chooser uses, because the two halves of receiving
+    // share one vocabulary (**B82-029**).
     options: [
-      { label: 'Draft', value: 'draft' },
-      { label: 'In transit', value: 'in-transit' },
-      { label: 'Received', value: 'received' },
-      { label: 'Cancelled', value: 'cancelled' },
+      { label: 'receiving.status.draft', value: 'draft' },
+      { label: 'receiving.status.inTransit', value: 'in-transit' },
+      { label: 'receiving.status.received', value: 'received' },
+      { label: 'receiving.status.cancelled', value: 'cancelled' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Transfer', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'transit', entity: 'Transfer', name: 'In transit', query: 'status:in-transit', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'received', entity: 'Transfer', name: 'Received', query: 'status:received', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'all', entity: 'Transfer', name: 'transfers.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'transit', entity: 'Transfer', name: 'receiving.status.inTransit', query: 'status:in-transit', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'received', entity: 'Transfer', name: 'receiving.status.received', query: 'status:received', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function TransfersPage({
@@ -75,13 +78,13 @@ export default async function TransfersPage({
         title="nav.store.transfers"
         handle={handle}
         urlSegment="transfers"
-        resourceName={{ singular: 'transfer', plural: 'transfers' }}
+        resourceName={{ singular: 'transfers.singular', plural: 'transfers.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Create transfer"
+        createLabel="transfers.add"
         statusNamespaces={{ status: 'receiving.status' }}
       />
     );

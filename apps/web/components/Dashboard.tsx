@@ -29,13 +29,28 @@ import type { DashboardWidgetDto } from '../lib/types';
 
 export interface DashboardProps {
   readonly handle: string;
-  readonly storeName: string;
+  /**
+   * Home greets by name — the merchant's OWN store name, interpolated as a
+   * value and never translated (**B67-003**). Absent on the other two slots,
+   * which do not greet anybody.
+   */
+  readonly storeName?: string;
   readonly widgets: readonly DashboardWidgetDto[];
-  /** Home greets by name; the other slots are titled for what they show. */
-  readonly heading?: string;
+  /**
+   * The other slots are titled for what they show, as KEYS (**B82-028**).
+   *
+   * Two props rather than one, and separate from `storeName`, because that is
+   * the defect this closes: analytics and growth were passing their SUBTITLE
+   * through `storeName`, so one prop carried a merchant's record on one screen
+   * and platform copy on two others. A sweep that decides what is copy from the
+   * attribute's NAME cannot see that — nothing called `storeName` looks like
+   * chrome — which is the whole of **B82-028**'s argument about the name axis.
+   */
+  readonly titleKey?: string;
+  readonly subtitleKey?: string;
 }
 
-export function Dashboard({ handle, storeName, widgets, heading }: DashboardProps) {
+export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey }: DashboardProps) {
   const router = useRouter();
   const t = useTranslate();
 
@@ -48,7 +63,10 @@ export function Dashboard({ handle, storeName, widgets, heading }: DashboardProp
   const metrics = widgets.filter((widget) => widget.kind !== 'checklist');
 
   return (
-    <Page title={heading ?? t('page.storeHome.welcome', { name: storeName })} subtitle={heading ? storeName : undefined}>
+    <Page
+      title={titleKey ? t(titleKey) : t('page.storeHome.welcome', { name: storeName ?? handle })}
+      subtitle={subtitleKey ? t(subtitleKey) : undefined}
+    >
       <BlockStack gap="400">
         {widgets.length === 0 ? (
           <Card>

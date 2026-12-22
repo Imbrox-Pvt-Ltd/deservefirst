@@ -12,8 +12,8 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'name', label: 'Segment', defaultVisible: true },
-  { field: 'match', label: 'Matches', defaultVisible: true },
+  { field: 'name', label: 'segments.column.name', defaultVisible: true },
+  { field: 'match', label: 'segments.column.match', defaultVisible: true },
 ];
 
 /**
@@ -24,16 +24,16 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'match',
-    label: 'Condition match',
+    label: 'segments.filters.match',
     options: [
-      { label: 'All conditions', value: 'all' },
-      { label: 'Any condition', value: 'any' },
+      { label: 'segments.match.all', value: 'all' },
+      { label: 'segments.match.any', value: 'any' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Segment', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'all', entity: 'Segment', name: 'segments.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
 export default async function SegmentsPage({
@@ -70,13 +70,13 @@ export default async function SegmentsPage({
         title="nav.store.segments"
         handle={handle}
         urlSegment="customers/segments"
-        resourceName={{ singular: 'segment', plural: 'segments' }}
+        resourceName={{ singular: 'segments.singular', plural: 'segments.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Create segment"
+        createLabel="segments.add"
       />
     );
   } catch (error) {
