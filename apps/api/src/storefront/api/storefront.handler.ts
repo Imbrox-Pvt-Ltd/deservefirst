@@ -52,6 +52,7 @@ import {
   compileRedirects,
   createDropContext,
   createLookupBudget,
+  MAX_LOOKUPS_PER_RENDER,
   DEFAULT_PRIORITY,
   lookupDrop,
   matchRoute,
@@ -461,6 +462,60 @@ function outcomeToFormType(outcome: string): string {
     case 'commented': return 'new_comment';
     default: return outcome;
   }
+}
+
+/**
+ * Names the handles a render's lookup budget refused, where a developer can see
+ * them.
+ *
+ * `LookupBudget.refused()` is documented as holding the refused handles "for
+ * logging and for the editor", and until this it was read by nothing but its
+ * own unit test — the same shape as **B82-033** one layer up, and the shape this
+ * module has shipped before (**B11-003**, **B40-005**): a mechanism that works,
+ * attached to an explanation that was never wired.
+ *
+ * The CAP itself was always real: `lookupDrop` spends the budget and returns
+ * `null` past twenty distinct handles, deliberately, so a theme that looks up
+ * too far renders an incomplete page rather than a failed one. What did not
+ * exist was any way to find out that had happened. A theme developer saw the
+ * twenty-first named product missing from the page and nothing anywhere said
+ * why, which is the exact experience a silent section failure gives.
+ *
+ * Only when `explainFailures` is on — development and the editor, never a
+ * customer's page — because that is already this module's answer to "a theme
+ * author needs to see this and a shopper must not". Nothing is appended when
+ * nothing was refused, which is every render of every normal theme.
+ *
+ * Exported for the same reason `safeReturnPath` and `preferredLocale` above
+ * are: the decision it makes is worth asserting directly rather than only
+ * through a whole page render.
+ */
+export function explainRefusedLookups(
+  html: string,
+  refused: readonly string[],
+  explain: boolean,
+): string {
+  if (!explain || refused.length === 0) return html;
+
+  /**
+   * A whitelist, not an escape.
+   *
+   * These names reach here from a theme's own subscript — `all_products[key]`
+   * — so they are attacker-controlled in exactly the way a query string is.
+   * `handleize` has already reduced them, so in practice nothing is removed; the
+   * filter is here because the first version of this stripped `-->` and a test
+   * immediately showed that leaves `<script>` sitting inside a comment that only
+   * stays a comment while nothing else goes wrong. Keeping the characters a
+   * handle is allowed to contain and discarding everything else cannot be got
+   * wrong by a later change to `handleize`.
+   */
+  const names = refused
+    // A run of hyphens is collapsed as well: `--` inside a comment is invalid
+    // markup even when it does not terminate it, and a handle cannot contain
+    // one anyway.
+    .map((handle) => handle.replace(/[^a-z0-9-]/gi, '').replace(/-{2,}/g, '-'))
+    .join(', ');
+  return `${html}\n<!-- ${refused.length} lookup(s) refused: this render reached its ${MAX_LOOKUPS_PER_RENDER}-handle budget before ${names} -->`;
 }
 
 /** The path without its query, for matching an endpoint. */
@@ -1629,7 +1684,8 @@ export class StorefrontHandler {
                  */
                 assetHosts: [publicOrigin],
                 frameAncestors: this.options.frameAncestors,
-                reportOnly: !this.options.csp?.enforce,
+                // Whether this is measured or enforced is said ONCE, in
+                // `cspHeaderName` on the line above — see the note there.
                 reportUri: this.options.csp?.reportUri ?? null,
               }),
             }
@@ -1642,7 +1698,11 @@ export class StorefrontHandler {
        * finished document can answer whether a theme emitted one — and every
        * real theme does, so for them this changes nothing.
        */
-      body: withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+      body: explainRefusedLookups(
+        withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+        budget.refused(),
+        this.options.explainFailures ?? false,
+      ),
       /**
        * The key includes exactly the parameters this render read.
        *
