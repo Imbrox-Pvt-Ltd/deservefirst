@@ -90,13 +90,37 @@ export function can(token: AutomationToken, capability: AutomationCapability): b
 }
 
 /**
+ * Which capability a request path requires, or null if automation may not
+ * touch it at all.
+ *
+ * The capability a path NEEDS has to be stated somewhere, or the capability a
+ * token HOLDS decides nothing. That was the state of this: `can` existed,
+ * `allows` existed, the column was written, the partner screen showed the
+ * list — and no route ever asked, so a token issued to push versions could
+ * deploy a WebAssembly module into every installed merchant's checkout. The
+ * mapping lives here, next to the capability list, because the two only mean
+ * something together.
+ */
+export function capabilityFor(pathname: string): AutomationCapability | null {
+  if (/\/partners\/[^/]+\/apps\/[^/]+\/functions(\/|$)/.test(pathname)) return 'functions.write';
+  if (/\/partners\/[^/]+\/(apps\/[^/]+\/versions|versions\/[^/]+)/.test(pathname)) {
+    return 'versions.write';
+  }
+  return null;
+}
+
+/**
  * Whether a request path is something automation may touch at all.
  *
  * A second, coarser gate in front of the capability check. The capabilities
  * describe intent; this describes reach, and having both means a route added
  * later is refused by default rather than reachable because nobody thought
  * about it.
+ *
+ * Defined in terms of the mapping above so the two cannot disagree: a path
+ * this admits and `capabilityFor` cannot name would be reachable by a token
+ * holding nothing.
  */
 export function pathIsAutomatable(pathname: string): boolean {
-  return /\/partners\/[^/]+\/(apps\/[^/]+\/(versions|functions)|versions\/[^/]+)/.test(pathname);
+  return capabilityFor(pathname) !== null;
 }

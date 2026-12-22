@@ -692,32 +692,6 @@ export async function bootstrap(): Promise<Platform> {
     );
 
   const appRecords = new SqlAppRepository(executor, dialect);
-  const functionRegistry = new FunctionRegistry({
-    deployments: new SqlDeploymentRepository(executor, dialect),
-    installedAppIds: async (storeId) =>
-      (await appRecords.installationsForStore(storeId))
-        .filter((entry) => entry.installation.status === 'installed')
-        .map((entry) => entry.installation.appId),
-    /**
-     * Read off the manifest that declared the point.
-     *
-     * Only the module owning the decision knows whether a broken function
-     * should stop it, so the answer lives with the declaration rather than in a
-     * table here that would drift from it.
-     */
-    failureModeFor: (point) => {
-      for (const entry of registry.all()) {
-        const declared = (entry.manifest.functionPoints ?? []).find((p) => p.key === point);
-        if (declared) return declared.onFailure;
-      }
-      // An undeclared point runs nothing, but if it somehow did, refusing to
-      // block is the safer default for a decision nobody documented.
-      return 'allow';
-    },
-    publish: async (event) => {
-      await events.emit(event.type, event.payload);
-    },
-  });
 
   const billingService = new BillingService({
     charges: new SqlChargeRepository(executor, dialect),
@@ -766,6 +740,40 @@ export async function bootstrap(): Promise<Platform> {
       }
     },
   });
+
+  /**
+   * Built AFTER `appService`, and that order is the point.
+   *
+   * Which apps may have their code run on a store is an application decision —
+   * it is "installed, and not stopped by an operator", and the second half was
+   * missing while this read installation rows directly. Wiring it to the
+   * service rather than to the repository means the next thing that runs a
+   * partner's bytes inherits the suspension check instead of rediscovering it.
+   */
+  const functionRegistry = new FunctionRegistry({
+    deployments: new SqlDeploymentRepository(executor, dialect),
+    installedAppIds: (storeId) => appService.liveAppIdsOn(storeId as StoreId),
+    /**
+     * Read off the manifest that declared the point.
+     *
+     * Only the module owning the decision knows whether a broken function
+     * should stop it, so the answer lives with the declaration rather than in a
+     * table here that would drift from it.
+     */
+    failureModeFor: (point) => {
+      for (const entry of registry.all()) {
+        const declared = (entry.manifest.functionPoints ?? []).find((p) => p.key === point);
+        if (declared) return declared.onFailure;
+      }
+      // An undeclared point runs nothing, but if it somehow did, refusing to
+      // block is the safer default for a decision nobody documented.
+      return 'allow';
+    },
+    publish: async (event) => {
+      await events.emit(event.type, event.payload);
+    },
+  });
+
   const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,

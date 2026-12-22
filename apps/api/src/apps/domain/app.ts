@@ -449,6 +449,27 @@ export function effectiveScopes(
 }
 
 /**
+ * Whether this app's own CODE may run on this store.
+ *
+ * Narrower than "is it installed", and the gap between the two is the one a
+ * suspension cannot see from the edge. `tokenIsUsable` stops an app that
+ * ARRIVES — it presents a bearer token and we refuse it. A Function never
+ * arrives. It is already here, stored as bytes the platform itself invokes
+ * inside a merchant's own request, and no token is presented at any point.
+ *
+ * So an app suspended for shipping a function that blocks every quote was
+ * stopped from TALKING and left VOTING, in every store, with no screen on which
+ * a merchant could see why their quotes were refused. Anything that runs a
+ * partner's code asks this, not the installation row alone.
+ *
+ * Statuses arrive as strings because the caller is usually a joined row; both
+ * are compared against the values this module declares.
+ */
+export function appCodeMayRun(appStatus: string, installationStatus: string): boolean {
+  return installationStatus === 'installed' && appStatus !== 'suspended';
+}
+
+/**
  * The store permissions an app call carries.
  *
  * This is where the two vocabularies meet. Past this point nothing downstream
