@@ -12,7 +12,7 @@
  * Layer: web/lib.
  */
 
-import { storePaths } from '@deservefirst/contracts';
+import { CURRENCIES, storePaths } from '@deservefirst/contracts';
 
 export type CreateFieldKind = 'text' | 'textarea' | 'email' | 'select' | 'date' | 'money';
 
@@ -123,12 +123,10 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
         label: 'Currency',
         kind: 'select',
         required: true,
-        options: [
-          { label: 'USD — US Dollar', value: 'USD' },
-          { label: 'EUR — Euro', value: 'EUR' },
-          { label: 'GBP — Pound Sterling', value: 'GBP' },
-          { label: 'INR — Indian Rupee', value: 'INR' },
-        ],
+        // The closed list the API validates against, not a second copy of it.
+        // This held four of the six and the labels disagreed, so CAD and AUD
+        // were values a merchant could not pick and the API accepted (B82-001).
+        options: CURRENCIES.map(({ value, label }) => ({ value, label })),
         helpText: 'Every line on the request is priced in this currency.',
       },
       { name: 'note', label: 'Note', kind: 'textarea' },
