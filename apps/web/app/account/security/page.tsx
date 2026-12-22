@@ -6,14 +6,16 @@
  * PERSON and spans every store they can open — inside a store it would have to
  * be turned on twice by anybody with two shops, and a partner with no store
  * would have nowhere to turn it on at all.
+ *
+ * **B82-014.** The route resolves the session and reads the flag; the heading
+ * and the sentence under it live in `AccountSecurityScreen`, which is a client
+ * component and can therefore reach the catalogue.
  * Layer: web.
  */
 
 import { redirect } from 'next/navigation';
 
-import { Page } from '@deservefirst/ui';
-
-import { TwoStepSettings } from '../../../components/account/TwoStepSettings';
+import { AccountSecurityScreen } from '../../../components/account/AccountSecurityScreen';
 import { apiFetch } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
 import { currentSession } from '../../../lib/stores';
@@ -36,9 +38,5 @@ export default async function AccountSecurityPage() {
     // recover from, where a wrong "Turn off" would be a dead end.
   }
 
-  return (
-    <Page title="Security" subtitle="How you sign in to your account." narrowWidth>
-      <TwoStepSettings enabled={mfaEnabled} />
-    </Page>
-  );
+  return <AccountSecurityScreen mfaEnabled={mfaEnabled} />;
 }

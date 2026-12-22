@@ -8,15 +8,14 @@
  * not a nav entry but a route to a capability: a blog could be created
  * implicitly by writing the first post and then never renamed or translated,
  * because nothing in the admin could reach it.
+ *
+ * **B82-014.** The route fetches and handles the refusal; every word a person
+ * reads lives in `BlogsList`, which is a client component and can therefore
+ * reach the catalogue. Same split as `blogs/[id]` → `BlogDetail`.
  * Layer: web.
  */
 
-import Link from 'next/link';
-
-import { storefrontPaths } from '@deservefirst/contracts';
-
-import { BlockStack, Card, InlineStack, Page, Text } from '@deservefirst/ui';
-
+import { BlogsList } from '../../../../../components/BlogsList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import type { BlogDto } from '../../../../../lib/types';
@@ -31,52 +30,7 @@ export default async function BlogsPage({
   try {
     const response = await apiFetch<BlogDto[]>('/content/blogs');
 
-    return (
-      <Page title="Blogs" backAction={{ url: `/store/${handle}/content/articles` }}>
-        <BlockStack gap="300">
-          <Text as="p" tone="subdued" variant="bodySm">
-            The blogs your posts are filed under, and what they are called.
-          </Text>
-
-          {response.data.map((blog) => (
-            <Card key={blog.id}>
-              <Link
-                href={`/store/${handle}/content/blogs/${blog.id}`}
-                style={{ textDecoration: 'none', color: 'inherit' }}
-              >
-                <InlineStack align="space-between" blockAlign="center">
-                  <BlockStack gap="50">
-                    <Text as="h2" variant="headingSm">
-                      {blog.title}
-                    </Text>
-                    {/* The address, shown and not editable — moving it is a URL
-                        change and its own decision (§37.6). Built from the
-                        contract rather than spelled here, so it stays true if
-                        the storefront's routing ever moves. */}
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      {storefrontPaths.blog(blog.handle)}
-                    </Text>
-                  </BlockStack>
-                </InlineStack>
-              </Link>
-            </Card>
-          ))}
-
-          {response.data.length === 0 ? (
-            /**
-             * A store has no blog until its first post is written — the
-             * platform creates "News" then. Saying so beats an empty page that
-             * reads as a broken list.
-             */
-            <Card>
-              <Text as="p" tone="subdued" variant="bodySm">
-                No blogs yet. One is created the first time you write a post.
-              </Text>
-            </Card>
-          ) : null}
-        </BlockStack>
-      </Page>
-    );
+    return <BlogsList handle={handle} blogs={response.data} />;
   } catch (error) {
     return (
       <ErrorState

@@ -88,7 +88,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                   </IndexTable.Cell>
 
                   <IndexTable.Cell>
-                    <Badge tone={TONE[app.status]}>{app.status}</Badge>
+                    <Badge tone={TONE[app.status]}>{t(`apps.status.${app.status}`)}</Badge>
                   </IndexTable.Cell>
 
                   <IndexTable.Cell>

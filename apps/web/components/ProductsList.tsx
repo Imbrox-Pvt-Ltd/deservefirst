@@ -18,12 +18,13 @@ import { formatMoney, type ProductDto } from '../lib/types';
 import {
   Badge,
   Banner,
+  enumLabel,
   ListScreen,
   Modal,
   Text,
-  type ListColumn,
   useListState,
   useTranslate,
+  type ListColumn,
 } from '@deservefirst/ui';
 
 const STATUS_TONE: Record<string, 'success' | 'info' | undefined> = {
@@ -66,6 +67,24 @@ export function ProductsList({
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
   });
 
+  /**
+   * An enum value's label is a key; a merchant's own vendor name is not.
+   *
+   * `products.status.active` is ours to translate. "Hydrogen Vendor" is a name
+   * the merchant typed, and running it through `t()` would either return it
+   * unchanged or, worse, hit a key by accident — which is why the
+   * `productType` and `vendor` choosers below deliberately do NOT come through
+   * here (**B67-003**).
+   *
+   * Hoisted out of `filterChoices` (**B82-019**). It lived inside that memo,
+   * so the STATUS COLUMN — eighty lines up, in a different memo, printing the
+   * same three words — could not reach it and printed `active` / `draft` /
+   * `archived` raw, directly beside chips this function had already
+   * translated. One definition, both readers, and the key-equals-value
+   * fallback now lives in `enumLabel` where the other screens can reach it.
+   */
+  const statusLabel = (value: string) => enumLabel(t, 'products.status', value);
+
   const columns = useMemo<ListColumn<ProductDto>[]>(
     () => [
       {
@@ -81,7 +100,7 @@ export function ProductsList({
       {
         id: 'status',
         title: t('products.column.status'),
-        render: (row) => <Badge tone={STATUS_TONE[row.status]}>{row.status}</Badge>,
+        render: (row) => <Badge tone={STATUS_TONE[row.status]}>{statusLabel(row.status)}</Badge>,
       },
       {
         id: 'productType',
@@ -133,19 +152,6 @@ export function ProductsList({
    */
   const filterChoices = useMemo(() => {
     const values = (field: string) => facetValues[field] ?? [];
-
-    /**
-     * An enum value's label is a key; a merchant's own vendor name is not.
-     *
-     * `products.status.active` is ours to translate. "Hydrogen Vendor" is a
-     * name the merchant typed, and running it through `t()` would either return
-     * it unchanged or, worse, hit a key by accident.
-     */
-    const statusLabel = (value: string) => {
-      const key = `products.status.${value}`;
-      const label = t(key);
-      return label === key ? value : label;
-    };
 
     const declared: {
       key: string;

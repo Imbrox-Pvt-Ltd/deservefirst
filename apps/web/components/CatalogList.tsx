@@ -109,7 +109,9 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
                     </Link>
                   </IndexTable.Cell>
                   <IndexTable.Cell>
-                    <Badge tone={TONE[catalog.status]}>{catalog.status}</Badge>
+                    <Badge tone={TONE[catalog.status]}>
+                      {t(`catalogs.status.${catalog.status}`)}
+                    </Badge>
                   </IndexTable.Cell>
                   <IndexTable.Cell>
                     <Text as="span" tone="subdued">

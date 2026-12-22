@@ -120,7 +120,9 @@ export function CatalogDetail({
   return (
     <Page
       title={catalog.name}
-      titleMetadata={<Badge tone={TONE[catalog.status]}>{catalog.status}</Badge>}
+      titleMetadata={
+        <Badge tone={TONE[catalog.status]}>{t(`catalogs.status.${catalog.status}`)}</Badge>
+      }
       backAction={{ content: 'Catalogs', url: developerPaths.catalogs(orgId) }}
     >
       <BlockStack gap="400">

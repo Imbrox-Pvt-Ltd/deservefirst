@@ -72,9 +72,7 @@ export function AcceptInvitation({
       brandName={brandName}
       title={t('invitation.join', { name: organizationName })}
       subtitle={
-        needsPassword
-          ? 'Choose a password and you are in.'
-          : 'Accept the invitation to get access.'
+        needsPassword ? t('invitation.sub.choosePassword') : t('invitation.sub.accept')
       }
       pageNote="Need help? Contact whoever invited you."
     >

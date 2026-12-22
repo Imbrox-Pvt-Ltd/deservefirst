@@ -194,7 +194,18 @@ export function RequestDetail({
     content: (
       <BlockStack gap="300">
         <InlineStack gap="200">
-          <Badge tone={STATUS_TONE[current.status]}>{current.status}</Badge>
+          {/**
+           * `request.status.*` already held all seven values in both
+           * catalogues (**B82-019**). They are deliberately lowercase — they
+           * were written to drop into sentences like `request.status.notMutable`
+           * — and this badge printed the wire's own lowercase word, so reusing
+           * them changes the LANGUAGE without changing the casing. A
+           * Title-Case `request.badge.*` beside them would be a parallel
+           * vocabulary for one word, which is the defect this file's tests
+           * record against `banner.saveFailed`. Noted for the register
+           * instead: every other badge on the platform is Title Case.
+           */}
+          <Badge tone={STATUS_TONE[current.status]}>{t(`request.status.${current.status}`)}</Badge>
         </InlineStack>
 
         {current.quoteExpiresAt && current.status === 'quoted' && (

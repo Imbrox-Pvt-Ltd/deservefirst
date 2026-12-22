@@ -76,7 +76,7 @@ export function AppVersions({
 
   return (
     <Page
-      title={`${appName} — versions`}
+      title={t('page.app.versions.titled', { name: appName })}
       backAction={{ content: 'Apps', url: backUrl }}
     >
       <BlockStack gap="400">

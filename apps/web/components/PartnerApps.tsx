@@ -132,7 +132,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                         {entry.name}
                       </Text>
                       <Badge tone={entry.status === 'published' ? 'success' : undefined}>
-                        {entry.status}
+                        {t(`apps.status.${entry.status}`)}
                       </Badge>
                     </InlineStack>
                     <Text as="span" tone="subdued" variant="bodySm">
