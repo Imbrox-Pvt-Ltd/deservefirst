@@ -104,7 +104,21 @@ export interface SettingDefinition {
   readonly unit?: string;
   readonly limit?: number;
   readonly content?: string;
+  /**
+   * MIME types an `image_picker` will accept, in the reference product.
+   *
+   * The shape is checked at upload. Nothing in the editor reads this yet —
+   * filtering a merchant's file picker is an editor behaviour, and inventing
+   * one without a picker to hang it on would be a product decision.
+   */
   readonly accept?: readonly string[];
+  /**
+   * A condition that hides this setting in the editor, in the reference product.
+   *
+   * The shape is checked at upload. Nothing evaluates it yet: showing and
+   * hiding controls is the editor's job, and a half-applied condition would
+   * hide a setting the merchant still needs.
+   */
   readonly visible_if?: string;
 }
 
@@ -168,6 +182,18 @@ export function assertSettingValid(where: string, setting: SettingDefinition): v
   }
 
   if (setting.type === 'range') assertRangeCoherent(where, setting);
+
+  if (setting.accept !== undefined) {
+    if (!Array.isArray(setting.accept) || setting.accept.some((entry) => typeof entry !== 'string')) {
+      throw new ThemeSchemaError(where, 'accept must be a list of MIME types');
+    }
+  }
+
+  if (setting.visible_if !== undefined) {
+    if (typeof setting.visible_if !== 'string' || setting.visible_if.trim() === '') {
+      throw new ThemeSchemaError(where, 'visible_if must be a non-empty condition');
+    }
+  }
 
   if (setting.type === 'select' || setting.type === 'radio') {
     if (!setting.options || setting.options.length === 0) {

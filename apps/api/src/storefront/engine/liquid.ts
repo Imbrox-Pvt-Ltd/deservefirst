@@ -69,6 +69,16 @@ interface FilterCallSite {
  */
 interface LimitedContext {
   readonly renderLimit?: { readonly limit?: number };
+  /**
+   * The allocation counter, which is a RUNNING TOTAL rather than a deadline.
+   *
+   * `Limiter` holds `base` — how much has been charged so far — and `limit`,
+   * the ceiling it is checked against. Unlike `renderLimit`, whose `limit` is
+   * an absolute `performance.now()`, nothing here can be derived from a clock,
+   * so both halves have to be read to work out what is left. See
+   * `remainingAllocation`.
+   */
+  readonly memoryLimit?: { readonly limit?: number; readonly base?: number };
 }
 
 /**
@@ -151,6 +161,45 @@ const DEFAULT_TIMEOUT_MS = (() => {
 })();
 
 /**
+ * The ceiling on what one render may ALLOCATE, in liquidjs's own charge units.
+ *
+ * **B82-046.** `renderLimit` bounds time and is checked at template boundaries,
+ * so it cannot bound an allocation: `{% for i in (1..300000000) %}` builds the
+ * range eagerly — liquidjs's `range` is a `push` loop — and reaches no boundary
+ * until it is finished. Measured, a 150M range held **~1.2 GB** before the time
+ * ceiling fired, and a 300M one died with "Invalid array length" after 1,139 ms
+ * against a 50 ms ceiling. On a container with a small heap that is an OOM, and
+ * an OOM is strictly worse than a held thread: a held thread costs one request,
+ * a dead worker costs every tenant on the process.
+ *
+ * liquidjs charges a counter at each allocating operation — `(1..n)` charges
+ * `n`, a string filter charges the length it produces, `split` charges the
+ * number of parts — and refuses BEFORE allocating, which is why the same range
+ * is refused in 1 ms. The unit is therefore "array elements or characters a
+ * render asked for", cumulatively, and not bytes; the ratio to bytes depends on
+ * what was allocated, so the number is sized from a measurement of real pages
+ * rather than converted from a memory figure.
+ *
+ * The measurement is in `tests/render-allocation.test.mjs` and recorded in the
+ * handoff. `0` or a non-finite value means no ceiling.
+ */
+const DEFAULT_MEMORY_LIMIT = (() => {
+  const raw = Number(process.env.DF_RENDER_MEMORY_LIMIT ?? 50_000_000);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 50_000_000;
+})();
+
+/**
+ * A render that was stopped because it had used one of its budgets.
+ *
+ * The shared supertype exists for `PageRenderer`, which has to treat "this
+ * page's budget is gone" differently from "this section is broken" — and there
+ * are now two budgets that can run out. Catching the base means a third one
+ * added later is handled without the page renderer being edited, and it means
+ * neither of the two can be handled and the other forgotten.
+ */
+export abstract class RenderBudgetExhausted extends Error {}
+
+/**
  * A render that was stopped because it had used its whole budget.
  *
  * Its own type rather than the engine's, and that is load-bearing in two
@@ -166,7 +215,7 @@ const DEFAULT_TIMEOUT_MS = (() => {
  * somebody else's package and it changes on a patch release without being a
  * breaking change.
  */
-export class RenderCeilingExceeded extends Error {
+export class RenderCeilingExceeded extends RenderBudgetExhausted {
   constructor(
     readonly timeoutMs: number,
     /**
@@ -197,6 +246,31 @@ function isRenderLimitError(error: unknown): boolean {
 }
 
 /**
+ * A render refused because what it asked to allocate was more than its ceiling.
+ *
+ * Never reached by the template this refers to having finished: liquidjs
+ * charges and refuses BEFORE it allocates, so this is a request that was turned
+ * down rather than a process that ran out of memory. That distinction is the
+ * whole value of the mechanism and it is why the error says "refused".
+ */
+export class RenderAllocationRefused extends RenderBudgetExhausted {
+  constructor(
+    readonly memoryLimit: number,
+    override readonly cause?: unknown,
+  ) {
+    super(
+      `the theme asked to allocate more than this render's ceiling of ${memoryLimit} and was refused`,
+    );
+    this.name = 'RenderAllocationRefused';
+  }
+}
+
+/** liquidjs's name for having asked for more than the allocation ceiling. */
+function isMemoryLimitError(error: unknown): boolean {
+  return /memory alloc limit exceeded/i.test((error as Error | undefined)?.message ?? '');
+}
+
+/**
  * What is left of the enclosing render's budget, in milliseconds.
  *
  * `{% section %}` starts a NEW liquidjs render — `tagContext.renderFile` calls
@@ -219,6 +293,37 @@ function remainingBudget(context: unknown): number | undefined {
   // Never negative: liquidjs reads a negative limit as "already over", which is
   // what we want, but `0` is how its own default means "no limit at all".
   return Math.max(limit - performance.now(), 0.001);
+}
+
+/**
+ * What is left of the enclosing render's allocation ceiling.
+ *
+ * The same hole `remainingBudget` closes, in the other currency and for the
+ * same reason: `{% section %}` starts a new liquidjs render, which builds its
+ * own `Context` and therefore its own allocation counter, so a page of twenty
+ * sections would be allowed twenty whole ceilings. A runaway range put in a
+ * snippet that every section renders is precisely how a theme would reach that.
+ *
+ * Read off liquidjs's own counter rather than tracked beside it. `base` is what
+ * this render has already charged, so `limit - base` is the remainder exactly,
+ * with no second total to keep in step.
+ *
+ * `Infinity` in means `Infinity` out, and a render with no ceiling does not
+ * acquire one by going through a section.
+ */
+function remainingAllocation(context: unknown): number | undefined {
+  const counter = (context as LimitedContext | undefined)?.memoryLimit;
+  const limit = counter?.limit;
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return undefined;
+  const used = typeof counter?.base === 'number' ? counter.base : 0;
+  /**
+   * Never nought, for the same reason the time budget is never nought:
+   * liquidjs reads `memoryLimit: 0` as "no limit at all" rather than as
+   * "nothing left", so a section reached with the ceiling exactly spent would
+   * be handed an UNBOUNDED budget — the failure this function exists to
+   * prevent, arrived at by being careful.
+   */
+  return Math.max(limit - used, 1);
 }
 
 export interface EngineOptions {
@@ -251,6 +356,27 @@ export interface EngineOptions {
    *   `tests/render-ceiling.test.mjs`, which measures both.
    */
   readonly timeoutMs?: number;
+  /**
+   * How much one render may ask to allocate before it is refused.
+   *
+   * **B82-046**: the companion the time ceiling needed and did not have. The
+   * two bound different things and neither substitutes for the other — read the
+   * second property under `timeoutMs`, which says exactly why.
+   *
+   * Counted in liquidjs's own charge units: an element of an array it builds, a
+   * character of a string a built-in filter produces. Cumulative across one
+   * page, carried into `{% section %}` rather than restarted, and checked
+   * BEFORE the allocation happens, which is what makes it a refusal rather than
+   * a recovery. Omitted, it falls back to `DF_RENDER_MEMORY_LIMIT`; `0` or a
+   * non-finite value means no ceiling.
+   *
+   * What it does NOT bound, stated so nobody mistakes it for complete: only
+   * liquidjs's own operations charge the counter, so a platform filter that
+   * built a vast string would not be caught by it, and neither would a drop
+   * that returned a vast list. Those are OUR code, measured and reviewed; this
+   * is for the half a theme author writes.
+   */
+  readonly memoryLimit?: number;
   /**
    * Also answer to the filter names other platforms use.
    *
@@ -616,12 +742,16 @@ class ThemeEngineCore {
        */
       renderFile: (path: string, extra: Record<string, unknown>) => {
         const remaining = remainingBudget(context);
+        const allocation = remainingAllocation(context);
         return this.liquid.renderFile(path, extra, {
           globals: state.globals,
           // Carried, not restarted — see `remainingBudget`. Omitted entirely
           // when the enclosing render has no ceiling, because liquidjs reads
           // `renderLimit: 0` as "already over" rather than as "no limit".
           ...(remaining === undefined ? {} : { renderLimit: remaining }),
+          // Carried for the same reason and omitted on the same condition — see
+          // `remainingAllocation`.
+          ...(allocation === undefined ? {} : { memoryLimit: allocation }),
         });
       },
     };
@@ -855,6 +985,12 @@ let built = 0;
  * already parsed — which were parsed correctly. `tests/render-ceiling.test.mjs`
  * proves that by rendering normally through the SAME core afterwards and
  * asserting `built` has not moved.
+ *
+ * `memoryLimit` is out of the key for the same reason and one more of its own:
+ * its counter is cumulative, so a core-level one would be a single allowance
+ * shared by every render that core ever served and the storefront would refuse
+ * to render at all after a few thousand pages. Per-render is not a preference
+ * here, it is the only reading that works.
  */
 function coreVariant(options: EngineOptions): string {
   return [
@@ -937,6 +1073,14 @@ class LiquidThemeEngine implements ThemeEngine {
    */
   private readonly timeoutMs: number | null;
 
+  /**
+   * This render's allocation ceiling, or `null` for none.
+   *
+   * Resolved in the constructor beside `timeoutMs` and for the same reason: a
+   * test reading it back gets the number that will actually be applied.
+   */
+  private readonly memoryLimit: number | null;
+
   constructor(
     private readonly context: RenderContext,
     private readonly options: EngineOptions = {},
@@ -951,6 +1095,17 @@ class LiquidThemeEngine implements ThemeEngine {
     // `performance.now() + renderLimit`, so `0` would abandon every render on
     // its first template and `NaN` would abandon it too.
     this.timeoutMs = Number.isFinite(requested) && requested > 0 ? requested : null;
+
+    /**
+     * `0` means "no ceiling" here too, and translating it matters more than it
+     * does for time: liquidjs reads `memoryLimit: 0` as NO LIMIT AT ALL rather
+     * than as "nothing allowed", so forwarding a nought would silently turn the
+     * ceiling off instead of turning it all the way down. Both readings are
+     * "no ceiling" by luck rather than by design, so it is normalised to `null`
+     * and then never passed.
+     */
+    const allocation = options.memoryLimit ?? DEFAULT_MEMORY_LIMIT;
+    this.memoryLimit = Number.isFinite(allocation) && allocation > 0 ? allocation : null;
   }
 
   /**
@@ -1004,8 +1159,11 @@ class LiquidThemeEngine implements ThemeEngine {
    * `{% section %}` and `{% render %}` inside this render inherit what is left
    * of it, never a new one — see `remainingBudget` and `Context.spawn`.
    */
-  private budget(): { renderLimit?: number } {
-    return this.timeoutMs === null ? {} : { renderLimit: this.timeoutMs };
+  private budget(): { renderLimit?: number; memoryLimit?: number } {
+    return {
+      ...(this.timeoutMs === null ? {} : { renderLimit: this.timeoutMs }),
+      ...(this.memoryLimit === null ? {} : { memoryLimit: this.memoryLimit }),
+    };
   }
 
   /**
@@ -1022,6 +1180,9 @@ class LiquidThemeEngine implements ThemeEngine {
     } catch (error) {
       if (this.timeoutMs !== null && isRenderLimitError(error)) {
         throw new RenderCeilingExceeded(this.timeoutMs, error);
+      }
+      if (this.memoryLimit !== null && isMemoryLimitError(error)) {
+        throw new RenderAllocationRefused(this.memoryLimit, error);
       }
       throw error;
     }

@@ -99,6 +99,8 @@ test('a name that is not a safe identifier is refused', () => {
 });
 
 test('the nonce is carried, so a CSP that forbids inline script still allows it', () => {
-  assert.match(renderThemeGlobal(declared(), FACTS, 'abc123'), /<script nonce="abc123">/);
+  const nonce = 'abcdefghijklmnopqrstuv';
+  assert.match(renderThemeGlobal(declared(), FACTS, nonce), new RegExp(`<script nonce="${nonce}">`));
+  assert.match(renderThemeGlobal(declared(), FACTS, 'abc123'), /^<script>/);
   assert.match(renderThemeGlobal(declared(), FACTS), /^<script>/);
 });

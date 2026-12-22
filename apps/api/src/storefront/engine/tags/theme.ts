@@ -13,6 +13,7 @@
  * Layer: engine.
  */
 
+import { usableNonce } from '../../domain/csp';
 import { escapeHtml } from '../markup';
 import type { TagDefinition } from './types';
 
@@ -64,7 +65,7 @@ const stylesheetTag: TagDefinition = {
 
 /** The nonce attribute, or nothing when no policy is being sent. */
 function nonceAttr(context: { render: { nonce?: string | null } }): string {
-  const nonce = context.render.nonce;
+  const nonce = usableNonce(context.render.nonce);
   return nonce ? ` nonce="${escapeHtml(nonce)}"` : '';
 }
 

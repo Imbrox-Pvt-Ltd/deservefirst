@@ -112,17 +112,26 @@ test('theme inline script and style carry the nonce', async () => {
    * The mechanism. Without this the policy is unsatisfiable and every theme's
    * own JavaScript stops running.
    */
-  const engine = createThemeEngine(defaultContext({ nonce: 'n0nce-value' }));
+  const nonce = 'n0nce-value-0123456789';
+  const engine = createThemeEngine(defaultContext({ nonce }));
 
   const script = await engine.render(`{% javascript %}console.log(1){% endjavascript %}`, {});
-  assert.ok(script.includes('<script nonce="n0nce-value">'), script);
+  assert.ok(script.includes(`<script nonce="${nonce}">`), script);
 
   const sheet = await engine.render(`{% stylesheet %}.a{color:red}{% endstylesheet %}`, {});
-  assert.ok(sheet.includes('<style nonce="n0nce-value">'), sheet);
+  assert.ok(sheet.includes(`<style nonce="${nonce}">`), sheet);
 
   const styled = await engine.render(`{% style %}.b{color:{{ c }}}{% endstyle %}`, { c: 'blue' });
-  assert.ok(styled.includes('<style nonce="n0nce-value">'), styled);
+  assert.ok(styled.includes(`<style nonce="${nonce}">`), styled);
   assert.ok(styled.includes('color:blue'), 'the body still renders as Liquid');
+});
+
+test('a nonce too short to be unguessable is not stamped onto markup', async () => {
+  // `isUsableNonce` is the check; emitting a short value anyway would make it
+  // a comment rather than a gate.
+  const engine = createThemeEngine(defaultContext({ nonce: 'n0nce-value' }));
+  const script = await engine.render(`{% javascript %}console.log(1){% endjavascript %}`, {});
+  assert.equal(script, '<script>console.log(1)</script>');
 });
 
 test('no nonce is stamped when no policy is being sent', async () => {

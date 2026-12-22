@@ -106,6 +106,31 @@ test('a JSON template renders its sections into the layout', async () => {
   assert.ok(page.html.includes('<span>Atelier</span>'), page.html);
   // A snippet resolved through the theme source.
   assert.ok(page.html.includes('<em>Shirts</em>'), page.html);
+  // The platform wrapper the schema class and the theme CSS both need.
+  assert.ok(page.html.includes('id="shopify-section-main"'), page.html);
+  assert.ok(page.html.includes('shopify-section'), page.html);
+});
+
+test('a section schema class lands on the wrapper, and tag null emits none', async () => {
+  const wrapped = new InMemoryThemeSource({
+    'layout/theme.liquid': `{{ content_for_layout }}`,
+    'templates/index.json': JSON.stringify({
+      sections: { hero: { type: 'hero' }, bare: { type: 'bare' } },
+      order: ['hero', 'bare'],
+    }),
+    'sections/hero.liquid':
+      `<p>Hero</p>{% schema %}{"name":"Hero","class":"section-overlay-header"}{% endschema %}`,
+    'sections/bare.liquid': `<p>Bare</p>{% schema %}{"name":"Bare","tag":null}{% endschema %}`,
+  });
+  const page = await new PageRenderer(createThemeEngine(defaultContext(), { source: wrapped }), wrapped)
+    .render({ pageType: 'index', scope: {} });
+
+  assert.match(
+    page.html,
+    /<div id="shopify-section-hero" class="shopify-section section-overlay-header"><p>Hero<\/p><\/div>/,
+  );
+  assert.ok(page.html.includes('<p>Bare</p>'), page.html);
+  assert.ok(!page.html.includes('shopify-section-bare'), page.html);
 });
 
 test('a disabled section is not rendered', async () => {
