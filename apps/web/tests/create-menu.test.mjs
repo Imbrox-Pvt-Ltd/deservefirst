@@ -16,7 +16,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +61,40 @@ test('every Add row resolves to a route that exists on disk', () => {
   }
 });
 
+/**
+ * The one a browser found and 2480 green tests did not.
+ *
+ * Four of these permissions were invented — `customers.write`, `content.write`,
+ * `inventory.write`, `orders.write` — where the platform's vocabulary is
+ * `.manage`. Nothing failed: the menu simply rendered two of its twelve rows,
+ * because an unknown permission is one no role grants. A filter that silently
+ * removes everything looks exactly like a filter that is working.
+ */
+test('every create permission is one the API actually declares', () => {
+  const apiRoot = join(webRoot, '..', 'api', 'src');
+  const declared = new Set();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.ts')) {
+        for (const m of readFileSync(full, 'utf8').matchAll(/permission: '([a-z.]+)'/g)) {
+          declared.add(m[1]);
+        }
+      }
+    }
+  };
+  walk(apiRoot);
+  assert.ok(declared.size > 20, `expected a real permission vocabulary, found ${declared.size}`);
+
+  for (const [kind, spec] of kinds) {
+    assert.ok(
+      declared.has(spec.permission),
+      `${kind}: no route declares "${spec.permission}" — the Add row would never appear for anyone`,
+    );
+  }
+});
+
 test('no two kinds claim the same create route', () => {
   const seen = new Map();
   for (const [kind, spec] of kinds) {
@@ -76,10 +110,8 @@ test('no two kinds claim the same create route', () => {
  * which is a second copy of the grammar that nothing could check against the
  * first.
  */
-test('create paths are built from the URL grammar, not by hand', async () => {
-  const source = await import('node:fs').then((fs) =>
-    fs.readFileSync(join(webRoot, 'lib', 'create-forms.ts'), 'utf8'),
-  );
+test('create paths are built from the URL grammar, not by hand', () => {
+  const source = readFileSync(join(webRoot, 'lib', 'create-forms.ts'), 'utf8');
   assert.ok(
     !/\$\{store\(/.test(source),
     'create-forms.ts builds a path itself — use storePaths from @deservefirst/contracts',
