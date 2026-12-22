@@ -1569,9 +1569,18 @@ export const FR: Catalogue = {
   /**
    * Valeurs du filtre « Statut du compte » : elles s’accordent avec *le compte*,
    * le nom que porte leur propre colonne, et non avec la personne.
+   *
+   * **B82-032.** « Invité » était la seule des quatre à ne pas y parvenir, et
+   * pour deux raisons. D’abord le genre : le participe s’accorde avec la
+   * personne invitée, ce que le standard du projet refuse (voir
+   * `members.status.*` et `organization.users.removed.body`). Ensuite le sens :
+   * « compte invité » se lit en français comme un compte d’invité, c’est-à-dire
+   * l’inverse de ce qui est décrit. « Invitation envoyée » nomme l’invitation,
+   * s’accorde avec elle, et dit exactement ce qui s’est passé — le même mot que
+   * `members.status.pending`, pour le même motif.
    */
   'customers.status.active': 'Actif',
-  'customers.status.invited': 'Invité',
+  'customers.status.invited': 'Invitation envoyée',
   'customers.status.declined': 'Refusé',
   'customers.status.disabled': 'Désactivé',
   'customers.consent.subscribed': 'Abonné',
@@ -1902,4 +1911,155 @@ export const FR: Catalogue = {
   // les langues.
   'common.yes': 'Oui',
   'common.no': 'Non',
+
+  /**
+   * Les mots qu’une ROUTE de liste déclare (**B82-029**).
+   *
+   * En-têtes de colonnes, options de facettes et noms des vues enregistrées.
+   * Chaque jeu s’accorde avec SON PROPRE nom (**B77-002**) : « Toutes » pour
+   * les demandes, les collections et les entreprises, « Tous » pour les bons de
+   * commande, les transferts, les segments et les menus. Une seule clé
+   * partagée serait fausse une fois sur deux.
+   */
+  'requests.singular': 'demande',
+  'requests.plural': 'demandes',
+  'requests.column.reference': 'Demande',
+  'requests.column.status': 'Statut',
+  'requests.column.items': 'Articles',
+  'requests.column.subtotal': 'Sous-total',
+  'requests.filters.status': 'Statut',
+  'requests.views.all': 'Toutes',
+  'requests.views.toQuote': 'À chiffrer',
+  'requests.views.awaitingReply': 'En attente de réponse',
+
+  /**
+   * Les statuts d’une demande tels qu’une PASTILLE les affiche (**B82-032**).
+   *
+   * `request.status.*` reste en minuscules : ces mots sont insérés dans « Une
+   * demande {status} ne peut pas être modifiée. » Ici les mêmes mots portent
+   * une majuscule, comme toutes les autres pastilles de l’administration, et
+   * s’accordent avec « demande », qui est féminin.
+   */
+  'requests.status.draft': 'Brouillon',
+  'requests.status.submitted': 'Soumise',
+  'requests.status.quoted': 'Chiffrée',
+  'requests.status.accepted': 'Acceptée',
+  'requests.status.declined': 'Refusée',
+  'requests.status.expired': 'Expirée',
+  'requests.status.cancelled': 'Annulée',
+
+  // « bon de commande » — masculin.
+  'purchaseOrders.singular': 'bon de commande',
+  'purchaseOrders.plural': 'bons de commande',
+  'purchaseOrders.column.reference': 'Bon de commande',
+  'purchaseOrders.column.supplier': 'Fournisseur',
+  'purchaseOrders.column.status': 'Statut',
+  'purchaseOrders.column.expected': 'Attendu le',
+  'purchaseOrders.column.destination': 'Destination',
+  'purchaseOrders.column.items': 'Articles',
+  'purchaseOrders.filters.status': 'Statut',
+  'purchaseOrders.views.all': 'Tous',
+  'purchaseOrders.views.open': 'Ouverts',
+  // Nomme son propre nom — « date » — plutôt que de s’accorder avec le libellé
+  // de la colonne, qui ne dit pas de quoi il parle.
+  'purchaseOrders.expectedNotSet': 'Aucune date',
+
+  // « transfert » — masculin.
+  'transfers.singular': 'transfert',
+  'transfers.plural': 'transferts',
+  'transfers.column.reference': 'Transfert',
+  'transfers.column.status': 'Statut',
+  'transfers.column.items': 'Articles',
+  'transfers.column.origin': 'De',
+  'transfers.column.destination': 'À',
+  'transfers.filters.status': 'Statut',
+  'transfers.views.all': 'Tous',
+
+  // « collection » — féminin.
+  'collections.singular': 'collection',
+  'collections.plural': 'collections',
+  'collections.column.title': 'Titre',
+  'collections.column.type': 'Type',
+  'collections.column.sortOrder': 'Tri des produits',
+  'collections.filters.type': 'Type de collection',
+  'collections.views.all': 'Toutes',
+
+  // « entreprise » — féminin.
+  'companies.singular': 'entreprise',
+  'companies.plural': 'entreprises',
+  'companies.column.name': 'Entreprise',
+  'companies.column.status': 'Statut',
+  'companies.column.locations': 'Établissements',
+  'companies.column.contacts': 'Contacts',
+  'companies.filters.status': 'Statut du compte',
+  'companies.views.all': 'Toutes',
+
+  // « segment » — masculin. « Toutes les conditions » s’accorde avec
+  // « conditions », qui est écrit dans la phrase : ce n’est pas une formule.
+  'segments.singular': 'segment',
+  'segments.plural': 'segments',
+  'segments.column.name': 'Segment',
+  'segments.column.match': 'Correspondances',
+  'segments.filters.match': 'Correspondance des conditions',
+  'segments.match.all': 'Toutes les conditions',
+  'segments.match.any': 'N’importe quelle condition',
+  'segments.views.all': 'Tous',
+
+  // « article » — masculin.
+  'articles.column.title': 'Titre',
+  'articles.column.published': 'Publié le',
+  'articles.views.all': 'Tous',
+  'articles.views.draft': 'Brouillons',
+
+  // « type de contenu » — masculin.
+  'metaobjects.singular': 'type de contenu',
+  'metaobjects.plural': 'types de contenu',
+  'metaobjects.column.name': 'Nom',
+  'metaobjects.column.type': 'Type',
+  'metaobjects.column.description': 'Description',
+  'metaobjects.views.all': 'Tous',
+
+  // « menu » — masculin.
+  'menus.singular': 'menu',
+  'menus.plural': 'menus',
+  'menus.column.title': 'Titre',
+  'menus.column.handle': 'Identifiant d’URL',
+  'menus.views.all': 'Tous',
+
+  // « message » — masculin.
+  'messages.views.all': 'Tous',
+
+  // Les deux tableaux de bord qui ne sont pas l’accueil (**B82-028**). Leur
+  // sous-titre passait par `storeName`, le nom de la boutique.
+  'page.analytics.sub': 'Ce qui s’est passé',
+  'page.growth.sub': 'Ce qui demande votre attention',
+
+  // La note sous chaque carte de connexion (**B82-028**).
+  'auth.needHelp.store':
+    'Besoin d’aide ? Communiquez avec la personne propriétaire ou responsable de la boutique.',
+  /**
+   * Aucun participe ne s’accorde avec la personne qui lit (**B77-002**, et la
+   * même règle que `organization.users.removed.body` plus haut) : « la personne
+   * à l’origine de votre invitation » plutôt que « qui vous a invité·e », et
+   * « votre session est déjà ouverte » plutôt que « vous êtes déjà connecté·e ».
+   */
+  'auth.needHelp.inviter':
+    'Besoin d’aide ? Communiquez avec la personne à l’origine de votre invitation.',
+  'auth.signedIn': 'Votre session est déjà ouverte.',
+  'auth.logOut': 'Se déconnecter',
+  'partnerStart.create': 'Créer et configurer une nouvelle organisation partenaire',
+  'partnerStart.join': 'Rejoindre une organisation partenaire existante',
+  'partnerStart.join.help':
+    'On rejoint une organisation sur invitation : demandez-en une à une personne qui l’administre.',
+  // Les deux pages SERVEUR vers lesquelles un courriel renvoie (**B82-028**).
+  'auth.emailConfirmed.done': 'Rien d’autre à faire. Vous pouvez fermer cet onglet.',
+  'auth.emailConfirmed.resend':
+    'Connectez-vous : vous pourrez en demander un autre depuis les paramètres de votre compte.',
+  'auth.invitation.oneUse':
+    'Une invitation expire, ne sert qu’une seule fois et peut être retirée. Demandez-en une nouvelle.',
+  'auth.goToSignIn': 'Aller à la connexion',
+  'invitation.organization.unnamed': 'votre organisation',
+  // Le sujet est une organisation, pas une personne : rien à accorder.
+  'partners.organization.unnamed': 'Cette organisation',
+  'partners.overview.unnamed': 'Vue d’ensemble',
 };

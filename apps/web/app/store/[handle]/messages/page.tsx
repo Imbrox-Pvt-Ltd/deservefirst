@@ -55,7 +55,7 @@ const VIEWS: SavedView[] = [
   {
     id: 'new',
     entity: 'ContactMessage',
-    name: 'New',
+    name: 'messages.status.new',
     query: 'status:new',
     sort: { field: 'createdAt', direction: 'desc' },
     columns: [],
@@ -65,7 +65,7 @@ const VIEWS: SavedView[] = [
   {
     id: 'all',
     entity: 'ContactMessage',
-    name: 'All',
+    name: 'messages.views.all',
     query: '',
     sort: { field: 'createdAt', direction: 'desc' },
     columns: [],
@@ -75,7 +75,7 @@ const VIEWS: SavedView[] = [
   {
     id: 'spam',
     entity: 'ContactMessage',
-    name: 'Spam',
+    name: 'messages.status.spam',
     query: 'status:spam',
     sort: { field: 'createdAt', direction: 'desc' },
     columns: [],

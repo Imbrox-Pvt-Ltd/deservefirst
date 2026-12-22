@@ -14,9 +14,9 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
 /** Declared on the resource; mirrored here until the registry serves them. */
 const COLUMNS = [
-  { field: 'title', label: 'Title', defaultVisible: true },
-  { field: 'type', label: 'Type', defaultVisible: true },
-  { field: 'sortOrder', label: 'Product sorting', defaultVisible: true },
+  { field: 'title', label: 'collections.column.title', defaultVisible: true },
+  { field: 'type', label: 'collections.column.type', defaultVisible: true },
+  { field: 'sortOrder', label: 'collections.column.sortOrder', defaultVisible: true },
 ];
 
 /**
@@ -26,18 +26,20 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'type',
-    label: 'Collection type',
+    label: 'collections.filters.type',
+    // `collections.type.*` — the keys the Type column already resolves
+    // (**B82-029**). The chips, the tabs and the cell now say one word.
     options: [
-      { label: 'Automated', value: 'automated' },
-      { label: 'Manual', value: 'manual' },
+      { label: 'collections.type.automated', value: 'automated' },
+      { label: 'collections.type.manual', value: 'manual' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Collection', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'automated', entity: 'Collection', name: 'Automated', query: 'type:automated', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'manual', entity: 'Collection', name: 'Manual', query: 'type:manual', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'all', entity: 'Collection', name: 'collections.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'automated', entity: 'Collection', name: 'collections.type.automated', query: 'type:automated', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'manual', entity: 'Collection', name: 'collections.type.manual', query: 'type:manual', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function CollectionsPage({
@@ -84,13 +86,13 @@ export default async function CollectionsPage({
         title="nav.store.collections"
         handle={handle}
         urlSegment="collections"
-        resourceName={{ singular: 'collection', plural: 'collections' }}
+        resourceName={{ singular: 'collections.singular', plural: 'collections.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Create collection"
+        createLabel="collections.add"
         statusNamespaces={{ type: 'collections.type', sortOrder: 'collections.sortOrder' }}
       />
     );

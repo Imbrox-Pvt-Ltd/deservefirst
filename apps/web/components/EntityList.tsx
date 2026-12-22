@@ -71,6 +71,18 @@ export interface EntityListProps<T extends { id: string }> {
   readonly title: string;
   readonly handle: string;
   readonly urlSegment: string;
+  /**
+   * What one of these is called, and what many are — as KEYS (**B82-029**).
+   *
+   * Resolved in ONE place below and used everywhere, which is the thing that
+   * was wrong here. `ListScreen` was handed `t(resourceName.plural)` and the
+   * empty state below interpolated the RAW prop into « Pas encore de
+   * {plural}. », so the two disagreed about what this list is called: the
+   * header said « bons de commande » and the empty state said `purchase
+   * orders`. A `{param}` must not carry platform-written English
+   * (**B58-005**), and once routes started passing keys the same line would
+   * have put a raw key in front of a merchant, which is worse.
+   */
   readonly resourceName: { singular: string; plural: string };
   readonly columns: readonly DeclaredColumn[];
   readonly connection: Connection<T>;
@@ -315,13 +327,20 @@ export function EntityList<T extends { id: string }>({
 
   const base = `/store/${handle}/${urlSegment}`;
 
+  /**
+   * Resolved once, read three times (**B82-029**).
+   *
+   * The header, the search field and the empty state all name this resource,
+   * and before this they did not all name it the same way: two went through
+   * `t()` and the third interpolated the prop. One binding is what makes that
+   * unrepresentable.
+   */
+  const named = { singular: t(resourceName.singular), plural: t(resourceName.plural) };
+
   return (
     <ListScreen<T>
       title={t(title)}
-      resourceName={{
-        singular: t(resourceName.singular),
-        plural: t(resourceName.plural),
-      }}
+      resourceName={named}
       connection={connection}
       columns={listColumns}
       views={views}
@@ -362,7 +381,7 @@ export function EntityList<T extends { id: string }>({
         filtered ? (
           <BlockStack gap="200">
             <Text as="p" tone="subdued">
-              {t('list.empty.filtered', { plural: resourceName.plural })}
+              {t('list.empty.filtered', { plural: named.plural })}
             </Text>
             <div>
               <Button size="slim" onClick={() => state.clearFilters()}>
@@ -372,7 +391,7 @@ export function EntityList<T extends { id: string }>({
           </BlockStack>
         ) : (
           <Text as="p" tone="subdued">
-            {t('list.empty', { plural: resourceName.plural })}
+            {t('list.empty', { plural: named.plural })}
           </Text>
         )
       }

@@ -48,11 +48,12 @@ export default async function TransferPage({
         products={products.data}
         backPath={`/store/${handle}/transfers`}
         summary={[
-          { label: 'From', value: nameOf(transfer.data.originLocationId) },
-          { label: 'To', value: nameOf(transfer.data.destinationLocationId) },
+          { label: 'transfers.column.origin', value: nameOf(transfer.data.originLocationId) },
+          { label: 'transfers.column.destination', value: nameOf(transfer.data.destinationLocationId) },
           // Stock that has left one location and not reached the other belongs
-          // to neither, and saying so is the point of showing it.
-          { label: 'In transit', value: String(transfer.data.inTransit) },
+          // to neither, and saying so is the point of showing it. The label is
+          // the same `receiving.status.inTransit` the badge above it resolves.
+          { label: 'receiving.status.inTransit', value: String(transfer.data.inTransit) },
         ]}
       />
     );

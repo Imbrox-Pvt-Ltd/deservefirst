@@ -70,11 +70,21 @@ export function AcceptInvitation({
   return (
     <AuthShell
       brandName={brandName}
-      title={t('invitation.join', { name: organizationName })}
+      /**
+       * The name is RESOLVED before it is interpolated (**B58-005**).
+       *
+       * `t()` returns what it does not recognise unchanged, so a real
+       * organisation name travels as the merchant's own value (**B67-003**)
+       * while the stand-in the route hands down when the preview had no name —
+       * `invitation.organization.unnamed` — becomes « votre organisation »
+       * instead of putting the English `your organization` inside a French
+       * sentence.
+       */
+      title={t('invitation.join', { name: t(organizationName) })}
       subtitle={
         needsPassword ? t('invitation.sub.choosePassword') : t('invitation.sub.accept')
       }
-      pageNote="Need help? Contact whoever invited you."
+      pageNote={t('auth.needHelp.inviter')}
     >
       <BlockStack gap="400">
         {error ? (

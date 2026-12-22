@@ -36,8 +36,18 @@ export function PartnerSettings({
 
   const t = useTranslate();
 
+  /**
+   * The organisation's own name, or the stand-in key the route hands down when
+   * it could not read one.
+   *
+   * Resolved ONCE, here, because `t()` returns what it does not recognise: a
+   * real name passes through (**B67-003**) and the stand-in becomes « Cette
+   * organisation » instead of reaching a reader as a raw key.
+   */
+  const name = t(partnerName);
+
   return (
-    <Page title={t('nav.partner.settings')} subtitle={t('page.partnerSettings.sub', { name: partnerName })}>
+    <Page title={t('nav.partner.settings')} subtitle={t('page.partnerSettings.sub', { name })}>
       <BlockStack gap="400">
         <Card>
           <Box padding="600">
@@ -45,7 +55,7 @@ export function PartnerSettings({
               <Text as="h2" variant="headingMd">
                 Organisation
               </Text>
-              <Text as="p">{partnerName}</Text>
+              <Text as="p">{name}</Text>
               <Text as="p" tone="subdued">
                 Your seat here: {role}.
               </Text>

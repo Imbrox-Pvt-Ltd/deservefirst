@@ -42,7 +42,7 @@ export function ResetPassword({ token }: { token: string }) {
         brandName={BRAND}
         title={t('auth.passwordChanged')}
         subtitle="auth.passwordChanged.sub"
-        pageNote="Need help? Contact your store owner or administrator."
+        pageNote={t('auth.needHelp.store')}
       >
         <Button variant="primary" size="large" fullWidth onClick={() => router.push('/lookup')}>
           Sign in
@@ -57,7 +57,7 @@ export function ResetPassword({ token }: { token: string }) {
         brandName={BRAND}
         title={t('auth.linkIncomplete')}
         subtitle="auth.linkIncomplete.sub"
-        pageNote="Need help? Contact your store owner or administrator."
+        pageNote={t('auth.needHelp.store')}
       >
         <Link url="/forgot-password">Ask for a new link</Link>
       </AuthShell>
@@ -69,7 +69,7 @@ export function ResetPassword({ token }: { token: string }) {
       brandName={BRAND}
       title={t('auth.setNewPassword')}
       subtitle="auth.setNewPassword.sub"
-      pageNote="Need help? Contact your store owner or administrator."
+      pageNote={t('auth.needHelp.store')}
       footer={
         <Text as="span" variant="bodySm" tone="subdued">
           Changing your password signs you out everywhere else.

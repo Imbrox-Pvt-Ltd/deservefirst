@@ -15,14 +15,20 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 
+/**
+ * The HEADERS are keys; the `type` column's VALUES stay as the merchant typed
+ * them. `statusNamespaces` deliberately names no vocabulary for `type` here — a
+ * definition's type is a handle somebody wrote and has to read identically in
+ * every locale (**B67-003**).
+ */
 const COLUMNS = [
-  { field: 'name', label: 'Name', defaultVisible: true },
-  { field: 'type', label: 'Type', defaultVisible: true },
-  { field: 'description', label: 'Description', defaultVisible: true },
+  { field: 'name', label: 'metaobjects.column.name', defaultVisible: true },
+  { field: 'type', label: 'metaobjects.column.type', defaultVisible: true },
+  { field: 'description', label: 'metaobjects.column.description', defaultVisible: true },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'MetaobjectDefinition', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'all', entity: 'MetaobjectDefinition', name: 'metaobjects.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
 export default async function MetaobjectsPage({
@@ -55,11 +61,11 @@ export default async function MetaobjectsPage({
         title="nav.store.metaobjects"
         handle={handle}
         urlSegment="content/metaobjects"
-        resourceName={{ singular: 'content type', plural: 'content types' }}
+        resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
         columns={COLUMNS}
         connection={connection}
         views={VIEWS}
-        createLabel="Add definition"
+        createLabel="metaobjects.add"
       />
     );
   } catch (error) {

@@ -195,9 +195,19 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
           <Box padding="400">
             <InlineStack gap="600">
               {props.summary.map((item) => (
+                /**
+                 * The label is resolved; the value is printed as it stands
+                 * (**B82-029**).
+                 *
+                 * `t()` returns what it does not recognise unchanged, so the
+                 * supplier's name and a location's name pass straight through
+                 * while the heading above them translates — and the one value
+                 * the PLATFORM wrote rather than the store (`Not set`) is a key
+                 * and resolves too.
+                 */
                 <BlockStack gap="50" key={item.label}>
-                  <Text as="span" tone="subdued" variant="bodySm">{item.label}</Text>
-                  <Text as="span" fontWeight="semibold">{item.value}</Text>
+                  <Text as="span" tone="subdued" variant="bodySm">{t(item.label)}</Text>
+                  <Text as="span" fontWeight="semibold">{t(item.value)}</Text>
                 </BlockStack>
               ))}
             </InlineStack>
