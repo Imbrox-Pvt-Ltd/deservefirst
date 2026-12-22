@@ -64,10 +64,12 @@ can change it.
 
 ### Settings
 
-Settings opens as a layer over the admin with its own searchable list of sections: General, Plan,
-Billing, Payments, Checkout, Shipping and delivery, Taxes and duties, Locations, Markets, Apps,
-Domains, Notifications, Languages, Customer privacy, Policies, and your organisation's details and
-users.
+Settings opens as a layer over the admin with its own searchable list of sections — twenty-one rows,
+in this order. Your organisation comes first, because it contains the store rather than the other
+way round: **Organization** and **Users**. Then the store's own: General, Plan, Billing, Payments,
+Checkout, Customer accounts, Shipping and delivery, Taxes and duties, Locations, Markets, Apps,
+Sales channels, Domains, Customer events, Notifications, Metafields and metaobjects, Languages,
+Customer privacy, and Policies.
 
 Each settings screen has **its own real web address.** You can bookmark the tax screen, or send a
 colleague a link to it, and it opens exactly there.
@@ -148,9 +150,21 @@ Two endpoints answer it without signing in as anybody, using your own session:
 permission string that matches nothing fails closed and silently, so a control simply never appears
 for anybody and no error is logged anywhere.
 
-The core rail's own rows — Home, Orders, Products and the rest — are declared in the admin rather
-than by a module, so they are not in the navigation response. That is a known limit, not an
-oversight; what the endpoint answers is every entry a *module* contributes.
+### What the navigation endpoint does not answer
+
+The core rail's own rows — Home, Orders, Products, Customers, Growth, Discounts, Content, Markets,
+Finance, Analytics, and the Sales channels and Apps groups — are **not** in that response, and so
+carry no `permitted`. They are declared by the admin itself rather than by a module, in the shared
+interface package the admin is built from, and the API does not load that package. So the endpoint
+answers for every entry a *module* contributes and for nothing else — which leaves out the twelve
+rows a store owner looks at most.
+
+That is a real boundary and it is stated here rather than papered over. `GET /platform/permissions`
+still answers the half of the question that does not depend on the rail: the vocabulary, this
+seat's grants, and `undeclared`. What it cannot tell you is which rail row a given grant opens.
+Closing the gap means the rail's data moving into the package both sides already share, and until
+that happens this limit stands — so a support answer about a core row still comes from the rail
+itself, not from an endpoint.
 
 ### The administrative interface
 
