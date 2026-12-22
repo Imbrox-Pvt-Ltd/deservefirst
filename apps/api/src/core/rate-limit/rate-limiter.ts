@@ -132,13 +132,48 @@ export class RateLimiter {
    * GraphQL is limited by query *cost*, not request count (§23.2, §30.5) — one
    * deep query can be worth a thousand shallow ones, and per-second limits
    * cannot see the difference.
+   *
+   * The cost itself is `queryCost` in `query-cost.ts`: computed from the
+   * document, before anything that looks like execution. `main.ts` charges it
+   * on `POST /<version>/graphql`. There is still no schema and no executor —
+   * that transport is a later pass — but the ceiling is in force on the path
+   * that transport will occupy, and a deep query spends more of it than a
+   * shallow one. A limiter wired to a constant 1 would have been the request
+   * counter this comment used to refuse.
    */
   async enforceQueryCost(storeId: StoreId, spec: BucketSpec, cost: number): Promise<RateLimitDecision> {
     return this.enforce(`store:${storeId}:graphql`, spec, cost);
   }
 }
 
-/** Bucket shapes by scope. Auth is deliberately tight — credential stuffing (§4.6). */
+/**
+ * Bucket shapes by scope. Auth is deliberately tight — credential stuffing (§4.6).
+ *
+ * WHAT READS EACH ONE, because this constant spent its whole life declaring
+ * five ceilings that enforced nothing and the only honest way to keep that from
+ * happening again is to write the caller down beside the number.
+ *
+ * - `authPerIp` — `main.ts`, the login route. Charged before the attempt and
+ *   refunded on a success or a step forward, so it limits guesses rather than
+ *   sign-ins.
+ * - `authPerAccount` — `main.ts`, the login route, charged only when a password
+ *   is presented. Keyed on (normalised email, source address), NOT on email
+ *   alone: a bucket named by an attacker-supplied identifier is a lockout of
+ *   that account from every address, which is worse than the stuffing it
+ *   prevents. Pairing with the address keeps per-account cover against one
+ *   client without letting a stranger spend a victim's budget. Charged before
+ *   the attempt and refunded on a success or a step forward, same as
+ *   `authPerIp`.
+ * - `adminApi` — `main.ts`, an `onRequest` hook over `/<version>/`, keyed per
+ *   token, else per session, else per source address.
+ * - `storefrontApi` — `main.ts`, the storefront dispatch hook, keyed per source
+ *   address. NOT per store: the hostname selects the store and the hostname is
+ *   the caller's to choose, so a per-store key would be the account-only trap
+ *   in a second costume.
+ * - `graphqlCost` — `main.ts`, `POST /<version>/graphql`, charged by
+ *   `queryCost` of the document rather than by the request. See
+ *   `enforceQueryCost` above.
+ */
 export const rateLimitBuckets = {
   authPerIp: { refillPerSecond: 0.2, capacity: 10 } satisfies BucketSpec,
   authPerAccount: { refillPerSecond: 0.1, capacity: 5 } satisfies BucketSpec,
