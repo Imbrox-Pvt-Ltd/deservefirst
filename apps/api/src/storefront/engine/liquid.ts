@@ -47,6 +47,73 @@ interface TagState {
  */
 interface FilterCallSite {
   readonly token?: { readonly args?: readonly unknown[] };
+  /**
+   * The RENDER's own context, which is where this request's data lives.
+   *
+   * liquidjs binds `{ context, token, liquid }` as `this` on every filter call.
+   * `context.globals` is the object the render was given, and that is how a
+   * filter reaches the `RenderContext` for the request it is actually part of —
+   * see `RENDER_STATE`.
+   */
+  readonly context?: { readonly globals?: unknown };
+}
+
+/**
+ * Where a render's own state is hidden, and why it has to be hidden there.
+ *
+ * Filters used to close over the `RenderContext` handed to the constructor,
+ * which was correct while a `Liquid` instance lived for exactly one request —
+ * and it was also why one lived for exactly one request (**B82-023**), at a cost
+ * of 44.3% of render CPU re-tokenising templates that had not changed.
+ *
+ * It cannot simply be lifted, because liquidjs binds the filter implementation
+ * INTO the parsed template: `new Filter(token, liquid.filters[name], liquid)`
+ * runs at parse time. So a compiled template shared between two requests would
+ * carry the first request's closures — its currency, its locale, its
+ * translations and its CSP NONCE — and render the second request's page through
+ * them. Sharing compiled templates and closing over the context are mutually
+ * exclusive, and the context is the half that has to move.
+ *
+ * So it travels in the render's globals instead, under a module-private Symbol.
+ * A Symbol rather than a name because a theme must not be able to read it or
+ * shadow it: Liquid resolves `{{ foo }}` through string paths and cannot
+ * address a Symbol at all, and `confinePath` has no say over what a theme calls
+ * a variable. liquidjs's `Context.spawn` carries `globals` across the scope
+ * isolation that `{% render %}` imposes, so a snippet five levels down sees the
+ * same state as the layout.
+ */
+const RENDER_STATE = Symbol('deservefirst.storefront.renderState');
+
+interface RenderState {
+  /** The platform facts this one render is against. */
+  readonly render: RenderContext;
+  /**
+   * The globals this render started from, WITHOUT any per-section additions.
+   *
+   * `{% section %}` renders another file through `tagContext.renderFile`, and
+   * it must start from the page's own globals rather than from whatever the
+   * section currently rendering had added to them — otherwise the outer
+   * section's `section` object follows the inner one into its snippets.
+   */
+  readonly globals: Record<string, unknown>;
+}
+
+/**
+ * The render state behind a liquidjs context, or a loud failure.
+ *
+ * Throws rather than falling back to anything, and that is the point: a
+ * fallback would be some other request's context, which is precisely the bug
+ * this mechanism exists to make impossible. Every render path in this file
+ * passes `globals`, so reaching this is a programming error rather than a
+ * condition to survive.
+ */
+function stateIn(holder: unknown): RenderState {
+  const globals = (holder as { globals?: Record<symbol, unknown> } | undefined)?.globals;
+  const state = globals?.[RENDER_STATE] as RenderState | undefined;
+  if (!state) {
+    throw new Error('a theme was rendered without a render context in scope');
+  }
+  return state;
 }
 
 export interface EngineOptions {
@@ -142,17 +209,50 @@ function fromEngine(value: unknown): unknown {
   return unwrapped === null || unwrapped === undefined ? null : value;
 }
 
-class LiquidThemeEngine implements ThemeEngine {
-  private readonly liquid: Liquid;
+/**
+ * One configured Liquid instance, shared between requests.
+ *
+ * Everything here is a function of the THEME and the platform: which filters
+ * exist, which tags exist, where files are read from. Nothing here is a
+ * function of a request, and that absence is the safety property — a pooled
+ * object that physically holds no `RenderContext` cannot hand one request's
+ * currency, locale or nonce to another. The per-request half is
+ * `LiquidThemeEngine` below, which owns the context and passes it in.
+ *
+ * `cache` is the other half of **B82-023**. liquidjs's own template cache was
+ * never set, so `{% render 'card' %}` inside a loop over twenty products
+ * re-read and re-parsed the same snippet twenty times, and the next request did
+ * it all again. With a core that outlives the request, parsing a theme becomes
+ * something that happens once.
+ */
+class ThemeEngineCore {
+  readonly liquid: Liquid;
 
-  constructor(
-    private readonly context: RenderContext,
-    private readonly options: EngineOptions = {},
-  ) {
+  constructor(options: EngineOptions = {}) {
+    /**
+     * Counted, because "the pool has one entry" is not the claim.
+     *
+     * A pool that rebuilt a core on every request and stored it under the same
+     * key would hold one entry and have saved nothing — and a test asserting
+     * on the entry count would have passed. The number that means anything is
+     * how many engines were BUILT, so that is the one this records.
+     */
+    built++;
+
     this.liquid = new Liquid({
       root: options.source ? '' : (options.root as string | string[] | undefined),
-      globals: options.globals,
       extname: '.liquid',
+
+      /**
+       * Compiled templates, kept.
+       *
+       * Safe only because of `RENDER_STATE`: a cached template carries the
+       * filter implementations it was parsed with, and those are now the same
+       * functions for every request rather than closures over one request's
+       * context. The cache is per CORE, and a core is only reused while the
+       * source says its files have not changed — see `ThemeSource.reuseKey`.
+       */
+      cache: POOLING,
 
       /**
        * Theme file lookup, routed through the source rather than the disk.
@@ -244,11 +344,16 @@ class LiquidThemeEngine implements ThemeEngine {
       : allFilters();
 
     for (const filter of registered) {
-      // `function` rather than an arrow: liquidjs binds the filter's own
-      // metadata to `this`, and that is where the argument tokens live.
-      const self = this;
+      /**
+       * `function` rather than an arrow: liquidjs binds the filter's own
+       * metadata to `this`, and that is where the argument tokens live — and
+       * now also the render this call belongs to.
+       *
+       * It closes over the FILTER and nothing else. Closing over a context is
+       * what made every request need its own engine; see `RENDER_STATE`.
+       */
       this.liquid.registerFilter(filter.name, function (this: FilterCallSite, value: unknown, ...rest: unknown[]) {
-        return filter.apply(self.context, fromEngine(value), splitArgs(this, rest));
+        return filter.apply(stateIn(this.context).render, fromEngine(value), splitArgs(this, rest));
       });
     }
 
@@ -363,8 +468,10 @@ class LiquidThemeEngine implements ThemeEngine {
   /** The capabilities a tag is given, and no others. */
   private tagContext(context: unknown): TagContext {
     const scope = context as { get?: (path: string[]) => unknown };
+    const state = stateIn(context);
+
     return {
-      render: this.context,
+      render: state.render,
       get: (path: string) => {
         try {
           return scope.get?.(path.split('.'));
@@ -374,8 +481,17 @@ class LiquidThemeEngine implements ThemeEngine {
           return undefined;
         }
       },
+      /**
+       * The page's own globals, carried into the nested render.
+       *
+       * `{% section %}` renders a whole other file, and that file's filters
+       * need the same `RenderContext` the page is being rendered against. The
+       * core holds none, so it has to travel — and it travels as the state's
+       * BASE globals rather than the current ones, which is what keeps the
+       * outer section's `section` object from following the inner one in.
+       */
       renderFile: (path: string, extra: Record<string, unknown>) =>
-        this.liquid.renderFile(path, extra),
+        this.liquid.renderFile(path, extra, { globals: state.globals }),
     };
   }
 
@@ -387,27 +503,6 @@ class LiquidThemeEngine implements ThemeEngine {
     return Boolean((this.liquid.tags as Record<string, unknown>)[name]);
   }
 
-  async render(template: string, scope: Record<string, unknown>): Promise<string> {
-    return this.liquid.parseAndRender(template, scope);
-  }
-
-  /**
-   * Renders a theme file, optionally making values visible inside `{% render %}`.
-   *
-   * `ambient` is for `section` and `block`. They cannot travel in the scope,
-   * because `{% render %}` isolates it — and the reference theme's hero section
-   * is one line, `{% render 'hero' %}`, whose snippet then reads
-   * `section.settings`, `section.blocks` and `section.id`. Passed as scope, the
-   * snippet saw none of it and rendered `id="Hero--"` with an empty block loop:
-   * a section that appeared to work while producing nothing.
-   *
-   * The comment this replaces claimed themes pass `section` onward explicitly
-   * when a snippet needs one. Real themes do not, and this one does not.
-   *
-   * Merged with the engine's own globals rather than replacing them —
-   * liquidjs's per-call globals REPLACE, so passing only `section` would take
-   * `shop`, `settings` and every drop away from the snippet at the same time.
-   */
   /**
    * What one template reaches for.
    *
@@ -570,16 +665,204 @@ class LiquidThemeEngine implements ThemeEngine {
 
     return { filters, tags, objects, bound: [...bound] };
   }
+}
 
+/**
+ * How many configured engines the process keeps.
+ *
+ * One per theme version being served, so the number that matters is how many
+ * distinct themes a node answers for rather than how much traffic it takes. A
+ * core holds its theme's compiled templates, so this is a memory ceiling as
+ * much as a count — bounded, insertion-ordered, and evicted oldest-first, like
+ * every other cache in this module.
+ */
+/**
+ * `DF_THEME_ENGINE_POOL=0` turns reuse off entirely, and that is a real switch
+ * rather than a test seam. It restores exactly the behaviour **B82-023**
+ * describes — an engine per request with liquidjs's template cache unset — which
+ * is what makes the gain measurable rather than asserted, and what an operator
+ * reaches for to rule the pool out of an incident without a deploy. It costs
+ * roughly twenty-five times the throughput, so it is a diagnostic and not a
+ * configuration.
+ */
+const MAX_CORES = (() => {
+  const raw = Number(process.env.DF_THEME_ENGINE_POOL ?? 32);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 32;
+})();
+
+/** Whether an engine may outlive the request that built it. */
+const POOLING = MAX_CORES > 0;
+
+const cores = new Map<string, ThemeEngineCore>();
+
+/** How many cores this process has constructed, pooled or not. */
+let built = 0;
+
+/**
+ * Everything about a core that is not the theme's files.
+ *
+ * Part of the pool key, because two stores on the same theme directory with
+ * different compatibility settings must not share compiled templates: the alias
+ * filters are resolved into the template at parse time, so one would answer to
+ * the other platform's filter names and the other would not.
+ */
+function coreVariant(options: EngineOptions): string {
+  return [
+    options.compatibility ? 'compat' : 'strict',
+    options.timeoutMs ?? 0,
+    Array.isArray(options.root) ? options.root.join(',') : (options.root ?? ''),
+  ].join('|');
+}
+
+function pooledCore(key: string, options: EngineOptions): ThemeEngineCore {
+  const existing = cores.get(key);
+  if (existing) {
+    // Re-inserting moves it to the end, which is the LRU half of the policy.
+    cores.delete(key);
+    cores.set(key, existing);
+    return existing;
+  }
+
+  const created = new ThemeEngineCore(options);
+  cores.set(key, created);
+  while (cores.size > MAX_CORES) {
+    cores.delete(cores.keys().next().value as string);
+  }
+  return created;
+}
+
+/** For tests, and for a process that wants to prove a cold start. */
+export function clearThemeEngines(): void {
+  cores.clear();
+  built = 0;
+}
+
+/**
+ * How many engines are pooled, and how many were ever built.
+ *
+ * Exported because reuse is the whole of **B82-023**, and an unobservable cache
+ * is how this platform ended up with a page cache that stored nothing on
+ * fourteen paths without anybody noticing. `built` is the figure that carries
+ * the claim: it stays at one while a theme is unchanged and advances the moment
+ * one is edited.
+ */
+export function themeEngineStats(): { cores: number; built: number } {
+  return { cores: cores.size, built };
+}
+
+/**
+ * One request's view of the engine.
+ *
+ * Holds the two things a core deliberately does not: the `RenderContext` this
+ * page is being rendered against, and the drops it is being rendered with. Every
+ * render passes both, so the core stays a shared, stateless thing and two
+ * requests on the same theme can share the work of parsing it.
+ */
+class LiquidThemeEngine implements ThemeEngine {
+  /**
+   * The globals every render starts from, built once.
+   *
+   * Holds the render state under `RENDER_STATE`, and the state points back at
+   * this same object — which is what lets `{% section %}` start a nested render
+   * from the page's globals rather than from whatever the current section added
+   * to them.
+   */
+  private readonly base: Record<string, unknown>;
+
+  /**
+   * The core in use, once one has been chosen.
+   *
+   * Chosen on first use rather than in the constructor, because choosing it
+   * means asking the source whether its files have changed — and that is an
+   * `await`. `createThemeEngine` stays synchronous, so that question is asked
+   * on the first render instead, which is inside an async call already.
+   */
+  private chosen: ThemeEngineCore | null = null;
+
+  constructor(
+    private readonly context: RenderContext,
+    private readonly options: EngineOptions = {},
+  ) {
+    this.base = { ...(options.globals ?? {}) };
+    const state: RenderState = { render: context, globals: this.base };
+    (this.base as Record<symbol, unknown>)[RENDER_STATE] = state;
+  }
+
+  /**
+   * The core for this render, pooled when the source says that is safe.
+   *
+   * A source with no `reuseKey` gets a core of its own — the honest reading of
+   * a source that will not promise its files are stable, which covers the
+   * editor's unsaved drafts and every in-memory source in the tests. A source
+   * WITH one has already brought itself up to date by the time it answers, so
+   * the key it returns is a statement about the files as they are now.
+   */
+  private async core(): Promise<ThemeEngineCore> {
+    if (!POOLING) return (this.chosen ??= new ThemeEngineCore(this.options));
+
+    const reuseKey = await this.options.source?.reuseKey?.();
+    if (reuseKey === undefined) return (this.chosen ??= new ThemeEngineCore(this.options));
+
+    const core = pooledCore(`${reuseKey}|${coreVariant(this.options)}`, this.options);
+    this.chosen = core;
+    return core;
+  }
+
+  /**
+   * A core for the synchronous questions, which are about the ENGINE rather
+   * than about a theme's current contents.
+   *
+   * `hasFilter`, `hasTag` and `analyse` ask what this engine can do and what a
+   * given string parses to. Neither depends on which files are on disk, so
+   * neither is worth an `await` — and neither can go stale.
+   */
+  private sync(): ThemeEngineCore {
+    return (this.chosen ??= new ThemeEngineCore(this.options));
+  }
+
+  hasFilter(name: string): boolean {
+    return this.sync().hasFilter(name);
+  }
+
+  hasTag(name: string): boolean {
+    return this.sync().hasTag(name);
+  }
+
+  analyse(file: string, source: string): TemplateUsage {
+    return this.sync().analyse(file, source);
+  }
+
+  async render(template: string, scope: Record<string, unknown>): Promise<string> {
+    const core = await this.core();
+    return core.liquid.parseAndRender(template, scope, { globals: this.base });
+  }
+
+  /**
+   * Renders a theme file, optionally making values visible inside `{% render %}`.
+   *
+   * `ambient` is for `section` and `block`. They cannot travel in the scope,
+   * because `{% render %}` isolates it — and the reference theme's hero section
+   * is one line, `{% render 'hero' %}`, whose snippet then reads
+   * `section.settings`, `section.blocks` and `section.id`. Passed as scope, the
+   * snippet saw none of it and rendered `id="Hero--"` with an empty block loop:
+   * a section that appeared to work while producing nothing.
+   *
+   * The comment this replaces claimed themes pass `section` onward explicitly
+   * when a snippet needs one. Real themes do not, and this one does not.
+   *
+   * Merged with the render's own globals rather than replacing them —
+   * liquidjs's per-call globals REPLACE, so passing only `section` would take
+   * `shop`, `settings`, every drop AND the render state away from the snippet
+   * at the same time.
+   */
   async renderFile(
     path: string,
     scope: Record<string, unknown>,
     ambient?: Record<string, unknown>,
   ): Promise<string> {
-    if (!ambient) return this.liquid.renderFile(path, scope);
-
-    return this.liquid.renderFile(path, scope, {
-      globals: { ...(this.options.globals ?? {}), ...ambient },
+    const core = await this.core();
+    return core.liquid.renderFile(path, scope, {
+      globals: ambient ? { ...this.base, ...ambient } : this.base,
     });
   }
 }
