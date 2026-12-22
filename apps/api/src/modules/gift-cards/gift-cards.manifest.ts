@@ -113,6 +113,42 @@ export const giftCardsManifest: ModuleManifest = {
         seo: false,
       },
     },
+    {
+      name: 'GiftCardLedger',
+      tableName: 'gift_card_ledger',
+      /**
+       * Append-only. A line is the history of a liability; editing one would
+       * rewrite money the shop has already taken or already paid out.
+       */
+      scope: 'store',
+      toolkit: {
+        softDelete: false,
+        metafields: false,
+        metaobjects: false,
+        tags: false,
+        savedViews: false,
+        importExport: false,
+        seo: false,
+      },
+      fields: [
+        { name: 'cardId', type: 'reference', references: 'GiftCard', required: true, indexed: true },
+        { name: 'entryId', type: 'string', required: true, indexed: true },
+        {
+          name: 'kind',
+          type: 'enum',
+          values: ['issued', 'redeemed', 'refunded', 'adjusted'],
+          required: true,
+        },
+        {
+          name: 'account',
+          type: 'enum',
+          values: ['gift_card_liability', 'issuance', 'redemption', 'refund', 'adjustment'],
+          required: true,
+        },
+        { name: 'debitMinor', type: 'integer', required: true },
+        { name: 'creditMinor', type: 'integer', required: true },
+      ],
+    },
   ],
 
   resources: [giftCardResource],
