@@ -11,21 +11,15 @@
  */
 
 import { writeFileSync } from 'node:fs';
-import { fleetState, boardPath, ensureFleetDirs } from './lib/fleet.mjs';
+import { fleetState, boardPath, ensureFleetDirs, phases } from './lib/fleet.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i === -1 ? fallback : process.argv[i + 1];
 };
 
-const PHASE_MARK = {
-  NOT_STARTED: '·',
-  BRANCHED_NO_WORK: '○',
-  IN_PROGRESS: '▶',
-  WAITING_QA: '◆',
-  REWORK: '✗',
-  ACCEPTED: '✓',
-};
+// The phase vocabulary and its marks live in the registry's `conventions`.
+const mark = (phase) => phases()[phase]?.mark ?? '?';
 
 function render({ registry, rows, collisions, base }) {
   const L = [];
@@ -38,7 +32,7 @@ function render({ registry, rows, collisions, base }) {
   L.push('');
 
   const byPhase = rows.reduce((a, r) => ({ ...a, [r.phase]: (a[r.phase] ?? 0) + 1 }), {});
-  L.push(`**${rows.length} pods:** ` + Object.entries(byPhase).map(([p, n]) => `${PHASE_MARK[p]} ${n} ${p.toLowerCase().replace(/_/g, ' ')}`).join(' · '));
+  L.push(`**${rows.length} pods:** ` + Object.entries(byPhase).map(([p, n]) => `${mark(p)} ${n} ${p.toLowerCase().replace(/_/g, ' ')}`).join(' · '));
   L.push('');
 
   L.push('## Orchestrators');
@@ -54,7 +48,7 @@ function render({ registry, rows, collisions, base }) {
   L.push('|---|---|---:|---|---|---|---:|---|---:|');
   for (const r of rows.sort((a, b) => a.wave - b.wave || a.pod.localeCompare(b.pod))) {
     const c = r.commit ? `\`${r.commit.sha}\` ${r.commit.when}` : '—';
-    L.push(`| ${PHASE_MARK[r.phase]} | \`${r.pod}\` | ${r.wave} | ${r.dev} | ${r.qa} | ${r.phase} | ${r.files} | ${c} | ${r.stray.length || ''} |`);
+    L.push(`| ${mark(r.phase)} | \`${r.pod}\` | ${r.wave} | ${r.dev} | ${r.qa} | ${r.phase} | ${r.files} | ${c} | ${r.stray.length || ''} |`);
   }
   L.push('');
 
@@ -98,11 +92,11 @@ function render({ registry, rows, collisions, base }) {
 }
 
 ensureFleetDirs();
-const state = fleetState({ base: arg('base', 'main-v2') });
+const state = fleetState({ base: arg('base', undefined) });
 const board = render(state);
 if (process.argv.includes('--write')) {
-  writeFileSync(boardPath, `${board}\n`);
-  process.stderr.write(`wrote ${boardPath}\n`);
+  writeFileSync(boardPath(), `${board}\n`);
+  process.stderr.write(`wrote ${boardPath()}\n`);
 }
 process.stdout.write(`${board}\n`);
 

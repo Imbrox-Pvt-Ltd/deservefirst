@@ -34,7 +34,8 @@ tidier, because a menu that changes shape is a menu nobody learns.
 | **Markets** | Selling into more than one country or currency | not yet |
 | **Finance** | Money in and out | not yet |
 | **Analytics** | Reports | yes |
-| **Sales channels** | *Online Store · Agentic* — the places your products are shown | not yet |
+| **Online Store** | Your public storefront — grouped under *Sales channels* | not yet |
+| **Agentic** | Assistant and AI shopping surfaces — grouped under *Sales channels* | not yet |
 | **Apps** | Apps you have installed, each adding its own entry here | yes |
 
 Every row marked *not yet* still appears in the rail and says so when you open it. The shape of the

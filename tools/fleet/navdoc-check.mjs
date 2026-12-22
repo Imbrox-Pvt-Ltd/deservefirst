@@ -17,10 +17,14 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { root } from './lib/fleet.mjs';
+import { resolve, readRegistry } from './lib/fleet.mjs';
 
-const modelPath = join(root, 'packages/ui/src/navigation.ts');
-const docPath = join(root, 'docs/public/NAVIGATION.md');
+// Both paths come from the `navigation` pod's own territory in the registry:
+// the model it owns, and the published directory it owns. Naming either here
+// would be the second place a path lives.
+const nav = readRegistry().pods.find((p) => p.id === 'navigation');
+const modelPath = resolve(nav.owns.find((o) => o.endsWith('navigation.ts')));
+const docPath = resolve(`${nav.owns.find((o) => o === 'docs/public')}/NAVIGATION.md`);
 
 /**
  * Read the model's primary rail. Parsing source with a regex is normally the
@@ -42,7 +46,13 @@ function readModel() {
   for (let i = 0; i < lines.length; i += 1) {
     const id = lines[i].match(/id: '([a-z0-9-]+)'/);
     if (!id) continue;
-    const window = lines.slice(i, i + 3).join('\n');
+    // An entry runs until the next `id:` — a child's, or the next sibling's —
+    // so its own fields are exactly that span. A fixed-width window read
+    // `icon` off the wrong line: inline entries declared it and multi-line ones
+    // appeared not to, which made Agentic rail-level and Online Store not.
+    let stop = i + 1;
+    while (stop < lines.length && !/id: '[a-z0-9-]+'/.test(lines[stop])) stop += 1;
+    const window = lines.slice(i, stop).join('\n');
     const label = window.match(/label: '([^']+)'/);
     if (!label) continue;
     // `soon({ id: 'x' … })` inline, or a bare `soon({` opening this entry on the
@@ -51,7 +61,16 @@ function readModel() {
     // Analytics, sitting directly under a `soon`-wrapped Finance.
     const openedBySoon = /soon\(\{\s*$/.test(lines[i - 1] ?? '');
     const inlineSoon = /soon\(\{/.test(lines[i]);
-    entries.push({ id: id[1], label: label[1], unavailable: openedBySoon || inlineSoon });
+    // A rail-level entry is one the shell draws a glyph for; children carry no
+    // icon. Deriving it beats listing the section ids here, which is a second
+    // copy of the rail that goes stale the first time a section is added.
+    const railLevel = /icon: '/.test(window);
+    entries.push({
+      id: id[1],
+      label: label[1],
+      unavailable: openedBySoon || inlineSoon,
+      railLevel,
+    });
   }
   return entries;
 }
@@ -79,10 +98,7 @@ const model = readModel();
 const doc = readDoc();
 const problems = [];
 
-// Primary sections carry an icon in the model; those are the rows the doc tables.
-const primary = model.filter((e) =>
-  ['home', 'orders', 'products', 'customers', 'growth', 'discounts', 'content', 'markets', 'finance', 'analytics', 'apps'].includes(e.id),
-);
+const primary = model.filter((e) => e.railLevel);
 
 for (const entry of primary) {
   if (!doc.has(entry.label)) {

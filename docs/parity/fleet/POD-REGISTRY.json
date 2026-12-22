@@ -7,6 +7,44 @@
     "concurrentUsers": 100000000,
     "stage": 3
   },
+  "conventions": {
+    "$comment": "Every convention the fleet tooling needs. Nothing below is repeated in code — lib/fleet.mjs reads it from here.",
+    "integrationBranch": "main-v2",
+    "branchPrefix": "fleet/",
+    "handoffDir": "docs/parity/fleet/handoff",
+    "boardPath": "docs/parity/fleet/BOARD.md",
+    "chartersPath": "docs/parity/fleet/CHARTERS.md",
+    "sharedWritePaths": [
+      "docs/parity/fleet/handoff/",
+      "docs/parity/batches/"
+    ],
+    "phases": {
+      "NOT_STARTED": {
+        "mark": "·",
+        "meaning": "no branch"
+      },
+      "BRANCHED_NO_WORK": {
+        "mark": "○",
+        "meaning": "branch exists, no diff"
+      },
+      "IN_PROGRESS": {
+        "mark": "▶",
+        "meaning": "committing"
+      },
+      "WAITING_QA": {
+        "mark": "◆",
+        "meaning": "reported, awaiting verify"
+      },
+      "REWORK": {
+        "mark": "✗",
+        "meaning": "rejected"
+      },
+      "ACCEPTED": {
+        "mark": "✓",
+        "meaning": "verified"
+      }
+    }
+  },
   "orchestrators": [
     {
       "id": "orch-scheduler",

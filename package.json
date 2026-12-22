@@ -27,7 +27,8 @@
     "parity:visual": "node tools/parity/visual-check.mjs",
     "fleet:status": "node tools/fleet/status.mjs",
     "fleet:board": "node tools/fleet/status.mjs --write",
-    "fleet:navdoc": "node tools/fleet/navdoc-check.mjs"
+    "fleet:navdoc": "node tools/fleet/navdoc-check.mjs",
+    "fleet:charter": "node tools/fleet/charter.mjs"
   },
   "devDependencies": {
     "@cursor/sdk": "^1.0.27",

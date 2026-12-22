@@ -16,14 +16,32 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-export const registryPath = join(root, 'docs/parity/fleet/POD-REGISTRY.json');
-export const boardPath = join(root, 'docs/parity/fleet/BOARD.md');
-export const fleetHandoffDir = join(root, 'docs/parity/fleet/handoff');
 
+/**
+ * The registry's own location is the only path this file may know. Everything
+ * else — the integration branch, the branch prefix, where handoffs live, the
+ * phase vocabulary — is read from `conventions` inside it, so changing a
+ * convention is one edit in one file rather than a search across the tooling.
+ */
+export const registryPath = join(root, 'docs/parity/fleet/POD-REGISTRY.json');
+
+let cached = null;
 export function readRegistry() {
+  if (cached) return cached;
   if (!existsSync(registryPath)) throw new Error(`no pod registry at ${registryPath}`);
-  return JSON.parse(readFileSync(registryPath, 'utf8'));
+  cached = JSON.parse(readFileSync(registryPath, 'utf8'));
+  if (!cached.conventions) throw new Error('registry has no `conventions` block');
+  return cached;
 }
+
+/** Conventions, and the paths derived from them. Read these; define nothing. */
+export function conventions() {
+  return readRegistry().conventions;
+}
+export const resolve = (relative) => join(root, relative);
+export const boardPath = () => resolve(conventions().boardPath);
+export const fleetHandoffDir = () => resolve(conventions().handoffDir);
+export const phases = () => conventions().phases;
 
 function git(args, cwd = root) {
   try {
@@ -52,7 +70,7 @@ export function worktrees() {
  * started — which is a real status, not an error.
  */
 export function podBranch(podId) {
-  return `fleet/${podId}`;
+  return `${conventions().branchPrefix}${podId}`;
 }
 
 function branchExists(branch) {
@@ -76,10 +94,8 @@ function ownsPath(owned, file) {
  * but it is the only place two pods can collide, so it must be visible.
  */
 export function strayWrites(pod, files) {
-  const allowedEverywhere = ['docs/parity/fleet/handoff/', 'docs/parity/batches/'];
-  return files.filter(
-    (f) => !ownsPath(pod.owns, f) && !allowedEverywhere.some((p) => f.startsWith(p)),
-  );
+  const shared = conventions().sharedWritePaths;
+  return files.filter((f) => !ownsPath(pod.owns, f) && !shared.some((p) => f.startsWith(p)));
 }
 
 /** Two pods touching one file is the collision the board exists to surface. */
@@ -98,7 +114,7 @@ export function collisions(podFiles) {
 
 /** What a pod last reported, read from its own handoff file. */
 export function podReport(podId) {
-  const p = join(fleetHandoffDir, `${podId}.md`);
+  const p = join(fleetHandoffDir(), `${podId}.md`);
   if (!existsSync(p)) return null;
   const text = readFileSync(p, 'utf8');
   const field = (name) => (text.match(new RegExp(`^${name}:\\s*(.+)$`, 'm')) ?? [])[1]?.trim() ?? null;
@@ -123,14 +139,15 @@ export function lastCommit(branch) {
  * the agent says about itself, because a pod that reports DONE with no commits
  * is the failure mode this board is for.
  */
-export function fleetState({ base = 'main-v2' } = {}) {
+export function fleetState({ base } = {}) {
   const reg = readRegistry();
+  const integration = base ?? reg.conventions.integrationBranch;
   const podFiles = {};
   const rows = [];
 
   for (const pod of reg.pods) {
     const branch = podBranch(pod.id);
-    const files = changedFiles(branch, base);
+    const files = changedFiles(branch, integration);
     podFiles[pod.id] = files;
     const report = podReport(pod.id);
     const commit = lastCommit(branch);
@@ -159,9 +176,9 @@ export function fleetState({ base = 'main-v2' } = {}) {
     });
   }
 
-  return { registry: reg, rows, collisions: collisions(podFiles), base };
+  return { registry: reg, rows, collisions: collisions(podFiles), base: integration };
 }
 
 export function ensureFleetDirs() {
-  mkdirSync(fleetHandoffDir, { recursive: true });
+  mkdirSync(fleetHandoffDir(), { recursive: true });
 }
