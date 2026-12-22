@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
+import { railSections } from './rail-sections';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -324,7 +325,7 @@ export function AdminFrame({
       <div className="df-body">
         <nav className="df-nav" aria-label={t('chrome.navMain')}>
           <div className="df-nav__scroll">
-            {sections.map((section) => (
+            {railSections(sections).map((section) => (
               <div className="df-nav__section" key={section.id}>
                 {section.label ? (
                   <button type="button" className="df-nav__title">
@@ -376,9 +377,33 @@ export function AdminFrame({
                   );
                 })}
 
-                {section.id === 'apps' ? (
-                  <NavRow label={t('nav.store.addApp')} icon="add" muted onClick={() => onNavigate('/')} />
-                ) : null}
+                {/**
+                  * There was an "Add" row pinned under the Apps heading here,
+                  * navigating to `/` (**B82-006**).
+                  *
+                  * `/` is the store picker — a real route, borrowed from the
+                  * "All stores" item in the store menu twenty lines up, which
+                  * is how the row passed for alive. What it offered was not:
+                  * there is no app store, no marketplace and no in-admin
+                  * install route in this install. An app is installed by the
+                  * app, through the OAuth consent screen at
+                  * `/store/{handle}/oauth/authorize`, which a merchant cannot
+                  * start from a rail. So the row named a capability that does
+                  * not exist and then took whoever pressed it out of their
+                  * store — R5, and the worse half of R5, because the
+                  * destination resolved and nothing 404'd to give it away.
+                  *
+                  * Removed rather than repointed. The nearest real surface is
+                  * Settings → Apps (`/store/{handle}/settings/apps`), which
+                  * lists what is installed and can remove it — it is already a
+                  * row in the settings rail, so nothing became unreachable,
+                  * and labelling a list-and-uninstall screen "Add" would have
+                  * swapped a dead control for a lying one.
+                  *
+                  * `nav.store.addApp` is now an unused catalogue key and a
+                  * duplicate of `nav.store.add` in both locales. Left in place:
+                  * the catalogues are another pod's file this batch.
+                  */}
               </div>
             ))}
           </div>
@@ -440,7 +465,6 @@ function NavRow({
   selected = false,
   open = false,
   child = false,
-  muted = false,
   unavailable = false,
   onClick,
 }: {
@@ -449,7 +473,6 @@ function NavRow({
   selected?: boolean;
   open?: boolean;
   child?: boolean;
-  muted?: boolean;
   unavailable?: boolean;
   onClick: () => void;
 }) {
@@ -458,7 +481,6 @@ function NavRow({
     child ? 'df-navrow--child' : '',
     selected ? 'df-navrow--selected' : '',
     open ? 'df-navrow--open' : '',
-    muted ? 'df-navrow--muted' : '',
   ]
     .filter(Boolean)
     .join(' ');
