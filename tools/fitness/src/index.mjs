@@ -16,6 +16,7 @@ import {
   translationKeysResolve,
   hookTiersAndVocabularies,
 } from './rules.mjs';
+import { permissionRules } from './permissions.mjs';
 import { moduleSkeleton, runtimeIsPinned } from './structure.mjs';
 import { webRules } from './web.mjs';
 import { docsRules } from './docs.mjs';
@@ -32,6 +33,7 @@ const RULES = [
   moduleSkeleton,
   runtimeIsPinned,
   ...routeRules,
+  ...permissionRules,
   ...webRules,
   ...docsRules,
 ];

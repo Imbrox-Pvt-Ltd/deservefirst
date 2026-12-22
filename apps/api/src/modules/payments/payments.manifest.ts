@@ -142,6 +142,37 @@ export const paymentsManifest: ModuleManifest = {
       description: 'Create, edit and delete payments records.',
       categories: ['organization', 'store'],
     },
+
+    /**
+     * Sending money back, and signing it off (**B82-008**).
+     *
+     * Both were granted by the seeded roles with no manifest declaring either.
+     * They are declared here, rather than beside `orders.read` where the key
+     * name suggests, because this is the module money actually moves through —
+     * and because the orders manifest may not name a refund at all: ADR 0004
+     * keeps order workflows in Phase 3 and its own test enforces that. A
+     * permission has to be declared somewhere real, and a provider reversal is
+     * genuinely this module's business.
+     *
+     * The two are separate on purpose. `orders.refund` raises one against a
+     * request; `finance.credits.manage` signs it off and issues credit. A
+     * merchant who wants two people on a refund needs them to be two
+     * permissions.
+     */
+    {
+      key: 'orders.refund',
+      label: 'Send money back to a buyer',
+      description:
+        'Reverse a payment through the provider that took it, in full or in part, against a request that has already been paid.',
+      categories: ['point-of-sale', 'store'],
+    },
+    {
+      key: 'finance.credits.manage',
+      label: 'Issue credits and approve refunds',
+      description:
+        'Put money back onto a buyer’s balance, and sign off a reversal somebody else raised. Kept apart from raising one so the two need not be the same person.',
+      categories: ['organization', 'store'],
+    },
   ],
 
   lifecycle: { startup: 'lazy' },

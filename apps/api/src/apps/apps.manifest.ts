@@ -221,6 +221,53 @@ export const appsManifest: ModuleManifest = {
       description: 'Register apps and change what they ask merchants for.',
       categories: ['partner'],
     },
+
+    /**
+     * Four more the auth catalogue already granted and no manifest declared
+     * (**B82-008**). They belong here because this module owns the App table —
+     * its `status` is what a submission moves, and its listing fields are what
+     * `apps.listing.manage` edits.
+     *
+     * `apps.manage` overlaps `store.apps.manage` above: both describe a
+     * merchant installing and removing apps, under two names, and the labels
+     * are written to be distinguishable on a roles screen rather than to hide
+     * that. Collapsing them is a migration (roles in the database name the old
+     * key), so it is not done here — see the gap register.
+     */
+    {
+      key: 'apps.read',
+      label: 'View installed apps',
+      description: 'See which apps are installed on this store and what each one has been allowed to reach.',
+      categories: ['point-of-sale', 'store', 'organization'],
+    },
+    {
+      key: 'apps.manage',
+      label: 'Add, configure and remove apps',
+      description:
+        'Install an app, agree to what it may reach, change its settings and remove it again. An installed app can read everything the merchant granted it, so this is effectively the power to share the store’s data.',
+      categories: ['point-of-sale', 'store', 'organization'],
+    },
+    /**
+     * `partner` ONLY, where the auth catalogue also says `organization`.
+     *
+     * The same deviation, for the same reason, as `themes.*` in the
+     * distribution module: `isStoreGrantable` reads `organization` as a tenant
+     * category, so keeping it would put "submit an app to the app store" into
+     * every new store's administrator role. Listing software for sale is an
+     * app author's act, never a shopkeeper's.
+     */
+    {
+      key: 'apps.submit',
+      label: 'Submit an app for review',
+      description: 'Send an app to the platform to be reviewed before it can be listed for merchants to find.',
+      categories: ['partner'],
+    },
+    {
+      key: 'apps.listing.manage',
+      label: 'Manage an app’s public listing',
+      description: 'Write the name, description, screenshots and pricing a merchant reads before deciding to install.',
+      categories: ['partner'],
+    },
   ],
 
   events: [
