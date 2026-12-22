@@ -51,8 +51,20 @@ export interface PermissionDeclaration {
   readonly categories: readonly string[];
 }
 
-/** Categories that belong to somebody other than a store's own staff. */
-const NON_STORE_CATEGORIES = new Set(['partner', 'platform']);
+/**
+ * Categories that belong to somebody other than a store's own staff.
+ *
+ * `organization` is here, and it was the omission that mattered. The category
+ * list in roles.ts keeps `organization` and `store` apart on purpose — an
+ * organisation role governs the business, a store role governs one shop — and
+ * this helper answers whether a STORE's roles may hold a permission. Reading
+ * `organization` as store-grantable collapsed that distinction, so declaring
+ * the organisation-scoped permissions (B82-008) put `stores.close`,
+ * `stores.transfer` and all three `organization.*` management keys into every
+ * store's full-access pool. A permission that is genuinely both says so by
+ * carrying both categories, and still passes.
+ */
+const NON_STORE_CATEGORIES = new Set(['partner', 'platform', 'organization']);
 
 /**
  * Whether a store's roles may be granted this permission.
