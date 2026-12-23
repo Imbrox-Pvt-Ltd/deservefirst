@@ -36,14 +36,15 @@ export function cleanPersonName(
   return name;
 }
 
-export function assertAdminLocale(value: string): string {
-  if (!(ADMIN_LOCALES as readonly string[]).includes(value)) {
-    throw new AuthRuleError('locale', 'is not a language of this admin', 'account.error.locale');
-  }
-  return value;
-}
-
 /** The admin language nearest to one a browser asked for, or null when it has none. */
 export const nearestAdminLocale = (value: string | null | undefined): string | null =>
   ADMIN_LOCALES.find((locale) => locale.split('-')[0] === value?.split('-')[0]?.toLowerCase()) ??
   null;
+
+export function assertAdminLocale(value: string): string {
+  const locale = nearestAdminLocale(value);
+  if (locale === null) {
+    throw new AuthRuleError('locale', 'is not a language of this admin', 'account.error.locale');
+  }
+  return locale;
+}

@@ -40,7 +40,11 @@ export async function startOwnApi(suffix, extra = {}) {
   await dbSync(ROOT, { url: database, seededNext: true });
   const { seed } = await import(join(ROOT, 'tools/platform-cli/src/seed.mjs'));
   await seed(ROOT, { url: database });
+  return runApi(database, extra);
+}
 
+/** The process alone, on a database that is ready. */
+export async function runApi(database, extra = {}) {
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   let output = '';
@@ -78,12 +82,13 @@ export async function startOwnApi(suffix, extra = {}) {
     database,
     /** The last of what the process printed. */
     output: () => output,
+    process: api,
     /** How it ended: 0 when it left by itself, null when it had to be killed. */
     async stop() {
       if (api.exitCode !== null) return api.exitCode;
       const gone = new Promise((resolve) => api.once('exit', resolve));
       api.kill();
-      const force = setTimeout(() => api.kill('SIGKILL'), 10_000);
+      const force = setTimeout(() => api.kill('SIGKILL'), 30_000);
       const code = await gone;
       clearTimeout(force);
       return code;

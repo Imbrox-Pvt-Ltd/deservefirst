@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import { AuthShell, BlockStack, Button, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
@@ -29,11 +29,14 @@ export function EmailStep({
   intent,
   methods,
   initialEmail,
+  invitedOnly = false,
 }: {
   returnPath: string;
   intent: FlowIntent;
   methods: readonly SignInMethod[];
   initialEmail: string;
+  /** Said up front: an address with no account is then refused like a wrong password. */
+  invitedOnly?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslate();
@@ -73,6 +76,12 @@ export function EmailStep({
       >
         <BlockStack gap="400">
           {form.banner}
+
+          {invitedOnly ? (
+            <Text as="p" tone="subdued">
+              {t('auth.invitedOnly.note')}
+            </Text>
+          ) : null}
 
           <TextField
             label={t('auth.field.email')}

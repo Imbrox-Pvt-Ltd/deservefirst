@@ -8,3 +8,4 @@
 export * from './auth.controller';
 export * from './store-profile.controller';
 export * from './platform-tenancy.controller';
+export * from './signup-policy.controller';

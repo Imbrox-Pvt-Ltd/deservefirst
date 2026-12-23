@@ -60,6 +60,6 @@ test('the API is told who is visiting, by both ways of asking it', async () => {
   };
   await source('lib/api.ts').apiFetch('/products');
   await source('lib/auth-call.ts').askAuth('/auth/login', { body: {} });
-  await source('lib/sign-in-methods.ts').signInMethods('login', 'store');
+  await source('lib/sign-in-methods.ts').signInOffer('login', 'store');
   assert.deepEqual(told, ['203.0.113.9', '203.0.113.9', '203.0.113.9']);
 });

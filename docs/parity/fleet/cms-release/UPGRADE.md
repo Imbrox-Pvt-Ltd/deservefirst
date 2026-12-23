@@ -87,6 +87,23 @@ about since is public again, and one an operator switched off stays off.
   sign-up form move to Subscribers there. Deleting a message and exporting
   subscribers need a new permission, `store.messages.manage`. Roles that manage
   staff get it; any other role that reads messages now only reads them.
+- **Owners.** Until now a person who signed up ran their store but did not own
+  their organization, so they could not open a second store or define a content
+  type. New sign-ups do. For the people already there, list them, read the list,
+  and only then apply it:
+  ```
+  P owners:grant             # lists who would own what, changes nothing
+  P owners:grant --write
+  ```
+  It widens what those people can do, so no migration runs it for you. Where it
+  is not certain who created an organization, it names the reason and leaves it.
+- **Stores in somebody else's organization.** Before this release a new account
+  could place a store in another organization. This query lists stores, seats and
+  permissions that may have crossed. It only reads. The answer holds names and
+  email addresses, and each row is a question to ask, not a verdict:
+  ```
+  mysql --table -h <host> -u <user> -p <database> < tools/security/stores-in-another-organisation.sql
+  ```
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.

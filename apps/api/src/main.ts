@@ -10,6 +10,7 @@
 import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
+import { isDatabaseUnavailable } from './core/database';
 import { OPENED_STORE_HEADER, OtherStoreError, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
@@ -39,7 +40,7 @@ import {
 } from './core';
 import { boundaryOf, cookieValue, parseMultipartAll, requestTokenFrom } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
-import { shopperMessage } from './storefront/application';
+import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -69,9 +70,11 @@ import {
 import { bootstrap, newRequestId } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
-import { AuthController, deviceLabelFor, platformTenancyRoutes } from './auth/api';
+import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
+import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
+import { OpenRequests } from './core/http/open-requests';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
@@ -277,6 +280,12 @@ async function start(): Promise<void> {
     );
   }
   const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
+  const openRequests = new OpenRequests();
+  openRequests.watch(app.server);
+  // Before the first route, so that every one of them is followed.
+  app.addHook('onRoute', (route) => {
+    route.handler = openRequests.following(route.handler);
+  });
 
   /**
    * A DELETE with no body is normal, and clients routinely send a default
@@ -348,7 +357,11 @@ async function start(): Promise<void> {
     const [path = '', ...query] = request.url.split('?');
     if (addressFits(path, new URLSearchParams(query.join('?')))) return;
     if (isStorefrontHost(String(request.headers.host ?? ''))) {
-      return reply.status(414).type('text/plain; charset=utf-8').send('That address is too long.\n');
+      return reply
+        .status(414)
+        .header('cache-control', 'no-store')
+        .type('text/plain; charset=utf-8')
+        .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.address.tooLong')}\n`);
     }
     throw Object.assign(new Error('That address is longer than any of ours.'), {
       status: 414, code: 'validation_failed', reason: 'error.requestTooLarge',
@@ -724,7 +737,7 @@ async function start(): Promise<void> {
         .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.form.tooLong')}\n`);
     }
 
-    const response = await platform.storefront.handle({
+    const answering = platform.storefront.handle({
       host,
       path: url.pathname,
       query: url.search.replace(/^\?/, ''),
@@ -782,6 +795,22 @@ async function start(): Promise<void> {
       ifNoneMatch: (request.headers['if-none-match'] as string | undefined) ?? null,
       ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
+    const response = await answering.catch((error: unknown) => {
+      if (!isDatabaseUnavailable(error)) throw error;
+      console.error('[error]', (error as Error).message);
+      return null;
+    });
+    // Not the shape the admin API fails in: a person or a search engine reads
+    // this, and neither may keep it.
+    if (response === null) {
+      return reply
+        .status(503)
+        .header('retry-after', '5')
+        .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex')
+        .type('text/html; charset=utf-8')
+        .send(renderLimitPage({ locale: preferredLocale(request.headers['accept-language'] ?? null) }));
+    }
 
     const sent = await encoder.encode(response, {
       acceptEncoding: (request.headers['accept-encoding'] as string | undefined) ?? null,
@@ -973,6 +1002,8 @@ async function start(): Promise<void> {
       {
         surface,
         intent,
+        // So the screens can say it before anybody types an address.
+        accounts: await platform.signupPolicy.read(),
         methods: signInMethods.forSurface(surface, intent).map((method) => ({
           id: method.id,
           kind: method.kind,
@@ -1703,6 +1734,7 @@ async function start(): Promise<void> {
     const store = await withRequestContext(context, () =>
       platform.storeProvisioning.create({
         organizationId,
+        foundsOrganization: isFirstStore,
         createdByUserId: context.userId as UserId,
         handle: String(body.handle ?? ''),
         name: String(body.name ?? ''),
@@ -3682,7 +3714,7 @@ async function start(): Promise<void> {
   });
 
   /** Stores and people, declared in auth and mounted behind the same guard. */
-  for (const route of platformTenancyRoutes(platform.tenancy)) {
+  for (const route of [...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy)]) {
     app.route({
       method: route.method,
       url: `/${API_VERSION}/platform${route.path}`,
@@ -4612,6 +4644,20 @@ async function start(): Promise<void> {
         .send(failure([apiError('not_found', 'Not found', message)], { requestId }));
     }
 
+    if (isDatabaseUnavailable(error)) {
+      console.error('[error]', message);
+      return reply
+        .status(503)
+        // Short enough for the admin to repeat a read by itself.
+        .header('retry-after', '2')
+        .send(
+          failure(
+            [apiError('internal_error', 'Unavailable', 'Try again in a moment.', undefined, 'error.serverFailed')],
+            { requestId },
+          ),
+        );
+    }
+
     // Internal detail never reaches the client; the log keeps it.
     const detail = status >= 500 ? 'An unexpected error occurred.' : message;
     // eslint-disable-next-line no-console
@@ -4750,36 +4796,53 @@ async function start(): Promise<void> {
    */
   platform.jobs.start();
 
+  let draining: Promise<unknown> = Promise.resolve();
   const drainTimer = setInterval(() => {
     void platform.appRequestLogger.flush().catch(() => {
       // Already reported by the logger's own error hook.
     });
-    void platform.drainWebhooks().catch((error: unknown) => {
+    const drain = platform.drainWebhooks().catch((error: unknown) => {
       // eslint-disable-next-line no-console
       console.error('[webhooks] drain failed', error);
     });
+    draining = Promise.all([draining, drain]);
   }, 5_000);
   drainTimer.unref();
 
-  let leaving = false;
-  const shutdown = async () => {
-    if (leaving) return;
-    leaving = true;
-    // Whatever will not end does not keep the process: a deployment is waiting.
-    setTimeout(() => process.exit(1), 15_000).unref();
-    // Buffered log lines get one last chance at disk. Losing a few seconds of
-    // observability is survivable; losing them on every deliberate restart is
-    // just a gap in the record at exactly the times somebody looks.
-    await platform.appRequestLogger.flush().catch(() => {});
-    clearInterval(drainTimer);
-    platform.jobs.stop();
-    // Together: a page still waiting for a thread is an answer still owed.
-    await Promise.all([app.close(), platform.rendering.stop()]);
-    await platform.shutdown();
-    process.exit(0);
-  };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  let work: Promise<boolean>;
+  const stop = gracefulStop(
+    [
+      {
+        name: () => `${openRequests.atWork} request(s) to end`,
+        run: async () => {
+          clearInterval(drainTimer);
+          // At once: from here a new request is refused, and nothing new begins.
+          const closed = app.close();
+          work = endsWithin(Promise.all([platform.finishWork(), draining]), FINISH_MS);
+          const cut = await openRequests.finish(FINISH_MS);
+          // eslint-disable-next-line no-console
+          if (cut > 0) console.warn(`[stop] cut off ${cut} request(s) that did not end in ${FINISH_MS / 1000} s`);
+          await closed;
+        },
+      },
+      {
+        name: () => 'jobs, emails and webhooks under way',
+        run: async () => {
+          // eslint-disable-next-line no-console
+          if (!(await work)) console.warn(`[stop] left a job, email or webhook that did not end in ${FINISH_MS / 1000} s`);
+        },
+      },
+      {
+        name: () => 'the request log to be written',
+        run: () => platform.appRequestLogger.flush().catch(() => {}),
+      },
+      { name: () => 'the render threads and the database', run: () => platform.shutdown() },
+    ],
+    // eslint-disable-next-line no-console
+    { log: (line) => console.warn(line), exit: (code) => process.exit(code) },
+  );
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
 }
 
 start().catch((error) => {

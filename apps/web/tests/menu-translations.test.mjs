@@ -9,6 +9,7 @@ import { afterEach, test } from 'node:test';
 
 import { act, all, api, asked, element, mount, one, refuse, source, text } from './mount.mjs';
 
+const { LanguageNames } = source('components/LanguageNames.tsx');
 const { MenuEditor } = source('components/MenuEditor.tsx');
 
 const item = (id, title, children = []) => ({ id, title, target: 'home', url: '/', subjectId: null, children });
@@ -36,8 +37,9 @@ function shop(items = [ABOUT]) {
 }
 let leave = null;
 afterEach(async () => { await leave?.(); leave = null; });
-const open = async (menu, translations, rest = {}) => {
-  leave = await mount(element(MenuEditor, { handle: 'shop', menu, canManage: true, translations, ...rest }));
+const open = async (menu, translations, rest = {}, names = {}) => {
+  leave = await mount(element(LanguageNames, { names },
+    element(MenuEditor, { handle: 'shop', menu, canManage: true, translations, ...rest })));
 };
 const panel = () => one('TranslationsPanel');
 const values = () => Object.fromEntries(panel().entries.map((entry) => [entry.field, entry.value]));
@@ -119,7 +121,7 @@ test('typing in one language is there again after a look at another', async () =
 test('one language: a sentence, and the way to add another only for who may', async () => {
   const { state } = shop();
   const single = { locales: ['fr-CA'], translatable: [], locale: null, entries: [] };
-  await open(state.menu, single, { languagesUrl: '/store/shop/settings/general', readerLocale: 'fr' });
+  await open(state.menu, single, { languagesUrl: '/store/shop/settings/general' }, { 'fr-CA': 'français (Canada)' });
   assert.match(text(), /menu\.translations\.none \{"language":"français \(Canada\)"\}/);
   assert.equal(one('Link').url, '/store/shop/settings/general');
   await leave();

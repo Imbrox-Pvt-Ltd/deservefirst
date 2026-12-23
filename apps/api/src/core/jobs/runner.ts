@@ -133,6 +133,9 @@ function minuteKey(at: Date): string {
 export class JobRunner {
   private readonly jobs: Scheduled[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
+  private stopped = false;
+  /** The passes the timer began and that have not ended. */
+  private readonly passes = new Set<Promise<void>>();
 
   constructor(private readonly ports: JobRunnerPorts) {}
 
@@ -233,6 +236,7 @@ export class JobRunner {
     const ran: string[] = [];
 
     for (const job of this.jobs) {
+      if (this.stopped) break;
       if (job.running) continue;
       // Checked before the schedule, not after: a dead job is not "not due", it
       // has given up, and the two must not be answered the same way.
@@ -291,17 +295,23 @@ export class JobRunner {
    */
   start(intervalMs = 20_000): void {
     if (this.timer) return;
+    this.stopped = false;
     this.ports.info(`[jobs] scheduler started — ${this.jobs.length} job(s)`);
     this.timer = setInterval(() => {
-      void this.tick().catch((error) => this.ports.warn('[jobs] tick failed', error));
+      const pass: Promise<void> = this.tick()
+        .then(() => {}, (error) => this.ports.warn('[jobs] tick failed', error))
+        .finally(() => this.passes.delete(pass));
+      this.passes.add(pass);
     }, intervalMs);
     // Never hold the process open for a scheduler.
     this.timer.unref?.();
   }
 
-  stop(): void {
-    if (!this.timer) return;
-    clearInterval(this.timer);
+  /** Begins no other job. Resolves when the one under way has ended. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    await Promise.all(this.passes);
   }
 }

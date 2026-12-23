@@ -27,11 +27,12 @@ import {
   portTheme,
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
-import { createOperator, promptPassword } from '../src/create-operator.mjs';
+import { createOperator, promptName, promptPassword } from '../src/create-operator.mjs';
 import { runDeploymentDoctor } from '../src/deployment-doctor.mjs';
 import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
+import { grantOwners, printOwners } from '../src/grant-owners.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
@@ -117,7 +118,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
-  ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--prompt] [--add]
+  ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--name="First Last"] [--prompt] [--add]
   ${cyan('mail:test')} <address>       Send one email now and say how far it got  [--lang=fr]
   ${cyan('theme:check')} <dir>   What in this theme will not run here, and why
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
@@ -125,6 +126,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
   ${cyan('theme:upgrade-starter')}   Bring installed starter themes up to this checkout ${dim('(reports)')}  [--write] [--store=id]
   ${cyan('theme:default')}          Give the default theme to stores that have none ${dim('(reports)')}  [--write] [--store=handle]
+  ${cyan('owners:grant')}          Make early sign-ups owners of what they created ${dim('(reports)')}  [--write]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
   ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
@@ -235,6 +237,8 @@ function run(command, args, label) {
 function testSuite() {
   const built = run('pnpm', ['-r', 'run', 'build'], 'build');
   if (!built) process.exit(1);
+  // Suites that start an API of their own run side by side on one server.
+  process.env.DF_TEST_DB_CONNECTIONS ??= '4';
   const ok = run('node', [...NODE_TEST_ARGS, ...TEST_GLOBS], 'test');
   process.exit(ok ? 0 : 1);
 }
@@ -498,6 +502,19 @@ switch (command) {
     }
     break;
   }
+  case 'owners:grant': {
+    try {
+      const wrong = args.find((a) => a !== '--write' && !a.startsWith('--url='));
+      if (wrong) throw new Error(`it does not know "${wrong}". It takes --write and --url=.`);
+      const url = args.find((a) => a.startsWith('--url='))?.slice('--url='.length);
+      printOwners(await grantOwners(ROOT, { url, write: args.includes('--write') }));
+      process.exit(0);
+    } catch (error) {
+      console.error(red(`\nowners:grant failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
   case 'theme:upgrade-starter': {
     try {
       const write = args.includes('--write');
@@ -612,7 +629,7 @@ switch (command) {
     break;
   }
   case 'operator:create': {
-    const known = /^--(add|prompt|web=.+|url=.+)$/;
+    const known = /^--(add|prompt|name=.+|web=.+|url=.+)$/;
     const flag = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
     const names = args.filter((arg) => !arg.startsWith('--'));
     const webUrl = flag('web') ?? process.env.WEB_PUBLIC_URL;
@@ -620,18 +637,22 @@ switch (command) {
       // Not repeated back: what was typed here may be a password.
       if (names.length !== 1 || args.some((arg) => arg.startsWith('--') && !known.test(arg))) {
         throw new Error(
-          'Usage: operator:create <email> [--prompt] [--add] [--web=https://admin.example.com] [--url=]. ' +
+          'Usage: operator:create <email> [--name="First Last"] [--prompt] [--add] [--web=https://admin.example.com] [--url=]. ' +
             'A password is never an argument: use the link, or --prompt.',
         );
       }
       const result = await createOperator(ROOT, {
         email: names[0],
+        name: flag('name') === undefined ? promptName : async () => flag('name'),
         add: args.includes('--add'),
         password: args.includes('--prompt') ? promptPassword : undefined,
         webUrl: webUrl ?? 'http://localhost:5200',
         url: flag('url'),
       });
       console.log(green(`\n${result.email} is ${result.renewed ? 'still' : 'now'} a platform operator.`));
+      if (!result.named) {
+        console.log(yellow('  They have no name yet, so posts they write show none. They can add it at /account.'));
+      }
       if (result.link) {
         console.log(`\n  Open this once, within ${result.expiresInMinutes} minutes, to set the password:\n\n  ${result.link}\n`);
         console.log(dim('  Too late? Run the same command again for a new link.'));

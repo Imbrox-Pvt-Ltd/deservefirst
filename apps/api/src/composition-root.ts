@@ -130,6 +130,7 @@ import {
   SqlLoginFlowRepository,
   SqlPlatformTenancyRepository,
   SqlSessionRepository,
+  SqlSignupPolicyRepository,
   SqlVerificationTokenRepository,
   createAuthPorts,
   sealSessionId,
@@ -472,6 +473,8 @@ export interface Platform {
   readonly storeProvisioning: StoreProvisioningService;
   /** Every store and person, and an operator's power to suspend either. */
   readonly tenancy: PlatformTenancyService;
+  /** Who may create an account: anyone, or invited people. */
+  readonly signupPolicy: SqlSignupPolicyRepository;
   /** Partners, their staff, and their grants into client stores. */
   readonly partners: PartnerService;
   /** Third-party apps: registry, install lifecycle and token resolution. */
@@ -541,6 +544,8 @@ export interface Platform {
   checkTheme(job: ThemeCheckJob): Promise<InstallVerdict | PreflightResult>;
   /** Reads a store again on a render thread, which hears of no change itself. */
   forgetForRendering(storeId: string): Promise<void>;
+  /** Begins no other job and no other email. Resolves when those under way have ended. */
+  finishWork(): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -1027,7 +1032,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     events,
     entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
   });
-  const auth = new AuthService(identity, sessions, loginFlows, authPorts);
+  const signupPolicy = new SqlSignupPolicyRepository(query);
+  const auth = new AuthService(identity, sessions, loginFlows, authPorts, () => signupPolicy.read());
   const products = new ProductRepositoryImpl(executor, dialect);
   /**
    * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
@@ -3042,6 +3048,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .permissions()
           .filter((entry) => isStoreGrantable(entry.item))
           .map((entry) => entry.item.key),
+      ownerPermissions: () =>
+        registry
+          .permissions()
+          .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
+          .map((entry) => entry.item.key),
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
       },
@@ -3049,6 +3060,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         await events.emit(event.type, event.payload);
       },
     }),
+    signupPolicy,
     tenancy: new PlatformTenancyService({
       repository: tenancyRecords,
       modules: () =>
@@ -3668,9 +3680,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       await moduleState.forget(storeId as StoreId);
       await storefront.forgetStore(storeId);
     },
+    finishWork: async () => {
+      await Promise.all([jobs.stop(), mailQueue?.stop()]);
+    },
     shutdown: async () => {
       await renderPool.stop();
-      await mailQueue?.stop();
       await pool.end();
     },
   };

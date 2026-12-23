@@ -19,7 +19,7 @@ import { EmailStep } from '../../components/auth/EmailStep';
 import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
 import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
-import { signInMethods } from '../../lib/sign-in-methods';
+import { signInOffer } from '../../lib/sign-in-methods';
 
 export default async function LookupPage({
   searchParams,
@@ -60,13 +60,14 @@ export default async function LookupPage({
     }
   }
 
-  const methods = await signInMethods('login', intent);
+  const { methods, accounts } = await signInOffer('login', intent);
 
   return (
     <EmailStep
       returnPath={returnPath}
       intent={intent}
       methods={methods}
+      invitedOnly={accounts === 'invited'}
       initialEmail=""
     />
   );

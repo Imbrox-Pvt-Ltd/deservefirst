@@ -60,7 +60,7 @@ export interface ReadTheme {
 
 export class ThemeInstallError extends Error {
   constructor(
-    readonly code: 'unreadable' | 'not-a-theme' | 'will-not-run',
+    readonly code: 'unreadable' | 'too-large' | 'not-a-theme' | 'will-not-run',
     message: string,
     /** Everything wrong, so one upload produces one list rather than a queue. */
     readonly problems: readonly PackageProblem[] = [],
@@ -145,7 +145,8 @@ export class ThemeInstallService {
       if (error instanceof ZipError) {
         // The reader's message already says which file and why; repeating it
         // in our own words would only make it vaguer.
-        throw new ThemeInstallError('unreadable', error.message);
+        const large = error.code === 'too-large' || error.code === 'too-many-entries';
+        throw new ThemeInstallError(large ? 'too-large' : 'unreadable', error.message);
       }
       throw error;
     }

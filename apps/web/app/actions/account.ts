@@ -6,7 +6,10 @@
  * Layer: web/actions.
  */
 
+import { headers } from 'next/headers';
+
 import { apiFetch, refusal } from '../../lib/api';
+import { browserLocale } from '../../lib/unreachable';
 
 export interface AccountResult {
   readonly ok: boolean;
@@ -26,4 +29,15 @@ export async function saveAccount(patch: {
     const { message, messageValues } = refusal(error);
     return { ok: false, error: message, params: messageValues };
   }
+}
+
+/**
+ * A new account goes on in the language it was signed up in.
+ *
+ * Accounts start in English, and from then on the account decides rather than
+ * the browser. Best effort: the account page can change it, and nobody is kept
+ * out over it.
+ */
+export async function keepSignupLanguage(): Promise<void> {
+  await saveAccount({ locale: browserLocale((await headers()).get('accept-language')) });
 }

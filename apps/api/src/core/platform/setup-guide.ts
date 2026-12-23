@@ -127,6 +127,7 @@ export async function setupSteps(
       label: 'setup.addProduct.label',
       description: 'setup.addProduct.description',
       href: `${base}/products/new`,
+      permission: 'catalog.write',
     }),
     // A shop starts with a product; a site without one starts with a post.
     products === null
@@ -135,6 +136,7 @@ export async function setupSteps(
           label: 'setup.writePost.label',
           description: 'setup.writePost.description',
           href: `${base}/content/articles/new`,
+          permission: 'content.manage',
         })
       : null,
     {
@@ -148,24 +150,28 @@ export async function setupSteps(
        */
       done: typeof store?.name === 'string' && store.name.trim() !== '' && store.name !== handle,
       href: `${base}/settings/general`,
+      permission: 'store.settings.manage',
     },
     step(providers, {
       id: 'set-up-payments',
       label: 'setup.payments.label',
       description: 'setup.payments.description',
       href: `${base}/settings/payments`,
+      permission: 'payments.write',
     }),
     step(domains, {
       id: 'add-domain',
       label: 'setup.domain.label',
       description: 'setup.domain.description',
       href: `${base}/settings/domains`,
+      permission: 'store.domains.manage',
     }),
     step(pages, {
       id: 'write-page',
       label: 'setup.writePage.label',
       description: 'setup.writePage.description',
       href: `${base}/pages/new`,
+      permission: 'content.manage',
     }),
     // Last, because it shows everybody what the steps before it made.
     step(opened, {

@@ -289,6 +289,14 @@ async function checkDatabase(root, env) {
         ? ok('Operators', String(operators))
         : warning('Operators', 'None yet. Run: platform operator:create you@example.com'),
     );
+    const [signup] = await rows("SELECT `value` FROM `platform_settings` WHERE `handle` = 'auth.signup'");
+    const { signupPolicyFrom } = require(join(root, 'apps/api/dist/auth/domain/signup-policy.js'));
+    const stored = typeof signup?.value === 'string' ? JSON.parse(signup.value) : signup?.value;
+    found.push(
+      signupPolicyFrom(signup ? (stored?.v ?? '') : null) === 'invited'
+        ? ok('New accounts', 'Invited people only')
+        : warning('New accounts', 'Anyone who can open the admin can make an account and a store. To change it: /platform/users'),
+    );
     const states = await listModuleStates(root, { url: env.DATABASE_URL.trim() });
     const named = (state) => states.filter((entry) => entry.releaseState === state).map((entry) => entry.moduleId).join(', ') || 'none';
     found.push(info('Public modules', named('public')));
@@ -336,7 +344,8 @@ async function checkMailServer(root, env) {
 }
 
 /** Asks the system whether this user may write there, and writes nothing. */
-async function checkFolder(subject, folder, { root, inside }) {
+/** `needs` is the largest single thing that has to fit, in bytes. */
+export async function checkFolder(subject, folder, { root, inside, needs = 1024 ** 3 }) {
   let place = folder;
   while (!existsSync(place) && dirname(place) !== place) place = dirname(place);
   const found = [];
@@ -346,8 +355,8 @@ async function checkFolder(subject, folder, { root, inside }) {
     const free = (bavail * bsize) / 1024 ** 3;
     const missing = place === folder ? '' : ' (made on first use)';
     found.push(
-      free < 1
-        ? warning(subject, `${folder}: only ${Math.round(free * 1024)} MB free on that disk`)
+      free * 1024 ** 3 < needs
+        ? warning(subject, `${folder}: only ${Math.floor(free * 1024)} MB free on that disk, and one file may be ${Math.ceil(needs / 1024 ** 2)} MB`)
         : ok(subject, `${folder}${missing}: ${userInfo().username} may write, ${Math.floor(free)} GB free`),
     );
   } catch {
@@ -357,6 +366,16 @@ async function checkFolder(subject, folder, { root, inside }) {
     found.push(warning(subject, `Inside the program's own folder, which an update may replace. Set ${inside} to a folder elsewhere.`));
   }
   return found;
+}
+
+/** What one video may be. A setting that cannot be read is told by `checkSettings`. */
+function largestVideo(root, env) {
+  const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
+  try {
+    return storageConfigFromEnv(env).maxVideoBytes;
+  } catch {
+    return undefined;
+  }
 }
 
 async function checkStorage(root, env) {
@@ -373,7 +392,7 @@ async function checkStorage(root, env) {
 
   if (given(env, 'STORAGE_SPOOL_DIR')) {
     const waiting = resolveFromInstall(given(env, 'STORAGE_SPOOL_DIR'));
-    found.push(...(await checkFolder('Arriving videos', waiting, { root, inside: 'STORAGE_SPOOL_DIR' })));
+    found.push(...(await checkFolder('Arriving videos', waiting, { root, inside: 'STORAGE_SPOOL_DIR', needs: largestVideo(root, env) })));
   } else {
     found.push(warning('Arriving videos', 'STORAGE_SPOOL_DIR is not set, so they wait in the temporary folder, which a locked-down service may not write.'));
   }

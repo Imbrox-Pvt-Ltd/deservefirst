@@ -44,7 +44,14 @@ const ownNameOf = (locale: string): string => {
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 };
 
-export function AccountScreen({ account }: { readonly account: AccountDto }) {
+export function AccountScreen({
+  account,
+  back,
+}: {
+  readonly account: AccountDto;
+  /** The store they came from. Null outside any store. */
+  readonly back: { readonly name: string; readonly url: string } | null;
+}) {
   const t = useTranslate();
   const router = useRouter();
   const [firstName, setFirstName] = useState(account.firstName ?? '');
@@ -76,7 +83,7 @@ export function AccountScreen({ account }: { readonly account: AccountDto }) {
       title={t('account.title')}
       subtitle={account.email}
       narrowWidth
-      backAction={{ content: t('chrome.allStores'), url: '/' }}
+      backAction={back ? { content: back.name, url: back.url } : { content: t('chrome.allStores'), url: '/' }}
     >
       <BlockStack gap="400">
         {refused?.error ? <Banner tone="critical">{t(refused.error, refused.params)}</Banner> : null}

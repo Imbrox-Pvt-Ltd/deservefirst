@@ -11,9 +11,13 @@
  * the right to staff. You give no permission you do not hold in that same
  * store. And a role that reaches past one store, into the organisation's own
  * settings, is given only by naming the whole organisation out loud.
+ *
+ * And something always has somebody: an organisation keeps an owner, and a
+ * store keeps an administrator (`succession`).
  * Layer: domain (pure).
  */
 
+import { SYSTEM_ROLES } from './permissions';
 import { AuthRuleError } from './refusal';
 
 const MANAGES_ORGANIZATION = 'organization.users.manage';
@@ -39,6 +43,8 @@ export interface StaffSeat {
   readonly name: string | null;
   readonly storeIds: readonly string[];
   readonly roles: readonly HeldRole[];
+  /** False while the account is suspended: a seat nobody can sit in. */
+  readonly canSignIn: boolean;
 }
 
 export interface StaffRole {
@@ -191,9 +197,8 @@ export function decideAccess(input: {
 /**
  * Whether `actor` may change or end what `target` can do in these stores.
  *
- * Not oneself: a slip would lock the person out with nobody to ask. Because of
- * that, and because the actor manages every store named, a store or an
- * organisation can never be left without somebody who manages it.
+ * Not oneself: a slip would lock the person out with nobody to ask. What the
+ * change would leave without anybody is asked separately, in `succession`.
  */
 export function assertMayChange(
   actor: StaffSeat | undefined,
@@ -226,6 +231,64 @@ export function assertMayChange(
       'staff.error.personAboveYou',
     );
   }
+}
+
+/** By a built-in role: one an organisation wrote can lose any permission tomorrow. */
+const holdsBuiltIn = (role: { name: string; system: boolean }, key: 'owner' | 'store-admin'): boolean =>
+  role.system && role.name === SYSTEM_ROLES.find((entry) => entry.key === key)?.name;
+
+export const isOwnerRole = (role: { name: string; system: boolean }): boolean =>
+  holdsBuiltIn(role, 'owner');
+
+const ownsOrganization = (seat: StaffSeat): boolean =>
+  seat.storeIds.length > 0 &&
+  seat.roles.some((role) => role.storeId === null && isOwnerRole(role));
+
+const administers = (seat: StaffSeat, storeId: string): boolean =>
+  seat.storeIds.includes(storeId) &&
+  (ownsOrganization(seat) ||
+    seat.roles.some((role) => role.storeId === storeId && holdsBuiltIn(role, 'store-admin')));
+
+/**
+ * What is left when `target` stops running the organisation, or these stores.
+ *
+ * The last owner stays, whoever asks. A store that would lose its last
+ * administrator goes to the person taking it away, if they manage the whole
+ * organisation: their role covers that store already, and only the seat to enter
+ * it was missing. Refusing instead would keep a former colleague in a store
+ * because they opened it. Answers those stores.
+ *
+ * Only true when `seats` was read under the lock the change is written in. Two
+ * owners removing each other are otherwise each the other's reason to go ahead.
+ */
+export function succession(input: {
+  readonly actor: StaffSeat;
+  readonly target: StaffSeat;
+  readonly seats: readonly StaffSeat[];
+  /** The stores the target will no longer administer. */
+  readonly storeIds: readonly string[];
+  readonly staysOwner: boolean;
+}): readonly string[] {
+  const { actor, target } = input;
+  const others = input.seats.filter((seat) => seat.userId !== target.userId && seat.canSignIn);
+  if (ownsOrganization(target) && !input.staysOwner && !others.some(ownsOrganization)) {
+    throw new AuthRuleError(
+      'userId',
+      'That person is the only owner. Make somebody else an owner first.',
+      'staff.error.lastOwner',
+    );
+  }
+  const orphaned = input.storeIds.filter(
+    (storeId) => administers(target, storeId) && !others.some((seat) => administers(seat, storeId)),
+  );
+  if (orphaned.length > 0 && !managesOrganization(actor)) {
+    throw new AuthRuleError(
+      'userId',
+      'That person is the only administrator of a store, so their access to it cannot be taken away.',
+      'staff.error.lastAdministrator',
+    );
+  }
+  return orphaned.filter((storeId) => !actor.storeIds.includes(storeId));
 }
 
 /**

@@ -308,7 +308,7 @@ export const platformManifest: ModuleManifest = {
       key: 'store.read',
       label: 'Open the store admin',
       description:
-        'Get into this store at all, and see the sections that belong to no single area — Home, Growth, Markets, Finance and Analytics. Without it the menu has nothing in it to open.',
+        'Get into this store at all, and see its Home. Without it the menu has nothing in it to open.',
       categories: ['store', 'organization'],
     },
     {
@@ -336,7 +336,7 @@ export const platformManifest: ModuleManifest = {
       key: 'analytics.read',
       label: 'View reports and dashboards',
       description:
-        'Open Analytics and read the numbers behind the store — sales over time, where visitors came from, what sold. Reading only: nothing here changes an order, a product or a price.',
+        'Open Analytics and Growth and read the numbers behind the store — sales over time, where visitors came from, what sold. Reading only: nothing here changes an order, a product or a price.',
       categories: ['point-of-sale', 'store', 'organization'],
     },
     {
