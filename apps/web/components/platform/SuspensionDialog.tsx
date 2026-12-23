@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { Banner, BlockStack, Modal, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { setTenancySuspension, type SuspensionResult } from '../../app/actions/platform-tenancy';
+import { unansweredKey } from '../../lib/content-attempt';
 
 export interface SuspensionTarget {
   readonly subject: 'stores' | 'users';
@@ -46,7 +47,7 @@ export function SuspensionDialog({
       const result = await setTenancySuspension(target.subject, target.id, {
         suspend: target.suspend,
         reason,
-      });
+      }).catch((error: unknown) => ({ ok: false as const, message: unansweredKey(error) }));
       if (!result.ok) {
         setFailure(result);
         return;

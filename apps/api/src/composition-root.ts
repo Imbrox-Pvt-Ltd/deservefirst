@@ -100,7 +100,14 @@ import { SqlDeploymentRepository } from './functions/infrastructure';
 import { BillingService } from './billing/application';
 import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
-import { Mailer, createMailTransport } from './core/mail';
+import {
+  Mailer,
+  MailQueue,
+  MailSealer,
+  SqlMailMessageRepository,
+  createMailTransport,
+  mailConfigFromEnv,
+} from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
@@ -116,7 +123,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
-import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -426,6 +433,8 @@ export interface Platform {
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
+  /** What became of each email, for operators. */
+  readonly mailMessages: SqlMailMessageRepository;
   readonly verification: VerificationService;
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
@@ -2490,25 +2499,55 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * everything else that starts up — not the first time somebody requests a
    * password reset and waits for a message that was never going anywhere.
    */
-  const mailer = new Mailer(
-    createMailTransport({
-      env: config.env,
-      transport: process.env.MAIL_TRANSPORT,
-      smtpHost: process.env.SMTP_HOST,
-      smtpPort: process.env.SMTP_PORT,
-      smtpSecure: process.env.SMTP_SECURE,
-      smtpUsername: process.env.SMTP_USERNAME,
-      smtpPassword: process.env.SMTP_PASSWORD,
-      fromName: process.env.MAIL_FROM_NAME,
-      fromEmail: process.env.MAIL_FROM_EMAIL,
-    }),
-    {
-      newId: () => newRequestId(),
-      now: () => new Date(),
-      warn: (message) => console.warn(`WARN [Mailer] ${message}`),
-      info: (message) => console.log(`INFO [Mailer] ${message}`),
-    },
-  );
+  const mailPorts = {
+    newId: () => newRequestId(),
+    now: () => new Date(),
+    warn: (message: string) => console.warn(`WARN [Mailer] ${message}`),
+    info: (message: string) => console.log(`INFO [Mailer] ${message}`),
+  };
+  /** Set below, once the service exists. The queue only needs it later. */
+  let invitationService: InvitationService | null = null;
+  const mailTransport = createMailTransport(mailConfigFromEnv(process.env, config.env));
+  const mailMessages = new SqlMailMessageRepository(query);
+  const outgoing =
+    mailTransport.mode === 'smtp'
+      ? new MailQueue(
+          mailMessages,
+          mailTransport,
+          new MailSealer(sessionSecret),
+          {
+            ...mailPorts,
+            inBackground: (work) => withRequestContext(platformContext(), work),
+            onFailed: async ({ kind, metadata, code }) => {
+              // `unconfirmed` may have arrived, so that invitation stays open.
+              if (kind !== 'invitation' || code === 'unconfirmed') return;
+              await invitationService?.emailFailed(
+                metadata.organizationId as OrganizationId,
+                metadata.membershipId ?? '',
+              );
+            },
+          },
+        )
+      : mailTransport;
+  const mailQueue = outgoing instanceof MailQueue ? outgoing : null;
+  const mailer = new Mailer(outgoing, mailPorts);
+  if (mailQueue) {
+    // Named here rather than in a manifest: they exist only with a mail server.
+    jobs.register({
+      key: 'platform.mail-deliver',
+      label: 'Deliver email',
+      schedule: '* * * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.tick(),
+    });
+    jobs.register({
+      key: 'platform.mail-purge',
+      label: 'Remove old email records',
+      schedule: '23 3 * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.purge(),
+    });
+  }
 
   /**
    * Email confirmation and password reset.
@@ -2522,11 +2561,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     {
       findUserByEmail: async (email) => {
         const user = await identity.findUserByEmail(email);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       findUserById: async (id) => {
         const user = await identity.findUserById(id);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
       markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
@@ -2621,6 +2660,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    mailMessages,
     hooks,
     adCampaigns,
     ads: adService,
@@ -2679,7 +2719,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     })(),
     invitations: (() => {
       const repository = new SqlInvitationRepository(executor, dialect);
-      return new InvitationService(
+      invitationService = new InvitationService(
         {
           newId: () => randomUUID(),
           now: () => new Date(),
@@ -2704,6 +2744,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           hasPassword: (userId) => repository.hasPassword(userId),
           setPassword: (userId, hash) => repository.setPassword(userId, hash),
           emailOf: (userId) => repository.emailOf(userId),
+          localeOf: (userId) => repository.localeOf(userId),
           activeMembers: (organizationId) => repository.activeMembers(organizationId),
           rolesThatManageUsers: (organizationId) => repository.rolesThatManageUsers(organizationId),
           removeRoleAssignments: (organizationId, userId) =>
@@ -2714,6 +2755,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         },
         mailer,
       );
+      return invitationService;
     })(),
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
@@ -2722,13 +2764,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           handle: entry.storeHandle ?? '',
           name: entry.storeName ?? '',
         })),
-      apps: async (partnerId) =>
-        (await appService.appsForPartner(partnerId)).map((entry) => ({
+      // A module that is off is not found: its hit would open a screen that refuses.
+      apps: async (partnerId) => {
+        for (const id of ['apps', 'developer']) {
+          if (!(await moduleState.isEnabledPlatformWide(id))) return [];
+        }
+        return (await appService.appsForPartner(partnerId)).map((entry) => ({
           id: entry.id,
           name: entry.name,
           handle: (entry as { handle?: string }).handle,
-        })),
+        }));
+      },
       catalogs: async (partnerId) => {
+        if (!(await moduleState.isEnabledPlatformWide('catalogs'))) return [];
         const page = await new CatalogService(
           new SqlCatalogRepository(executor, partnerId, dialect),
         ).list({});
@@ -2869,6 +2917,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       repository: tenancyRecords,
       modules: () =>
         registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleReleases: (storeId) => moduleState.releasesFor(storeId),
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: async (storeId) => {
@@ -3428,6 +3477,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ],
     routes,
     shutdown: async () => {
+      await mailQueue?.stop();
       await pool.end();
     },
   };

@@ -1,10 +1,10 @@
--- 0013 · storefront menu translations
+-- 0012 · storefront menu translations
 --
 -- Applied once, in order, and never edited afterwards: the runner stores this
 -- file's checksum and refuses to continue if it changes.
 --
 -- Lane: fix-storefront-2. A menu's title and item labels in the store's other
--- languages. Additive only.
+-- languages. Additive only. 0011 is private-store’s.
 
 CREATE TABLE IF NOT EXISTS `menus_translations` (
   `id` VARCHAR(64) NOT NULL,

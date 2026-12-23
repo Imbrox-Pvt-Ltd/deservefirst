@@ -107,6 +107,17 @@ test('anything not named clears pages, a table invented tomorrow included', () =
 });
 
 /**
+ * The mail queue writes by message id, outside any store's request. A write
+ * that names no store clears every store, so one password reset would have
+ * emptied every cache, once for each step of its delivery.
+ */
+test('sending an email clears nobody\u2019s pages', () => {
+  const step = { table: 'mail_messages', inserts: false, parameters: ['msg_1'] };
+  assert.deepEqual(storesChangedBy(step, null, () => false), []);
+  assert.equal(storesChangedBy({ ...step, table: 'invented' }, null, () => false), 'all');
+});
+
+/**
  * Read by the storefront and exempt all the same. Each is read only for the
  * visitor it belongs to, or only by a preview, and neither is ever kept.
  * Adding a line here is a claim that no shared page prints the table.
@@ -191,10 +202,9 @@ test('a page kept while a site was open is never found once it is private', asyn
   );
   const ask = () => handler.handle({ host: 'a', path: '/', query: '', method: 'GET' }).catch(() => null);
   await ask();
+  assert.equal(asked.length, 1, 'an open site looks for one');
   // Another process made the change: nothing here was told to clear anything.
   closed = true;
   await ask();
-  // A private site may skip the cache altogether; it may never ask for that page.
-  assert.ok(asked.length > 0);
-  assert.ok(!asked.slice(1).includes(asked[0]));
+  assert.equal(asked.length, 1, 'a private site is answered before any kept page is looked for');
 });

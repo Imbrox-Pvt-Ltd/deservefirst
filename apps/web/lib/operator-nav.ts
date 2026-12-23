@@ -10,6 +10,8 @@
 
 export interface OperatorDestination {
   readonly id: string;
+  /** The rail's drawing for it, by its name in the kit. */
+  readonly icon: string;
   readonly labelKey: string;
   /** The landing page's one line on what the screen is for. */
   readonly helpKey: string;
@@ -19,10 +21,10 @@ export interface OperatorDestination {
 }
 
 export const OPERATOR_DESTINATIONS: readonly OperatorDestination[] = [
-  { id: 'modules', labelKey: 'page.modules', helpKey: 'platform.home.modules', path: '/platform/modules', permission: 'platform.modules.manage' },
-  { id: 'stores', labelKey: 'platform.nav.stores', helpKey: 'platform.home.stores', path: '/platform/stores', permission: 'platform.stores.read' },
-  { id: 'users', labelKey: 'platform.nav.users', helpKey: 'platform.home.users', path: '/platform/users', permission: 'platform.users.read' },
-  { id: 'apps', labelKey: 'nav.section.apps', helpKey: 'platform.home.apps', path: '/platform/apps', permission: 'platform.apps.suspend' },
-  { id: 'reviews', labelKey: 'page.scopeRequests', helpKey: 'platform.home.reviews', path: '/platform/reviews', permission: 'platform.apps.review' },
-  { id: 'explorer', labelKey: 'page.apiExplorer', helpKey: 'platform.home.explorer', path: '/platform/explorer', permission: 'platform.modules.manage' },
+  { id: 'modules', icon: 'settings', labelKey: 'page.modules', helpKey: 'platform.home.modules', path: '/platform/modules', permission: 'platform.modules.manage' },
+  { id: 'stores', icon: 'store', labelKey: 'platform.nav.stores', helpKey: 'platform.home.stores', path: '/platform/stores', permission: 'platform.stores.read' },
+  { id: 'users', icon: 'team', labelKey: 'platform.nav.users', helpKey: 'platform.home.users', path: '/platform/users', permission: 'platform.users.read' },
+  { id: 'apps', icon: 'apps', labelKey: 'nav.section.apps', helpKey: 'platform.home.apps', path: '/platform/apps', permission: 'platform.apps.suspend' },
+  { id: 'reviews', icon: 'privacy', labelKey: 'page.scopeRequests', helpKey: 'platform.home.reviews', path: '/platform/reviews', permission: 'platform.apps.review' },
+  { id: 'explorer', icon: 'customer-events', labelKey: 'page.apiExplorer', helpKey: 'platform.home.explorer', path: '/platform/explorer', permission: 'platform.modules.manage' },
 ];

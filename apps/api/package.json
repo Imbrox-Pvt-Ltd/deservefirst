@@ -12,8 +12,9 @@
   "dependencies": {
     "@deservefirst/config": "workspace:*",
     "@deservefirst/contracts": "workspace:*",
+    "fastify": "^5.2.0",
     "mysql2": "^3.11.0",
-    "fastify": "^5.2.0"
+    "nodemailer": "10.6.8"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

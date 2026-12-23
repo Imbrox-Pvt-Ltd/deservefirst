@@ -18,7 +18,7 @@
 import type { UserId } from '@deservefirst/contracts';
 
 import type { Mailer } from '../../core/mail';
-import { passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
+import { mailLanguage, passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
 import {
   checkPasswordPolicy,
   expiryFor,
@@ -51,9 +51,16 @@ export interface VerificationTokenRepository {
   revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<number>;
 }
 
+export interface Addressee {
+  readonly id: UserId;
+  readonly email: string;
+  /** The language they are written to in. */
+  readonly locale: string;
+}
+
 export interface VerificationIdentity {
-  findUserByEmail(email: string): Promise<{ id: UserId; email: string } | null>;
-  findUserById(id: UserId): Promise<{ id: UserId; email: string } | null>;
+  findUserByEmail(email: string): Promise<Addressee | null>;
+  findUserById(id: UserId): Promise<Addressee | null>;
   updatePasswordHash(userId: UserId, passwordHash: string): Promise<void>;
   markEmailVerified(userId: UserId, at: Date): Promise<void>;
 }
@@ -87,10 +94,12 @@ export class VerificationService {
    * Retiring first is what stops a mailbox accumulating working keys: asking
    * twice should leave one live link, not two.
    */
-  private async issue(userId: UserId, email: string, purpose: TokenPurpose): Promise<void> {
+  private async issue(user: Addressee, purpose: TokenPurpose): Promise<void> {
+    const { id: userId, email } = user;
     await this.tokens.revokeOutstanding(userId, purpose);
 
     const now = this.ports.now();
+    const expiresAt = expiryFor(purpose, now);
     const secret = generateToken(32);
 
     await this.tokens.create({
@@ -100,22 +109,25 @@ export class VerificationService {
       // Only the hash. The plaintext exists once, in the message below.
       tokenHash: hashToken(secret),
       status: 'pending',
-      expiresAt: expiryFor(purpose, now),
+      expiresAt,
       usedAt: null,
       createdAt: now,
     });
 
     const url = verificationUrl({ baseUrl: this.ports.baseUrl(), purpose, token: secret });
     const brand = this.ports.brandName();
+    const language = mailLanguage(user.locale);
 
     const template =
       purpose === 'password-reset'
         ? passwordResetTemplate({
+            language,
             brand,
             url,
             expiresInMinutes: Math.round(TOKEN_TTL_SECONDS['password-reset'] / 60),
           })
         : verifyEmailTemplate({
+            language,
             brand,
             url,
             expiresInHours: Math.round(TOKEN_TTL_SECONDS['email-verification'] / 3600),
@@ -126,6 +138,7 @@ export class VerificationService {
       subject: template.subject,
       html: template.html,
       text: template.text,
+      expiresAt,
       metadata: { kind: purpose, userId },
     });
   }
@@ -135,7 +148,7 @@ export class VerificationService {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new VerificationError('No such account.');
 
-    await this.issue(user.id, user.email, 'email-verification');
+    await this.issue(user, 'email-verification');
     await this.ports.audit({
       action: 'auth.email_verification.sent',
       userId: user.id,
@@ -171,7 +184,7 @@ export class VerificationService {
     }
 
     try {
-      await this.issue(user.id, user.email, 'password-reset');
+      await this.issue(user, 'password-reset');
     } catch (error) {
       // Not thrown on: an error only a registered address can cause tells a
       // stranger which addresses are registered.

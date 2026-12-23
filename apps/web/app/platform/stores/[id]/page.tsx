@@ -4,10 +4,9 @@
  * Layer: web.
  */
 
-import { notFound } from 'next/navigation';
-
 import { ErrorState } from '../../../../components/ErrorState';
 import { PlatformStoreDetail } from '../../../../components/platform/PlatformStoreDetail';
+import { StoreNotFound } from '../../../../components/platform/StoreNotFound';
 import { apiFetch, isNotFound, refusal } from '../../../../lib/api';
 import { inOperatorsWords } from '../../../../lib/module-names';
 import { formatMoment, type PlatformStoreDetailDto } from '../../../../lib/platform-tenancy';
@@ -26,6 +25,7 @@ export default async function PlatformStorePage({ params }: { params: Promise<{ 
     return (
       <PlatformStoreDetail
         canManage={session?.permissions.includes('platform.stores.manage') ?? false}
+        canRelease={session?.permissions.includes('platform.modules.manage') ?? false}
         store={{
           ...data,
           modules: inOperatorsWords(data.modules, translatorFor(locale)),
@@ -35,7 +35,7 @@ export default async function PlatformStorePage({ params }: { params: Promise<{ 
       />
     );
   } catch (error) {
-    if (isNotFound(error)) notFound();
+    if (isNotFound(error)) return <StoreNotFound />;
     return (
       <ErrorState
         pageTitle="platform.stores.title"

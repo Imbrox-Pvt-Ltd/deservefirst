@@ -102,7 +102,7 @@ export function mayVisit(
  */
 export function isMachinePath(path: string): boolean {
   return (
-    /\.(atom|xml|json|js|rss|txt)$/i.test(path) ||
+    /\.(atom|xml|json|js|rss|txt|ico)$/i.test(path) ||
     /^\/(search\/suggest|recommendations\/|variants\/)/.test(path)
   );
 }

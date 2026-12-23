@@ -17,6 +17,7 @@ import { listModules } from '../../fitness/src/structure.mjs';
 import { dbSync } from '../src/db-sync.mjs';
 import { sanitiseBodies } from '../src/sanitise-bodies.mjs';
 import { smoke } from '../src/smoke.mjs';
+import { installDefaultThemes, printDefaultThemes } from '../src/default-theme.mjs';
 import { listModuleStates, setModuleState } from '../src/module-state.mjs';
 import { writeApiDocument } from '../src/api-docs.mjs';
 import {
@@ -27,6 +28,7 @@ import {
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
 import { createOperator, promptPassword } from '../src/create-operator.mjs';
+import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
@@ -114,11 +116,13 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
   ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--prompt] [--add]
+  ${cyan('mail:test')} <address>       Send one email now and say how far it got  [--lang=fr]
   ${cyan('theme:check')} <dir>   What in this theme will not run here, and why
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
   ${cyan('storefront:objects')}      The object reference, generated from the drops
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
   ${cyan('theme:upgrade-starter')}   Bring installed starter themes up to this checkout ${dim('(reports)')}  [--write] [--store=id]
+  ${cyan('theme:default')}          Give the default theme to stores that have none ${dim('(reports)')}  [--write] [--store=handle]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
   ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
@@ -474,6 +478,23 @@ switch (command) {
     }
     break;
   }
+  case 'theme:default': {
+    try {
+      const known = /^--(write|store=.+|url=.+)$/;
+      const wrong = args.find((arg) => !known.test(arg));
+      // A typo in --store must not become every store.
+      if (wrong) throw new Error(`Unknown option "${wrong}". Usage: theme:default [--write] [--store=handle] [--url=]`);
+      const write = args.includes('--write');
+      const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+      const report = await installDefaultThemes(ROOT, { write, store: option('store'), url: option('url') });
+      printDefaultThemes(report, write);
+      process.exit(report.some((entry) => entry.problem) ? 1 : 0);
+    } catch (error) {
+      console.error(red(`\ntheme:default failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
   case 'theme:upgrade-starter': {
     try {
       const write = args.includes('--write');
@@ -627,10 +648,15 @@ switch (command) {
       .then((states) => {
         console.log(`\n${cyan('Module availability')}\n`);
         for (const state of states) {
-          const label = state.enabled ? green('enabled ') : red('DISABLED');
+          const label =
+            state.releaseState === 'selected'
+              ? yellow('selected stores')
+              : state.enabled
+                ? green('enabled        ')
+                : red('DISABLED       ');
           const origin = state.decided ? '' : dim('  (no decision recorded)');
           console.log(`  ${label}  ${state.moduleId}${origin}`);
-          if (state.reason) console.log(dim(`             ${state.reason}`));
+          if (state.reason) console.log(dim(`                   ${state.reason}`));
         }
         console.log('');
       })
@@ -640,6 +666,9 @@ switch (command) {
       });
     break;
   }
+  case 'mail:test':
+    await runMailTest(args);
+    break;
   case 'smoke': {
     const flag = (name) => {
       const found = args.find((arg) => arg.startsWith(`--${name}=`));
