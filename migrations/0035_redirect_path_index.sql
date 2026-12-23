@@ -1,4 +1,4 @@
--- 0032 · redirect path index
+-- 0035 · redirect path index
 --
 -- Applied once, in order, and never edited afterwards: the runner stores this
 -- file's checksum and refuses to continue if it changes.
