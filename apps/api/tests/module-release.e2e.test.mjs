@@ -266,7 +266,8 @@ suite('a module release over HTTP', () => {
   test('how the install is built is for people who have signed in', async () => {
     for (const path of ['modules', 'hooks', 'routes', 'settings', 'permissions']) {
       assert.equal((await as({}).get(`/platform/${path}`)).status, 401, path);
-      assert.ok(ok(await us.get(`/platform/${path}`)).length > 0, path);
+      const said = ok(await us.get(`/platform/${path}`));
+      assert.ok((said.declared ?? said).length > 0, path);
     }
     // Read before sign-in, and by whoever builds against the API.
     for (const path of ['/auth/methods', '/platform/openapi.json']) {
