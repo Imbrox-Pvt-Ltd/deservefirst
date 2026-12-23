@@ -314,6 +314,7 @@ import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
   FileDelivery,
+  MAX_LEFT_BEHIND,
   FileService,
   createServingGate,
   withCurrentVersions,
@@ -365,6 +366,7 @@ const JOB_WORK: Readonly<
       query: Query;
       pageService: PageService;
       blogPostService: BlogPostService;
+      removeLeftBehind: () => Promise<unknown>;
     }) => StoreWork
   >
 > = {
@@ -388,6 +390,18 @@ const JOB_WORK: Readonly<
         .where('scheduled_at', '<=', new Date())
         .get(),
     run: () => pageService.publishDue(),
+  }),
+  /** Bytes of deleted files that storage refused to remove at the time. */
+  'files.remove-left-behind': ({ query, removeLeftBehind }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('files', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNotNull('deleted_at')
+        .where('status', '<>', 'removed')
+        .get(),
+    run: removeLeftBehind,
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -692,6 +706,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  /** What the public file route remembers about a store. */
+  const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -703,6 +719,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        leftBehind: {
+          forgetServed: (id) => cache.forget([servedKey(id)]),
+          // eslint-disable-next-line no-console
+          warn: (message, error) => console.warn(message, error),
+        },
         emit: async (type, payload) => {
           await events.emit(type, payload as never);
         },
@@ -875,9 +896,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .first();
         return row ? String(row.status) : null;
       },
+      leftBehind: async (storeId) => {
+        const files = await new SqlFileRepository(executor, storeId, dialect).leftBehind(MAX_LEFT_BEHIND + 1);
+        return files.length > MAX_LEFT_BEHIND ? null : files.map((file) => file.storageKey);
+      },
+      isLeftBehind: (storeId, key) => new SqlFileRepository(executor, storeId, dialect).isLeftBehind(key),
       remember: (storeId, ttlSeconds, compute) =>
         cache.wrap(
-          cache.keyFor(storeId as StoreId, 'files-served'),
+          servedKey(storeId),
           { ttlSeconds, tags: [cacheTags.settings(storeId as StoreId)] },
           compute,
         ),
@@ -2771,7 +2797,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService }), {
+        await runInStores(work({
+          executor, query, pageService, blogPostService,
+          removeLeftBehind: () =>
+            makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
+        }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3355,6 +3385,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         resizesImages: fileDelivery.resizes,
         limits: uploadLimits,
         spool: uploadSpool,
+        storeIsPrivate: async (storeId) =>
+          (await moduleState.isEnabledForStore(storeId as StoreId, 'storefront')) &&
+          (await accessFor(storeId).get()).state === 'private',
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>

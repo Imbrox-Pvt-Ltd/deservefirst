@@ -45,7 +45,7 @@ import {
   type UploadLimits,
 } from '../domain';
 import type { FileChanges, FileQuery, SqlFileRepository } from '../infrastructure/sql-file.repository';
-import type { FileUsage, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
+import type { FileUsage, LeftBehind, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
 
 /** A file as the admin needs it: the row, plus where the bytes answer. */
 export interface FileView extends StoredFile {
@@ -84,6 +84,7 @@ export interface FileServicePorts {
   readonly limits?: UploadLimits;
   /** Holds a video while it is replaced. */
   readonly spool?: UploadSpool;
+  readonly leftBehind?: LeftBehind;
   readonly emit?: (
     type: 'files.file.uploaded' | 'files.file.replaced' | 'files.file.deleted',
     payload: Readonly<Record<string, unknown>>,
@@ -274,11 +275,11 @@ export class FileService {
       /**
        * The row failed, so the bytes must go.
        *
-       * Best-effort on purpose: if the cleanup ALSO fails there is nothing
-       * useful left to do, and throwing the cleanup's error would replace the
-       * real reason the upload failed with a second, less relevant one.
+       * If the cleanup ALSO fails it is only logged: there is no row to try
+       * again from, nobody was ever given the address, and throwing it would
+       * replace the real reason the upload failed.
        */
-      await this.storage.delete(this.storeId, key).catch(() => undefined);
+      await this.storage.delete(this.storeId, key).catch((failure) => this.stillStored(id, failure));
       throw error;
     }
     await this.ports.emit?.('files.file.uploaded', { fileId: id, mimeType: created.mimeType });
@@ -314,7 +315,9 @@ export class FileService {
     try {
       await this.write(file.storageKey, contents.body, contents.mimeType);
       await this.commit(file, { contents: facts }, async () => {
-        if (previous) await this.write(file.storageKey, previous, file.mimeType);
+        // Deleted meanwhile: neither the new bytes nor the old may come back.
+        if ((await this.files.get(id).catch(() => file)) === null) await this.erase(file, true);
+        else if (previous) await this.write(file.storageKey, previous, file.mimeType);
       });
     } finally {
       if (previous && !Buffer.isBuffer(previous)) await previous.discard();
@@ -386,18 +389,54 @@ export class FileService {
    * image" rather than forgetting it existed. The bytes do not, because the
    * merchant asked for them to be gone and leaving them in the bucket while
    * telling somebody they were deleted is the lie §4.7 is about.
+   *
+   * The row goes first and is what stops the address, so storage refusing is
+   * not a reason to tell the merchant this failed. The bytes are tried again.
    */
   async remove(id: string): Promise<void> {
     const file = await this.existing(id);
 
     await this.files.softDelete(id);
-    try {
-      await this.storage.delete(this.storeId, file.storageKey);
-    } catch {
-      // The row is already gone from every view. An orphaned object is a
-      // cleanup job's problem, not a reason to tell the merchant this failed.
-    }
+    await this.ports.leftBehind?.forgetServed(this.storeId);
+    await this.erase(file);
     await this.ports.emit?.('files.file.deleted', { fileId: id });
+  }
+
+  /** The bytes of a file whose row is deleted. True when they are gone. */
+  private async erase(file: StoredFile, cameBack = false): Promise<boolean> {
+    try {
+      if (cameBack) {
+        await this.files.markBytes(file.id, 'removing');
+        await this.ports.leftBehind?.forgetServed(this.storeId);
+      }
+      await this.storage.delete(this.storeId, file.storageKey);
+      await this.files.markBytes(file.id, 'removed');
+      return true;
+    } catch (error) {
+      this.stillStored(file.id, error);
+      return false;
+    }
+  }
+
+  private stillStored(id: string, error: unknown): void {
+    this.ports.leftBehind?.warn(`[files] storage did not remove deleted file ${id} of store ${this.storeId}`, error);
+  }
+
+  /**
+   * Tries again to remove what storage kept. One that fails goes to the back of
+   * the line, so a few that never succeed do not hold up the rest.
+   */
+  async removeLeftBehind(limit = 1000): Promise<{ removed: number; failed: number }> {
+    let removed = 0;
+    let failed = 0;
+    for (const file of await this.files.leftBehind(limit)) {
+      if (await this.erase(file)) removed += 1;
+      else {
+        failed += 1;
+        await this.files.markBytes(file.id, 'removing');
+      }
+    }
+    return { removed, failed };
   }
 
   /** Each on its own, so one that is already gone does not keep the rest. */

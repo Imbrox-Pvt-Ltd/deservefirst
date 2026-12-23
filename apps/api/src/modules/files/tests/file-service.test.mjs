@@ -50,6 +50,7 @@ function setup({ quota = null, usage = [] } = {}) {
       return true;
     },
     async softDelete(id) { rows.delete(id); },
+    async markBytes() {},
     async list({ ids } = {}) { return [...rows.values()].filter((row) => !ids?.in || ids.in.includes(row.id)); },
     async totalBytes() { return [...rows.values()].reduce((sum, row) => sum + row.sizeBytes, 0); },
   };
@@ -276,10 +277,12 @@ test('the gate asks the database once for a page of pictures, and the platform s
     enabledPlatformWide: async () => platform,
     enabledForStore: async () => { queries += 1; return true; },
     storeStatus: async () => { queries += 1; return status; },
+    leftBehind: async () => { queries += 1; return []; },
+    isLeftBehind: async () => { queries += 1; return false; },
     remember: async (id, _seconds, compute) => held.get(id) ?? held.set(id, await compute()).get(id),
   });
-  for (let index = 0; index < 30; index += 1) assert.equal(await gate('s1'), 'open');
-  assert.equal(queries, 2);
+  for (let index = 0; index < 30; index += 1) assert.equal(await gate('s1', `files/${index}.png`), 'open');
+  assert.equal(queries, 3);
   platform = false;
   assert.equal(await gate('s1'), 'off');
   platform = true;

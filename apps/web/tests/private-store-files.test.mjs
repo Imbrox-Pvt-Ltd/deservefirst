@@ -26,10 +26,10 @@ const told = () => all('Text').filter((props) => props.children === 'access.file
 
 const access = (state) => ({ access: { state, hasPassword: true, message: null, version: 1 } });
 const library = (storeIsPrivate) => ({
-  locale: 'en', canManage: true, usedInChoices: [], storeIsPrivate,
+  locale: 'en', canManage: true, usedInChoices: [],
   view: { query: '', kind: '', size: '', usedIn: '', alt: '', sort: 'newest', layout: 'list', status: 'ready', page: 1 },
   files: { items: [], total: 0, page: 1, pageSize: 50 },
-  limits: { usedBytes: 0, quotaBytes: null, maxBytes: 1, maxVideoBytes: 1, types: [] },
+  limits: { usedBytes: 0, quotaBytes: null, maxBytes: 1, maxVideoBytes: 1, types: [], storeIsPrivate },
 });
 
 test('the store access card says it while the store is private', async () => {

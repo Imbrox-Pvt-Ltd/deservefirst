@@ -86,7 +86,7 @@ export class FileDelivery {
 
   async deliver(request: DeliveryRequest): Promise<Delivery> {
     assertObjectPath(request.storeId, request.key);
-    const state = await this.gate(request.storeId);
+    const state = await this.gate(request.storeId, request.key);
     if (state !== 'open') {
       // Never stored: a shared cache would go on refusing after it reopens.
       return {
