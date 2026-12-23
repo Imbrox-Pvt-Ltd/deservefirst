@@ -10,7 +10,8 @@
  * Layer: web.
  */
 
-import { apiFetch } from '../../../../lib/api';
+import { ErrorState } from '../../../../components/ErrorState';
+import { apiFetch, refusal } from '../../../../lib/api';
 import { PartnerApps } from '../../../../components/PartnerApps';
 import type { AppScopeDto, PartnerAppDto } from '../../../../lib/types';
 
@@ -27,8 +28,17 @@ export default async function DeveloperAppsPage({
   // apps that already exist.
   try {
     apps = (await apiFetch<PartnerAppDto[]>(`/partners/${orgId}/apps`)).data;
-  } catch {
-    apps = [];
+  } catch (error) {
+    // Not an empty list, which would tell somebody with apps that they have none
+    // and offer a form the API refuses.
+    return (
+      <ErrorState
+        pageTitle="nav.developer.apps"
+        title="error.load"
+        resource="error.resource.apps"
+        {...refusal(error)}
+      />
+    );
   }
   try {
     scopes = (await apiFetch<AppScopeDto[]>('/oauth/scopes')).data;

@@ -8,6 +8,8 @@
  */
 
 import { PartnerThemes } from '../../../../components/PartnerThemes';
+import { SectionNotAvailable } from '../../../../components/SectionNotAvailable';
+import { moduleIsOff } from '../../../../lib/shell-modules';
 
 export default async function PartnerThemesPage({
   params,
@@ -15,5 +17,6 @@ export default async function PartnerThemesPage({
   params: Promise<{ partnerId: string }>;
 }) {
   const { partnerId } = await params;
+  if (await moduleIsOff(partnerId, 'distribution')) return <SectionNotAvailable titleKey="themes.title" />;
   return <PartnerThemes partnerId={partnerId} />;
 }
