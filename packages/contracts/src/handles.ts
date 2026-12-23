@@ -10,6 +10,7 @@
  *
  * Shared by the API, which stores it, and the admin, which shows it while a
  * title is typed. An address that exists is never spelled again.
+ * Layer: contracts (pure).
  */
 
 /** What the column holds. Counted in bytes as well: encoded in a link, one letter may be nine characters. */
