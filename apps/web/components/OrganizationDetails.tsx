@@ -119,6 +119,7 @@ export function OrganizationDetails({
   orgRoles = [],
   grantable = [],
   holding = [],
+  backTo,
 }: {
   readonly profile: OrganizationProfileDto;
   readonly members: readonly OrganizationMemberDto[];
@@ -139,6 +140,8 @@ export function OrganizationDetails({
   readonly grantable?: readonly { key: string; label: string; description: string }[];
   /** What the viewer holds. They cannot grant beyond it, and the boxes say so. */
   readonly holding?: readonly string[];
+  /** The settings this screen was opened from; it stands outside every store. */
+  readonly backTo?: string;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -259,7 +262,11 @@ export function OrganizationDetails({
     });
 
   return (
-    <Page title={t('organization.title')} subtitle={t('organization.subtitle')}>
+    <Page
+      title={t('organization.title')}
+      subtitle={t('organization.subtitle')}
+      backAction={backTo ? { content: t('nav.store.settings'), url: backTo } : undefined}
+    >
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>

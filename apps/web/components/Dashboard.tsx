@@ -152,7 +152,7 @@ function SetupGuide({
 
           <BlockStack gap="200">
             {steps.map((step) => (
-              <InlineStack key={step.id} gap="300" blockAlign="start">
+              <InlineStack key={step.id} gap="300" blockAlign="start" wrap={false}>
                 {/*
                   * A drawn mark rather than an emoji or an icon font: this has
                   * to read the same on every platform, and it is the only thing

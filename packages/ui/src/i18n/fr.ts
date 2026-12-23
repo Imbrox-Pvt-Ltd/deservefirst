@@ -1041,11 +1041,11 @@ export const FR: Catalogue = {
    * « Tout est sélectionné » n’accorde rien ; et là où un participe est
    * nécessaire, il porte sur un mot fixe (« élément »), pas sur le nom inséré.
    */
-  'list.empty': 'Pas encore de {plural}.',
-  'list.empty.filtered': 'Pas de {plural} correspondant à ces filtres.',
+  'list.empty': 'La liste des {plural} est vide.',
+  'list.empty.filtered': 'Rien dans la liste des {plural} ne correspond à ces filtres.',
   'list.search': 'Rechercher des {plural}',
   'list.filters.add': 'Ajouter un filtre…',
-  'list.empty.search.title': 'Pas de {plural} dans les résultats',
+  'list.empty.search.title': 'Aucun résultat parmi les {plural}',
   'list.empty.search.description': 'Modifiez les filtres ou le terme recherché',
   'list.filters.clearAll': 'Tout effacer',
   'list.selected.all': 'Tout est sélectionné ({count} {plural})',
@@ -1573,7 +1573,7 @@ export const FR: Catalogue = {
   'product.metafields.failed': 'Ces champs personnalisés n’ont pas pu être enregistrés.',
   'settings.general.languages': 'Langues',
   'settings.general.languages.help':
-    'Les langues dans lesquelles cette boutique publie. Les produits, les pages et les collections peuvent être traduits dans chacune d’elles.',
+    'Les langues dans lesquelles cette boutique publie. Ce que vous écrivez peut être traduit dans chacune d’elles.',
   'settings.general.languages.default': 'par défaut',
   'product.translations.title': 'Traductions',
   'product.translations.none':
@@ -2135,7 +2135,7 @@ export const FR: Catalogue = {
 
   'settings.policies.title': 'Politiques de la boutique',
   'settings.policies.help':
-    'Votre thème y renvoie depuis le pied de page et au moment du paiement. Une politique que vous n’avez pas rédigée est omise plutôt que liée à une page vide.',
+    'Votre thème peut y renvoyer, par exemple depuis le pied de page. Une politique que vous n’avez pas rédigée est omise plutôt que liée à une page vide.',
   'settings.policies.saveFailed': 'Cela n’a pas été enregistré',
   'settings.policies.published': 'Sur votre boutique en ligne',
   'settings.policies.unwritten': 'Non rédigée',
@@ -2901,6 +2901,7 @@ export const FR: Catalogue = {
   'setup.payments.description': 'Choisissez comment vos clients vous paient avant d’ouvrir.',
   'setup.domain.label': 'Ajoutez un domaine personnalisé',
   'setup.domain.description': 'Une adresse à votre nom, que l’on reconnaît et qui inspire confiance.',
+  'chrome.allSettings': 'Tous les paramètres',
   'setup.openStore.label': 'Ouvrir votre boutique',
   'setup.openStore.description': 'Elle reste privée d’ici là. Ensuite, tout le monde peut voir ce que vous avez publié.',
   'setup.writePage.label': 'Rédigez une page À propos',

@@ -7,10 +7,10 @@
  * Layer: ui.
  */
 
-import { BlockStack, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
+import { BlockStack, Button, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
 import { TextField } from '../kit/TextField';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
@@ -62,6 +62,9 @@ export function SettingsScreen({
    * link somebody shares carry somebody else's half-typed search.
    */
   const [filter, setFilter] = useState('');
+  /** On a narrow screen the rail stands in front of the section until asked for. */
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => setChoosing(false), [activeSection]);
   const term = filter.trim().toLowerCase();
 
   /**
@@ -85,6 +88,12 @@ export function SettingsScreen({
     <Page fullWidth title={title} backAction={{ content: t('chrome.close'), onAction: onClose }}>
       <Layout>
         <Layout.Section variant="oneThird">
+          <div className="df-settings__all">
+            <Button fullWidth pressed={choosing} onClick={() => setChoosing(!choosing)}>
+              {t('chrome.allSettings')}
+            </Button>
+          </div>
+          <div className={choosing ? 'df-settings__rail df-settings__rail--open' : 'df-settings__rail'}>
           <Card>
             <BlockStack gap="300">
               {/* Organisation scope sits above the store, as in the reference. */}
@@ -171,6 +180,7 @@ export function SettingsScreen({
               ) : null}
             </BlockStack>
           </Card>
+          </div>
         </Layout.Section>
 
         <Layout.Section>

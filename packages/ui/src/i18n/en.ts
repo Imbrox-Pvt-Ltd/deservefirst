@@ -1724,7 +1724,7 @@ export const EN: Catalogue = {
   'product.metafields.failed': 'Those custom fields could not be saved.',
   'settings.general.languages': 'Languages',
   'settings.general.languages.help':
-    'The languages this store publishes in. Products, pages and collections can be translated into each of them.',
+    'The languages this store publishes in. What you write can be translated into each of them.',
   'settings.general.languages.default': 'default',
   'product.translations.title': 'Translations',
   'product.translations.none':
@@ -2554,7 +2554,7 @@ export const EN: Catalogue = {
 
   'settings.policies.title': 'Store policies',
   'settings.policies.help':
-    'Your theme links to these from the footer and at checkout. A policy you have not written is left out rather than linked to an empty page.',
+    'Your theme can link to these, for example from the footer. A policy you have not written is left out rather than linked to an empty page.',
   'settings.policies.saveFailed': 'That did not save',
   'settings.policies.published': 'On your storefront',
   'settings.policies.unwritten': 'Not written',
@@ -3115,6 +3115,7 @@ export const EN: Catalogue = {
   'setup.payments.description': 'Choose how customers pay you before you open.',
   'setup.domain.label': 'Add a custom domain',
   'setup.domain.description': 'A branded address people can recognise and trust.',
+  'chrome.allSettings': 'All settings',
   'setup.openStore.label': 'Open your store',
   'setup.openStore.description': 'It is private until you do. Then everyone can see what you have published.',
   'setup.writePage.label': 'Write an About page',

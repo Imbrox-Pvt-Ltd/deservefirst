@@ -61,6 +61,32 @@ test('a list row is a link in its first cell, and settings rows are links', () =
   assert.ok(!hrefs(settings).includes('/settings/organization-details'));
 });
 
+test('on a phone the settings rail waits behind a button, and going somewhere closes it', async () => {
+  const at = (activeSection) => element(SettingsScreen, {
+    activeSection, title: 'x', storeName: 'Shop', storeCount: 1, organizationName: 'Org',
+    sectionHref: (id) => id, onNavigate() {}, onClose() {},
+  });
+  let show;
+  const Moving = () => { const [section, set] = require('react').useState('general'); show = set; return at(section); };
+  unmount = await mount(element(Moving));
+  const rail = () => under(document.body).map((node) => reactProps(node).className).find((name) => /^df-settings__rail/.test(name ?? ''));
+  assert.equal(rail(), 'df-settings__rail');
+  await act(() => reactProps(under(document.body).find((node) => node.nodeName === 'BUTTON' && node.textContent === 'All settings')).onClick());
+  assert.equal(rail(), 'df-settings__rail df-settings__rail--open');
+  await act(() => show('domains'));
+  assert.equal(rail(), 'df-settings__rail');
+});
+
+test('a list whose rows have no screen offers no link, and one reached from elsewhere leads back', () => {
+  const markup = renderToStaticMarkup(element(ListScreen, {
+    title: 'Messages', resourceName: { singular: 'message', plural: 'messages' }, views: [],
+    state: { query: require('@deservefirst/contracts').parseListQuery(new URLSearchParams()) },
+    connection: { nodes: [{ id: 'm1' }], pageInfo: {} }, columns: [{ id: 'id', title: 'Id', render: (row) => row.id }],
+    backAction: { content: 'Posts', url: '/posts' },
+  }));
+  assert.deepEqual(hrefs(markup), ['/posts']);
+});
+
 test('the buttons of a menu item take a second line rather than leave the screen', () => {
   const styles = readFileSync(new URL('../../../packages/ui/styles.css', import.meta.url), 'utf8');
   const rule = /\.df-menutree__actions \{([^}]*)\}/.exec(styles)[1];

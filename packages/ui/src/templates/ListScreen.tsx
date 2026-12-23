@@ -64,6 +64,8 @@ export interface ListScreenProps<T extends { id: string }> {
   readonly state: ListState;
   readonly loading?: boolean;
   readonly bulkActions?: readonly BulkAction[];
+  /** For a list that is reached from another screen rather than from the rail. */
+  readonly backAction?: { readonly content: string; readonly url: string };
   readonly primaryAction?: { label: string; onAction(): void };
   readonly secondaryActions?: readonly { label: string; onAction(): void }[];
   readonly onRowClick?: (row: T) => void;
@@ -91,6 +93,7 @@ export function ListScreen<T extends { id: string }>({
   state,
   loading = false,
   bulkActions = [],
+  backAction,
   primaryAction,
   secondaryActions = [],
   onRowClick,
@@ -154,6 +157,7 @@ export function ListScreen<T extends { id: string }>({
   return (
     <Page
       title={title}
+      backAction={backAction}
       primaryAction={primaryAction ? { content: primaryAction.label, onAction: primaryAction.onAction } : undefined}
       secondaryActions={secondaryActions.map((action) => ({
         content: action.label,

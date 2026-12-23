@@ -254,6 +254,7 @@ export function RedirectList({
   return (
     <Page
       title={t('redirect.page.title')}
+      backAction={{ content: t('nav.store.menus'), url: `/store/${handle}/content/menus` }}
       subtitle={t('redirect.page.subtitle')}
       primaryAction={{
         content: t('redirect.form.submit'),

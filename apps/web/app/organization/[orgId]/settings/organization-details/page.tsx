@@ -30,6 +30,7 @@ export default async function OrganizationDetailsPage({
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl());
   const { session } = read;
+  const store = session.stores.find((entry) => entry.id === session.storeId);
 
   let profile: OrganizationProfileDto;
   try {
@@ -131,6 +132,7 @@ export default async function OrganizationDetailsPage({
 
   return (
     <OrganizationDetails
+      backTo={store ? `/store/${store.handle}/settings/general` : undefined}
       orgRoles={orgRoles}
       grantable={grantable}
       holding={holding}

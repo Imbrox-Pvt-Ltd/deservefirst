@@ -116,6 +116,7 @@ export function CommentsList({
       <ListScreen<CommentRow>
         key={round}
         title={t('comments.title')}
+        backAction={{ content: t('articles.title'), url: `/store/${handle}/content/articles` }}
         resourceName={{ singular: t('comments.singular'), plural: t('comments.plural') }}
         connection={connection}
         columns={columns}
