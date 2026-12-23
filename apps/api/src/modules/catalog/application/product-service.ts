@@ -70,6 +70,15 @@ export interface ProductRepository {
   /** This product's fields in the store's other languages (**B51-004**). */
   translations?: ProductTranslationPort;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
+  /**
+   * Which of these ids are live products in this store.
+   *
+   * Optional so existing test doubles keep working. Collection membership
+   * asks this before it stores a product id: a missing method is a service
+   * that cannot verify its members, and that write refuses rather than
+   * storing a name it never looked up.
+   */
+  existingIds?(ids: readonly string[]): Promise<ReadonlySet<string>>;
   list(query: ListQuery): Promise<Connection<Product>>;
   insert(product: Product): Promise<Product>;
   update(product: Product, expectedVersion: number): Promise<Product>;
