@@ -18,6 +18,7 @@ import { ADDRESS_MAX, FORM_TEXT_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES } fr
 
 import { merchantOf } from './hostile-theme.mjs';
 import { startOwnApi } from './own-api.mjs';
+import { dropWorktreeDatabase } from './stack.mjs';
 
 const live = process.env.API_TEST_URL ? test : test.skip;
 const LIMIT_MS = 250;
@@ -100,7 +101,13 @@ before(async () => {
   cookie = merchant.session();
   await admin('PUT', '/storefront/access', { state: 'open' });
 }, { timeout: 180_000 });
-after(async () => { if (api) assert.equal(await api.stop(), 0, api.output()); });
+after(async () => {
+  if (!process.env.API_TEST_URL) return;
+  const code = await api?.stop();
+  // A megabyte at a time adds up: over 1 GB, which nothing reads afterwards.
+  await dropWorktreeDatabase('slow');
+  if (api) assert.equal(code, 0, api.output());
+}, { timeout: 60_000 });
 
 live('the measure sees a server that stands still', async () => {
   // A megabyte of JSON has to be read, and that is seen; nothing at all is not.
