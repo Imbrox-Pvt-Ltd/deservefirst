@@ -747,7 +747,10 @@ html.df-scheme-light .df-shell {
 
 .df-menutree__actions {
   display: flex;
-  flex: 0 0 auto;
+  /* The words are longer in other languages; on a phone they take a second line. */
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
 }
 

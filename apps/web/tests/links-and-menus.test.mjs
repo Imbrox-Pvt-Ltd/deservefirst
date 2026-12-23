@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
@@ -58,6 +59,13 @@ test('a list row is a link in its first cell, and settings rows are links', () =
   }));
   assert.ok(hrefs(settings).includes('/settings/policies'));
   assert.ok(!hrefs(settings).includes('/settings/organization-details'));
+});
+
+test('the buttons of a menu item take a second line rather than leave the screen', () => {
+  const styles = readFileSync(new URL('../../../packages/ui/styles.css', import.meta.url), 'utf8');
+  const rule = /\.df-menutree__actions \{([^}]*)\}/.exec(styles)[1];
+  assert.match(rule, /flex-wrap: wrap/);
+  assert.match(rule, /flex: 0 1 auto/, 'and it may be narrower than its words');
 });
 
 test('only a plain click is the application’s; the rest are the browser’s', () => {
