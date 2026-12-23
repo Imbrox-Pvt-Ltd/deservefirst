@@ -47,7 +47,7 @@ const FORMAT_VALUES = ['jpg', 'pjpg', 'png', 'webp'];
  * because themes chain it both ways: `product.featured_image | image_url` and
  * `settings.logo | image_url: width: 200`.
  */
-function imageUrl(base: string, value: unknown, named: Readonly<Record<string, unknown>>): string {
+export function imageUrl(base: string, value: unknown, named: Readonly<Record<string, unknown>>): string {
   const source =
     typeof value === 'string'
       ? value

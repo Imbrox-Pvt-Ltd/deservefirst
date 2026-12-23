@@ -156,6 +156,7 @@ import {
   defaultContext,
   resolveColorSettings,
   type RenderContext,
+  imageUrl,
 } from '../engine';
 import { resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
@@ -1358,6 +1359,7 @@ export class StorefrontHandler {
     }
 
     if (path === '/robots.txt') return this.robots(store);
+    if (path === '/favicon.ico') return this.favicon(store, input);
     // A closed shop's pages answer with the password page, so a list of their
     // addresses would be the one thing about it still public.
     if (store.closed && /^\/sitemap[._]/.test(path)) return text(404, 'Not found');
@@ -4144,6 +4146,29 @@ export class StorefrontHandler {
     return isNotModified(input, { etag, lastModified })
       ? { status: 304, headers, body: '', cacheKey: null }
       : { status: 200, headers, body, cacheKey: null };
+  }
+
+  /**
+   * The icon a browser asks for by itself, on every site, link tag or not.
+   *
+   * The theme's own `favicon` setting, or nothing: an empty answer rather than
+   * a missing page, so a site without one has no error in its console.
+   */
+  private async favicon(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
+    const { favicon } = await this.settingsFor(store);
+    const origin = originOf(input, (await store.data.shop()).domain);
+    const location = asSent(imageUrl(assetBases(origin).cdnBaseUrl, favicon, { width: 96 }));
+    return {
+      status: location === '' ? 204 : 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        ...(location === '' ? {} : { location }),
+        // Asked for by every page, and changed about once.
+        'cache-control': 'public, max-age=300',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   private async robots(store: ResolvedStore): Promise<StorefrontResponse> {
