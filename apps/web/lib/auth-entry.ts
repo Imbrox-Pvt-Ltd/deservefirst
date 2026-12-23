@@ -42,6 +42,9 @@ export const SIGN_IN_PATH = '/lookup';
 export const SESSION_COOKIE =
   process.env.NODE_ENV === 'production' ? '__Host-df_session' : 'df_session';
 
+/** The name it had before, cleared at the next sign-in or sign-out. */
+export const FORMER_SESSION_COOKIE = 'df_session';
+
 /**
  * A `returnPath` that is safe to redirect to, or null.
  *
