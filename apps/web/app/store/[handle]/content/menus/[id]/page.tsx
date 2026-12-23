@@ -38,7 +38,6 @@ export default async function MenuDetail({
         canManage={may('content.manage')}
         translations={translations}
         languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
-        readerLocale={session?.locale}
       />
     );
   } catch (error) {

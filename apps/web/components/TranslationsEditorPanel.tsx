@@ -27,13 +27,13 @@ import {
   Link,
   Text,
   TranslationsPanel,
-  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
+import { useLanguageName } from './LanguageNames';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -61,8 +61,6 @@ export interface TranslationsEditorPanelProps {
   readonly readOnly?: boolean;
   /** Where languages are added, for somebody who may open it. */
   readonly languagesUrl?: string;
-  /** The reader's own language, to name the others in. */
-  readonly readerLocale?: string;
   /**
    * Sends only what was typed. For a record with many separate texts: sending
    * the rest back would undo somebody else's work on them, and would call every
@@ -86,14 +84,12 @@ export function TranslationsEditorPanel({
   emptyKey = 'product.translations.none',
   readOnly = false,
   languagesUrl,
-  readerLocale,
   changedOnly = false,
   revision,
   children,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
-  const ownLocale = useLocale();
-  const reader = readerLocale ?? ownLocale;
+  const languageName = useLanguageName();
   const [languages, setLanguages] = useState(translations);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
@@ -234,7 +230,7 @@ export function TranslationsEditorPanel({
             {t('product.translations.title')}
           </Text>
           <Text as="p" tone="subdued" variant="bodySm">
-            {t(emptyKey, { language: localeName(languages.locales[0] ?? '', reader) })}
+            {t(emptyKey, { language: languageName(languages.locales[0] ?? '') })}
           </Text>
           {languagesUrl ? (
             <Text as="p" variant="bodySm">
@@ -249,7 +245,7 @@ export function TranslationsEditorPanel({
   return (
     <BlockStack gap="300">
       <TranslationsPanel
-        locales={languages.translatable.map((value) => ({ value, label: localeName(value, reader) }))}
+        locales={languages.translatable.map((value) => ({ value, label: languageName(value) }))}
         activeLocale={languages.locale}
         entries={languages.entries.map((entry) => ({
           field: entry.field,
@@ -293,20 +289,4 @@ export function TranslationsEditorPanel({
       </InlineStack>
     </BlockStack>
   );
-}
-
-/**
- * A language, named rather than coded.
- *
- * `Intl` rather than a table: the platform already ships a closed list of the
- * locales an install offers, and a second list of what to CALL them would be a
- * translation of its own to maintain. The code itself is the fallback.
- */
-export function localeName(locale: string, reader?: string): string {
-  if (locale === '') return '';
-  try {
-    return new Intl.DisplayNames(reader, { type: 'language', languageDisplay: 'standard' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
 }

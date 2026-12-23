@@ -34,7 +34,6 @@ export function MenuTranslations({
   translations,
   canManage,
   languagesUrl,
-  readerLocale,
 }: {
   /** As it was last saved. */
   readonly menu: MenuDetailDto;
@@ -43,7 +42,6 @@ export function MenuTranslations({
   readonly translations: ProductTranslationsDto;
   readonly canManage: boolean;
   readonly languagesUrl?: string;
-  readonly readerLocale?: string;
 }) {
   const t = useTranslate();
   const stored = pathsOf(menu.items);
@@ -55,7 +53,6 @@ export function MenuTranslations({
       emptyKey="menu.translations.none"
       readOnly={!canManage}
       languagesUrl={languagesUrl}
-      readerLocale={readerLocale}
       changedOnly
       revision={menu.version}
       labelFor={(field) =>

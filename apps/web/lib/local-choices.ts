@@ -9,6 +9,8 @@
  * Layer: web/lib.
  */
 
+import { LOCALES } from '@deservefirst/contracts';
+
 import type { StoreProfileDto } from './types';
 
 export interface Choice {
@@ -90,4 +92,10 @@ export function localChoices(
     currencies: named(choices.currencies, locale, 'currency'),
     countries: countryChoices(choices.countries, locale),
   };
+}
+
+/** Every language this install has, by its code, as it reads inside a sentence. */
+export function languageNames(locale: string): Record<string, string> {
+  const names = new Intl.DisplayNames(locale, { type: 'language', languageDisplay: 'standard' });
+  return Object.fromEntries(LOCALES.map(({ value }) => [value, names.of(value) ?? value]));
 }

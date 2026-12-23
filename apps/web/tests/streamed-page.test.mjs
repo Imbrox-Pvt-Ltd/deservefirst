@@ -168,3 +168,13 @@ test('no frame puts streamed content directly in an element (React issue 37584)'
     'wrap it in <StreamedContent>',
   );
 });
+
+test('no screen asks the browser what a language, zone or country is called', () => {
+  // Browsers carry other lists of names than the server's, so the two drawings
+  // differ and React rebuilds the page: in Safari, on every load.
+  const own = /AccountScreen\.tsx$/; // each language in its own words: the same in every list
+  const asking = under('apps/web/components', (name) => name.endsWith('.tsx'))
+    .filter((file) => !own.test(file))
+    .filter((file) => /Intl\.DisplayNames|timeZoneName/.test(readFileSync(join(ROOT, file), 'utf8')));
+  assert.deepEqual(asking, []);
+});

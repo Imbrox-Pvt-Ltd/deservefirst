@@ -221,9 +221,9 @@ test('translations: another language can be read without losing the first', asyn
 });
 
 test('translations: a language is named in the words of the reader', () => {
-  const { localeName } = source('components/TranslationsEditorPanel.tsx');
-  assert.equal(localeName('en-US', 'fr-CA'), 'anglais (États-Unis)');
-  assert.equal(localeName('en-US', 'en'), 'English (United States)');
+  const { languageNames } = source('lib/local-choices.ts');
+  assert.equal(languageNames('fr-CA')['en-US'], 'anglais (États-Unis)');
+  assert.equal(languageNames('en')['en-US'], 'English (United States)');
 });
 
 test('a form that goes clean does not speak for the one beside it', async () => {
