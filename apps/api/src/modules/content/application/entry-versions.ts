@@ -29,7 +29,7 @@ import type { FieldReader } from './custom-field-values';
 type Values = MetaobjectEntry['values'];
 
 /** Whatever order the parts of a value were kept in; a database may choose its own. */
-const same = (a: unknown, b: unknown): boolean => isDeepStrictEqual(a ?? null, b ?? null);
+export const sameValue = (a: unknown, b: unknown): boolean => isDeepStrictEqual(a ?? null, b ?? null);
 
 /**
  * An entry's values as a version keeps them.
@@ -51,7 +51,7 @@ export const movedKeys = (
   definition: Pick<MetaobjectDefinition, 'fields'>,
   before: Values,
   after: Values,
-): readonly string[] => definition.fields.map(({ key }) => key).filter((key) => !same(before[key], after[key]));
+): readonly string[] => definition.fields.map(({ key }) => key).filter((key) => !sameValue(before[key], after[key]));
 
 export interface RestoredValues {
   readonly values: Values;
@@ -81,7 +81,7 @@ export async function restoredValues(
 
   for (const field of definition.fields) {
     const was = version[field.key];
-    if (was === undefined || same(was, now[field.key])) continue;
+    if (was === undefined || sameValue(was, now[field.key])) continue;
     const value = asToday(field, was, check);
     // Neither brought back nor taken away by somebody who may not see which file it is.
     const hiddenFile = reader.canSeeFiles === false && (hasFile(field, was) || hasFile(field, now[field.key]));

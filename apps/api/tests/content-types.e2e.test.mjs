@@ -101,7 +101,10 @@ test('an author writes an entry and only an editor shows it to visitors', { skip
   const live = await ok(owner, 'PATCH', path, { version: entry.version, status: 'published' });
   assert.equal(await seen(entry.id), true);
   assert.equal((await author('PATCH', path, { version: live.version, status: 'draft' })).status, 403);
-  await ok(author, 'PATCH', path, { version: live.version, values: { name: 'Better pie' } });
+  const reworded = { version: live.version, values: { name: 'Better pie' } };
+  const kept = await author('PATCH', path, reworded);
+  assert.deepEqual([kept.status, kept.error.reason], [403, 'content.live.live']);
+  await ok(owner, 'PATCH', path, reworded);
   assert.equal(await seen(entry.id), true);
 });
 
@@ -187,7 +190,8 @@ test('deleting frees the names, needs the right count, and reaches no other stor
     assert.deepEqual([refused.status, refused.error.reason, refused.error.params.count], [422, 'content.error.typeInUse', 1]);
   }
 
-  await ok(author, 'DELETE', `/content/metaobjects/${entry.id}`);
+  assert.equal((await author('DELETE', `/content/metaobjects/${entry.id}`)).error.reason, 'content.live.live');
+  await ok(owner, 'DELETE', `/content/metaobjects/${entry.id}`);
   assert.deepEqual(await publishedEntries(query, HERE, [entry.id]), []);
   assert.equal((await newEntry(type.id, 'Pie')).handle, entry.handle);
 

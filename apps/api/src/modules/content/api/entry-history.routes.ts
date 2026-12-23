@@ -7,14 +7,18 @@
  * Layer: api.
  */
 
-import type { RouteDefinition } from '../../../core/http/controller';
+import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+
+import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
-import { actorOf } from './blog.routes';
+import { fieldValuesFrom } from './accept';
+import { actorOf, listingFrom } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 export function entryHistoryRoutes(
   services: ContentServices,
   toDto: (definition: MetaobjectDefinition, entry: MetaobjectEntry) => object,
+  templateIn: (request: RouteRequest) => Promise<string | null | undefined>,
 ): readonly RouteDefinition[] {
   const { metaobjects } = services;
   return [
@@ -41,14 +45,16 @@ export function entryHistoryRoutes(
     {
       method: 'POST',
       path: '/metaobjects/:id/duplicate',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       status: 201,
       handle: async (request) => {
-        const { name } = request.body;
+        const { name, values, seo } = request.body;
         const copy = await metaobjects.duplicateEntry(
           request.params.id!,
           actorOf(request),
           typeof name === 'string' ? name : undefined,
+          { values: fieldValuesFrom(values, 'values'), seo: listingFrom(seo), templateSuffix: await templateIn(request) },
         );
         return toDto(await metaobjects.getDefinition(copy.definitionId), copy);
       },

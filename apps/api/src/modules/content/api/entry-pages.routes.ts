@@ -8,7 +8,7 @@
 import type { RouteDefinition } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
-import { previewLink } from './blog.routes';
+import { actorOf, previewLink } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 export function entryPageRoutes(services: ContentServices): readonly RouteDefinition[] {
@@ -30,13 +30,13 @@ export function entryPageRoutes(services: ContentServices): readonly RouteDefini
       ...entryPermissions,
       load: (_request, id) => entryPages.entryListing(id),
       read: (_request, id) => entryPages.entrySeo(id),
-      write: (_request, id, fields) => entryPages.saveEntrySeo(id, fields),
+      write: (request, id, fields) => entryPages.saveEntrySeo(id, fields, actorOf(request)),
     }),
     ...translationRoutes({
       path: '/metaobjects/:id/translations',
       ...entryPermissions,
       read: (_request, id, locale) => entryPages.entryTranslations(id, locale),
-      write: (_request, id, locale, values) => entryPages.saveEntryTranslations(id, locale, values),
+      write: (request, id, locale, values) => entryPages.saveEntryTranslations(id, locale, values, actorOf(request)),
     }),
     ...seoRoutes({
       path: '/metaobject-definitions/:id/seo',

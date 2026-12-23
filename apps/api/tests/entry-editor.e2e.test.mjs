@@ -153,6 +153,35 @@ test('a fixed choice is translated in words of its own, and is still what lists 
   assert.equal((await ok('GET', at(easy, '/detail'))).entry.values.level, 'Easy');
 });
 
+test('an author changes drafts and hidden entries, and nothing of one that is live or scheduled', { skip }, async () => {
+  const live = await make({ name: 'Live', body: '<p>Live</p>' }, { status: 'published' });
+  const soon = await make({ name: 'Soon' }, { status: 'published', publishedAt: '2035-01-01T09:00' });
+  for (const [entry, reason] of [[live, 'content.live.live'], [soon, 'content.live.scheduled']]) {
+    const [version] = await ok('GET', at(entry, '/revisions'), undefined, author);
+    for (const [method, path, body] of [
+      ['PATCH', at(entry), { version: 1, values: { name: 'Mine' } }],
+      ['PATCH', at(entry), { version: 1, handle: `mine-${run}` }],
+      ['PATCH', at(entry), { version: 1, status: 'draft' }],
+      ['PATCH', at(entry, '/seo'), { title: 'Mine' }],
+      ['PATCH', at(entry, '/translations'), { locale: 'fr-FR', values: { 'values.name': 'Mien' } }],
+      ['POST', at(entry, `/revisions/${version.id}/restore`), {}],
+      ['DELETE', at(entry), undefined],
+    ]) {
+      const answer = await author(method, path, body);
+      assert.deepEqual([answer.status, answer.errors?.[0]?.reason], [403, reason], `${method} ${path}`);
+    }
+    const now = (await ok('GET', at(entry, '/detail'), undefined, author)).entry;
+    assert.deepEqual([now.version, now.values, now.handle], [1, entry.values, entry.handle]);
+    const copy = await ok('POST', at(entry, '/duplicate'), { values: { ...entry.values, name: 'Mine' }, seo: { title: 'Mine' } }, author);
+    assert.deepEqual([copy.status, copy.values.name], ['draft', 'Mine']);
+    await ok('DELETE', at(copy), undefined, author);
+  }
+  const hidden = await ok('PATCH', at(live), { version: 1, status: 'draft' });
+  const edited = await ok('PATCH', at(live), { version: hidden.version, values: { name: 'Mine now' } }, author);
+  assert.equal(edited.values.name, 'Mine now');
+  await ok('DELETE', at(live), undefined, author);
+});
+
 test('a copy is a draft, and a draft can be looked at by its link and by nothing else', { skip }, async () => {
   const entry = await make({ name: 'Soup', body: '<p>Hot words.</p>' }, { status: 'published' });
   const copy = await ok('POST', at(entry, '/duplicate'), { name: 'Copie de Soup' }, author);

@@ -133,7 +133,7 @@ test('restoring does not hide or move the date of an entry that is planned', asy
   const { service, write, versions } = await shop();
   const { id } = await write({ title: 'One' });
   await service.updateEntry(id, 1, { values: { title: 'Two' }, status: 'published', publishedAt: LATER }, EDITOR);
-  const { entry } = await service.restoreRevision(id, versions.at(-1).id, AUTHOR);
+  const { entry } = await service.restoreRevision(id, versions.at(-1).id, EDITOR);
   assert.deepEqual([entry.values.title, entry.status, entry.publishedAt], ['One', 'published', LATER]);
 });
 
@@ -236,7 +236,7 @@ function languagesOf({ service, seo, translations }) {
     read: (...asked) => pages.entryTranslations(...asked),
     write: (...asked) => pages.saveEntryTranslations(...asked),
   };
-  return { languages, redirects };
+  return { languages, redirects, pages };
 }
 
 test('words are translated by the rules of their field, and marked when the original moves', async () => {
@@ -299,4 +299,56 @@ test('a save of translations has one allowance of time, not one for each field',
   const allowance = t.mock.method(patterns, 'patternTime');
   await languages.write(id, 'fr', { 'values.title': 'Tarte', 'values.one': 'Un', 'values.two': 'Deux' });
   assert.equal(allowance.mock.callCount(), 1);
+});
+
+for (const [state, more] of [
+  ['live', { status: 'published' }],
+  ['scheduled', { status: 'published', publishedAt: LATER }],
+]) {
+  test(`somebody who may not publish changes nothing of a ${state} entry, and may copy it`, async () => {
+    const made = await shop({ history: {} });
+    const { service, write, rows, versions, listings, translations } = made;
+    const { languages, pages } = languagesOf(made);
+    const { id } = await write({ title: 'Pie' }, more);
+    const [first] = versions;
+    const before = structuredClone(rows.get(id));
+
+    const refused = { status: 403, reason: `content.live.${state}` };
+    await assert.rejects(service.updateEntry(id, 1, { values: { title: 'Cake' } }, AUTHOR), refused);
+    await assert.rejects(service.updateEntry(id, 1, { handle: 'cake' }, AUTHOR), refused);
+    // Told about the rule and not about the version, whoever saved in between.
+    await assert.rejects(service.updateEntry(id, 9, { status: 'draft' }, AUTHOR), refused);
+    await assert.rejects(service.restoreRevision(id, first.id, AUTHOR), refused);
+    await assert.rejects(service.deleteEntry(id, AUTHOR), refused);
+    await assert.rejects(pages.saveEntrySeo(id, { ...EMPTY_SEO, title: 'Mine' }, AUTHOR), refused);
+    await assert.rejects(languages.write(id, 'fr', { 'values.title': 'Tarte' }, AUTHOR), refused);
+    assert.deepEqual([rows.get(id), versions.length, listings.size, translations.rows.size], [before, 1, 0, 0]);
+
+    const copy = await service.duplicateEntry(id, AUTHOR, 'Mine');
+    assert.deepEqual([copy.status, copy.values.title], ['draft', 'Mine']);
+    await service.updateEntry(copy.id, 1, { values: { title: 'Mine 2' } }, AUTHOR);
+    await service.deleteEntry(copy.id, AUTHOR);
+    await service.updateEntry(id, 1, { values: { title: 'Cake' } }, EDITOR);
+  });
+}
+
+test('a hidden entry is an author’s to change again', async () => {
+  const { service, write } = await shop();
+  const { id } = await write({ title: 'Pie' }, { status: 'published' });
+  await service.updateEntry(id, 1, { status: 'draft' }, EDITOR);
+  assert.equal((await service.updateEntry(id, 2, { values: { title: 'Cake' } }, AUTHOR)).values.title, 'Cake');
+});
+
+test('what could not be saved over a live entry becomes a draft of its own, exactly as typed', async () => {
+  const { service, write, listings } = await shop({ fields: [
+    field('title'), field('photo', 'file_reference'), field('code', 'single_line_text', { uniqueValues: true }),
+  ] });
+  const { id } = await write({ title: 'Pie', photo: 'pic', code: 'A1' }, { status: 'published', seo: { title: 'Best pie', description: 'Warm' } });
+  const copy = await service.duplicateEntry(id, AUTHOR, undefined, {
+    // The photo was there already, so not being able to see files does not lose the text.
+    values: { title: 'My pie', photo: 'pic', code: 'A1' }, seo: { title: 'My best pie' },
+  });
+  assert.deepEqual([copy.values, copy.status], [{ title: 'My pie', photo: 'pic' }, 'draft']);
+  assert.deepEqual([listings.get(copy.id).title, listings.get(copy.id).description], ['My best pie', 'Warm']);
+  assert.equal((await service.duplicateEntry(id, AUTHOR, undefined, { values: { title: 'Pie', code: 'B2' } })).values.code, 'B2');
 });

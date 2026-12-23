@@ -40,12 +40,14 @@ import {
   assertSeoValid,
   EMPTY_SEO,
   markTranslationsOutdated,
+  mayPublish,
   readSeo,
   readTranslations,
   writeSeo,
   writeTranslations,
   redirectForHandleChange,
   type EntityTranslations,
+  type PublishRight,
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
@@ -91,11 +93,12 @@ import {
 } from '../domain';
 
 import { CONTENT_EVENTS } from '../events';
-import { publishNotAllowed, type Actor } from './blog-post-service';
+import { publishNotAllowed } from './blog-post-service';
 import {
   entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type EntryRevision, type PageAddresses,
 } from './content-type-ports';
-import { movedKeys, restoredValues, valuesMoved, versionValues } from './entry-versions';
+import { assertMayChangeEntry, type EntryActor } from './entry-live';
+import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
@@ -1098,7 +1101,6 @@ export class PolicyService {
 const CHOICES = 50;
 const SEARCHED = 500;
 
-const NOBODY: Actor = { userId: null };
 
 const labelOf = (definition: MetaobjectDefinition, entry: MetaobjectEntry): EntryLabel => ({
   id: entry.id,
@@ -1382,7 +1384,7 @@ export class MetaobjectService {
     values: Record<string, unknown>;
     templateSuffix?: string | null;
     seo?: TypedListing;
-  } & EntryVisibility, actor: Actor = NOBODY, copied: MetaobjectEntry['values'] = {}): Promise<MetaobjectEntry> {
+  } & EntryVisibility, actor: EntryActor, copied: MetaobjectEntry['values'] = {}): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
     const listing = input.seo && this.listingWith(EMPTY_SEO, input.seo);
 
@@ -1431,9 +1433,10 @@ export class MetaobjectService {
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
     } & EntryVisibility,
-    actor: Actor = NOBODY,
+    actor: EntryActor,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
+    this.assertMayChange(entry, actor);
     const listing = patch.seo && this.listingWith(await readSeo(this.extras.seo, id), patch.seo);
 
     const edited: MetaobjectEntry = {
@@ -1480,9 +1483,10 @@ export class MetaobjectService {
   async restoreRevision(
     id: string,
     revisionId: string,
-    actor: Actor = NOBODY,
+    actor: EntryActor,
   ): Promise<{ readonly entry: MetaobjectEntry; readonly definition: MetaobjectDefinition; readonly fieldsKept: readonly string[] }> {
     const { definition, entry } = await this.getEntry(id);
+    this.assertMayChange(entry, actor);
     const revision = await this.extras.history.find(id, revisionId);
     if (!revision) throw new PageRevisionNotFoundError(revisionId, 'entry');
 
@@ -1510,21 +1514,32 @@ export class MetaobjectService {
    *
    * A field whose values may not repeat starts empty in the copy, unless it has
    * to be filled in; then the refusal says so rather than the copy breaking the rule.
+   *
+   * `typed` is what somebody wrote over the entry and could not save there: it
+   * becomes the copy, under the name they gave it.
    */
-  async duplicateEntry(id: string, actor: Actor = NOBODY, name?: string): Promise<MetaobjectEntry> {
+  async duplicateEntry(id: string, actor: EntryActor, name?: string, typed: TypedEntry = {}): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
-    const values = shownValues(definition, entry.values);
-    for (const field of definition.fields) if (field.uniqueValues && !field.required) delete values[field.key];
+    const values = typed.values ? { ...typed.values } : shownValues(definition, entry.values);
+    for (const field of definition.fields) {
+      const taken = !typed.values || sameValue(values[field.key], entry.values[field.key]);
+      if (field.uniqueValues && !field.required && taken) delete values[field.key];
+    }
     const naming = definition.fields.find(({ key, type }) => key === definition.displayNameKey && type === 'single_line_text');
     const original = entryDisplayName(definition, entry);
-    if (naming && values[naming.key]) values[naming.key] = name?.trim() || `${original} copy`;
+    if (naming && !typed.values && values[naming.key]) values[naming.key] = name?.trim() || `${original} copy`;
 
+    // Checked first, so a refused listing leaves no copy behind.
+    const listing = this.listingWith(await readSeo(this.extras.seo, id), typed.seo ?? {});
     const copy = await this.createEntry(
-      { definitionId: definition.id, values, templateSuffix: entry.templateSuffix },
+      {
+        definitionId: definition.id,
+        values,
+        templateSuffix: typed.templateSuffix === undefined ? entry.templateSuffix : typed.templateSuffix,
+      },
       actor,
       entry.values,
     );
-    const listing = await readSeo(this.extras.seo, id);
     if (this.extras.seo && JSON.stringify(listing) !== JSON.stringify(EMPTY_SEO)) {
       // Another page's canonical address would tell search engines to ignore the copy.
       await writeSeo(this.extras.seo, copy.id, { ...listing, canonicalUrl: null }, 'content entries');
@@ -1582,6 +1597,11 @@ export class MetaobjectService {
     return due.length;
   }
 
+  /** Asked before anything about a stored entry changes, its listing and its languages too. */
+  assertMayChange(entry: MetaobjectEntry, actor: PublishRight): void {
+    assertMayChangeEntry(actor, entry, this.extras.now());
+  }
+
   isLive(entry: MetaobjectEntry): boolean {
     return isEntryLive(entry, this.extras.now());
   }
@@ -1591,7 +1611,7 @@ export class MetaobjectService {
     definition: MetaobjectDefinition,
     entry: MetaobjectEntry,
     write: () => Promise<MetaobjectEntry>,
-    { before, actor, restoredFrom = null }: { before: MetaobjectEntry | null; actor: Actor; restoredFrom?: number | null },
+    { before, actor, restoredFrom = null }: { before: MetaobjectEntry | null; actor: EntryActor; restoredFrom?: number | null },
   ): Promise<MetaobjectEntry> {
     const fields = definition.fields.map((field) => ({
       fieldKey: entryFieldKey(definition.id, field.key),
@@ -1611,7 +1631,7 @@ export class MetaobjectService {
   private async keepVersion(
     definition: MetaobjectDefinition,
     entry: MetaobjectEntry,
-    actor: Actor,
+    actor: EntryActor,
     restoredFromVersion: number | null,
   ): Promise<void> {
     try {
@@ -1655,8 +1675,9 @@ export class MetaobjectService {
     }
   }
 
-  async deleteEntry(id: string): Promise<void> {
+  async deleteEntry(id: string, actor: EntryActor): Promise<void> {
     const { definition, entry } = await this.getEntry(id);
+    this.assertMayChange(entry, actor);
     await this.entries.softDelete(id);
     await this.extras.index.clear([id]);
     await this.toolkit.emit(CONTENT_EVENTS.entryDeleted, {
@@ -1669,13 +1690,19 @@ export class MetaobjectService {
 /** The part of a search listing an entry's own save carries. */
 type TypedListing = { readonly title?: string | null; readonly description?: string | null };
 
+interface TypedEntry {
+  readonly values?: Readonly<Record<string, unknown>>;
+  readonly templateSuffix?: string | null;
+  readonly seo?: TypedListing;
+}
+
 /** Everything an entry points at, for a form to name. */
 export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) =>
   definition.fields.flatMap((field) => referencesIn(field.type, values[field.key]));
 
 /** Changing what readers see is `content.publish`, wherever it is done from. */
-function assertMayMove(before: MetaobjectEntry, after: MetaobjectEntry, actor: Actor): void {
-  if (actor.canPublish === false && movesVisibility(before, after)) throw publishNotAllowed();
+function assertMayMove(before: MetaobjectEntry, after: MetaobjectEntry, actor: EntryActor): void {
+  if (!mayPublish(actor) && movesVisibility(before, after)) throw publishNotAllowed();
 }
 
 /** A type that already has more fields than the limit may keep them, and gains none. */
@@ -1729,6 +1756,7 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
+export * from './entry-live';
 export * from './entry-versions';
 export * from './entry-page-service';
 export * from './menu-blog-service';

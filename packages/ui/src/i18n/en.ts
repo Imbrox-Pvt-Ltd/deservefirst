@@ -4653,6 +4653,7 @@ export const EN: Catalogue = {
     'Restoring brings back the fields only. The entry keeps its web address, its visibility, its date and its template. The version you leave is kept, so you can go back again.',
   'entryEditor.translations.none':
     'This store publishes in {language} only. Add another language in Settings to translate this entry.',
+  'entryEditor.keepAsDraft': 'Save my text as a new draft',
   'entryEditor.hide.title': 'Hide this entry?',
   'entryEditor.hide.action': 'Hide and save',
 };

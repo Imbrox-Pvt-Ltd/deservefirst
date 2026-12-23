@@ -34,14 +34,17 @@ test('a megabyte of Japanese is saved whole', async () => {
 
 test('a field with a name of the merchant’s own may be as long as the API lets it', async () => {
   const story = 'a'.repeat(1_000_000);
-  for (const [kind, ...args] of [
-    ['createEntry', 'd1'], ['translations', 'blog_posts', 'p1', 'fr'], ['policyTranslations', 'refund', 'fr'],
+  const fields = (story) => ({ story });
+  const patch = (story) => ({ values: { story } });
+  for (const [kind, ofStory, ...args] of [
+    ['entry', patch, target], ['entry', patch, null], ['entryCopy', patch, 'e1'],
+    ['translations', fields, 'blog_posts', 'p1', 'fr'], ['policyTranslations', fields, 'refund', 'fr'],
   ]) {
-    api(() => ({ id: 'e1' }));
-    assert.equal((await saveLongText('shop', kind, ...args, { story })).ok, true, kind);
-    assert.equal(asked[0].body.values.story, story, kind);
-    api(() => ({ id: 'e1' }));
-    assert.equal((await saveLongText('shop', kind, ...args, { story: story.repeat(2) })).reason, 'error.textTooLong', kind);
+    api(({ method }) => (method === 'GET' ? null : { id: 'e1' }));
+    assert.equal((await saveLongText('shop', kind, ...args, ofStory(story), null)).ok, true, kind);
+    assert.equal(asked.find(({ method }) => method !== 'GET').body.values.story, story, kind);
+    api(({ method }) => (method === 'GET' ? null : { id: 'e1' }));
+    assert.equal((await saveLongText('shop', kind, ...args, ofStory(story.repeat(2)), null)).reason, 'error.textTooLong', kind);
     assert.equal(asked.length, 0, kind);
   }
 });

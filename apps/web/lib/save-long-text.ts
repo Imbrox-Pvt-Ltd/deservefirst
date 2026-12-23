@@ -13,7 +13,7 @@ import { tooLongIn, tooLongReason } from '@deservefirst/contracts';
 import type { LongSaves } from '../app/store/[handle]/save/route';
 
 /** These hand over the fields alone. The API gets them as `values`, and measures them by that name. */
-const FIELDS_ALONE: ReadonlySet<keyof LongSaves> = new Set(['createEntry', 'translations', 'policyTranslations']);
+const FIELDS_ALONE: ReadonlySet<keyof LongSaves> = new Set(['translations', 'policyTranslations']);
 
 type Rest<T> = T extends (handle: string, ...rest: infer R) => unknown ? R : never;
 

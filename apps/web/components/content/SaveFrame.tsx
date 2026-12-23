@@ -54,6 +54,7 @@ export function SaveFrame({
   removed = [],
   readOnly = false,
   locked,
+  remedy,
   onSave,
   onDiscard,
   onReload,
@@ -70,6 +71,8 @@ export function SaveFrame({
   readOnly?: boolean;
   /** Why, when it is this record and not the content as a whole. */
   locked?: LockedReach;
+  /** A way on from a refusal that pressing Save again cannot settle. */
+  remedy?: { readonly content: string; onAction(): void };
   onSave(): void;
   onDiscard(): void;
   onReload(): void;
@@ -121,6 +124,12 @@ export function SaveFrame({
                     </Button>
                   </div>
                 </>
+              ) : remedy ? (
+                <div>
+                  <Button size="slim" disabled={saving} onClick={remedy.onAction}>
+                    {remedy.content}
+                  </Button>
+                </div>
               ) : refusal.field && refusal.field !== 'seo' && !refusal.again ? null : (
                 retry(refusal.again ?? onSave, refusal.reason)
               )}

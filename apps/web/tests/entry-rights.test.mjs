@@ -8,19 +8,20 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { all, api, element, mount, one, source } from './mount.mjs';
+import { act, all, api, asked, element, mount, one, refuse, source } from './mount.mjs';
 import { definition, entry, props } from './entry-form.mjs';
 
 let leave = async () => {};
 afterEach(() => leave());
 
-const open = async (rights) => {
+const { MetaobjectEntryForm } = source('components/MetaobjectEntryForm.tsx');
+
+const open = async (rights, more = {}) => {
   api(() => entry);
-  leave = await mount(element(source('components/MetaobjectEntryForm.tsx').MetaobjectEntryForm, { ...props, definition, rights }));
-  const button = (words) => all('Button', ({ children }) => children === words)[0];
+  leave = await mount(element(MetaobjectEntryForm, { ...props, definition, rights, entry: { ...entry, ...more } }));
   return {
     actions: one('Page').secondaryActions.map(({ content }) => content),
-    shows: !button('cms.schedule.set').disabled,
+    shows: !all('Button', ({ children }) => /^cms\.schedule\.(set|edit)$/.test(children))[0].disabled,
     types: all('TextField', ({ label }) => /Name/.test(label)).every(({ disabled }) => !disabled),
     told: all('Banner', ({ title }) => title === 'cms.readOnly.title').length === 1,
   };
@@ -37,3 +38,36 @@ for (const [who, rights, expected] of [
     assert.deepEqual(await open(rights), expected);
   });
 }
+
+for (const [state, publishedAt] of [['live', '2020-01-01T00:00:00.000Z'], ['scheduled', '2090-01-01T00:00:00.000Z']]) {
+  test(`an author sees a ${state} entry read-only with the reason, before typing, and may copy it`, async () => {
+    const seen = await open({ manage: true, publish: false }, { status: 'published', publishedAt });
+    assert.deepEqual(seen, { actions: ['cms.preview', 'page.duplicate'], shows: false, types: false, told: true });
+    assert.ok(all('Text').some(({ children }) => children === `content.live.${state}`));
+  });
+
+  test(`an editor writes a ${state} entry as before`, async () => {
+    assert.deepEqual((await open({ manage: true, publish: true }, { status: 'published', publishedAt })).types, true);
+  });
+}
+
+test('an entry that went live while its author was writing keeps the text, and gives it to a new draft', async () => {
+  asked.length = 0;
+  api(({ path, method }) => {
+    if (method === 'PATCH') throw refuse(403, { code: 'forbidden', reason: 'content.live.live' });
+    return /duplicate/.test(path) ? { ...entry, id: 'copy' } : null;
+  });
+  leave = await mount(element(MetaobjectEntryForm, { ...props, rights: { manage: true, publish: false } }));
+  const name = () => one('TextField', ({ label }) => /Name/.test(label));
+  await act(() => name().onChange('Ann of Cork'));
+  await act(() => one('ContextualSaveBar').saveAction.onAction());
+  assert.equal(name().value, 'Ann of Cork');
+  assert.ok(all('Text').some(({ children }) => children === 'content.live.live'));
+
+  // Typed after the refusal, and still kept.
+  await act(() => name().onChange('Ann of Kerry'));
+  await act(() => one('Button', ({ children }) => children === 'entryEditor.keepAsDraft').onClick());
+  const [copy] = asked.filter(({ method }) => method === 'POST');
+  assert.equal(copy.path, '/content/metaobjects/e/duplicate');
+  assert.equal(copy.body.values.name, 'Ann of Kerry');
+});

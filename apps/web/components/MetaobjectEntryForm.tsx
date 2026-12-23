@@ -24,7 +24,7 @@ import {
 import { duplicateEntry, readEntryNames, readTranslations, restoreEntry } from '../app/actions/content-admin';
 import { deleteEntry } from '../app/actions/content-types';
 import {
-  listingForm, plainText, postVisibility, postVisibilityPatch,
+  listingForm, plainText, postVisibility, postVisibilityPatch, rightsOver,
   type ContentRights, type ListingForm, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -115,11 +115,15 @@ export function MetaobjectEntryForm({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   /** Fields a restore left as they were. */
   const [kept, setKept] = useState<readonly string[]>([]);
+  /** Published by somebody else while this person, who may not publish, was writing. */
+  const [wentLive, setWentLive] = useState(false);
   const [redirect, setRedirect] = useState(true);
   const [hiding, setHiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const locked = pending || !rights.manage;
+  const reach = record?.status !== 'published' ? 'draft' : base.visibility.state === 'visible' ? 'live' : 'scheduled';
+  const may = rightsOver(rights, reach);
+  const locked = pending || !may.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
   useUnsavedChanges(dirty);
   const leave = useLeave();
@@ -169,7 +173,10 @@ export function MetaobjectEntryForm({
         extra ? form.listing : null,
       ));
       if (result.data) setRecord(result.data);
-      if (!result.ok || !result.data) return setRefusal(result);
+      if (!result.ok || !result.data) {
+        if (record && result.reason?.startsWith('content.live.')) setWentLive(true);
+        return setRefusal(result);
+      }
 
       const saved = formOf(result.data, form.listing, clock.timeZone);
       setRefusal(null);
@@ -185,6 +192,20 @@ export function MetaobjectEntryForm({
       void after.refresh(record.id, shows && (!live || moved));
     });
   };
+
+  /** It went live while they were writing: the text becomes an entry of its own, which they may go on with. */
+  const keepAsDraft = () =>
+    startTransition(async () => {
+      const result = await attempt(() => saveLongText(handle, 'entryCopy', record!.id, {
+        values: form.values,
+        templateSuffix: form.templateSuffix || null,
+        seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null },
+      }));
+      if (!result.ok || !result.data) return setRefusal(result);
+      contentWasEdited();
+      setBase(form);
+      startTransition(() => router.push(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
+    });
 
   const discard = () => {
     setForm(base);
@@ -248,9 +269,10 @@ export function MetaobjectEntryForm({
                 : link
                   ? [{ content: t('page.viewOnStore'), url: link, external: true }]
                   : [{ content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]),
-              ...(rights.manage
+              // Copying changes nothing readers see, so it is offered whatever this one is.
+              ...(rights.manage ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }] : []),
+              ...(may.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('metaobject.entry.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -262,8 +284,11 @@ export function MetaobjectEntryForm({
         dirty={dirty}
         saving={pending}
         refusal={refusal}
+        // Made on each draw, so it keeps what is typed after the refusal too.
+        remedy={wentLive ? { content: t('entryEditor.keepAsDraft'), onAction: keepAsDraft } : undefined}
         outOfDate={after.outOfDate}
-        readOnly={!rights.manage}
+        readOnly={!may.manage}
+        locked={may.locked}
         // What shows this entry loses it, so whoever hides it is told where that is.
         onSave={live && form.visibility.state === 'hidden' && usedIn?.length !== 0 ? () => setHiding(true) : save}
         onDiscard={discard}
@@ -338,7 +363,7 @@ export function MetaobjectEntryForm({
                   descriptionAdvice={DESCRIPTION_ADVICE}
                   redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
                   disabled={locked}
-                  readOnly={!rights.manage}
+                  readOnly={!may.manage}
                   errorFor={errorFor}
                 />
               )}
@@ -347,7 +372,7 @@ export function MetaobjectEntryForm({
                 <TranslationsEditorPanel
                   translations={translations}
                   emptyKey="entryEditor.translations.none"
-                  readOnly={!rights.manage}
+                  readOnly={!may.manage}
                   changedOnly
                   revision={record.version}
                   labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
@@ -371,7 +396,7 @@ export function MetaobjectEntryForm({
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}
-                disabled={locked || !rights.publish}
+                disabled={locked || !may.publish}
                 error={errorFor('visibility')}
               />
 
@@ -407,7 +432,7 @@ export function MetaobjectEntryForm({
                   note={t('entryEditor.versions.note')}
                   clock={clock}
                   pending={pending}
-                  onRestore={rights.manage ? restore : undefined}
+                  onRestore={may.manage ? restore : undefined}
                   fieldLines={linesOf}
                 />
               ) : null}

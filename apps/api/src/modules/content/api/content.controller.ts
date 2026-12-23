@@ -676,12 +676,12 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobjects/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await metaobjects.deleteEntry(request.params.id!);
+        await metaobjects.deleteEntry(request.params.id!, actorOf(request));
         return { deleted: true };
       },
     },
     ...entryIndexRoutes(services),
-    ...entryHistoryRoutes(services, toEntryDto),
+    ...entryHistoryRoutes(services, toEntryDto, async (request) => (await visibilityOf(request)).templateSuffix),
     ...entryImportRoutes(services),
     ...entryPageRoutes(services),
   ]);

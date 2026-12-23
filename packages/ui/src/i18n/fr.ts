@@ -4463,6 +4463,7 @@ export const FR: Catalogue = {
     'La restauration ne rétablit que les champs. L’entrée conserve son adresse web, sa visibilité, sa date et son modèle. La version que vous quittez est conservée, vous pourrez donc y revenir.',
   'entryEditor.translations.none':
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette entrée.',
+  'entryEditor.keepAsDraft': 'Enregistrer mon texte dans un nouveau brouillon',
   'entryEditor.hide.title': 'Masquer cette entrée ?',
   'entryEditor.hide.action': 'Masquer et enregistrer',
 };

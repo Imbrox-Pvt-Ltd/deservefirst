@@ -334,6 +334,21 @@ export async function duplicateEntry(id: string, name: string): Promise<ContentR
   }
 }
 
+/** What somebody typed over an entry they may no longer change, as a draft of its own. */
+export async function copyTypedEntry(
+  handle: string,
+  id: string,
+  typed: Readonly<Record<string, unknown>>,
+): Promise<ContentResult<MetaobjectEntryDto>> {
+  const elsewhere = await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  try {
+    return { ok: true, data: await send<MetaobjectEntryDto>(`/content/metaobjects/${id}/duplicate`, 'POST', typed) };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
 /** The server decides what comes back: never the address, the visibility or the date. */
 export async function restoreEntry(
   id: string,
