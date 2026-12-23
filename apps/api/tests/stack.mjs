@@ -19,6 +19,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +75,16 @@ function urlWithDatabase(serverUrl, database) {
   return url.toString();
 }
 
+/** Every table the migrations create. */
+function migratedTables() {
+  const directory = join(ROOT, 'migrations');
+  const sql = readdirSync(directory)
+    .filter((name) => name.endsWith('.sql'))
+    .map((name) => readFileSync(join(directory, name), 'utf8'))
+    .join('\n');
+  return [...sql.matchAll(/^CREATE TABLE IF NOT EXISTS `(\w+)`/gim)].map((match) => match[1]);
+}
+
 /**
  * A database this worktree owns, provisioned if it does not exist yet.
  *
@@ -112,27 +123,29 @@ export async function worktreeDatabase(suffix = '') {
   }
 
   /**
-   * Provisioned on the strength of one table, not of a flag.
+   * Provisioned when a table is missing, not on the strength of a flag.
    *
    * `db:sync` is idempotent but takes seven seconds, which is too much to pay
-   * on every run — and a marker row recording "already done" would be a second
-   * source of truth about the schema, wrong the moment a manifest adds a table.
-   * Asking whether a table a suite needs is actually there is the cheap
-   * question with the honest answer.
+   * on every run, and a marker row saying "already done" would be a second
+   * source of truth about the schema. One table was asked for once, and every
+   * checkout that gained a table after its first run failed on it. The
+   * migrations name them all.
    */
   const pool = await createMysqlPool(target);
-  let provisioned = false;
+  let missing;
   try {
-    const [rows] = await pool.query("SHOW TABLES LIKE 'products'");
-    provisioned = rows.length > 0;
+    const [rows] = await pool.query('SHOW TABLES');
+    const present = new Set(rows.map((row) => String(Object.values(row)[0])));
+    missing = migratedTables().filter((table) => !present.has(table));
   } finally {
     await pool.end();
   }
 
-  if (!provisioned) {
-    console.log(`      (provisioning ${schema} — first run in this worktree)`);
+  if (missing.length > 0) {
+    console.log(`      (provisioning ${schema}: ${missing.length} tables to make)`);
     const { dbSync } = await import(join(ROOT, 'tools/platform-cli/src/db-sync.mjs'));
-    await dbSync(ROOT, { url: target });
+    // Its stores are the suites' own, so there is nothing to upgrade by hand.
+    await dbSync(ROOT, { url: target, seededNext: true });
   }
 
   return target;
