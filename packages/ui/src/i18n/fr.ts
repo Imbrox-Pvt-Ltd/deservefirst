@@ -3883,4 +3883,11 @@ export const FR: Catalogue = {
   'error.code.unauthenticated': 'Vous êtes déconnecté. Connectez-vous, puis réessayez.',
   'error.code.forbidden': 'Vous n’êtes pas autorisé à faire cela.',
   'error.code.internal': 'Un problème est survenu de notre côté. Réessayez dans un instant.',
+
+  // --- refusals of the blog-only screens, and disconnecting a domain ---
+  'domains.disconnect.title': 'Déconnecter {host} ?',
+  'domains.disconnect.primary': 'Les visiteurs qui utilisent cette adresse n’atteindront plus votre boutique. Elle restera accessible à l’adresse {address}.',
+  'domains.disconnect.verified': 'Les visiteurs qui utilisent cette adresse n’atteindront plus votre boutique. Ses autres adresses continuent de fonctionner.',
+  'domains.disconnect.pending': 'Cette adresse ne mène pas encore à votre boutique : rien ne change pour les visiteurs.',
+  'domains.disconnect.again': 'Pour la reconnecter, vous devrez ajouter un nouvel enregistrement DNS.',
 };

@@ -4075,4 +4075,11 @@ export const EN: Catalogue = {
   'error.code.unauthenticated': 'You are signed out. Log in and try again.',
   'error.code.forbidden': 'You are not allowed to do that.',
   'error.code.internal': 'Something went wrong on our side. Try again in a moment.',
+
+  // --- refusals of the blog-only screens, and disconnecting a domain ---
+  'domains.disconnect.title': 'Disconnect {host}?',
+  'domains.disconnect.primary': 'Visitors who use this address will no longer reach your store. Your store will be found at {address}.',
+  'domains.disconnect.verified': 'Visitors who use this address will no longer reach your store. Its other addresses keep working.',
+  'domains.disconnect.pending': 'This address does not lead to your store yet, so nothing changes for visitors.',
+  'domains.disconnect.again': 'To connect it again, you will have to add a new DNS record.',
 };

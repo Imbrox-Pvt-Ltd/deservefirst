@@ -30,6 +30,7 @@ import {
   Card,
   Divider,
   InlineStack,
+  Modal,
   Text,
   TextField,
   useTranslate,
@@ -68,6 +69,8 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
   /** Keyed by domain, because two checks can be in flight at once. */
   const [findings, setFindings] = useState<Record<string, DomainFinding>>({});
   const [pending, startTransition] = useFormWork(setError);
+  /** The domain somebody asked to disconnect, until they say yes or no. */
+  const [leaving, setLeaving] = useState<DomainDto | null>(null);
   useUnsavedChanges(host.trim() !== '');
   const t = useTranslate();
 
@@ -161,11 +164,44 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
           pending={pending}
           onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
           onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
-          onDisconnect={() => run(() => disconnectDomain(handle, domain.id))}
+          onDisconnect={() => setLeaving(domain)}
         />
       ))}
+
+      <Modal
+        open={leaving !== null}
+        destructive
+        title={t('domains.disconnect.title', { host: leaving?.host ?? '' })}
+        onClose={() => setLeaving(null)}
+        primaryAction={{
+          content: t('domains.disconnect'),
+          loading: pending,
+          disabled: pending,
+          onAction: () => {
+            const { id } = leaving!;
+            run(async () => {
+              const result = await disconnectDomain(handle, id);
+              // Closed either way: a refusal is said at the top of the screen.
+              setLeaving(null);
+              return result;
+            });
+          },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setLeaving(null) }}
+      >
+        <BlockStack gap="200">
+          <Text as="p">{t(effectOf(leaving), { address: platformHost })}</Text>
+          <Text as="p">{t('domains.disconnect.again')}</Text>
+        </BlockStack>
+      </Modal>
     </BlockStack>
   );
+}
+
+/** What visitors lose. Nothing, for a domain that never led here. */
+function effectOf(domain: DomainDto | null): string {
+  if (domain?.status !== 'verified') return 'domains.disconnect.pending';
+  return domain.role === 'primary' ? 'domains.disconnect.primary' : 'domains.disconnect.verified';
 }
 
 function DomainCard({
