@@ -25,6 +25,13 @@
  * `--url` (or `DF_LOAD_URL`) is required. A default port would measure whichever
  * API happened to be listening there.
  *
+ * A cell whose responses are not the scenario's expected status is not a
+ * measurement of that scenario. Preflight catches a dead server before any
+ * measuring starts; it cannot catch a limiter that begins refusing after the
+ * burst is spent. The table is still printed — the statuses are the evidence —
+ * and the process exits 1 so a 15,000 rps row of 429s cannot be copied as
+ * capacity.
+ *
  * Layer: tools.
  */
 
@@ -63,6 +70,23 @@ const DURATION_MS = Number(flag('duration', 10_000));
 const WARMUP_MS = Number(flag('warmup', 2_000));
 const TIMEOUT_MS = Number(flag('timeout', 30_000));
 const AS_JSON = process.argv.includes('--json');
+
+if (CONCURRENCY.length === 0) {
+  console.error('harness: --concurrency must name at least one positive integer.');
+  process.exit(2);
+}
+if (!Number.isFinite(DURATION_MS) || DURATION_MS <= 0) {
+  console.error('harness: --duration must be a positive number of milliseconds.');
+  process.exit(2);
+}
+if (!Number.isFinite(WARMUP_MS) || WARMUP_MS < 0) {
+  console.error('harness: --warmup must be zero or a positive number of milliseconds.');
+  process.exit(2);
+}
+if (!Number.isFinite(TIMEOUT_MS) || TIMEOUT_MS <= 0) {
+  console.error('harness: --timeout must be a positive number of milliseconds.');
+  process.exit(2);
+}
 
 /**
  * Generator threads.
@@ -372,4 +396,31 @@ if (AS_JSON) {
     );
   }
   for (const entry of unrunnable) console.log(`\nnot measured — ${entry.scenario}: ${entry.reason}`);
+}
+
+/**
+ * Preflight asked once. The measured cells are the rest of the story.
+ *
+ * A closed-loop generator against this API burns the per-address burst in
+ * milliseconds and then records the 429 path: thousands of requests per second,
+ * sub-millisecond percentiles, and an error column that already says 99%. The
+ * error column is honest. Exiting 0 after printing it is not — a reader, a
+ * script, or a later table copies the rps and leaves the errors behind.
+ */
+const spoiled = rows.filter(
+  (row) => row.requests === 0 || row.errorRate === null || row.errorRate > 0,
+);
+if (spoiled.length > 0) {
+  console.error(
+    `\nharness: ${spoiled.length} cell${spoiled.length === 1 ? '' : 's'} did not return the expected status.`,
+  );
+  console.error(
+    'A capacity figure that includes refused or failed requests is not a measurement of the scenario.',
+  );
+  for (const row of spoiled) {
+    console.error(
+      `  ${row.scenario} @ ${row.concurrency}: ${row.requests} requests, ${row.errorRate}% errors, statuses ${JSON.stringify(row.statuses)}`,
+    );
+  }
+  process.exit(1);
 }
