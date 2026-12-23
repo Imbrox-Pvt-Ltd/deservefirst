@@ -56,7 +56,7 @@ const forms = {
     field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'settings.policies.save', actions: 'policies',
   },
   'metaobject definition': {
-    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [], total: 0, pageInfo: {}, mayDelete: true, contentTypes: [] },
+    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [], total: 0, pageInfo: {}, contentTypes: [], canDefine: true, canAdd: true },
     field: 'metaobjects.column.name', save: 'kit.save', actions: 'custom-fields',
   },
   'metaobject entry': {

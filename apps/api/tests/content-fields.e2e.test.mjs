@@ -23,7 +23,7 @@ const SHOW = `<i id="own">{% assign f = article.metafields.f_${run} %}[{{ f.minu
 [{{ f.author.value.name.value }}][{{ f.author.value.system.handle }}][{% for p in f.people.value %}{{ p.name.value }};{% endfor %}{{ f.people.value.count }}]</i>`;
 
 test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
-  const api = await startOwnApi('fields');
+  const api = await startOwnApi('fields', { MAIL_TRANSPORT: 'memory' });
   t.after(() => api.stop());
   const ask = askerOf(api);
   const here = await merchantOf(ask, { storeId: HERE });
@@ -130,6 +130,28 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
     for (const id of [ann.id, bob.id]) {
       assert.ok((await ok('GET', `/content/metaobjects/${id}/usage`)).some((use) => use.id === core.id));
     }
+  });
+
+  await t.test('an author and an editor fill fields, only an administrator defines them, and a reader changes nothing', async () => {
+    const role = await ok('POST', '/auth/organization/roles', { name: `Reader ${run}`, permissions: ['store.read', 'content.read'] });
+    const { roles } = await ok('GET', '/auth/organization/users');
+    const join = async (preset) => {
+      const email = `${preset ?? 'reader'}-${run}@staff.test`;
+      const roleId = preset ? roles.find((one) => one.preset === preset).id : role.id;
+      await ok('POST', '/auth/organization/invitations', { email, roleId, storeIds: [HERE] });
+      const { messages } = await ok('GET', '/dev/mail?limit=100');
+      const token = /token=([\w-]+)/.exec(JSON.stringify(messages.find((mail) => JSON.stringify(mail.to).includes(email))))[1];
+      const password = 'a-perfectly-fine-passphrase';
+      await ask('127.0.0.1', '/2026-01/auth/invitations/accept', { method: 'POST', body: { token, password, firstName: 'A', lastName: 'B', locale: 'en' } });
+      return (await merchantOf(ask, { storeId: HERE, email })).admin;
+    };
+    const fill = async (say, value) => (await say('PATCH', path, { version: (await now()).version, fields: f({ minutes: value }) })).status;
+    const define = async (say) => (await say('POST', '/content/field-definitions', { owner: 'article', key: `by_${run}`, name: 'x', type: 'integer' })).status;
+    const [author, editor, reader] = [await join('blog-author'), await join('content-editor'), await join(null)];
+    assert.deepEqual([await fill(author, 11), await define(author)], [200, 403]);
+    assert.deepEqual([await fill(editor, 12), await define(editor)], [200, 403]);
+    assert.deepEqual([await fill(reader, 13), await define(reader)], [403, 403]);
+    assert.equal((await reader('GET', `/content/custom-fields/article/${made.id}`)).status, 200);
   });
 
   await t.test('a restore brings back what still exists, and names what it left', async () => {

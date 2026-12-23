@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MetaobjectDefinitionDetail } from '../../../../../../components/MetaobjectDefinitionDetail';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
-import { screenSession } from '../../../../../../lib/store-clock';
+import { currentSession } from '../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../lib/types';
 
 export default async function DefinitionDetail({
@@ -30,7 +30,8 @@ export default async function DefinitionDetail({
   try {
     // One call: the entry list already carries its definition, because rendering
     // entries without it would mean guessing which field names each row.
-    const [response, types, session] = await Promise.all([
+    const [session, response, types] = await Promise.all([
+      currentSession(),
       apiFetch<{
         definition: MetaobjectDefinitionDto;
         entries: MetaobjectEntryDto[];
@@ -38,7 +39,6 @@ export default async function DefinitionDetail({
         total: number;
       }>(withSearch(`/content/metaobject-definitions/${id}/entries`, place)),
       apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
-      screenSession(),
     ]);
 
     return (
@@ -48,8 +48,9 @@ export default async function DefinitionDetail({
         entries={response.data.entries}
         pageInfo={response.data.pageInfo}
         total={response.data.total}
-        mayDelete={session?.permissions.includes('content.definitions.manage') ?? false}
         contentTypes={types.data}
+        canDefine={session?.permissions.includes('content.definitions.manage') ?? false}
+        canAdd={session?.permissions.includes('content.manage') ?? false}
       />
     );
   } catch (error) {

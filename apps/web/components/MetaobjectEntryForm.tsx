@@ -25,7 +25,7 @@ import { saveLongText } from '../lib/save-long-text';
 import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
-import { useRefusalText, type Refusal } from './content/SaveFrame';
+import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
@@ -108,11 +108,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
       }
     >
       <BlockStack gap="400">
-        {rights.manage ? null : (
-          <Banner tone="info" title={t('cms.readOnly.title')}>
-            <Text as="p">{t('cms.readOnly.body')}</Text>
-          </Banner>
-        )}
+        {rights.manage ? null : <ReadOnlyNote />}
         {refusal ? (
           <Banner
             tone={refusal.conflict ? 'warning' : 'critical'}

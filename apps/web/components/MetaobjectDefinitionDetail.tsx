@@ -25,7 +25,7 @@ import type {
   MetaobjectFieldDto,
 } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
-import { useRefusalText } from './content/SaveFrame';
+import { ReadOnlyNote, useRefusalText } from './content/SaveFrame';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -55,7 +55,9 @@ export interface MetaobjectDefinitionDetailProps {
   readonly pageInfo: Connection<unknown>['pageInfo'];
   /** How many there are on every page together. */
   readonly total: number;
-  readonly mayDelete: boolean;
+  /** Whether this person may change the fields, and whether they may write entries. */
+  readonly canDefine: boolean;
+  readonly canAdd: boolean;
   /** Every content type here, for a field that points at an entry. */
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
 }
@@ -66,8 +68,9 @@ export function MetaobjectDefinitionDetail({
   entries,
   pageInfo,
   total,
-  mayDelete,
   contentTypes,
+  canDefine,
+  canAdd,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const go = useGuardedPush();
@@ -81,6 +84,7 @@ export function MetaobjectDefinitionDetail({
   const refusalText = useRefusalText();
   const [deleting, setDeleting] = useState(false);
   const here = `/store/${handle}/content/metaobjects`;
+  const fixed = pending || !canDefine;
   const locked = total > 0;
   const dirty =
     name !== definition.name ||
@@ -130,17 +134,15 @@ export function MetaobjectDefinitionDetail({
       }}
       primaryAction={{
         content: t('kit.save'),
-        disabled: !dirty,
+        disabled: !dirty || !canDefine,
         loading: pending,
         onAction: save,
       }}
       secondaryActions={[
-        {
-          content: t('metaobject.entry.add'),
-          onAction: () =>
-            go(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
-        },
-        ...(mayDelete ? [{ content: t('metaobject.type.delete'), onAction: () => setDeleting(true) }] : []),
+        ...(canAdd
+          ? [{ content: t('metaobject.entry.add'), onAction: () => go(`${here}/${definition.id}/entries/new`) }]
+          : []),
+        ...(canDefine ? [{ content: t('metaobject.type.delete'), onAction: () => setDeleting(true) }] : []),
       ]}
     >
       <BlockStack gap="400">
@@ -150,6 +152,7 @@ export function MetaobjectDefinitionDetail({
           </Banner>
         ) : null}
 
+        {canDefine ? null : <ReadOnlyNote />}
         {locked ? (
           <Banner tone="info" title={t(total === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: total })}>
             <Text as="p">{t('metaobject.locked.note')}</Text>
@@ -164,7 +167,7 @@ export function MetaobjectDefinitionDetail({
                 value={name}
                 autoComplete="off"
                 onChange={setName}
-                disabled={pending}
+                disabled={fixed}
               />
               <Select
                 label={t('metaobject.displayName')}
@@ -181,7 +184,7 @@ export function MetaobjectDefinitionDetail({
                   .map((field) => ({ label: field.name, value: field.key }))}
                 value={displayKey}
                 onChange={setDisplayKey}
-                disabled={pending}
+                disabled={fixed}
                 helpText={t('metaobject.displayName.help')}
               />
             </BlockStack>
@@ -192,7 +195,7 @@ export function MetaobjectDefinitionDetail({
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
               <Text as="h2" variant="headingSm">{t('metaobject.fields')}</Text>
-              <Button size="slim" onClick={addField} disabled={pending}>
+              <Button size="slim" onClick={addField} disabled={fixed}>
                 {t('metaobject.field.add')}
               </Button>
             </InlineStack>
@@ -209,7 +212,7 @@ export function MetaobjectDefinitionDetail({
                         label={t('metaobject.field.name')}
                         value={field.name}
                         autoComplete="off"
-                        disabled={pending}
+                        disabled={fixed}
                         onChange={(value) => patchField(index, { name: value })}
                       />
                     </Box>
@@ -220,7 +223,7 @@ export function MetaobjectDefinitionDetail({
                         autoComplete="off"
                         // Renaming a key on a saved field orphans every stored
                         // value under the old name.
-                        disabled={pending || existing}
+                        disabled={fixed || existing}
                         onChange={(value) => patchField(index, { key: value })}
                         /**
                          * `lower_snake_case` is the SHAPE the key must take, not
@@ -239,7 +242,7 @@ export function MetaobjectDefinitionDetail({
                           value,
                         }))}
                         value={field.type}
-                        disabled={pending || (locked && existing)}
+                        disabled={fixed || (locked && existing)}
                         onChange={(value) =>
                           patchField(index, { type: value as CustomFieldType })
                         }
@@ -254,7 +257,7 @@ export function MetaobjectDefinitionDetail({
                             ...contentTypes.map(({ id, name: label }) => ({ value: id, label })),
                           ]}
                           value={field.contentTypeId ?? ''}
-                          disabled={pending || (locked && existing && Boolean(field.contentTypeId))}
+                          disabled={fixed || (locked && existing && Boolean(field.contentTypeId))}
                           onChange={(contentTypeId) => patchField(index, { contentTypeId })}
                         />
                       </Box>
@@ -264,7 +267,7 @@ export function MetaobjectDefinitionDetail({
                   <Checkbox
                     label={t('metaobject.field.required')}
                     checked={field.required}
-                    disabled={pending || (locked && !existing)}
+                    disabled={fixed || (locked && !existing)}
                     onChange={(value) => patchField(index, { required: value })}
                   />
                 </BlockStack>
