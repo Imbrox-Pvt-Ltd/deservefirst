@@ -359,6 +359,27 @@ export const blogPostResource: ResourceDefinition = {
   permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
 };
 
+/** What a record was called before a rename; see `infrastructure/sql-earlier-handles.ts`. */
+export const earlierHandleResource: ResourceDefinition = {
+  name: 'EarlierHandle',
+  entity: 'EarlierHandle',
+  pluralName: 'EarlierHandles',
+  urlSegment: 'earlier-handles',
+  aggregateRoot: 'EarlierHandle',
+  fields: [
+    { name: 'id', type: 'id' },
+    { name: 'kind', type: 'string', required: true },
+    { name: 'scope', type: 'string', required: true },
+    { name: 'was', type: 'string', required: true },
+    { name: 'subjectId', type: 'string', required: true },
+    { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
+  ],
+  api: { graphql: false, rest: false, visibility: 'internal' },
+  screens: [],
+  permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
+};
+
 /**
  * A saved version of a post's content — the page's design, one entity along.
  *

@@ -25,6 +25,8 @@
  * Layer: api.
  */
 
+import { withParagraphs } from '@deservefirst/contracts';
+
 import {
   admitSubmission,
   HONEYPOT_FIELD,
@@ -577,7 +579,7 @@ async function policyAsPage(data: StorefrontData, handle: string) {
     id: policy.id,
     handle: policy.handle,
     title: policy.title,
-    body: policy.body ?? '',
+    body: withParagraphs(policy.body ?? ''),
     templateSuffix: null,
     publishedAt: null,
     updatedAt: null,
@@ -3246,20 +3248,20 @@ export class StorefrontHandler {
       current_tags: null,
       /** Content by handle, so any page can list posts or quote a page. */
       blogs: contentLookup(
-        { kind: 'blog', load: (handle) => data.blogByHandle(handle), factory: blogDrop, budget },
+        { kind: 'blog', load: named(data, 'blog', data.blogByHandle), factory: blogDrop, budget },
         drops,
       ),
       pages: contentLookup(
-        { kind: 'page', load: (handle) => data.pageByHandle(handle), factory: pageDrop, budget },
+        { kind: 'page', load: named(data, 'page', data.pageByHandle), factory: pageDrop, budget },
         drops,
       ),
       articles: contentLookup(
         {
           kind: 'article',
-          load: async (key) => {
+          load: named(data, 'article', async (key) => {
             const [blog, post] = key.split('/');
             return blog && post ? data.articleByHandle(blog, post) : null;
-          },
+          }),
           factory: articleDrop,
           budget,
         },
@@ -4950,6 +4952,8 @@ function loadersFor(
       data.articlesOfBlog(id, tags)) as never,
     tagsOfArticle: ((id: string) => data.tagsOfArticle?.(id) ?? []) as never,
     articleCountOfBlog: ((id: string) => data.articleCountOfBlog(id)) as never,
+    newestArticles: (() => data.newestArticles?.() ?? []) as never,
+    allBlogs: (() => data.allBlogs?.() ?? []) as never,
     blogOfArticle: ((id: string) => data.blogOfArticle(id)) as never,
     tagsOfBlog: ((id: string) => data.tagsOfBlog(id)) as never,
     adjacentArticles: ((blogId: string, articleId: string) =>
@@ -5098,6 +5102,20 @@ function buildStructuredData(
       available: product.available ?? false,
     }),
   ];
+}
+
+/** Reads what a theme names, under its present handle when the name is an older one. */
+function named<Row>(
+  data: StorefrontData,
+  kind: 'blog' | 'article' | 'page',
+  read: (key: string) => Promise<Row | null>,
+): (key: string) => Promise<Row | null> {
+  return async (key) => {
+    const found = await read.call(data, key);
+    if (found) return found;
+    const now = await data.currentHandle?.(kind, key);
+    return now ? read.call(data, now) : null;
+  };
 }
 
 /** One store's readers, answering with a record as saved instead of as published. */

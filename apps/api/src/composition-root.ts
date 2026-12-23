@@ -254,6 +254,7 @@ import {
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
   SqlBlogPostTags,
+  SqlEarlierHandles,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
@@ -1123,7 +1124,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const menuTargets = new SqlMenuTargets(executor, dialect, (storeId, moduleId) =>
     moduleState.isEnabledForStore(storeId as StoreId, moduleId),
   );
+  const earlierHandles = new SqlEarlierHandles(executor, dialect);
   const menuService = new MenuService(menuRecords, {
+    earlier: earlierHandles,
     targets: menuTargets,
     // The write itself clears the store's pages.
     changed: async () => {},
@@ -1347,6 +1350,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * this platform records is written by one thing and labelled the same way.
      */
     recordSystemRedirect,
+    earlierHandles,
   );
 
   /**
@@ -1387,6 +1391,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // A translated address moves like any other (**B61-004**).
     recordSystemRedirect,
     {
+      earlier: earlierHandles,
       tags: new SqlBlogPostTags(executor, dialect),
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
@@ -3463,6 +3468,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
           {
+            earlier: earlierHandles,
             seo: new SqlSeoRepository(executor, 'blogs_seo', dialect),
             toolkit: blogToolkit,
             remove: (id) => blogRecords.softDelete(id),
