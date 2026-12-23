@@ -1,0 +1,6 @@
+import {Http,check,tally} from './lib.mjs';import {readFileSync} from 'node:fs';const {A,B}=JSON.parse(readFileSync('ids.json'));const op=new Http(),o2=new Http();await op.login('op@example.com');await o2.login('op2@example.com');
+const st=async()=>Object.fromEntries((await op.get('/platform/module-states')).d.map(m=>[m.moduleId,m]));
+for(let i=0;i<3;i++){const s=await st();const mods=['catalog','customers','discounts','gift-cards','developer'];const rs=await Promise.all(mods.flatMap(m=>[op.put('/platform/module-states/'+m,{releaseState:i%2?'off':'public',reason:'race'}),o2.put('/platform/module-states/'+m,{releaseState:i%2?'off':'public',reason:'race'})]));console.log(i,rs.map(r=>r.s+(r.s>=400?' '+(r.e?.detail??'').slice(0,70):'')).join(' | '));
+// dependants on vs needed off
+const x=await st();for(const m of Object.values(x))if(m.releaseState==='public')for(const d of m.dependsOn)check(`${m.moduleId} public needs ${d}`,x[d].releaseState==='public')}
+const s=await st();const both=await Promise.all([op.put('/platform/module-states/discounts',{releaseState:'public',reason:'a',expectedVersion:s.discounts.version}),o2.put('/platform/module-states/discounts',{releaseState:'selected',reason:'b',expectedVersion:s.discounts.version})]);console.log('two operators',both.map(r=>r.s));check('exactly one wins',both.filter(r=>r.s===200).length===1);tally();

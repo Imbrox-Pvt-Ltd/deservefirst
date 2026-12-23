@@ -43,7 +43,7 @@
       "title": "Commentaires ({{ count }})",
       "leave": "Laisser un commentaire",
       "name": "Nom",
-      "email": "Courriel",
+      "email": "E-mail",
       "body": "Commentaire",
       "post": "Publier le commentaire",
       "moderated": "Les commentaires sont vérifiés avant d’être publiés.",
@@ -86,7 +86,7 @@
   },
   "contact": {
     "name": "Nom",
-    "email": "Courriel",
+    "email": "E-mail",
     "message": "Message",
     "submit": "Envoyer le message",
     "success": "Votre message a été envoyé. Merci."

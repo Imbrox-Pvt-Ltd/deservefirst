@@ -47,13 +47,16 @@ import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 const TITLE_MAX = 255;
 const DESCRIPTION_ADVICE = 320;
 const NEW_BLOG = '+new';
+const RICH = ['body', 'excerpt'];
 
 interface PostForm {
   readonly title: string;
@@ -149,9 +152,19 @@ export function BlogPostEditor({
 
   const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
-  useUnsavedChanges(dirty);
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
+  const { offer } = useDeviceDraft({
+    kind: 'post',
+    record: record?.id ?? null,
+    base,
+    form,
+    rich: RICH,
+    onRestore: (fields) => {
+      set(fields);
+      if (fields.excerpt) setExcerptOpen(true);
+    },
+  });
 
   const errorFor = (field: string): string | undefined => {
     if (!refusal?.field || refusal.conflict) return undefined;
@@ -351,6 +364,7 @@ export function BlogPostEditor({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -372,6 +386,7 @@ export function BlogPostEditor({
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 </BlockStack>
               </Card>
@@ -386,6 +401,7 @@ export function BlogPostEditor({
                     helpText={t('cms.excerpt.help')}
                     error={errorFor('excerpt')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 ) : (
                   <InlineStack align="space-between" blockAlign="center">

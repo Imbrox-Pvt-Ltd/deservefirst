@@ -97,7 +97,7 @@ export const filesManifest: ModuleManifest = {
     { module: 'auth', type: 'required' },
   ],
 
-  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events'],
+  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'jobs'],
 
   entities: [
     {
@@ -151,6 +151,16 @@ export const filesManifest: ModuleManifest = {
       parentId: 'content',
       position: 20,
       permission: 'files.read',
+    },
+  ],
+
+  jobs: [
+    {
+      key: 'files.remove-left-behind',
+      label: 'Remove deleted files that storage kept',
+      schedule: '*/10 * * * *',
+      tenantScoped: true,
+      maxAttempts: 10,
     },
   ],
 

@@ -14,7 +14,8 @@ const script = driver && bundle(`
     window.VALUE = state[0];
     return React.createElement(Editor, {
       label: 'Content', value: state[0], onChange: state[1],
-      renderImagePicker: function () { return null; },
+      renderImagePicker: window.IMAGE_PICKER || function () { return null; },
+      renderVideoPicker: window.VIDEO_PICKER,
     });
   }
   window.start = function () { client.createRoot(document.getElementById('app')).render(React.createElement(Screen)); };

@@ -12,14 +12,15 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveEntry, type ActionResult } from '../app/actions/content';
 import { saveLongText } from '../lib/save-long-text';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
-import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useGuardedPush } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
 export interface MetaobjectEntryFormProps {
@@ -36,9 +37,18 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
     definition.fields.map((field) => [field.key, entry?.values[field.key] ?? defaultFor(field)]),
   );
   const [values, setValues] = useState<Record<string, unknown>>(stored);
-  useUnsavedChanges(
-    definition.fields.some((field) => (values[field.key] ?? '') !== (stored[field.key] ?? '')),
+  const form = useMemo(
+    () => Object.fromEntries(definition.fields.map((field) => [field.key, values[field.key] ?? ''])),
+    [definition.fields, values],
   );
+  const { offer, forget } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'entry',
+    // A new entry has no id, and its text is only right for its own type.
+    record: entry?.id ?? `new ${definition.id}`,
+    base: stored,
+    form,
+    onRestore: (fields) => setValues((current) => ({ ...current, ...fields })),
+  });
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
   const [conflict, setConflict] = useState(false);
@@ -53,6 +63,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         : await saveLongText(handle, 'createEntry', definition.id, values);
 
       if (result.ok) {
+        forget();
         setError(null);
         setConflict(false);
         router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
@@ -92,6 +103,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
       }
     >
       <BlockStack gap="400">
+        {offer}
         {error ? (
           <Banner
             tone={conflict ? 'warning' : 'critical'}

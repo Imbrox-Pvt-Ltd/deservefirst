@@ -103,7 +103,7 @@
   },
   "forms": {
     "name": "Nom",
-    "email": "Adresse courriel",
+    "email": "Adresse e-mail",
     "message": "Message",
     "optional": "(facultatif)",
     "error_heading": "Veuillez vérifier les points suivants :",
@@ -112,12 +112,12 @@
     },
     "contact": {
       "submit": "Envoyer le message",
-      "success": "Votre message a été envoyé. Nous vous répondrons par courriel."
+      "success": "Votre message a été envoyé. Nous vous répondrons par e-mail."
     }
   },
   "newsletter": {
     "heading": "Rejoignez notre liste de contacts",
-    "text": "Laissez votre adresse courriel si vous acceptez que nous vous écrivions.",
+    "text": "Laissez votre adresse e-mail si vous acceptez que nous vous écrivions.",
     "placeholder": "vous@exemple.com",
     "submit": "Rejoindre",
     "success": "Merci, vous êtes sur notre liste de contacts.",

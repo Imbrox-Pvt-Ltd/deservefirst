@@ -38,7 +38,7 @@
     "share": "Liens de partage"
   },
   "settings": {
-    "contact_list_info": "Les adresses sont conservées sous Messages, Abonnés. Aucun courriel ne leur est envoyé automatiquement.",
+    "contact_list_info": "Les adresses sont conservées sous Messages, Abonnés. Aucun e-mail ne leur est envoyé automatiquement.",
     "text": "Texte",
     "text_description_info": "Affiche la description de la boutique si ce champ est vide.",
     "link": "Lien",

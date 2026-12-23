@@ -1,7 +1,8 @@
 /**
  * Contracts · rich-text-staff.ts
  * What a store's own staff may put in a body that nobody else may: a text
- * colour, an alignment, where a picture sits, and a video from a known host.
+ * colour, an alignment, where a picture sits, a video from a known host, and a
+ * video from the store's own files.
  *
  * Used only by the `staffContent` profile of `sanitiseRichText`. The default
  * profile never reaches this file, so a comment, a policy or a form body is
@@ -288,5 +289,34 @@ export function buildVideoEmbed(input: {
     ` width="${dimension(input.width, 560)}" height="${dimension(input.height, 315)}"` +
     ` loading="lazy" referrerpolicy="strict-origin-when-cross-origin"` +
     ` sandbox="${SANDBOX}" allowfullscreen=""></iframe>`
+  );
+}
+
+/** What keeps a video inside its column, whatever the theme says about one. */
+const VIDEO_FILE_STYLE = 'max-width: 100%; height: auto';
+
+/**
+ * A video file as a player: always with controls, never playing by itself.
+ *
+ * Written whole, like the frame above, so nothing an author adds (`autoplay`,
+ * `loop`, a handler) can come through. Every value is already checked and
+ * escaped by the caller. The size is only kept as a pair: it reserves the space,
+ * and a cover of another shape does not change it.
+ */
+export function buildVideoFile(input: {
+  readonly src: string;
+  readonly poster: string | null;
+  readonly title: string;
+  readonly width?: string;
+  readonly height?: string;
+}): string {
+  const width = dimension(input.width, 0);
+  const height = dimension(input.height, 0);
+  return (
+    `<video src="${input.src}"${input.poster ? ` poster="${input.poster}"` : ''}` +
+    ` title="${input.title || 'Video'}"` +
+    (width && height ? ` width="${width}" height="${height}"` : '') +
+    ` controls="" preload="metadata" playsinline=""` +
+    ` style="${VIDEO_FILE_STYLE}${width && height ? `; aspect-ratio: ${width} / ${height}` : ''}"></video>`
   );
 }

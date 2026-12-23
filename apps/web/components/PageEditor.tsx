@@ -39,8 +39,10 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 interface PageForm {
@@ -60,6 +62,8 @@ const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): P
   visibility: page ? pageVisibility(page, timeZone) : { state: 'hidden', at: '' },
   listing,
 });
+
+const RICH = ['body'];
 
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
@@ -111,9 +115,9 @@ export function PageEditor({
 
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
-  useUnsavedChanges(dirty);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
+  const { offer } = useDeviceDraft({ kind: 'page', record: record?.id ?? null, base, form, rich: RICH, onRestore: set });
   const live = record?.status === 'published';
 
   const errorFor = (field: string): string | undefined => {
@@ -246,6 +250,7 @@ export function PageEditor({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -266,6 +271,7 @@ export function PageEditor({
                     disabled={locked}
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
+                    renderVideoPicker={chooseVideo}
                     renderImagePicker={({ onSelect, onClose }) => (
                       <ImageChooser onSelect={onSelect} onClose={onClose} />
                     )}

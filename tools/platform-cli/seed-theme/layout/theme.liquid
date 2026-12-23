@@ -9,7 +9,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {%- capture title %}{{ page_title | default: shop.name }}{% if current_page > 1 %} – {{ 'general.pagination.page_number' | t: page: current_page }}{% endif %}{% unless page_title contains shop.name or page_title == blank %} – {{ shop.name }}{% endunless %}{% endcapture %}
+  {%- capture title %}{{ page_title | default: shop.name }}{% if current_tags %} – {{ current_tags | join: ', ' }}{% endif %}{% if current_page > 1 %} – {{ 'general.pagination.page_number' | t: page: current_page }}{% endif %}{% unless page_title contains shop.name or page_title == blank %} – {{ shop.name }}{% endunless %}{% endcapture %}
   <title>{{ title | strip | escape }}</title>
   {%- assign about = page_description | default: shop.description %}
   {%- if about != blank %}

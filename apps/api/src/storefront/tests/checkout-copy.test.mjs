@@ -262,7 +262,7 @@ test('the store-not-found page speaks the language the browser asked for', () =>
   assert.match(fr, /<html lang="fr-ca">/);
   assert.ok(fr.includes('Il n’y a aucune boutique à cette adresse'));
   assert.ok(fr.includes('Rien n’est publié à l’adresse'));
-  assert.ok(fr.includes('Ouvrir votre propre boutique'));
+  assert.ok(fr.includes('L’adresse est peut-être mal saisie'));
   assert.ok(!fr.includes('There’s no store at this address'));
 });
 

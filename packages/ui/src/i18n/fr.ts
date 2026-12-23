@@ -93,6 +93,12 @@ export const FR: Catalogue = {
   'richtext.video.invalid': 'Ce n’est pas une vidéo YouTube ou Vimeo.',
   'richtext.video.title': 'Titre',
   'richtext.video.title.help': 'Lu à voix haute aux personnes qui ne voient pas la vidéo.',
+  'richtext.video.file.choose': 'Choisir dans Fichiers',
+  'richtext.video.file.remove': 'Utiliser une autre vidéo',
+  'richtext.video.file.unplayable': 'Ce navigateur ne peut pas lire la vidéo : certains lecteurs ne la verront pas. Un fichier MP4 est lu presque partout.',
+  'richtext.video.cover.add': 'Ajouter une image de couverture',
+  'richtext.video.cover.change': 'Changer l’image de couverture',
+  'richtext.video.cover.remove': 'Retirer l’image de couverture',
   'richtext.image.hint': 'Texte alternatif, taille et alignement. Vous pouvez aussi double-cliquer sur l’image.',
   'richtext.image.edit': 'Détails de l’image',
   'richtext.image.remove': 'Supprimer l’image',
@@ -298,7 +304,9 @@ export const FR: Catalogue = {
     'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
   'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
   'access.also.private':
-    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.files':
+    'Une boutique privée est fermée aux visiteurs, mais toute personne qui a l’adresse d’un fichier peut ouvrir ce fichier. Ne téléversez rien qui doive rester secret.',
   'access.open': 'Ouvrir la boutique',
   'access.close': 'Rendre privée',
   'access.save': 'Enregistrer le mot de passe et le message',
@@ -580,6 +588,10 @@ export const FR: Catalogue = {
   'state.code.recovery': 'Saisissez un code de récupération.',
   'state.code.rejected': 'Ce code n’a pas été accepté.',
   'state.name.required': 'Saisissez le nom que les marchands verront.',
+  'partner.error.createStore':
+    'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
+  'partner.error.notActive':
+    'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
@@ -3233,6 +3245,7 @@ export const FR: Catalogue = {
   'access.denied.storeSuspended': 'Cette boutique est suspendue. Contactez l’assistance pour en savoir plus.',
   'store.suspended.title': '{name} est suspendue',
   'store.suspended.body': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. Pour en connaître la raison ou demander sa réactivation, écrivez-nous.',
+  'store.suspended.bodyNoAddress': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. La personne qui gère cette plateforme peut vous en donner la raison et la réactiver.',
   'store.suspended.others': 'Ouvrir une autre boutique',
   'platform.stores.title': 'Boutiques',
   'platform.stores.singular': 'boutique',
@@ -3512,6 +3525,13 @@ export const FR: Catalogue = {
   'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
+  'unsaved.device.title': 'Texte non enregistré du {when}',
+  'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
+  'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
+  'unsaved.device.restore': 'Rétablir',
+  'unsaved.device.copy': 'Copier le texte',
+  'unsaved.device.delete': 'Supprimer',
   // Le nom de chaque module pour l’opérateur. Par identifiant, sans toucher aux manifestes.
   'platform.moduleName.platform': 'Plateforme',
   'platform.moduleAbout.platform':
