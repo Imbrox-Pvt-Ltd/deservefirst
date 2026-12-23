@@ -14,5 +14,20 @@
       "add_to_cart": "Add to cart",
       "quantity": "Quantity"
     }
+  },
+  "blogs": {
+    "comments": {
+      "title": "Comments ({{ count }})",
+      "leave": "Leave a comment",
+      "name": "Name",
+      "email": "Email",
+      "body": "Comment",
+      "post": "Post comment",
+      "moderated": "Comments are checked before they are published.",
+      "success": "Your comment was posted. Thank you!",
+      "success_moderated": "Your comment was sent. It will appear once it has been approved.",
+      "previous": "Previous comments",
+      "next": "More comments"
+    }
   }
 }

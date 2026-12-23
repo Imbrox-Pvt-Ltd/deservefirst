@@ -37,6 +37,7 @@ import { filesManifest } from './modules/files/files.manifest';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { contentController } from './modules/content/api/content.controller';
+import { commentController } from './modules/content/api/comment.controller';
 import { customersController } from './modules/customers/api/customers.controller';
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
@@ -130,6 +131,7 @@ export function describePlatform(): {
       paymentsController(unused),
       inventoryController(unused),
       contentController(unused),
+      commentController(unused),
       // Core contributes routes too, and they are the ones an integrator needs
       // most — they are how a partner receives anything at all.
       webhooksController(unused),

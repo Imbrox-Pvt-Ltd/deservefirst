@@ -135,10 +135,12 @@ export const formDrop = defineDrop<FormState>('form', {
    */
   errors: (form) =>
     form.errors && Object.keys(form.errors.messages ?? {}).length > 0
-      ? {
+      ? // A list of field names that also answers `messages`: themes both loop
+        // it and look a field up in it.
+        Object.assign(Object.keys(form.errors.messages ?? {}), {
           messages: form.errors.messages ?? {},
           translated_fields: form.errors.translatedFields ?? {},
-        }
+        })
       : null,
   /**
    * Which form this is — `contact`, `new_comment`, and so on.

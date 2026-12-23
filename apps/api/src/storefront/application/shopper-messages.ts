@@ -133,6 +133,21 @@ const EN: Catalogue = {
   'storefront.error.emailRequired': 'A valid email address is required to send this request.',
   'storefront.error.requestEmpty': 'There is nothing in this request to send.',
   'storefront.error.tooMany': 'Too many attempts. Please wait a moment and try again.',
+  // --- posting a comment on a blog post ---
+  'storefront.comment.refused': 'This comment was sent from somewhere else and was not accepted.',
+  'storefront.comment.closed': 'Comments are closed on this post.',
+  'storefront.comment.failed': 'Something went wrong posting your comment. Please try again.',
+  'storefront.comment.tooLong': 'Use {max} characters or fewer.',
+  'storefront.comment.author.required': 'Enter your name.',
+  'storefront.comment.author.invalid': 'Enter your name.',
+  'storefront.comment.email.required': 'Enter your email address.',
+  'storefront.comment.email.invalid': 'Enter a valid email address.',
+  'storefront.comment.body.required': 'Write a comment before posting.',
+  'storefront.comment.body.invalid': 'Write a comment before posting.',
+  'storefront.comment.field.author': 'Name',
+  'storefront.comment.field.email': 'Email',
+  'storefront.comment.field.body': 'Comment',
+  'storefront.comment.field.form': 'Form',
 };
 
 const FR: Catalogue = {
@@ -233,6 +248,21 @@ const FR: Catalogue = {
     'Une adresse courriel valide est requise pour envoyer cette demande.',
   'storefront.error.requestEmpty': 'Cette demande ne contient rien à envoyer.',
   'storefront.error.tooMany': 'Trop de tentatives. Veuillez patienter un instant et réessayer.',
+  // --- posting a comment on a blog post ---
+  'storefront.comment.refused': 'Ce commentaire a été envoyé depuis un autre site et n’a pas été accepté.',
+  'storefront.comment.closed': 'Les commentaires sont fermés pour cet article.',
+  'storefront.comment.failed': 'Votre commentaire n’a pas pu être publié. Veuillez réessayer.',
+  'storefront.comment.tooLong': 'Utilisez {max} caractères au maximum.',
+  'storefront.comment.author.required': 'Entrez votre nom.',
+  'storefront.comment.author.invalid': 'Entrez votre nom.',
+  'storefront.comment.email.required': 'Entrez votre adresse courriel.',
+  'storefront.comment.email.invalid': 'Entrez une adresse courriel valide.',
+  'storefront.comment.body.required': 'Écrivez un commentaire avant de l’envoyer.',
+  'storefront.comment.body.invalid': 'Écrivez un commentaire avant de l’envoyer.',
+  'storefront.comment.field.author': 'Nom',
+  'storefront.comment.field.email': 'Courriel',
+  'storefront.comment.field.body': 'Commentaire',
+  'storefront.comment.field.form': 'Formulaire',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

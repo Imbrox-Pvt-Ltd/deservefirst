@@ -16,6 +16,7 @@
 
 import { defineDrop, dropList , type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
+import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
 
 export interface PageRow {
   readonly id: string;
@@ -66,6 +67,14 @@ export interface CommentRow {
   readonly content: string;
   readonly status?: string | null;
   readonly createdAt?: string | Date | null;
+  readonly updatedAt?: string | Date | null;
+  /** The post this is under, which only the article can say. */
+  readonly articleUrl?: string | null;
+}
+
+/** `closed`, `disabled` and anything unrecognised all mean no comments. */
+function takesComments(policy: string | null | undefined): boolean {
+  return policy === 'open' || policy === 'moderated';
 }
 
 function isoOrNull(value: unknown): string | null {
@@ -100,8 +109,9 @@ export const pageDrop = defineDrop<PageRow>('page', {
 
 export const commentDrop = defineDrop<CommentRow>('comment', {
   id: (comment) => comment.id,
-  author: (comment) => comment.author,
-  content: (comment) => comment.content,
+  // Both written by a stranger and printed bare by themes, so both leave here safe.
+  author: (comment) => escapeVisitorText(comment.author),
+  content: (comment) => visitorTextToHtml(comment.content),
   /**
    * No email address, ever.
    *
@@ -111,7 +121,26 @@ export const commentDrop = defineDrop<CommentRow>('comment', {
    */
   status: (comment) => comment.status ?? 'published',
   created_at: (comment) => isoOrNull(comment.createdAt),
+  updated_at: (comment) => isoOrNull(comment.updatedAt ?? comment.createdAt),
+  url: (comment) => `${comment.articleUrl ?? ''}#${comment.id}`,
 });
+
+/** An article's address. See the note on `url` for why this awaits. */
+async function urlOfArticle(article: ArticleRow, context: DropContext): Promise<string> {
+  const load = context.load.blogOfArticle as
+    | ((id: string) => BlogRow | null | Promise<BlogRow | null>)
+    | undefined;
+  const handle = (await load?.(article.blogId))?.handle;
+  const root = context.rootPath ?? '';
+  return handle ? `${root}/blogs/${handle}/${article.handle}` : `${root}/articles/${article.handle}`;
+}
+
+async function commentPolicyOf(article: ArticleRow, context: DropContext): Promise<string | null> {
+  const load = context.load.commentPolicyOfArticle as
+    | ((blogId: string) => string | Promise<string>)
+    | undefined;
+  return (await load?.(article.blogId)) ?? null;
+}
 
 export const articleDrop = defineDrop<ArticleRow>('article', {
   object_type: () => 'article',
@@ -170,15 +199,21 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
     const load = context.load.commentsOfArticle as
       | ((id: string) => readonly CommentRow[] | Promise<readonly CommentRow[]>)
       | undefined;
-    return dropList(commentDrop, (await load?.(article.id)) ?? [], context);
+    const rows = (await load?.(article.id)) ?? [];
+    if (rows.length === 0) return dropList(commentDrop, [], context);
+    const articleUrl = await urlOfArticle(article, context);
+    return dropList(commentDrop, rows.map((row) => ({ ...row, articleUrl })), context);
   },
-  comments_count: (article) => article.commentCount ?? 0,
-  comments_enabled: async (article, context) => {
-    const policy = context.load.commentPolicyOfArticle as
-      | ((id: string) => string | Promise<string>)
+  comments_count: async (article, context) => {
+    const load = context.load.commentCountOfArticle as
+      | ((blogId: string, id: string) => number | Promise<number>)
       | undefined;
-    return ((await policy?.(article.id)) ?? 'closed') !== 'closed';
+    return (await load?.(article.blogId, article.id)) ?? article.commentCount ?? 0;
   },
+  comments_enabled: async (article, context) => takesComments(await commentPolicyOf(article, context)),
+  moderated: async (article, context) => (await commentPolicyOf(article, context)) === 'moderated',
+  /** Where a comment form posts. */
+  comment_post_url: async (article, context) => `${await urlOfArticle(article, context)}/comments`,
 
   /**
    * An article's address, which comes from its blog rather than from itself.
@@ -189,14 +224,7 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
    * that does not exist — so every link to a post, from a blog index or from
    * search, was a 404.
    */
-  url: async (article, context) => {
-    const load = context.load.blogOfArticle as
-      | ((id: string) => BlogRow | null | Promise<BlogRow | null>)
-      | undefined;
-    const handle = (await load?.(article.blogId))?.handle;
-    const root = context.rootPath ?? '';
-    return handle ? `${root}/blogs/${handle}/${article.handle}` : `${root}/articles/${article.handle}`;
-  },
+  url: urlOfArticle,
   /**
    * When the post was written, as distinct from when it went live.
    *
@@ -249,7 +277,7 @@ export const blogDrop = defineDrop<BlogRow>('blog', {
   handle: (blog) => blog.handle,
   title: (blog) => blog.title,
   url: (blog, context) => `${context.rootPath ?? ''}/blogs/${blog.handle}`,
-  comments_enabled: (blog) => (blog.commentPolicy ?? 'closed') !== 'closed',
+  comments_enabled: (blog) => takesComments(blog.commentPolicy),
   moderated: (blog) => blog.commentPolicy === 'moderated',
 
   /**

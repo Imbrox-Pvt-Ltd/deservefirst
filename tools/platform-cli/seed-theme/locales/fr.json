@@ -1,0 +1,33 @@
+{
+  "general": {
+    "search": {
+      "placeholder": "Rechercher",
+      "submit": "Rechercher"
+    },
+    "cart": {
+      "title": "Panier",
+      "empty": "Votre panier est vide."
+    }
+  },
+  "products": {
+    "product": {
+      "add_to_cart": "Ajouter au panier",
+      "quantity": "Quantité"
+    }
+  },
+  "blogs": {
+    "comments": {
+      "title": "Commentaires ({{ count }})",
+      "leave": "Laisser un commentaire",
+      "name": "Nom",
+      "email": "Courriel",
+      "body": "Commentaire",
+      "post": "Publier le commentaire",
+      "moderated": "Les commentaires sont vérifiés avant d’être publiés.",
+      "success": "Votre commentaire a été publié. Merci !",
+      "success_moderated": "Votre commentaire a été envoyé. Il apparaîtra une fois approuvé.",
+      "previous": "Commentaires précédents",
+      "next": "Commentaires suivants"
+    }
+  }
+}

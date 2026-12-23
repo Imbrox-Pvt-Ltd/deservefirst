@@ -29,7 +29,7 @@ import { asLiteral, parseTagArgs, type BlockOpening, type TagDefinition } from '
 const paginateTag: TagDefinition = {
   name: 'paginate',
   kind: 'block',
-  open: (args, context): BlockOpening => {
+  open: async (args, context): Promise<BlockOpening> => {
     /**
      * `<expression> by <size>` — `by` is the reference product's spelling.
      *
@@ -53,7 +53,9 @@ const paginateTag: TagDefinition = {
     const declaredSize = match ? resolveSize(match[2] as string, context) : null;
     const pageSize = declaredSize && declaredSize > 0 ? declaredSize : 20;
 
-    const source = context.get(expression);
+    // Awaited: `article.comments` is a loader's promise, and an unawaited one
+    // paginates to an empty list with no error.
+    const source = await context.get(expression);
     const items = Array.isArray(source) ? source : [];
 
     const requested = Number(context.get('request.page') ?? 1);
@@ -193,7 +195,7 @@ const FORM_ACTIONS: Readonly<Record<string, { action: string; method: string }>>
 const formTag: TagDefinition = {
   name: 'form',
   kind: 'block',
-  open: (args, context): BlockOpening => {
+  open: async (args, context): Promise<BlockOpening> => {
     const parsed = parseTagArgs(args);
     const type = asLiteral(parsed.positional[0]) ?? 'contact';
     const known = FORM_ACTIONS[type];
@@ -221,10 +223,32 @@ const formTag: TagDefinition = {
     }
 
     const token = String(context.get('form_token') ?? '');
+    const isComment = type === 'new_comment';
+
+    /**
+     * A comment posts to its article, which the tag is handed as its second
+     * argument. The address comes from the article itself, so it keeps the
+     * reader's language; the fragment brings them back to the form.
+     */
+    let action = known.action;
+    if (isComment) {
+      extra.id ??= 'comment_form';
+      extra.class ??= 'comment-form';
+      const subject = parsed.positional[1]?.trim() || 'article';
+      const target = await context.get(`${subject}.comment_post_url`);
+      if (typeof target === 'string' && target !== '') action = `${target}#${extra.id}`;
+    }
+
+    /**
+     * One page often holds a comment form and a newsletter form. The outcome of
+     * one is not the outcome of the other, so it crosses in neither direction.
+     */
+    const outcomeIsComment = (await context.get('form.type')) === 'new_comment';
+    const outcome = isComment === outcomeIsComment ? context.get('form') : null;
 
     return {
       before:
-        `<form${attributes({ action: known.action, method: known.method, 'accept-charset': 'UTF-8', ...extra })}>` +
+        `<form${attributes({ action, method: known.method, 'accept-charset': 'UTF-8', ...extra })}>` +
         // The forgery token is emitted by the tag, so a theme cannot omit it.
         (token ? `<input type="hidden" name="_token" value="${escapeHtml(token)}">` : '') +
         `<input type="hidden" name="form_type" value="${escapeHtml(type)}">` +
@@ -254,7 +278,7 @@ const formTag: TagDefinition = {
         `</div>`,
       after: '</form>',
       scope: {
-        form: context.get('form') ?? { errors: null, posted_successfully: false },
+        form: outcome ?? { errors: null, posted_successfully: false },
       },
     };
   },
