@@ -26,12 +26,14 @@ const service = (repository = {}, ports = {}) => {
       history: async () => [],
       findStore: async (id) => ({
         id, name: 'S', handle: 's', domains: [], owner: null,
-        moduleDecisions: { platform: new Set(['b', 'd']), store: new Set(['c']) },
+        storeDecisions: new Set(['c']),
       }),
       changeStoreStatus: async () => (seen.changed = true),
       ...repository,
     },
     modules: () => ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, label: id })),
+    // `f` has a row that only carries a store list: on file, and undecided.
+    moduleReleases: async () => ['b', 'd', 'f'].map((moduleId) => ({ moduleId, decided: moduleId !== 'f' })),
     moduleAvailability: async (_store, id) =>
       id === 'd' || id === 'f'
         ? { available: false, blockedBy: 'platform', reason: 'Broken.' }

@@ -87,6 +87,11 @@ export interface ModuleRelease {
   readonly disabledReason: string | null;
 }
 
+export interface StoreModuleRelease extends ModuleRelease {
+  /** On the allow-list, whatever the state: a list can be prepared before a release. */
+  readonly listed: boolean;
+}
+
 export interface ReleasedStore {
   readonly storeId: string;
   readonly name: string;
@@ -332,6 +337,18 @@ export class ModuleStateService {
         disabledReason: state === 'off' ? reason : null,
       };
     });
+  }
+
+  /** The same, with whether one store is on each list. */
+  async releasesFor(storeId: StoreId): Promise<readonly StoreModuleRelease[]> {
+    const releases = await this.platformOverview();
+    const rows = await this.query()
+      .table<{ module_id: string }>(GRANT_TABLE, { scope: 'none' })
+      .select('module_id')
+      .whereIn('handle', releases.map((entry) => grantHandle(entry.moduleId, storeId)))
+      .get();
+    const listed = new Set(rows.map((row) => row.module_id));
+    return releases.map((entry) => ({ ...entry, listed: listed.has(entry.moduleId) }));
   }
 
   private async storeCounts(): Promise<ReadonlyMap<string, number>> {

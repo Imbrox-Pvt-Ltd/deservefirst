@@ -322,6 +322,24 @@ suite('a module release over HTTP', () => {
     ok(await release('apps', 'public'));
   });
 
+  test('a list prepared for a module nobody decided is not a decision', async () => {
+    const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const pool = await createMysqlPool(DATABASE);
+    try {
+      await pool.query("DELETE FROM platform_module_states WHERE handle = 'ads'");
+    } finally {
+      await pool.end();
+    }
+    ok(await edit('ads', [US]));
+    const onModuleScreen = (await states()).find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual([onModuleScreen.decided, onModuleScreen.storeCount], [false, 1]);
+    const onStorePage = ok(await operator.get(`/platform/stores/${US}`)).modules.find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual(
+      [onStorePage.available, onStorePage.decidedBy, onStorePage.reason],
+      [false, 'undecided', null],
+    );
+  });
+
   test('the partner area: every switch closes its screens, and says which module it was', async () => {
     const partnerId = ok(await us.get('/partners'))[0]?.id
       ?? ok(await us.send('POST', '/partners', { name: 'Release Partner', payoutCurrency: 'USD' }), 201).id;

@@ -223,7 +223,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
     const row = await this.stores().where('s.id', id).first();
     if (!row) return null;
 
-    const [owner, domains, platformDecisions, storeDecisions] = await Promise.all([
+    const [owner, domains, storeDecisions] = await Promise.all([
       this.ownerOf(id),
       this.from('store_domains')
         .select('host', 'role', 'status')
@@ -232,7 +232,6 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         .orderBy('role', 'DESC')
         .orderBy('host')
         .get(),
-      this.from('platform_module_states').select('module_id').whereNull('deleted_at').get(),
       this.from('store_module_states')
         .select('module_id')
         .where('store_id', id)
@@ -250,10 +249,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         role: String(entry.role ?? 'alias'),
         status: String(entry.status ?? 'pending'),
       })),
-      moduleDecisions: {
-        platform: new Set(platformDecisions.map((entry) => String(entry.module_id))),
-        store: new Set(storeDecisions.map((entry) => String(entry.module_id))),
-      },
+      storeDecisions: new Set(storeDecisions.map((entry) => String(entry.module_id))),
     };
   }
 

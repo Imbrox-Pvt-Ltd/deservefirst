@@ -13,7 +13,7 @@
 
 import type { StoreId, UserId } from '@deservefirst/contracts';
 
-import type { ModuleAvailability } from '../../core/platform-state';
+import type { ModuleAvailability, StoreModuleRelease } from '../../core/platform-state';
 import { platformContext, withRequestContext } from '../../core/tenant-context';
 import { PlatformRuleError, assertMaySuspendUser, requireReason } from '../domain/platform-tenancy';
 import type { StoreStatus, UserStatus } from '../domain/platform-tenancy';
@@ -51,11 +51,8 @@ export interface PlatformStoreRecord extends PlatformStoreRow {
   readonly organizationId: string;
   readonly owner: { readonly id: string; readonly email: string; readonly name: string } | null;
   readonly domains: readonly { readonly host: string; readonly role: string; readonly status: string }[];
-  /** Explicit decisions on file. An absent module has had nobody decide. */
-  readonly moduleDecisions: {
-    readonly platform: ReadonlySet<string>;
-    readonly store: ReadonlySet<string>;
-  };
+  /** Modules the store has set for itself, either way. */
+  readonly storeDecisions: ReadonlySet<string>;
 }
 
 /** `default` is on, `undecided` is off, and neither has a decision on file. */
@@ -78,7 +75,7 @@ export interface OperatorAction {
   readonly at: Date;
 }
 
-export interface PlatformStoreDetail extends Omit<PlatformStoreRecord, 'moduleDecisions'> {
+export interface PlatformStoreDetail extends Omit<PlatformStoreRecord, 'storeDecisions'> {
   /** Null: no plan is modelled yet, and inventing a name would mislead support. */
   readonly plan: string | null;
   readonly modules: readonly PlatformStoreModule[];
@@ -135,6 +132,8 @@ export interface PlatformTenancyRepository {
 export interface PlatformTenancyPorts {
   readonly repository: PlatformTenancyRepository;
   modules(): readonly { readonly id: string; readonly label: string }[];
+  /** The operator's side of each module, read fresh. */
+  moduleReleases(storeId: StoreId): Promise<readonly StoreModuleRelease[]>;
   moduleAvailability(storeId: StoreId, moduleId: string): Promise<ModuleAvailability>;
   isEntitled(storeId: StoreId, moduleId: string): Promise<boolean>;
   /** Drops everything this process has cached about how a store answers. */
@@ -169,10 +168,20 @@ export class PlatformTenancyService {
       const record = await this.ports.repository.findStore(id);
       if (!record) throw new PlatformRuleError('platform.refusal.storeNotFound');
 
-      const { moduleDecisions, ...store } = record;
+      const { storeDecisions, ...store } = record;
+      const releases = new Map(
+        (await this.ports.moduleReleases(id as StoreId)).map((entry) => [entry.moduleId, entry]),
+      );
       const [modules, history] = await Promise.all([
         Promise.all(
-          this.ports.modules().map((module) => this.moduleFor(id as StoreId, module, moduleDecisions)),
+          this.ports.modules().map((module) =>
+            this.moduleFor(id as StoreId, module, {
+              // From the release itself, as the module's own screen reads it. A
+              // row may exist only to carry a store list, with nothing decided.
+              platform: releases.get(module.id)?.decided ?? false,
+              store: storeDecisions.has(module.id),
+            }),
+          ),
         ),
         this.ports.repository.history('store', id),
       ]);
@@ -192,12 +201,12 @@ export class PlatformTenancyService {
   private async moduleFor(
     storeId: StoreId,
     module: { readonly id: string; readonly label: string },
-    decisions: PlatformStoreRecord['moduleDecisions'],
+    decided: { readonly platform: boolean; readonly store: boolean },
   ): Promise<PlatformStoreModule> {
     const base = { moduleId: module.id, label: module.label };
     const state = await this.ports.moduleAvailability(storeId, module.id);
     if (!state.available) {
-      if (state.blockedBy === 'platform' && !decisions.platform.has(module.id)) {
+      if (state.blockedBy === 'platform' && !decided.platform) {
         return { ...base, available: false, decidedBy: 'undecided', reason: null };
       }
       return { ...base, available: false, decidedBy: state.blockedBy, reason: state.reason };
@@ -205,9 +214,9 @@ export class PlatformTenancyService {
     if (!(await this.ports.isEntitled(storeId, module.id))) {
       return { ...base, available: false, decidedBy: 'plan', reason: null };
     }
-    const decidedBy: ModuleDecider = decisions.store.has(module.id)
+    const decidedBy: ModuleDecider = decided.store
       ? 'store'
-      : decisions.platform.has(module.id)
+      : decided.platform
         ? 'platform'
         : 'default';
     return { ...base, available: true, decidedBy, reason: null };
