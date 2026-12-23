@@ -19,6 +19,27 @@ export interface ResourceMatch {
   readonly published: boolean;
 }
 
+/** Where to look, for what is only unique inside something else. */
+export interface PickFrom {
+  /** The content type whose entries or fields are meant, by its key. */
+  readonly of?: string;
+  /** `article`, `page` or `blog`: the custom fields of those records instead. */
+  readonly record?: string;
+  /** Only fields this kind of setting can show. */
+  readonly fits?: string;
+  /** Only fields of these kinds. */
+  readonly kinds?: readonly string[];
+  /** Only fields whose entries are of this content type. */
+  readonly entryType?: string;
+}
+
+const asked = (type: string, from: PickFrom): Record<string, string> => ({
+  type,
+  ...Object.fromEntries(
+    Object.entries(from).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)]])),
+  ),
+});
+
 export interface ResourceSearchResult {
   readonly ok: boolean;
   readonly matches: readonly ResourceMatch[];
@@ -28,8 +49,9 @@ export interface ResourceSearchResult {
 export async function searchThemeResources(
   type: string,
   term: string,
+  from: PickFrom = {},
 ): Promise<ResourceSearchResult> {
-  const search = new URLSearchParams({ type, q: term });
+  const search = new URLSearchParams({ ...asked(type, from), q: term });
 
   try {
     const response = await apiFetch<{ matches: ResourceMatch[] }>(
@@ -63,10 +85,11 @@ export async function searchThemeResources(
 export async function resolveThemeResources(
   type: string,
   handles: readonly string[],
+  from: PickFrom = {},
 ): Promise<ResourceSearchResult> {
   if (handles.length === 0) return { ok: true, matches: [] };
 
-  const search = new URLSearchParams({ type, handles: handles.join(',') });
+  const search = new URLSearchParams({ ...asked(type, from), handles: handles.join(',') });
 
   try {
     const response = await apiFetch<{ matches: ResourceMatch[] }>(

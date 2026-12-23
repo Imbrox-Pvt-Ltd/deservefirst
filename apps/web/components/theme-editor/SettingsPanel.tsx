@@ -8,17 +8,20 @@
 
 import { Banner, BlockStack, Text, useTranslate } from '@deservefirst/ui';
 
-import { SettingInput } from './SettingInput';
-import type { OpenDocument, Selection } from './types';
+import { SettingRow } from './SettingRow';
+import type { OpenDocument, Selection, ThemeAbout } from './types';
 
 export function SettingsPanel({
   document,
   selection,
+  about = null,
   disabled,
   onChange,
 }: {
   readonly document: OpenDocument | undefined;
   readonly selection: Selection | null;
+  /** What the template's pages are about, for fields to connect to. */
+  readonly about?: ThemeAbout | null;
   readonly disabled: boolean;
   readonly onChange: (settingId: string, value: unknown) => void;
 }) {
@@ -60,12 +63,15 @@ export function SettingsPanel({
         </Text>
       ) : (
         settings.map((setting, index) => (
-          <SettingInput
+          <SettingRow
             key={`${section.id}:${block?.id ?? ''}:${setting.id ?? index}`}
             setting={setting}
-            value={setting.id ? (values[setting.id] ?? setting.default) : undefined}
+            values={values}
+            // A header and a footer are on every page, and so about none of them.
+            about={document.kind === 'template' ? about : null}
+            connectable={!forTheme}
             disabled={disabled}
-            onChange={(next) => setting.id && onChange(setting.id, next)}
+            onChange={onChange}
           />
         ))
       )}

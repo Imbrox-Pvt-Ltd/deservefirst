@@ -27,6 +27,7 @@
  * Layer: web.
  */
 
+import { LIST_SETTING_LIMIT } from '@deservefirst/contracts';
 import {
   Badge,
   BlockStack,
@@ -40,8 +41,11 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
+import type { PickFrom } from '../../app/actions/theme-resources';
+import type { ThemeAbout } from './types';
 import { isPickableListType, ResourceListPicker } from './ResourceListPicker';
 import { isPickableType, ResourcePicker } from './ResourcePicker';
+import { useChosen } from './use-chosen';
 
 export interface SettingOption {
   readonly value: string;
@@ -63,11 +67,20 @@ export interface SettingDefinition {
   readonly default?: unknown;
   /** A list setting's cap, when the theme's schema declares one. */
   readonly limit?: number;
+  /** The content type an entry setting takes its entries from, by its key. */
+  readonly metaobject_type?: string;
+  /** The setting beside a field setting that names its content type. */
+  readonly content_type_setting?: string;
+  /** The kinds of field a field setting offers. */
+  readonly field_types?: readonly string[];
 }
 
 export interface SettingInputProps {
   readonly setting: SettingDefinition;
   readonly value: unknown;
+  /** Every value beside it: a field is chosen from the type another setting names. */
+  readonly values?: Readonly<Record<string, unknown>>;
+  readonly about?: ThemeAbout | null;
   readonly onChange: (value: unknown) => void;
   readonly disabled?: boolean;
 }
@@ -84,9 +97,9 @@ const AREA_TYPES = new Set(['textarea', 'richtext', 'html', 'liquid']);
 /**
  * Types that take a value with nothing to search for it.
  *
- * Products, collections, pages, blogs, posts and menus have moved to
- * `ResourcePicker` — they are records this store owns and the editor can list
- * them. What remains are values that live outside the catalogue: an image URL,
+ * Products, collections, pages, blogs, posts, menus, entries, content types
+ * and fields are chosen in `ResourcePicker`: this store owns them and the
+ * editor can list them. What remains are values that live outside the catalogue: an image URL,
  * a video URL, a font family. They keep a labelled field with the expected
  * value named beside it, which is honest about there being nothing to browse.
  */
@@ -94,12 +107,43 @@ const PICKER_TYPES: Readonly<Record<string, string>> = {
   image_picker: 'themes.editor.imageUrl',
   video: 'themes.editor.videoUrl',
   font_picker: 'themes.editor.fontFamily',
-  metaobject: 'themes.editor.entryHandle',
 };
 
-const LIST_TYPES = new Set(['product_list', 'collection_list', 'metaobject_list']);
+/** Settings for one entry are asked for by another name than what they pick. */
+const PICKS: Readonly<Record<string, string>> = { metaobject: 'entry' };
 
-export function SettingInput({ setting, value, onChange, disabled }: SettingInputProps) {
+/** Entries or posts one setting takes, whatever a theme says. */
+const MOST_IN_LIST: Readonly<Record<string, number>> = {
+  article_list: LIST_SETTING_LIMIT,
+  metaobject_list: LIST_SETTING_LIMIT,
+};
+
+/** Where a setting's records are looked for, or the sentence that says why they cannot be. */
+function placeOf(
+  setting: SettingDefinition,
+  values: Readonly<Record<string, unknown>>,
+  about: ThemeAbout | null,
+): PickFrom | string {
+  switch (setting.type) {
+    case 'metaobject':
+    case 'metaobject_list':
+      return setting.metaobject_type ? { of: setting.metaobject_type } : 'themes.picker.entry.noType';
+    case 'content_field':
+    case 'content_field_list': {
+      const beside = setting.content_type_setting;
+      const of = beside ? String(values[beside] ?? '').trim() : (about?.contentType ?? '');
+      return of
+        ? { of, ...(setting.field_types ? { kinds: setting.field_types } : {}) }
+        : beside
+          ? 'themes.picker.field.typeFirst'
+          : 'themes.picker.field.noType';
+    }
+    default:
+      return {};
+  }
+}
+
+export function SettingInput({ setting, value, values = {}, about = null, onChange, disabled }: SettingInputProps) {
   const t = useTranslate();
   const label = setting.label ?? setting.id ?? '';
   const help = setting.info;
@@ -271,67 +315,59 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
     );
   }
 
-  /**
-   * A list of records the editor can search gets a real picker.
-   *
-   * `metaobject_list` stays a textarea below: there is nothing to search for
-   * it yet, and a picker that could not find anything would be worse than the
-   * field it replaced.
-   */
-  if (isPickableListType(setting.type)) {
+  const picks = PICKS[setting.type] ?? setting.type;
+  if (isPickableListType(setting.type) || isPickableType(picks)) {
+    const from = placeOf(setting, values, about);
+    if (typeof from === 'string') {
+      // What is stored stays; without its type nobody could say what it means.
+      return (
+        <BlockStack gap="100">
+          <Text as="span" variant="bodyMd">
+            {label}
+          </Text>
+          <Text as="p" variant="bodySm" tone="subdued">
+            {t(from)}
+          </Text>
+        </BlockStack>
+      );
+    }
+    const missingType = setting.metaobject_type ? <TypeMissing type={setting.metaobject_type} /> : null;
+    if (isPickableType(picks)) {
+      return (
+        <BlockStack gap="100">
+          <ResourcePicker
+            type={picks}
+            from={from}
+            label={label}
+            helpText={help}
+            value={String(value ?? '')}
+            onChange={onChange}
+            disabled={disabled}
+          />
+          {missingType}
+        </BlockStack>
+      );
+    }
+    // Fields in order are kept as the text a theme splits at its commas.
+    const asText = setting.type === 'content_field_list';
+    const held = asText
+      ? String(value ?? '').split(',').map((key) => key.trim()).filter((key) => key !== '')
+      : (Array.isArray(value) ? value : []).map(String);
+    const most = Math.min(setting.limit ?? Infinity, MOST_IN_LIST[setting.type] ?? Infinity);
     return (
-      <ResourceListPicker
-        type={setting.type}
-        label={label}
-        helpText={help}
-        value={(Array.isArray(value) ? value : []).map(String)}
-        onChange={onChange}
-        disabled={disabled}
-        limit={typeof setting.limit === 'number' ? setting.limit : undefined}
-      />
-    );
-  }
-
-  if (LIST_TYPES.has(setting.type)) {
-    const entries = Array.isArray(value) ? (value as unknown[]) : [];
-    return (
-      <TextField
-        label={label}
-        helpText={help ?? t('themes.editor.handlePerLine')}
-        value={entries.map(String).join('\n')}
-        onChange={(next) =>
-          onChange(
-            next
-              .split('\n')
-              .map((line) => line.trim())
-              .filter((line) => line !== ''),
-          )
-        }
-        multiline={3}
-        disabled={disabled}
-        autoComplete="off"
-      />
-    );
-  }
-
-  /**
-   * The types the editor can actually search get a real picker.
-   *
-   * The rest — an image, a video, a font — still take a value typed or pasted
-   * in, because there is nothing to search yet. They keep the labelled field
-   * and the badge that says what belongs there, which is honest about which
-   * half of this is finished.
-   */
-  if (isPickableType(setting.type)) {
-    return (
-      <ResourcePicker
-        type={setting.type}
-        label={label}
-        helpText={help}
-        value={String(value ?? '')}
-        onChange={onChange}
-        disabled={disabled}
-      />
+      <BlockStack gap="100">
+        <ResourceListPicker
+          type={setting.type}
+          from={from}
+          label={label}
+          helpText={help}
+          value={held}
+          onChange={(next) => onChange(asText ? next.join(', ') : next)}
+          disabled={disabled}
+          limit={Number.isFinite(most) ? most : undefined}
+        />
+        {missingType}
+      </BlockStack>
     );
   }
 
@@ -394,5 +430,17 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
         {t('themes.editor.unknownSetting.tail')}
       </Text>
     </BlockStack>
+  );
+}
+
+/** Said when a theme asks for entries of a type this store does not have. */
+function TypeMissing({ type }: { readonly type: string }) {
+  const t = useTranslate();
+  const found = useChosen('content_type', [type]);
+  if (found?.[0]?.match !== null || found.length === 0) return null;
+  return (
+    <Text as="p" variant="bodySm" tone="critical">
+      {t('themes.picker.entry.typeMissing', { type })}
+    </Text>
   );
 }

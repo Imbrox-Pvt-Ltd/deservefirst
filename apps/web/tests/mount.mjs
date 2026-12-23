@@ -71,6 +71,9 @@ class Node extends Emitter {
     return child;
   }
   focus() { document.activeElement = this; }
+  /** The kit is stood in for, so there is no control in here to find. */
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
   setAttribute() {}
   removeAttribute() {}
   get textContent() { return this.nodeValue ?? this.childNodes.map((node) => node.textContent).join(''); }
@@ -127,6 +130,7 @@ const kit = {
   createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
+  color: (token) => token,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
 };
 

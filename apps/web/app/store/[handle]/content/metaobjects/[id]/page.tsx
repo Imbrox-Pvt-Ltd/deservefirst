@@ -12,6 +12,7 @@ import { MetaobjectDefinitionDetail } from '../../../../../../components/Metaobj
 import type { HiddenFieldDto } from '../../../../../../components/custom-fields/HiddenFields';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
 import { currentSession } from '../../../../../../lib/stores';
+import { entryListTemplates } from '../../../../../../lib/content-admin-read';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../lib/types';
 
 export default async function DefinitionDetail({
@@ -56,6 +57,7 @@ export default async function DefinitionDetail({
         total={response.data.total}
         contentTypes={types.data}
         hidden={hidden}
+        listTemplates={await entryListTemplates(response.data.definition.type)}
         canDefine={canDefine}
         canAdd={session?.permissions.includes('content.manage') ?? false}
       />

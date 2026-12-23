@@ -38,7 +38,8 @@ import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
 import { SectionTree } from './SectionTree';
 import { SettingsPanel } from './SettingsPanel';
-import type { OpenDocument, Selection } from './types';
+import type { PickFrom } from '../../app/actions/theme-resources';
+import type { OpenDocument, Selection, ThemeAbout } from './types';
 import { useThemeDocuments } from './use-theme-documents';
 
 export interface ThemeEditorProps {
@@ -56,6 +57,10 @@ export interface ThemeEditorProps {
   /** The kind of record this template shows, when it shows one. */
   readonly sampleType: string | null;
   readonly sample: string | null;
+  /** Which of them: the entries of one content type. */
+  readonly sampleFrom?: PickFrom;
+  /** What the pages of this template are about. */
+  readonly about: ThemeAbout;
   /** Sections whose schema could not be read, so the merchant is told which. */
   readonly unusable: readonly { readonly type: string }[];
   readonly unsaved: readonly string[];
@@ -387,6 +392,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
                 <>
                   <ResourcePicker
                     type={props.sampleType}
+                    from={props.sampleFrom}
+                    emptyText={t('themes.editor.previewing.any')}
                     label={t('themes.editor.previewing')}
                     value={props.sample ?? ''}
                     onChange={(resource) => void go({ resource })}
@@ -440,6 +447,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
           <SettingsPanel
             document={selection ? documents[selection.path] : undefined}
             selection={selection}
+            about={props.about}
             disabled={editor.conflict}
             onChange={(settingId, value) =>
               selection &&
