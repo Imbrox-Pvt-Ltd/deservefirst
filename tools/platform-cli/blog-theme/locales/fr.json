@@ -70,8 +70,9 @@
     "feed": "Suivre ce blog par flux",
     "filter": "Filtrer par étiquette",
     "all_posts": "Tous les articles",
-    "empty": "Aucun article pour le moment. Les nouveaux textes apparaîtront ici.",
-    "empty_tag": "Aucun article avec cette étiquette."
+    "empty": "Les nouveaux textes apparaîtront ici.",
+    "empty_tag": "Aucun article avec cette étiquette.",
+    "empty_title": "Le premier article arrive bientôt"
   },
   "article": {
     "by": "Par {{ author }}",

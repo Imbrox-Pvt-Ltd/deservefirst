@@ -19,14 +19,14 @@
     {%- for item in results %}
     {%- if item.object_type == 'product' and routes.collections_url == nil %}{% continue %}{% endif %}
     <li>
-      <h2 dir="auto"><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></h2>
       <p class="search__kind">
         {%- case item.object_type -%}
-          {%- when 'article' -%}{{ 'general.search.kinds.article' | t }} · {% render 'date', date: item.published_at %}
+          {%- when 'article' -%}{{ 'general.search.kinds.article' | t }} {% render 'date', date: item.published_at %}
           {%- when 'page' -%}{{ 'general.search.kinds.page' | t }}
           {%- else -%}{{ 'general.search.kinds.product' | t }}
         {%- endcase -%}
       </p>
+      <h2 dir="auto"><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></h2>
     </li>
     {%- endfor %}
   </ul>

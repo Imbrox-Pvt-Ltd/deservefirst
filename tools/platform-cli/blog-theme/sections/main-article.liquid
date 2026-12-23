@@ -3,15 +3,15 @@
   One post, assembled from blocks the merchant can reorder or hide.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-<article class="wrap wrap--text article">
+<article class="wrap article">
   {%- for block in section.blocks %}
   {%- case block.type %}
   {%- when 'title' %}
     <header class="article__header" {{ block.editor_attributes }}>
-      {%- if block.settings.show_blog and blog %}<p class="article__blog"><a href="{{ blog.url | escape }}">{{ blog.title | escape }}</a></p>{% endif %}
       <h1 dir="auto">{{ article.title | escape }}</h1>
-      {%- if block.settings.show_date or block.settings.show_author %}
+      {%- if block.settings.show_blog or block.settings.show_date or block.settings.show_author %}
       <p class="article__meta">
+        {%- if block.settings.show_blog and blog %}<span><a href="{{ blog.url | escape }}">{{ blog.title | escape }}</a></span>{% endif %}
         {%- if block.settings.show_author and article.author != blank %}<span>{{ 'article.by' | t: author: article.author | escape }}</span>{% endif %}
         {%- if block.settings.show_date %}<span>{% render 'date', date: article.published_at %}</span>{% endif -%}
       </p>
@@ -37,7 +37,7 @@
     </div>
     {%- endif %}
   {%- when 'share' %}
-    <div {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: article.title %}</div>
+    <div class="article__share" {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: article.title %}</div>
   {%- endcase %}
   {%- endfor %}
 </article>

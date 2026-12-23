@@ -48,6 +48,9 @@
     {%- endfor %}
   </div>
   {%- endif %}
+  {%- if section.settings.show_languages and localization.available_languages.size > 1 %}
+    {% render 'language-form', id: 'footer-language' %}
+  {%- endif %}
   <div class="site-footer__legal">
     <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</p>
     {%- if section.settings.show_policies %}
@@ -62,12 +65,13 @@
 {
   "name": "t:sections.footer",
   "tag": "footer",
-  "class": "section-footer",
+  "class": "section-footer on-accent",
   "limit": 1,
   "max_blocks": 6,
   "enabled_on": { "groups": ["footer"] },
   "settings": [
-    { "type": "checkbox", "id": "show_policies", "label": "t:settings.show_policies", "default": true }
+    { "type": "checkbox", "id": "show_policies", "label": "t:settings.show_policies", "default": true },
+    { "type": "checkbox", "id": "show_languages", "label": "t:settings.show_languages", "default": true }
   ],
   "blocks": [
     { "type": "menu", "name": "t:blocks.menu", "settings": [

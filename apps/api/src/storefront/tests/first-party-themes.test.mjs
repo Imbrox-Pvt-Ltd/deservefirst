@@ -131,3 +131,21 @@ test('Folio says how big a picture is, leaves direction to the text, and asks fo
     assert.match(html, /<details class="site-nav" data-site-nav open>/, path);
   }
 });
+
+test('the home page opens with the site’s name, once, with or without posts', async () => {
+  for (const posts of [undefined, []]) {
+    const { html } = await siteOn('blog-theme', { posts }).get('/');
+    assert.equal(html.match(/<h1/g).length, 1);
+    assert.match(html, /<h1 class="masthead__name[^>]*>\s*Marrow &amp; Co\s*<\/h1>/);
+    assert.equal(/The first post is on its way/.test(html), posts !== undefined);
+    assert.equal(/Latest posts/.test(html), posts === undefined);
+  }
+  const long = (await siteOn('blog-theme', { shop: { name: 'The Very Long Name of a Site' } }).get('/')).html;
+  assert.match(long, /masthead__name--long/);
+});
+
+test('the choice of language is offered in the footer, and only when there is one', async () => {
+  const offered = (html) => /<select id="footer-language-code"/.test(html);
+  assert.ok(offered((await siteOn('blog-theme').get('/')).html));
+  assert.ok(!offered((await siteOn('blog-theme', { shop: { enabledLocales: ['en'] } }).get('/')).html));
+});

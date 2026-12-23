@@ -75,7 +75,10 @@
     "show_feed": "Show feed link",
     "page_size": "Posts per page",
     "comments_per_page": "Comments per page",
-    "results_per_page": "Results per page"
+    "results_per_page": "Results per page",
+    "masthead": "Large site name on the home page",
+    "tagline": "Tagline",
+    "tagline_info": "A line under the large name. Shows the store description when empty."
   },
   "options": {
     "left": "Left",

@@ -75,7 +75,10 @@
     "show_feed": "Afficher le lien vers le flux",
     "page_size": "Articles par page",
     "comments_per_page": "Commentaires par page",
-    "results_per_page": "Résultats par page"
+    "results_per_page": "Résultats par page",
+    "masthead": "Grand nom du site sur la page d’accueil",
+    "tagline": "Accroche",
+    "tagline_info": "Une ligne sous le grand nom. Affiche la description de la boutique si ce champ est vide."
   },
   "options": {
     "left": "Gauche",

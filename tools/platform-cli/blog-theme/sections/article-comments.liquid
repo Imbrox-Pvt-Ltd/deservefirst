@@ -4,7 +4,7 @@
   Layer: theme (first-party blog theme).
 {% endcomment %}
 {%- if article.comments_enabled %}
-<div class="wrap wrap--text comments" id="comments">
+<div class="wrap comments" id="comments">
   <h2>{% if article.comments_count > 0 %}{{ 'comments.count' | t: count: article.comments_count }}{% else %}{{ 'comments.heading' | t }}{% endif %}</h2>
   {%- if article.comments_count > 0 %}
   {%- assign page_size = section.settings.page_size %}
@@ -12,7 +12,7 @@
   <ol class="comments__list">
     {%- for comment in article.comments %}
     <li id="comment-{{ comment.id }}">
-      <p class="comments__meta"><strong>{{ comment.author | escape_once }}</strong> {% render 'date', date: comment.created_at %}</p>
+      <p class="comments__meta"><strong dir="auto">{{ comment.author | escape_once }}</strong> {% render 'date', date: comment.created_at %}</p>
       <div class="rte" dir="auto">{{ comment.content }}</div>
     </li>
     {%- endfor %}

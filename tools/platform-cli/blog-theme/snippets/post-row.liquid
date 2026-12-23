@@ -11,13 +11,17 @@
   <div class="post-row__body">
     <{{ heading | default: 'h3' }} class="post-row__title" dir="auto"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></{{ heading | default: 'h3' }}>
     {%- if show_excerpt -%}
-      {%- assign summary = article.summary | truncatewords: 34 -%}
+      {%- assign summary = article.summary | truncatewords: 34, '…' -%}
       {%- if summary != blank %}<p class="post-row__excerpt" dir="auto">{{ summary | escape }}</p>{% endif -%}
     {%- endif -%}
   </div>
-  {%- if article.image %}
+  {%- if article.image and lead %}
   <a class="post-row__image" href="{{ article.url | escape }}" tabindex="-1" aria-hidden="true">
-    {{ article.image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 750px) 280px, 100vw', loading: 'lazy', width: article.image.width, height: article.image.height, alt: '' }}
+    {{ article.image | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 1140px) 1080px, 100vw', fetchpriority: 'high', width: article.image.width, height: article.image.height, alt: '' }}
+  </a>
+  {%- elsif article.image %}
+  <a class="post-row__image" href="{{ article.url | escape }}" tabindex="-1" aria-hidden="true">
+    {{ article.image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 750px) 220px, 34vw', loading: 'lazy', width: article.image.width, height: article.image.height, alt: '' }}
   </a>
   {%- endif %}
 </article>

@@ -70,8 +70,9 @@
     "feed": "Follow this blog by feed",
     "filter": "Filter by tag",
     "all_posts": "All posts",
-    "empty": "No posts yet. New writing will appear here.",
-    "empty_tag": "No posts with this tag."
+    "empty": "New writing will appear here.",
+    "empty_tag": "No posts with this tag.",
+    "empty_title": "The first post is on its way"
   },
   "article": {
     "by": "By {{ author }}",
