@@ -3043,7 +3043,6 @@ export const EN: Catalogue = {
   'metaobjects.column.type': 'Type',
   'metaobjects.column.description': 'Description',
   'metaobjects.views.all': 'All',
-  'metaobjects.notShown': 'Entries you create here are saved, but your posts, pages and theme cannot show them yet.',
 
   'menus.singular': 'menu',
   'menus.plural': 'menus',
