@@ -209,12 +209,13 @@ test('every kind of value is drawn, and nothing hidden is named', { skip }, asyn
       { key: 'link', name: 'Link', type: 'link' }, { key: 'marks', name: 'Marks', type: 'list.single_line_text' },
       { key: 'near', name: 'Near', type: 'list.metaobject_reference', contentTypeId: other.id },
       { key: 'pages', name: 'Pages', type: 'list.page_reference' },
+      { key: 'day', name: 'Day', type: 'date' }, { key: 'vegan', name: 'Vegan', type: 'boolean' }, { key: 'tint', name: 'Tint', type: 'color' },
     ],
     settings: { hasPages: true, address: `all-${run}` },
   });
   const one = await entryOf(type, {
     name: 'Whole', when: '2026-07-01T23:00:00Z', link: { text: 'More <i>', url: '/pages/linked-page' }, marks: ['a & b', 'c'],
-    near: [seen.id, unseen.id], pages: [page.id, hidden.id],
+    day: '2026-12-05', vegan: true, tint: '#aabbcc', near: [seen.id, unseen.id], pages: [page.id, hidden.id],
   });
   for (const path of [`/pages/all-${run}/${one.handle}`, `/pages/all-${run}.atom`]) {
     const { status, body } = await visit(path);
@@ -224,6 +225,7 @@ test('every kind of value is drawn, and nothing hidden is named', { skip }, asyn
     assert.match(text, /7:00/);
     assert.match(text, /href="[^"]*\/pages\/linked-page">More/);
     assert.match(text, /a &(amp;)? b/);
+    assert.match(text, /Dec 5, 2026[^]*Yes[^]*#aabbcc/);
     assert.match(text, /Seen neighbour/);
     assert.match(text, /Linked page/);
     assert.doesNotMatch(text, /Unseen neighbour|Hidden page|\[object/);

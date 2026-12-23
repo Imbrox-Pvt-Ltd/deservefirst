@@ -24,6 +24,7 @@ import {
   type PublicEntry,
 } from '../domain';
 import { escapeHtml } from '../engine/markup';
+import { shopperMessage } from './shopper-messages';
 
 type Reader = Pick<
   StorefrontData,
@@ -107,8 +108,11 @@ export async function entryBody(
       blogOf.has(blogId) ? [[`article:${id}`, { name: title, url: storefrontPaths.blogPost(blogOf.get(blogId)!, handle) }] as const] : []),
     ...blogs.map(({ id, title, handle }) => [`blog:${id}`, { name: title, url: storefrontPaths.blog(handle) }] as const),
   ]);
-  /** An address inside the store is read in the language of the page. */
-  const here = (url: string): string => (url.startsWith('/') ? `${reading.prefix}${url}` : url);
+  /** An address inside the store is read in the language of the page. One that only looks inside it leads nowhere. */
+  const here = (url: string): string => {
+    const safe = /^[\\/]{2}/.test(url) ? '' : safeUrl(url);
+    return safe.startsWith('/') ? `${reading.prefix}${safe}` : safe;
+  };
 
   /** What a value points at, by name; nothing for what a visitor could not open. */
   const referred = (kind: string, value: unknown): string => {
@@ -133,16 +137,21 @@ export async function entryBody(
       case 'single_line_text':
       case 'integer':
       case 'decimal':
-      case 'date':
+      case 'color':
         return escapeHtml(text);
+      case 'boolean':
+        return escapeHtml(shopperMessage(reading.locale, value === true ? 'storefront.value.yes' : 'storefront.value.no'));
+      case 'date':
+        // A day, not a moment: the same one everywhere.
+        return escapeHtml(formatStoreTime(text, { timeZone: 'UTC', locale: reading.locale }) ?? '');
       case 'date_time':
         return escapeHtml(formatStoreTime(text, { timeZone: reading.timeZone, locale: reading.locale, withTime: true }) ?? '');
       case 'url':
-        return text === '' ? '' : link(here(text), text);
+        return here(text) === '' ? '' : link(here(text), text);
       case 'link': {
         const { text: words, url } = value as { text?: unknown; url?: unknown };
-        const href = typeof url === 'string' ? safeUrl(url) : '';
-        return href === '' ? '' : link(here(href), typeof words === 'string' && words !== '' ? words : href);
+        const href = typeof url === 'string' ? here(url) : '';
+        return href === '' ? '' : link(href, typeof words === 'string' && words !== '' ? words : href);
       }
       case 'rating': {
         const { value: given, scale_max: of } = value as { value?: unknown; scale_max?: unknown };
@@ -186,7 +195,7 @@ export function listPage(
     list.page > 1 ? link(at(list.page - 1), words.previous) : '',
     list.page < list.pages ? link(at(list.page + 1), words.next) : '',
   ].filter((part) => part !== '');
-  const items = list.entries.map((entry) => `<li>${link(`${prefix}${entry.url ?? url}`, entry.name)}</li>`).join('');
+  const items = list.entries.map((entry) => `<li>${entry.url === null ? escapeHtml(entry.name) : link(`${prefix}${entry.url}`, entry.name)}</li>`).join('');
   return {
     id: type.id,
     handle: type.settings.address ?? '',
