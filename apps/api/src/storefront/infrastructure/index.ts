@@ -14,6 +14,7 @@ export * from './sql-store-resolver';
 export * from './storefront-submissions';
 
 export * from './message-status';
+export * from './subscribers';
 
 export * from './theme-versions';
 
@@ -34,3 +35,5 @@ export * from './sql-storefront-access';
 export * from './storefront-comments';
 export * from './theme-workbench';
 export * from './sql-menu-targets';
+export * from './render-pool';
+export * from './threaded-theme-checks';

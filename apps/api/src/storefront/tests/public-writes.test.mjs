@@ -124,12 +124,17 @@ test('sending an email clears nobody\u2019s pages', () => {
  */
 const READ_FOR_ONE_VISITOR = ['contact_messages', 'request_lines', 'requests', 'theme_drafts'];
 
+/** Kept beside the storefront's reads and used by the admin's own routes alone. */
+const ADMIN_ONLY = ['subscribers.ts'];
+
 test('no table a public page reads is exempt', () => {
-  const files = readdirSync(`${src}storefront/infrastructure`).filter((name) => name.endsWith('.ts'));
+  const files = readdirSync(`${src}storefront/infrastructure`)
+    .filter((name) => name.endsWith('.ts') && !ADMIN_ONLY.includes(name));
   const reads = new Set(files.flatMap((name) => tablesIn(read(`storefront/infrastructure/${name}`))));
   assert.ok(reads.size > 25, 'the reading of the source still finds tables');
   const exempt = [...reads].filter((table) => !changesPublicPages(table)).sort();
-  assert.deepEqual(exempt, READ_FOR_ONE_VISITOR);
+  // Comments are read to judge an old page, and are cleared by their events.
+  assert.deepEqual(exempt, [...Object.keys(CLEARED_BY_EVENT), ...READ_FOR_ONE_VISITOR].sort());
 });
 
 test('what is cleared by an event names events the module really sends', () => {

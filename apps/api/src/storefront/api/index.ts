@@ -19,4 +19,5 @@ export * from './domains.controller';
 
 export * from './redirects.controller';
 export * from './preferences.controller';
+export * from './render-isolation';
 export * from './access.controller';

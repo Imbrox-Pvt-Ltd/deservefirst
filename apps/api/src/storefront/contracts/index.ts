@@ -12,7 +12,8 @@ export interface ContactMessageSummary {
   readonly email: string;
   readonly name: string | null;
   readonly body: string;
-  readonly status: 'new' | 'read' | 'replied' | 'spam';
+  /** `subscribed` is an address left in a sign-up form, not a message. */
+  readonly status: 'new' | 'read' | 'replied' | 'spam' | 'subscribed';
   readonly createdAt: string;
 }
 
@@ -38,7 +39,7 @@ export const contactMessageResource: ResourceDefinition = {
     {
       name: 'status',
       type: 'enum',
-      values: ['new', 'read', 'replied', 'spam'],
+      values: ['new', 'read', 'replied', 'spam', 'subscribed'],
       filterable: true,
       sortable: true,
       indexed: true,
@@ -64,13 +65,11 @@ export const contactMessageResource: ResourceDefinition = {
   permissions: {
     read: 'store.messages.read',
     /**
-     * Triage is the only write, and there is no delete.
-     *
-     * A message a merchant believes is spam is MARKED spam rather than removed,
-     * so it can be found again when a customer says "but I did write to you".
+     * Erasing what a visitor wrote is not reading it. Marking a message read or
+     * as spam is part of reading: it can be undone, and has a route of its own.
      */
-    write: 'store.messages.read',
-    delete: 'store.messages.read',
+    write: 'store.messages.manage',
+    delete: 'store.messages.manage',
   },
 };
 

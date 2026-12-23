@@ -1,6 +1,6 @@
 /**
  * Core · entity-toolkit/bulk-operations.ts
- * Reading a CSV a merchant hands us.
+ * Reading a CSV a merchant hands us, and writing one cell of the ones we give.
  *
  * **B43-005, resolved.** This file used to describe three features: CSV import,
  * CSV export, and a background bulk-operation runner with progress. Two of them
@@ -25,6 +25,16 @@
  * lines.
  * Layer: core.
  */
+
+/**
+ * One quoted cell, safe to open in a spreadsheet.
+ *
+ * A cell that starts like a formula is run as one, and what is in it may be a
+ * stranger's. The apostrophe makes it text.
+ */
+export function csvCell(value: string): string {
+  return `"${(/^[=+\-@\t\r\n＝＋－＠]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+}
 
 /**
  * Parses one CSV line, honouring quoted fields containing commas and quotes.
@@ -70,6 +80,17 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   if (!headerLine) return { headers: [], rows: [] };
 
   const headers = parseCsvLine(headerLine).map((header) => header.trim());
+  /**
+   * A cell costs its row at least a comma, so a file never has more cells than
+   * characters. One that would is a wide header over rows with nothing in them,
+   * and filling those in took minutes for a megabyte.
+   */
+  if (headers.length * rest.length > Math.max(text.length * 2, 100_000)) {
+    throw Object.assign(
+      new Error('The first row of that file names far more columns than its rows have.'),
+      { status: 422, code: 'validation_failed', reason: 'error.csvColumns' },
+    );
+  }
   const rows = rest.map((line) => {
     const values = parseCsvLine(line);
     const row: Record<string, string> = {};

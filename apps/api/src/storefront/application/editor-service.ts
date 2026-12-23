@@ -27,6 +27,7 @@ import {
   flattenTranslations,
   openDocument,
   schemaLocaleFile,
+  schemaTextOf,
   serialiseTemplate,
   templateSuffixFrom,
   themeSettingsSchema,
@@ -73,8 +74,8 @@ export class ThemeSchemas implements SchemaLookup {
       const liquid = await source.read(`sections/${file}`);
       if (liquid === null) continue;
 
-      const block = /\{%-?\s*schema\s*-?%\}([\s\S]*?)\{%-?\s*endschema\s*-?%\}/.exec(liquid);
-      if (!block) {
+      const block = schemaTextOf(liquid);
+      if (block === null) {
         /**
          * A section with no schema is not broken — it is a section a merchant
          * cannot configure, which some themes use for fixed layout pieces. It
@@ -86,7 +87,7 @@ export class ThemeSchemas implements SchemaLookup {
       try {
         catalogue.schemas.set(
           type,
-          translateSchema(JSON.parse(block[1] as string) as SectionSchema, words),
+          translateSchema(JSON.parse(block) as SectionSchema, words),
         );
       } catch (error) {
         catalogue.failures.set(type, (error as Error).message);

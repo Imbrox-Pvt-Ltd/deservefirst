@@ -83,7 +83,8 @@ export const EMPTY_LIST_QUERY: ListQuery = {
   dialog: null,
 };
 
-const TOKEN_PATTERN = /(\w[\w.]*)(:>=|:<=|:>|:<|:!|:)("([^"]*)"|\S*)/g;
+/** Begins only where a word does: from every letter of one, a long word is read once each. */
+const TOKEN_PATTERN = /(?<!\w)(\w[\w.]*)(:>=|:<=|:>|:<|:!|:)("([^"]*)"|\S*)/g;
 
 /**
  * Splits a raw search string into typed filter tokens plus free text. Unmatched

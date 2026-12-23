@@ -19,6 +19,8 @@ import { ContentInvariantError } from './content';
 const LOCAL = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?)?$/;
 const HAS_ZONE = /[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i;
 const DAY = 86_400_000;
+/** Longer than any spelling of a moment, and refused before it is searched. */
+const LONGEST = 64;
 
 /** How far ahead of UTC this zone's wall clock is at an instant, in ms. */
 function offsetAt(instant: number, timeZone: string): number {
@@ -61,6 +63,8 @@ function invalid(field: string): ContentInvariantError {
 export function publishMoment(raw: unknown, timeZone: string, field = 'publishedAt'): Date | null {
   if (raw === null || raw === '') return null;
   const text = String(raw).trim();
+
+  if (text.length > LONGEST) throw invalid(field);
 
   if (HAS_ZONE.test(text)) {
     const at = new Date(text);

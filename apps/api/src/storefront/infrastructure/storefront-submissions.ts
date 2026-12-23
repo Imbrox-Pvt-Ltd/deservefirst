@@ -18,6 +18,8 @@
  * Layer: infrastructure.
  */
 
+import { createHash } from 'node:crypto';
+
 import { money } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
@@ -25,6 +27,7 @@ import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect
 import { Query } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
 import type { StorefrontSubmissions } from '../api/storefront-ports';
+import { isDuplicate, type StoredContactMessage } from '../application/contact-notice';
 
 /**
  * The slice of the orders module this needs.
@@ -101,6 +104,8 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     private readonly query: Query = new Query(executor, dialect, {
       storeScopedTables: ['contact_messages'],
     }),
+    /** Emails the store about a stored message. It never throws. */
+    private readonly contactNotice?: (message: StoredContactMessage) => Promise<void>,
   ) {}
 
   /**
@@ -216,6 +221,7 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     readonly name: string | null;
     readonly body: string;
     readonly sourcePath?: string | null;
+    readonly signUp?: boolean;
   }): Promise<void> {
     /**
      * The store is no longer named here.
@@ -235,18 +241,93 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     requireStoreContext('storefront.contact');
 
     const now = new Date();
-    await this.query.table('contact_messages').insert([
-      {
-        id: this.newId(),
-        email: input.email,
-        name: input.name,
-        body: input.body,
-        source_path: input.sourcePath ?? null,
-        status: 'new',
-        version: 1,
-        created_at: now,
-        updated_at: now,
-      },
-    ]);
+    const email = plain(input.email);
+    const sourcePath = input.sourcePath ? shortened(plain(input.sourcePath)) : null;
+    if (input.signUp) return this.subscribe(email.toLowerCase(), plain(input.body), sourcePath, now);
+
+    const name = input.name === null ? null : shortened(plain(input.name));
+    const body = plain(input.body);
+
+    /**
+     * The same words from the same person within ten minutes are one message.
+     *
+     * The fingerprint is the row's handle, which is unique in a store, so of
+     * two requests arriving together the database refuses the second. The hour
+     * is cut into ten-minute parts; the one before is asked for as well.
+     */
+    const print = createHash('sha256').update(JSON.stringify([email, name, body])).digest('hex').slice(0, 40);
+    const part = Math.floor(now.getTime() / SAME_MESSAGE_MS);
+    const earlier = await this.query
+      .table('contact_messages')
+      .select('id')
+      .whereIn('handle', [`${print}-${part}`, `${print}-${part - 1}`])
+      .where('created_at', '>=', new Date(now.getTime() - SAME_MESSAGE_MS))
+      .first();
+    if (earlier) return;
+
+    const id = this.newId();
+    try {
+      await this.query.table('contact_messages').insert([
+        {
+          id,
+          handle: `${print}-${part}`,
+          email,
+          name,
+          body,
+          source_path: sourcePath,
+          status: 'new',
+          version: 1,
+          created_at: now,
+          updated_at: now,
+        },
+      ]);
+    } catch (error) {
+      if (isDuplicate(error)) return;
+      throw error;
+    }
+
+    // Never the visitor's concern: their message is stored and is in the admin.
+    await this.contactNotice?.({ id, email, name, body, sourcePath, at: now });
+  }
+
+  /**
+   * One address is one subscriber, however often it signs up. Asked first for
+   * the ones stored before subscribers had a handle of their own; the handle
+   * settles two sign-ups that arrive together.
+   */
+  private async subscribe(email: string, body: string, sourcePath: string | null, now: Date): Promise<void> {
+    const known = await this.query
+      .table('contact_messages')
+      .select('id')
+      .where('email', email)
+      .where('status', 'subscribed')
+      .first();
+    if (known) return;
+    try {
+      await this.query.table('contact_messages').insert([
+        {
+          id: this.newId(),
+          handle: `subscriber-${createHash('sha256').update(email).digest('hex').slice(0, 40)}`,
+          email,
+          name: null,
+          body,
+          source_path: sourcePath,
+          status: 'subscribed',
+          version: 1,
+          created_at: now,
+          updated_at: now,
+        },
+      ]);
+    } catch (error) {
+      if (!isDuplicate(error)) throw error;
+    }
   }
 }
+
+const SAME_MESSAGE_MS = 10 * 60 * 1000;
+
+/** PostgreSQL stores no NUL, and a message must not be lost for one. */
+const plain = (value: string): string => value.replace(/\u0000/g, '');
+
+/** What a VARCHAR(255) column takes, never cutting a character in half. */
+const shortened = (value: string): string => [...value].slice(0, 255).join('');

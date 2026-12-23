@@ -12,6 +12,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
+import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -23,6 +24,7 @@ import {
   bindResources,
   failure,
   GenericReader,
+  FileResult,
   PagedResult,
   availabilityForStore,
   moduleAccessFor,
@@ -36,7 +38,8 @@ import {
   withRequestContext,
 } from './core';
 import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
-import { ResponseEncoder } from './storefront/api';
+import { preferredLocale, ResponseEncoder } from './storefront/api';
+import { shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -183,9 +186,9 @@ function cookieFrom(header: string | null): string | null {
  * Bounded, because this is the one place an anonymous stranger sends us bytes.
  */
 async function storefrontFormBody(request: {
-  raw: NodeJS.ReadableStream;
+  raw: Readable;
   headers: Record<string, unknown>;
-}): Promise<{ fields: Record<string, string>; lists: Record<string, string[]> } | undefined> {
+}): Promise<{ fields: Record<string, string>; lists: Record<string, string[]> } | 'too-long' | undefined> {
   const rawType = String(request.headers['content-type'] ?? '');
   const type = rawType.toLowerCase();
   const isForm = type.startsWith('application/x-www-form-urlencoded');
@@ -209,12 +212,16 @@ async function storefrontFormBody(request: {
   const chunks: Buffer[] = [];
   let size = 0;
 
-  for await (const chunk of request.raw) {
+  // Left open: closing it takes the connection, and with it any answer.
+  for await (const chunk of request.raw.iterator({ destroyOnReturn: false })) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
     size += buffer.length;
     // Stopping at the limit rather than buffering the rest and then rejecting:
     // the point of a limit is not to hold the bytes in the first place.
-    if (size > LIMIT) return undefined;
+    if (size > LIMIT) {
+      discardRest(request.raw);
+      return 'too-long';
+    }
     chunks.push(buffer);
   }
 
@@ -689,6 +696,14 @@ async function start(): Promise<void> {
     }
 
     const parsedBody = await storefrontFormBody(request as never);
+    if (parsedBody === 'too-long') {
+      // Plain, as above: whose page it would be is not worth a render.
+      return reply
+        .status(413)
+        .header('connection', 'close')
+        .type('text/plain; charset=utf-8')
+        .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.form.tooLong')}\n`);
+    }
 
     const response = await platform.storefront.handle({
       host,
@@ -884,7 +899,11 @@ async function start(): Promise<void> {
     await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
-  app.addHook('onSend', async (_request, reply) => {
+  app.addHook('onSend', async (request, reply) => {
+    // People's names, addresses and messages: no proxy or browser keeps a copy.
+    if (request.url.startsWith(`/${API_VERSION}/`) && !reply.hasHeader('cache-control')) {
+      reply.header('cache-control', 'no-store');
+    }
     // Correlation ids propagate end to end so a log line can be traced to a
     // request and an event (§14.7).
     reply.header('x-api-version', API_VERSION);
@@ -4198,6 +4217,14 @@ async function start(): Promise<void> {
             storeId: context.storeId as StoreId,
           });
 
+          if (payload instanceof FileResult) {
+            return reply
+              .type(payload.contentType)
+              .header('content-disposition', `attachment; filename="${payload.filename}"`)
+              .header('x-content-type-options', 'nosniff')
+              .send(Readable.from(payload.pieces));
+          }
+
           const body =
             payload instanceof PagedResult
               ? paginated(payload.connection, { requestId: context.requestId })
@@ -4672,6 +4699,8 @@ async function start(): Promise<void> {
    */
   const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
   const host = listenHost(process.env);
+  // Before the first request, so no theme is ever rendered on this thread.
+  await platform.rendering.start();
   await app.listen({ port, host });
 
   // eslint-disable-next-line no-console
@@ -4708,14 +4737,20 @@ async function start(): Promise<void> {
   }, 5_000);
   drainTimer.unref();
 
+  let leaving = false;
   const shutdown = async () => {
+    if (leaving) return;
+    leaving = true;
+    // Whatever will not end does not keep the process: a deployment is waiting.
+    setTimeout(() => process.exit(1), 15_000).unref();
     // Buffered log lines get one last chance at disk. Losing a few seconds of
     // observability is survivable; losing them on every deliberate restart is
     // just a gap in the record at exactly the times somebody looks.
     await platform.appRequestLogger.flush().catch(() => {});
     clearInterval(drainTimer);
     platform.jobs.stop();
-    await app.close();
+    // Together: a page still waiting for a thread is an answer still owed.
+    await Promise.all([app.close(), platform.rendering.stop()]);
     await platform.shutdown();
     process.exit(0);
   };

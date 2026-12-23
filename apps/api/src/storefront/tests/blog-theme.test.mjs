@@ -68,7 +68,7 @@ test('the theme passes the same install a merchant’s upload does', async () =>
     'deservefirst',
   );
   const installed = await new ThemeInstallService(versions, repository, compat, () => 'thm_1').install(
-    writeZip(await readWholeTheme(source)),
+    await writeZip(await readWholeTheme(source)),
     'Folio',
   );
   assert.ok(installed.fileCount > 40);
@@ -146,17 +146,17 @@ test('a store that already chose a theme keeps it', async () => {
   assert.equal(themes.length, 1);
 });
 
-test('an archive survives being written and read back, bytes included', () => {
+test('an archive survives being written and read back, bytes included', async () => {
   const image = Buffer.from([0x89, 0x50, 0xff, 0x00, 0xfe]);
   const [first, second] = readZip(
-    writeZip([
+    await writeZip([
       { path: 'assets/é.txt', contents: 'réel' },
       { path: 'assets/a.png', contents: image },
     ]),
   );
   assert.equal(first.contents.toString('utf8'), 'réel');
   assert.deepEqual(second.contents, image);
-  assert.throws(() => writeZip([{ path: '../escape', contents: '' }]));
+  await assert.rejects(writeZip([{ path: '../escape', contents: '' }]));
 });
 
 test('publishing an edit keeps a theme’s pictures intact', async () => {

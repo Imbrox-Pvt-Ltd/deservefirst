@@ -10,7 +10,7 @@
 import { writeZip } from '../../core/archive';
 import type { ThemeFile, ThemeRecord, ThemeSource } from '../domain';
 import type { ThemeVersionStore } from './publish-service';
-import { versionRefFor } from '../domain';
+import { versionRefInTurns } from './version-ref';
 
 export interface ThemeLibraryRepository {
   byId(themeId: string): Promise<ThemeRecord | null>;
@@ -66,7 +66,7 @@ export class ThemeLibraryService {
 
     // A copy is a stored version from the start, even of a theme that is still
     // served from a folder: editing one must never change the other.
-    const versionRef = versionRefFor(files);
+    const versionRef = await versionRefInTurns(files);
     const id = this.newId();
     await this.versions.write(id, versionRef, files);
     await this.themes.create({ id, name: accepted, versionRef });
@@ -78,7 +78,7 @@ export class ThemeLibraryService {
     const stem = theme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'theme';
     return {
       filename: `${stem}.zip`,
-      archive: writeZip(await readWholeTheme(this.sourceOf(theme))),
+      archive: await writeZip(await readWholeTheme(this.sourceOf(theme))),
     };
   }
 

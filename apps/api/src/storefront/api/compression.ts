@@ -19,12 +19,13 @@
 
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
-import { brotliCompress, constants, crc32, deflateRawSync, gzip, gzipSync } from 'node:zlib';
+import { brotliCompress, constants, crc32, deflateRaw, gzip } from 'node:zlib';
 
 import type { StorefrontResponse } from './storefront.handler';
 
 const brotliAsync = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
+const deflateAsync = promisify(deflateRaw);
 
 /** Text. Pictures, fonts and archives are compressed already. */
 const TEXT =
@@ -59,26 +60,28 @@ export interface SqueezedPage {
   readonly nonceLength: number;
 }
 
-export function squeezePage(
+/** Away from the main thread: a theme may make a page of eight megabytes. */
+export async function squeezePage(
   body: string,
   placeholder: string | null,
   nonceLength: number,
-): SqueezedPage | null {
+): Promise<SqueezedPage | null> {
   if (body.length < WORTH_IT || body.includes(NOTHING)) return null;
   const texts = placeholder === null ? [body] : body.split(placeholder);
   const gap = Buffer.alloc(nonceLength);
   let before = Buffer.alloc(0);
-  const parts = texts.map((text) => {
+  const parts: Buffer[] = [];
+  for (const text of texts) {
     const bytes = Buffer.from(text);
-    const part = deflateRawSync(bytes, {
+    const part = await deflateAsync(bytes, {
       // Ends on a whole byte and leaves the stream open for what follows.
       finishFlush: constants.Z_SYNC_FLUSH,
       ...(before.length > 0 ? { dictionary: before } : {}),
     });
     // What came just before, at its true distance, as the reader will have it.
     before = Buffer.concat([before, bytes, gap]).subarray(-32_768);
-    return part;
-  });
+    parts.push(part);
+  }
   return { parts, nonceLength };
 }
 
@@ -158,7 +161,7 @@ export class ResponseEncoder {
     if (response.nonce && accepted.includes('gzip')) {
       return {
         headers: { ...headers, 'content-encoding': 'gzip' },
-        body: gzipSync(body, { level: 4 }),
+        body: await gzipAsync(body, { level: 4 }),
       };
     }
     return { headers: { ...headers, 'content-encoding': best }, body: await this.remembered(body, best) };

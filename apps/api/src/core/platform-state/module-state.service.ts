@@ -734,6 +734,11 @@ export class ModuleStateService {
     await this.options.cache.invalidateTags([storeCacheTag(storeId)]);
   }
 
+  /** Reads again what is remembered about one store, because another thread changed it. */
+  async forget(storeId: StoreId): Promise<void> {
+    await this.options.cache.invalidateTags([PLATFORM_CACHE_TAG, storeCacheTag(storeId)]);
+  }
+
   /** The recorded state, or the one the module starts in. */
   private stateIn(states: ReadonlyMap<string, PlatformState>, moduleId: string): ReleaseState {
     return states.get(moduleId)?.state ?? this.options.initial?.(moduleId) ?? 'off';
