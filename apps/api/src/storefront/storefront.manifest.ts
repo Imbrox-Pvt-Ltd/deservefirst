@@ -126,6 +126,20 @@ export const storefrontManifest: ModuleManifest = {
     },
     {
       /**
+       * Whether everybody may see the store, and what a private one asks for.
+       * One row per store, whose id is the store's. No row means private.
+       */
+      name: 'StorefrontAccess',
+      tableName: 'storefront_access',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, audit: true },
+      fields: [
+        { name: 'state', type: 'enum', values: ['private', 'open'], required: true },
+        { name: 'passwordHash', type: 'string' },
+        { name: 'visitorMessage', type: 'text' },
+      ],
+    },
+    {
+      /**
        * One published state of a theme, kept forever.
        *
        * The row is the history; the files live in the version store under a
@@ -271,7 +285,8 @@ export const storefrontManifest: ModuleManifest = {
     {
       key: 'store.preferences.manage',
       label: 'Manage online store preferences',
-      description: 'Change the home page search listing and the social sharing image.',
+      description:
+        'Open the store or make it private, and change the home page search listing and the social sharing image.',
       categories: ['store'],
     },
     {
@@ -310,6 +325,13 @@ export const storefrontManifest: ModuleManifest = {
       version: 1,
       label: 'Online store preferences updated',
       description: 'The home page listing or the sharing image changed.',
+      direction: 'emits',
+    },
+    {
+      type: 'storefront.access.changed',
+      version: 1,
+      label: 'Store access changed',
+      description: 'The store was opened, made private, or its password or message changed.',
       direction: 'emits',
     },
     {

@@ -75,6 +75,7 @@ export async function dbSync(root, options = {}) {
   try {
     // Before the first statement, so a refusal leaves the database as it was.
     if (!options.seededNext) await refuseUnreleasedInstall(pool);
+    const [accessBefore] = await pool.query("SHOW TABLES LIKE 'storefront_access'");
 
     for (const ddl of statements) {
       await pool.query(ddl.createTable);
@@ -103,6 +104,14 @@ export async function dbSync(root, options = {}) {
           if (!/Duplicate key name/i.test(String(error?.message ?? ''))) throw error;
         }
       }
+    }
+    // A store with no row is private, so the stores that were here before the
+    // table are opened with it, exactly as migration 0011 does.
+    if (accessBefore.length === 0 && tables.includes('storefront_access')) {
+      await pool.query(
+        'INSERT INTO `storefront_access` (`id`, `store_id`, `state`, `version`) ' +
+          "SELECT s.`id`, s.`id`, CASE WHEN s.`type` = 'password_protected' THEN 'private' ELSE 'open' END, 1 FROM `stores` s",
+      );
     }
   } finally {
     await pool.end();

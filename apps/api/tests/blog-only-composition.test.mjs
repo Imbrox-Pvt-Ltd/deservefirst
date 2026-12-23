@@ -72,7 +72,7 @@ describe('a platform with no commerce modules', () => {
     assert.match(storefront.degradedReason, /"catalog".*"customers"/);
     assert.ok(platform.registry.storeScopedTables().includes('themes'), 'its tables stay guarded');
 
-    for (const path of ['/', '/blogs/news', '/blogs/news/welcome', '/pages/about', '/policies/privacy-policy', '/search?q=linen', '/password', '/sitemap.xml', '/sitemap_article_1.xml', '/robots.txt']) {
+    for (const path of ['/', '/blogs/news', '/blogs/news/welcome', '/pages/about', '/policies/privacy-policy', '/search?q=linen', '/sitemap.xml', '/sitemap_article_1.xml', '/robots.txt']) {
       assert.equal((await get(platform, path)).status, 200, path);
     }
     for (const path of ['/products/linen-shirt', '/collections', '/collections/all', '/cart', '/checkout/abc', '/account', '/sitemap_product_1.xml', '/blogs/news/unfinished']) {

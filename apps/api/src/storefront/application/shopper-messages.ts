@@ -125,7 +125,7 @@ const EN: Catalogue = {
     'If this is your store, choose a theme in your admin under Online Store and it will start answering here. Nothing else is wrong with it.',
   'store.suspended.heading': 'This store is unavailable',
   'store.suspended.body':
-    'It is not taking visits or orders right now. If you have already ordered, contact the store directly.',
+    'It cannot be visited right now. If you were expecting something from it, contact its owner directly.',
   'store.footer': 'Hosted on {platform}. Need a hand?',
 
   // --- the replies a shopper reads elsewhere on the storefront (**B68-006**) --
@@ -155,6 +155,14 @@ const EN: Catalogue = {
   'storefront.comment.field.email': 'Email',
   'storefront.comment.field.body': 'Comment',
   'storefront.comment.field.form': 'Form',
+  // --- a private store's password page ---
+  'storefront.password.heading': 'This site is private',
+  'storefront.password.body': 'Enter the password to visit it.',
+  'storefront.password.shut': 'It is not open to visitors yet. Please come back later.',
+  'storefront.password.label': 'Password',
+  'storefront.password.submit': 'Enter',
+  'storefront.password.required': 'Enter the password.',
+  'storefront.password.wrong': 'That password is not right. Check it and try again.',
   'storefront.error.previewExpired': 'This preview link has expired. Open the preview again from the admin.',
   'storefront.error.contentPreviewRefused': 'This preview link has expired or is not valid. Open a new preview from the admin.',
 };
@@ -249,7 +257,7 @@ const FR: Catalogue = {
     'S’il s’agit de votre boutique, choisissez un thème dans votre administration, sous Boutique en ligne, et elle commencera à répondre ici. Rien d’autre ne cloche.',
   'store.suspended.heading': 'Cette boutique est indisponible',
   'store.suspended.body':
-    'Elle n’accepte ni visites ni commandes pour le moment. Si vous avez déjà passé commande, communiquez directement avec la boutique.',
+    'Il n’est pas possible de la visiter pour le moment. Si vous attendiez quelque chose de sa part, communiquez directement avec son propriétaire.',
   'store.footer': 'Hébergé sur {platform}. Besoin d’aide ?',
 
   'storefront.error.crossOrigin': 'Cette requête ne provient pas de cette boutique.',
@@ -279,6 +287,14 @@ const FR: Catalogue = {
   'storefront.comment.field.email': 'Courriel',
   'storefront.comment.field.body': 'Commentaire',
   'storefront.comment.field.form': 'Formulaire',
+  // --- a private store's password page ---
+  'storefront.password.heading': 'Ce site est privé',
+  'storefront.password.body': 'Saisissez le mot de passe pour le visiter.',
+  'storefront.password.shut': 'Il n’est pas encore ouvert aux visiteurs. Merci de revenir plus tard.',
+  'storefront.password.label': 'Mot de passe',
+  'storefront.password.submit': 'Entrer',
+  'storefront.password.required': 'Saisissez le mot de passe.',
+  'storefront.password.wrong': 'Ce mot de passe est incorrect. Vérifiez-le et réessayez.',
   'storefront.error.previewExpired':
     'Ce lien d’aperçu a expiré. Ouvrez de nouveau l’aperçu depuis l’interface d’administration.',
   'storefront.error.contentPreviewRefused': 'Ce lien d’aperçu a expiré ou n’est pas valide. Ouvrez un nouvel aperçu depuis l’administration.',

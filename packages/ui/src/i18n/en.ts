@@ -374,6 +374,59 @@ export const EN: Catalogue = {
   'preferences.error.imageMissing': 'That image is no longer in your files.',
   'preferences.error.imageNotImage': 'Choose a JPEG, PNG, GIF or WebP image.',
 
+  // Online Store > Preferences: who can see the store.
+  'access.heading': 'Store access',
+  'access.state.open': 'Public',
+  'access.state.private': 'Private',
+  'access.now.open':
+    'Everyone can see the pages and posts you have published, and search engines can list them.',
+  'access.now.password':
+    'Only people with the password can see your store. Everyone else gets a password page at every address.',
+  'access.now.noPassword':
+    'Nobody can visit your store. Set a password to let people you choose look around.',
+  'access.also.open': 'Drafts and hidden pages stay hidden.',
+  'access.also.private':
+    'Your feeds, sitemap and search are hidden too. Files open for anyone who has their direct link, and preview links you share work until they expire.',
+  'access.open': 'Open store',
+  'access.close': 'Make private',
+  'access.save': 'Save password and message',
+  'access.password.set': 'Password',
+  'access.password.change': 'New password',
+  'access.password.help':
+    'At least 6 characters. You share it with visitors, so do not use the one you sign in with.',
+  'access.password.changeHelp':
+    'A password is set. After a change, everyone who used the old one has to enter the new one.',
+  'access.password.remove': 'Remove password',
+  'access.message.label': 'Message to your visitors',
+  'access.message.help': 'Shown on the password page. Leave it blank to show no message.',
+  'access.confirm.open.title': 'Open your store?',
+  'access.confirm.open.body':
+    'Everyone will be able to see the pages and posts you have published, starting now.',
+  'access.confirm.open.action': 'Open store',
+  'access.confirm.private.title': 'Make your store private?',
+  'access.confirm.private.body':
+    'Visitors will see a password page at every address, starting now. Pages may drop out of search results while the store is private.',
+  'access.confirm.private.noPassword':
+    'Visitors will see a password page at every address, starting now. No password is set, so nobody will be able to enter.',
+  'access.confirm.private.action': 'Make private',
+  'access.confirm.removePassword.title': 'Remove the password?',
+  'access.confirm.removePassword.body':
+    'While your store is private, nobody will be able to enter, including people who are visiting now.',
+  'access.confirm.removePassword.action': 'Remove password',
+  'access.done.open': 'Your store is open.',
+  'access.done.private': 'Your store is private.',
+  'access.done.removePassword': 'The password was removed.',
+  'access.banner.title': 'Your store is private',
+  'access.banner.password': 'Visitors need the password to see it.',
+  'access.banner.noPassword': 'Nobody can visit it yet.',
+  'access.banner.manage': 'Open your store',
+  'access.error.state': 'Choose private or open.',
+  'access.error.passwordShort': 'Use a password of at least {min} characters.',
+  'access.error.passwordLong': 'Keep the password to {max} characters.',
+  'access.error.messageLong': 'Keep the message to {max} characters.',
+  'access.error.changed':
+    'Somebody else changed store access while you had this open. Reload the page to see their version.',
+
   /**
    * Why a rule no longer leads anywhere (**B41-003**, keyed in Batch 75).
    *

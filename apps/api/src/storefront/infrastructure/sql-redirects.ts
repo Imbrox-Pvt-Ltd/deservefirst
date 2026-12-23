@@ -24,7 +24,7 @@ import type { UrlRedirect } from '../../core/entity-toolkit';
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { Query, now } from '../../core/query';
-import { normaliseRedirectPath } from '../domain/redirects';
+import { normaliseRedirectPath, redirectPathSpellings } from '../domain/redirects';
 
 interface Row extends Record<string, unknown> {}
 
@@ -101,10 +101,28 @@ export class SqlUrlRedirects {
     const scoped = this.query.forStore(storeId);
     const table = () => scoped.table<Row>('url_redirects');
 
-    await table()
-      .where('path', redirect.fromPath)
-      .whereNull('deleted_at')
-      .update({ deleted_at: redirect.createdAt });
+    /**
+     * Found first and changed by id: one address may be stored in either
+     * spelling, and to some databases `/été` equals `/ete`.
+     */
+    const change = async (
+      column: 'path' | 'target',
+      address: string,
+      values: Readonly<Record<string, string | Date>>,
+    ): Promise<void> => {
+      const rows = await table()
+        .select('id', column)
+        .whereIn(column, redirectPathSpellings(address))
+        .whereNull('deleted_at')
+        .get();
+      const wanted = normaliseRedirectPath(address);
+      const ids = rows
+        .filter((row) => normaliseRedirectPath(String(row[column])) === wanted)
+        .map((row) => String(row.id));
+      if (ids.length > 0) await table().whereIn('id', ids).update(values);
+    };
+
+    await change('path', redirect.fromPath, { deleted_at: redirect.createdAt });
 
     /**
      * The new address is in use, so nothing may lead away from it.
@@ -112,10 +130,7 @@ export class SqlUrlRedirects {
      * Rename `a` to `b` and back again and the first rule would still send `a`
      * to `b`, and repointing it below would send `a` to itself.
      */
-    await table()
-      .where('path', redirect.toPath)
-      .whereNull('deleted_at')
-      .update({ deleted_at: redirect.createdAt });
+    await change('path', redirect.toPath, { deleted_at: redirect.createdAt });
 
     /**
      * Anything that pointed AT the old path now points at the new one.
@@ -125,12 +140,12 @@ export class SqlUrlRedirects {
      * Repointing keeps one hop, which is what a search engine follows and what
      * a person pasting an old link needs.
      */
-    await table()
-      .where('target', redirect.fromPath)
-      .whereNull('deleted_at')
-      .update({ target: redirect.toPath, updated_at: redirect.createdAt });
+    await change('target', redirect.fromPath, {
+      target: redirect.toPath,
+      updated_at: redirect.createdAt,
+    });
 
-    await this.insertInto(table(), redirect.fromPath, redirect.toPath, true);
+    await this.insertInto(table(), normaliseRedirectPath(redirect.fromPath), redirect.toPath, true);
   }
 
   /**
@@ -187,11 +202,14 @@ export class SqlUrlRedirects {
 
   /** The live rule for a path, or null. Used to refuse a duplicate source. */
   async findByPath(path: string): Promise<RedirectRecord | null> {
-    const row = await this.redirects()
+    const rows = await this.redirects()
       .select('id', 'path', 'target', 'created_by_system')
-      .where('path', normaliseRedirectPath(path))
+      .whereIn('path', redirectPathSpellings(path))
       .whereNull('deleted_at')
-      .first();
+      .get();
+    // Compared again here: to some databases `/été` and `/ete` are equal.
+    const wanted = normaliseRedirectPath(path);
+    const row = rows.find((found) => normaliseRedirectPath(String(found.path)) === wanted);
     return row ? this.toRecord(row) : null;
   }
 
@@ -255,7 +273,7 @@ export class SqlUrlRedirects {
   private toRecord(row: Row): RedirectRecord {
     return {
       id: String(row.id),
-      from: String(row.path),
+      from: normaliseRedirectPath(String(row.path)),
       to: String(row.target),
       bySystem: row.created_by_system === 1 || row.created_by_system === true,
     };

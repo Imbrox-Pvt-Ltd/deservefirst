@@ -284,6 +284,60 @@ export const FR: Catalogue = {
   'preferences.error.imageMissing': 'Cette image ne se trouve plus dans vos fichiers.',
   'preferences.error.imageNotImage': 'Choisissez une image JPEG, PNG, GIF ou WebP.',
 
+  // Boutique en ligne > Préférences : qui peut voir la boutique.
+  'access.heading': 'Accès à la boutique',
+  'access.state.open': 'Publique',
+  'access.state.private': 'Privée',
+  'access.now.open':
+    'Tout le monde peut voir les pages et les articles que vous avez publiés, et les moteurs de recherche peuvent les référencer.',
+  'access.now.password':
+    'Seules les personnes qui ont le mot de passe peuvent voir votre boutique. Les autres trouvent une page de mot de passe à chaque adresse.',
+  'access.now.noPassword':
+    'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
+  'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
+  'access.also.private':
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.open': 'Ouvrir la boutique',
+  'access.close': 'Rendre privée',
+  'access.save': 'Enregistrer le mot de passe et le message',
+  'access.password.set': 'Mot de passe',
+  'access.password.change': 'Nouveau mot de passe',
+  'access.password.help':
+    '6 caractères au minimum. Vous le partagez avec vos visiteurs : n’utilisez pas celui de votre compte.',
+  'access.password.changeHelp':
+    'Un mot de passe est défini. Si vous le changez, les personnes qui utilisaient l’ancien devront saisir le nouveau.',
+  'access.password.remove': 'Supprimer le mot de passe',
+  'access.message.label': 'Message à vos visiteurs',
+  'access.message.help':
+    'Affiché sur la page de mot de passe. Laissez le champ vide pour ne rien afficher.',
+  'access.confirm.open.title': 'Ouvrir votre boutique ?',
+  'access.confirm.open.body':
+    'Tout le monde pourra voir, dès maintenant, les pages et les articles que vous avez publiés.',
+  'access.confirm.open.action': 'Ouvrir la boutique',
+  'access.confirm.private.title': 'Rendre votre boutique privée ?',
+  'access.confirm.private.body':
+    'Dès maintenant, les visiteurs verront une page de mot de passe à chaque adresse. Des pages peuvent disparaître des résultats de recherche tant que la boutique est privée.',
+  'access.confirm.private.noPassword':
+    'Dès maintenant, les visiteurs verront une page de mot de passe à chaque adresse. Aucun mot de passe n’est défini : personne ne pourra entrer.',
+  'access.confirm.private.action': 'Rendre privée',
+  'access.confirm.removePassword.title': 'Supprimer le mot de passe ?',
+  'access.confirm.removePassword.body':
+    'Tant que votre boutique est privée, personne ne pourra entrer, y compris les personnes qui la visitent en ce moment.',
+  'access.confirm.removePassword.action': 'Supprimer le mot de passe',
+  'access.done.open': 'Votre boutique est ouverte.',
+  'access.done.private': 'Votre boutique est privée.',
+  'access.done.removePassword': 'Le mot de passe a été supprimé.',
+  'access.banner.title': 'Votre boutique est privée',
+  'access.banner.password': 'Les visiteurs ont besoin du mot de passe pour la voir.',
+  'access.banner.noPassword': 'Personne ne peut encore la visiter.',
+  'access.banner.manage': 'Ouvrir votre boutique',
+  'access.error.state': 'Choisissez privée ou ouverte.',
+  'access.error.passwordShort': 'Utilisez un mot de passe d’au moins {min} caractères.',
+  'access.error.passwordLong': 'Limitez le mot de passe à {max} caractères.',
+  'access.error.messageLong': 'Limitez le message à {max} caractères.',
+  'access.error.changed':
+    'Quelqu’un d’autre a modifié l’accès à la boutique pendant que vous aviez cette page ouverte. Rechargez-la pour voir sa version.',
+
   /** Pourquoi une règle ne mène plus nulle part (**B41-003**). */
   'redirect.stale.productMissing': 'Aucun produit publié avec cet identifiant.',
   'redirect.stale.collectionMissing': 'Aucune collection publiée avec cet identifiant.',
