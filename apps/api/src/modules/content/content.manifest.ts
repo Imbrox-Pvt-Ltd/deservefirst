@@ -201,7 +201,7 @@ export const contentManifest: ModuleManifest = {
       ],
       /**
        * Not the whole list. An entry's fields are the merchant's, and each is
-       * translated under its own key in the same table.
+       * translated in the same table, under `entryTranslationKey`.
        */
       translatableFields: ['handle'],
     },
@@ -301,6 +301,49 @@ export const contentManifest: ModuleManifest = {
         { name: 'previous', type: 'json' },
       ],
       indexes: [{ name: 'run', fields: ['importId', 'rowNumber'], unique: true }],
+    },
+    {
+      /**
+       * How far the value and reference indexes are built, one row a store and
+       * scope. A list asks here before it filters by a field, because an index
+       * half built answers with half the records.
+       */
+      name: 'ContentIndexRun',
+      tableName: 'content_index_runs',
+      derived: true,
+      toolkit: { ...NO_TOOLKIT, softDelete: false },
+      fields: [
+        /** A content type's id, or `article`, `page` or `blog`. */
+        { name: 'scope', type: 'string', required: true },
+        { name: 'wantedPlan', type: 'string', required: true },
+        { name: 'builtPlan', type: 'string' },
+        { name: 'lastOwnerId', type: 'reference' },
+        { name: 'doneRows', type: 'integer' },
+        { name: 'totalRows', type: 'integer' },
+        { name: 'repeatedValues', type: 'integer' },
+        { name: 'updatedAt', type: 'datetime' },
+      ],
+      indexes: [{ name: 'scope', fields: ['scope'], unique: true }],
+    },
+    {
+      /**
+       * A content type whose pages moved, and how many of its entries have
+       * their redirect already. The type is renamed at once; the rules, which
+       * can be thousands, follow in batches that carry on after a restart.
+       */
+      name: 'ContentAddressMove',
+      tableName: 'content_address_moves',
+      derived: true,
+      toolkit: { ...NO_TOOLKIT, softDelete: false },
+      fields: [
+        { name: 'definitionId', type: 'reference', references: 'MetaobjectDefinition', required: true },
+        { name: 'fromAddress', type: 'string', required: true },
+        { name: 'toAddress', type: 'string', required: true },
+        { name: 'lastEntryId', type: 'reference' },
+        { name: 'doneRows', type: 'integer' },
+        { name: 'finishedAt', type: 'datetime' },
+      ],
+      indexes: [{ name: 'open', fields: ['finishedAt', 'createdAt'] }],
     },
   ],
 

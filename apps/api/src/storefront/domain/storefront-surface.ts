@@ -96,6 +96,8 @@ export function servesRoute(match: RouteMatch, surface: StorefrontSurface): bool
     case 'cart':
       return surface.cart;
     case 'page':
+    case 'metaobject':
+    case 'metaobject-list':
     case 'blog':
     case 'article':
       return surface.content;
@@ -129,6 +131,8 @@ export function servesSitemapKind(kind: string, surface: StorefrontSurface): boo
     case 'collection':
       return surface.catalog;
     case 'page':
+    case 'entry':
+    case 'content-type':
     case 'article':
     case 'blog':
       return surface.content;

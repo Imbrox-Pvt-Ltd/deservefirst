@@ -27,6 +27,7 @@ export * from './blog-moves';
 export * from './preferences';
 export * from './storefront-access';
 export * from './structured-data';
+export * from './entry-structured-data';
 export * from './editor';
 export * from './publishing';
 export * from './form-submission';
@@ -55,6 +56,7 @@ export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview'
 export {
   CONTENT_PREVIEW_LIFETIME_MS,
   CONTENT_PREVIEW_PARAM,
+  type PreviewableContent,
   openContentPreview,
   signContentPreview,
 } from './content-preview';

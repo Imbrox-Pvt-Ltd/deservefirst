@@ -29,6 +29,9 @@ export const PAGE_TYPES = [
   'page',
   'blog',
   'article',
+  /** An entry of a content type, and the page listing a type's entries. */
+  'metaobject',
+  'metaobject-list',
   'search',
   'cart',
   'password',
@@ -41,6 +44,8 @@ export interface TemplateRequest {
   readonly pageType: PageType;
   /** The merchant's chosen suffix for this record, e.g. `wholesale`. */
   readonly suffix?: string | null;
+  /** The key of the content type an entry's page or a list is about. */
+  readonly type?: string | null;
 }
 
 export interface TemplateChoice {
@@ -60,6 +65,18 @@ export interface TemplateChoice {
 }
 
 /**
+ * Template names from the most particular to the least.
+ *
+ * A content type's own come first. A theme written before content types has
+ * none of them, and its `page` template is given the entry as a page.
+ */
+function templateNames(pageType: PageType, suffix?: string, type?: string): readonly string[] {
+  const forms = (name: string) => (suffix ? [`${name}.${suffix}`, name] : [name]);
+  if (pageType !== 'metaobject' && pageType !== 'metaobject-list') return forms(pageType);
+  return [...(type ? forms(`${pageType}/${type}`) : []), ...forms(pageType), 'page'];
+}
+
+/**
  * Picks the template for a page from the files a theme actually has.
  *
  * JSON before Liquid at each step, matching the reference product: a theme
@@ -75,12 +92,9 @@ export function resolveTemplate(
   const suffix = request.suffix?.trim();
   const candidates: string[] = [];
 
-  if (suffix) {
-    candidates.push(`templates/${request.pageType}.${suffix}.json`);
-    candidates.push(`templates/${request.pageType}.${suffix}.liquid`);
+  for (const name of templateNames(request.pageType, suffix, request.type?.trim())) {
+    candidates.push(`templates/${name}.json`, `templates/${name}.liquid`);
   }
-  candidates.push(`templates/${request.pageType}.json`);
-  candidates.push(`templates/${request.pageType}.liquid`);
 
   let missingSuffix: string | undefined;
 

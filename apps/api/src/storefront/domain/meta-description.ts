@@ -75,4 +75,11 @@ export function metaDescriptionFrom(
  * a fact about the product — the entity toolkit provisions the table from the
  * same decision — and a port may not import from infrastructure.
  */
-export type SeoOwnerTable = 'products' | 'collections' | 'pages' | 'blog_posts' | 'blogs';
+export type SeoOwnerTable = 
+  | 'products'
+  | 'collections'
+  | 'pages'
+  | 'blog_posts'
+  | 'blogs'
+  | 'metaobject_entries'
+  | 'metaobject_definitions';

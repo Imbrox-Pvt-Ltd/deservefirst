@@ -75,6 +75,27 @@ main:focus { outline: 0; }
 .comment-pages { display: flex; gap: 1.5rem; padding-block: 1rem; }
 .comments form { margin-block-start: 2rem; }
 
+.entry header .post-meta { margin-block-end: 0.35rem; }
+.entry-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 1rem 1.5rem; margin: 0 0 1.75rem; padding-block: 1.1rem; border-block: 1px solid var(--rule); }
+.entry-facts dt { color: var(--quiet); font-size: 0.94rem; }
+.entry-facts dd { margin: 0; font-weight: 600; }
+.entry-field { padding-block-end: 1rem; }
+.entry-field h2 { margin-block-end: 0.4em; }
+.values { padding-inline-start: 1.4em; list-style: disc; }
+.values--file-reference { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 1rem; padding: 0; list-style: none; }
+.swatch { display: inline-block; width: 1.1em; height: 1.1em; border: 1px solid var(--rule); border-radius: 50%; background: var(--swatch); vertical-align: -0.2em; }
+.stars { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m10 1.8 2.5 5.3 5.7.8-4.1 4 1 5.8-5.1-2.8-5.1 2.8 1-5.8-4.1-4 5.7-.8z'/%3E%3C/svg%3E"); display: inline-block; width: calc(var(--most) * 1.15em); height: 1.15em; background: linear-gradient(to right, var(--accent) var(--share), var(--rule) var(--share)); vertical-align: -0.2em; -webkit-mask: var(--star) 0 0 / 1.15em 1.15em repeat-x; mask: var(--star) 0 0 / 1.15em 1.15em repeat-x; }
+.stars:dir(rtl) { background-image: linear-gradient(to left, var(--accent) var(--share), var(--rule) var(--share)); }
+@media (forced-colors: active) { .stars, .swatch { forced-color-adjust: none; } }
+.questions { padding-block-end: 1.5rem; }
+.question { border-block-end: 1px solid var(--rule); }
+.question summary { padding-block: 0.9rem; font-size: 1.15rem; font-weight: 600; cursor: pointer; }
+.question .rte { padding-block-end: 1.25rem; }
+.quote { margin: 0; padding-block: 1.5rem; border-block-start: 1px solid var(--rule); }
+.quote blockquote { margin: 0.35rem 0 0.75rem; font-size: 1.15rem; }
+.quote figcaption span { color: var(--quiet); }
+.quote figcaption span::before { content: '· '; }
+
 label { display: block; font-weight: 600; }
 input, textarea { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--field); border-radius: 3px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
 input[type='number'] { width: 6rem; }

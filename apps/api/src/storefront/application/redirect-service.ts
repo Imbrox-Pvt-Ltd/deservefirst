@@ -421,7 +421,13 @@ export async function isTargetLive(target: RedirectTarget, data: TargetRecords):
     case 'collection':
       return (await data.collectionByHandle(target.handle)) !== null;
     case 'page':
-      return (await data.pageByHandle(target.handle)) !== null;
+      return (
+        (await data.pageByHandle(target.handle)) !== null || ((await data.contentTypeAt?.(target.handle)) ?? null) !== null
+      );
+    case 'entry': {
+      const type = await data.contentTypeAt?.(target.address);
+      return type ? ((await data.entryAt?.(type.id, target.handle)) ?? null) !== null : false;
+    }
     case 'blog':
       return (await data.blogByHandle(target.handle)) !== null;
     case 'article':
@@ -506,4 +512,6 @@ export interface TargetRecords {
   pageByHandle(handle: string): Promise<{ id: string } | null>;
   blogByHandle(handle: string): Promise<{ id: string } | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<{ id: string } | null>;
+  contentTypeAt?(address: string): Promise<{ id: string } | null>;
+  entryAt?(typeId: string, handle: string): Promise<{ id: string } | null>;
 }

@@ -62,8 +62,8 @@ import {
 } from '../../core/query';
 import type { SearchKind } from '../api/storefront-ports';
 import { changedSince } from './content-changes';
-import { entriesOf, entryAt, typeAt, typeNamed } from './sql-content-types';
-import { libraryFiles, publishedEntries, type FileUrl } from './sql-custom-data';
+import { entriesOf, entriesSaying, entryAt, entryTranslatedAs, savedEntry, typeAt, typeNamed } from './sql-content-types';
+import { libraryFiles, LIVE_ENTRY, onUnlessOff, PAGES_OF_TYPE, publishedEntries, type FileUrl } from './sql-custom-data';
 import {
   DEFAULT_SORT,
   FILTER_PARAMS,
@@ -96,6 +96,7 @@ import type {
   ImageRow,
   PageRow,
   PolicyRow,
+  PreviewableContent,
   ProductRow,
   RedirectRule,
   SearchResults,
@@ -212,6 +213,14 @@ export class SqlStorefrontData implements StorefrontData {
         'blog_posts_translations',
         'blogs_translations',
         'policies_translations',
+        // Content types and their entries. Without these the sitemap, the SEO
+        // fields and the translations of an entry carry no store.
+        'metaobject_definitions',
+        'metaobject_definitions_seo',
+        'metaobject_definitions_translations',
+        'metaobject_entries',
+        'metaobject_entries_seo',
+        'metaobject_entries_translations',
         'request_lines',
         'requests',
         'url_redirects',
@@ -685,10 +694,15 @@ export class SqlStorefrontData implements StorefrontData {
   }
 
   /** See the port: no status and no date condition, by design, and by id only. */
-  async savedContent(kind: 'page' | 'article', id: string): Promise<SavedContent | null> {
+  async savedContent(kind: PreviewableContent, id: string): Promise<SavedContent | null> {
     if (kind === 'page') {
       const row = await this.query.table<Row>('pages').where('id', id).whereNull('deleted_at').first();
       return row ? { kind, path: storefrontPaths.page(String(row.handle)), row: toPage(row) } : null;
+    }
+    if (kind === 'entry') {
+      const row = await savedEntry(this.query, this.storeId(), id);
+      // An entry of a type without pages has nowhere to be previewed.
+      return row?.url ? { kind, path: row.url, row } : null;
     }
     const row = await this.query
       .table<Row>('blog_posts', { alias: 'a' })
@@ -1308,8 +1322,11 @@ export class SqlStorefrontData implements StorefrontData {
       { text: ['excerpt', 'body'], tags: 'blog_posts_tags' },
     );
 
-    const [foundProducts, foundCollections, foundPages, foundArticles] = await Promise.all([
-      products, collections, pages, articles,
+    const entries =
+      kinds && !kinds.includes('entries') ? [] : entriesSaying(this.query, this.storeId(), terms, cap);
+
+    const [foundProducts, foundCollections, foundPages, foundArticles, foundEntries] = await Promise.all([
+      products, collections, pages, articles, entries,
     ]);
 
     return {
@@ -1317,6 +1334,7 @@ export class SqlStorefrontData implements StorefrontData {
       collections: foundCollections,
       pages: foundPages,
       articles: foundArticles,
+      entries: foundEntries,
       // Nothing records what people search for yet, so there is nothing to
       // suggest. Present because the theme counts it.
       queries: [],
@@ -1712,6 +1730,18 @@ export class SqlStorefrontData implements StorefrontData {
     return entryAt(this.query, this.storeId(), typeId, handle);
   }
 
+  entryByTranslatedHandle(typeId: string, handle: string, locales: readonly string[]) {
+    return entryTranslatedAs(this.query, this.storeId(), typeId, handle, locales);
+  }
+
+  async handlesOfEntry(entryId: string, locales: readonly string[]): Promise<Readonly<Record<string, string>>> {
+    if (locales.length === 0) return {};
+    const rows = await this.handlesFrom('metaobject_entries_translations', [entryId], locales);
+    return Object.fromEntries(
+      rows.map((row) => [String(row.locale), String(row.value ?? '').trim()]).filter(([, handle]) => handle !== ''),
+    );
+  }
+
   entriesOf(typeId: string, slice: EntrySlice) {
     return entriesOf(this.query, this.storeId(), typeId, slice);
   }
@@ -1773,6 +1803,10 @@ export class SqlStorefrontData implements StorefrontData {
         return this.rowsFrom(this.query.table<Row>('blogs_translations'), ownerIds, locales);
       case 'policies_translations':
         return this.rowsFrom(this.query.table<Row>('policies_translations'), ownerIds, locales);
+      case 'metaobject_entries_translations':
+        return this.rowsFrom(this.query.table<Row>('metaobject_entries_translations'), ownerIds, locales);
+      case 'metaobject_definitions_translations':
+        return this.rowsFrom(this.query.table<Row>('metaobject_definitions_translations'), ownerIds, locales);
       default:
         return this.rowsFrom(this.query.table<Row>('products_translations'), ownerIds, locales);
     }
@@ -2616,6 +2650,10 @@ export class SqlStorefrontData implements StorefrontData {
         return this.query.table<Row>('blog_posts_seo').select(...columns).where('owner_id', ownerId).first();
       case 'blogs':
         return this.query.table<Row>('blogs_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'metaobject_entries':
+        return this.query.table<Row>('metaobject_entries_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'metaobject_definitions':
+        return this.query.table<Row>('metaobject_definitions_seo').select(...columns).where('owner_id', ownerId).first();
     }
   }
 
@@ -2669,6 +2707,13 @@ export class SqlStorefrontData implements StorefrontData {
         return this.articleUrls(origin, shop.enabledLocales ?? [], slice);
       case 'blog':
         return this.blogUrls(origin, shop.enabledLocales ?? [], slice);
+      case 'entry':
+        return this.entryUrls(origin, shop.enabledLocales ?? [], slice);
+      case 'content-type':
+        // A type has one address in every language.
+        return localisedSitemapEntries(
+          await this.sitemapRows('content-type', slice), new Map(), origin, '/pages/', shop.enabledLocales ?? [], 0.5,
+        );
       default:
         return [];
     }
@@ -2755,6 +2800,28 @@ export class SqlStorefrontData implements StorefrontData {
             .whereNull('b.deleted_at')
             .whereCondition(this.listedInSearch('blog_posts')),
         };
+      case 'entry':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('metaobject_entries', { alias: 'p' })
+            .join(
+              'metaobject_definitions',
+              and(compare(col('d.store_id'), '=', col('p.store_id')), compare(col('d.id'), '=', col('p.definition_id'))),
+              'd',
+            )
+            .whereCondition(LIVE_ENTRY('p'))
+            .whereCondition(PAGES_OF_TYPE('d'))
+            .whereCondition(this.listedInSearch('metaobject_entries')),
+        };
+      case 'content-type':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('metaobject_definitions', { alias: 'p' })
+            .whereCondition(PAGES_OF_TYPE('p'))
+            .whereCondition(this.listedInSearch('metaobject_definitions')),
+        };
       default:
         return null;
     }
@@ -2774,6 +2841,10 @@ export class SqlStorefrontData implements StorefrontData {
           return this.query.table('blogs_seo', { alias: 's' });
         case 'blog_posts':
           return this.query.table('blog_posts_seo', { alias: 's' });
+        case 'metaobject_entries':
+          return this.query.table('metaobject_entries_seo', { alias: 's' });
+        case 'metaobject_definitions':
+          return this.query.table('metaobject_definitions_seo', { alias: 's' });
       }
     };
     return exists(
@@ -2792,9 +2863,10 @@ export class SqlStorefrontData implements StorefrontData {
     return source.query
       .select(
         col('p.id'),
-        col('p.handle'),
+        kind === 'content-type' ? as(col('p.address'), 'handle') : col('p.handle'),
         col('p.updated_at'),
         ...(kind === 'article' ? [col('p.blog_id'), as(col('b.handle'), 'blog_handle')] : []),
+        ...(kind === 'entry' ? [as(col('d.address'), 'type_address'), as(col('d.translatable'), 'translatable')] : []),
       )
       /**
        * By id, not by date. Editing a post while a crawler is between file one
@@ -2869,6 +2941,21 @@ export class SqlStorefrontData implements StorefrontData {
 
     const translated = await this.translatedHandlesOf('blogs_translations', rows, locales);
     return localisedSitemapEntries(rows, translated, origin, '/blogs/', locales, 0.5);
+  }
+
+  /** Every live entry whose type has pages. */
+  private async entryUrls(
+    origin: string,
+    locales: readonly string[],
+    slice: SitemapSlice,
+  ): Promise<readonly SitemapEntry[]> {
+    const rows = await this.sitemapRows('entry', slice);
+    const translated = await this.translatedHandlesOf(
+      'metaobject_entries_translations',
+      rows.filter((row) => onUnlessOff(row.translatable)),
+      locales,
+    );
+    return localisedSitemapEntries(rows, translated, origin, (row) => `/pages/${String(row.type_address)}/`, locales, 0.6);
   }
 
   /**
@@ -2973,7 +3060,8 @@ export class SqlStorefrontData implements StorefrontData {
       | 'collections_translations'
       | 'pages_translations'
       | 'blog_posts_translations'
-      | 'blogs_translations',
+      | 'blogs_translations'
+      | 'metaobject_entries_translations',
     rows: readonly Row[],
     locales: readonly string[],
   ): Promise<Map<string, Record<string, string>>> {
@@ -3010,7 +3098,8 @@ export class SqlStorefrontData implements StorefrontData {
       | 'collections_translations'
       | 'pages_translations'
       | 'blog_posts_translations'
-      | 'blogs_translations',
+      | 'blogs_translations'
+      | 'metaobject_entries_translations',
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly Row[]> {
@@ -3054,6 +3143,15 @@ export class SqlStorefrontData implements StorefrontData {
       case 'blogs_translations':
         return this.query
           .table<Row>('blogs_translations')
+          .select('owner_id', 'locale', 'value')
+          .whereIn('owner_id', [...ownerIds])
+          .where('field', 'handle')
+          .where('status', 'published')
+          .whereIn('locale', [...locales])
+          .get();
+      case 'metaobject_entries_translations':
+        return this.query
+          .table<Row>('metaobject_entries_translations')
           .select('owner_id', 'locale', 'value')
           .whereIn('owner_id', [...ownerIds])
           .where('field', 'handle')

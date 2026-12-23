@@ -38,6 +38,7 @@ export type RedirectTarget =
   | { readonly kind: 'collection'; readonly handle: string }
   | { readonly kind: 'page'; readonly handle: string }
   | { readonly kind: 'blog'; readonly handle: string }
+  | { readonly kind: 'entry'; readonly address: string; readonly handle: string }
   | { readonly kind: 'article'; readonly blogHandle: string; readonly handle: string }
   /**
    * Not checkable, and WHY as a catalogue key rather than a sentence.
@@ -65,6 +66,7 @@ export type StaleReason =
   | 'redirect.stale.pageMissing'
   | 'redirect.stale.blogMissing'
   | 'redirect.stale.articleMissing'
+  | 'redirect.stale.entryMissing'
   | 'redirect.stale.otherSite'
   | 'redirect.stale.noProductHandle'
   | 'redirect.stale.noCollectionHandle'
@@ -121,6 +123,8 @@ export function redirectTargetOf(to: string): RedirectTarget {
         : match.handle
           ? { kind: 'page', handle: match.handle }
           : { kind: 'unverifiable', whyKey: 'redirect.stale.noPageHandle' };
+    case 'metaobject':
+      return { kind: 'entry', address: match.parentHandle ?? '', handle: match.handle ?? '' };
     case 'blog':
       return match.handle
         ? { kind: 'blog', handle: match.handle }
@@ -165,6 +169,8 @@ export function missingTargetReason(target: RedirectTarget): StaleReason {
       return 'redirect.stale.blogMissing';
     case 'article':
       return 'redirect.stale.articleMissing';
+    case 'entry':
+      return 'redirect.stale.entryMissing';
     case 'nowhere':
       return 'redirect.stale.pathMissing';
     case 'unverifiable':

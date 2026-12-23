@@ -1,0 +1,17 @@
+{% comment %}
+  Starter theme · snippets/date-time.liquid
+  A moment on the store’s clock, as the reader’s language writes it. Parameters: date.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- if date != blank -%}
+{%- assign month_key = date | date: '%-m' | prepend: 'dates.months.m' -%}
+{%- assign month = month_key | t -%}
+{%- assign day = date | date: '%-d' -%}
+{%- assign year = date | date: '%Y' -%}
+{%- assign hour = date | date: '%-I' -%}
+{%- assign hour24 = date | date: '%H' -%}
+{%- assign minute = date | date: '%M' -%}
+{%- assign half = date | date: '%p' -%}
+<time datetime="{{ date | escape }}">{{ 'dates.long' | t: day: day, month: month, year: year }} <span class="time">{{ 'dates.time' | t: hour: hour, hour24: hour24, minute: minute, half: half }}</span></time>
+{%- endif -%}

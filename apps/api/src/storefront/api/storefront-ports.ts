@@ -31,6 +31,7 @@ import type {
   ImageRow,
   PageRow,
   PolicyRow,
+  PreviewableContent,
   ProductRow,
   RedirectRule,
   SearchResults,
@@ -65,10 +66,12 @@ export type TranslationTable =
   | 'pages_translations'
   | 'blog_posts_translations'
   | 'blogs_translations'
-  | 'policies_translations';
+  | 'policies_translations'
+  | 'metaobject_entries_translations'
+  | 'metaobject_definitions_translations';
 
 /** The kinds of record a storefront search can find. */
-export type SearchKind = 'products' | 'collections' | 'pages' | 'articles';
+export type SearchKind = 'products' | 'collections' | 'pages' | 'articles' | 'entries';
 
 /** One field of one product in one language, as stored (**B52-005**). */
 export interface ProductTranslationRow {
@@ -223,7 +226,7 @@ export interface StorefrontData {
    * would answer on. Only for a request that carried a valid signed link: every
    * other reader here is published-only, and this is the single exception.
    */
-  savedContent?(kind: 'page' | 'article', id: string): Promise<SavedContent | null>;
+  savedContent?(kind: PreviewableContent, id: string): Promise<SavedContent | null>;
 
   /**
    * Whether anything a page may show was changed or removed at or after this
@@ -317,6 +320,10 @@ export interface StorefrontData {
   contentTypeNamed(type: string): Promise<ContentTypeRow | null>;
   /** One entry a visitor may see, by its handle inside its type. */
   entryAt(typeId: string, handle: string): Promise<PublicEntry | null>;
+  /** The same entry, by what it is called in one of these languages. */
+  entryByTranslatedHandle?(typeId: string, handle: string, locales: readonly string[]): Promise<PublicEntry | null>;
+  /** What an entry is called, per language, for `hreflang`. */
+  handlesOfEntry?(entryId: string, locales: readonly string[]): Promise<Readonly<Record<string, string>>>;
   /** Entries a visitor may see, in the type's order, and how many there are in all. */
   entriesOf(typeId: string, slice: EntrySlice): Promise<{ readonly entries: readonly PublicEntry[]; readonly total: number }>;
   /** Those of these pages, posts and blogs that a visitor may see. */
@@ -469,7 +476,8 @@ export interface StorefrontComments {
 
 export type SavedContent =
   | { readonly kind: 'page'; readonly path: string; readonly row: PageRow }
-  | { readonly kind: 'article'; readonly path: string; readonly blogHandle: string; readonly row: ArticleRow };
+  | { readonly kind: 'article'; readonly path: string; readonly blogHandle: string; readonly row: ArticleRow }
+  | { readonly kind: 'entry'; readonly path: string; readonly row: PublicEntry };
 
 export interface ResolvedStore {
   readonly storeId: string;
