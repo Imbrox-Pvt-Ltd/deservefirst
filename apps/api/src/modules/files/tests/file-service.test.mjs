@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FileDelivery, FileService, createServingGate } from '../../../../dist/modules/files/application/index.js';
+import { FileDelivery, FileService, createServingGate, withCurrentVersions } from '../../../../dist/modules/files/application/index.js';
 import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
 import { fileIdOfKey } from '../../../../dist/modules/files/domain/index.js';
 
@@ -239,6 +239,19 @@ test('an address answers under any name, by the id in it, for this store only', 
   const old = await deliver(delivery, { key: `files/${id}-old.png` });
   assert.deepEqual([old.status, old.body.equals(png(7, 7))], [200, true]);
   assert.equal((await deliver(delivery, { key: `files/${id}-old.png`, storeId: 's2' })).status, 404);
+});
+
+test('a page names the version each file has now, and nothing else in it changes', async () => {
+  const [one, two] = [1, 2].map((n) => `aaaaaaaa-1111-4111-8111-11111111111${n}`);
+  const link = (store, id, version) => `http://x/files/${store}/files/${id}-a.png${version}`;
+  const page = (version) =>
+    `<img src="${link('s1', one, version)}&amp;width=9">${link('s1', two, '?v=0000000000000000')}${link('s2', one, '?v=0000000000000000')}${link('s1', one, '')}`;
+  const asked = [];
+  const current = async (ids) => { asked.push(ids); return new Map([[one, 'ffffffffffffffff']]); };
+  assert.equal(await withCurrentVersions(page('?v=0000000000000000'), 's1', current), page('?v=ffffffffffffffff'));
+  assert.deepEqual(asked, [[one, two]]);
+  await withCurrentVersions('<p>no files</p>', 's1', current);
+  assert.equal(asked.length, 1, 'a page without files asks nothing');
 });
 
 test('a closed gate answers before storage is asked, and is never cached', async () => {

@@ -291,7 +291,13 @@ import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
-import { FileDelivery, FileService, createServingGate, type UsageSource } from './modules/files/application';
+import {
+  FileDelivery,
+  FileService,
+  createServingGate,
+  withCurrentVersions,
+  type UsageSource,
+} from './modules/files/application';
 import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
@@ -2478,6 +2484,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
+      currentFiles: (storeId, text) =>
+        withCurrentVersions(text, storeId, async (ids) => {
+          const files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
+          return new Map(files.flatMap((file) => (file.contentVersion ? [[file.id, file.contentVersion]] : [])));
+        }),
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
       /**

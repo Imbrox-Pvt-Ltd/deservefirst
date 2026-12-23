@@ -352,6 +352,41 @@ describe('the media library over HTTP', { skip: !OWN_API_WANTED }, () => {
     assert.deepEqual(await usedIn(), []);
   });
 
+  test('a file replaced or renamed shows on the next public request, cached page or not', async () => {
+    const { data } = await upload('public.png', png(12, 6));
+    const page = await admin('POST', '/content/pages', {
+      title: `Public probe ${Date.now()}`, body: `<p><img src="${data.url}" alt=""></p>`,
+    });
+    await admin('POST', `/content/pages/${page.id}/status`, { status: 'published', version: page.version });
+    const connection = await createConnection(api.database);
+    const visit = () =>
+      new Promise((resolve, reject) => {
+        const { hostname, port } = new URL(BASE);
+        http.get({ hostname, port, path: `/pages/${page.handle}`, headers: { host: `acme-us.localhost:${port}` } }, (response) => {
+          let html = '';
+          response.on('data', (part) => { html += part; });
+          response.on('end', () => {
+            const address = new RegExp(`[^"]*${data.id}[^"]*`).exec(html)?.[0];
+            resolve({ status: response.statusCode, cache: response.headers['x-cache'], address });
+          });
+        }).on('error', reject);
+      });
+    try {
+      assert.equal((await visit()).address, data.url);
+      const kept = await visit();
+      assert.deepEqual([kept.status, kept.cache, kept.address], [200, 'hit', data.url]);
+      const { data: swapped } = await call(a, 'PUT', `/files/${data.id}/content`, png(24, 12));
+      const { address } = await visit();
+      assert.equal(address, swapped.url, 'the page names the new bytes, so no browser keeps the old ones');
+      assert.deepEqual(Buffer.from(await (await fetch(address)).arrayBuffer()), png(24, 12));
+      await call(a, 'PATCH', `/files/${data.id}`, { name: 'public-renamed' });
+      assert.equal((await fetch((await visit()).address)).status, 200);
+    } finally {
+      await connection.query('DELETE FROM pages WHERE id = ?', [page.id]);
+      await connection.end();
+    }
+  });
+
   test('a file named only by its id counts: a metaobject entry, a custom field, the sharing image', async () => {
     const { data } = await upload('by-id.png', png(4, 4));
     const spare = (await upload('by-id-spare.png', png(4, 4))).data;

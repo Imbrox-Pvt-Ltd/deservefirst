@@ -8,7 +8,8 @@ The media library: what a merchant has uploaded, and where it is stored.
 - **Version** — a short hash of the current bytes, carried in the address as
   `?v=`. An address with the current version is cached for a year; any other
   address of the same file still answers, and is revalidated.
-- **Replace** — new bytes of the same type under the same key. Everything that
+- **Replace** — new bytes of the same type under the same key. The storefront names
+  the current version in every page it sends, so everything that
   shows the file shows the new one.
 - **Rename** — changes the name people see and nothing else. The key is settled at
   upload, so nothing that shows the file has to be found and rewritten. An address
