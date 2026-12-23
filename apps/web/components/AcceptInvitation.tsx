@@ -102,16 +102,16 @@ export function AcceptInvitation({
         {needsPassword ? (
           <>
             <TextField
-              label="Password"
+              label={t('auth.field.password')}
               type="password"
               value={password}
               autoComplete="new-password"
               disabled={pending}
               onChange={setPassword}
-              helpText="At least 12 characters, and not your email address."
+              helpText={t('auth.field.password.help')}
             />
             <TextField
-              label="Confirm password"
+              label={t('auth.field.password.confirm')}
               type="password"
               value={confirm}
               autoComplete="new-password"

@@ -297,7 +297,7 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
     return (
       <TextField
         label={label}
-        helpText={help ?? 'One handle per line.'}
+        helpText={help ?? t('themes.editor.handlePerLine')}
         value={entries.map(String).join('\n')}
         onChange={(next) =>
           onChange(

@@ -105,18 +105,18 @@ export function AppVersions({
               </InlineStack>
 
               <TextField
-                label="Release notes"
+                label={t('app.version.notes')}
                 value={draft.message ?? ''}
                 onChange={(value) =>
                   run(() => updateVersion(partnerId, appId, draft.id, { message: value }))
                 }
                 autoComplete="off"
                 multiline={2}
-                helpText="Merchants see this when a wider release asks them to approve it again."
+                helpText={t('app.version.notes.help')}
               />
 
               <TextField
-                label="Webhooks API version"
+                label={t('app.version.webhooks')}
                 value={draft.webhookApiVersion}
                 onChange={(value) =>
                   run(() =>
@@ -124,7 +124,7 @@ export function AppVersions({
                   )
                 }
                 autoComplete="off"
-                helpText="The payload shape this release expects. Pinned per version, so moving does not change deliveries for merchants on an older one."
+                helpText={t('app.version.webhooks.help')}
               />
 
               <BlockStack gap="200">
@@ -137,7 +137,7 @@ export function AppVersions({
                 {scopes.map((scope) => (
                   <Checkbox
                     key={scope.key}
-                    label={scope.restricted ? `${scope.label} (needs approval)` : scope.label}
+                    label={scope.restricted ? t('app.scope.needsApproval', { name: scope.label }) : scope.label}
                     helpText={scope.description}
                     checked={draft.scopes.includes(scope.key)}
                     disabled={pending}
@@ -169,7 +169,7 @@ export function AppVersions({
                 an install that breaks.
               </Text>
               <TextField
-                label="Version name"
+                label={t('app.version.name')}
                 value={name}
                 onChange={setName}
                 autoComplete="off"

@@ -120,7 +120,7 @@ export function DraftLines({
             <InlineStack gap="300" blockAlign="end" wrap={false}>
               <Box minWidth="320px">
                 <Select
-                  label="Product"
+                  label={t('draft.field.product')}
                   labelHidden={index > 0}
                   options={options}
                   value={line.productId}

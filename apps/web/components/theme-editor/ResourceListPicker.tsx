@@ -232,7 +232,9 @@ export function ResourceListPicker({
         <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
-              label={`Search ${element}s`}
+              label={t('themes.editor.search', {
+                noun: t(element === 'collection' ? 'themes.editor.noun.collections' : 'themes.editor.noun.products'),
+              })}
               labelHidden
               autoComplete="off"
               placeholder={`Search ${element}s by name or handle`}

@@ -113,7 +113,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
         <InlineStack gap="200" blockAlign="center" align="space-between">
           <InlineStack gap="200" blockAlign="center">
             <Select
-              label="Type"
+              label={t('app.logs.filter.type')}
               labelHidden
               size="slim"
               options={typeOptions}
@@ -121,7 +121,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
               onChange={(value: string) => go({ type: value })}
             />
             <Select
-              label="Outcome"
+              label={t('app.logs.filter.outcome')}
               labelHidden
               size="slim"
               options={OUTCOMES.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
@@ -159,12 +159,12 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
               resourceName={{ singular: 'call', plural: 'calls' }}
               itemCount={logs.entries.length}
               headings={[
-                { title: 'When' },
-                { title: 'Type' },
-                { title: 'Request' },
-                { title: 'Status' },
-                { title: 'Took' },
-                { title: 'Store' },
+                { title: t('app.logs.column.when') },
+                { title: t('app.logs.column.type') },
+                { title: t('app.logs.column.request') },
+                { title: t('app.logs.column.status') },
+                { title: t('app.logs.column.took') },
+                { title: t('app.logs.column.store') },
               ]}
             >
               {logs.entries.map((entry, index) => (

@@ -93,10 +93,10 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
               resourceName={{ singular: 'catalog', plural: 'catalogs' }}
               itemCount={catalogs.length}
               headings={[
-                { title: 'Name' },
-                { title: 'Status' },
-                { title: 'Handle' },
-                { title: 'Updated' },
+                { title: t('catalog.field.name') },
+                { title: t('products.column.status') },
+                { title: t('menus.column.handle') },
+                { title: t('catalog.column.updated') },
               ]}
             >
               {catalogs.map((catalog, index) => (

@@ -222,7 +222,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                 {entries.map((scope) => (
                   <Checkbox
                     key={scope.key}
-                    label={scope.restricted ? `${scope.label} (needs approval)` : scope.label}
+                    label={scope.restricted ? t('app.scope.needsApproval', { name: scope.label }) : scope.label}
                     helpText={scope.description}
                     checked={chosen.includes(scope.key)}
                     onChange={() => toggle(scope.key)}

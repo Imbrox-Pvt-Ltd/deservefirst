@@ -82,7 +82,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
         <Card>
           <BlockStack gap="300">
             <Select
-              label="Area"
+              label={t('explorer.field.area')}
               value={tag}
               onChange={setTag}
               options={tags.map((entry) => ({ value: entry, label: entry }))}
@@ -128,16 +128,16 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
               ) : null}
 
               <TextField
-                label="Path"
+                label={t('explorer.field.path')}
                 value={path}
                 onChange={setPath}
                 autoComplete="off"
-                helpText="Replace anything in braces with a real id."
+                helpText={t('explorer.field.path.help')}
               />
 
               {selected.method !== 'GET' && selected.method !== 'DELETE' ? (
                 <TextField
-                  label="Body"
+                  label={t('explorer.field.body')}
                   value={body}
                   onChange={setBody}
                   autoComplete="off"

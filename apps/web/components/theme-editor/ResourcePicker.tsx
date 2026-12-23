@@ -35,12 +35,12 @@ import { searchThemeResources, type ResourceMatch } from '../../app/actions/them
 
 /** What each type is called where a merchant will recognise it. */
 const NOUNS: Readonly<Record<string, string>> = {
-  product: 'product',
-  collection: 'collection',
-  page: 'page',
-  blog: 'blog',
-  article: 'blog post',
-  link_list: 'menu',
+  product: 'themes.editor.noun.products',
+  collection: 'themes.editor.noun.collections',
+  page: 'themes.editor.noun.pages',
+  blog: 'themes.editor.noun.blogs',
+  article: 'themes.editor.noun.articles',
+  link_list: 'themes.editor.noun.menus',
 };
 
 export interface ResourcePickerProps {
@@ -67,7 +67,7 @@ export function ResourcePicker({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const noun = NOUNS[type] ?? 'record';
+  const noun = t(NOUNS[type] ?? 'themes.editor.noun.records');
 
   const search = useCallback(
     (query: string) => {
@@ -116,7 +116,7 @@ export function ResourcePicker({
         <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
-              label={`Search ${noun}s`}
+              label={t('themes.editor.search', { noun })}
               labelHidden
               autoComplete="off"
               placeholder={`Search ${noun}s by name or handle`}

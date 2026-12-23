@@ -98,11 +98,11 @@ export function CreateStore() {
           </InlineStack>
 
           <TextField
-            label="What should we call your store?"
+            label={t('store.create.name')}
             value={name}
             onChange={setName}
             placeholder="My Store"
-            helpText="You can change this at any time. We will pick a web address for you."
+            helpText={t('store.create.name.help')}
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>

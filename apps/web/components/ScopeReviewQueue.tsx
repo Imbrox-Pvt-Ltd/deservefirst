@@ -120,11 +120,11 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                         {!answered.has(scope.key) ? (
                           <BlockStack gap="200">
                             <TextField
-                              label="Reason"
+                              label={t('scope.reason')}
                               value={reasons[key] ?? ''}
                               onChange={(value) => setReasons((all) => ({ ...all, [key]: value }))}
                               autoComplete="off"
-                              helpText="Required to deny. The partner reads this, so it should say what would change the answer."
+                              helpText={t('scope.reason.help')}
                             />
                             <InlineStack gap="200">
                               <Button
