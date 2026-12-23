@@ -26,7 +26,7 @@ import type { PageDto, ProductTranslationsDto } from '../../lib/types';
 /** An ended session is answered like a store that was never chosen, so ask. */
 async function signedOut(error: ApiError): Promise<boolean> {
   if (error.status === 401) return true;
-  if (error.status !== 422 || error.reason || error.pointer) return false;
+  if (error.code !== 'validation_failed' || error.reason || error.pointer) return false;
   return apiFetch<unknown>('/auth/session').then(({ data }) => data === null, () => false);
 }
 

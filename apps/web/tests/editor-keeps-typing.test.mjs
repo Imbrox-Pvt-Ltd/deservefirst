@@ -53,7 +53,8 @@ const failures = {
   'no answer from the API': [() => { throw new TypeError('fetch failed'); }, 'cms.save.unreachable'],
   'an ended session': [({ path }) => {
     if (path === '/auth/session') return null;
-    throw refuse(422, { code: 'validation_failed' });
+    // Sent as 400, though the envelope says 422.
+    throw refuse(400, { code: 'validation_failed' });
   }, 'cms.save.signedOut'],
 };
 
