@@ -127,6 +127,33 @@ live('signing in, signing up and getting back in', { timeout: 180_000 }, async (
   }
 });
 
+live('the largest body there is, in a field that expects a word', { timeout: 300_000 }, async () => {
+  const uid = Date.now().toString(36);
+  const page = (await admin('POST', '/content/pages', { title: `Big ${uid}`, body: '<p>x</p>' })).data;
+  for (const unit of UNITS) {
+    // As many as fit in the megabyte once they are inside JSON.
+    const text = `${unit.repeat(Math.floor(1_000_000 / Buffer.byteLength(JSON.stringify(unit).slice(1, -1))))}!`;
+    for (const [method, path, body] of [
+      ['POST', '/auth/login', { email: text }],
+      ['POST', '/auth/login', { email: 'q@x.test', rid: 'x', password: text }],
+      ['POST', '/auth/forgot-password', { email: text }],
+      ['POST', '/auth/reset-password', { token: 'x', password: text }],
+      ['POST', '/auth/invitations/accept', { token: 'x', firstName: text, lastName: 'b', password: 'c' }],
+      ['POST', '/auth/organization/invitations', { email: text, roleId: 'x' }],
+      ['PATCH', '/auth/me', { firstName: text }],
+      ['PATCH', '/auth/store-profile', { contactEmail: text }],
+      ['PATCH', `/content/pages/${page.id}`, { version: page.version, title: text }],
+      ['PATCH', `/content/pages/${page.id}/seo`, { canonicalUrl: text }],
+      ['POST', '/storefront/url-redirects', { from: `/${text}`, to: '/b' }],
+      ['POST', '/storefront/domains', { host: text }],
+    ]) {
+      const answer = await holdsNobody(`${path} with a megabyte of ${JSON.stringify(unit)}`, () =>
+        raw('127.0.0.1', `/2026-01${path}`, { method, body: JSON.stringify(body), headers: { cookie } }));
+      assert.equal(answer.status, 422, `${path}: ${answer.body.slice(0, 200)}`);
+    }
+  }
+});
+
 live('the forms of a shop', { timeout: 180_000 }, async () => {
   const uid = Date.now().toString(36);
   const blog = (await admin('POST', '/content/blogs', { title: 'Slow', handle: `slow-${uid}` })).data;

@@ -134,7 +134,8 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
       const kept = live && ELEMENTS.has(name);
       if (kept) {
         const attributes: Record<string, string> = {};
-        for (const [, key, double, single] of rawAttributes.matchAll(/(?<![\w:.-])([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+        // Quick only on what TOKEN let through: every name here has its `="value"`.
+        for (const [, key, double, single] of rawAttributes.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
           const value = decode(double ?? single ?? '');
           if (safeAttribute(name, key!, value)) attributes[key!] = value;
         }
