@@ -19,6 +19,7 @@ import {
   withDrafts,
   type DraftStore,
   type EditorService,
+  type ThemeChecks,
   type ThemePreview,
 } from '../application';
 import {
@@ -42,6 +43,7 @@ export interface ThemeWorkbenchOptions {
   readonly sourceFor: (theme: { id: string; versionRef: string }) => CompleteSource;
   readonly defaultTheme: { readonly name: string; readonly source: CompleteSource };
   readonly secret: string;
+  readonly checks?: ThemeChecks;
   readonly announce: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
 }
 
@@ -75,6 +77,7 @@ export class ThemeWorkbench {
       this.options.versions,
       this.options.drafts,
       this.options.announce,
+      this.options.checks,
     ).save({ themeId: theme.id, source: this.options.sourceFor(theme) });
   }
 

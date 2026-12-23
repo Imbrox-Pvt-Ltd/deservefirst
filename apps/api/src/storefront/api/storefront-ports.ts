@@ -495,6 +495,8 @@ export interface ResolvedStore {
   readonly themeVersion?: string | null;
   /** Set while an unpublished theme is being previewed, and never otherwise. */
   readonly preview?: { readonly suffix: string | null; readonly assetVersion: string };
+  /** Set while one unpublished record is being previewed by its signed link. */
+  readonly contentPreview?: boolean;
 }
 
 /**

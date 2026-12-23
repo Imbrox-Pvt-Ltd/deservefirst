@@ -33,3 +33,5 @@ export * from './sql-preferences';
 export * from './storefront-comments';
 export * from './theme-workbench';
 export * from './sql-menu-targets';
+export * from './render-pool';
+export * from './threaded-theme-checks';

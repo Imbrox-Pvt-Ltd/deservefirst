@@ -4574,6 +4574,8 @@ async function start(): Promise<void> {
    */
   const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
   const host = listenHost(process.env);
+  // Before the first request, so no theme is ever rendered on this thread.
+  await platform.rendering.start();
   await app.listen({ port, host });
 
   // eslint-disable-next-line no-console

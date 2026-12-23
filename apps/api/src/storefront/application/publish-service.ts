@@ -33,7 +33,8 @@ import {
 } from '../domain';
 import { createThemeEngine, defaultContext } from '../engine';
 import { STOREFRONT_EVENTS } from '../events';
-import { PageRenderer } from './page-renderer';
+import { PageRenderer, type PageWatch } from './page-renderer';
+import type { ThemeChecks } from './theme-checks';
 import { withDrafts, type DraftStore, type EditorSession } from './editor-service';
 
 /**
@@ -81,6 +82,8 @@ export class PublishService {
     private readonly versions: ThemeVersionStore,
     private readonly drafts: DraftStore,
     private readonly announce: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>,
+    /** Where the check runs, when it must not run here. */
+    private readonly checks?: ThemeChecks,
   ) {}
 
   /**
@@ -90,14 +93,18 @@ export class PublishService {
    * before a merchant commits — the check is the valuable part, and making them
    * press publish to find out would waste it.
    */
-  async preflight(session: EditorSession, files: readonly { path: string; contents: string }[]): Promise<PreflightResult> {
+  async preflight(
+    session: EditorSession,
+    files: readonly { path: string; contents: string }[],
+    watch?: PageWatch,
+  ): Promise<PreflightResult> {
     const source = withDrafts(
       session.source as ThemeSource & { manifest(): Promise<ReadonlySet<string>> },
       new Map(files.map((file) => [file.path, file.contents])),
     );
 
     const engine = createThemeEngine(defaultContext(), { source });
-    const renderer = new PageRenderer(engine, source);
+    const renderer = new PageRenderer(engine, source, { watch });
 
     const results: {
       template: string;
@@ -153,7 +160,7 @@ export class PublishService {
      * A publish that wrote first would already have broken the store by the
      * time it noticed.
      */
-    const preflight = await this.preflight(session, pending);
+    const preflight = await this.checked(theme, session, pending);
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',
@@ -228,7 +235,7 @@ export class PublishService {
       source: from ?? this.versions.sourceFor(theme.id, theme.versionRef),
     };
 
-    const preflight = await this.preflight(session, await this.templatesOf(session));
+    const preflight = await this.checked(theme, session, await this.templatesOf(session));
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',
@@ -279,6 +286,15 @@ export class PublishService {
     return target;
   }
 
+  /** The check, on another thread where there is one. */
+  private checked(
+    theme: ThemeRecord,
+    session: EditorSession,
+    files: readonly { path: string; contents: string }[],
+  ): Promise<PreflightResult> {
+    return this.checks?.publish(theme, files) ?? this.preflight(session, files);
+  }
+
   /** Every page template of a theme, so going live checks the whole of it. */
   private async templatesOf(session: EditorSession): Promise<{ path: string; contents: string }[]> {
     const files: { path: string; contents: string }[] = [];
@@ -304,7 +320,7 @@ export class PublishService {
     if (pending.length === 0) {
       throw new PublishError('nothing_to_publish', 'There are no unsaved changes');
     }
-    const preflight = await this.preflight(session, pending);
+    const preflight = await this.checked(theme, session, pending);
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',

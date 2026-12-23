@@ -26,7 +26,7 @@ import {
 } from '../domain/template-resolution';
 import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
-import { RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
 import { withoutUnavailableLinks, type StorefrontSurface } from '../domain/storefront-surface';
 import {
@@ -61,6 +61,42 @@ export interface RenderedPage {
   readonly failures: readonly SectionFailure[];
 }
 
+/** The longest page, in characters, that is copied from the thread that rendered it. */
+export const LARGEST_PAGE = 8 * 1024 * 1024;
+
+/** Told what is about to be rendered. Set where a render can be stopped. */
+export interface PageWatch {
+  entering(template: string): void;
+}
+
+/**
+ * A page given up because one of its files used the whole budget.
+ *
+ * Only thrown when somebody is watching. A page with a hole in it looks
+ * finished to a visitor and to a search engine, so whoever can answer with an
+ * earlier copy or an honest error is told instead.
+ */
+export class RenderAbandoned extends Error {
+  constructor(
+    readonly template: string,
+    /** The file and line the work was in, which may be a snippet. */
+    readonly where: string | null,
+    readonly reason: 'time' | 'memory' | 'size',
+  ) {
+    super(`${template} used the whole render budget`);
+    this.name = 'RenderAbandoned';
+  }
+}
+
+/** Where the engine was standing: it says so at the end of its own message. */
+function whereIn(error: RenderBudgetExhausted): string | null {
+  const said = (error.cause as Error | undefined)?.message ?? '';
+  const file = /file:\s*([^,\n]{1,200})/.exec(said)?.[1]?.trim();
+  if (!file) return null;
+  const line = /line:\s*(\d+)/.exec(said)?.[1];
+  return line ? `${file}:${line}` : file;
+}
+
 export interface PageRendererOptions {
   /**
    * Whether a failing section explains itself in the markup.
@@ -79,6 +115,7 @@ export interface PageRendererOptions {
   readonly linkSchemes?: readonly string[];
   /** Which areas this store has; links into the others are blanked (§36.2). */
   readonly surface?: StorefrontSurface;
+  readonly watch?: PageWatch;
 }
 
 export class PageRenderer {
@@ -428,9 +465,23 @@ export class PageRenderer {
     section: { id: string; type: string },
     failures: SectionFailure[],
   ): Promise<string> {
+    // A section is known by its type; a template and a layout by their path.
+    const file = section.id.includes('/') ? section.id : `sections/${section.type}.liquid`;
+    this.options.watch?.entering(file);
     try {
-      return await render();
+      const html = await render();
+      // Here rather than on the finished page, where only the layout is left to blame.
+      if (this.options.watch && html.length > LARGEST_PAGE) {
+        throw new RenderAbandoned(file, null, 'size');
+      }
+      return html;
     } catch (error) {
+      if (error instanceof RenderAbandoned) throw error;
+      if (this.options.watch && error instanceof RenderBudgetExhausted) {
+        const reason = error instanceof RenderAllocationRefused ? 'memory' : 'time';
+        throw new RenderAbandoned(file, whereIn(error), reason);
+      }
+
       /**
        * A render that ran out of budget is the one failure that says something
        * about the rest of the page rather than only about this section — see

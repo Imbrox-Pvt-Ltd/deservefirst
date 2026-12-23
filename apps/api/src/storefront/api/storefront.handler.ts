@@ -161,11 +161,13 @@ import type {
   CachedPage,
   PageCache,
   ResolvedStore,
+  SavedContent,
   StorefrontComments,
   StorefrontData,
   StoreResolver,
 } from './storefront-ports';
 import { postComment } from './comment-post';
+import type { RenderIsolation, RenderJob, RenderWatch } from './render-isolation';
 
 export interface StorefrontResponse {
   readonly status: number;
@@ -397,6 +399,10 @@ export interface StorefrontOptions {
    * file as the aliases above. Absent means none is emitted.
    */
   readonly themeGlobal?: { readonly name: string; readonly answers: readonly string[] } | null;
+  /** Renders themes on a thread that can be stopped. Absent, they render here. */
+  readonly isolation?: RenderIsolation;
+  /** Set on such a thread: a page over its budget is given up, not patched. */
+  readonly renderWatch?: RenderWatch;
 }
 
 /**
@@ -645,6 +651,50 @@ function missingFrom(surface: StorefrontSurface): {
   return { catalog: !surface.catalog, cart: !surface.cart, accounts: !surface.accounts };
 }
 
+/** The store with only the areas it has. */
+function withAreas(store: ResolvedStore, surface: StorefrontSurface): ResolvedStore {
+  return {
+    ...store,
+    surface,
+    data: dataForSurface(store.data, surface),
+    checkout: surface.checkout ? store.checkout : undefined,
+  };
+}
+
+/** The store wearing a theme nobody else can see. */
+function previewedStore(store: ResolvedStore, preview: ThemePreview): ResolvedStore {
+  return {
+    ...store,
+    theme: preview.theme,
+    themeVersion: preview.versionRef,
+    // A site that has not opened yet is exactly when a theme is previewed.
+    closed: false,
+    preview: {
+      suffix: preview.suffix,
+      // The page's own assets are asked for without the page's query, so
+      // the proof travels in the version each asset URL already carries.
+      assetVersion: `${preview.token}.${preview.versionRef}`,
+    },
+  };
+}
+
+/** The store with one record as it was last saved, and everything else public. */
+function storeWithSaved(store: ResolvedStore, saved: SavedContent): ResolvedStore {
+  const data: StorefrontData = Object.assign(
+    // Inherits every other reader, so the rest of the page is the public site.
+    Object.create(store.data) as StorefrontData,
+    saved.kind === 'page'
+      ? { pageByHandle: async (handle: string) =>
+          handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
+      : { articleByHandle: async (blog: string, handle: string) =>
+          blog === saved.blogHandle && handle === saved.row.handle
+            ? saved.row
+            : store.data.articleByHandle(blog, handle) },
+  );
+  // A site that has not opened yet is exactly when its pages are being written.
+  return { ...store, data, closed: false, contentPreview: true };
+}
+
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -891,13 +941,7 @@ export class StorefrontHandler {
    * through unchanged.
    */
   private async withSurface(store: ResolvedStore): Promise<ResolvedStore> {
-    const surface = (await this.options.surfaceFor?.(store.storeId)) ?? FULL_SURFACE;
-    return {
-      ...store,
-      surface,
-      data: dataForSurface(store.data, surface),
-      checkout: surface.checkout ? store.checkout : undefined,
-    };
+    return withAreas(store, (await this.options.surfaceFor?.(store.storeId)) ?? FULL_SURFACE);
   }
 
   /** Everything a storefront accepts by POST. */
@@ -969,22 +1013,10 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     preview: ThemePreview,
   ): Promise<StorefrontResponse> {
-    const response = await this.serve(
-      {
-        ...store,
-        theme: preview.theme,
-        themeVersion: preview.versionRef,
-        // A site that has not opened yet is exactly when a theme is previewed.
-        closed: false,
-        preview: {
-          suffix: preview.suffix,
-          // The page's own assets are asked for without the page's query, so
-          // the proof travels in the version each asset URL already carries.
-          assetVersion: `${preview.token}.${preview.versionRef}`,
-        },
-      },
-      { ...input, designMode: preview.designMode },
-    );
+    const response = await this.serve(previewedStore(store, preview), {
+      ...input,
+      designMode: preview.designMode,
+    });
 
     const isPage = String(response.headers['content-type'] ?? '').startsWith('text/html');
     const { location } = response.headers;
@@ -1038,19 +1070,7 @@ export class StorefrontHandler {
       return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
     }
 
-    // Inherits every other reader, so the rest of the page is the public site.
-    const data: StorefrontData = Object.assign(
-      Object.create(store.data) as StorefrontData,
-      saved.kind === 'page'
-        ? { pageByHandle: async (handle: string) =>
-            handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
-        : { articleByHandle: async (blog: string, handle: string) =>
-            blog === saved.blogHandle && handle === saved.row.handle
-              ? saved.row
-              : store.data.articleByHandle(blog, handle) },
-    );
-    // A site that has not opened yet is exactly when its pages are being written.
-    const response = await this.serve({ ...store, data, closed: false }, input);
+    const response = await this.serve(storeWithSaved(store, saved), input);
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
   }
 
@@ -1679,6 +1699,9 @@ export class StorefrontHandler {
       route,
     );
 
+    // The theme could not show the form again: that is what went wrong now.
+    if (page.status === 503) return page;
+
     return {
       ...page,
       // 422: understood, and not acted on. And never cached — it holds one
@@ -1687,6 +1710,94 @@ export class StorefrontHandler {
       headers: { ...page.headers, 'cache-control': 'no-store' },
       cacheKey: null,
     };
+  }
+
+  /**
+   * This render on another thread, or null when it is to happen here.
+   *
+   * Everything that only decides or writes has happened by now, so a render
+   * that is stopped loses nothing but itself.
+   */
+  private async elsewhere(
+    store: ResolvedStore,
+    part: Pick<RenderJob, 'kind' | 'input' | 'path' | 'formState' | 'route' | 'variantId'>,
+  ): Promise<StorefrontResponse | null> {
+    const { isolation } = this.options;
+    if (!isolation) return null;
+    return isolation.render(
+      {
+        ...part,
+        storeId: store.storeId,
+        themeVersion: store.themeVersion ?? '',
+        closed: store.closed === true,
+        surface: surfaceOf(store),
+        epoch: this.options.pageCache?.epochFor(store.storeId) ?? 0,
+        preview: store.preview ? 'theme' : store.contentPreview ? 'content' : null,
+      },
+      {
+        locale: async () =>
+          part.route?.locale || (await this.languagesOf(store)).defaultLocale,
+        stillPublic: async () => {
+          const match = matchRoute(part.path);
+          const handle = match.handle ?? '';
+          if (match.pageType === 'article') {
+            return (await store.data.articleByHandle(match.parentHandle ?? '', handle)) !== null;
+          }
+          if (match.pageType === 'page') return (await store.data.pageByHandle(handle)) !== null;
+          return true;
+        },
+      },
+    );
+  }
+
+  /**
+   * A render another thread was asked for, done on this one.
+   *
+   * The store is read again here, because what a store is made of cannot cross
+   * between threads. What the other side decided does cross and is kept.
+   */
+  async renderJob(job: RenderJob): Promise<StorefrontResponse> {
+    const resolved = await withRequestContext(platformContext(), () =>
+      this.resolver.resolve(normaliseHost(job.input.host)),
+    );
+    if (!resolved || resolved.storeId !== job.storeId) {
+      throw new Error(`"${job.input.host}" is no longer store ${job.storeId}`);
+    }
+
+    return withRequestContext(storefrontContext(job.storeId), async () => {
+      const store = await this.standIn(
+        { ...withAreas(resolved, job.surface), closed: job.closed },
+        job,
+      );
+      const { input, route } = job;
+      switch (job.kind) {
+        case 'recommendations':
+          return this.recommendations(store, input, route);
+        case 'variant':
+          return this.variantSection(store, input, job.variantId ?? '', route);
+        case 'suggest':
+          return this.suggest(store, input, route);
+        case 'page':
+          return this.renderPage(store, input, job.path, job.formState, route);
+      }
+    });
+  }
+
+  /** The store as the preview in this request shows it, proof checked again. */
+  private async standIn(store: ResolvedStore, job: RenderJob): Promise<ResolvedStore> {
+    if (job.preview === 'theme') {
+      const preview = await this.options.previewFor?.(job.storeId, job.input.query);
+      if (preview && preview !== 'expired') return previewedStore(store, preview);
+      throw new Error('the theme preview ended while its page was being rendered');
+    }
+    if (job.preview === 'content') {
+      const proof = new URLSearchParams(job.input.query).get(CONTENT_PREVIEW_PARAM) ?? '';
+      const opened = this.options.openContentPreview?.(job.storeId, proof) ?? null;
+      const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+      if (saved) return storeWithSaved(store, saved);
+      throw new Error('the content preview ended while its page was being rendered');
+    }
+    return store;
   }
 
   private async renderPage(
@@ -1704,6 +1815,9 @@ export class StorefrontHandler {
      */
     route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
+    const elsewhere = await this.elsewhere(store, { kind: 'page', input, path, formState, route });
+    if (elsewhere) return elsewhere;
+
     const surface = surfaceOf(store);
     const asked = store.closed ? ({ pageType: 'password' } as RouteMatch) : matchRoute(path);
     // An area the store does not have is a page that does not exist, so it is
@@ -1964,6 +2078,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      watch: this.options.renderWatch,
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -3185,6 +3300,9 @@ export class StorefrontHandler {
       return this.said(store, route?.locale ?? '', 422, 'storefront.error.productAndSectionRequired');
     }
 
+    const elsewhere = await this.elsewhere(store, { kind: 'recommendations', input, path: input.path, route });
+    if (elsewhere) return elsewhere;
+
     const shop = await store.data.shop();
     const limit = normaliseLimit(query.get('limit'));
     const intent = normaliseIntent(query.get('intent'));
@@ -3237,6 +3355,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      watch: this.options.renderWatch,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3273,6 +3392,9 @@ export class StorefrontHandler {
   ): Promise<StorefrontResponse> {
     const sectionId = (new URLSearchParams(input.query).get('section_id') ?? '').trim();
     if (sectionId === '') return this.said(store, route?.locale ?? '', 422, 'storefront.error.sectionIdRequired');
+
+    const elsewhere = await this.elsewhere(store, { kind: 'variant', input, path: input.path, route, variantId });
+    if (elsewhere) return elsewhere;
 
     const shop = await store.data.shop();
     const languages = languagesOf(shop);
@@ -3318,6 +3440,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      watch: this.options.renderWatch,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3370,6 +3493,9 @@ export class StorefrontHandler {
     if (sectionId === '') return this.said(store, route?.locale ?? '', 422, 'storefront.error.sectionIdRequired');
 
     const terms = normaliseSearchTerms(query.get('q'));
+    const elsewhere = await this.elsewhere(store, { kind: 'suggest', input, path: input.path, route });
+    if (elsewhere) return elsewhere;
+
     const shop = await store.data.shop();
     const languages = languagesOf(shop);
     const locale = route?.locale && route.locale !== '' ? route.locale : languages.defaultLocale;
@@ -3416,6 +3542,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      watch: this.options.renderWatch,
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);

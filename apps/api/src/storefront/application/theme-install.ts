@@ -38,6 +38,7 @@ import {
   type TemplateFinding,
 } from '../domain';
 import type { ThemeVersionStore } from './publish-service';
+import type { ThemeChecks } from './theme-checks';
 
 export interface InstalledTheme {
   readonly themeId: string;
@@ -76,11 +77,13 @@ export class ThemeInstallService {
     private readonly compat: CompatMap,
     private readonly newId: () => string,
     private readonly limits?: ZipLimits,
+    /** Where the check runs, when it must not run here. */
+    private readonly checks?: ThemeChecks,
   ) {}
 
   async install(archive: Buffer, name?: string): Promise<InstalledTheme> {
     const { files, strippedRoot } = this.shape(this.unpack(archive));
-    const warnings = this.check(files);
+    const warnings = await (this.checks?.install(files) ?? this.check(files));
 
     /**
      * The reference is the content, so installing the same archive twice
@@ -181,7 +184,10 @@ export class ThemeInstallService {
    * `assertSchemaValid` had no production caller and a theme with a nameless
    * section or a `<script>` wrapper installed as though it were fine.
    */
-  private check(files: readonly PackagedFile[]): readonly TemplateFinding[] {
+  check(
+    files: readonly PackagedFile[],
+    entering: (path: string) => void = () => {},
+  ): readonly TemplateFinding[] {
     /**
       * Only `.liquid` files, and their contents are known text.
       *
@@ -194,15 +200,16 @@ export class ThemeInstallService {
       .filter((file) => file.path.endsWith('.liquid'))
       .map((file) => ({ path: file.path, contents: String(file.contents) }));
 
-    const foreign = liquid.flatMap((file) =>
-      findForeignNames(file.path, file.contents, this.compat).map((found) => ({
+    const foreign = liquid.flatMap((file) => {
+      entering(file.path);
+      return findForeignNames(file.path, file.contents, this.compat).map((found) => ({
         path: `${found.file}:${found.line}`,
         reason: `Uses the ${found.kind} "${found.found}", which does not exist on this platform.`,
         suggestion: found.replacement
           ? `Replace it with "${found.replacement}", or run theme:port to rewrite the whole theme.`
           : 'There is no equivalent here yet; remove the usage or the section that needs it.',
-      })),
-    );
+      }));
+    });
 
     if (foreign.length > 0) {
       throw new ThemeInstallError(
@@ -213,7 +220,10 @@ export class ThemeInstallService {
       );
     }
 
-    const findings = liquid.flatMap((file) => lintTemplate(file.path, file.contents));
+    const findings = liquid.flatMap((file) => {
+      entering(file.path);
+      return lintTemplate(file.path, file.contents);
+    });
 
     const schemaProblems = schemaProblemsInTheme(files);
     if (schemaProblems.length > 0) {
