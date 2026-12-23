@@ -134,6 +134,8 @@ import {
   previewScript,
   withPreviewScript,
   type ThemePreview,
+  foreignNamesIn,
+  type ForeignNames,
   PageRenderer,
   linklistsScope,
   translatedData,
@@ -147,6 +149,7 @@ import {
   withTitleFallback,
 } from '../application';
 import {
+  compatMap,
   createThemeEngine,
   defaultContext,
   resolveColorSettings,
@@ -669,6 +672,14 @@ export class StorefrontHandler {
     private readonly options: StorefrontOptions = {},
   ) {}
 
+  /** The other platform's names this store's theme was written to expect. */
+  private foreignNames(store: ResolvedStore): Promise<ForeignNames> {
+    return foreignNamesIn(store.theme, {
+      global: this.options.themeGlobal?.name,
+      wrapper: compatMap().sectionWrapper?.className,
+    });
+  }
+
   /**
    * Forgets one store: which status it had, and every page rendered for it.
    *
@@ -1004,7 +1015,9 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+              sectionIdPrefix: (await this.foreignNames(store)).wrapper
+                ? (this.options.sectionIdPrefix ?? '')
+                : 'section-',
             }),
           )
         : response.body,
@@ -1964,6 +1977,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -2036,7 +2050,7 @@ export class StorefrontHandler {
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
           themeGlobal: {
-            declared: this.options.themeGlobal ?? null,
+            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
             facts: {
               designMode: input.designMode ?? false,
               // The path this storefront is served from. One value, shared with
@@ -3237,6 +3251,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3318,6 +3333,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3416,6 +3432,7 @@ export class StorefrontHandler {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
