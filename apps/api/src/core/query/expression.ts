@@ -191,6 +191,25 @@ export function compare(left: Valued, operator: ComparisonOperator, right: Value
   };
 }
 
+/**
+ * The same characters, not only equal ones. MySQL's collation reads é as e and
+ * か as が; an address has to be the one that was asked for. Postgres compares
+ * so already. The plain comparison stays beside it, because it uses the index.
+ */
+export function exactly(column: string, value: string): Condition {
+  const equal = compare(col(column), '=', value);
+  // eslint-disable-next-line no-control-regex
+  if (/^[\u0000-\u007f]*$/.test(value)) return equal;
+  const inner = col(column);
+  return {
+    reads: equal.reads,
+    compile: (context) =>
+      context.dialect.name === 'mysql'
+        ? `(${equal.compile(context)} AND CAST(${inner.compile(context)} AS BINARY) = CAST(${context.bind.add(value)} AS BINARY))`
+        : equal.compile(context),
+  };
+}
+
 export const isNull = (column: Valued): Condition => compare(column, '=', null);
 export const isNotNull = (column: Valued): Condition => compare(column, '<>', null);
 

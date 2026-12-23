@@ -9,6 +9,8 @@
  * Layer: domain (pure).
  */
 
+import { handleFrom } from '@deservefirst/contracts';
+
 import { ContentInvariantError } from './content';
 
 export type PostStatus = 'draft' | 'published';
@@ -69,10 +71,13 @@ export interface BlogPost {
   readonly version: number;
 }
 
+/** In plain letters as addresses always were, or in any script as they are made now. */
+const isAddress = (handle: string): boolean => /^[a-z0-9][a-z0-9-]*$/.test(handle) || (handle !== '' && handleFrom(handle) === handle);
+
 export function assertBlogValid(blog: Blog): void {
   if (blog.title.trim().length === 0) throw new ContentInvariantError('title', 'is required', 'content.error.titleRequired');
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(blog.handle)) {
-    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens', 'menu.error.handleInvalid');
+  if (!isAddress(blog.handle)) {
+    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens, as `handleFrom` spells them', 'menu.error.handleInvalid');
   }
 }
 
@@ -91,8 +96,8 @@ export function assertPostValid(post: BlogPost): void {
       );
     }
   }
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(post.handle)) {
-    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens', 'menu.error.handleInvalid');
+  if (!isAddress(post.handle)) {
+    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens, as `handleFrom` spells them', 'menu.error.handleInvalid');
   }
   if (post.blogId.trim().length === 0) {
     throw new ContentInvariantError('blogId', 'a post must belong to a blog', 'blogPost.blog.missing');

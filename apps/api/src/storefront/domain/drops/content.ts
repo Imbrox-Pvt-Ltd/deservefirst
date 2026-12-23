@@ -21,6 +21,7 @@ import { imageDrop, type ImageRow } from './catalog';
 import { ownFields } from './custom-fields';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
 import { openingOf, plainText } from '../plain-text';
+import { asSent } from '../redirects';
 import { storeMoment } from '../store-moment';
 
 export interface PageRow {
@@ -98,7 +99,7 @@ export const pageDrop = defineDrop<PageRow>('page', {
   title: (page) => page.title,
   content: (page) => page.body ?? '',
   author: (page, context) => publicName(page.author) ?? context.shopName ?? '',
-  url: (page, context) => `${context.rootPath ?? ''}${page.url ?? `/pages/${page.handle}`}`,
+  url: (page, context) => `${context.rootPath ?? ''}${asSent(page.url ?? `/pages/${page.handle}`)}`,
   template_suffix: (page) => page.templateSuffix ?? null,
   published_at: (page, context) => storeMoment(page.publishedAt, context.timeZone),
   created_at: (page, context) => storeMoment(page.createdAt, context.timeZone),
@@ -132,7 +133,7 @@ async function urlOfArticle(article: ArticleRow, context: DropContext): Promise<
     | undefined;
   const handle = (await load?.(article.blogId))?.handle;
   const root = context.rootPath ?? '';
-  return handle ? `${root}/blogs/${handle}/${article.handle}` : `${root}/articles/${article.handle}`;
+  return `${root}${asSent(handle ? `/blogs/${handle}/${article.handle}` : `/articles/${article.handle}`)}`;
 }
 
 async function commentPolicyOf(article: ArticleRow, context: DropContext): Promise<string | null> {
@@ -302,7 +303,7 @@ export const blogDrop = defineDrop<BlogRow>('blog', {
   metafields: (blog, context) => ownFields('Blog', blog.id, context),
   handle: (blog) => blog.handle,
   title: (blog) => blog.title,
-  url: (blog, context) => `${context.rootPath ?? ''}/blogs/${blog.handle}`,
+  url: (blog, context) => `${context.rootPath ?? ''}${asSent(`/blogs/${blog.handle}`)}`,
   comments_enabled: (blog) => takesComments(blog.commentPolicy),
   template_suffix: (blog) => blog.templateSuffix ?? null,
   moderated: (blog) => blog.commentPolicy === 'moderated',

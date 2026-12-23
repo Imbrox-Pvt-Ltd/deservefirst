@@ -20,6 +20,7 @@ import { defineDrop, dropList, type DropContext } from './define';
 import { partsOf, printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
+import { asSent } from '../redirects';
 import { FOLLOWED_REFERENCES } from '../followed-references';
 import { storeMoment } from '../store-moment';
 
@@ -58,7 +59,7 @@ export const entrySystemDrop = defineDrop<EntryRow>('metaobject_system', {
   id: (entry) => entry.id,
   handle: (entry) => entry.handle,
   type: (entry) => entry.type,
-  url: (entry, context) => (entry.url ? `${context.rootPath ?? ''}${entry.url}` : null),
+  url: (entry, context) => (entry.url ? `${context.rootPath ?? ''}${asSent(entry.url)}` : null),
   template_suffix: (entry) => entry.templateSuffix ?? null,
   /** Ours, with the two dates: a list of any type can title and date its entries. */
   name: (entry) => entry.name,

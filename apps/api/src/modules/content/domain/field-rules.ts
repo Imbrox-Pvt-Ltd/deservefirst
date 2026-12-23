@@ -14,7 +14,7 @@ import {
   type CustomFieldType, type FieldRuleName, type FieldRules,
 } from '@deservefirst/contracts';
 
-import { PATTERN_LIMITS, patternProblem, tryPattern, type PatternTime } from '../../../core/entity-toolkit';
+import { PATTERN_LIMITS, patternProblem, patternTime, tryPattern, type PatternTime } from '../../../core/entity-toolkit';
 import { ContentInvariantError, type ContentRefusal } from './content';
 import { valueRefusal, type ValueTarget } from './value-refusal';
 import { calendarDate, instantOf } from './field-dates';
@@ -75,6 +75,7 @@ export function fieldRulesFrom(
   sent: unknown,
   field: { readonly name: string; readonly type: CustomFieldType },
   at: string,
+  time: PatternTime = patternTime(),
 ): FieldRules {
   if (isEmpty(sent)) return {};
   const refuse = refuseAt(at, field.name);
@@ -109,7 +110,7 @@ export function fieldRulesFrom(
         break;
       case 'pattern': {
         if (typeof value !== 'string') throw refuse(rule, 'fieldRule.error.pattern.unsupported');
-        const problem = patternProblem(value);
+        const problem = patternProblem(value, time);
         if (problem) throw refuse(rule, `fieldRule.error.pattern.${problem}`, { max: PATTERN_LIMITS.length });
         rules[rule] = value;
         break;

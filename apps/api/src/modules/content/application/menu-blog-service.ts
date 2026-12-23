@@ -10,13 +10,14 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
+import { cleanTranslatedHandle } from './body';
+
+import { freeHandle, handleFrom, sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
 import { blogResource } from '../contracts';
 
 import {
   assertSeoValid,
-  disambiguateHandle,
   EMPTY_SEO,
   readSeo,
   writeSeo,
@@ -24,7 +25,8 @@ import {
   type SeoPort,
   markTranslationsOutdated,
   readTranslations,
-  slugifyHandle,
+  isDuplicateKey,
+  writeNamed,
   writeTranslations,
   type EntityTranslations,
   type StoreLocalesPort,
@@ -459,14 +461,15 @@ export class BlogService {
   }
 
   async create(input: BlogInput & { title: string }, reader: FieldReader = {}): Promise<Blog> {
-    const base = handleFrom(input.handle?.trim() || input.title);
+    const base = blogHandleFrom(input.handle?.trim() || input.title);
+    const wanted = { base, taken: await this.blogs.takenHandles(base) };
     const listing = input.seo ? mergeListing(EMPTY_SEO, input.seo) : null;
     if (listing) assertSeoValid(listing);
 
     const blog: Blog = {
       id: randomUUID(),
       title: titleOf(input.title),
-      handle: disambiguateHandle(base, await this.blogs.takenHandles(base)),
+      handle: freeHandle(wanted.base, wanted.taken),
       // New blogs take no comments until somebody decides to moderate them.
       commentPolicy: input.commentPolicy ?? 'closed',
       templateSuffix: cleanTemplateSuffix(input.templateSuffix),
@@ -474,7 +477,7 @@ export class BlogService {
     };
     assertBlogValid(blog);
     const fields = await this.extras.fields?.prepare(null, input.fields, reader);
-    const saved = await this.blogs.insert(blog);
+    const saved = await writeNamed(wanted, (handle) => this.blogs.insert({ ...blog, handle }));
     if (fields) await this.extras.fields!.write(saved.id, fields);
     if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'blogs');
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogCreated, {
@@ -512,15 +515,14 @@ export class BlogService {
     if (listing) assertSeoValid(listing);
 
     let handle = current.handle;
-    const asked = patch.handle?.trim() ? handleFrom(patch.handle) : current.handle;
+    // An address that is not touched is never spelled again.
+    const typed = patch.handle?.trim() ?? '';
+    const asked = typed !== '' && typed !== current.handle ? blogHandleFrom(typed) : current.handle;
+    const taken = () =>
+      new ContentInvariantError('handle', `another blog already lives at ${asked}`, 'blog.handle.taken', { handle: asked });
     if (asked !== current.handle) {
       if ((await this.blogs.takenHandles(asked)).has(asked)) {
-        throw new ContentInvariantError(
-          'handle',
-          `another blog already lives at ${asked}`,
-          'blog.handle.taken',
-          { handle: asked },
-        );
+        throw taken();
       }
       handle = asked;
     }
@@ -538,7 +540,10 @@ export class BlogService {
     };
     assertBlogValid(next);
     const fields = await this.extras.fields?.prepare(id, patch.fields, reader);
-    const saved = await this.write(next, version);
+    const saved = await this.write(next, version).catch((error: unknown) => {
+      // The database may hold two spellings to be one.
+      throw handle !== current.handle && isDuplicateKey(error) ? taken() : error;
+    });
     if (fields) await this.extras.fields!.write(id, fields);
     if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
@@ -651,7 +656,7 @@ export class BlogService {
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
-    const saved = await writeTranslations(this.translationSubject(blog), id, locale, values);
+    const saved = await writeTranslations(this.translationSubject(blog), id, locale, { ...values, ...cleanTranslatedHandle(values) });
     await this.changed(blog, blog);
 
     const was = before.handle?.value?.trim() ?? '';
@@ -742,8 +747,8 @@ function titleOf(raw: string): string {
 }
 
 /** `Summer & Linen` answers at `summer-linen`. */
-function handleFrom(raw: string): string {
-  return slugifyHandle(raw) || 'blog';
+function blogHandleFrom(raw: string): string {
+  return handleFrom(raw) || 'blog';
 }
 
 
