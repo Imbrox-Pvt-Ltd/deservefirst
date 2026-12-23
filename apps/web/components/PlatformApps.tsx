@@ -43,6 +43,8 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
       router.refresh();
     });
 
+  const suspendingApp = apps.find((app) => app.id === suspending);
+
   return (
     <Page title={t('nav.partner.apps')}>
       <BlockStack gap="400">
@@ -55,11 +57,11 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
         <Card>
           {apps.length === 0 ? (
             <Text as="p" tone="subdued">
-              No apps are registered on this platform.
+              {t('platform.apps.empty')}
             </Text>
           ) : (
             <IndexTable
-              resourceName={{ singular: 'app', plural: 'apps' }}
+              resourceName={{ singular: t('platform.apps.singular'), plural: t('platform.apps.plural') }}
               itemCount={apps.length}
               selectable={false}
               headings={[
@@ -77,7 +79,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                         {app.name}
                       </Text>
                       <Text as="span" tone="subdued" variant="bodySm">
-                        {app.requestedScopes.join(', ') || 'no scopes'}
+                        {app.requestedScopes.join(', ') || t('platform.apps.noScopes')}
                       </Text>
                       {app.suspendedReason ? (
                         <Text as="span" tone="critical" variant="bodySm">
@@ -107,7 +109,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                         disabled={pending}
                         onClick={() => run(app.id, false)}
                       >
-                        Let it run again
+                        {t('platform.apps.resume')}
                       </Button>
                     ) : (
                       <Button
@@ -119,7 +121,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                           setReason('');
                         }}
                       >
-                        Suspend
+                        {t('platform.apps.suspend')}
                       </Button>
                     )}
                   </IndexTable.Cell>
@@ -129,17 +131,16 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
           )}
         </Card>
 
-        {suspending ? (
+        {suspendingApp ? (
           <Card>
             <BlockStack gap="300">
               <Text as="h2" variant="headingMd">
-                Suspend {apps.find((app) => app.id === suspending)?.name}
+                {t('platform.apps.suspend.title', { name: suspendingApp.name })}
               </Text>
               <Text as="p" tone="subdued">
-                This stops the app on all{' '}
-                {apps.find((app) => app.id === suspending)?.installCount ?? 0} stores running it,
-                on their next request. Merchants see the reason on their apps settings, so write it
-                for them.
+                {suspendingApp.installCount === 1
+                  ? t('platform.apps.suspend.body.one')
+                  : t('platform.apps.suspend.body.many', { count: suspendingApp.installCount })}
               </Text>
               <TextField
                 label={t('platform.reason')}
@@ -153,12 +154,12 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                   tone="critical"
                   variant="primary"
                   disabled={pending || !reason.trim()}
-                  onClick={() => run(suspending, true)}
+                  onClick={() => run(suspendingApp.id, true)}
                 >
-                  Suspend everywhere
+                  {t('platform.apps.suspend.confirm')}
                 </Button>
                 <Button variant="tertiary" disabled={pending} onClick={() => setSuspending(null)}>
-                  Cancel
+                  {t('platform.confirm.cancel')}
                 </Button>
               </InlineStack>
             </BlockStack>

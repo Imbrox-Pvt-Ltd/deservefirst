@@ -87,6 +87,34 @@ export function releaseImpact(change: ReleaseChange): ReleaseImpact {
   };
 }
 
+/** The parts of a refusal that name modules, by id, one or several. */
+const MODULE_PARAMS = ['module', 'dependents', 'dependencies'];
+
+/**
+ * A refusal with modules called what the operator calls them.
+ *
+ * The API reasons in ids and answers in them; every other word on the screen is
+ * a label. An id with no label is left as it is, which is still true.
+ */
+export function nameModules<
+  T extends {
+    readonly message: string;
+    readonly messageValues?: Readonly<Record<string, string | number>>;
+  },
+>(failure: T, labels: ReadonlyMap<string, string>): T {
+  if (!failure.messageValues || !failure.message.startsWith('module.release.')) return failure;
+  const named = Object.entries(failure.messageValues).map(([key, value]) => [
+    key,
+    MODULE_PARAMS.includes(key)
+      ? String(value)
+          .split(', ')
+          .map((id) => labels.get(id) ?? id)
+          .join(', ')
+      : value,
+  ]);
+  return { ...failure, messageValues: Object.fromEntries(named) };
+}
+
 /** Case- and accent-insensitive, so `telechargement` finds `Téléchargement`. */
 function folded(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

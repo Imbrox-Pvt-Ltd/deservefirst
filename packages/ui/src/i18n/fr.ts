@@ -2632,4 +2632,31 @@ export const FR: Catalogue = {
     'Vos modifications n’ont pas été enregistrées et sont toujours sur cette page. Chargez l’état actuel pour voir les siennes ; vos modifications seront abandonnées.',
   'platform.module.conflict.load': 'Charger l’état actuel',
   'platform.picker.missing': 'Ajoutez au moins une boutique, ou choisissez Désactivé.',
+  'platform.apps.empty': 'Aucune application n’est enregistrée sur cette plateforme.',
+  'platform.apps.singular': 'application',
+  'platform.apps.plural': 'applications',
+  'platform.apps.noScopes': 'Aucune portée',
+  'platform.apps.resume': 'La laisser fonctionner de nouveau',
+  'platform.apps.suspend': 'Suspendre',
+  'platform.apps.suspend.title': 'Suspendre {name}',
+  'platform.apps.suspend.body.one':
+    'L’application s’arrête sur la seule boutique qui l’utilise, dès sa prochaine requête. Les marchands voient le motif dans leurs paramètres d’applications : rédigez-le pour eux.',
+  'platform.apps.suspend.body.many':
+    'L’application s’arrête sur les {count} boutiques qui l’utilisent, dès leur prochaine requête. Les marchands voient le motif dans leurs paramètres d’applications : rédigez-le pour eux.',
+  'platform.apps.suspend.confirm': 'Suspendre partout',
+  'scopeReview.empty.title': 'Rien en attente',
+  'scopeReview.empty.body':
+    'Les applications apparaissent ici lorsqu’elles demandent une portée donnant accès à des données personnelles. Tant qu’elle n’est pas approuvée, l’application ne peut pas être publiée.',
+  'scopeReview.partner': '{handle} · partenaire {partner}',
+  'scopeReview.asked': 'Il sera demandé aux marchands : « {sentence} »',
+  'scopeReview.approve': 'Approuver',
+  'scopeReview.deny': 'Refuser',
+  'explorer.warning':
+    'Les requêtes sont envoyées avec votre propre session : vous voyez exactement ce que vos autorisations permettent, refus compris. Tout ce que vous modifiez ici l’est réellement.',
+  'explorer.area.all': 'Tous les domaines',
+  'explorer.truncated': '{shown} sur {total} affichées. Affinez par domaine.',
+  'explorer.needs': 'Nécessite {permission}',
+  'explorer.send': 'Envoyer',
+  'explorer.placeholder': 'Le chemin contient encore un élément à remplacer.',
+  'explorer.response': 'Réponse',
 };

@@ -40,7 +40,7 @@ import {
   type StorePage,
 } from '../../app/actions/platform-modules';
 import type { ModuleHistoryResult } from '../../app/actions/platform-module-history';
-import { releaseImpact } from '../../lib/module-release';
+import { nameModules, releaseImpact } from '../../lib/module-release';
 import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
 import { reachText } from '../PlatformModules';
 import { ImpactText } from './ImpactText';
@@ -231,7 +231,11 @@ export function PlatformModuleDetail({
       setNotice({ tone: 'conflict', storesSaved: result.storesSaved });
       return;
     } else {
-      setNotice({ tone: 'critical', error: result.error, storesSaved: result.storesSaved });
+      setNotice({
+        tone: 'critical',
+        error: nameModules(result.error, new Map(modules.map((entry) => [entry.moduleId, entry.label]))),
+        storesSaved: result.storesSaved,
+      });
     }
     router.refresh();
   });

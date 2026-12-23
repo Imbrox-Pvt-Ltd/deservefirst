@@ -14,7 +14,7 @@ import test from 'node:test';
 
 import { EN } from '../../../packages/ui/src/i18n/en.ts';
 import { FR } from '../../../packages/ui/src/i18n/fr.ts';
-import { filterModules, releaseImpact } from '../lib/module-release.ts';
+import { filterModules, nameModules, releaseImpact } from '../lib/module-release.ts';
 
 const store = (id) => ({ storeId: id, name: id.toUpperCase(), handle: id });
 const [a, b, c] = ['a', 'b', 'c'].map(store);
@@ -98,4 +98,16 @@ test('a failed read reaches every operator screen as an error, not as an empty l
     const page = readFileSync(new URL(`../app/platform/${screen}/page.tsx`, import.meta.url), 'utf8');
     assert.match(page, /catch \(error\) \{\s*return \(\s*<PlatformLoadError/, screen);
   }
+});
+
+test('a refusal names modules by label, and falls back to the id', () => {
+  const labels = new Map([['customers', 'Customers'], ['orders', 'Requests']]);
+  const refused = nameModules(
+    { message: 'module.release.requiredBy', messageValues: { module: 'customers', dependents: 'orders, unheard-of', limit: 5 } },
+    labels,
+  );
+  assert.deepEqual(refused.messageValues, { module: 'Customers', dependents: 'Requests, unheard-of', limit: 5 });
+
+  const other = { message: 'fetch failed', messageValues: { module: 'customers' } };
+  assert.equal(nameModules(other, labels), other);
 });

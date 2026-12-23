@@ -2833,4 +2833,31 @@ export const EN: Catalogue = {
     'Your changes were not saved and are still on this page. Load the current state to see theirs; your changes will be dropped.',
   'platform.module.conflict.load': 'Load the current state',
   'platform.picker.missing': 'Add at least one store, or choose Off.',
+  'platform.apps.empty': 'No apps are registered on this platform.',
+  'platform.apps.singular': 'app',
+  'platform.apps.plural': 'apps',
+  'platform.apps.noScopes': 'No scopes',
+  'platform.apps.resume': 'Let it run again',
+  'platform.apps.suspend': 'Suspend',
+  'platform.apps.suspend.title': 'Suspend {name}',
+  'platform.apps.suspend.body.one':
+    'This stops the app on the 1 store running it, on its next request. Merchants see the reason on their apps settings, so write it for them.',
+  'platform.apps.suspend.body.many':
+    'This stops the app on all {count} stores running it, on their next request. Merchants see the reason on their apps settings, so write it for them.',
+  'platform.apps.suspend.confirm': 'Suspend everywhere',
+  'scopeReview.empty.title': 'Nothing waiting',
+  'scopeReview.empty.body':
+    'Apps appear here when they ask for a scope that reaches personal data. Until one is approved, the app cannot be published.',
+  'scopeReview.partner': '{handle} · partner {partner}',
+  'scopeReview.asked': 'Merchants will be asked: “{sentence}”',
+  'scopeReview.approve': 'Approve',
+  'scopeReview.deny': 'Deny',
+  'explorer.warning':
+    'Requests are sent with your own session, so you see exactly what your permissions allow, including the refusals. Anything you change here is changed for real.',
+  'explorer.area.all': 'All areas',
+  'explorer.truncated': 'Showing {shown} of {total}. Narrow by area.',
+  'explorer.needs': 'Needs {permission}',
+  'explorer.send': 'Send',
+  'explorer.placeholder': 'The path still has a placeholder in it.',
+  'explorer.response': 'Response',
 };
