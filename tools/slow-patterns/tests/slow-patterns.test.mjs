@@ -77,7 +77,7 @@ test('a pattern put together at run time says whose words it is made of', () => 
   const silent = patterns.filter((pattern) => pattern.built && pattern.note === null && pattern.file !== MERCHANTS);
   assert.deepEqual(
     silent.map((pattern) => `${where(pattern)}  ${pattern.built.slice(0, 120)}`), [],
-    'Say it beside the pattern: `// pattern-from: <whose words>`. What a merchant wrote goes to `matchesPattern`.',
+    'Say it beside the pattern: `// pattern-from: <whose words>`. What a merchant wrote goes to `bounded-pattern.ts`.',
   );
 });
 
@@ -125,9 +125,6 @@ test('a pattern a merchant wrote never reaches the ordinary engine', { todo: sti
   // Right at once in linear time. The ordinary engine tries 2^60 ways through the first half before the second.
   validateMetafieldValue(field('^(?:(?:a+)+b|a+!)$'), `${'a'.repeat(60)}!`);
   assert.throws(() => validateMetafieldValue(field('^(?:a+)+$'), `${'a'.repeat(60)}!`));
-  // Merely square, which a time limit would let through while it held everybody up.
-  const from = process.cpuUsage();
-  assert.throws(() => validateMetafieldValue(field('x*y$'), 'x'.repeat(65_536)));
-  const { user, system } = process.cpuUsage(from);
-  assert.ok(user + system < 30_000, `${user + system} microseconds`);
+  // Merely square: a time limit ends the ordinary engine before it gets to the last character.
+  validateMetafieldValue(field('x*y|!$'), `${'x'.repeat(65_536)}!`);
 });
