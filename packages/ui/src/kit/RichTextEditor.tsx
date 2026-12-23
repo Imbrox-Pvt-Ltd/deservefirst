@@ -590,10 +590,25 @@ export function RichTextEditor({
     }
   };
 
-  /** Runs once the dialog has gone, because the surface cannot take focus before. */
+  /**
+   * Runs once the dialog has gone, because the surface cannot take focus before.
+   *
+   * A closing dialog gives focus back to where it was. Where a click on a tool
+   * leaves focus in the text, that is the text, and the browser puts the caret
+   * at its start. So the place is held here and put back first.
+   */
   const afterDialog = (act: () => void) => {
+    const held = lastRange.current?.cloneRange();
     setDialog(null);
-    requestAnimationFrame(act);
+    requestAnimationFrame(() => {
+      const root = surface.current;
+      if (!root) return;
+      if (held && root.contains(held.commonAncestorContainer)) {
+        root.focus({ preventScroll: true });
+        select(held);
+      }
+      act();
+    });
   };
   const closeDialog = () => {
     image.current = null;
