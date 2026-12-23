@@ -69,6 +69,26 @@ const NO_CONTENT: Partial<StorefrontData> = {
   savedContent: none,
 };
 
+const NOTHING: StorefrontSurface = {
+  content: false,
+  catalog: false,
+  cart: false,
+  checkout: false,
+  giftCards: false,
+  accounts: false,
+};
+
+/**
+ * A private store as its password page may see it: its name, and nothing it
+ * publishes. A theme's password page may be drawn in a layout that lists menus,
+ * posts or products, and hiding them here means no theme has to remember to.
+ */
+export function sealedFrom<T extends { readonly data: StorefrontData }>(
+  store: T,
+): T & { readonly surface: StorefrontSurface; readonly closed: true } {
+  return { ...store, surface: NOTHING, data: dataForSurface(store.data, NOTHING), closed: true };
+}
+
 /** Returns the source itself when nothing is missing, so a full shop pays nothing. */
 export function dataForSurface(data: StorefrontData, surface: StorefrontSurface): StorefrontData {
   if (surfaceKey(surface) === '') return data;

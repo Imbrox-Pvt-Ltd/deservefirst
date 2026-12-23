@@ -11,7 +11,7 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0010
+P migrate            # applies 0003 to 0011
 P migrate:status     # ten applied, none changed or missing
 ```
 
@@ -49,7 +49,7 @@ commands above.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0010 on an empty database
+P migrate            # applies 0001 to 0011 on an empty database
 ```
 
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.

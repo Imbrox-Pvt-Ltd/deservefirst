@@ -13,6 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import {
   BlockStack,
@@ -49,9 +50,11 @@ export interface DashboardProps {
    */
   readonly titleKey?: string;
   readonly subtitleKey?: string;
+  /** Something true of the whole store, said above every card. */
+  readonly notice?: ReactNode;
 }
 
-export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey }: DashboardProps) {
+export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey, notice }: DashboardProps) {
   const router = useRouter();
   const t = useTranslate();
 
@@ -69,6 +72,7 @@ export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey }:
       subtitle={subtitleKey ? t(subtitleKey) : undefined}
     >
       <BlockStack gap="400">
+        {notice}
         {widgets.length === 0 ? (
           <Card>
             <Box padding="500">

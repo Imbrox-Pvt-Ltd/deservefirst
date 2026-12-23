@@ -202,9 +202,9 @@ test('a page kept while a site was open is never found once it is private', asyn
   );
   const ask = () => handler.handle({ host: 'a', path: '/', query: '', method: 'GET' }).catch(() => null);
   await ask();
+  assert.equal(asked.length, 1, 'an open site looks for one');
   // Another process made the change: nothing here was told to clear anything.
   closed = true;
   await ask();
-  assert.equal(asked.length, 2);
-  assert.notEqual(asked[0], asked[1]);
+  assert.equal(asked.length, 1, 'a private site is answered before any kept page is looked for');
 });

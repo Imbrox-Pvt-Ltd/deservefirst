@@ -59,9 +59,11 @@ import {
   ThemeFileUsageSource,
   BlogAddressMoves,
   SqlPreferences,
+  SqlStorefrontAccess,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
+  AccessService,
   DomainService,
   EditorService,
   loadLinklists,
@@ -75,6 +77,7 @@ import {
 } from './storefront/application';
 import {
   EditorError,
+  NEVER_OPENED,
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
@@ -82,6 +85,7 @@ import {
   templatesInOrder,
 } from './storefront/domain';
 import {
+  accessController,
   domainsController,
   editorController,
   messagesController,
@@ -118,7 +122,7 @@ import {
   syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
-import { requiresApproval } from './auth/domain';
+import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
 import { isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
@@ -2235,6 +2239,27 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     });
 
+  /** Whether a store is open, and its password. The storefront reads the row itself. */
+  const accessFor = (storeId: string) =>
+    new AccessService({
+      read: () => new SqlStorefrontAccess(executor, dialect, storeId).read(),
+      write: (next) => new SqlStorefrontAccess(executor, dialect, storeId).write(next),
+      hash: hashPassword,
+      changed: async (change) => {
+        await storefront.forgetStore(storeId);
+        await events.emit(STOREFRONT_EVENTS.accessChanged, change);
+      },
+    });
+  // A new store is private, and says so in a row: the migration opens only the
+  // stores that have none.
+  events.subscribe('storefront', 'auth.tenant.created', async (envelope) => {
+    const { storeId } = envelope.payload as { storeId: string };
+    await withRequestContext(jobContext(storeId), async () => {
+      const access = new SqlStorefrontAccess(executor, dialect, storeId);
+      if (!(await access.read())) await access.write({ ...NEVER_OPENED, version: 1 });
+    });
+  });
+
   /**
    * What a store offers a customer at checkout.
    *
@@ -2427,6 +2452,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ],
 
       surfaceFor: storefrontSurfaceFor,
+      accessFor: async (storeId) =>
+        (await new SqlStorefrontAccess(executor, dialect, storeId).read()) ?? NEVER_OPENED,
+      visits: {
+        secret: sessionSecret,
+        verify: verifyPassword,
+        limit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontPassword),
+        refund: (key) => rateLimiter.refund(key, rateLimitBuckets.storefrontPassword),
+      },
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
       submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
@@ -3371,6 +3404,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
         library: () => themeWorkbench.library(),
