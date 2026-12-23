@@ -139,6 +139,20 @@ test('a moved address leads on, a listing is printed, and both languages have th
   assert.deepEqual((await ok('GET', at(entry, '/translations?locale=fr-FR'))).entries.map(({ outdated }) => outdated), [false, true, false]);
 });
 
+test('a fixed choice is translated in words of its own, and is still what lists filter by', { skip }, async () => {
+  const level = await ok('POST', '/content/metaobject-definitions', {
+    type: `level_${run}`, name: 'Level',
+    fields: [{ key: 'level', name: 'Level', type: 'single_line_text', filterable: true, rules: { choices: ['Easy', 'Hard'], maxLength: 10 } }],
+  });
+  const easy = await ok('POST', '/content/metaobjects', { definitionId: level.id, values: { level: 'Easy' } });
+  const say = (word) => owner('PATCH', at(easy, '/translations'), { locale: 'fr-FR', values: { 'values.level': word } });
+  assert.ok((await say('Facile')).status < 300);
+  assert.ok((await say('Beaucoup trop facile')).status >= 400);
+  const { entries } = await ok('GET', at(easy, '/translations?locale=fr-FR'));
+  assert.equal(entries.find(({ field }) => field === 'values.level').value, 'Facile');
+  assert.equal((await ok('GET', at(easy, '/detail'))).entry.values.level, 'Easy');
+});
+
 test('a copy is a draft, and a draft can be looked at by its link and by nothing else', { skip }, async () => {
   const entry = await make({ name: 'Soup', body: '<p>Hot words.</p>' }, { status: 'published' });
   const copy = await ok('POST', at(entry, '/duplicate'), { name: 'Copie de Soup' }, author);

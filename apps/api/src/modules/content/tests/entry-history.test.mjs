@@ -6,10 +6,14 @@
  */
 
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 import { EMPTY_SEO } from '../../../../dist/core/entity-toolkit/index.js';
 import { EntryPageService, MetaobjectService, NO_EXTRAS } from '../../../../dist/modules/content/application/index.js';
+
+/** The very module the service calls, so its allowances can be counted. */
+const patterns = createRequire(import.meta.url)('../../../../dist/core/entity-toolkit/bounded-pattern.js');
 
 const NOW = new Date('2027-03-01T12:00:00Z');
 const LATER = new Date('2027-03-02T12:00:00Z');
@@ -221,8 +225,7 @@ test('a listing that is refused leaves the entry unsaved', async () => {
   assert.equal(rows.get(id).values.title, 'Pie');
 });
 
-test('words are translated by the rules of their field, and marked when the original moves', async () => {
-  const { service, write, translations, seo, type } = await shop({ fields: [field('title', 'single_line_text', { rules: { maxLength: 5 } }), field('body', 'rich_text'), field('count', 'integer')] });
+function languagesOf({ service, seo, translations }) {
   const redirects = [];
   const parts = { seo, translations };
   const pages = new EntryPageService(
@@ -233,6 +236,12 @@ test('words are translated by the rules of their field, and marked when the orig
     read: (...asked) => pages.entryTranslations(...asked),
     write: (...asked) => pages.saveEntryTranslations(...asked),
   };
+  return { languages, redirects };
+}
+
+test('words are translated by the rules of their field, and marked when the original moves', async () => {
+  const { service, write, translations, seo, type } = await shop({ fields: [field('title', 'single_line_text', { rules: { maxLength: 5 } }), field('body', 'rich_text'), field('count', 'integer')] });
+  const { languages, redirects } = languagesOf({ service, seo, translations });
   const { id } = await write({ title: 'Pie', body: '<p>Pie</p>', count: 2 });
 
   assert.deepEqual((await languages.read(id)).entries.map(({ field: name, source }) => [name, source]), [
@@ -253,4 +262,38 @@ test('words are translated by the rules of their field, and marked when the orig
 
   await service.updateDefinition(type.id, 1, { settings: { translatable: false } });
   assert.deepEqual((await languages.read(id, 'fr')).entries, []);
+});
+
+test('choices and a pattern hold the original only; length, cleaning and safe links hold a translation too', async () => {
+  const { service, write, rows, translations, seo } = await shop({ fields: [
+    field('title', 'single_line_text', { rules: { choices: ['Easy', 'Hard'] } }),
+    field('code', 'single_line_text', { uniqueValues: true, rules: { pattern: '^[A-Z]+$', maxLength: 8 } }),
+    field('body', 'rich_text'),
+  ] });
+  const { languages } = languagesOf({ service, seo, translations });
+  const { id } = await write({ title: 'Easy', code: 'PIE', body: '<p>Pie</p>' });
+
+  await languages.write(id, 'fr', {
+    'values.title': 'Facile', 'values.code': 'tarte', 'values.body': '<p><a href="javascript:x()">Tarte</a></p><script>x()</script>',
+  });
+  const said = Object.fromEntries((await languages.read(id, 'fr')).entries.map((one) => [one.field, one.value]));
+  assert.equal(said['values.title'], 'Facile');
+  assert.equal(said['values.code'], 'tarte');
+  assert.doesNotMatch(said['values.body'], /javascript|script/);
+  assert.match(said['values.body'], /Tarte/);
+  await assert.rejects(languages.write(id, 'fr', { 'values.code': 'trop long' }), { field: 'values.code', reason: 'fieldRule.value.maxLength' });
+
+  // What lists filter by is still what was chosen, and the original keeps its rules.
+  assert.equal(rows.get(id).values.title, 'Easy');
+  await assert.rejects(service.updateEntry(id, 1, { values: { title: 'Facile', code: 'PIE' } }, EDITOR), { reason: 'fieldRule.value.choices' });
+});
+
+test('a save of translations has one allowance of time, not one for each field', async (t) => {
+  const { service, write, translations, seo } = await shop({ fields: ['title', 'one', 'two'].map((key) => field(key, 'single_line_text')) });
+  const { languages } = languagesOf({ service, seo, translations });
+  const { id } = await write({ title: 'Pie', one: 'One', two: 'Two' });
+
+  const allowance = t.mock.method(patterns, 'patternTime');
+  await languages.write(id, 'fr', { 'values.title': 'Tarte', 'values.one': 'Un', 'values.two': 'Deux' });
+  assert.equal(allowance.mock.callCount(), 1);
 });
