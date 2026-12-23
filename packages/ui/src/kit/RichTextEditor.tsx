@@ -2,28 +2,56 @@
 
 /**
  * UI · kit/RichTextEditor.tsx
- * A body editor whose buttons insert exactly what gets stored.
+ * The body editor: what you see is what is stored.
  *
- * Deliberately NOT a contentEditable WYSIWYG. A browser's own editing surface
- * emits whatever that browser feels like — nested spans, inline styles, `<div>`
- * where a `<p>` was meant — and almost none of it survives the sanitiser. The
- * merchant would then watch their formatting change on save, which is the
- * "toolbar that does not save what it shows" failure in its most convincing
- * disguise: it looks like a real editor right up to the moment it loses work.
+ * The version before this one was a textarea of markup, chosen because a
+ * browser's own editing surface emits markup the sanitiser removes, and a
+ * toolbar that loses its work on save is worse than none. This one is a real
+ * editing surface that keeps that promise a different way: it never lets the
+ * browser format. Every command is this kit's own DOM edit (`rich-text/dom`),
+ * every paste is reduced first (`rich-text/paste`), and what `onChange` receives
+ * has been through the server's sanitiser with the server's profile.
  *
- * So the surface is the markup itself, and the toolbar wraps the selection in
- * one of the tags the sanitiser accepts. What you type is what is stored, and
- * the preview beside it runs the SAME sanitiser the server will — one
- * implementation, in contracts, so the two cannot drift.
+ * `onChange` fires for an EDIT, never for opening. A body written elsewhere is
+ * left byte for byte as it was until somebody changes it.
  * Layer: ui.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import {
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode,
+} from 'react';
+
 import { sanitiseRichText } from '@deservefirst/contracts';
 
-import { BlockStack, Box, InlineStack, Text } from '../primitives';
 import { useTranslate } from '../i18n/provider';
-import { Button } from './Button';
+import { BlockStack } from './Stack';
+import { Text } from './Text';
+import {
+  IDLE_STATE, applyInlineStyle, applyMark, clearFormatting, closest, deleteSelection, editTable,
+  ensureBlocks, ensureTail, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
+  readState, removeLink, setAlignment, setBlock, setInlineStyle, setLink, tableHtml, toggleList,
+  toggleMark, toggleQuote, withBracket,
+  type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
+} from './rich-text/dom';
+import {
+  ImageDialog, LinkDialog, TableDialog, VideoDialog, escapeAttribute, linkAddress,
+} from './rich-text/dialogs';
+import { EditHistory } from './rich-text/history';
+import { CLIPBOARD_MARK, cleanPastedHtml, htmlFromText } from './rich-text/paste';
+import { fromEditable, stripBrowserStyles, toEditable } from './rich-text/serialise';
+import { Toolbar, type ToolbarCommand } from './rich-text/Toolbar';
+
+export interface RichTextImage {
+  readonly url: string;
+  readonly alt: string;
+}
+
+/** What an image chooser is handed. It renders its own dialog. */
+export interface RichTextImagePickerProps {
+  readonly onSelect: (image: RichTextImage) => void;
+  readonly onClose: () => void;
+}
 
 export interface RichTextEditorProps {
   readonly label: string;
@@ -31,162 +59,686 @@ export interface RichTextEditorProps {
   readonly onChange: (next: string) => void;
   readonly disabled?: boolean;
   readonly helpText?: string;
-  /** Rows of markup shown before scrolling. */
-  readonly rows?: number;
+  readonly error?: string;
+  /**
+   * Draws the chooser for "insert image". The kit does not know where a store
+   * keeps its files, so the screen supplies this; without it there is no image
+   * button at all.
+   */
+  readonly renderImagePicker?: (props: RichTextImagePickerProps) => ReactNode;
 }
 
-interface Wrap {
-  readonly label: string;
-  readonly title: string;
-  readonly before: string;
-  readonly after: string;
-  /**
-   * Written into the DOCUMENT when nothing is selected, so the button is never
-   * a no-op.
-   *
-   * Called `sample` rather than `placeholder`, which is what it was: a
-   * `placeholder` is chrome a person reads and never keeps, and this is
-   * content the merchant is about to overwrite inside their own page. The
-   * rename is not cosmetic — Batch 74 taught the sweep to fail on a copy-named
-   * field holding an English string, and a field wearing the name of an
-   * attribute it is not would have had to be exempted by hand (**B73-004**).
-   */
-  readonly sample: string;
-}
+type Dialog = 'link' | 'image' | 'image-details' | 'video' | 'table' | null;
+type Pending = Partial<Record<Mark, boolean>> & Partial<Record<InlineStyle, string | null>>;
 
-/**
- * Every button maps to a tag the sanitiser keeps.
- *
- * Adding one here without adding it to the allow-list would produce a button
- * that silently loses its own output — so this list is deliberately a subset of
- * that one rather than a parallel idea of what formatting exists.
- */
-const WRAPS: readonly Wrap[] = [
-  /**
-   * Labels are KEYS; the markup and the sample text are not.
-   *
-   * `<strong>` is the same tag in every language, and the sample is text the
-   * merchant immediately overwrites — translating those would be translating
-   * the document, not the chrome (**B67-003**).
-   */
-  { label: 'richtext.bold', title: 'richtext.bold', before: '<strong>', after: '</strong>', sample: 'bold text' },
-  { label: 'richtext.italic', title: 'richtext.italic', before: '<em>', after: '</em>', sample: 'italic text' },
-  { label: 'richtext.heading', title: 'richtext.heading', before: '<h2>', after: '</h2>', sample: 'Heading' },
-  { label: 'richtext.paragraph', title: 'richtext.paragraph', before: '<p>', after: '</p>', sample: 'Text' },
-  { label: 'richtext.quote', title: 'richtext.quote', before: '<blockquote>', after: '</blockquote>', sample: 'Quoted' },
-  { label: 'richtext.list', title: 'richtext.list.title', before: '<ul>\n  <li>', after: '</li>\n</ul>', sample: 'First item' },
-  { label: 'richtext.link', title: 'richtext.link', before: '<a href="https://example.com">', after: '</a>', sample: 'link text' },
-];
+const MARKS: readonly Mark[] = ['bold', 'italic', 'underline'];
 
 export function RichTextEditor({
-  label,
-  value,
-  onChange,
-  disabled,
-  helpText,
-  rows = 14,
+  label, value, onChange, disabled = false, helpText, error, renderImagePicker,
 }: RichTextEditorProps) {
   const t = useTranslate();
-  const area = useRef<HTMLTextAreaElement>(null);
-  const [showPreview, setShowPreview] = useState(true);
+  const id = useId();
+  const surface = useRef<HTMLDivElement>(null);
+  const history = useRef(new EditHistory());
+  /** The last value this editor produced, to tell an edit from a reset. */
+  const emitted = useRef<string | null>(null);
+  const lastRange = useRef<Range | null>(null);
+  /** Formatting asked for with nothing selected; the next typed text gets it. */
+  const pending = useRef<Pending>({});
+  const image = useRef<HTMLImageElement | null>(null);
 
-  /**
-   * The preview is the SERVER's answer, computed with the server's own code.
-   *
-   * Anything it strips here is exactly what the save will strip, so a merchant
-   * finds out before they press Save rather than after.
-   */
-  const preview = useMemo(() => sanitiseRichText(value), [value]);
+  const [state, setState] = useState<EditorState>(IDLE_STATE);
+  const [steps, setSteps] = useState({ undo: false, redo: false });
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [source, setSource] = useState(false);
+  const [empty, setEmpty] = useState(value === '');
+  const [notice, setNotice] = useState('');
 
-  const apply = (wrap: Wrap) => {
-    const element = area.current;
-    if (!element) return;
+  const embedLabel = useCallback(
+    (title: string) => (title ? t('richtext.video.named', { title }) : t('richtext.video')),
+    [t],
+  );
+  const latest = useRef({ onChange, embedLabel });
+  latest.current = { onChange, embedLabel };
 
-    const start = element.selectionStart ?? value.length;
-    const end = element.selectionEnd ?? start;
-    const selected = value.slice(start, end) || wrap.sample;
+  // --- reading the document ----------------------------------------------------
 
-    const next = `${value.slice(0, start)}${wrap.before}${selected}${wrap.after}${value.slice(end)}`;
-    onChange(next);
+  const currentRange = useCallback((): Range | null => {
+    const root = surface.current;
+    const selection = document.getSelection();
+    if (!root || !selection || selection.rangeCount === 0) return null;
+    const range = selection.getRangeAt(0);
+    return root.contains(range.commonAncestorContainer) ? range : null;
+  }, []);
 
-    /**
-     * Put the caret back around the text, not after the closing tag.
-     *
-     * Wrapping a word and then finding the cursor at the end of the document is
-     * how a formatting button becomes something people stop using.
-     */
-    requestAnimationFrame(() => {
-      element.focus();
-      const from = start + wrap.before.length;
-      element.setSelectionRange(from, from + selected.length);
+  const refresh = useCallback(() => {
+    const root = surface.current;
+    if (!root) return;
+    setSteps({ undo: history.current.canUndo, redo: history.current.canRedo });
+    setEmpty(isEmptyBlock(root) && root.children.length <= 1);
+    const range = currentRange() ?? lastRange.current;
+    if (!range || !root.contains(range.commonAncestorContainer)) return;
+    const asked = pending.current;
+    setState({
+      ...readState(root, range),
+      ...Object.fromEntries(MARKS.filter((name) => asked[name] !== undefined).map((name) => [name, asked[name]])),
     });
+  }, [currentRange]);
+
+  const load = useCallback((html: string) => {
+    const root = surface.current;
+    if (!root) return;
+    root.innerHTML = toEditable(html, latest.current.embedLabel);
+    ensureTail(root);
+    lastRange.current = null;
+    pending.current = {};
+  }, []);
+
+  /** Reports the document after an edit, and records the step. */
+  const commit = useCallback((typing: boolean) => {
+    const root = surface.current;
+    if (!root) return;
+    history.current.record(root, currentRange(), typing);
+    const html = fromEditable(root);
+    if (html !== emitted.current) {
+      emitted.current = html;
+      latest.current.onChange(html);
+    }
+    refresh();
+  }, [currentRange, refresh]);
+
+  useLayoutEffect(() => {
+    if (source || value === emitted.current) return;
+    // A new value from outside: another record, a discard, a restored version.
+    emitted.current = value;
+    load(value);
+    if (surface.current) history.current.reset(surface.current);
+    refresh();
+  }, [value, source, load, refresh]);
+
+  // --- changing the document ---------------------------------------------------
+
+  const select = (range: Range) => {
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    lastRange.current = range.cloneRange();
   };
 
+  /** The selection to act on, restored when a dialog or a menu took the focus. */
+  const target = (): Range => {
+    const root = surface.current!;
+    const live = currentRange();
+    root.focus({ preventScroll: true });
+    if (live) return live;
+    const saved = lastRange.current;
+    if (saved && root.contains(saved.commonAncestorContainer)) {
+      select(saved);
+      return saved;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    range.collapse(false);
+    select(range);
+    return range;
+  };
+
+  const edit = (operate: (bracket: Bracket) => void) => {
+    const root = surface.current;
+    if (!root || disabled) return;
+    select(withBracket(root, target(), operate));
+    commit(false);
+  };
+
+  const insert = (html: string) => {
+    const root = surface.current;
+    if (!root || disabled || html === '') return;
+    select(insertHtml(root, target(), toEditable(html, embedLabel)));
+    commit(false);
+  };
+
+  const mark = (name: Mark) => {
+    const root = surface.current;
+    if (!root || disabled) return;
+    const range = target();
+    if (range.collapsed) {
+      // Remembered so that a selection event still on its way is not taken for a move.
+      lastRange.current = range.cloneRange();
+      pending.current[name] = !(pending.current[name] ?? readState(root, range)[name]);
+      refresh();
+      return;
+    }
+    edit((bracket) => void toggleMark(bracket, name));
+  };
+
+  const color = (property: InlineStyle, next: string | null) => {
+    if (disabled) return;
+    const range = target();
+    if (range.collapsed) {
+      lastRange.current = range.cloneRange();
+      pending.current[property] = next;
+      return;
+    }
+    edit((bracket) => void setInlineStyle(bracket, property, next));
+  };
+
+  const step = (direction: -1 | 1) => {
+    const root = surface.current;
+    if (!root || disabled) return;
+    root.focus({ preventScroll: true });
+    const range = history.current.move(root, direction);
+    if (!range) return;
+    pending.current = {};
+    select(range);
+    const html = fromEditable(root);
+    emitted.current = html;
+    onChange(html);
+    refresh();
+  };
+
+  const toggleSource = () => {
+    if (!source) {
+      setSource(true);
+      return;
+    }
+    // Back to the surface with what the server will keep, not what was typed.
+    const kept = sanitiseRichText(value, 'staffContent');
+    setSource(false);
+    load(kept.html);
+    if (surface.current) history.current.record(surface.current, null, false);
+    emitted.current = kept.html;
+    if (kept.html !== value) onChange(kept.html);
+    setNotice(
+      kept.removed.length > 0 ? t('richtext.source.removed', { removed: kept.removed.join(', ') }) : '',
+    );
+    refresh();
+  };
+
+  const command = (name: ToolbarCommand) => {
+    setNotice('');
+    switch (name) {
+      case 'bold': case 'italic': case 'underline': return mark(name);
+      case 'ul': case 'ol': return edit((bracket) => toggleList(bracket, name));
+      case 'indent': return edit(indentList);
+      case 'outdent': return edit(outdentList);
+      case 'quote': return edit(toggleQuote);
+      case 'clear':
+        pending.current = {};
+        return edit(clearFormatting);
+      case 'undo': return step(-1);
+      case 'redo': return step(1);
+      case 'source': return toggleSource();
+      default:
+        lastRange.current = (currentRange() ?? lastRange.current)?.cloneRange() ?? null;
+        return setDialog(name);
+    }
+  };
+
+  // --- what the browser does by itself -------------------------------------------
+
+  const handlers = useRef({ mark, step });
+  handlers.current = { mark, step };
+
+  useEffect(() => {
+    const root = surface.current;
+    if (!root) return;
+    // Without this Enter makes a `<div>`, which reads as no paragraph at all.
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+
+    const applyPending = (nodes: readonly Node[]) => {
+      const asked = pending.current;
+      pending.current = {};
+      for (const name of MARKS) {
+        if (asked[name] !== undefined) applyMark(root, nodes, name, asked[name]!);
+      }
+      for (const property of ['color', 'background-color'] as const) {
+        if (asked[property] !== undefined) applyInlineStyle(root, nodes, property, asked[property]!);
+      }
+    };
+
+    const caretAfter = (node: Text) => {
+      const caret = document.createRange();
+      caret.setStart(node, node.data.length);
+      caret.collapse(true);
+      select(caret);
+    };
+
+    /** Inserts text carrying the formatting that was asked for ahead of it. */
+    const insertPending = (text: string) => {
+      const range = currentRange();
+      if (!range) return;
+      const node = document.createTextNode(text);
+      const after = withBracket(root, range, ({ start }) => {
+        start.before(node);
+        for (const filler of Array.from(start.parentElement?.querySelectorAll('br') ?? [])) {
+          if (start.parentElement?.textContent === text) filler.remove();
+        }
+        applyPending([node]);
+      });
+      // Joining neighbours may have absorbed the node; the range still knows where.
+      if (node.isConnected && node.data !== '') caretAfter(node);
+      else select(after);
+      commit(true);
+    };
+
+    const beforeInput = (event: InputEvent) => {
+      switch (event.inputType) {
+        case 'historyUndo': case 'historyRedo':
+          event.preventDefault();
+          handlers.current.step(event.inputType === 'historyUndo' ? -1 : 1);
+          return;
+        case 'formatBold': case 'formatItalic': case 'formatUnderline':
+          event.preventDefault();
+          handlers.current.mark(event.inputType.slice(6).toLowerCase() as Mark);
+          return;
+        case 'insertText':
+          if (event.data && !event.isComposing && Object.keys(pending.current).length > 0) {
+            event.preventDefault();
+            insertPending(event.data);
+            return;
+          }
+          break;
+        default:
+          // Any other formatting the browser offers is one the save would lose.
+          if (event.inputType.startsWith('format')) {
+            event.preventDefault();
+            return;
+          }
+      }
+      const range = currentRange();
+      if (range && range.commonAncestorContainer === root && range.collapsed) {
+        select(withBracket(root, range, () => undefined));
+      }
+    };
+
+    const input = (event: Event) => {
+      const { inputType, isComposing } = event as InputEvent;
+      if (isComposing) return;
+      if (inputType?.startsWith('delete') || inputType === 'insertParagraph') stripBrowserStyles(root);
+      commit(inputType === 'insertText' || Boolean(inputType?.startsWith('delete')));
+    };
+
+    const composed = (event: CompositionEvent) => {
+      const range = currentRange();
+      const node = range?.startContainer;
+      // An input method cannot be intercepted, so its text is marked afterwards.
+      if (range && event.data && Object.keys(pending.current).length > 0 && node?.nodeType === 3) {
+        const text = node as Text;
+        const from = range.startOffset - event.data.length;
+        if (from >= 0) {
+          const run = from > 0 ? text.splitText(from) : text;
+          if (event.data.length < run.data.length) run.splitText(event.data.length);
+          applyPending([run]);
+          caretAfter(run);
+        }
+      }
+      commit(true);
+    };
+
+    const selectionChange = () => {
+      const range = currentRange();
+      if (!range) return;
+      const before = lastRange.current;
+      const same =
+        before &&
+        before.startContainer === range.startContainer && before.startOffset === range.startOffset &&
+        before.endContainer === range.endContainer && before.endOffset === range.endOffset;
+      if (same) return;
+      pending.current = {};
+      lastRange.current = range.cloneRange();
+      refresh();
+    };
+
+    root.addEventListener('beforeinput', beforeInput);
+    root.addEventListener('input', input);
+    root.addEventListener('compositionend', composed);
+    document.addEventListener('selectionchange', selectionChange);
+    return () => {
+      root.removeEventListener('beforeinput', beforeInput);
+      root.removeEventListener('input', input);
+      root.removeEventListener('compositionend', composed);
+      document.removeEventListener('selectionchange', selectionChange);
+    };
+  }, [commit, currentRange, refresh]);
+
+  // --- keys, clipboard, pointer ---------------------------------------------------
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const root = surface.current;
+    const range = currentRange();
+    if (!root || !range || disabled) return;
+    const { key, code, shiftKey, altKey } = event;
+
+    if (altKey && key === 'F10') {
+      event.preventDefault();
+      root.closest('.df-rte')?.querySelector<HTMLElement>('[data-tool][tabindex="0"]')?.focus();
+      return;
+    }
+
+    // AltGr types characters on many layouts and reports itself as Ctrl+Alt.
+    if ((event.metaKey || event.ctrlKey) && !event.getModifierState('AltGraph')) {
+      const run = (action: () => void) => {
+        event.preventDefault();
+        action();
+      };
+      if (altKey) {
+        const digit = /^Digit([02-6])$/.exec(code)?.[1];
+        if (digit) run(() => edit((bracket) => setBlock(bracket, (digit === '0' ? 'p' : `h${digit}`) as BlockTag)));
+        return;
+      }
+      if (shiftKey && code === 'Digit7') return run(() => command('ol'));
+      if (shiftKey && code === 'Digit8') return run(() => command('ul'));
+      switch (key.toLowerCase()) {
+        case 'b': return shiftKey ? undefined : run(() => mark('bold'));
+        case 'i': return shiftKey ? undefined : run(() => mark('italic'));
+        case 'u': return shiftKey ? undefined : run(() => mark('underline'));
+        case 'k': return shiftKey ? undefined : run(() => command('link'));
+        case '\\': return run(() => command('clear'));
+        case 'z': return run(() => step(shiftKey ? 1 : -1));
+        case 'y': return run(() => step(1));
+        default: return;
+      }
+    }
+
+    if (key === 'Tab') {
+      /**
+       * Tab acts only where there is something for it to do. In plain text, and
+       * at either end of a table, it moves on: an editor that swallowed every
+       * Tab would be one a keyboard user could enter and never leave.
+       */
+      const cell = neighbourCell(range.startContainer, root, shiftKey);
+      if (cell) {
+        event.preventDefault();
+        const inside = document.createRange();
+        inside.selectNodeContents(cell);
+        if (isEmptyBlock(cell)) inside.collapse(true);
+        select(inside);
+        refresh();
+        return;
+      }
+      const now = readState(root, range);
+      if (!now.inTable && now.list && (shiftKey || now.canIndent)) {
+        event.preventDefault();
+        edit(shiftKey ? outdentList : indentList);
+      }
+      return;
+    }
+
+    if (key === 'Enter' && !shiftKey && range.collapsed) {
+      // An empty line at the end of a quote is how somebody says they are done.
+      const paragraph = closest(range.startContainer, root, ['P']);
+      const quote = paragraph?.parentElement;
+      if (paragraph && quote?.tagName === 'BLOCKQUOTE' && !paragraph.nextElementSibling && isEmptyBlock(paragraph)) {
+        event.preventDefault();
+        edit(() => {
+          quote.after(paragraph);
+          if (!quote.firstElementChild) quote.remove();
+        });
+      }
+    }
+  };
+
+  const onCopy = (event: ClipboardEvent<HTMLDivElement>, cut: boolean) => {
+    const root = surface.current;
+    const range = currentRange();
+    if (!root || !range || range.collapsed) return;
+    const holder = document.createElement('div');
+    holder.append(range.cloneContents());
+    // A selection inside one run is copied without the formatting around it.
+    const { commonAncestorContainer: common } = range;
+    for (
+      let at = common.nodeType === 1 ? (common as HTMLElement) : common.parentElement;
+      at && at !== root && ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'A', 'SPAN', 'CODE'].includes(at.tagName);
+      at = at.parentElement
+    ) {
+      const wrapper = at.cloneNode(false) as HTMLElement;
+      wrapper.append(...Array.from(holder.childNodes));
+      holder.append(wrapper);
+    }
+    event.preventDefault();
+    event.clipboardData.setData('text/html', `<div ${CLIPBOARD_MARK}>${fromEditable(holder)}</div>`);
+    event.clipboardData.setData('text/plain', document.getSelection()?.toString() ?? '');
+    if (cut && !disabled) {
+      select(deleteSelection(root, range));
+      commit(false);
+    }
+  };
+
+  const take = (data: DataTransfer, plainOnly = false) => {
+    const html = plainOnly ? '' : data.getData('text/html');
+    const text = data.getData('text/plain');
+    setNotice('');
+
+    if (html) {
+      const cleaned = cleanPastedHtml(html);
+      insert(cleaned.html);
+      if (cleaned.droppedImages > 0) setNotice(t('richtext.paste.images', { count: cleaned.droppedImages }));
+      return;
+    }
+    if (text) {
+      const range = target();
+      const address = /^(https?:\/\/|mailto:)\S+$/i.test(text.trim()) ? linkAddress(text) : null;
+      if (address && !range.collapsed) {
+        edit((bracket) => setLink(bracket, { href: address, newTab: false }, ''));
+      } else {
+        insert(htmlFromText(text));
+      }
+      return;
+    }
+    if (data.files.length > 0) setNotice(t('richtext.paste.files'));
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const inCode = closest(currentRange()?.startContainer ?? null, event.currentTarget, ['PRE']);
+    if (!disabled) take(event.clipboardData, inCode !== null);
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (disabled) return;
+    const page = document as Document & {
+      caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    };
+    const position = page.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const range = position
+      ? document.createRange()
+      : page.caretRangeFromPoint?.(event.clientX, event.clientY);
+    if (position && range) range.setStart(position.offsetNode, position.offset);
+    if (range && surface.current?.contains(range.startContainer)) select(range);
+    take(event.dataTransfer);
+  };
+
+  const onDoubleClick = (event: MouseEvent<HTMLDivElement>) => {
+    const node = event.target as HTMLElement;
+    if (node.tagName !== 'IMG' || disabled) return;
+    image.current = node as HTMLImageElement;
+    setDialog('image-details');
+  };
+
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    const node = event.target as HTMLElement;
+    // A link in the text is something to edit, not somewhere to go.
+    if (node.closest('a')) event.preventDefault();
+    if (node.tagName === 'IMG' || node.classList.contains('df-rte__embed')) {
+      const range = document.createRange();
+      range.selectNode(node);
+      select(range);
+      refresh();
+    }
+  };
+
+  /** Runs once the dialog has gone, because the surface cannot take focus before. */
+  const afterDialog = (act: () => void) => {
+    setDialog(null);
+    requestAnimationFrame(act);
+  };
+  const closeDialog = () => {
+    image.current = null;
+    afterDialog(() => void target());
+  };
+
+  /** The one image the selection holds, so its button edits rather than inserts. */
+  const selectedImage = (): HTMLImageElement | null => {
+    const range = currentRange() ?? lastRange.current;
+    if (!range || range.startContainer !== range.endContainer) return null;
+    if (range.endOffset - range.startOffset !== 1) return null;
+    const node = range.startContainer.childNodes[range.startOffset] as Element | undefined;
+    return node?.tagName === 'IMG' ? (node as HTMLImageElement) : null;
+  };
+
+  // --- drawing --------------------------------------------------------------------
+
+  const willRemove = useMemo(
+    () => (source ? sanitiseRichText(value, 'staffContent').removed : []),
+    [source, value],
+  );
+  const describedBy = [helpText ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
+
   return (
-    <BlockStack gap="200">
-      <Text as="span" variant="bodyMd" fontWeight="medium">
-        {label}
-      </Text>
+    <BlockStack gap="100">
+      <span id={`${id}-label`} className="df-rte__label">{label}</span>
 
-      <InlineStack gap="100" blockAlign="center">
-        {WRAPS.map((wrap) => (
-          <Button
-            key={wrap.label}
-            size="slim"
+      <div className={`df-rte${error ? ' df-rte--error' : ''}${disabled ? ' df-rte--disabled' : ''}`}>
+        <Toolbar
+          state={state}
+          controls={source ? `${id}-source` : `${id}-surface`}
+          disabled={disabled}
+          source={source}
+          canUndo={steps.undo}
+          canRedo={steps.redo}
+          hasImages={renderImagePicker !== undefined}
+          onCommand={(name) => {
+            const chosen = name === 'image' ? selectedImage() : null;
+            if (chosen) {
+              image.current = chosen;
+              setDialog('image-details');
+            } else {
+              command(name);
+            }
+          }}
+          onBlock={(tag) => edit((bracket) => setBlock(bracket, tag))}
+          onAlign={(next) => edit((bracket) => setAlignment(bracket, next))}
+          onColor={color}
+          onTable={(change) => edit((bracket) => editTable(bracket, change))}
+        />
+
+        <div
+          ref={surface}
+          id={`${id}-surface`}
+          role="textbox"
+          aria-multiline="true"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-disabled={disabled || undefined}
+          contentEditable={!disabled}
+          suppressContentEditableWarning
+          spellCheck
+          hidden={source}
+          className="df-rte__surface"
+          data-placeholder={empty ? t('richtext.placeholder') : undefined}
+          onKeyDown={onKeyDown}
+          onCopy={(event) => onCopy(event, false)}
+          onCut={(event) => onCopy(event, true)}
+          onPaste={onPaste}
+          onDrop={onDrop}
+          onDragStart={(event) => event.preventDefault()}
+          onClick={onClick}
+          onDoubleClick={onDoubleClick}
+          onFocus={() => {
+            if (surface.current && !surface.current.firstElementChild) ensureBlocks(surface.current);
+          }}
+        />
+
+        {source ? (
+          <textarea
+            id={`${id}-source`}
+            className="df-rte__source"
+            aria-label={t('richtext.source.label', { label })}
+            aria-describedby={describedBy || undefined}
+            value={value}
             disabled={disabled}
-            accessibilityLabel={t(wrap.title)}
-            onClick={() => apply(wrap)}
-          >
-            {t(wrap.label)}
-          </Button>
-        ))}
-        <Button size="slim" disabled={disabled} onClick={() => setShowPreview((open) => !open)}>
-          {showPreview ? t('richtext.preview.hide') : t('richtext.preview.show')}
-        </Button>
-      </InlineStack>
-
-      <textarea
-        ref={area}
-        className="df-input"
-        value={value}
-        rows={rows}
-        disabled={disabled}
-        spellCheck
-        onChange={(event) => onChange(event.target.value)}
-        style={{ width: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}
-      />
+            spellCheck={false}
+            rows={16}
+            onChange={(event) => {
+              emitted.current = event.target.value;
+              onChange(event.target.value);
+            }}
+          />
+        ) : null}
+      </div>
 
       {helpText ? (
-        <Text as="p" tone="subdued" variant="bodySm">
-          {helpText}
-        </Text>
+        <span id={`${id}-help`}>
+          <Text as="span" tone="subdued" variant="bodySm">{helpText}</Text>
+        </span>
       ) : null}
-
-      {showPreview ? (
-        <BlockStack gap="100">
-          <Text as="span" tone="subdued" variant="bodySm">
-            {t('richtext.preview.note')}
+      {error ? (
+        <span id={`${id}-error`}>
+          <Text as="span" tone="critical" variant="bodySm">{error}</Text>
+        </span>
+      ) : null}
+      <div role="status">
+        {notice || willRemove.length > 0 ? (
+          <Text as="p" tone="caution" variant="bodySm">
+            {willRemove.length > 0
+              ? t('richtext.source.willRemove', { removed: willRemove.join(', ') })
+              : notice}
           </Text>
-          <Box padding="300" background="surfaceSecondary" borderRadius="200">
-            {/**
-              * Safe to set: `preview.html` came out of the same sanitiser the
-              * server runs on save, so what is injected here is the allow-listed
-              * subset and nothing else. Rendering the RAW value would be the
-              * very hole the sanitiser exists to close.
-              */}
-            <div
-              className="df-rte-preview"
-              // eslint-disable-next-line react/no-danger
-              dangerouslySetInnerHTML={{ __html: preview.html }}
-            />
-          </Box>
-          {preview.removed.length > 0 ? (
-            <Text as="p" tone="caution" variant="bodySm">
-              Saving will remove {preview.removed.join(', ')} — a page body is rendered on your
-              storefront as-is, so scripts, embeds and event handlers cannot be stored.
-            </Text>
-          ) : null}
-        </BlockStack>
+        ) : null}
+      </div>
+
+      {dialog === 'link' ? (
+        <LinkDialog
+          initial={state.link}
+          askText={state.link === null && (lastRange.current?.collapsed ?? true)}
+          onClose={closeDialog}
+          onSubmit={(link, text) => afterDialog(() => edit((bracket) => setLink(bracket, link, text)))}
+          onRemove={() => afterDialog(() => edit(removeLink))}
+        />
+      ) : null}
+      {dialog === 'video' ? (
+        <VideoDialog onClose={closeDialog} onSubmit={(html) => afterDialog(() => insert(`<p>${html}</p>`))} />
+      ) : null}
+      {dialog === 'table' ? (
+        <TableDialog
+          onClose={closeDialog}
+          onSubmit={(rows, columns, header) => afterDialog(() => insert(tableHtml(rows, columns, header)))}
+        />
+      ) : null}
+      {dialog === 'image' && renderImagePicker
+        ? renderImagePicker({
+            onClose: closeDialog,
+            onSelect: (chosen) =>
+              afterDialog(() =>
+                insert(`<img src="${escapeAttribute(chosen.url)}" alt="${escapeAttribute(chosen.alt)}">`),
+              ),
+          })
+        : null}
+      {dialog === 'image-details' && image.current ? (
+        <ImageDialog
+          initial={{ alt: image.current.alt, width: image.current.getAttribute('width') ?? '' }}
+          onClose={closeDialog}
+          onSubmit={({ alt, width }) => {
+            const node = image.current;
+            node?.setAttribute('alt', alt);
+            if (width !== (node?.getAttribute('width') ?? '')) {
+              if (width === '') node?.removeAttribute('width');
+              else node?.setAttribute('width', width);
+              // A height from the old size would distort the picture at the new one.
+              node?.removeAttribute('height');
+            }
+            closeDialog();
+            commit(false);
+          }}
+          onRemove={() => {
+            image.current?.remove();
+            closeDialog();
+            commit(false);
+          }}
+        />
       ) : null}
     </BlockStack>
   );
