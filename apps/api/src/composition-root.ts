@@ -160,7 +160,8 @@ import {
   ModuleStateService,
   MysqlExecutor,
   watchWrites,
-  QueryGuard,
+  guardFor,
+  isolationLog,
   RateLimiter,
   rateLimitBuckets,
   SettingsService,
@@ -214,6 +215,7 @@ import { appMonitoringController, appsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
+import { isolationFindings } from './core/platform/isolation-findings';
 import { setupSteps } from './core/platform/setup-guide';
 import { customersMetrics } from './modules/customers/api/customers.metrics';
 import { inventoryMetrics } from './modules/inventory/api/inventory.metrics';
@@ -254,6 +256,7 @@ import {
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
   SqlBlogPostTags,
+  SqlEarlierHandles,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
@@ -619,13 +622,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   // 3. Every statement passes the guard. Applied at the executor so no
   //    repository can bypass it; enforcing only where the database cannot.
-  const guard = new QueryGuard({
+  const production = config.env === 'production';
+  const guard = guardFor({
+    production,
+    dialect,
     storeScopedTables: registry.storeScopedTables(),
-    enforce: !dialect.enforcesRowLevelSecurity,
-    onViolation: (error) => {
-      // eslint-disable-next-line no-console
-      console.error('[isolation]', error.message);
-    },
+    onViolation: isolationLog(production ? { keep: isolationFindings(pool, dialect) } : {}),
   });
   /**
    * Every write is also told to the public site, which forgets what it kept of
@@ -1172,7 +1174,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const menuTargets = new SqlMenuTargets(executor, dialect, (storeId, moduleId) =>
     moduleState.isEnabledForStore(storeId as StoreId, moduleId),
   );
+  const earlierHandles = new SqlEarlierHandles(executor, dialect);
   const menuService = new MenuService(menuRecords, {
+    earlier: earlierHandles,
     targets: menuTargets,
     // The write itself clears the store's pages.
     changed: async () => {},
@@ -1396,6 +1400,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * this platform records is written by one thing and labelled the same way.
      */
     recordSystemRedirect,
+    earlierHandles,
   );
 
   /**
@@ -1436,6 +1441,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // A translated address moves like any other (**B61-004**).
     recordSystemRedirect,
     {
+      earlier: earlierHandles,
       tags: new SqlBlogPostTags(executor, dialect),
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
@@ -2248,8 +2254,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * serve their own markup from the admin's origin.
    */
   const domainTarget = {
-    cname: process.env.DF_DOMAIN_CNAME ?? `shops.${branding.domains.marketing}`,
-    ipv4: process.env.DF_DOMAIN_IPV4 ?? '203.0.113.10',
+    // Nothing to stand in for these: a merchant would put it at their registrar.
+    cname: process.env.DF_DOMAIN_CNAME?.trim() || null,
+    ipv4: process.env.DF_DOMAIN_IPV4?.trim() || null,
   };
   const dnsProbe = new NodeDnsProbe({
     timeoutMs: Number(process.env.DF_DNS_TIMEOUT_MS ?? 5_000),
@@ -3512,6 +3519,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
           {
+            earlier: earlierHandles,
             seo: new SqlSeoRepository(executor, 'blogs_seo', dialect),
             toolkit: blogToolkit,
             remove: (id) => blogRecords.softDelete(id),

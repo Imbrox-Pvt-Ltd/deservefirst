@@ -197,7 +197,7 @@ export function BlogDetail({
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`blogs.field.${field}`)}
                   read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveTranslations('blogs', record!.id, locale, values))}
+                  save={(locale, values, revisions) => attempt(() => saveTranslations('blogs', record!.id, locale, values, revisions))}
                 />
               ) : null}
             </BlockStack>

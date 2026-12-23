@@ -171,8 +171,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => pages.translationsFor(id, locale),
-      write: (request, id, locale, values) =>
-        pages.saveTranslations(id, locale, values, publishRight(request.context)),
+      write: (request, id, locale, values, revisions) =>
+        pages.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
     {
       /**
@@ -302,8 +302,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, kind, locale) => services.policies.translationsFor(kind, locale),
-      write: (request, kind, locale, values) =>
-        services.policies.saveTranslations(kind, locale, values, publishRight(request.context)),
+      write: (request, kind, locale, values, revisions) =>
+        services.policies.saveTranslations(kind, locale, values, publishRight(request.context), revisions),
     }),
 
     // --- menus ---------------------------------------------------------------
@@ -312,8 +312,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => services.menus.translationsFor(id, locale),
-      write: (request, id, locale, values) =>
-        services.menus.saveTranslations(id, locale, values, publishRight(request.context)),
+      write: (request, id, locale, values, revisions) =>
+        services.menus.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
     {
       method: 'GET',

@@ -31,6 +31,7 @@ export * from './system/colors';
 export * from './system/scales';
 
 export * from './kit/RichTextEditor';
+export * from './kit/RichTextView';
 
 // The admin's translation path (§4.9.1) — catalogue, fallback chain, provider.
 export * from './i18n';

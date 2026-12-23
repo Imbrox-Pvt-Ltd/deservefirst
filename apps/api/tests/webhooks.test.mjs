@@ -237,7 +237,7 @@ function harness(transport, extra = {}) {
       deliveries: {
         create: async (storeId, d) => void rows.set(d.id, { storeId, delivery: d }),
         save: async (d) => void rows.set(d.id, { storeId: rows.get(d.id).storeId, delivery: d }),
-        findById: async (id) => rows.get(id) ?? null,
+        findInStore: async (storeId, id) => (rows.get(id)?.storeId === storeId ? rows.get(id).delivery : null),
         due: async () => [...rows.values()].filter((r) => r.delivery.status === 'pending'),
         overdue: async () => [...rows.keys()],
         reschedule: async (ids, at) => {
@@ -362,7 +362,8 @@ test('replay sends again and keeps the original attempt history', async () => {
   await service.drain();
 
   const [originalId] = [...rows.keys()];
-  const replayed = await service.replay(originalId);
+  assert.equal(await service.replay('store-2', originalId), null, 'another store has no such delivery');
+  const replayed = await service.replay('store-1', originalId);
 
   assert.equal(replayed.status, 'delivered');
   // A new row: the failed attempt is what an operator is looking at when they

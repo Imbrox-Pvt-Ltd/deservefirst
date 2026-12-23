@@ -21,6 +21,8 @@
  * Layer: core.
  */
 
+import { createHash } from 'node:crypto';
+
 /** One field of one record in one language, as stored. */
 export interface StoredTranslation {
   readonly value: string;
@@ -56,7 +58,12 @@ export interface TranslationEntry {
   readonly source: string;
   readonly value: string;
   readonly outdated: boolean;
+  /** Which text this was. Sent back with a change, so nobody writes over another's. */
+  readonly revision: string;
 }
+
+/** By field, the revision somebody was looking at. A field without one is not checked. */
+export type TranslationRevisions = Readonly<Record<string, string>>;
 
 export interface EntityTranslations {
   /** Every language the store publishes in, the default first. */
@@ -84,7 +91,8 @@ export interface TranslationSubject {
 export type TranslationRefusal =
   | 'translation.locale.notPublished'
   | 'translation.locale.isSource'
-  | 'translation.field.notTranslatable';
+  | 'translation.field.notTranslatable'
+  | 'error.tooLong';
 
 export type RefusalParams = Readonly<Record<string, string | number>>;
 
@@ -110,6 +118,14 @@ function refuse(
     pointer,
   });
 }
+
+const revisionOf = (value: string | undefined): string =>
+  createHash('sha256').update(value ?? '').digest('base64url').slice(0, 16);
+
+/** The originals are held to one line of the database, and what replaces them is too. */
+const ONE_LINE_MAX = 255;
+const isOneLine = (field: string): boolean =>
+  field === 'title' || field === 'handle' || field.startsWith('item:');
 
 /**
  * The languages a record can be translated into.
@@ -185,6 +201,7 @@ export async function readTranslations(
       source: subject.source(field),
       value: stored[field]?.value ?? '',
       outdated: stored[field]?.outdated ?? false,
+      revision: revisionOf(stored[field]?.value),
     })),
   };
 }
@@ -211,6 +228,7 @@ export async function writeTranslations(
   ownerId: string,
   locale: string,
   values: Readonly<Record<string, string>>,
+  revisions: TranslationRevisions = {},
 ): Promise<EntityTranslations> {
   const { locales, translatable } = await languagesOf(subject);
   if (!translatable.includes(locale)) throw notATarget(locale, locales);
@@ -235,6 +253,23 @@ export async function writeTranslations(
         { field },
         field,
       );
+    }
+    if (isOneLine(field) && values[field]!.trim().length > ONE_LINE_MAX) {
+      throw refuse('error.tooLong', `"${field}" is too long.`, { max: ONE_LINE_MAX }, field);
+    }
+  }
+
+  if (Object.keys(revisions).length > 0) {
+    const stored = await port.forOwner(ownerId, locale);
+    for (const [field, value] of Object.entries(values)) {
+      const now = stored[field]?.value ?? '';
+      if (revisions[field] === undefined || revisions[field] === revisionOf(now) || value === now) continue;
+      throw Object.assign(new Error(`Somebody else changed "${field}" in "${locale}".`), {
+        status: 409,
+        code: 'conflict',
+        reason: 'translation.stale',
+        pointer: field,
+      });
     }
   }
 

@@ -131,7 +131,11 @@ for (const [name, open] of Object.entries(engines)) {
             if (!db) return t.skip();
             const want = expected(field, direction, keep);
             for (const limit of [1, 4, 5]) {
-              const ask = (more) => page({ ...query, sort: { field, direction }, limit, ...more });
+              const ask = async (more) => {
+                const asked = await page({ ...query, sort: { field, direction }, limit, withTotalCount: true, ...more });
+                assert.equal(asked.totalCount, want.length, 'the total is of the whole list');
+                return asked;
+              };
               const out = [await ask({})];
               while (out.at(-1).pageInfo.hasNextPage) out.push(await ask({ cursor: out.at(-1).pageInfo.endCursor }));
               assert.deepEqual(out.flatMap(ids), want, 'forward visits each row once, in order');
