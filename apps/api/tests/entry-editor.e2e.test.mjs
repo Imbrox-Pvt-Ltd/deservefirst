@@ -73,6 +73,19 @@ test('each change is a version with a name, and restoring one never shows or mov
   assert.equal((await owner('POST', at(other, `/revisions/${versions[1].id}/restore`), {})).status, 404);
 });
 
+test('what points at an entry is listed by its own name', { skip }, async () => {
+  const shown = await make({ name: 'Soup' });
+  const menu = await ok('POST', '/content/metaobject-definitions', {
+    type: `menu_${run}`, name: 'Menu',
+    fields: [
+      { key: 'name', name: 'Name', type: 'single_line_text' },
+      { key: 'dish', name: 'Dish', type: 'metaobject_reference', contentTypeId: type.id },
+    ],
+  });
+  await ok('POST', '/content/metaobjects', { definitionId: menu.id, values: { name: 'Sunday menu', dish: shown.id } });
+  assert.deepEqual((await ok('GET', at(shown, '/usage'))).map(({ title, parentId }) => [title, parentId]), [['Sunday menu', menu.id]]);
+});
+
 test('another store can neither read an entry nor its versions, copy it or preview it', { skip }, async () => {
   const entry = await make({ name: 'Private' });
   const [version] = await ok('GET', at(entry, '/revisions'));
