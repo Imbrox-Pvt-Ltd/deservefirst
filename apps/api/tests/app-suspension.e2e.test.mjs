@@ -9,13 +9,14 @@
  * send a quote, and its build server went on shipping the next one. A green
  * run said "suspension works" the whole time.
  *
- * RUNS ONLY WHEN `API_TEST_URL` NAMES A STACK, with no default, unlike this
- * folder's other end-to-end suites. Those read; this one WRITES — it registers
- * a partner and apps, installs them, issues CI tokens and deploys a
- * WebAssembly module that refuses every quote. Defaulted to a port, it found
- * whichever API happened to be listening there, which on a machine running
- * several of them is somebody else's database and somebody else's checkout.
- * It did exactly that once, which is why the default is gone.
+ * RUNS ONLY WHEN `API_TEST_URL` NAMES A STACK, with no default. This suite
+ * WRITES — it registers a partner and apps, installs them, issues CI tokens
+ * and deploys a WebAssembly module that refuses every quote. Defaulted to a
+ * port, it found whichever API happened to be listening there, which on a
+ * machine running several of them is somebody else's database and somebody
+ * else's checkout. It did exactly that once, which is why the default is gone
+ * (**B82-017**). The other writing suites in this folder now refuse the same
+ * way.
  *
  * Skipped, not failed, when nothing answers. A developer running `pnpm test`
  * without a server should not be told their change broke something.
@@ -25,9 +26,11 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 
+import { apiBaseUrl, skipNote } from './stack.mjs';
 import { echoModule } from '../src/functions/tests/wasm-fixtures.mjs';
 
-const BASE = process.env.API_TEST_URL ?? null;
+/** No default (**B82-017**). Blank is unset: a suite that writes will not guess. */
+const BASE = apiBaseUrl();
 const V = '2026-01';
 const PASSWORD = 'a-perfectly-fine-passphrase';
 
@@ -35,7 +38,7 @@ let reachable = false;
 
 before(async () => {
   if (BASE === null) {
-    console.log('      (skipped — set API_TEST_URL to a stack this suite may write to)');
+    console.log(skipNote('running API', 'API_TEST_URL'));
     return;
   }
   try {

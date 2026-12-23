@@ -95,7 +95,8 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
       pool = await createMysqlPool(url);
       await pool.query('SELECT 1');
       available = true;
-    } catch {
+    } catch (error) {
+      console.log(`      (skipped — ${error.message})`);
       return;
     }
 
