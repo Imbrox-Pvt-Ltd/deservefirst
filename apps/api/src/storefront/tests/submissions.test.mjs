@@ -321,7 +321,7 @@ test('a bot filling the honeypot is thanked and ignored', async () => {
   assert.deepEqual(f.received, [], 'the submission must not be recorded');
 });
 
-test('the rate limit refuses before anything is parsed', async () => {
+test('the rate limit refuses before anything is recorded', async () => {
   let asked = 0;
   const f = fixture({
     limit: async (key) => {
@@ -335,8 +335,21 @@ test('the rate limit refuses before anything is parsed', async () => {
 
   assert.equal(response.status, 429);
   assert.equal(response.headers['retry-after'], '30');
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(response.cacheKey, null);
   assert.equal(asked, 1);
   assert.deepEqual(f.received, [], 'a rate-limited submission must not be recorded');
+});
+
+test('correcting a mistake does not use up the budget', async () => {
+  let asked = 0;
+  const f = fixture({ limit: async () => ({ allowed: ++asked <= 1, retryAfterSeconds: 30 }) });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await post(f.handler, { form_type: 'contact', email: 'nope', body: 'x' })).status, 422);
+  }
+  assert.equal((await post(f.handler, { form_type: 'contact', email: 'a@b.test', body: 'x' })).status, 303);
+  assert.equal((await post(f.handler, { form_type: 'contact', email: 'a@b.test', body: 'x' })).status, 429);
+  assert.equal(f.received.length, 1);
 });
 
 test('the limit is keyed by store as well as visitor', async () => {

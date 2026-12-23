@@ -172,6 +172,8 @@ export class RateLimiter {
  *   in a second costume.
  * - `storefrontComment` — the storefront's comment form, keyed per store and
  *   source address. Six in a burst, then one every thirty seconds.
+ * - `storefrontSubmission` — contact messages and quote requests, keyed and
+ *   sized the same way. Separate, so commenting never uses up a quote.
  * - `graphqlCost` — `main.ts`, `POST /<version>/graphql`, charged by
  *   `queryCost` of the document rather than by the request. See
  *   `enforceQueryCost` above.
@@ -181,6 +183,7 @@ export const rateLimitBuckets = {
   authPerAccount: { refillPerSecond: 0.1, capacity: 5 } satisfies BucketSpec,
   adminApi: { refillPerSecond: 20, capacity: 100 } satisfies BucketSpec,
   storefrontApi: { refillPerSecond: 100, capacity: 500 } satisfies BucketSpec,
+  storefrontSubmission: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   storefrontComment: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   graphqlCost: { refillPerSecond: 50, capacity: 1000 } satisfies BucketSpec,
 } as const;

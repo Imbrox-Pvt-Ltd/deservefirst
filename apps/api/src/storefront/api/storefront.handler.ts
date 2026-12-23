@@ -27,6 +27,7 @@
 
 import {
   admitSubmission,
+  HONEYPOT_FIELD,
   buildCsp,
   assetPathFor,
   assetResponseFor,
@@ -1083,9 +1084,9 @@ export class StorefrontHandler {
   /**
    * A form submission from a stranger.
    *
-   * The order is the defence. Rate limit before anything is parsed, admit
-   * before anything is validated, validate before anything is written — so the
-   * cheapest refusal happens first and a flood never reaches the database.
+   * The order is the defence. Admit before anything is validated, validate
+   * before the visitor's budget is spent, spend it before anything is written —
+   * so a mistake costs nobody a retry and a flood never reaches the database.
    *
    * On failure the page is RE-RENDERED with `form.errors` populated, which is
    * what themes are written for. On success it REDIRECTS: a success that
@@ -1100,23 +1101,6 @@ export class StorefrontHandler {
   ): Promise<StorefrontResponse> {
     const path = input.path.split('?')[0] ?? '/';
     const fields = input.form ?? {};
-
-    /**
-     * The budget, keyed by visitor AND store.
-     *
-     * By store as well, so one merchant's viral moment cannot exhaust a bucket
-     * shared with everyone else's.
-     */
-    if (this.options.submissionLimit) {
-      const decision = await this.options.submissionLimit(
-        `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
-      );
-      if (!decision.allowed) {
-        return this.said(store, locale, 429, 'storefront.error.tooMany', {
-          'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        });
-      }
-    }
 
     const admitted = admitSubmission({
       formType: String(fields.form_type ?? ''),
@@ -1164,6 +1148,22 @@ export class StorefrontHandler {
         { field: 'form', message: 'This store is not accepting messages at the moment.' },
       ]);
     }
+
+    /**
+     * The budget, keyed by visitor AND store, so one merchant's viral moment
+     * cannot exhaust a bucket shared with everyone else's.
+     *
+     * Charged for a message about to be delivered and for nothing earlier: a
+     * visitor who mistypes their address twice has sent nobody anything, and
+     * must still be able to send the corrected one. What a flood of invalid
+     * posts costs is bounded by the per-address storefront limit in `main.ts`.
+     */
+    const busy = await this.overBudget(
+      store,
+      locale,
+      `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
+    );
+    if (busy) return busy;
 
     try {
       return await this.perform(store, admitted.formType, admitted.fields, path);
@@ -1828,6 +1828,20 @@ export class StorefrontHandler {
       cacheVary: varyKeys,
       nonce,
     };
+  }
+
+  /** The refusal when a visitor has sent too much, or null while they have not. */
+  private async overBudget(
+    store: ResolvedStore,
+    locale: string,
+    key: string,
+  ): Promise<StorefrontResponse | null> {
+    const decision = await this.options.submissionLimit?.(key);
+    if (!decision || decision.allowed) return null;
+    return this.said(store, locale, 429, 'storefront.error.tooMany', {
+      'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
+      'cache-control': 'no-store',
+    });
   }
 
   /**
@@ -3038,6 +3052,10 @@ export class StorefrontHandler {
     if (!submissions) return this.said(store, locale, 503, 'storefront.error.noRequests');
 
     const fields = input.form ?? {};
+    // Answered as a success, as on every other form: the list stays unsent.
+    if ((fields[HONEYPOT_FIELD] ?? '').trim() !== '') {
+      return this.redirectAfterPost('/cart', 'requested');
+    }
     const email = String(fields.email ?? '').trim();
     const name = String(fields.name ?? '').trim();
     const message = String(fields.body ?? fields.message ?? '').trim();
@@ -3060,16 +3078,12 @@ export class StorefrontHandler {
       return this.said(store, locale, 422, 'storefront.error.requestEmpty');
     }
 
-    if (this.options.submissionLimit) {
-      const decision = await this.options.submissionLimit(
-        `request:${normaliseHost(input.host)}:${input.clientIp ?? 'unknown'}`,
-      );
-      if (!decision.allowed) {
-        return this.said(store, locale, 429, 'storefront.error.tooMany', {
-          'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        });
-      }
-    }
+    const busy = await this.overBudget(
+      store,
+      locale,
+      `request:${normaliseHost(input.host)}:${input.clientIp ?? 'unknown'}`,
+    );
+    if (busy) return busy;
 
     const { reference } = await submissions.submitRequest({
       requestId: draft.id,

@@ -2029,6 +2029,7 @@ export async function bootstrap(): Promise<Platform> {
         "'self'",
       ],
 
+      submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
