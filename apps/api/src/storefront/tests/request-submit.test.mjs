@@ -186,3 +186,11 @@ test('too many submissions are refused rather than queued', async () => {
   assert.equal(response.headers['retry-after'], '30');
   assert.equal(sent.length, 0, 'this is the one place a stranger notifies a merchant');
 });
+
+test('a bot that fills the hidden field sends no quote request', async () => {
+  const { handler, sent } = handlerFor();
+  const response = await submit(handler, { email: 'bot@example.com', 'contact[fax]': '1' });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.location, '/cart?posted=requested');
+  assert.equal(sent.length, 0);
+});

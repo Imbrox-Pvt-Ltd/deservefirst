@@ -27,6 +27,7 @@ export * from './structured-data';
 export * from './editor';
 export * from './publishing';
 export * from './form-submission';
+export * from './comment-form';
 export * from './csp';
 export * from './drops';
 export * from './page-cache';

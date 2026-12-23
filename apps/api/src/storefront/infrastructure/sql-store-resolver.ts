@@ -18,6 +18,7 @@ import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect
 import type {
   ResolvedStore,
   StorefrontCheckout,
+  StorefrontComments,
   StorefrontSubmissions,
   StoreResolver,
 } from '../api/storefront-ports';
@@ -41,6 +42,7 @@ export interface StoreResolverOptions {
    * store happened to construct it.
    */
   readonly submissionsFor?: (storeId: string, currency: string) => StorefrontSubmissions;
+  readonly commentsFor?: (storeId: string) => StorefrontComments;
   /** Absent for a store on a plan that cannot take orders. */
   readonly checkoutFor?: (storeId: string, currency: string) => StorefrontCheckout;
   /**
@@ -145,6 +147,7 @@ export class SqlStoreResolver implements StoreResolver {
        * would lose a customer's enquiry silently.
        */
       checkout: this.options.checkoutFor?.(String(row.id), String(row.base_currency ?? 'USD')),
+      comments: this.options.commentsFor?.(storeId),
       submissions: this.options.submissionsFor?.(
         storeId,
         String(row.base_currency ?? 'USD'),

@@ -103,7 +103,13 @@ export default async function BlogPostsPage({
          * A secondary action on the posts list is how the reference reaches
          * blog management, and it adds nothing to the rail.
          */
-        secondaryActions={[{ label: 'blogs.manage', href: 'content/blogs' }]}
+        secondaryActions={[
+          { label: 'blogs.manage', href: 'content/blogs' },
+          // Nothing to moderate before the first post, so no way in either.
+          ...(connection.nodes.length > 0 || query.get('query')
+            ? [{ label: 'comments.manage', href: 'content/comments' }]
+            : []),
+        ]}
         statusNamespaces={{ status: 'articles.status' }}
       />
     );

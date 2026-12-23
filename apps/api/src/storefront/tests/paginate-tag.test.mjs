@@ -55,3 +55,12 @@ test('the paginate object counts pages from the resolved size', async () => {
   );
   assert.equal(html, '3|5');
 });
+
+test('a dotted name is sliced too, and its owner keeps its other properties', async () => {
+  // `{% paginate article.comments by 2 %}` counted pages and showed everything.
+  const html = await render(
+    '{% paginate post.comments by 2 %}{% for c in post.comments %}{{ c }}{% endfor %}|{{ post.title }}|{{ paginate.pages }}{% endpaginate %}|{{ post.comments | size }}',
+    { post: { title: 'T', comments: Promise.resolve(ITEMS) } },
+  );
+  assert.equal(html, 'ab|T|3|5');
+});

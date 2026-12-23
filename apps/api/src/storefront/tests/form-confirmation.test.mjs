@@ -124,12 +124,17 @@ test('the outcome names which form is confirming', async () => {
   for (const [outcome, type] of [
     ['sent', 'contact'],
     ['requested', 'product'],
-    ['commented', 'new_comment'],
     ['subscribed', 'customer'],
   ]) {
     const response = await get(`posted=${outcome}`);
     assert.match(String(response.body), new RegExp(`SENT:${type}`), outcome);
   }
+});
+
+test('a posted comment is not confirmed by some other form on the page', async () => {
+  // A post's page holds a comment form and often a newsletter form too.
+  const response = await get('posted=commented');
+  assert.match(String(response.body), /BLANK/);
 });
 
 test('an outcome nobody recognises still confirms', async () => {

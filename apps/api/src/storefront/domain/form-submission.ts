@@ -25,6 +25,8 @@
  * Layer: domain (pure).
  */
 
+import { escapeVisitorText } from './comment-form';
+
 /** Forms a storefront may post, and what each one is for. */
 export const FORM_TYPES = [
   'contact',
@@ -314,7 +316,10 @@ export function formStateFor(
           },
     // Never a password, whatever happened.
     fields: Object.fromEntries(
-      Object.entries(fields).filter(([name]) => !/password/i.test(name)),
+      Object.entries(fields)
+        .filter(([name]) => !/password/i.test(name))
+        // Themes print these bare into `value="…"`, and they are a stranger's.
+        .map(([name, value]) => [name, escapeVisitorText(value)]),
     ),
   };
 }

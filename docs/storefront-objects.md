@@ -17,9 +17,9 @@ the only place that difference is visible.
 
 ## `article`
 
-20 implemented, 0 pending.
+22 implemented, 0 pending.
 
-`object_type`, `user`, `id`, `handle`, `title`, `content`, `excerpt`, `excerpt_or_content`, `author`, `tags`, `template_suffix`, `image`, `comments`, `comments_count`, `comments_enabled`, `url`, `created_at`, `published_at`, `updated_at`, `summary`
+`object_type`, `user`, `id`, `handle`, `title`, `content`, `excerpt`, `excerpt_or_content`, `author`, `tags`, `template_suffix`, `image`, `comments`, `comments_count`, `comments_enabled`, `moderated`, `comment_post_url`, `url`, `created_at`, `published_at`, `updated_at`, `summary`
 
 ## `block`
 
@@ -57,9 +57,9 @@ Also answers to, for themes written elsewhere:
 
 ## `comment`
 
-5 implemented, 0 pending.
+7 implemented, 0 pending.
 
-`id`, `author`, `content`, `status`, `created_at`
+`id`, `author`, `content`, `status`, `created_at`, `updated_at`, `url`
 
 ## `country`
 

@@ -390,3 +390,5 @@ export const blogPostRevisionResource: ResourceDefinition = {
   screens: [],
   permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
 };
+
+export * from './comments';

@@ -10,4 +10,6 @@ export * from './menu';
 export * from './blog';
 export * from './blog-post-input';
 export * from './publish-moment';
+export * from './comment';
+export * from './spam-score';
 export * from './policy';

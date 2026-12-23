@@ -53,6 +53,7 @@ import {
   ThemeFileUsageSource,
   BlogAddressMoves,
   SqlPreferences,
+  storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
   DomainService,
@@ -115,6 +116,7 @@ import {
   MysqlExecutor,
   QueryGuard,
   RateLimiter,
+  rateLimitBuckets,
   SettingsService,
   SqlWebhookDeliveryRepository,
   SqlWebhookSubscriptionRepository,
@@ -165,6 +167,9 @@ import { customersMetrics } from './modules/customers/api/customers.metrics';
 import { inventoryMetrics } from './modules/inventory/api/inventory.metrics';
 import { ordersMetrics } from './modules/orders/api/orders.metrics';
 import { contentController } from './modules/content/api/content.controller';
+import { commentController } from './modules/content/api/comment.controller';
+import { CommentService } from './modules/content/application/comment-service';
+import { LocalSpamCheck } from './modules/content/application/spam-check';
 import { customersController } from './modules/customers/api/customers.controller';
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
@@ -204,6 +209,10 @@ import {
   SqlPageRepository,
   SqlPageRevisionRepository,
   SqlPolicyRepository,
+  SqlCommentContext,
+  SqlCommentPolicy,
+  SqlCommentRepository,
+  commentIpHasher,
 } from './modules/content/infrastructure';
 import { inventoryManifest } from './modules/inventory/inventory.manifest';
 import {
@@ -1013,6 +1022,26 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const pageToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Page' });
 
   /**
+   * Blog comments. `SqlCommentPolicy` is the only thing that knows where a
+   * blog's policy lives; bind another `CommentPolicyPort` here to move it.
+   */
+  const commentRecords = new SqlCommentRepository(executor, dialect);
+  const commentService = new CommentService(
+    commentRecords,
+    new SqlCommentPolicy(executor, dialect),
+    createToolkitPorts({
+      executor,
+      events,
+      dialect,
+      ownerEntity: 'BlogComment',
+      ownerTable: 'blog_comments',
+    }),
+    // Local rules only. A provider would be another `SpamCheckPort` here.
+    new LocalSpamCheck(commentRecords),
+  );
+  const hashCommentIp = commentIpHasher(sessionSecret);
+
+  /**
    * The one writer of `url_redirects`.
    *
    * Shared rather than constructed per caller, because there are now two
@@ -1232,6 +1261,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       tags: new SqlBlogPostTags(executor, dialect),
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
+      comments: commentService,
       staff: {
         nameOf: async (userId) => {
           const row = await staffHere().where('u.id', userId).first();
@@ -1918,6 +1948,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     servers: process.env.DF_DNS_SERVERS?.split(',').filter(Boolean),
   });
 
+  /** A storefront path as a full address on this store's own host. */
+  const storefrontUrlFor = async (storeId: string, path: string): Promise<string | null> => {
+    const row = await storeRow<{ handle: string }>(storeId, 'handle');
+    const storeHandle = row ? String(row.handle) : null;
+    if (!storeHandle) return null;
+    return `${storefrontOriginFor({
+      handle: storeHandle,
+      storefrontHost: storefrontHostSuffix,
+      scheme: storefrontScheme,
+      port: storefrontPort,
+    })}${path}`;
+  };
+
   const domainServiceFor = () =>
     new DomainService(
       new SqlDomainRepository(executor, dialect, () => `dom_${randomUUID()}`),
@@ -1978,7 +2021,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     CONTENT_EVENTS.blogPostPublished,
     CONTENT_EVENTS.blogPostDeleted,
     STOREFRONT_EVENTS.preferencesUpdated,
+    CONTENT_EVENTS.commentPublished,
+    CONTENT_EVENTS.commentHidden,
   ] as const;
+
+  /**
+   * Comments follow their post: gone with it, and refiled when it moves.
+   */
+  for (const [eventType, follow] of [
+    [CONTENT_EVENTS.blogPostDeleted, (postId: string) => commentService.removeForPost(postId)],
+    [CONTENT_EVENTS.blogPostUpdated, (postId: string, blogId: string) => commentService.refile(postId, blogId)],
+  ] as const) {
+    events.subscribe('content', eventType, async (envelope) => {
+      const { postId, blogId } = envelope.payload as { postId?: unknown; blogId?: unknown };
+      if (typeof postId === 'string' && typeof blogId === 'string') await follow(postId, blogId);
+    });
+  }
 
   for (const eventType of INVALIDATES_A_STOREFRONT) {
     events.subscribe('storefront', eventType, async (envelope) => {
@@ -2181,6 +2239,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       executor,
       {
         submissionsFor: storefrontSubmissionsFor,
+        commentsFor: (storeId) => storefrontCommentsFor(storeId, commentService, hashCommentIp),
         /**
          * The checkout, built per store like everything else here.
          *
@@ -2259,6 +2318,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
       surfaceFor: storefrontSurfaceFor,
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
+      submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
+      commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
+
       pageCache,
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
@@ -2981,17 +3043,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          * storefront answers on — the same value the theme editor's preview
          * frame uses, so the two cannot point at different origins.
          */
-        storefrontUrlFor: async (storeId, path) => {
-          const row = await storeRow<{ handle: string }>(storeId, 'handle');
-          const storeHandle = row ? String(row.handle) : null;
-          if (!storeHandle) return null;
-          return `${storefrontOriginFor({
-            handle: storeHandle,
-            storefrontHost: storefrontHostSuffix,
-            scheme: storefrontScheme,
-            port: storefrontPort,
-          })}${path}`;
-        },
+        storefrontUrlFor,
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
         /**
          * The legal pages. The table, the resource and the storefront's reader
@@ -3045,6 +3097,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         ),
         blogPosts: blogPostService,
         timeZoneFor: storeTimeZone,
+      }),
+      commentController({
+        comments: commentService,
+        context: new SqlCommentContext(executor, dialect),
+        storefrontUrlFor,
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with
       // the modules. The partner's own half is not store-scoped and does not.

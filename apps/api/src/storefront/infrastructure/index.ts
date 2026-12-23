@@ -30,3 +30,4 @@ export * from './sql-redirects';
 export * from './theme-file-usage';
 export * from './blog-address-moves';
 export * from './sql-preferences';
+export * from './storefront-comments';

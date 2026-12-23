@@ -14,6 +14,7 @@
  * Layer: engine.
  */
 
+import { RENDERED_AT_FIELD } from '../../domain/comment-form';
 import { HONEYPOT_FIELD } from '../../domain/form-submission';
 import { attributes, escapeHtml } from '../markup';
 import { asLiteral, parseTagArgs, type BlockOpening, type TagDefinition } from './types';
@@ -29,7 +30,7 @@ import { asLiteral, parseTagArgs, type BlockOpening, type TagDefinition } from '
 const paginateTag: TagDefinition = {
   name: 'paginate',
   kind: 'block',
-  open: (args, context): BlockOpening => {
+  open: async (args, context): Promise<BlockOpening> => {
     /**
      * `<expression> by <size>` — `by` is the reference product's spelling.
      *
@@ -53,7 +54,9 @@ const paginateTag: TagDefinition = {
     const declaredSize = match ? resolveSize(match[2] as string, context) : null;
     const pageSize = declaredSize && declaredSize > 0 ? declaredSize : 20;
 
-    const source = context.get(expression);
+    // Awaited: `article.comments` is a loader's promise, and an unawaited one
+    // paginates to an empty list with no error.
+    const source = await context.get(expression);
     const items = Array.isArray(source) ? source : [];
 
     const requested = Number(context.get('request.page') ?? 1);
@@ -68,7 +71,7 @@ const paginateTag: TagDefinition = {
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
-        [expression]: items.slice(offset, offset + pageSize),
+        ...(await shadowed(expression, items.slice(offset, offset + pageSize), context)),
         paginate: buildPaginate({
           currentPage,
           currentOffset: offset,
@@ -80,6 +83,37 @@ const paginateTag: TagDefinition = {
     };
   },
 };
+
+/**
+ * A scope in which `expression` answers `value` and everything else is as it was.
+ *
+ * A dotted name cannot simply be a key: the body reads `article.comments` as a
+ * property of `article`, so a variable CALLED "article.comments" is never found
+ * and every page shows the whole list. The root is shadowed by an object with
+ * the same properties and one of them replaced. Properties are copied as
+ * descriptors, so a lazy one stays unread until the body reads it.
+ */
+async function shadowed(
+  expression: string,
+  value: unknown,
+  context: { get(path: string): unknown },
+): Promise<Record<string, unknown>> {
+  const parts = expression.split('.');
+  let held: unknown = value;
+  for (let depth = parts.length - 1; depth > 0; depth--) {
+    const owner = await context.get(parts.slice(0, depth).join('.'));
+    if (owner === null || typeof owner !== 'object') return { [expression]: value };
+    const properties = Object.getOwnPropertyDescriptors(owner) as Record<string, PropertyDescriptor>;
+    properties[parts[depth] as string] = {
+      value: held,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    };
+    held = Object.defineProperties({}, properties);
+  }
+  return { [parts[0] as string]: held };
+}
 
 /**
  * The page size, whether the theme wrote a number or named a setting.
@@ -193,7 +227,7 @@ const FORM_ACTIONS: Readonly<Record<string, { action: string; method: string }>>
 const formTag: TagDefinition = {
   name: 'form',
   kind: 'block',
-  open: (args, context): BlockOpening => {
+  open: async (args, context): Promise<BlockOpening> => {
     const parsed = parseTagArgs(args);
     const type = asLiteral(parsed.positional[0]) ?? 'contact';
     const known = FORM_ACTIONS[type];
@@ -221,10 +255,32 @@ const formTag: TagDefinition = {
     }
 
     const token = String(context.get('form_token') ?? '');
+    const isComment = type === 'new_comment';
+
+    /**
+     * A comment posts to its article, which the tag is handed as its second
+     * argument. The address comes from the article itself, so it keeps the
+     * reader's language; the fragment brings them back to the form.
+     */
+    let action = known.action;
+    if (isComment) {
+      extra.id ??= 'comment_form';
+      extra.class ??= 'comment-form';
+      const subject = parsed.positional[1]?.trim() || 'article';
+      const target = await context.get(`${subject}.comment_post_url`);
+      if (typeof target === 'string' && target !== '') action = `${target}#${extra.id}`;
+    }
+
+    /**
+     * One page often holds a comment form and a newsletter form. The outcome of
+     * one is not the outcome of the other, so it crosses in neither direction.
+     */
+    const outcomeIsComment = (await context.get('form.type')) === 'new_comment';
+    const outcome = isComment === outcomeIsComment ? context.get('form') : null;
 
     return {
       before:
-        `<form${attributes({ action: known.action, method: known.method, 'accept-charset': 'UTF-8', ...extra })}>` +
+        `<form${attributes({ action, method: known.method, 'accept-charset': 'UTF-8', ...extra })}>` +
         // The forgery token is emitted by the tag, so a theme cannot omit it.
         (token ? `<input type="hidden" name="_token" value="${escapeHtml(token)}">` : '') +
         `<input type="hidden" name="form_type" value="${escapeHtml(type)}">` +
@@ -243,6 +299,10 @@ const formTag: TagDefinition = {
               String(context.get('form_return_to') ?? '/'),
             )}">`
           : '') +
+        // Not on a form handed back with errors: correcting one word is quick.
+        (isComment && !(await context.get('form.errors'))
+          ? `<input type="hidden" name="${RENDERED_AT_FIELD}" value="${Date.now()}">`
+          : '') +
         /**
          * The honeypot, emitted by the tag rather than left to themes.
          *
@@ -256,7 +316,7 @@ const formTag: TagDefinition = {
         `</div>`,
       after: '</form>',
       scope: {
-        form: context.get('form') ?? { errors: null, posted_successfully: false },
+        form: outcome ?? { errors: null, posted_successfully: false },
       },
     };
   },

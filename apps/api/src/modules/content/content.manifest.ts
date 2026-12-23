@@ -22,6 +22,7 @@ import {
   blogResource,
   blogPostResource,
   blogPostRevisionResource,
+  blogCommentResource,
 } from './contracts';
 
 export const contentManifest: ModuleManifest = {
@@ -146,6 +147,19 @@ export const contentManifest: ModuleManifest = {
       },
     },
     {
+      // The timeline is the audit trail: who approved, marked or deleted it.
+      name: 'BlogComment',
+      tableName: 'blog_comments',
+      // A post's own, a blog's queue, and the spam check's two lookups.
+      indexes: [
+        { name: 'post', fields: ['postId', 'status', 'createdAt'] },
+        { name: 'blog', fields: ['blogId', 'status'] },
+        { name: 'text', fields: ['bodyHash', 'createdAt'] },
+        { name: 'sender', fields: ['ipHash', 'createdAt'] },
+      ],
+      toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
+    },
+    {
       name: 'MetaobjectDefinition',
       tableName: 'metaobject_definitions',
       toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
@@ -166,6 +180,7 @@ export const contentManifest: ModuleManifest = {
     blogResource,
     blogPostResource,
     blogPostRevisionResource,
+    blogCommentResource,
     metaobjectDefinitionResource,
     metaobjectEntryResource,
   ],
@@ -177,6 +192,8 @@ export const contentManifest: ModuleManifest = {
     { path: '/store/:handle/content/articles', screen: 'ListScreen', entity: 'BlogPost', permission: 'content.read' },
     { path: '/store/:handle/content/articles/new', screen: 'CreateScreen', entity: 'BlogPost', permission: 'content.manage' },
     { path: '/store/:handle/content/articles/:id', screen: 'DetailScreen', entity: 'BlogPost', permission: 'content.read' },
+    { path: '/store/:handle/content/comments', screen: 'ListScreen', entity: 'BlogComment', permission: 'content.read' },
+    { path: '/store/:handle/content/comments/:id', screen: 'DetailScreen', entity: 'BlogComment', permission: 'content.read' },
     { path: '/store/:handle/pages', screen: 'ListScreen', entity: 'Page', permission: 'content.read' },
     { path: '/store/:handle/pages/new', screen: 'CreateScreen', entity: 'Page', permission: 'content.manage' },
     { path: '/store/:handle/pages/:id', screen: 'DetailScreen', entity: 'Page', permission: 'content.read' },
@@ -303,6 +320,9 @@ export const contentManifest: ModuleManifest = {
     { type: 'content.blog_post.published', version: 1, label: 'Blog post published', description: 'A post became visible to readers, at once or on its scheduled date.', direction: 'emits' },
     { type: 'content.blog_post.unpublished', version: 1, label: 'Blog post hidden', description: 'A visible post was hidden.', direction: 'emits' },
     { type: 'content.blog_post.deleted', version: 1, label: 'Blog post deleted', description: 'A post was removed.', direction: 'emits' },
+    { type: 'content.comment.submitted', version: 1, label: 'Comment submitted', description: 'A visitor commented on a blog post.', direction: 'emits' },
+    { type: 'content.comment.published', version: 1, label: 'Comment published', description: 'A comment became visible on the storefront.', direction: 'emits' },
+    { type: 'content.comment.hidden', version: 1, label: 'Comment hidden', description: 'A visible comment was marked as spam or deleted.', direction: 'emits' },
     { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
   ],
 

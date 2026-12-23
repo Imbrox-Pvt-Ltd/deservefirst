@@ -27,6 +27,7 @@
 
 import {
   admitSubmission,
+  HONEYPOT_FIELD,
   buildCsp,
   assetPathFor,
   assetResponseFor,
@@ -34,6 +35,8 @@ import {
   localeFileFor,
   resolveThemeSettings,
   cacheKeyFor,
+  commentTargetOf,
+  type CommentTarget,
   canonicalPath,
   cartDrop,
   normaliseQuantity,
@@ -150,9 +153,11 @@ import type {
   CachedPage,
   PageCache,
   ResolvedStore,
+  StorefrontComments,
   StorefrontData,
   StoreResolver,
 } from './storefront-ports';
+import { postComment } from './comment-post';
 
 export interface StorefrontResponse {
   readonly status: number;
@@ -272,6 +277,8 @@ export interface StorefrontRequestInput {
   readonly scheme?: 'http' | 'https';
   /** Whoever is asking, for the rate limit. */
   readonly clientIp?: string;
+  /** What they are asking with. Kept with a comment, for moderation. */
+  readonly userAgent?: string | null;
   /**
    * The raw Cookie header, for the draft request a visitor is carrying.
    *
@@ -318,6 +325,11 @@ export interface StorefrontOptions {
    * it launches. Optional in the type only so a test can render without one.
    */
   readonly submissionLimit?: (key: string) => Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+  /**
+   * The budget for blog comments: its own, and tighter, because an accepted
+   * comment on an open blog is public the moment it is stored.
+   */
+  readonly commentLimit?: (key: string) => Promise<{ allowed: boolean; retryAfterSeconds: number }>;
   /**
    * Send a Content-Security-Policy, and whether to enforce it.
    *
@@ -507,6 +519,11 @@ async function policyAsPage(data: StorefrontData, handle: string) {
     publishedAt: null,
     updatedAt: null,
   };
+}
+
+/** What a form reported on its way back here, or null for an ordinary visit. */
+function postedOutcome(query: string): string | null {
+  return new URLSearchParams(query).get('posted') || null;
 }
 
 /**
@@ -798,6 +815,47 @@ export class StorefrontHandler {
     });
   }
 
+  /** Posting a comment. The flow is `comment-post.ts`; this lends it the handler. */
+  private async comment(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    target: CommentTarget,
+    route: LocaleRoute,
+  ): Promise<StorefrontResponse> {
+    const { defaultLocale } = await this.languagesOf(store);
+    const locale = route.locale !== '' ? route.locale : defaultLocale;
+    const address = `${route.prefix}${target.articlePath}`;
+    const limit = this.options.commentLimit;
+    const render = (formState?: Record<string, unknown>) =>
+      this.renderPage(
+        store,
+        { ...input, method: 'GET', form: undefined, path: address, query: '' },
+        target.articlePath,
+        formState,
+        { ...route, path: target.articlePath },
+      );
+
+    // A shop behind a password has no readable post, so nothing to comment on.
+    if (store.closed) return withHeader(await render(), 'cache-control', 'no-store');
+
+    return postComment(input, {
+      comments: store.comments,
+      limit: limit
+        ? () => limit(`storefront:${store.storeId}:comment:${input.clientIp ?? 'unknown'}`)
+        : undefined,
+      article: () =>
+        translatedData(store.data, locale, defaultLocale).articleByHandle(
+          target.blogHandle,
+          target.articleHandle,
+        ),
+      locale,
+      host: normaliseHost(input.host),
+      refuse: (status, key, headers) => this.said(store, locale, status, key, headers),
+      render,
+      done: () => this.redirectAfterPost(address, 'commented'),
+    });
+  }
+
   /**
    * The store as this request may see it.
    *
@@ -872,6 +930,9 @@ export class StorefrontHandler {
       return this.mutateRequest(store, input, route.path, route.prefix, route.locale);
     }
 
+    const target = commentTargetOf(route.path);
+    if (target) return this.comment(store, input, target, route);
+
     return this.submit(store, input, route.locale, route);
   }
 
@@ -891,6 +952,18 @@ export class StorefrontHandler {
     // The editor's preview must never be served from a cache: a merchant
     // dragging a section expects to see the result, not a page from a minute ago.
     if (!cache || input.designMode) return this.serve(store, input);
+
+    /**
+     * The page after a form was sent belongs to whoever sent it.
+     *
+     * `?posted=` is read by the platform, not through `request.params`, so no
+     * key ever recorded it: the "thank you" page was stored as THE page, and a
+     * page already stored was served instead of the thank you. Neither stored
+     * nor looked up.
+     */
+    if (postedOutcome(input.query) !== null) {
+      return withHeader(await this.serve(store, input), 'x-cache', 'bypass: a form outcome');
+    }
 
     const path = input.path.split('?')[0] ?? '/';
 
@@ -1220,9 +1293,9 @@ export class StorefrontHandler {
   /**
    * A form submission from a stranger.
    *
-   * The order is the defence. Rate limit before anything is parsed, admit
-   * before anything is validated, validate before anything is written — so the
-   * cheapest refusal happens first and a flood never reaches the database.
+   * The order is the defence. Admit before anything is validated, validate
+   * before the visitor's budget is spent, spend it before anything is written —
+   * so a mistake costs nobody a retry and a flood never reaches the database.
    *
    * On failure the page is RE-RENDERED with `form.errors` populated, which is
    * what themes are written for. On success it REDIRECTS: a success that
@@ -1249,23 +1322,6 @@ export class StorefrontHandler {
       canonicalPathOf(route?.path ?? posted) === '/contact'
         ? (safeReturnPath(fields.return_to, '/').split('?')[0] ?? '/')
         : posted;
-
-    /**
-     * The budget, keyed by visitor AND store.
-     *
-     * By store as well, so one merchant's viral moment cannot exhaust a bucket
-     * shared with everyone else's.
-     */
-    if (this.options.submissionLimit) {
-      const decision = await this.options.submissionLimit(
-        `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
-      );
-      if (!decision.allowed) {
-        return this.said(store, locale, 429, 'storefront.error.tooMany', {
-          'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        });
-      }
-    }
 
     const admitted = admitSubmission({
       formType: String(fields.form_type ?? ''),
@@ -1320,6 +1376,21 @@ export class StorefrontHandler {
         { field: 'form', message: 'That is not available on this store yet.' },
       ]);
     }
+    /**
+     * The budget, keyed by visitor AND store, so one merchant's viral moment
+     * cannot exhaust a bucket shared with everyone else's.
+     *
+     * Charged for a message about to be delivered and for nothing earlier: a
+     * visitor who mistypes their address twice has sent nobody anything, and
+     * must still be able to send the corrected one. What a flood of invalid
+     * posts costs is bounded by the per-address storefront limit in `main.ts`.
+     */
+    const busy = await this.overBudget(
+      store,
+      locale,
+      `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
+    );
+    if (busy) return busy;
 
     try {
       return await this.perform(store, admitted.formType, admitted.fields, path);
@@ -1690,7 +1761,7 @@ export class StorefrontHandler {
        * would be a prefix that only survives typed URLs.
        */
       rootPath: prefix,
-      load: loadersFor(data, view),
+      load: loadersFor(data, view, store.comments),
     });
 
     // Built before the engine, because the drops become its globals.
@@ -1715,10 +1786,10 @@ export class StorefrontHandler {
      * Redirect-then-render rather than rendering the result of the POST
      * directly, so a refresh does not resend it.
      */
-    const posted = new URLSearchParams(input.query).get('posted');
+    const posted = postedOutcome(input.query);
     if (formState) {
       scope.form = formDrop(formState as never, drops);
-    } else if (posted !== null && posted !== '') {
+    } else if (posted !== null) {
       scope.form = formDrop(
         formStateFor(outcomeToFormType(posted), {}, []) as never,
         drops,
@@ -1931,7 +2002,7 @@ export class StorefrontHandler {
          * is a separate piece of work and a separate risk.
          */
         'cache-control':
-          status !== 200
+          status !== 200 || posted !== null || formState
             ? 'no-store'
             : personal.touched()
               ? 'private, no-store'
@@ -2017,12 +2088,26 @@ export class StorefrontHandler {
        * and a cart conjured for a visitor with no cookie is nobody's.
        */
       cacheKey:
-        status === 200 && !personal.touchedOwn()
+        status === 200 && posted === null && !formState && !personal.touchedOwn()
           ? cacheKeyFor(`${prefix}${path}`, input.query, varyKeys)
           : null,
       cacheVary: varyKeys,
       nonce,
     };
+  }
+
+  /** The refusal when a visitor has sent too much, or null while they have not. */
+  private async overBudget(
+    store: ResolvedStore,
+    locale: string,
+    key: string,
+  ): Promise<StorefrontResponse | null> {
+    const decision = await this.options.submissionLimit?.(key);
+    if (!decision || decision.allowed) return null;
+    return this.said(store, locale, 429, 'storefront.error.tooMany', {
+      'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
+      'cache-control': 'no-store',
+    });
   }
 
   /**
@@ -3369,6 +3454,10 @@ export class StorefrontHandler {
     if (!submissions) return this.said(store, locale, 503, 'storefront.error.noRequests');
 
     const fields = input.form ?? {};
+    // Answered as a success, as on every other form: the list stays unsent.
+    if ((fields[HONEYPOT_FIELD] ?? '').trim() !== '') {
+      return this.redirectAfterPost('/cart', 'requested');
+    }
     const email = String(fields.email ?? '').trim();
     const name = String(fields.name ?? '').trim();
     const message = String(fields.body ?? fields.message ?? '').trim();
@@ -3391,16 +3480,12 @@ export class StorefrontHandler {
       return this.said(store, locale, 422, 'storefront.error.requestEmpty');
     }
 
-    if (this.options.submissionLimit) {
-      const decision = await this.options.submissionLimit(
-        `request:${normaliseHost(input.host)}:${input.clientIp ?? 'unknown'}`,
-      );
-      if (!decision.allowed) {
-        return this.said(store, locale, 429, 'storefront.error.tooMany', {
-          'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        });
-      }
-    }
+    const busy = await this.overBudget(
+      store,
+      locale,
+      `request:${normaliseHost(input.host)}:${input.clientIp ?? 'unknown'}`,
+    );
+    if (busy) return busy;
 
     const { reference } = await submissions.submitRequest({
       requestId: draft.id,
@@ -4119,7 +4204,11 @@ interface CollectionView {
 function loadersFor(
   data: StorefrontData,
   view?: CollectionView,
+  comments?: StorefrontComments,
 ): Record<string, (...args: never[]) => unknown> {
+  /** One grouped count per blog and per render, however many cards ask. */
+  const counts = new Map<string, Promise<ReadonlyMap<string, number>>>();
+
   /** Only the page's own collection is filtered — see `CollectionView`. */
   const filtered = (id: string): boolean => view !== undefined && view.collectionId === id;
 
@@ -4166,6 +4255,15 @@ function loadersFor(
     tagsOfBlog: ((id: string) => data.tagsOfBlog(id)) as never,
     adjacentArticles: ((blogId: string, articleId: string) =>
       data.adjacentArticles(blogId, articleId)) as never,
+    commentsOfArticle: (async (id: string) => (await comments?.published(id)) ?? []) as never,
+    commentPolicyOfArticle: (async (blogId: string) =>
+      (await comments?.policyOf(blogId)) ?? 'disabled') as never,
+    commentCountOfArticle: (async (blogId: string, id: string) => {
+      if (!comments) return 0;
+      const known = counts.get(blogId) ?? comments.publishedCounts(blogId);
+      counts.set(blogId, known);
+      return (await known).get(id) ?? 0;
+    }) as never,
   };
 }
 

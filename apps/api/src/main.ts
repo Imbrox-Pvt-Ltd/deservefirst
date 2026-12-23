@@ -701,6 +701,7 @@ async function start(): Promise<void> {
        */
       designMode: url.searchParams.get('design_mode') === '1',
       clientIp: request.ip,
+      userAgent: (request.headers['user-agent'] as string | undefined) ?? null,
       /**
        * Raw, for the draft request a visitor carries.
        *

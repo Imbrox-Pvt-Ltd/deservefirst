@@ -396,6 +396,39 @@ export interface StorefrontData {
   feedArticles?(blogId: string, limit: number): Promise<readonly ArticleRow[]>;
 }
 
+/** One published comment as the storefront may see it: no email, no sender hash. */
+export interface StorefrontComment {
+  readonly id: string;
+  readonly author: string;
+  readonly content: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+/**
+ * Blog comments. Every read is PUBLISHED ONLY: a pending comment has no way to
+ * reach a page, whatever a theme asks for.
+ */
+export interface StorefrontComments {
+  policyOf(blogId: string): Promise<string>;
+  published(postId: string): Promise<readonly StorefrontComment[]>;
+  publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>>;
+  /** Null when this blog takes no comments. The address is hashed on the way in. */
+  submit(input: {
+    readonly postId: string;
+    readonly blogId: string;
+    readonly authorName: string;
+    readonly authorEmail: string;
+    readonly body: string;
+    readonly clientIp: string | null;
+    readonly userAgent: string | null;
+    /** The hidden field was filled in. */
+    readonly trapped?: boolean;
+    /** How long the visitor had the form, when that is known. */
+    readonly elapsedMs?: number | null;
+  }): Promise<{ readonly status: string } | null>;
+}
+
 export interface ResolvedStore {
   readonly storeId: string;
   /** The theme currently published. */
@@ -403,6 +436,8 @@ export interface ResolvedStore {
   readonly data: StorefrontData;
   /** Absent for a store that cannot yet take submissions. */
   readonly submissions?: StorefrontSubmissions;
+  /** Absent means comments are off and every post shows none. */
+  readonly comments?: StorefrontComments;
   /**
    * The checkout, as far as the storefront needs to drive it.
    *
