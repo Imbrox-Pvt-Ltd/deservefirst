@@ -281,6 +281,13 @@ export const catalogManifest: ModuleManifest = {
       description: 'A product was archived and removed from sales channels.',
       direction: 'emits',
     },
+    {
+      type: 'catalog.collection.updated',
+      version: 1,
+      label: 'Collection updated',
+      description: 'A collection\'s members, rules, listing or address changed.',
+      direction: 'emits',
+    },
   ],
 
   searchProviders: [
