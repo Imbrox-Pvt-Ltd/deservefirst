@@ -119,11 +119,12 @@ export async function setupSteps(
   const step = (count: number | null, entry: Omit<SetupStep, 'done'>): SetupStep | null =>
     count === null ? null : { ...entry, done: count > 0 };
 
+  // Words travel as catalogue keys; the home page says them in its own language.
   return [
     step(products, {
       id: 'add-product',
-      label: 'Add your first product',
-      description: 'A title and a price are enough to start — the rest can come later.',
+      label: 'setup.addProduct.label',
+      description: 'setup.addProduct.description',
       href: `${base}/products/new`,
     }),
     // A shop starts with a product; a site without one starts with a post.
@@ -137,8 +138,8 @@ export async function setupSteps(
       : null,
     {
       id: 'name-store',
-      label: 'Name your store',
-      description: 'Customers see this on your storefront, in emails and at checkout.',
+      label: 'setup.nameStore.label',
+      description: 'setup.nameStore.description',
       /**
        * A handle-shaped name is not a name. Stores are created with their
        * handle as a placeholder, so comparing to it is what distinguishes a
@@ -149,20 +150,20 @@ export async function setupSteps(
     },
     step(providers, {
       id: 'set-up-payments',
-      label: 'Set up payments',
-      description: 'Choose how customers pay you before you open.',
+      label: 'setup.payments.label',
+      description: 'setup.payments.description',
       href: `${base}/settings/payments`,
     }),
     step(domains, {
       id: 'add-domain',
-      label: 'Add a custom domain',
-      description: 'A branded address customers can recognise and trust.',
+      label: 'setup.domain.label',
+      description: 'setup.domain.description',
       href: `${base}/settings/domains`,
     }),
     step(pages, {
       id: 'write-page',
-      label: 'Write an About page',
-      description: 'The page shoppers look for before they buy from somebody new.',
+      label: 'setup.writePage.label',
+      description: 'setup.writePage.description',
       href: `${base}/pages/new`,
     }),
   ].filter((entry): entry is SetupStep => entry !== null);

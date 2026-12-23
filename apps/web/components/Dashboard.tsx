@@ -126,6 +126,7 @@ function SetupGuide({
   widget: DashboardWidgetDto;
   onOpen: (href: string) => void;
 }) {
+  const t = useTranslate();
   const steps = widget.steps ?? [];
   const done = steps.filter((step) => step.done).length;
 
@@ -137,9 +138,9 @@ function SetupGuide({
       <Box padding="400">
         <BlockStack gap="300">
           <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">{widget.label}</Text>
+            <Text as="h2" variant="headingMd">{t(widget.label)}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {widget.unavailable ?? `${done} of ${steps.length} done. ${widget.description ?? ''}`}
+              {widget.unavailable ?? t('setup.progress', { done, total: steps.length })}
             </Text>
           </BlockStack>
 
@@ -158,14 +159,14 @@ function SetupGuide({
                   <Text as="span" variant="bodyMd" tone={step.done ? 'subdued' : undefined}>
                     {step.href && !step.done ? (
                       <button type="button" className="df-widget-link" onClick={() => onOpen(step.href!)}>
-                        {step.label}
+                        {t(step.label)}
                       </button>
                     ) : (
-                      step.label
+                      t(step.label)
                     )}
                   </Text>
                   {step.description ? (
-                    <Text as="span" tone="subdued" variant="bodySm">{step.description}</Text>
+                    <Text as="span" tone="subdued" variant="bodySm">{t(step.description)}</Text>
                   ) : null}
                 </BlockStack>
               </InlineStack>

@@ -63,7 +63,7 @@ export const platformManifest: ModuleManifest = {
   dashboards: [
     {
       id: 'platform.setup',
-      label: 'Set up your store',
+      label: 'setup.title',
       slot: 'home',
       // The same permission the home itself needs; every step links somewhere
       // that enforces its own.
@@ -72,7 +72,6 @@ export const platformManifest: ModuleManifest = {
       kind: 'checklist',
       steps: 'setup',
       position: 0,
-      description: 'What is left before you can sell.',
     },
   ],
 

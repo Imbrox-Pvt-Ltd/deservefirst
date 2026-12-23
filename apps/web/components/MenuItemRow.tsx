@@ -125,7 +125,7 @@ export function MenuItemRow({
           <Button variant="tertiary" size="slim" onClick={onEdit}>
             {t('menu.item.edit')}
           </Button>
-          <Button variant="tertiary" size="slim" tone="critical" onClick={onRemove}>
+          <Button variant="tertiary" size="slim" onClick={onRemove}>
             {t('variants.remove')}
           </Button>
         </div>

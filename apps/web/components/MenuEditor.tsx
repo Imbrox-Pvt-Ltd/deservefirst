@@ -81,6 +81,15 @@ const handleFrom = (title: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
+/** A menu longer than the screen: holding an item near the edge moves the page. */
+function scrollNearEdge(inside: HTMLElement | null, y: number): void {
+  const pane = inside?.closest('main');
+  if (!pane) return;
+  const { top, bottom } = pane.getBoundingClientRect();
+  if (y < top + 48) pane.scrollBy(0, -16);
+  else if (y > bottom - 48) pane.scrollBy(0, 16);
+}
+
 export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const router = useRouter();
   const t = useTranslate();
@@ -182,6 +191,7 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const dragTo = (id: string, x: number, y: number) => {
     const start = dragStart.current;
     if (!start) return;
+    scrollNearEdge(list.current, y);
     const from = indexOf(id);
     const wanted = start.depth + Math.round((x - start.x) / MENU_LEVEL_WIDTH);
     const place = landing(rows, from, gapAt(from, y), wanted);
