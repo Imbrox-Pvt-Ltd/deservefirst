@@ -14,7 +14,7 @@
 
 import { contentTypePath, publishesPages, type EntryOrder } from '@deservefirst/contracts';
 
-import { handleize } from '../handles';
+import { handleNamed } from '../handles';
 import { asSent } from '../redirects';
 import { answersByName, LARGEST_PAGE, readByPage, type ReadPage } from '../paged-lists';
 import type { ContentTypeRow, PublicEntry } from '../content-types';
@@ -121,7 +121,7 @@ function entriesByHandle(type: ContentTypeRow, budget: LookupBudget, context: Dr
     if (name === 'values') return firstEntries(type, context);
     if (name === 'values_count') return countOf(type, context);
     if (name === 'content_type') return contentTypeDrop(type, context);
-    const handle = handleize(name);
+    const handle = handleNamed(name);
     if (handle === '') return null;
     if (!budget.spend(`entry:${type.type}/${handle}`)) {
       context.load.referencesCut?.();

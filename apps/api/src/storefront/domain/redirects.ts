@@ -24,6 +24,8 @@
  * Layer: domain (pure).
  */
 
+import { REDIRECT_PATH_LENGTH } from '@deservefirst/contracts';
+
 export interface RedirectRule {
   /** The path that no longer exists, e.g. `/products/old-handle`. */
   readonly from: string;
@@ -167,7 +169,7 @@ export class RedirectError extends Error {
 export const MAX_REDIRECT_CHAIN = 10;
 
 /** What the `path` and `target` columns hold. */
-export const MAX_REDIRECT_PATH = 255;
+export const MAX_REDIRECT_PATH = REDIRECT_PATH_LENGTH;
 
 /** Addresses the platform keeps, and everything under them. */
 const RESERVED_PREFIXES: readonly string[] = [

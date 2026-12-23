@@ -46,6 +46,8 @@ import {
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
+  type WantedHandle,
+  writeNamed,
   type ToolkitPorts,
   type TranslationPort,
   type TranslationSubject,
@@ -91,7 +93,7 @@ import {
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed, type Actor } from './blog-post-service';
 import { entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type PageAddresses } from './content-type-ports';
-import { cleanTranslatedBody } from './body';
+import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
@@ -298,11 +300,11 @@ export class PageService {
     private readonly types?: PageAddresses,
   ) {}
 
-  private async freeHandle(wanted: string): Promise<string> {
-    const base = this.toolkit.slugify(wanted);
+  private async wantedHandle(wanted: string): Promise<WantedHandle> {
+    const base = this.toolkit.slugify(wanted) || 'page';
     assertPageHandleAvailable(base);
     const [pages, types] = await Promise.all([this.repository.takenHandles(base), this.types?.typesStarting(base)]);
-    return this.toolkit.disambiguate(base, new Set([...pages, ...(types ?? [])]));
+    return { base, taken: new Set([...pages, ...(types ?? [])]) };
   }
 
   /** What a page holds in the store's own fields, by `namespace.key`. */
@@ -344,7 +346,7 @@ export class PageService {
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
-    const address = values.handle?.trim() ?? '';
+    const address = (cleanTranslatedHandle(values).handle ?? values.handle ?? '').trim();
     const holder = address === '' ? null : ((await this.types?.typeAt(address)) ?? null);
     if (holder !== null) {
       throw new ContentInvariantError('handle', 'is the address of a content type', 'content.error.pageAddressTaken', { address, name: holder });
@@ -355,6 +357,7 @@ export class PageService {
     const saved = await writeTranslations(this.translationSubject(page), id, locale, {
       ...values,
       ...cleanTranslatedBody(values),
+      ...cleanTranslatedHandle(values),
     });
     await this.announceEdit(page);
 
@@ -428,9 +431,10 @@ export class PageService {
     /** A page whose field values this one starts with, as they are. */
     copyFieldsFrom: string | null = null,
   ): Promise<Page> {
+    const wanted = await this.wantedHandle(input.handle ?? input.title);
     const page: Page = {
       id: this.toolkit.newId(),
-      handle: await this.freeHandle(input.handle ?? input.title),
+      handle: this.toolkit.disambiguate(wanted.base, wanted.taken),
       title: input.title,
       /**
        * Sanitised on the way in, because the theme renders this unescaped.
@@ -452,7 +456,7 @@ export class PageService {
 
     assertPageValid(page);
     const fields = await this.fields?.prepare(null, input.fields, reader);
-    const saved = await this.repository.insert(page);
+    const saved = await writeNamed(wanted, (handle) => this.repository.insert({ ...page, handle }));
     if (fields) await this.fields!.write(saved.id, fields);
     if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
     // The first version. Without it, restoring the earliest edit would have
@@ -548,8 +552,14 @@ export class PageService {
     const cleaned = sanitiseRichText(patch.body ?? '', 'staffContent');
 
     let handle = current.handle;
+    let wanted: WantedHandle | null = null;
     if (patch.handle !== undefined && patch.handle !== current.handle) {
-      handle = await this.freeHandle(patch.handle);
+      const asked = await this.wantedHandle(patch.handle);
+      // Typed another way, it may be the address the page has.
+      if (asked.base !== current.handle) {
+        wanted = asked;
+        handle = this.toolkit.disambiguate(asked.base, asked.taken);
+      }
     }
 
     const next: Page = {
@@ -566,7 +576,8 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
     const fields = await this.fields?.prepare(id, patch.fields, reader);
-    const saved = await this.repository.update(next, expectedVersion);
+    const write = (address: string) => this.repository.update({ ...next, handle: address }, expectedVersion);
+    const saved = await (wanted ? writeNamed(wanted, write) : write(handle));
     if (fields) await this.fields!.write(id, fields);
 
     /**
@@ -1428,12 +1439,12 @@ export class MetaobjectService {
     // consume a handle from the store's namespace for nothing.
     await this.assertReferencesHere(definition, draft.values, {}, actor);
 
-    const entry = withEntryText(definition, {
-      ...settled,
-      handle: await this.freeEntryHandle(definition, input.handle ?? entryDisplayName(definition, draft)),
-    });
+    const wanted = await this.wantedEntryHandle(definition, input.handle ?? entryDisplayName(definition, draft));
 
-    const saved = await this.store(definition, entry, () => this.entries.insert(entry, definition.fields));
+    const saved = await writeNamed(wanted, (handle) => {
+      const entry = withEntryText(definition, { ...settled, handle });
+      return this.store(definition, entry, () => this.entries.insert(entry, definition.fields));
+    });
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
     return saved;
@@ -1453,6 +1464,10 @@ export class MetaobjectService {
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
 
+    const wanted =
+      patch.handle === undefined || patch.handle === entry.handle
+        ? null
+        : await this.wantedEntryHandle(definition, patch.handle, entry.handle);
     const edited: MetaobjectEntry = {
       ...entry,
       // Values are replaced wholesale rather than merged: a merged patch cannot
@@ -1462,18 +1477,19 @@ export class MetaobjectService {
         ? { ...hiddenValues(definition, entry.values), ...(await checkedEntryValues(definition, patch.values)) }
         : entry.values,
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
-      handle:
-        patch.handle === undefined || patch.handle === entry.handle
-          ? entry.handle
-          : await this.freeEntryHandle(definition, patch.handle, entry.handle),
       version: entry.version + 1,
     };
-    const next = withEntryText(definition, withEntryVisibility(edited, patch, entry, this.extras.now()));
+    const settled = withEntryVisibility(edited, patch, entry, this.extras.now());
+    const next = withEntryText(definition, settled);
     assertMayMove(entry, next, actor);
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion, definition.fields));
+    const write = (handle: string) => {
+      const named = withEntryText(definition, { ...settled, handle });
+      return this.store(definition, named, () => this.entries.update(named, expectedVersion, definition.fields));
+    };
+    const saved = await (wanted ? writeNamed(wanted, write) : write(entry.handle));
 
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
@@ -1493,12 +1509,12 @@ export class MetaobjectService {
   }
 
   /** A handle nobody else in the type has. Its own old one is free to it. */
-  private async freeEntryHandle(definition: MetaobjectDefinition, wanted: string, own?: string): Promise<string> {
-    // A name in another script leaves nothing to spell an address with: `recipe`, then, and `recipe-2`.
+  private async wantedEntryHandle(definition: MetaobjectDefinition, wanted: string, own?: string): Promise<WantedHandle> {
+    // A name of signs alone leaves nothing to spell an address with: `recipe`, then, and `recipe-2`.
     const base = this.toolkit.slugify(wanted) || (own === undefined ? this.toolkit.slugify(definition.type) : '');
     if (base === '') throw new ContentInvariantError('handle', 'needs letters or digits', 'content.error.entryHandle');
     const taken = await this.entries.takenHandlesFor(definition.id, base);
-    return this.toolkit.disambiguate(base, new Set([...taken].filter((handle) => handle !== own)));
+    return { base, taken: new Set([...taken].filter((handle) => handle !== own)) };
   }
 
   /**

@@ -15,6 +15,8 @@
  * Layer: domain (pure).
  */
 
+import { handleFrom } from '@deservefirst/contracts';
+
 /**
  * A title as a URL segment.
  *
@@ -35,3 +37,9 @@ export function handleize(input: string): string {
     .replace(/[^\p{L}\p{M}\p{N}_]+/gu, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+/**
+ * The handle a theme's own word names. One that is a handle already is left
+ * alone: `handleize` takes marks off every script, and й would become и.
+ */
+export const handleNamed = (name: string): string => (name !== '' && handleFrom(name) === name ? name : handleize(name));
