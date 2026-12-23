@@ -43,6 +43,9 @@ export interface PlatformPageOptions {
    * "View store" — and telling them there is no store at their own address is
    * both wrong and alarming.
    *
+   * `suspended` says the store is unavailable and no more: why is between the
+   * platform and the merchant.
+   *
    * Never says which stores exist: `no-theme` is only ever reached for a host
    * that resolved, so it discloses nothing a visitor could not already infer.
    */
@@ -50,7 +53,9 @@ export interface PlatformPageOptions {
     | 'unknown'
     | 'no-theme'
     /** The store is there and its online store is switched off. Sent as a 503. */
-    | 'unavailable';
+    | 'unavailable'
+    /** An operator suspended the whole store. Sent as a 503. */
+    | 'suspended';
   /**
    * The language to speak, when anything is known about it (**B67-004**).
    *
@@ -137,7 +142,10 @@ ${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex,
 <body>
 <main>
   ${
-    options.reason === 'unavailable'
+    options.reason === 'suspended'
+      ? `<h1>${t('store.suspended.heading')}</h1>
+  <p>${t('store.suspended.body')}</p>`
+      : options.reason === 'unavailable'
       ? `<h1>${t('store.unavailable.heading')}</h1>
   <p>${t('store.unavailable.body')}</p>`
       : options.reason === 'no-theme'

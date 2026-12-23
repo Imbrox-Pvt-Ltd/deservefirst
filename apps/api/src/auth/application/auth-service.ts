@@ -377,6 +377,13 @@ export class AuthService {
     assertAdvance('store-select', 'complete', flow.rid);
     if (!flow.userId) throw new LoginFlowError(flow.rid, 'has no authenticated user yet');
 
+    // Asked again here: an account can be suspended between the password step
+    // and this one, and the flow would otherwise finish what it started.
+    const person = await this.identity.findUserById(flow.userId);
+    if (person?.status !== 'active') {
+      throw new AuthenticationError('This account is not active.');
+    }
+
     const memberships = await this.identity.membershipsFor(flow.userId);
     const active = memberships.filter((membership) => membership.status === 'active');
 

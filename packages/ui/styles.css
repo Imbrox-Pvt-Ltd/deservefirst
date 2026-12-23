@@ -569,8 +569,12 @@ html.df-scheme-light .df-shell {
    confirm-your-email banner is one — and stretching every child to the full
    pane height gave that banner a viewport of its own, pushing the actual screen
    a thousand pixels down. It looked like an empty page with a notice on it,
-   which is what a newly created store saw on every screen in the admin. */
-.df-main > :last-child {
+   which is what a newly created store saw on every screen in the admin.
+
+   Dialogs are not counted. A screen renders its dialog after its page, so the
+   dialog took this rule in the page's place: it filled the window from top to
+   bottom, and the page behind it lost its height. */
+.df-main > :nth-last-child(1 of :not(dialog)) {
   min-height: 100%;
 }
 

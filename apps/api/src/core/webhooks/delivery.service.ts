@@ -42,7 +42,13 @@ export interface WebhookDeliveryRepository {
   findById(id: string): Promise<{ storeId: StoreId; delivery: WebhookDelivery } | null>;
   /** Deliveries whose next attempt is due, across all stores. */
   due(now: Date, limit: number): Promise<readonly { storeId: StoreId; delivery: WebhookDelivery }[]>;
+  /** The ids of one store's overdue deliveries, longest waiting first. */
+  overdue(storeId: StoreId, now: Date): Promise<readonly string[]>;
+  reschedule(ids: readonly string[], at: Date): Promise<void>;
 }
+
+/** How many held deliveries a reopened store sends in each minute. */
+export const RESUME_PER_MINUTE = 10;
 
 /** Injected so tests do not reach the network and a timeout is enforceable. */
 export type WebhookTransport = (request: {
@@ -58,6 +64,8 @@ export interface DeliveryOptions {
   readonly now?: () => Date;
   /** Whether a store has a module. Absent means every store has every module. */
   readonly isModuleAvailable?: (storeId: StoreId, moduleId: string) => Promise<boolean>;
+  /** A suspended store sends nothing. Absent means no store ever is. */
+  readonly isStoreSuspended?: (storeId: StoreId) => Promise<boolean>;
 }
 
 export class WebhookDeliveryService {
@@ -127,19 +135,51 @@ export class WebhookDeliveryService {
     return listening.length;
   }
 
-  /** Sends everything currently due. Returns what happened, for the caller to log. */
+  /**
+   * Sends everything currently due. Returns what happened, for the caller to log.
+   *
+   * A suspended store's deliveries stay `pending` and are not attempted. Held
+   * rather than marked skipped, because the events did happen and a receiver
+   * keeping its own copy would be wrong about them for good; and not counted
+   * as failures, because the endpoint did nothing wrong. `due` already leaves
+   * them out. The check here is for a store suspended while this batch, which
+   * can take minutes against slow receivers, was being sent.
+   */
   async drain(limit = 50): Promise<{ attempted: number; delivered: number; dead: number }> {
     const due = await this.options.deliveries.due(this.now(), limit);
     let delivered = 0;
     let dead = 0;
+    let held = 0;
 
     for (const entry of due) {
+      if (await this.options.isStoreSuspended?.(entry.storeId)) {
+        held += 1;
+        continue;
+      }
       const result = await this.attempt(entry.delivery);
       if (result.status === 'delivered') delivered += 1;
       if (result.status === 'dead') dead += 1;
     }
 
-    return { attempted: due.length, delivered, dead };
+    return { attempted: due.length - held, delivered, dead };
+  }
+
+  /**
+   * Spreads out what a store had waiting, `RESUME_PER_MINUTE` at a time.
+   *
+   * Called BEFORE the store reopens, while nothing of its can be sent. Every
+   * held delivery is overdue at once, so without this the first drain would
+   * post the whole backlog at one endpoint and keep other stores waiting.
+   */
+  async spaceOut(storeId: StoreId): Promise<void> {
+    const waiting = await this.options.deliveries.overdue(storeId, this.now());
+    for (let start = 0; start < waiting.length; start += RESUME_PER_MINUTE) {
+      const minutes = start / RESUME_PER_MINUTE;
+      await this.options.deliveries.reschedule(
+        waiting.slice(start, start + RESUME_PER_MINUTE),
+        new Date(this.now().getTime() + minutes * 60_000),
+      );
+    }
   }
 
   /**

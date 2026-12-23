@@ -426,6 +426,11 @@ export interface ResolvedStore {
    */
   readonly closed?: boolean;
   /**
+   * Stopped by an operator. Nothing of the store is served: not a page, not an
+   * asset, not a checkout already open in somebody's tab.
+   */
+  readonly suspended?: boolean;
+  /**
    * The hostname this store canonically lives at, once one is verified.
    *
    * Carried on the resolution because the transport needs it before it renders
@@ -457,6 +462,8 @@ export interface ResolvedStore {
  */
 export interface StoreResolver {
   resolve(host: string): Promise<ResolvedStore | null>;
+  /** Drops what is remembered about a store, whichever hostname found it. */
+  forgetStore?(storeId: string): void;
   /**
    * Why `resolve` answered nothing, when that can be told apart cheaply.
    *

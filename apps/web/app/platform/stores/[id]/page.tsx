@@ -1,0 +1,47 @@
+/**
+ * Web · app/platform/stores/[id]/page.tsx
+ * One store, as an operator sees it.
+ * Layer: web.
+ */
+
+import { notFound } from 'next/navigation';
+
+import { ErrorState } from '../../../../components/ErrorState';
+import { PlatformStoreDetail } from '../../../../components/platform/PlatformStoreDetail';
+import { apiFetch, isNotFound, refusal } from '../../../../lib/api';
+import { formatMoment, type PlatformStoreDetailDto } from '../../../../lib/platform-tenancy';
+import { currentSession } from '../../../../lib/stores';
+import { formatMerchantDate } from '../../../format-merchant-date';
+
+export default async function PlatformStorePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  try {
+    const [{ data }, session] = await Promise.all([
+      apiFetch<PlatformStoreDetailDto>(`/platform/stores/${encodeURIComponent(id)}`),
+      currentSession(),
+    ]);
+    const locale = session?.locale ?? 'en';
+    return (
+      <PlatformStoreDetail
+        canManage={session?.permissions.includes('platform.stores.manage') ?? false}
+        store={{
+          ...data,
+          createdAt: formatMerchantDate(data.createdAt, locale) ?? '',
+          history: data.history.map((entry) => ({ ...entry, at: formatMoment(entry.at, locale) })),
+        }}
+      />
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    return (
+      <ErrorState
+        pageTitle="platform.stores.title"
+        title="error.load"
+        resource="platform.stores.this"
+        {...refusal(error)}
+        hint="error.hint.temporary"
+        backUrl="/platform/stores"
+      />
+    );
+  }
+}

@@ -5,7 +5,8 @@
  *
  * The order is not arbitrary, and the precedence rules are adopted from the
  * frozen contracts baseline:
- *   1. store boundary   — is this actor even in this store's context
+ *   1. store boundary   — is this actor even in this store's context, and is
+ *                         the store open: a suspended one refuses everybody
  *   2. actor access     — support sessions carry explicit, wildcard-free lists
  *   3. permission       — does any assigned role grant it
  *   4. module enabled   — a globally disabled module always wins over a store
@@ -18,6 +19,7 @@ import type { RequestContext, StoreId } from '@deservefirst/contracts';
 export type DenialReason =
   | 'no-store-context'
   | 'store-mismatch'
+  | 'store-suspended'
   | 'support-session-expired'
   | 'permission-missing'
   | 'module-disabled'
@@ -42,6 +44,7 @@ export type DenialReason =
 export type AccessRefusal =
   | 'access.denied.noStoreContext'
   | 'access.denied.storeMismatch'
+  | 'access.denied.storeSuspended'
   | 'access.denied.supportSessionExpired'
   | 'access.denied.supportPermissionMissing'
   | 'access.denied.permissionMissing'
@@ -92,6 +95,8 @@ export function denialDetail(key: AccessRefusal, params: AccessRefusalParams): s
       return 'this action is store-scoped and no store context is active';
     case 'access.denied.storeMismatch':
       return `action targets store "${String(params.store)}" but the request is scoped to "${String(params.scope)}"`;
+    case 'access.denied.storeSuspended':
+      return 'this store is suspended';
     case 'access.denied.supportSessionExpired':
       return 'the support session has expired or been revoked';
     case 'access.denied.supportPermissionMissing':
@@ -138,6 +143,8 @@ export interface AccessRequest {
 }
 
 export interface AccessPorts {
+  /** An operator stopped this store. Read live: a cached yes is not a stop. */
+  isStoreSuspended(storeId: StoreId): Promise<boolean>;
   /**
    * Platform-wide availability: the module both loaded cleanly AND is permitted
    * by the platform admin. Async because the operator's decision is stored, and
@@ -170,6 +177,12 @@ export class AccessEvaluator {
         store: String(storeId),
         scope: String(context.storeId),
       });
+    }
+
+    // Before permissions, so everybody in a stopped store reads the same true
+    // sentence rather than being sent to ask for a role.
+    if (await this.ports.isStoreSuspended(storeId)) {
+      return deny('store-suspended', 'access.denied.storeSuspended');
     }
 
     // 2. Support access is time-bound and enumerated. A stale session is not a

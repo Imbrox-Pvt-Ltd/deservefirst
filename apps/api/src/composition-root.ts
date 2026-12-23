@@ -81,10 +81,11 @@ import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
 import { Mailer, createMailTransport } from './core/mail';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService, MfaService, VerificationService } from './auth/application';
+import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
+  SqlPlatformTenancyRepository,
   SqlSessionRepository,
   SqlVerificationTokenRepository,
   createAuthPorts,
@@ -141,7 +142,7 @@ import { SqlOrganizationRepository } from './auth/infrastructure/organization.re
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
 import { InvitationService } from './auth/application/invitation-service';
 import { RoleService } from './auth/application/role-service';
-import { JobRunner } from './core/jobs';
+import { JobRunner, runInStores, type StoreWork } from './core/jobs';
 import type { QueryExecutor } from './core/list-engine';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
@@ -293,27 +294,20 @@ const JOB_WORK: Readonly<
       /** The adapter, so a job does not hand-build one and pick a dialect. */
       query: Query;
       pageService: PageService;
-      /** Whether a store has the module that declared this job. */
-      availableTo: (storeId: string) => Promise<boolean>;
       blogPostService: BlogPostService;
-    }) => Promise<void>
+    }) => StoreWork
   >
 > = {
-  'content.publish-scheduled': async ({ query, pageService, availableTo }) => {
+  'content.publish-scheduled': ({ query, pageService }) => ({
     /**
      * Which stores have something due, asked once across the platform.
      *
      * The alternative — walking every store on every tick — is a query per
      * store per minute for a platform where almost no store has anything
-     * scheduled. This read is deliberately outside a store scope and says so;
-     * everything it leads to happens inside one.
+     * scheduled. `scope: 'none'` says it is platform-wide on purpose; the
+     * tenant arrives in `run`, which `runInStores` calls inside the store.
      */
-    const due = await withRequestContext(platformContext(), () =>
-      /**
-       * Platform-wide on purpose: the scheduler asks which STORES have a page
-       * due, and then does each store's publishing in that store's own context.
-       * `scope: 'none'` says so; the tenant arrives one line further down.
-       */
+    due: () =>
       query
         .table<{ store_id: string }>('pages', { scope: 'none' })
         .distinct()
@@ -323,19 +317,11 @@ const JOB_WORK: Readonly<
         .whereNotNull('scheduled_at')
         .where('scheduled_at', '<=', new Date())
         .get(),
-    );
-
-    for (const row of due) {
-      // Left scheduled, not dropped: it publishes if the store gets it back.
-      if (!(await availableTo(String(row.store_id)))) continue;
-      // Each store's publishing happens in that store's own context, so the
-      // tenant guard is satisfied by the same rule as a request.
-      await withRequestContext(jobContext(String(row.store_id)), () => pageService.publishDue());
-    }
-  },
+    run: () => pageService.publishDue(),
+  }),
   /** The same two steps for posts whose own date has arrived. */
-  'content.announce-scheduled-posts': async ({ query, blogPostService, availableTo }) => {
-    const due = await withRequestContext(platformContext(), () =>
+  'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
+    due: () =>
       query
         .table<{ store_id: string }>('blog_posts', { scope: 'none' })
         .distinct()
@@ -346,15 +332,8 @@ const JOB_WORK: Readonly<
         .whereNotNull('published_at')
         .where('published_at', '<=', new Date())
         .get(),
-    );
-    for (const row of due) {
-      // Left unannounced, not dropped: announced if the store gets it back.
-      if (!(await availableTo(String(row.store_id)))) continue;
-      await withRequestContext(jobContext(String(row.store_id)), () =>
-        blogPostService.announceDue(),
-      );
-    }
-  },
+    run: () => blogPostService.announceDue(),
+  }),
 };
 
 export interface Platform {
@@ -418,6 +397,8 @@ export interface Platform {
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
+  /** Every store and person, and an operator's power to suspend either. */
+  readonly tenancy: PlatformTenancyService;
   /** Partners, their staff, and their grants into client stores. */
   readonly partners: PartnerService;
   /** Third-party apps: registry, install lifecycle and token resolution. */
@@ -457,7 +438,9 @@ export interface Platform {
    * sealed them — see `resolveSessionSecret`.
    */
   readonly sessionSecret: string;
-  storesFor(userId: string): Promise<readonly { id: string; handle: string; name: string }[]>;
+  storesFor(
+    userId: string,
+  ): Promise<readonly { id: string; handle: string; name: string; status: string }[]>;
   readonly products: ProductRepositoryImpl;
   /** Built per request: the service is scoped to whichever store is active. */
   productServiceFor(storeId: string): ProductService;
@@ -742,7 +725,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * the cached lookup, and the evaluator's own ordering keeps it ahead of any
    * store setting.
    */
+  const tenancyRecords = new SqlPlatformTenancyRepository(query);
+  const isStoreSuspended = async (storeId: string) =>
+    (await tenancyRecords.storeStatus(storeId)) === 'paused';
+
   const access = new AccessEvaluator({
+    isStoreSuspended,
     isModuleEnabledGlobally: async (moduleId) =>
       // Two different questions, both platform-wide: did it load, and does the
       // operator permit it. Asking only the first made an incident kill switch
@@ -930,16 +918,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * is one value and no way for a second reader to disagree with it again.
    */
   const sessionSecret = resolveSessionSecret(config.env);
-  const auth = new AuthService(
-    identity,
-    sessions,
-    loginFlows,
-    createAuthPorts({
-      secret: sessionSecret,
-      events,
-      entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
-    }),
-  );
+  const authPorts = createAuthPorts({
+    secret: sessionSecret,
+    events,
+    entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
+  });
+  const auth = new AuthService(identity, sessions, loginFlows, authPorts);
   const products = new ProductRepositoryImpl(executor, dialect);
   /**
    * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
@@ -1492,6 +1476,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     deliveries: webhookDeliveries,
     transport: httpTransport(),
     isModuleAvailable: (storeId, moduleId) => moduleState.isEnabledForStore(storeId, moduleId),
+    isStoreSuspended,
   });
 
   /** Event types already reported as unscoped, so each is said once. */
@@ -2412,12 +2397,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await work({
-          executor,
-          query,
-          pageService,
-          blogPostService,
-          availableTo: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
+        await runInStores(work({ executor, query, pageService, blogPostService }), {
+          isSuspended: isStoreSuspended,
+          isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
+          acrossStores: (task) => withRequestContext(platformContext(), task),
+          within: (storeId, task) => withRequestContext(jobContext(storeId), task),
         });
       },
     });
@@ -2669,6 +2653,21 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         await events.emit(event.type, event.payload);
       },
     }),
+    tenancy: new PlatformTenancyService({
+      repository: tenancyRecords,
+      modules: () =>
+        registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
+      isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
+      forgetStorefront: async (storeId) => {
+        await storefront.forgetStore(storeId);
+        // The public file route remembers whether it may answer for ten seconds.
+        await cache.invalidateTags([cacheTags.settings(storeId as StoreId)]);
+      },
+      spaceOutWebhooks: (storeId) => webhooks.spaceOut(storeId as StoreId),
+      audit: (event) => authPorts.audit(event),
+      now: () => new Date(),
+    }),
     partners: partnerService,
     apps: appService,
     appRegistry: appRecords,
@@ -2712,6 +2711,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Expired or revoked is not a reduced session; it is no session.
       if (session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) return null;
 
+      // Suspending somebody revokes their sessions; this is for the one being
+      // created at that same moment, which the revocation could not see.
+      if ((await identity.findUserById(session.userId))?.status !== 'active') return null;
+
       const [storePermissions, roleKeys] = session.storeId
         ? await Promise.all([
             identity.permissionsFor(session.userId, session.storeId),
@@ -2753,6 +2756,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           id: membership.store.id,
           handle: membership.store.handle,
           name: membership.store.name,
+          // So the admin can say a store is suspended instead of rendering one.
+          status: membership.store.status,
         }));
     },
 

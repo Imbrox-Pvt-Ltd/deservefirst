@@ -34,7 +34,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
-import { assertBusinessEntityValid } from './auth/domain';
+import { PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -58,7 +58,7 @@ import {
 import { bootstrap, newRequestId } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
-import { AuthController, deviceLabelFor } from './auth/api';
+import { AuthController, deviceLabelFor, platformTenancyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, sentenceFor } from './auth/domain';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
@@ -432,6 +432,16 @@ async function start(): Promise<void> {
       // Falling through reported "no store selected", which sends them to debug
       // the wrong end entirely.
       if (!caller.ok) throw new InvalidTokenError(caller.reason);
+
+      // Here rather than only in the evaluator: some app routes, billing among
+      // them, act on the token's store without asking it for a permission.
+      if (await platform.tenancy.isStoreSuspended(caller.storeId)) {
+        throw new PlatformRuleError('access.denied.storeSuspended');
+      }
+      // A token carrying a person's authority ends when that person's does.
+      if (caller.userId && !(await platform.tenancy.isUserActive(caller.userId))) {
+        throw new InvalidTokenError();
+      }
 
       const appContext: RequestContext = {
         ...base,
@@ -3518,6 +3528,26 @@ async function start(): Promise<void> {
       { requestId: context.requestId },
     );
   });
+
+  /** Stores and people, declared in auth and mounted behind the same guard. */
+  for (const route of platformTenancyRoutes(platform.tenancy)) {
+    app.route({
+      method: route.method,
+      url: `/${API_VERSION}/platform${route.path}`,
+      handler: async (request, reply) => {
+        const context = await platformGuard(request as never, reply as never, route.permission);
+        if (!context) return reply;
+        const answer = await route.handle({
+          params: (request.params ?? {}) as Record<string, string>,
+          body: (request.body ?? {}) as Record<string, unknown>,
+          query: new URL(request.url, 'http://internal').searchParams,
+          context,
+        });
+        const meta = { requestId: context.requestId };
+        return 'page' in answer ? paginated(answer.page, meta) : success(answer.data, meta);
+      },
+    });
+  }
 
   /**
    * The scheduler's own state — what is healthy, what is failing, what gave up.

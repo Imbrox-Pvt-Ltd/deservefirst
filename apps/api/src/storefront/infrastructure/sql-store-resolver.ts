@@ -70,6 +70,8 @@ export class SqlStoreResolver implements StoreResolver {
    */
   private readonly cache = new Map<string, { at: number; store: ResolvedStore | null }>();
   private static readonly TTL_MS = 5_000;
+  /** Moves on every `forgetStore`, so an older lookup cannot write back. */
+  private generation = 0;
 
   constructor(
     private readonly executor: QueryExecutor,
@@ -89,7 +91,10 @@ export class SqlStoreResolver implements StoreResolver {
     const cached = this.cache.get(host);
     if (cached && this.now() - cached.at < SqlStoreResolver.TTL_MS) return cached.store;
 
+    const generation = this.generation;
     const store = await this.lookup(host);
+    // A lookup that began before `forgetStore` may hold the status it cleared.
+    if (generation !== this.generation) return store;
     this.cache.set(host, { at: this.now(), store });
     return store;
   }
@@ -112,12 +117,11 @@ export class SqlStoreResolver implements StoreResolver {
     if (!row) return null;
 
     /**
-     * A closed store is not served at all.
+     * A closed store is not served at all, and a paused one is suspended.
      *
-     * `paused` and `closed` are different from `password_protected`: the first
-     * two mean the store should not answer, the third means it answers with a
-     * password page. Conflating them would either serve a closed store's
-     * catalogue or hide a merchant's own preview.
+     * Both differ from `password_protected`, which answers with a password
+     * page. `paused` used to share that page, which told a visitor the shop was
+     * about to open and let anybody holding the password straight in.
      */
     const status = String(row.status ?? 'active');
     if (status === 'closed') return null;
@@ -131,7 +135,8 @@ export class SqlStoreResolver implements StoreResolver {
       theme: theme.source,
       primaryHost: await this.primaryHostFor(storeId),
       themeVersion: theme.versionRef,
-      closed: status === 'paused' || String(row.type) === 'password_protected',
+      closed: String(row.type) === 'password_protected',
+      suspended: status === 'paused',
       data: new SqlStorefrontData(this.executor, this.options.storefrontHost, this.dialect),
       /**
        * Absent when the platform cannot yet take submissions.
@@ -304,6 +309,14 @@ export class SqlStoreResolver implements StoreResolver {
       : new FilesystemThemeSource(`${this.options.themeRoot}/${reference}`);
 
     return { source, versionRef: reference };
+  }
+
+  /** Every hostname that found this store: its subdomain and each alias. */
+  forgetStore(storeId: string): void {
+    this.generation += 1;
+    for (const [host, entry] of this.cache) {
+      if (entry.store?.storeId === storeId) this.cache.delete(host);
+    }
   }
 
   /** Drops a cached resolution, for when a theme is published. */

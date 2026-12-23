@@ -211,7 +211,7 @@ test('a short secret is refused', () => {
 
 // --- the service -----------------------------------------------------------
 
-function harness(transport, isModuleAvailable) {
+function harness(transport, extra = {}) {
   const subs = new Map([['sub-1', subscription()]]);
   const rows = new Map();
 
@@ -219,7 +219,7 @@ function harness(transport, isModuleAvailable) {
     subs,
     rows,
     service: new WebhookDeliveryService({
-      isModuleAvailable,
+      isModuleAvailable: extra.isModuleAvailable,
       subscriptions: {
         listening: async (_store, eventType) =>
           [...subs.values()].filter((s) => s.eventType === eventType && s.status === 'active'),
@@ -231,9 +231,17 @@ function harness(transport, isModuleAvailable) {
         save: async (d) => void rows.set(d.id, { storeId: rows.get(d.id).storeId, delivery: d }),
         findById: async (id) => rows.get(id) ?? null,
         due: async () => [...rows.values()].filter((r) => r.delivery.status === 'pending'),
+        overdue: async () => [...rows.keys()],
+        reschedule: async (ids, at) => {
+          for (const id of ids) {
+            const row = rows.get(id);
+            rows.set(id, { ...row, delivery: { ...row.delivery, nextAttemptAt: at } });
+          }
+        },
       },
       transport,
       now: () => new Date('2026-01-01T00:00:00Z'),
+      isStoreSuspended: extra.isStoreSuspended,
     }),
   };
 }
@@ -380,7 +388,9 @@ test('an app-scoped endpoint hears only about its own app', () => {
 // --- modules a store does not have -------------------------------------------
 
 test('a module a store does not have delivers nothing, and its neighbour does', async () => {
-  const { service } = harness(undefined, async (store, id) => id !== 'catalog' || store === 'store-1');
+  const { service } = harness(undefined, {
+    isModuleAvailable: async (store, id) => id !== 'catalog' || store === 'store-1',
+  });
   const publish = (storeId) =>
     service.enqueue({
       storeId, moduleId: 'catalog', eventId: 'e', eventType: 'catalog.product.published',
@@ -391,7 +401,7 @@ test('a module a store does not have delivers nothing, and its neighbour does', 
 });
 
 test('without apps, a store’s own endpoint still hears and an app’s does not', async () => {
-  const { service, subs } = harness(undefined, async (_store, id) => id !== 'apps');
+  const { service, subs } = harness(undefined, { isModuleAvailable: async (_store, id) => id !== 'apps' });
   subs.set('sub-1', subscription({ appId: null }));
   subs.set('sub-app', subscription({ id: 'sub-app', appId: 'app-1' }));
   const count = await service.enqueue({
@@ -399,4 +409,39 @@ test('without apps, a store’s own endpoint still hears and an app’s does not
     occurredAt: new Date(), payload: { appId: 'app-1' },
   });
   assert.equal(count, 1);
+});
+
+// --- a suspended store -------------------------------------------------------
+
+const publish = (service, storeId, eventId) =>
+  service.enqueue({
+    storeId, eventId, eventType: 'catalog.product.published', occurredAt: new Date(), payload: {},
+  });
+
+test('a suspended store’s delivery is held untouched, and its neighbour’s is sent', async () => {
+  let suspended = true;
+  const { service, rows } = harness(
+    async (request) => (sent.push(request), { status: 200, error: null }),
+    { isStoreSuspended: async (storeId) => suspended && storeId === 'store-1' },
+  );
+  await publish(service, 'store-1', 'held');
+  await publish(service, 'store-2', 'sent');
+
+  assert.deepEqual(await service.drain(), { attempted: 1, delivered: 1, dead: 0 });
+  const held = [...rows.values()].find((row) => row.storeId === 'store-1').delivery;
+  assert.deepEqual([held.status, held.attempts], ['pending', 0]);
+
+  suspended = false;
+  assert.deepEqual(await service.drain(), { attempted: 1, delivered: 1, dead: 0 });
+});
+
+test('what a store had waiting leaves ten a minute, oldest first', async () => {
+  const { service, rows } = harness(async () => ({ status: 200, error: null }));
+  for (let index = 0; index < 23; index += 1) await publish(service, 'store-1', `e${index}`);
+
+  await service.spaceOut('store-1');
+  const minutes = [...rows.values()].map(
+    ({ delivery }) => (delivery.nextAttemptAt - new Date('2026-01-01T00:00:00Z')) / 60_000,
+  );
+  assert.deepEqual(minutes, [...Array(10).fill(0), ...Array(10).fill(1), ...Array(3).fill(2)]);
 });
