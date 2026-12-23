@@ -17,6 +17,7 @@
 
 import { cookies } from 'next/headers';
 
+import { SESSION_COOKIE } from '../../../lib/auth-entry';
 import { currentSession } from '../../../lib/stores';
 
 const API = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/2026-01/files`;
@@ -46,7 +47,7 @@ export async function POST(
   const target = replaces
     ? `${API}/files/${encodeURIComponent(replaces)}/content?version=${encodeURIComponent(asked.get('version') ?? '')}`
     : `${API}/uploads?name=${encodeURIComponent(asked.get('name') ?? '')}`;
-  const token = (await cookies()).get('df_session')?.value ?? '';
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
 
   try {
     const answer = await fetch(target, {

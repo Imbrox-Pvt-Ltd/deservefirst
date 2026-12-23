@@ -8,6 +8,7 @@
 
 import { cookies, headers } from 'next/headers';
 
+import { SESSION_COOKIE } from './auth-entry';
 import { withReadRetry } from './read-retry';
 import { translatorFor } from './server-translate';
 import type { ApiResponse } from './types';
@@ -148,7 +149,7 @@ export function isForbidden(error: unknown): boolean {
 async function sessionHeader(): Promise<Record<string, string>> {
   try {
     const jar = await cookies();
-    const session = jar.get('df_session');
+    const session = jar.get(SESSION_COOKIE);
     return session ? { cookie: `df_session=${session.value}` } : {};
   } catch {
     return {};
