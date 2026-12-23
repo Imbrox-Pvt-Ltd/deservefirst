@@ -31,3 +31,4 @@ export * from './store-time';
 export * from './public-name';
 export * from './custom-fields';
 export * from './content-types';
+export * from './field-index';
