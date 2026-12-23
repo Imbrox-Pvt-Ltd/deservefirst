@@ -31,7 +31,7 @@ export interface SettingsScreenProps {
    * them.
    */
   readonly storeDomain?: string;
-  /** Rows whose module this store does not have. */
+  /** Rows with nothing behind them for this store or this person. */
   readonly hiddenSections?: readonly string[];
   readonly children: ReactNode;
   onNavigate(sectionId: string): void;
@@ -73,9 +73,9 @@ export function SettingsScreen({
   const t = useTranslate();
   const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
   const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const sections = SETTINGS_NAV.filter(
-    (section) => !hiddenSections.includes(section.id) && matches(words(section)),
-  );
+  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && matches(words(row));
+  const sections = SETTINGS_NAV.filter(shown);
+  const organizationRows = SETTINGS_ORG_NAV.filter(shown);
 
   return (
     <Page fullWidth title={title} backAction={{ content: t('chrome.close'), onAction: onClose }}>
@@ -115,7 +115,7 @@ export function SettingsScreen({
                 />
               </Box>
 
-              {SETTINGS_ORG_NAV.filter((entry) => matches(words(entry))).map((entry) => (
+              {organizationRows.map((entry) => (
                 <SettingsNavItem
                   key={entry.id}
                   label={words(entry)}
@@ -156,7 +156,7 @@ export function SettingsScreen({
                 */}
               {term !== '' &&
               sections.length === 0 &&
-              !SETTINGS_ORG_NAV.some((entry) => matches(words(entry))) ? (
+              organizationRows.length === 0 ? (
                 <Box padding="200">
                   <Text as="p" tone="subdued" variant="bodySm">
                     {t('chrome.noSettingsMatch', { filter })}

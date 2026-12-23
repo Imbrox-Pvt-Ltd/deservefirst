@@ -2477,7 +2477,11 @@ export const EN: Catalogue = {
   'settings.general.phone': 'Store phone',
   'settings.general.defaults': 'Store defaults',
   'settings.general.timezone': 'Time zone',
-  'settings.general.timezone.help': 'Sets the time for when orders and analytics are recorded.',
+  'settings.general.timezone.help': 'The clock behind every date in your store, such as when a post goes live.',
+  'settings.general.timezone.search': 'Find a time zone',
+  'settings.general.timezone.search.example': 'Paris, Tokyo, Pacific…',
+  'settings.general.timezone.search.none': 'No time zone matches “{search}”.',
+  'settings.general.timezone.search.more': 'Showing {shown} of {total}. Type more to narrow it down.',
   'settings.general.language': 'Default language',
   'settings.general.currency': 'Store currency',
   'settings.general.currency.help':

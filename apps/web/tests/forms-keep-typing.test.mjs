@@ -146,7 +146,7 @@ test('saving one card of General keeps what is typed in the others', async () =>
   await act(() => field('settings.general.address.line1').onChange('New street'));
   await act(() => field('settings.general.phone').onChange('123'));
   api(({ body }) => ({ ...profile, ...body }));
-  const address = all('Button', (props) => props.children === 'settings.general.save')[3];
+  const address = all('Button', (props) => props.children === 'settings.general.save').at(-1);
   await act(() => address.onClick());
   assert.equal(field('settings.general.phone').value, '123');
 });

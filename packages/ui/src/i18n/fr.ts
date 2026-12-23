@@ -2056,8 +2056,11 @@ export const FR: Catalogue = {
   'settings.general.phone': 'Téléphone de la boutique',
   'settings.general.defaults': 'Valeurs par défaut',
   'settings.general.timezone': 'Fuseau horaire',
-  'settings.general.timezone.help':
-    'Définit l’heure à laquelle les commandes et les analyses sont enregistrées.',
+  'settings.general.timezone.help': 'L’horloge utilisée pour toutes les dates de votre boutique, par exemple la mise en ligne d’un article.',
+  'settings.general.timezone.search': 'Rechercher un fuseau horaire',
+  'settings.general.timezone.search.example': 'Paris, Tokyo, Pacifique…',
+  'settings.general.timezone.search.none': 'Aucun fuseau horaire ne correspond à « {search} ».',
+  'settings.general.timezone.search.more': '{shown} résultats affichés sur {total}. Précisez votre recherche.',
   'settings.general.language': 'Langue par défaut',
   'settings.general.currency': 'Devise de la boutique',
   'settings.general.currency.help':
