@@ -139,6 +139,7 @@ export function StoreAccess({
             <Text as="p" tone="subdued" variant="bodySm">
               {t(isOpen ? 'access.also.open' : 'access.also.private')}
             </Text>
+            {isOpen ? null : <Text as="p">{t('access.files')}</Text>}
           </BlockStack>
 
           <InlineStack>
@@ -210,13 +211,16 @@ export function StoreAccess({
         }}
         secondaryAction={{ content: t('preferences.cancel'), onAction: () => setAsking(null) }}
       >
-        <Text as="p">
-          {t(
-            asking === 'private' && !access.hasPassword && password === ''
-              ? 'access.confirm.private.noPassword'
-              : question.body,
-          )}
-        </Text>
+        <BlockStack gap="200">
+          <Text as="p">
+            {t(
+              asking === 'private' && !access.hasPassword && password === ''
+                ? 'access.confirm.private.noPassword'
+                : question.body,
+            )}
+          </Text>
+          {asking === 'private' ? <Text as="p">{t('access.files')}</Text> : null}
+        </BlockStack>
       </Modal>
     </div>
   );

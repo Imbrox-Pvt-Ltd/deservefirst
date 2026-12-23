@@ -417,7 +417,9 @@ export const EN: Catalogue = {
     'Nobody can visit your store. Set a password to let people you choose look around.',
   'access.also.open': 'Drafts and hidden pages stay hidden.',
   'access.also.private':
-    'Your feeds, sitemap and search are hidden too. Files open for anyone who has their direct link, and preview links you share work until they expire.',
+    'Your feeds, sitemap and search are hidden too. Preview links you share work until they expire.',
+  'access.files':
+    'A private store is closed to visitors, but anyone who has a file’s own address can open that file. Do not upload anything that must stay secret.',
   'access.open': 'Open store',
   'access.close': 'Make private',
   'access.save': 'Save password and message',

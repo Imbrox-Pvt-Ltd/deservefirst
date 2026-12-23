@@ -304,7 +304,9 @@ export const FR: Catalogue = {
     'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
   'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
   'access.also.private':
-    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.files':
+    'Une boutique privée est fermée aux visiteurs, mais toute personne qui a l’adresse d’un fichier peut ouvrir ce fichier. Ne téléversez rien qui doive rester secret.',
   'access.open': 'Ouvrir la boutique',
   'access.close': 'Rendre privée',
   'access.save': 'Enregistrer le mot de passe et le message',
