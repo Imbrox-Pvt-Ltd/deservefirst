@@ -297,8 +297,20 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     await add('d', 's2', 'ada@visitor.test', 'Newsletter sign-up', 4000);
     await add('e', 's1', 'ada@visitor.test', 'Newsletter sign-up, how do I leave?', 5000);
     await add('f', 's1', 'bob@visitor.test', 'Newsletter sign-up', 6000, 'Bob');
+    // Folio was reworded. An address left before its shop upgraded says the old
+    // words, and one left after, the words the theme sends today.
+    for (const [locale, was] of [['en.default', 'Newsletter sign-up'], ['fr', 'Inscription à la newsletter']]) {
+      const theme = JSON.parse(readFileSync(`${ROOT}/tools/platform-cli/blog-theme/locales/${locale}.json`, 'utf8'));
+      assert.notEqual(theme.newsletter.message, was);
+      await add(`${locale}-was`, 's3', `${locale}-was@x.test`, was, 1000);
+      await add(`${locale}-now`, 's3', `${locale}-now@x.test`, theme.newsletter.message, 1000);
+    }
     const sql = readFileSync(`${ROOT}/migrations/0018_contact_messages_subscribers.sql`, 'utf8').replace(/^--.*$/gm, '');
     for (const statement of sql.split(';').filter((part) => part.trim())) await pool.query(statement);
+
+    const [folio] = await pool.query("SELECT status FROM contact_messages WHERE store_id = 's3'");
+    assert.deepEqual(folio.map((row) => row.status), Array(4).fill('subscribed'), 'every wording the theme has had');
+    await pool.query("DELETE FROM contact_messages WHERE store_id = 's3'");
 
     const rows = await stored();
     assert.equal(rows.length, 6, 'no row is removed');
