@@ -13,6 +13,7 @@ import { cookies } from 'next/headers';
 
 import { SESSION_COOKIE } from '../../../../../lib/auth-entry';
 import { subscribersPath } from '../../../../../lib/messages';
+import { visitorHeaders } from '../../../../../lib/request-facts';
 import { currentSession } from '../../../../../lib/stores';
 
 const API = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/2026-01/storefront/contact-messages/subscribers.csv`;
@@ -40,7 +41,7 @@ export async function GET(
   try {
     const language = session.locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en';
     const answer = await fetch(`${API}?language=${language}`, {
-      headers: { cookie: `df_session=${token}`, 'x-store-handle': handle },
+      headers: { cookie: `df_session=${token}`, 'x-store-handle': handle, ...(await visitorHeaders()) },
       cache: 'no-store',
     });
     if (!answer.ok || !answer.body) return failed;

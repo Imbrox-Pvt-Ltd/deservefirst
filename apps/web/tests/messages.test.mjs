@@ -85,3 +85,26 @@ test('a row in the list opens its message', () => {
   const page = readFileSync(new URL('../app/store/[handle]/messages/page.tsx', import.meta.url), 'utf8');
   assert.ok(!page.includes('rowsOpen={false}'), 'the detail screen exists, so rows lead to it');
 });
+
+test('the export asks as this store, and only when this admin and this store ask', async () => {
+  const { GET } = source('app/store/[handle]/messages/export/route.ts');
+  const session = { storeId: 's', locale: 'fr-CA', stores: [{ id: 's', handle: 'shop' }, { id: 'o', handle: 'other' }] };
+  api(() => session);
+  const answer = globalThis.fetch;
+  const files = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('subscribers.csv')) return answer(url, init);
+    files.push([new URL(url).search, new Headers(init.headers).get('x-store-handle')]);
+    return new Response('a,b');
+  };
+  const ask = (handle, site) =>
+    GET(new Request('http://localhost/x', { headers: site ? { 'sec-fetch-site': site } : {} }), { params: Promise.resolve({ handle }) });
+
+  assert.equal((await ask('shop', 'cross-site')).status, 403);
+  assert.equal((await ask('other', 'same-origin')).headers.get('location'), '/store/other/messages?savedViewId=subscribers&export=failed');
+  assert.deepEqual(files, []);
+  const file = await ask('shop', 'same-origin');
+  assert.equal(await file.text(), 'a,b');
+  assert.equal(file.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(files, [['?language=fr', 'shop']]);
+});

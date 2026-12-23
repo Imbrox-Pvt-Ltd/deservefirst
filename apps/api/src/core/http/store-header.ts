@@ -57,3 +57,27 @@ export function storeHeaderRefusal(input: StoreHeaderCheck): StoreHeaderRefusal 
       'store: authority comes from the session.',
   };
 }
+
+/** The store, by handle, that the page a person is looking at was opened for. */
+export const OPENED_STORE_HEADER = 'x-store-handle';
+
+/**
+ * The page is open on one store and the session has moved to another.
+ *
+ * A session holds one store, and opening a second in another tab moves it for
+ * both. Refused rather than sent to the page's store: moving the session back
+ * would break the other tab the same way, and deciding the store per request
+ * would let a header choose it.
+ */
+export class OtherStoreError extends Error {
+  readonly status = 412;
+  readonly code = 'precondition_failed';
+  readonly reason = 'error.otherStore';
+  readonly params: Readonly<Record<string, string>>;
+
+  constructor(opened: string) {
+    super(`This page is open on "${opened}", and the session is now in another store. Nothing was done.`);
+    this.name = 'OtherStoreError';
+    this.params = { store: opened };
+  }
+}

@@ -3884,5 +3884,7 @@ export const EN: Catalogue = {
   'cms.save.otherStore':
     'You are now signed in to another store, so nothing was created. Open this store again, then try again. Everything you typed is still here.',
   'cms.save.serverError': 'Something went wrong on the server. Everything you typed is still here.',
+  'error.otherStore':
+    'This page is open on {store}, but another store is now open in this browser. Nothing was done. Copy anything you typed, then reload this page to return to {store}.',
   'error.rateLimited': 'Too many requests in a short time. Wait {seconds} s, then try again.',
 };
