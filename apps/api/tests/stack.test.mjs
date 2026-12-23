@@ -51,6 +51,12 @@ const WRITING_SUITES = [
     note: 'DF_STORE_ORIGIN',
   },
   {
+    file: 'apps/api/tests/seed-collections.e2e.test.mjs',
+    unset: ['DF_STORE_ORIGIN'],
+    helper: 'storeOrigin',
+    note: 'DF_STORE_ORIGIN',
+  },
+  {
     file: 'apps/api/tests/mysql-integration.test.mjs',
     unset: ['DATABASE_URL', 'DF_TEST_DATABASE_URL'],
     helper: 'worktreeDatabase',
