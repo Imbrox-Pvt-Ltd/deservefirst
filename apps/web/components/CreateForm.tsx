@@ -20,6 +20,7 @@ import { createRecord } from '../app/actions/create';
 import { CREATE_FORMS, type CreateField, type CreateKind } from '../lib/create-forms';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { createWords, wordsFor } from '../lib/declared-words';
 
 export interface CreateFormProps {
   readonly kind: CreateKind;
@@ -74,10 +75,10 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
 
   return (
     <Page
-      title={spec.title}
+      title={t(spec.labelKey)}
       backAction={{ onAction: () => go(spec.listPath(handle)) }}
       primaryAction={{
-        content: spec.submitLabel,
+        content: wordsFor(t, `createForm.${kind}.submit`, spec.submitLabel),
         // Associated with the form below, so Enter in any field saves. The
         // button sits in the page header and is therefore not inside the form.
         formId: FORM_ID,
@@ -87,7 +88,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
         disabled: missing.length > 0,
         onAction: submit,
       }}
-      secondaryActions={[{ content: 'Cancel', onAction: () => go(spec.listPath(handle)) }]}
+      secondaryActions={[{ content: t('createForm.cancel'), onAction: () => go(spec.listPath(handle)) }]}
     >
       <Layout>
         <Layout.Section>
@@ -114,7 +115,9 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
                     const value = values[field.name] ?? '';
                     const onChange = (next: string) =>
                       setValues((current) => ({ ...current, [field.name]: next }));
-                    const label = field.required ? `${field.label} (required)` : field.label;
+                    const name = createWords(t, kind, field.name, field.label) ?? '';
+                    const label = field.required ? t('field.required', { label: name }) : name;
+                    const helpText = createWords(t, kind, `${field.name}.help`, field.helpText);
 
                     if (field.kind === 'select') {
                       const options = optionsFor(field);
@@ -125,7 +128,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
                           helpText={
                             options.length === 0
                               ? t('createForm.help.empty')
-                              : field.helpText
+                              : helpText
                           }
                           options={options as { label: string; value: string }[]}
                           value={value}
@@ -139,8 +142,8 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
                       <TextField
                         key={field.name}
                         label={label}
-                        helpText={field.helpText}
-                        placeholder={field.placeholder}
+                        helpText={helpText}
+                        placeholder={createWords(t, kind, `${field.name}.example`, field.placeholder)}
                         value={value}
                         autoComplete="off"
                         disabled={pending}

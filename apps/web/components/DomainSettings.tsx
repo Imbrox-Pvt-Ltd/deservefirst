@@ -150,8 +150,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
                * Said plainly, because it is the reassurance that makes somebody
                * willing to try the rest of this screen.
                */}
-              This store’s own address. It always works and cannot be removed
-              {primary ? `, and it now redirects to ${primary.host}.` : '.'}
+              {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
             </Text>
           </BlockStack>
         </BlockStack>

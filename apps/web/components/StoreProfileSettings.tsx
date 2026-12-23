@@ -284,7 +284,7 @@ export function StoreProfileSettings({
             </InlineStack>
           ) : (
             <Text as="p" tone="subdued" variant="bodySm">
-              Your seat can see these but not change them.
+              {t('settings.general.readOnly')}
             </Text>
           )}
         </BlockStack>

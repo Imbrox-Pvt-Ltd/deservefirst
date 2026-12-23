@@ -83,10 +83,10 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         ) : undefined
       }
       backAction={{ content: definition.name, onAction: () => go(backPath) }}
-      primaryAction={{ content: entry ? 'Save' : 'Create', loading: pending, onAction: submit }}
+      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, onAction: submit }}
       secondaryActions={
         entry
-          ? [{ content: entry.status === 'published' ? 'Unpublish' : 'Publish', onAction: toggleStatus }]
+          ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: toggleStatus }]
           : []
       }
     >
@@ -99,7 +99,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
             <Text as="p">{error}</Text>
             {conflict ? (
               <Box paddingBlockStart="200">
-                <Button onClick={() => router.refresh()}>Reload</Button>
+                <Button onClick={() => router.refresh()}>{t('page.reload')}</Button>
               </Box>
             ) : null}
           </Banner>
@@ -138,7 +138,8 @@ function FieldInput({
   disabled: boolean;
   onChange: (value: unknown) => void;
 }) {
-  const label = field.required ? `${field.name} (required)` : field.name;
+  const t = useTranslate();
+  const label = field.required ? t('field.required', { label: field.name }) : field.name;
   const help = field.description ?? undefined;
 
   if (field.type === 'boolean') {

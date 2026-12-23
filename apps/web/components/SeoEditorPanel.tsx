@@ -131,7 +131,7 @@ export function SeoEditorPanel({
 
   const counter = (value: string, limit: number, fallbackLength: number) => {
     const length = value.trim() === '' ? fallbackLength : value.length;
-    return `${length} of about ${limit} characters`;
+    return t('page.seo.count', { used: length, max: limit });
   };
 
   return (
@@ -167,7 +167,7 @@ export function SeoEditorPanel({
                 {seo.preview.title || untitled}
               </Text>
               <Text as="p" variant="bodySm" tone="subdued">
-                {seo.preview.description || 'No description — search engines will pick one.'}
+                {seo.preview.description || t('page.seo.noDescription')}
               </Text>
             </BlockStack>
           </Box>

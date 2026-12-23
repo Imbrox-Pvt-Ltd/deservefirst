@@ -39,6 +39,7 @@ import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import type { ProductTranslationsDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { policyWords } from '../lib/declared-words';
 
 export interface PolicyDto {
   readonly id: string;
@@ -128,6 +129,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
 
           {policies.map((policy) => {
             const editing = open === policy.policyType;
+            const words = policyWords(t, policy);
             const changed = bodyOf(policy) !== policy.body;
 
             return (
@@ -136,7 +138,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                   <BlockStack gap="50">
                     <InlineStack gap="200" blockAlign="center">
                       <Text as="h3" variant="headingSm">
-                        {policy.title}
+                        {words.title}
                       </Text>
                       {policy.published ? (
                         <Badge tone="success">{t('settings.policies.published')}</Badge>
@@ -145,7 +147,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       )}
                     </InlineStack>
                     <Text as="p" tone="subdued" variant="bodySm">
-                      {policy.purpose}
+                      {words.purpose}
                     </Text>
                     {/* The address a theme and a checkout point at. */}
                     <Text as="p" tone="subdued" variant="bodyXs">
@@ -170,7 +172,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                   <div hidden={!editing}>
                   <BlockStack gap="200">
                     <TextField
-                      label={t('settings.policies.bodyLabel', { policy: policy.title })}
+                      label={t('settings.policies.bodyLabel', { policy: words.title })}
                       labelHidden
                       value={bodyOf(policy)}
                       multiline={10}

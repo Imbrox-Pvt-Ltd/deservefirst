@@ -58,6 +58,7 @@ import {
 import type { Translator } from '@deservefirst/ui';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { settingGroup, settingWords } from '../lib/declared-words';
 
 export interface StoreSettingsProps {
   readonly handle: string;
@@ -126,6 +127,8 @@ export interface StoreSettingsProps {
  * screen.
  */
 const SHARED_DEFAULTS_GROUP = 'Store defaults';
+
+const SELLING_POLICIES = new Set(['refund', 'shipping', 'subscription']);
 
 export function StoreSettings({
   handle,
@@ -292,30 +295,18 @@ export function StoreSettings({
       ) : null}
 
       {section === 'policies' ? (
-        <PolicySettings handle={handle} policies={policies} canManage={canManageContent} />
+        <PolicySettings
+          handle={handle}
+          // A policy about orders is only for a store that takes them, or one that wrote it.
+          policies={policies.filter(
+            (policy) => sells || policy.published || !SELLING_POLICIES.has(policy.policyType),
+          )}
+          canManage={canManageContent}
+        />
       ) : null}
 
       {section === 'domains' ? (
         <DomainSettings handle={handle} domains={domains} platformHost={platformHost} />
-      ) : null}
-
-      {section === 'notifications' ? (
-        <SettingsCard title={t('settings.section.notifications')}>
-          {/**
-            * What a merchant came here for, and what is actually here.
-            *
-            * The reference's Notifications is customer email — order
-            * confirmations, shipping updates. This install has none of that and
-            * has webhooks instead, which is a developer's surface wearing a
-            * merchant's label. Saying so costs a sentence; not saying so costs
-            * somebody twenty minutes looking for a template that is not there.
-            */}
-          <Text as="p" tone="subdued">
-            Customer emails — order confirmations, shipping updates — are not part of this
-            install yet. What is here is webhooks: the platform telling another system when
-            something happens in this store.
-          </Text>
-        </SettingsCard>
       ) : null}
 
       {section === 'notifications' ? (
@@ -359,7 +350,7 @@ export function StoreSettings({
           // Already rendered inside the store's own defaults card above.
           .filter(([group]) => !(section === 'general' && profile && group === SHARED_DEFAULTS_GROUP))
           .map(([group, groupFields]) => (
-          <SettingsCard key={group} title={group}>
+          <SettingsCard key={group} title={settingGroup(t, group)}>
             <BlockStack gap="300">
               {groupFields.map((field) => (
                 <SettingField
@@ -413,8 +404,7 @@ function SettingField({
   onReset(): void;
 }) {
   const t = useTranslate();
-  const contributedBy =
-    field.moduleId === 'core' ? undefined : `Contributed by the ${field.moduleId} module`;
+  const words = settingWords(t, field);
   const source = resolved?.source ?? 'default';
 
   // A field with no resolved entry is not backed by the settings chain at all —
@@ -437,14 +427,12 @@ function SettingField({
     </Text>
   );
 
-  const help = field.description ?? contributedBy;
-
   if (field.kind === 'boolean') {
     return (
       <BlockStack gap="150">
         <Checkbox
-          label={field.label}
-          helpText={help}
+          label={words.label}
+          helpText={words.help}
           checked={Boolean(value)}
           disabled={pending || !managed}
           // A checkbox has no blur, so the change IS the commit.
@@ -458,13 +446,13 @@ function SettingField({
     );
   }
 
-  if (field.kind === 'select' && field.options) {
+  if (field.kind === 'select' && words.options) {
     return (
       <BlockStack gap="150">
         <Select
-          label={field.label}
-          helpText={help}
-          options={[...field.options]}
+          label={words.label}
+          helpText={words.help}
+          options={words.options}
           value={String(value)}
           disabled={pending || !managed}
           onChange={(next) => {
@@ -480,8 +468,8 @@ function SettingField({
   return (
     <BlockStack gap="150">
       <TextField
-        label={field.label}
-        helpText={help}
+        label={words.label}
+        helpText={words.help}
         autoComplete="off"
         type={field.kind === 'number' ? 'number' : 'text'}
         value={String(value)}

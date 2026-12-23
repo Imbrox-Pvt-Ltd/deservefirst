@@ -1,0 +1,47 @@
+/**
+ * Web · lib/declared-words.ts
+ * Words that arrive in English with the data, in the reader's language.
+ *
+ * A module's manifest and the API's policy list describe themselves in one
+ * language. Each has a stable id, so the catalogue is asked by that id, and a
+ * module it has never heard of still shows the words it came with.
+ * Layer: web/lib.
+ */
+
+import type { SettingDto } from './types';
+
+type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;
+
+export function wordsFor(t: Translate, key: string, declared: string): string {
+  const words = t(key);
+  return words === key ? declared : words;
+}
+
+const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+export const settingGroup = (t: Translate, group: string): string =>
+  wordsFor(t, `settings.group.${slug(group)}`, group);
+
+export function settingWords(t: Translate, field: SettingDto) {
+  const key = `settings.field.${field.key}`;
+  return {
+    label: wordsFor(t, `${key}.label`, field.label),
+    help: field.description ? wordsFor(t, `${key}.help`, field.description) : undefined,
+    options: field.options?.map((option) => ({
+      value: option.value,
+      label: wordsFor(t, `${key}.${option.value}`, option.label),
+    })),
+  };
+}
+
+export const policyWords = (
+  t: Translate,
+  policy: { readonly policyType: string; readonly title: string; readonly purpose: string },
+) => ({
+  title: wordsFor(t, `policy.${policy.policyType}.title`, policy.title),
+  purpose: wordsFor(t, `policy.${policy.policyType}.purpose`, policy.purpose),
+});
+
+/** What a create form says about one of its fields, or nothing it never said. */
+export const createWords = (t: Translate, kind: string, part: string, declared?: string) =>
+  declared === undefined ? undefined : wordsFor(t, `createForm.${kind}.${part}`, declared);

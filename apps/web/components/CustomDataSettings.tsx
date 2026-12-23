@@ -30,28 +30,16 @@ export function CustomDataSettings({
     <SettingsCard title={t('page.customData')}>
       <BlockStack gap="300">
         <Text as="p" tone="subdued" variant="bodySm">
-          Metaobjects are content types you define yourself — an author, a size guide, a
-          stockist. Defining one never migrates the database: the shape is data, so a new type
-          is a row rather than a deployment.
+          {t('settings.customData.lead')}
         </Text>
 
         <Text as="p">
           {definitionCount === 0
-            ? 'No content types are defined yet.'
+            ? t('settings.customData.none')
             : definitionCount === 1
-              ? '1 content type is defined.'
-              : `${definitionCount} content types are defined.`}{' '}
-          <Link url={`/store/${handle}/content/metaobjects`}>Manage content types</Link>
-        </Text>
-
-        <Text as="p" tone="subdued" variant="bodySm">
-          {/**
-            * Said plainly rather than implied by an absence: metafields on
-            * products and customers are a separate surface and are not built,
-            * and a merchant who came here for those should not have to guess.
-            */}
-          Metafield definitions for products, customers and orders are not part of this install
-          yet — only metaobjects.
+              ? t('settings.customData.one')
+              : t('settings.customData.many', { count: definitionCount })}{' '}
+          <Link url={`/store/${handle}/content/metaobjects`}>{t('settings.customData.manage')}</Link>
         </Text>
       </BlockStack>
     </SettingsCard>
