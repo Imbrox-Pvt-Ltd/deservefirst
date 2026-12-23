@@ -17,6 +17,7 @@
 
 import { cookies } from 'next/headers';
 
+import { sendUpload } from '../../../lib/send-upload';
 import { currentSession } from '../../../lib/stores';
 
 const API = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/2026-01/files`;
@@ -49,15 +50,13 @@ export async function POST(
   const token = (await cookies()).get('df_session')?.value ?? '';
 
   try {
-    const answer = await fetch(target, {
-      method: replaces ? 'PUT' : 'POST',
-      headers: { 'content-type': 'application/octet-stream', cookie: `df_session=${token}` },
-      body: request.body,
-      // Required by the runtime for a streamed body, and missing from its types.
-      duplex: 'half',
-      cache: 'no-store',
-    } as RequestInit);
-    return new Response(await answer.text(), {
+    const answer = await sendUpload(
+      target,
+      replaces ? 'PUT' : 'POST',
+      { 'content-type': 'application/octet-stream', cookie: `df_session=${token}` },
+      request.body,
+    );
+    return new Response(answer.text, {
       status: answer.status,
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
     });
