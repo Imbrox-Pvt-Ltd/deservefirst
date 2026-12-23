@@ -13,7 +13,7 @@
   <div class="post-card-text">
     <{{ heading | default: 'h3' }} class="post-card-title" dir="auto"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></{{ heading | default: 'h3' }}>
     <p class="post-meta">{% render 'date', date: article.published_at %}{% if article.author != blank %} <span>{{ article.author | escape }}</span>{% endif %}</p>
-    {%- assign summary = article.summary | truncatewords: 30, '…' -%}
+    {%- assign summary = article.summary | truncatewords: 30, '…' | replace: '...…', '…' | replace: '.…', '…' | replace: ',…', '…' -%}
     {%- if summary != blank %}<p class="post-card-summary" dir="auto">{{ summary | escape }}</p>{% endif %}
   </div>
 </li>
