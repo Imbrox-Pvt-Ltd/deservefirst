@@ -10,7 +10,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 
 import { Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui';
 
@@ -24,6 +24,7 @@ export function ConfirmDelete({
   run,
   onClose,
   onDone,
+  remedy,
 }: {
   open: boolean;
   title: string;
@@ -31,6 +32,8 @@ export function ConfirmDelete({
   run(): Promise<ContentResult<unknown>>;
   onClose(): void;
   onDone(): void;
+  /** A way out of a refusal, offered under it. Pressing Delete again uses it. */
+  remedy?(refusal: Refusal): ReactNode;
 }) {
   const t = useTranslate();
   const text = useRefusalText();
@@ -69,7 +72,7 @@ export function ConfirmDelete({
             </Banner>
           ) : null}
         </div>
-        <Text as="p">{body}</Text>
+        {refusal && remedy ? remedy(refusal) : <Text as="p">{body}</Text>}
       </BlockStack>
     </Modal>
   );

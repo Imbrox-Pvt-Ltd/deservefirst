@@ -7,7 +7,7 @@
  * Used for a blog nobody has saved yet as well, so adding one and editing one
  * are the same form. Moving the address moves every post under it, so the form
  * says what happens to the old ones. A blog that still has posts cannot be
- * deleted, and the refusal says how many are in the way.
+ * deleted until they are moved: the refusal says how many, and offers where to.
  * Layer: web.
  */
 
@@ -54,6 +54,7 @@ export function BlogDetail({
   seo,
   templates,
   translations,
+  others = [],
 }: {
   handle: string;
   /** Null for a blog nobody has saved yet. */
@@ -61,6 +62,8 @@ export function BlogDetail({
   seo?: PageSeoDto | null;
   templates: readonly string[];
   translations?: ProductTranslationsDto | null;
+  /** The store's other blogs, where this one's posts could go. */
+  others?: readonly BlogRecord[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -71,6 +74,7 @@ export function BlogDetail({
   const [form, setForm] = useState(base);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [moveTo, setMoveTo] = useState('');
   const [redirects, setRedirects] = useState({ blog: false, posts: false });
 
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
@@ -218,8 +222,25 @@ export function BlogDetail({
         open={deleting}
         title={t('cms.blogs.delete.title', { title: record?.title ?? '' })}
         body={t('cms.blogs.delete.body')}
-        run={() => deleteBlog(handle, record!.id)}
-        onClose={() => setDeleting(false)}
+        run={() => deleteBlog(handle, record!.id, moveTo || undefined)}
+        remedy={(refused) =>
+          refused.reason === 'blog.delete.hasPosts' && others.length > 0 ? (
+            <Select
+              label={t('cms.blogs.move')}
+              value={moveTo}
+              onChange={setMoveTo}
+              helpText={t('cms.blogs.move.help')}
+              options={[
+                { value: '', label: t('cms.blogs.move.choose') },
+                ...others.map((other) => ({ value: other.id, label: other.title })),
+              ]}
+            />
+          ) : null
+        }
+        onClose={() => {
+          setMoveTo('');
+          setDeleting(false);
+        }}
         onDone={() => {
           guard.release();
           router.push(list);

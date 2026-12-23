@@ -76,11 +76,10 @@ export interface ContentResult<T> {
 // --- redirects ---------------------------------------------------------------
 
 /**
- * Whether the API reads `createRedirect` and `createPostRedirects`.
+ * Whether the screens offer `createRedirect` and `createPostRedirects`.
  *
- * Off until it does: today every changed address leaves a redirect whatever is
- * sent, so a checkbox would be a control that changes nothing. The screens say
- * that in a sentence instead. Turning this on shows the choices and sends them.
+ * On, because the API reads both. Off, every changed address leaves a redirect
+ * and the screens say so in a sentence.
  */
 export const REDIRECT_CHOICE_READY = false;
 

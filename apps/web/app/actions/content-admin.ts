@@ -153,9 +153,16 @@ export async function saveBlog(
   }
 }
 
-export async function deleteBlog(handle: string, id: string): Promise<ContentResult<true>> {
+/** `moveTo` files the posts under another blog first; without it they block the delete. */
+export async function deleteBlog(
+  handle: string,
+  id: string,
+  moveTo?: string,
+): Promise<ContentResult<true>> {
   try {
-    await send(`/content/blogs/${id}`, 'DELETE');
+    const query = moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : '';
+    await send(`/content/blogs/${id}${query}`, 'DELETE');
+    revalidatePath(storePaths.articles(handle));
     revalidatePath(`/store/${handle}/content/blogs`);
     return { ok: true, data: true };
   } catch (error) {
