@@ -81,9 +81,11 @@ export interface FilesLibraryProps {
   readonly usedInChoices: readonly LibraryView['usedIn'][];
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
+  /** A private store hides its pages, not its files. */
+  readonly storeIsPrivate: boolean;
 }
 
-export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage }: FilesLibraryProps) {
+export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage, storeIsPrivate }: FilesLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -168,6 +170,11 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
     >
       <DropArea disabled={!canManage} onFiles={queue.add}>
         <BlockStack gap="300">
+          {storeIsPrivate ? (
+            <Banner tone="info" title={t('access.banner.title')}>
+              <Text as="p">{t('access.files')}</Text>
+            </Banner>
+          ) : null}
           {error ? (
             <Banner tone="critical" onDismiss={() => setError(null)}>
               {error}
