@@ -12,23 +12,13 @@
 import { ErrorState } from '../../../../components/ErrorState';
 import { ThemeLibrary, type ThemeDto } from '../../../../components/ThemeLibrary';
 import { apiFetch, refusal } from '../../../../lib/api';
-import { currentSession } from '../../../../lib/stores';
 
 export default async function ThemesPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
-    const [response, session] = await Promise.all([
-      apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes'),
-      currentSession().catch(() => null),
-    ]);
-    return (
-      <ThemeLibrary
-        handle={handle}
-        locale={session?.locale ?? 'en'}
-        themes={response.data.themes}
-      />
-    );
+    const response = await apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes');
+    return <ThemeLibrary handle={handle} themes={response.data.themes} />;
   } catch (error) {
     return (
       <ErrorState

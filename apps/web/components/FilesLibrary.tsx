@@ -54,6 +54,7 @@ import { DeleteFiles } from './DeleteFiles';
 import { FileDetails } from './FileDetails';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useUploads } from './use-uploads';
+import { useStoreTime } from './StoreTime';
 
 const TABS = [
   { id: 'ready', key: 'files.tab.all' },
@@ -136,7 +137,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
     sorted: view.sort === ascending ? ('asc' as const) : view.sort === descending ? ('desc' as const) : null,
     onSort: () => go({ sort: view.sort === descending ? ascending : descending }),
   });
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const when = useStoreTime();
   const nameButton = (id: string, name: string) => (
     <Button variant="tertiary" size="slim" textAlign="left" onClick={() => setOpen(id)}>
       {name}
@@ -256,7 +257,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
                       </InlineStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{file.alt || '—'}</IndexTable.Cell>
-                    <IndexTable.Cell>{dates.format(new Date(file.createdAt))}</IndexTable.Cell>
+                    <IndexTable.Cell>{when(file.createdAt)}</IndexTable.Cell>
                     <IndexTable.Cell>{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
                     <IndexTable.Cell>
                       <CopyLink url={file.url} name={file.name} />

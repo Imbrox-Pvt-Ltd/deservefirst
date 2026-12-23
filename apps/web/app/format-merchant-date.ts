@@ -1,31 +1,32 @@
 /**
  * Web · app/format-merchant-date.ts
- * A calendar date in the reader's locale.
+ * Every date the admin shows, in the reader's language and the right zone.
  *
- * `toLocaleDateString()` with no locale uses the SERVER's, which on this
- * platform is `en-US` — so a French seat read `12/21/2026` under a heading
- * that already said « Attendu le ». `EntityList` prints a date column as the
- * wire wrote it, which is an ISO timestamp. Both surfaces are route-owned:
- * the page is what hands the list its rows, and the detail is what formats
- * the one date the receiving screen shows.
+ * There are two kinds. A MOMENT — when a comment was left, a theme saved — is
+ * shown on the store's clock: pass its zone. A CALENDAR DATE — the day a
+ * delivery is due, a gift card ends — is stored as midnight UTC and has no
+ * zone: pass none, or the day would move for anybody west of Greenwich.
  *
- * UTC, because these values are stored as midnight UTC. Formatting in the
- * server's zone would move the calendar day for anybody west of Greenwich.
+ * `toLocaleDateString()` with neither uses the SERVER's language and zone, so a
+ * French reader got `12/21/2026`, and the browser then drew something else.
  * Layer: web.
  */
 
-export function formatMerchantDate(value: unknown, locale: string): string | null {
+import { formatStoreTime } from '@deservefirst/contracts';
+
+export interface DateOptions {
+  /** The store's zone, for a moment. */
+  readonly timeZone?: string;
+  readonly withTime?: boolean;
+}
+
+export function formatMerchantDate(
+  value: unknown,
+  locale: string,
+  { timeZone = 'UTC', withTime = false }: DateOptions = {},
+): string | null {
   if (value === null || value === undefined || value === '') return null;
-
-  const date = new Date(String(value));
-  if (Number.isNaN(date.getTime())) return String(value);
-
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
+  return formatStoreTime(String(value), { timeZone, locale, withTime }) ?? String(value);
 }
 
 /** The same formatter, applied to one field of every list row. */
@@ -33,9 +34,10 @@ export function withMerchantDates<T extends Record<string, unknown>>(
   rows: readonly T[],
   field: string,
   locale: string,
+  options?: DateOptions,
 ): T[] {
   return rows.map((row) => {
-    const formatted = formatMerchantDate(row[field], locale);
+    const formatted = formatMerchantDate(row[field], locale, options);
     return formatted === null ? row : { ...row, [field]: formatted };
   });
 }

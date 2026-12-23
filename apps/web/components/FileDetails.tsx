@@ -30,6 +30,7 @@ import { failureText, isPicture, isRaster, sizeText, type FileDetailDto, type Me
 import { uploadFileBytes } from '../lib/upload-file';
 import { CopyLink } from './CopyLink';
 import { UploadButton, UsageList } from './FileParts';
+import { useStoreTime } from './StoreTime';
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -54,6 +55,7 @@ export function FileDetails({
   readonly onDelete: (id: string) => void;
 }) {
   const t = useTranslate();
+  const when = useStoreTime();
   const [file, setFile] = useState<FileDetailDto | null>(null);
   const [name, setName] = useState('');
   const [alt, setAlt] = useState('');
@@ -189,7 +191,7 @@ export function FileDetails({
                     file.mimeType,
                     file.width && file.height ? `${file.width} × ${file.height}` : null,
                     sizeText(file.sizeBytes, locale),
-                    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(file.createdAt)),
+                    when(file.createdAt),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

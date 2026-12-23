@@ -35,6 +35,7 @@ import {
 } from '@deservefirst/ui';
 
 import { createDiscount, setDiscountStatus } from '../app/actions/discounts';
+import { useCalendarDate } from './StoreTime';
 
 export interface DiscountDto {
   readonly id: string;
@@ -69,6 +70,7 @@ export function DiscountsList({
   readonly canManage: boolean;
 }) {
   const t = useTranslate();
+  const day = useCalendarDate();
   const router = useRouter();
   const [code, setCode] = useState('');
   const [kind, setKind] = useState('percentage');
@@ -163,7 +165,7 @@ export function DiscountsList({
                           {describes(discount)}
                           {discount.endsAt
                             ? ` · ${t('discounts.until', {
-                                date: new Date(discount.endsAt).toLocaleDateString(),
+                                date: day(discount.endsAt),
                               })}`
                             : ''}
                         </Text>

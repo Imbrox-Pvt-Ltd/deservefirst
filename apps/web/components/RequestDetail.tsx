@@ -27,6 +27,7 @@ import { useState, useTransition } from 'react';
 
 import { DetailScreen, useTranslate, type DetailSection } from '@deservefirst/ui';
 import { ExtensionHost } from './ExtensionHost';
+import { useStoreTime } from './StoreTime';
 
 import {
   acceptRequest,
@@ -66,6 +67,7 @@ export function RequestDetail({
 }) {
   const router = useRouter();
   const t = useTranslate();
+  const when = useStoreTime();
   const [current, setCurrent] = useState(request);
   const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
@@ -180,7 +182,7 @@ export function RequestDetail({
         <Text as="p" tone="subdued" variant="bodySm">{current.contactEmail ?? t('request.buyer.noEmail')}</Text>
         {current.submittedAt && (
           <Text as="p" tone="subdued" variant="bodySm">
-            {t('request.buyer.submitted', { date: String(current.submittedAt).slice(0, 10) })}
+            {t('request.buyer.submitted', { date: when(current.submittedAt) })}
           </Text>
         )}
       </BlockStack>

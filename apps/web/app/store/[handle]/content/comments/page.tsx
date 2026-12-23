@@ -12,7 +12,8 @@ import { CommentsList } from '../../../../../components/CommentsList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
-import { currentSession, listQueryFrom } from '../../../../../lib/stores';
+import { screenSession, storeClock } from '../../../../../lib/store-clock';
+import { listQueryFrom } from '../../../../../lib/stores';
 import { formatMerchantDate } from '../../../../format-merchant-date';
 
 const view = (id: string, name: string, query: string, position: number): SavedView => ({
@@ -35,8 +36,6 @@ export default async function CommentsPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams);
-  const session = await currentSession();
-  const locale = session?.locale ?? 'en';
 
   /**
    * A tab narrows whatever is already filtered. The shared helper drops the
@@ -49,6 +48,7 @@ export default async function CommentsPage({
   const filteredPost = /(?:^|\s)postId:"?([^\s"]+)/.exec(typed)?.[1];
 
   try {
+    const [session, clock] = await Promise.all([screenSession(), storeClock()]);
     const response = await apiFetch<CommentDto[]>(withSearch('/content/comments', query));
 
     // Losing the titles costs a column, not the queue.
@@ -67,7 +67,7 @@ export default async function CommentsPage({
         ...row,
         title: row.authorName,
         postTitle: titles.get(row.postId) ?? null,
-        date: formatMerchantDate(row.createdAt, locale) ?? '',
+        date: formatMerchantDate(row.createdAt, clock.locale, clock) ?? '',
       })),
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,

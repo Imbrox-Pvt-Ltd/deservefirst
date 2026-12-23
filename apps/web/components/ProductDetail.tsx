@@ -26,6 +26,7 @@ import {
 
 import { ProductVariants } from './ProductVariants';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { useStoreTime } from './StoreTime';
 import type {
   ProductDto,
   ProductHistoryEntryDto,
@@ -107,6 +108,7 @@ export function ProductDetail({
   translations?: ProductTranslationsDto | null;
 }) {
   const t = useTranslate();
+  const when = useStoreTime();
   const router = useRouter();
 
   const [saved, setSaved] = useState(product);
@@ -562,7 +564,7 @@ export function ProductDetail({
                   entry.changes.length > 0
                     ? `${entry.message} (${entry.changes.map((change) => change.field).join(', ')})`
                     : entry.message,
-                occurredAt: formatWhen(entry.at, t),
+                occurredAt: formatWhen(entry.at, t, when),
                 kind: entry.kind,
               }))}
               onComment={comment}
@@ -582,7 +584,11 @@ export function ProductDetail({
  * reads "4,213 hours ago". Computed in the browser deliberately: the server
  * sends an instant and the reader's own clock and locale decide the words.
  */
-function formatWhen(iso: string, t: (key: string, values?: Record<string, string | number>) => string): string {
+function formatWhen(
+  iso: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+  onDate: (iso: string) => string,
+): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
 
@@ -596,5 +602,5 @@ function formatWhen(iso: string, t: (key: string, values?: Record<string, string
   const days = Math.round(hours / 24);
   if (days <= 7) return t('product.when.days', { count: days });
 
-  return at.toLocaleDateString();
+  return onDate(iso);
 }
