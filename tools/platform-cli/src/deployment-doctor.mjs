@@ -338,7 +338,8 @@ async function checkMailServer(root, env) {
 }
 
 /** Asks the system whether this user may write there, and writes nothing. */
-async function checkFolder(subject, folder, { root, inside }) {
+/** `needs` is the largest single thing that has to fit, in bytes. */
+export async function checkFolder(subject, folder, { root, inside, needs = 1024 ** 3 }) {
   let place = folder;
   while (!existsSync(place) && dirname(place) !== place) place = dirname(place);
   const found = [];
@@ -348,8 +349,8 @@ async function checkFolder(subject, folder, { root, inside }) {
     const free = (bavail * bsize) / 1024 ** 3;
     const missing = place === folder ? '' : ' (made on first use)';
     found.push(
-      free < 1
-        ? warning(subject, `${folder}: only ${Math.round(free * 1024)} MB free on that disk`)
+      free * 1024 ** 3 < needs
+        ? warning(subject, `${folder}: only ${Math.floor(free * 1024)} MB free on that disk, and one file may be ${Math.ceil(needs / 1024 ** 2)} MB`)
         : ok(subject, `${folder}${missing}: ${userInfo().username} may write, ${Math.floor(free)} GB free`),
     );
   } catch {
@@ -377,7 +378,8 @@ async function checkStorage(root, env) {
   if (['local', 's3'].includes(provider)) {
     const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
     try {
-      found.push(...(await checkFolder('Uploads on their way', storageConfigFromEnv(env).spoolDir, { root, inside: 'STORAGE_SPOOL_DIR' })));
+      const { spoolDir, maxVideoBytes } = storageConfigFromEnv(env);
+      found.push(...(await checkFolder('Uploads on their way', spoolDir, { root, inside: 'STORAGE_SPOOL_DIR', needs: maxVideoBytes })));
     } catch (error) {
       found.push(problem('Upload settings', error.message));
     }
