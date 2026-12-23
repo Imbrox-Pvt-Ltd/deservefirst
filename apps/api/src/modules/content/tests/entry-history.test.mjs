@@ -264,10 +264,10 @@ test('words are translated by the rules of their field, and marked when the orig
   assert.deepEqual((await languages.read(id, 'fr')).entries, []);
 });
 
-test('choices and a pattern hold the original only; length, cleaning and safe links hold a translation too', async () => {
+test('choices, a pattern and a least length hold the original only; the most, cleaning and safe links hold a translation too', async () => {
   const { service, write, rows, translations, seo } = await shop({ fields: [
     field('title', 'single_line_text', { rules: { choices: ['Easy', 'Hard'] } }),
-    field('code', 'single_line_text', { uniqueValues: true, rules: { pattern: '^[A-Z]+$', maxLength: 8 } }),
+    field('code', 'single_line_text', { uniqueValues: true, rules: { pattern: '^[A-Z]+$', minLength: 3, maxLength: 8 } }),
     field('body', 'rich_text'),
   ] });
   const { languages } = languagesOf({ service, seo, translations });
@@ -282,6 +282,9 @@ test('choices and a pattern hold the original only; length, cleaning and safe li
   assert.doesNotMatch(said['values.body'], /javascript|script/);
   assert.match(said['values.body'], /Tarte/);
   await assert.rejects(languages.write(id, 'fr', { 'values.code': 'trop long' }), { field: 'values.code', reason: 'fieldRule.value.maxLength' });
+
+  await languages.write(id, 'fr', { 'values.code': '餅' });
+  assert.equal((await languages.read(id, 'fr')).entries.find((one) => one.field === 'values.code').value, '餅');
 
   // What lists filter by is still what was chosen, and the original keeps its rules.
   assert.equal(rows.get(id).values.title, 'Easy');
