@@ -1,0 +1,170 @@
+/**
+ * Auth · tests/staff-memory.mjs
+ * One organisation's staff in memory, so the rules are tested and not the SQL.
+ *
+ * Behind the same port the repository implements. Not a `*.test.mjs` file, so
+ * the runner does not collect it.
+ * Layer: tests.
+ */
+
+export const WRITE = ['store.read', 'content.read', 'content.manage'];
+export const PUBLISH = [...WRITE, 'content.publish'];
+export const RUN_STORE = [...PUBLISH, 'store.staff.manage'];
+export const RUN_EVERYTHING = [...RUN_STORE, 'organization.users.read', 'organization.users.manage'];
+
+export const isOrganizationOnly = (key) => key.startsWith('organization.');
+
+/** `ada` manages everything, `sam` only the US store; `gil` writes there. */
+export function staffMemory(over = {}) {
+  const state = {
+    stores: [
+      { id: 'us', name: 'Acme US' },
+      { id: 'in', name: 'Acme India' },
+    ],
+    users: [
+      { id: 'ada', email: 'ada@acme.test', name: 'Ada', password: 'hashed' },
+      { id: 'sam', email: 'sam@acme.test', name: 'Sam', password: 'hashed' },
+      { id: 'gil', email: 'gil@acme.test', name: null, password: 'hashed' },
+    ],
+    roles: [
+      { id: 'owner', name: 'Owner', preset: null, permissions: RUN_EVERYTHING },
+      { id: 'manager', name: 'Manager', preset: null, permissions: RUN_STORE },
+      { id: 'editor', name: 'Editor', preset: null, permissions: PUBLISH },
+      { id: 'author', name: 'Author', preset: null, permissions: WRITE },
+    ],
+    assignments: [
+      { userId: 'ada', roleId: 'owner', storeId: null },
+      { userId: 'sam', roleId: 'manager', storeId: 'us' },
+      { userId: 'gil', roleId: 'author', storeId: 'us' },
+    ],
+    memberships: [
+      { id: 'm1', userId: 'ada', storeId: 'us', status: 'active', link: null },
+      { id: 'm2', userId: 'ada', storeId: 'in', status: 'active', link: null },
+      { id: 'm3', userId: 'sam', storeId: 'us', status: 'active', link: null },
+      { id: 'm4', userId: 'gil', storeId: 'us', status: 'active', link: null },
+    ],
+    tokens: [],
+    ended: [],
+    ...over,
+  };
+  let ids = 0;
+  const newId = () => `id-${(ids += 1)}`;
+  const held = () =>
+    state.assignments.map((entry) => {
+      const role = state.roles.find((candidate) => candidate.id === entry.roleId);
+      return { ...role, roleId: role.id, userId: entry.userId, storeId: entry.storeId };
+    });
+  const open = (link) =>
+    state.memberships.filter(
+      (entry) => entry.userId === link.userId && entry.status === 'pending' && entry.link === link.id,
+    );
+
+  const records = {
+    stores: async () => state.stores,
+    rolesOf: async (userId) => held().filter((role) => !userId || role.userId === userId),
+    roles: async () => state.roles,
+    storedRoleId: async (role) => role.id,
+    seats: async () =>
+      state.users
+        .filter((user) => state.memberships.some((m) => m.userId === user.id && m.status === 'active'))
+        .map((user) => ({
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          storeIds: state.memberships
+            .filter((m) => m.userId === user.id && m.status === 'active' && m.storeId)
+            .map((m) => m.storeId),
+          roles: held().filter((role) => role.userId === user.id),
+        })),
+    clearRoles: async (userId, where) => {
+      state.assignments = state.assignments.filter(
+        (entry) =>
+          entry.userId !== userId ||
+          !(
+            where === 'everywhere' ||
+            (where === 'organization' ? entry.storeId === null : where.includes(entry.storeId))
+          ),
+      );
+    },
+    addRole: async (userId, roleId, storeId) => void state.assignments.push({ userId, roleId, storeId }),
+    addSeats: async (userId, storeIds, seat) =>
+      storeIds.map((storeId) => {
+        const id = newId();
+        state.memberships.push({ id, userId, storeId, status: seat.status, link: seat.invitationId });
+        return id;
+      }),
+    endSeats: async (userId, which) => {
+      for (const seat of state.memberships) {
+        const meant =
+          which === 'everywhere' || (which === 'storeless' ? !seat.storeId : which.includes(seat.storeId));
+        if (seat.userId === userId && seat.status === 'active' && meant) seat.status = 'ended';
+      }
+    },
+    accountFor: async (email) => state.users.find((user) => user.email === email) ?? null,
+    createAccount: async (email) => {
+      const user = { id: newId(), email, name: null, password: null };
+      state.users.push(user);
+      return user;
+    },
+    isInvited: async (userId) =>
+      state.memberships.some((m) => m.userId === userId && m.status === 'pending'),
+    invitations: async () =>
+      state.memberships
+        .filter((m) => m.status === 'pending')
+        .map((m) => ({ membershipId: m.id, userId: m.userId, status: 'pending', storeIds: [m.storeId] })),
+    closeInvitation: async (membershipId) => {
+      const { userId, link } = state.memberships.find((m) => m.id === membershipId);
+      for (const seat of open({ id: link, userId })) seat.status = 'revoked';
+      await records.clearRoles(userId, 'everywhere');
+      const token = state.tokens.find((entry) => entry.id === link);
+      if (token?.status === 'pending') token.status = 'revoked';
+    },
+    saveLink: async (link) => void state.tokens.push({ ...link, purpose: 'invitation', status: 'pending' }),
+    spendLink: async (id) => {
+      const token = state.tokens.find((entry) => entry.id === id);
+      if (token.status !== 'pending') return false;
+      token.status = 'used';
+      return true;
+    },
+    openSeats: async (link) => {
+      const seats = open(link);
+      for (const seat of seats) seat.status = 'active';
+      return seats.length;
+    },
+    completeAccount: async (userId, account) => {
+      const user = state.users.find((entry) => entry.id === userId);
+      user.password = account.passwordHash;
+      user.name = [account.firstName, account.lastName].filter(Boolean).join(' ') || null;
+      user.locale = account.locale;
+    },
+  };
+
+  const storage = {
+    records: () => records,
+    exclusively: (_organizationId, body) => body(records),
+    invitationOf: async (token) => {
+      const seats = state.memberships.filter((m) => m.link === token.id);
+      if (seats.length === 0) return null;
+      return {
+        organizationId: 'org',
+        status: seats.some((seat) => seat.status === 'pending') ? 'pending' : seats[0].status,
+        storeNames: seats.map((seat) => state.stores.find((store) => store.id === seat.storeId).name),
+        role: held().find((role) => role.userId === token.userId) ?? null,
+        wholeOrganization: false,
+      };
+    },
+  };
+
+  const seatsOf = (userId) =>
+    state.memberships
+      .filter((m) => m.userId === userId && m.status === 'active')
+      .map((m) => m.storeId)
+      .sort();
+  const rolesOf = (userId) =>
+    state.assignments
+      .filter((entry) => entry.userId === userId)
+      .map((entry) => `${entry.roleId}@${entry.storeId ?? 'everywhere'}`)
+      .sort();
+
+  return { state, storage, newId, seatsOf, rolesOf };
+}

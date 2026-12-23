@@ -111,7 +111,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
-import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { fullName, isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -149,7 +149,11 @@ import {
   guardExecutor,
   type SqlDialect,
 } from './core';
+import { AccountService } from './auth/application/account-service';
+import { StaffAccessService } from './auth/application/staff-access-service';
+import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
+import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
 import { StoreProvisioningService } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
@@ -383,7 +387,11 @@ export interface Platform {
   readonly partnerSearch: PartnerSearchService;
   /** The organisation as its own settings screen reads it. */
   readonly organizations: SqlOrganizationRepository;
+  /** A person's own name and language. */
+  readonly account: AccountService;
   readonly invitations: InvitationService;
+  /** Who works here, in which stores, as what. */
+  readonly staffAccess: StaffAccessService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -1234,16 +1242,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     async (userId) => {
       // `users` is platform-scoped — a person exists above any store.
       const row = await query
-        .table<{ first_name: string | null; last_name: string | null; email: string }>('users', {
+        .table<{ first_name: string | null; last_name: string | null }>('users', {
           scope: 'none',
         })
-        .select('first_name', 'last_name', 'email')
+        .select('first_name', 'last_name')
         .where('id', userId)
         .whereNull('deleted_at')
         .first();
-      if (!row) return null;
-      const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
-      return name === '' ? row.email : name;
+      return row ? fullName({ firstName: row.first_name, lastName: row.last_name }) : null;
     },
     /**
      * A page's other languages (**B53-005**).
@@ -1272,8 +1278,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const blogPostToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'BlogPost' });
   const storeTimeZone = async (storeId: string): Promise<string> =>
     (await storeRow<{ time_zone: string | null }>(storeId, 'time_zone'))?.time_zone ?? 'UTC';
-  const personName = (row: { first_name: unknown; last_name: unknown; email: unknown }): string =>
-    [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || String(row.email);
+  const personName = (row: { first_name: unknown; last_name: unknown }): string =>
+    fullName({ firstName: row.first_name, lastName: row.last_name }) ?? '';
   /**
    * People who may be named as an author HERE: an active membership of the
    * store in context. Accounts are above any store, so without the join an id
@@ -1281,12 +1287,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   const staffHere = () =>
     query
-      .table<{ id: string; first_name: string | null; last_name: string | null; email: string }>(
+      .table<{ id: string; first_name: string | null; last_name: string | null }>(
         'users',
         { scope: 'none', alias: 'u' },
       )
       .distinct()
-      .select('u.id', 'u.first_name', 'u.last_name', 'u.email')
+      .select('u.id', 'u.first_name', 'u.last_name')
       .join('memberships', compare(col('m.user_id'), '=', col('u.id')), 'm')
       .where('m.store_id', requireStoreContext('content.staff').storeId as string)
       .where('m.status', 'active')
@@ -2597,6 +2603,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
+  const staffRecords = new SqlStaffAccessRepository(query);
+  /** Permissions that reach past any one store, into the organisation's own settings. */
+  const isOrganizationOnly = (key: string): boolean => {
+    const declared = registry.permissions().filter((entry) => entry.item.key === key);
+    return declared.length > 0 && !declared.some((entry) => isStoreGrantable(entry.item));
+  };
+
   return {
     jobs,
     hooks,
@@ -2619,11 +2632,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * provider earns its keep.
      */
     organizations: new SqlOrganizationRepository(query),
-    /**
-     * Invitations. The repository is one object serving every port the service
-     * declares, because they are all the same handful of tables — splitting it
-     * would be five constructor arguments describing one thing.
-     */
+    account: new AccountService({
+      findUserById: (id) => identity.findUserById(id),
+      updateProfile: (id, changes) => identity.updateProfile(id, changes),
+      named: async (id, name) => {
+        for (const { store } of await identity.membershipsFor(id)) {
+          if ((await nameAuthor(query, store.id, id, name)) > 0) {
+            await pageCache.invalidateStore(store.id);
+          }
+        }
+      },
+    }),
     /**
      * Roles an organisation writes for itself. Shares the invitation
      * repository because these are the same three tables — roles, assignments
@@ -2639,6 +2658,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         update: (organizationId, roleId, changes) =>
           repository.updateRole(organizationId, roleId, changes),
         remove: (organizationId, roleId) => repository.removeRole(organizationId, roleId),
+        heldInStores: (organizationId, roleId) => repository.heldInStores(organizationId, roleId),
+        isOrganizationOnly,
         /**
          * Read from the registry per request, not snapshotted at boot: a module
          * enabled later declares permissions later, and a role editor composed
@@ -2666,33 +2687,28 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
           brandName: () => branding.platformName,
           organizationName: (id) => repository.organizationName(id),
-          findUserByEmail: (email) => repository.findUserByEmail(email),
-          createUser: (email) => repository.createUser(email),
-          findMembership: (organizationId, userId) => repository.findMembership(organizationId, userId),
-          findMembershipByUser: (userId) => repository.findMembershipByUser(userId),
-          createMembership: (input) => repository.createMembership(input),
-          setMembershipStatus: (id, status) => repository.setMembershipStatus(id, status),
-          assignRole: (input) => repository.assignRole(input),
-          assignableRoles: (organizationId) => repository.assignableRoles(organizationId),
-          listInvitations: (organizationId) => repository.listInvitations(organizationId),
-          createToken: (token) => repository.createToken(token),
+          records: (id) => staffRecords.records(id),
+          exclusively: (id, body) => staffRecords.exclusively(id, body),
+          invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
-          markTokenUsed: (id, at) => repository.markTokenUsed(id, at),
           displayName: (userId) => repository.displayName(userId),
           hasPassword: (userId) => repository.hasPassword(userId),
-          setPassword: (userId, hash) => repository.setPassword(userId, hash),
           emailOf: (userId) => repository.emailOf(userId),
-          activeMembers: (organizationId) => repository.activeMembers(organizationId),
-          rolesThatManageUsers: (organizationId) => repository.rolesThatManageUsers(organizationId),
-          removeRoleAssignments: (organizationId, userId) =>
-            repository.removeRoleAssignments(organizationId, userId),
-          // The same revocation the password reset uses — one way to end
-          // somebody's sessions, not two that can disagree.
-          revokeSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+          isOrganizationOnly,
         },
         mailer,
       );
     })(),
+    staffAccess: new StaffAccessService({
+      records: (id) => staffRecords.records(id),
+      exclusively: (id, body) => staffRecords.exclusively(id, body),
+      invitationOf: (link) => staffRecords.invitationOf(link),
+      isOrganizationOnly,
+      // The same revocation a password reset uses: one way to end a session.
+      endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+      endStoreSessions: (userId, storeIds) =>
+        sessions.revokeForStores(userId as never, storeIds, new Date()),
+    }),
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({

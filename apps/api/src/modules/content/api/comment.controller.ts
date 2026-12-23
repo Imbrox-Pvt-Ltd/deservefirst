@@ -48,11 +48,15 @@ function expectedVersion(raw: unknown): number | undefined {
   return version;
 }
 
+/**
+ * Deciding what readers see is publishing, whoever wrote it: somebody trusted to
+ * write drafts does not thereby decide which comments appear.
+ */
 export function commentController(services: CommentServices): ModuleController {
   const act = (path: string, action: CommentAction) => ({
     method: 'POST' as const,
     path: `/comments/:id/${path}`,
-    permission: 'content.manage',
+    permission: 'content.publish',
     handle: async (request: {
       params: Readonly<Record<string, string>>;
       body: Readonly<Record<string, unknown>>;
@@ -104,7 +108,7 @@ export function commentController(services: CommentServices): ModuleController {
     {
       method: 'POST',
       path: '/comments/bulk',
-      permission: 'content.manage',
+      permission: 'content.publish',
       handle: async (request) => {
         const { action, ids } = request.body;
         if (!isCommentAction(action)) {
@@ -122,7 +126,7 @@ export function commentController(services: CommentServices): ModuleController {
     {
       method: 'DELETE',
       path: '/comments/:id',
-      permission: 'content.manage',
+      permission: 'content.publish',
       handle: async (request) => {
         const removed = await services.comments.moderate(
           request.params.id!,

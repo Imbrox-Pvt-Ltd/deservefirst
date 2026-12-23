@@ -1,0 +1,255 @@
+/**
+ * Auth · application/staff-access-service.ts
+ * Who works here, in which stores, as what: seeing it and changing it.
+ *
+ * The rules are in `domain/store-access.ts`. This decides nothing about who may
+ * do what; it reads the people involved, asks, writes the answer, and ends the
+ * sessions of whoever has just lost a store.
+ * Layer: application.
+ */
+
+import type { OrganizationId } from '@deservefirst/contracts';
+
+import {
+  AuthRuleError,
+  assertMayChange,
+  decideAccess,
+  hasOrganizationRole,
+  managesOrganization,
+  managesStore,
+  mayGive,
+  reachesOrganization,
+  seesOrganization,
+  type AccessChoice,
+  type HeldRole,
+  type StaffSeat,
+} from '../domain';
+import type { InvitationMember, StaffRecords, StaffStorage } from './staff-ports';
+
+export interface StaffAccessPorts extends StaffStorage {
+  isOrganizationOnly(permission: string): boolean;
+  /** Every session of theirs, wherever it is. */
+  endSessions(userId: string): Promise<number>;
+  /** Only the ones that are in these stores now. */
+  endStoreSessions(userId: string, storeIds: readonly string[]): Promise<number>;
+}
+
+type RoleLabel = { readonly name: string; readonly preset: string | null };
+
+export interface StaffPerson {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly organizationRoles: readonly RoleLabel[];
+  readonly stores: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly roles: readonly RoleLabel[];
+    readonly canChange: boolean;
+  }[];
+  /** Whether the reader may give, change or take away this person's access. */
+  readonly canChange: boolean;
+}
+
+export interface StaffOverview {
+  readonly people: readonly StaffPerson[];
+  readonly invitations: readonly (InvitationMember & { readonly storeNames: readonly string[] })[];
+  /** What the reader may hand out, and where. */
+  readonly roles: readonly (RoleLabel & {
+    readonly id: string;
+    readonly wholeOrganization: boolean;
+    readonly storeIds: readonly string[];
+  })[];
+  readonly stores: readonly { readonly id: string; readonly name: string }[];
+}
+
+const label = ({ name, preset }: RoleLabel): RoleLabel => ({ name, preset });
+
+const allows = (check: () => void): boolean => {
+  try {
+    check();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export class StaffAccessService {
+  constructor(private readonly ports: StaffAccessPorts) {}
+
+  /**
+   * What this person may see of who works here.
+   *
+   * Somebody who staffs one store sees the people of that store, and is not
+   * told which others exist.
+   */
+  async overview(organizationId: OrganizationId, readerId: string): Promise<StaffOverview> {
+    const records = this.ports.records(organizationId);
+    const [seats, stores, roles, invitations] = await Promise.all([
+      records.seats(),
+      records.stores(),
+      records.roles(),
+      records.invitations(),
+    ]);
+    const reader = seats.find((seat) => seat.userId === readerId);
+    if (!reader) return { people: [], invitations: [], roles: [], stores: [] };
+
+    const all = seesOrganization(reader);
+    const managed = stores.filter((store) => managesStore(reader, store.id));
+    const visible = new Set((all ? stores : managed).map((store) => store.id));
+    const nameOf = new Map(stores.map((store) => [store.id, store.name]));
+
+    const give = roles.flatMap((role) => {
+      const wholeOrganization = reachesOrganization(role, (key) => this.ports.isOrganizationOnly(key));
+      const where = managed.filter((store) => mayGive(reader, role, store.id)).map(({ id }) => id);
+      const possible = wholeOrganization
+        ? managesOrganization(reader) && where.length === stores.length
+        : where.length > 0;
+      return possible ? [{ id: role.id, ...label(role), wholeOrganization, storeIds: where }] : [];
+    });
+
+    return {
+      stores: managed,
+      roles: give,
+      people: seats
+        .filter((seat) => all || seat.storeIds.some((id) => visible.has(id)))
+        .map((seat) => ({
+          userId: seat.userId,
+          email: seat.email,
+          name: seat.name,
+          organizationRoles: seat.roles.filter((role) => role.storeId === null).map(label),
+          stores: seat.storeIds
+            .filter((id) => visible.has(id))
+            .map((id) => ({
+              id,
+              name: nameOf.get(id) ?? '',
+              roles: seat.roles.filter((role) => role.storeId === id).map(label),
+              canChange: allows(() => assertMayChange(reader, seat, [id])),
+            })),
+          canChange: managed.length > 0 && allows(() => assertMayChange(reader, seat, seat.storeIds)),
+        })),
+      invitations: invitations
+        .filter((entry) => all || entry.storeIds.some((id) => visible.has(id)))
+        .map((entry) => ({
+          ...entry,
+          storeNames: entry.storeIds.filter((id) => visible.has(id)).map((id) => nameOf.get(id) ?? ''),
+        })),
+    };
+  }
+
+  /**
+   * Gives a colleague a role in the chosen stores, or in the whole organisation.
+   *
+   * In a chosen store the new role replaces the old one; other stores keep
+   * theirs. A role held in the whole organisation is replaced too, since
+   * leaving it would make the choice of stores mean nothing. This is also how
+   * somebody who accepted an invitation and was let in nowhere gets a store.
+   */
+  async setAccess(input: {
+    organizationId: OrganizationId;
+    actorId: string;
+    userId: string;
+    choice: AccessChoice;
+  }): Promise<void> {
+    const lost = await this.ports.exclusively(input.organizationId, async (records) => {
+      const { actor, target } = await this.pair(records, input.actorId, input.userId);
+      const decided = decideAccess({
+        actor,
+        stores: await records.stores(),
+        roles: await records.roles(),
+        choice: input.choice,
+        isOrganizationOnly: (key) => this.ports.isOrganizationOnly(key),
+      });
+      // Going from the whole organisation to some stores takes the others away.
+      const replacesAll = decided.wholeOrganization || hasOrganizationRole(target);
+      assertMayChange(actor, target, replacesAll ? [...new Set([...target.storeIds, ...decided.storeIds])] : decided.storeIds);
+
+      const roleId = await records.storedRoleId(decided.role);
+      await records.clearRoles(target.userId, decided.wholeOrganization ? 'everywhere' : 'organization');
+      await records.clearRoles(target.userId, decided.storeIds);
+      for (const storeId of decided.wholeOrganization ? [null] : decided.storeIds) {
+        await records.addRole(target.userId, roleId, storeId);
+      }
+      await records.addSeats(
+        target.userId,
+        decided.storeIds.filter((id) => !target.storeIds.includes(id)),
+        { status: 'active', invitedBy: input.actorId, invitationId: null },
+      );
+      await records.endSeats(target.userId, 'storeless');
+
+      const ownRole = (id: string) => target.roles.some((role: HeldRole) => role.storeId === id);
+      const ended =
+        hasOrganizationRole(target) && !decided.wholeOrganization
+          ? target.storeIds.filter((id) => !decided.storeIds.includes(id) && !ownRole(id))
+          : [];
+      await records.endSeats(target.userId, ended);
+      return ended;
+    });
+    if (lost.length > 0) await this.ports.endStoreSessions(input.userId, lost);
+  }
+
+  /** Takes one store away. The last one takes the person off the list. */
+  async removeFromStore(input: {
+    organizationId: OrganizationId;
+    actorId: string;
+    userId: string;
+    storeId: string;
+  }): Promise<{ sessionsEnded: number }> {
+    await this.ports.exclusively(input.organizationId, async (records) => {
+      const { actor, target } = await this.pair(records, input.actorId, input.userId);
+      assertMayChange(actor, target, [input.storeId]);
+      if (!target.storeIds.includes(input.storeId)) throw this.notHere();
+      if (hasOrganizationRole(target)) {
+        throw new AuthRuleError(
+          'storeId',
+          'That person holds a role in the whole organisation. Give them a store role instead.',
+          'staff.error.holdsOrganization',
+        );
+      }
+      await records.clearRoles(target.userId, [input.storeId]);
+      await records.endSeats(target.userId, [input.storeId]);
+    });
+    return { sessionsEnded: await this.ports.endStoreSessions(input.userId, [input.storeId]) };
+  }
+
+  /** Takes every store away, and every session with them. */
+  async remove(input: {
+    organizationId: OrganizationId;
+    actorId: string;
+    userId: string;
+  }): Promise<{ email: string; seatsRemoved: number; sessionsEnded: number }> {
+    const target = await this.ports.exclusively(input.organizationId, async (records) => {
+      const pair = await this.pair(records, input.actorId, input.userId);
+      assertMayChange(pair.actor, pair.target, pair.target.storeIds);
+      await records.clearRoles(pair.target.userId, 'everywhere');
+      await records.endSeats(pair.target.userId, 'everywhere');
+      return pair.target;
+    });
+    return {
+      email: target.email,
+      seatsRemoved: target.storeIds.length,
+      sessionsEnded: await this.ports.endSessions(input.userId),
+    };
+  }
+
+  private async pair(
+    records: StaffRecords,
+    actorId: string,
+    userId: string,
+  ): Promise<{ actor: StaffSeat | undefined; target: StaffSeat }> {
+    const seats = await records.seats();
+    const actor = seats.find((seat) => seat.userId === actorId);
+    const target = seats.find((seat) => seat.userId === userId);
+    // Unknown, and known only to somebody else, are one answer.
+    const visible =
+      target &&
+      actor &&
+      (managesOrganization(actor) || target.storeIds.some((id) => managesStore(actor, id)));
+    if (!visible) throw this.notHere();
+    return { actor, target };
+  }
+
+  private notHere(): AuthRuleError {
+    return new AuthRuleError('userId', 'That person does not work here.', 'staff.error.notHere');
+  }
+}
