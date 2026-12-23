@@ -20,7 +20,7 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 P migrate:mark 0001
 P migrate:mark 0002
 P migrate            # applies 0003 to 0031; some numbers in between do not exist
-P migrate:status     # seventeen applied, none changed or missing
+P migrate:status     # eighteen applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -110,6 +110,9 @@ about since is public again, and one an operator switched off stays off.
   ```
   mysql --table -h <host> -u <user> -p <database> < tools/security/stores-in-another-organisation.sql
   ```
+  Lists 4 and 5 are stores that staff built from a partner account inside the
+  company they work for. New ones go to an organisation of the partner's own;
+  the old ones are not moved.
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.
