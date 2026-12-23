@@ -21,6 +21,23 @@ import {
   RedirectService,
 } from '../../../dist/storefront/application/index.js';
 
+import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
+import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
+import { storefrontContext, withRequestContext } from '../../../dist/core/tenant-context/index.js';
+import { guardedRecorder } from './support/guarded-recorder.mjs';
+
+test('the next post is the older one and the previous is the newer', async () => {
+  const { executor } = guardedRecorder(() =>
+    ['newest', 'middle', 'oldest'].map((id) => ({ id, handle: id, title: id, blog_id: 'b' })),
+  );
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  const { previous, next } = await withRequestContext(storefrontContext('store_1'), () =>
+    data.adjacentArticles('b', 'middle'),
+  );
+  assert.equal(next.id, 'oldest');
+  assert.equal(previous.id, 'newest');
+});
+
 const FEED = {
   id: 'https://shop.test/blogs/b1',
   title: 'News & <views>',

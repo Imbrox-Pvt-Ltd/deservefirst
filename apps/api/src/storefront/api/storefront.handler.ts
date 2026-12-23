@@ -969,6 +969,9 @@ export class StorefrontHandler {
     }
 
     if (path === '/robots.txt') return this.robots(store);
+    // A closed shop's pages answer with the password page, so a list of their
+    // addresses would be the one thing about it still public.
+    if (store.closed && /^\/sitemap[._]/.test(path)) return text(404, 'Not found');
     if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
@@ -2097,7 +2100,7 @@ export class StorefrontHandler {
     const seo = ((scope as Record<symbol, unknown>)[SEO_FACTS] ?? {}) as SeoFacts;
     const title = String(scope.page_title ?? shop.name);
     const description = String(scope.page_description ?? '');
-    const home = `https://${shop.domain}${prefix === '' ? '/' : prefix}`;
+    const home = `https://${shop.domain}${prefix}/`;
     const crumbs = [{ name: shop.name, url: home }];
     const structuredData: Record<string, unknown>[] = [];
 
@@ -3555,7 +3558,7 @@ export class StorefrontHandler {
     const languages = languagesOf(shop);
     const body = renderRobots({
       closed: store.closed ?? false,
-      sitemaps: [`https://${store.primaryHost ?? shop.domain}/sitemap.xml`],
+      sitemaps: store.closed ? [] : [`https://${store.primaryHost ?? shop.domain}/sitemap.xml`],
       localePrefixes: languages.locales
         .filter((locale) => locale !== languages.defaultLocale)
         .map((locale) => `/${locale.toLowerCase()}`),

@@ -4,11 +4,11 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ blog.title }}</h1>
+<h1>{{ blog.title | escape }}</h1>
 
 <ul class="article-list">
   {% for article in blog.articles %}
-    <li class="article-card"><a href="{{ article.url }}">{{ article.title }}</a></li>
+    <li class="article-card"><a href="{{ article.url }}">{{ article.title | escape }}</a></li>
   {% else %}
     <li class="article-list-empty">Nothing published yet.</li>
   {% endfor %}

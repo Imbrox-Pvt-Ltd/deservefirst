@@ -259,11 +259,28 @@ test('a method the storefront does not serve is refused', async () => {
 
 // ------------------------------------------------------------ redirects
 
-test('a renamed handle redirects before it can 404', async () => {
-  /**
-   * Order matters: routing first would 404 on the way past, because the
-   * redirect exists precisely because the route no longer resolves.
-   */
+test('a page that exists is served, whatever a leftover rule says', async () => {
+  const store = storeFixture('taken', {
+    pages: { about: { id: 'pg1', handle: 'about', title: 'The new page' } },
+    redirects: [{ from: '/pages/about', to: '/pages/elsewhere' }],
+  });
+  const response = await new StorefrontHandler({ resolve: async () => store }).handle({
+    host: 'taken.test', path: '/pages/about', query: '', method: 'GET',
+  });
+  assert.equal(response.status, 200);
+  assert.ok(response.body.includes('The new page'), response.body);
+});
+
+test('a closed store publishes neither its sitemap nor its feeds', async () => {
+  const shut = storeFixture('shut', { closed: true });
+  const handler = new StorefrontHandler({ resolve: async () => shut });
+  for (const path of ['/sitemap.xml', '/sitemap_product_1.xml', '/blogs/news.atom']) {
+    const response = await handler.handle({ host: 'shut.test', path, query: '', method: 'GET' });
+    assert.ok(!/xml/.test(response.headers['content-type']), path);
+  }
+});
+
+test('a renamed handle redirects once its old address is gone', async () => {
   const response = await get('alpha.test', '/products/old-shirt');
   assert.equal(response.status, 301);
   assert.equal(response.headers.location, '/products/linen-shirt');
