@@ -20,6 +20,8 @@ export const CONTENT_EVENTS = {
   blogPostUnpublished: 'content.blog_post.unpublished',
   blogPostDeleted: 'content.blog_post.deleted',
   definitionCreated: 'content.definition.created',
+  /** A custom field was added, changed or removed, so what themes may read moved. */
+  fieldDefinitionChanged: 'content.field_definition.changed',
   commentSubmitted: 'content.comment.submitted',
   commentPublished: 'content.comment.published',
   commentHidden: 'content.comment.hidden',

@@ -72,6 +72,7 @@ export type ContentRefusal =
   | 'menu.error.handleProtected'
   | 'menu.error.deleteProtected'
   | 'menu.error.handleTaken'
+  | `customField.error.${string}`
   | `content.error.${string}`;
 
 /** Values a catalogue interpolates into the message for a refusal. */

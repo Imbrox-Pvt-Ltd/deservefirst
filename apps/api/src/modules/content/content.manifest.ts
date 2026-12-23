@@ -318,6 +318,7 @@ export const contentManifest: ModuleManifest = {
     { type: 'content.comment.published', version: 1, label: 'Comment published', description: 'A comment became visible on the storefront.', direction: 'emits' },
     { type: 'content.comment.hidden', version: 1, label: 'Comment hidden', description: 'A visible comment was marked as spam or deleted.', direction: 'emits' },
     { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
+    { type: 'content.field_definition.changed', version: 1, label: 'Custom field changed', description: 'A custom field of posts, pages or blogs was added, changed or removed.', direction: 'emits' },
   ],
 
   searchProviders: [

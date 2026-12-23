@@ -16,11 +16,13 @@ import {
   settingsEntry,
   settingsPaths,
   storePaths,
+  type CustomFieldDefinition,
 } from '@deservefirst/contracts';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { ApiError, apiFetch } from '../../../../../lib/api';
+import { customDataView } from '../../../../../lib/custom-data-paths';
 import { localChoices } from '../../../../../lib/local-choices';
 import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
 import { moduleAccess } from '../../../../../lib/module-access';
@@ -32,6 +34,8 @@ import type {
   ShippingRateDto,
 } from '../../../../../components/CommerceSettings';
 import type { StoreProfileDto } from '../../../../../lib/types';
+import type { CustomData } from '../../../../../components/CustomDataSettings';
+import type { ContentTypeChoice } from '../../../../../components/custom-fields/FieldDefinitionForm';
 import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
@@ -219,13 +223,20 @@ export default async function SettingsPage({
     }
   }
 
-  let definitionCount = 0;
+  let customData: CustomData | undefined;
   if (active === 'custom_data') {
-    try {
-      definitionCount = (await apiFetch<unknown[]>('/content/metaobject-definitions')).data.length;
-    } catch {
-      definitionCount = 0;
+    const view = customDataView(section?.slice(1) ?? []);
+    if (view === undefined) redirect(settingsPaths.customData(handle));
+    const read = <T,>(path: string) => apiFetch<readonly T[]>(path).then(({ data }) => data, () => null);
+    const [fields, contentTypes] = await Promise.all([
+      read<CustomFieldDefinition>('/content/field-definitions'),
+      read<ContentTypeChoice>('/content/metaobject-definitions?limit=250'),
+    ]);
+    // Deleted, or never there: the list is where to look for what is.
+    if (view?.field && view.field !== 'create' && fields && !fields.some(({ id }) => id === view.field)) {
+      redirect(settingsPaths.entityMetafields(handle, view.owner));
     }
+    customData = { view, fields, contentTypes };
   }
 
   let installedApps: InstalledAppDto[] = [];
@@ -303,7 +314,7 @@ export default async function SettingsPage({
       storeId={store.id}
       locations={locations}
       countries={profile?.choices.countries ?? []}
-      definitionCount={definitionCount}
+      customData={customData}
       domains={domains}
       platformHost={`${handle}.${branding.domains.storefront}`}
       storeDomain={`${handle}.${branding.domains.storefront}`}

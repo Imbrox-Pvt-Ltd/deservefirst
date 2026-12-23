@@ -30,10 +30,23 @@ const seo = {
   preview: { url: 'https://datum.test', title: 'Datum', description: '', warnings: [] },
 };
 
+const customData = (view) => ({
+  view,
+  contentTypes: [{ id: 'authors', name: 'datum' }],
+  fields: [{
+    id: 'f1', owner: 'article', namespace: 'datum', key: 'datum', name: 'datum', description: 'datum',
+    type: 'list.metaobject_reference', contentTypeId: 'authors', onStorefront: false, version: 1,
+  }],
+});
+
 const screens = {
   'new definition': ['CreateForm', { kind: 'metaobject-definition' }],
   entry: ['MetaobjectEntryForm', { definition }],
-  'custom data': ['CustomDataSettings', { definitionCount: 2 }],
+  'custom data': ['CustomDataSettings', { data: customData(null) }],
+  'custom fields': ['CustomDataSettings', { data: customData({ owner: 'article', field: null }) }],
+  'new custom field': ['CustomDataSettings', { data: customData({ owner: 'article', field: 'create' }) }],
+  'one custom field': ['CustomDataSettings', { data: customData({ owner: 'article', field: 'f1' }) }],
+  'custom data nobody could read': ['CustomDataSettings', { data: { view: null, fields: null, contentTypes: null } }],
   domains: ['DomainSettings', { domains: [], platformHost: 'datum.test' }],
   policies: ['PolicySettings', {
     canManage: true,

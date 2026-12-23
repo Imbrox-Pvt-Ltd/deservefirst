@@ -2,49 +2,89 @@
 
 /**
  * Web · components/CustomDataSettings.tsx
- * The hub for custom fields: metafield and metaobject definitions.
+ * Settings for custom data: a store's own fields, and its content types.
  *
- * The reference puts this in Settings and the definitions themselves under
- * Content, and both are true of this platform — the content module has shipped
- * metaobject definitions with their own screens since it was built. The section
- * still claimed "not part of this install", which pointed merchants away from a
- * feature they already had.
- *
- * A signpost, not a second editor. Building a rival definitions screen here
- * would be two ways into the same rows, and the two would drift.
+ * Fields are defined here, for each kind of record that can carry them.
+ * Content types have had screens of their own under Content since the module
+ * was built, so this points at them; a rival editor for the same rows would
+ * drift from the first.
  * Layer: web.
  */
 
-import { BlockStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { FIELD_OWNERS, settingsPaths, type CustomFieldDefinition } from '@deservefirst/contracts';
+import { Banner, BlockStack, InlineStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
-import { ContentTypesNote } from './ContentTypesNote';
+import type { CustomDataView } from '../lib/custom-data-paths';
+import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
+import { FieldDefinitionList } from './custom-fields/FieldDefinitionList';
 
-export function CustomDataSettings({
-  handle,
-  definitionCount,
-}: {
-  readonly handle: string;
-  readonly definitionCount: number;
-}) {
+export interface CustomData {
+  readonly view: CustomDataView | null;
+  /** Null when they could not be read, which is not the same as having none. */
+  readonly fields: readonly CustomFieldDefinition[] | null;
+  readonly contentTypes: readonly ContentTypeChoice[] | null;
+}
+
+export function CustomDataSettings({ handle, data }: { readonly handle: string; readonly data: CustomData }) {
   const t = useTranslate();
+  const { view, fields, contentTypes } = data;
 
+  if (!fields || !contentTypes) {
+    return (
+      <Banner tone="critical" title={t('customField.unread')}>
+        <Text as="p">{t('customField.unread.body')}</Text>
+      </Banner>
+    );
+  }
+
+  if (view) {
+    const own = fields.filter((field) => field.owner === view.owner);
+    if (view.field === null) return <FieldDefinitionList handle={handle} owner={view.owner} fields={own} />;
+    const field = own.find(({ id }) => id === view.field) ?? null;
+    return (
+      <FieldDefinitionForm
+        key={view.field}
+        handle={handle}
+        owner={view.owner}
+        field={field}
+        contentTypes={contentTypes}
+      />
+    );
+  }
+
+  const count = contentTypes.length;
   return (
-    <SettingsCard title={t('page.customData')}>
-      <BlockStack gap="300">
-        <ContentTypesNote />
-        <Text as="p" tone="subdued" variant="bodySm">
-          {t('settings.customData.lead')}
-        </Text>
-
-        <Text as="p">
-          {definitionCount === 0
-            ? t('settings.customData.none')
-            : definitionCount === 1
-              ? t('settings.customData.one')
-              : t('settings.customData.many', { count: definitionCount })}{' '}
-          <Link url={`/store/${handle}/content/metaobjects`}>{t('settings.customData.manage')}</Link>
-        </Text>
-      </BlockStack>
-    </SettingsCard>
+    <BlockStack gap="400">
+      <SettingsCard title={t('customField.title')}>
+        <BlockStack gap="300">
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('customField.lead')}
+          </Text>
+          {FIELD_OWNERS.map((owner) => (
+            <InlineStack key={owner} align="space-between" gap="200">
+              <Link url={settingsPaths.entityMetafields(handle, owner)}>{t(`customField.owner.${owner}`)}</Link>
+              <Text as="span" tone="subdued">
+                {fields.filter((field) => field.owner === owner).length}
+              </Text>
+            </InlineStack>
+          ))}
+        </BlockStack>
+      </SettingsCard>
+      <SettingsCard title={t('customField.contentTypes')}>
+        <BlockStack gap="300">
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('settings.customData.lead')}
+          </Text>
+          <Text as="p">
+            {count === 0
+              ? t('settings.customData.none')
+              : count === 1
+                ? t('settings.customData.one')
+                : t('settings.customData.many', { count })}{' '}
+            <Link url={`/store/${handle}/content/metaobjects`}>{t('settings.customData.manage')}</Link>
+          </Text>
+        </BlockStack>
+      </SettingsCard>
+    </BlockStack>
   );
 }

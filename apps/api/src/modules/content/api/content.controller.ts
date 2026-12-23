@@ -12,6 +12,7 @@ import { controller, type ModuleController, type RouteRequest } from '../../../c
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
+  CustomFieldService,
   MenuService,
   MetaobjectService,
   PageService,
@@ -19,6 +20,7 @@ import type {
 } from '../application';
 import { acceptOnly, listOf, refusePageStatus } from './accept';
 import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { customFieldRoutes } from './custom-field.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -38,6 +40,7 @@ export interface ContentServices extends BlogServices {
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
+  readonly customFields: CustomFieldService;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -462,6 +465,8 @@ export function contentController(services: ContentServices): ModuleController {
         );
       },
     },
+
+    ...customFieldRoutes(services.customFields),
 
     // --- content types ---------------------------------------------------------
     {

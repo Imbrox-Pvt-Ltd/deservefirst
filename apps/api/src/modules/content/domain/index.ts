@@ -15,3 +15,4 @@ export * from './publish-moment';
 export * from './comment';
 export * from './spam-score';
 export * from './policy';
+export * from './custom-fields';

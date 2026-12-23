@@ -171,6 +171,7 @@ import {
   webhooksController,
   createToolkitPorts,
   parseEnabledLocales,
+  SqlFieldDefinitionRepository,
   SqlTranslationRepository,
   redirectForRenameEvent,
   dialectFor,
@@ -239,6 +240,7 @@ import {
 } from './modules/customers/infrastructure';
 import { contentManifest } from './modules/content/content.manifest';
 import {
+  CustomFieldService,
   MetaobjectService,
   PageService,
   PolicyService,
@@ -1429,6 +1431,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // The entity is MetaobjectEntry but the table is metaobject_entries — the
     // plural is irregular, so it is stated rather than guessed at.
     ownerTable: 'metaobject_entries',
+  });
+  /** A store's own fields on its posts, pages and blogs. */
+  const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
+    contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
+    emit: metaobjectToolkit.emit,
   });
 
   /**
@@ -3413,6 +3420,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere),
+        customFields: customFieldService,
         /**
          * The legal pages. The table, the resource and the storefront's reader
          * have existed since this module was written and nothing ever wrote a
