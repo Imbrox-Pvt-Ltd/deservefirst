@@ -21,7 +21,6 @@ import { addedReferences, referenceProblem, type ReferenceLookups } from './fiel
 import {
   CONTENT_TYPE_LIMITS,
   entryFieldKey,
-  entryPath,
   entryTranslationKey,
   holdsEntries,
   referencesIn,
@@ -81,6 +80,7 @@ import {
   valueRefusal,
   assertHasContentToShow,
   assertPageHandleAvailable,
+  isReservedPageHandle,
   assertPageValid,
   ContentInvariantError,
   entryDisplayName,
@@ -92,8 +92,9 @@ import {
 
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed, type Actor } from './blog-post-service';
-import { entryIdentity, NO_EXTRAS, type EntryExtras, type EntryRevision } from './content-type-ports';
-import { entryTranslatable } from './entry-translations';
+import {
+  entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type EntryRevision, type PageAddresses,
+} from './content-type-ports';
 import { movedKeys, restoredValues, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody } from './body';
 import { mergeListing } from './menu-blog-service';
@@ -144,6 +145,8 @@ export interface EntryRepository {
   countHolding(definitionId: string, key: string): Promise<number>;
   /** Takes the key out of every entry of the type, and out of their saved versions. */
   eraseValues(definitionId: string, key: string): Promise<void>;
+  /** Marks entries whose date has come, and answers with the ones it marked. */
+  claimNewlyVisible(now: Date): Promise<readonly MetaobjectEntry[]>;
   insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
   update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
   softDelete(id: string): Promise<void>;
@@ -287,7 +290,16 @@ export class PageService {
     private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
     /** The store's own fields on its pages. */
     private readonly fields?: RecordFields,
+    /** Content types answer under `/pages` too, and two things cannot share an address. */
+    private readonly types?: PageAddresses,
   ) {}
+
+  private async freeHandle(wanted: string): Promise<string> {
+    const base = this.toolkit.slugify(wanted);
+    assertPageHandleAvailable(base);
+    const [pages, types] = await Promise.all([this.repository.takenHandles(base), this.types?.typesStarting(base)]);
+    return this.toolkit.disambiguate(base, new Set([...pages, ...(types ?? [])]));
+  }
 
   /** What a page holds in the store's own fields, by `namespace.key`. */
   async fieldsOf(id: string): Promise<FieldValues> {
@@ -328,6 +340,11 @@ export class PageService {
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
+    const address = values.handle?.trim() ?? '';
+    const holder = address === '' ? null : ((await this.types?.typeAt(address)) ?? null);
+    if (holder !== null) {
+      throw new ContentInvariantError('handle', 'is the address of a content type', 'content.error.pageAddressTaken', { address, name: holder });
+    }
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
@@ -407,12 +424,9 @@ export class PageService {
     /** A page whose field values this one starts with, as they are. */
     copyFieldsFrom: string | null = null,
   ): Promise<Page> {
-    const base = this.toolkit.slugify(input.handle ?? input.title);
-    assertPageHandleAvailable(base);
-
     const page: Page = {
       id: this.toolkit.newId(),
-      handle: this.toolkit.disambiguate(base, await this.repository.takenHandles(base)),
+      handle: await this.freeHandle(input.handle ?? input.title),
       title: input.title,
       /**
        * Sanitised on the way in, because the theme renders this unescaped.
@@ -531,9 +545,7 @@ export class PageService {
 
     let handle = current.handle;
     if (patch.handle !== undefined && patch.handle !== current.handle) {
-      const base = this.toolkit.slugify(patch.handle);
-      assertPageHandleAvailable(base);
-      handle = this.toolkit.disambiguate(base, await this.repository.takenHandles(base));
+      handle = await this.freeHandle(patch.handle);
     }
 
     const next: Page = {
@@ -1174,6 +1186,8 @@ export class MetaobjectService {
       fields?: readonly MetaobjectFieldDefinition[];
       displayNameKey?: string | null;
       settings?: Partial<ContentTypeSettings>;
+      /** `false` leaves nothing behind at a moved address. Absent leaves redirects. */
+      createRedirects?: boolean;
     },
   ): Promise<MetaobjectDefinition> {
     const current = await this.getDefinition(id);
@@ -1206,10 +1220,13 @@ export class MetaobjectService {
     await this.assertTargetsHere(next.fields, current.fields);
     const saved = await this.definitions.update(next, expectedVersion);
     await this.extras.index.typeChanged(id);
+    if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
       previousAddress: current.settings.address,
       hadPages: publishesPages(current.settings),
+      hasPages: publishesPages(saved.settings),
+      createRedirects: patch.createRedirects !== false,
     });
     return saved;
   }
@@ -1270,6 +1287,9 @@ export class MetaobjectService {
     assertSettingsValid(next);
     const { address } = next.settings;
     if (address === null || address === before?.settings.address) return;
+    if (isReservedPageHandle(address)) {
+      throw new ContentInvariantError('settings.address', 'is reserved by the storefront', 'content.error.handleReserved', { handle: address });
+    }
     const other = await this.definitions.findByAddress(address);
     const taken = other && other.id !== next.id ? other.name : await this.extras.addresses.takenBy(address, next.id);
     if (taken !== null) {
@@ -1388,10 +1408,9 @@ export class MetaobjectService {
     // consume a handle from the store's namespace for nothing.
     await this.assertReferencesHere(definition, draft.values, copied, actor);
 
-    const base = this.handleFrom(definition, input.handle?.trim() || entryDisplayName(definition, draft));
     const entry = withEntryText(definition, {
       ...settled,
-      handle: this.toolkit.disambiguate(base, await this.entries.takenHandlesFor(definition.id, base)),
+      handle: await this.freeEntryHandle(definition, input.handle?.trim() || entryDisplayName(definition, draft)),
     });
 
     const saved = await this.store(definition, entry, () => this.entries.insert(entry), { before: null, actor });
@@ -1406,16 +1425,16 @@ export class MetaobjectService {
     expectedVersion: number,
     patch: {
       values?: Record<string, unknown>;
-      handle?: string;
       templateSuffix?: string | null;
       seo?: TypedListing;
+      handle?: string;
+      /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
     } & EntryVisibility,
     actor: Actor = NOBODY,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
     const listing = patch.seo && this.listingWith(await readSeo(this.extras.seo, id), patch.seo);
-    const handle = patch.handle?.trim() ? this.handleFrom(definition, patch.handle) : entry.handle;
 
     const edited: MetaobjectEntry = {
       ...entry,
@@ -1425,11 +1444,11 @@ export class MetaobjectService {
       values: patch.values
         ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
         : entry.values,
-      handle:
-        handle === entry.handle
-          ? handle
-          : this.toolkit.disambiguate(handle, await this.entries.takenHandlesFor(definition.id, handle)),
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
+      handle:
+        patch.handle === undefined || patch.handle === entry.handle
+          ? entry.handle
+          : await this.freeEntryHandle(definition, patch.handle, entry.handle),
       version: entry.version + 1,
     };
     const next = withEntryText(definition, withEntryVisibility(edited, patch, entry, this.extras.now()));
@@ -1439,33 +1458,7 @@ export class MetaobjectService {
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
     const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion), { before: entry, actor });
     if (listing) await writeSeo(this.extras.seo, id, listing, 'content entries');
-    await markTranslationsOutdated(
-      { port: this.extras.translations, fields: entryTranslatable(definition) },
-      id,
-      [
-        ...(entry.handle === saved.handle ? [] : ['handle']),
-        ...movedKeys(definition, entry.values, saved.values).map(entryTranslationKey),
-      ],
-    );
-    const { settings } = definition;
-    if (publishesPages(settings) && entry.handle !== saved.handle && this.isLive(entry) && patch.createRedirect !== false) {
-      await this.extras.redirect?.(entryPath(settings.address, entry.handle), entryPath(settings.address, saved.handle));
-    }
-    await this.announce(definition, entry, saved);
-    return saved;
-  }
-
-  /** The search listing somebody typed for this entry; empty when never set. */
-  async seoFor(id: string): Promise<SeoFields> {
-    await this.getEntry(id);
-    return readSeo(this.extras.seo, id);
-  }
-
-  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    const { definition, entry } = await this.getEntry(id);
-    const saved = await writeSeo(this.extras.seo, id, fields, 'content entries');
-    // Printed in the page's head, so a cached page is now wrong.
-    await this.announce(definition, entry, entry);
+    await this.announce(definition, entry, saved, patch.createRedirect !== false);
     return saved;
   }
 
@@ -1508,11 +1501,6 @@ export class MetaobjectService {
       actor,
       restoredFrom: revision.entryVersion,
     });
-    await markTranslationsOutdated(
-      { port: this.extras.translations, fields: entryTranslatable(definition) },
-      id,
-      movedKeys(definition, entry.values, saved.values).map(entryTranslationKey),
-    );
     await this.announce(definition, entry, saved);
     return { definition, entry: saved, fieldsKept: kept };
   }
@@ -1544,11 +1532,6 @@ export class MetaobjectService {
     return copy;
   }
 
-  /** Something printed with the entry was saved beside it, so what readers were given is stale. */
-  async entryChanged(definition: MetaobjectDefinition, entry: MetaobjectEntry): Promise<void> {
-    await this.announce(definition, entry, entry);
-  }
-
   private listingWith(before: SeoFields, typed: TypedListing): SeoFields {
     const fields = mergeListing(before, typed);
     // Refused here, before the entry is written, so a save is whole or not at all.
@@ -1556,21 +1539,47 @@ export class MetaobjectService {
     return fields;
   }
 
-  /** A name in letters an address cannot hold still gets an address. */
-  private handleFrom(definition: MetaobjectDefinition, raw: string): string {
-    return this.toolkit.slugify(raw) || this.toolkit.slugify(definition.type) || 'entry';
-  }
-
   private async announce(
     definition: MetaobjectDefinition,
     entry: MetaobjectEntry,
     saved: MetaobjectEntry,
+    createRedirect = true,
   ): Promise<void> {
+    await this.extras.languages.outdated('entry', entry.id, [
+      ...(entry.handle === saved.handle ? [] : ['handle']),
+      ...movedKeys(definition, entry.values, saved.values).map(entryTranslationKey),
+    ]);
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
-    await this.toolkit.emit(CONTENT_EVENTS.entryUpdated, { ...what, wasVisible, previousHandle: entry.handle });
+    await this.toolkit.emit(CONTENT_EVENTS.entryUpdated, { ...what, wasVisible, previousHandle: entry.handle, createRedirect });
     if (!wasVisible && this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, what);
     if (wasVisible && !this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryUnpublished, what);
+  }
+
+  /** A handle nobody else in the type has. Its own old one is free to it. */
+  private async freeEntryHandle(definition: MetaobjectDefinition, wanted: string, own?: string): Promise<string> {
+    // A name in another script leaves nothing to spell an address with: `recipe`, then, and `recipe-2`.
+    const base = this.toolkit.slugify(wanted) || (own === undefined ? this.toolkit.slugify(definition.type) : '');
+    if (base === '') throw new ContentInvariantError('handle', 'needs letters or digits', 'content.error.entryHandle');
+    const taken = await this.entries.takenHandlesFor(definition.id, base);
+    return this.toolkit.disambiguate(base, new Set([...taken].filter((handle) => handle !== own)));
+  }
+
+  /**
+   * Says that scheduled entries have gone live.
+   *
+   * Their date alone shows them; this is for everything that waits to hear it.
+   * Each row is claimed, so two schedulers announce an entry once.
+   */
+  async announceDue(): Promise<number> {
+    const due = await this.entries.claimNewlyVisible(this.extras.now());
+    const types = new Map<string, MetaobjectDefinition | null>();
+    for (const entry of due) {
+      if (!types.has(entry.definitionId)) types.set(entry.definitionId, await this.definitions.findById(entry.definitionId));
+      const definition = types.get(entry.definitionId);
+      if (definition) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, entry));
+    }
+    return due.length;
   }
 
   isLive(entry: MetaobjectEntry): boolean {
@@ -1664,12 +1673,6 @@ type TypedListing = { readonly title?: string | null; readonly description?: str
 export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) =>
   definition.fields.flatMap((field) => referencesIn(field.type, values[field.key]));
 
-const typeIdentity = (definition: MetaobjectDefinition) => ({
-  definitionId: definition.id,
-  type: definition.type,
-  address: definition.settings.address,
-});
-
 /** Changing what readers see is `content.publish`, wherever it is done from. */
 function assertMayMove(before: MetaobjectEntry, after: MetaobjectEntry, actor: Actor): void {
   if (actor.canPublish === false && movesVisibility(before, after)) throw publishNotAllowed();
@@ -1727,7 +1730,7 @@ function changeOf(field: string, from: unknown, to: unknown) {
 }
 export * from './content-type-ports';
 export * from './entry-versions';
-export * from './entry-translations';
+export * from './entry-page-service';
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';

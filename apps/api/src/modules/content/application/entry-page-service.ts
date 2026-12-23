@@ -1,0 +1,179 @@
+/**
+ * Content · application/entry-page-service.ts
+ * What an entry and the list of its type say as pages: their search listings,
+ * their other languages, and where they are.
+ *
+ * Beside `MetaobjectService` rather than in it: that one decides what an entry
+ * is, and works for types no visitor ever opens a page of.
+ * Layer: application.
+ */
+
+import {
+  contentTypePath,
+  entryPath,
+  entryTranslationKey,
+  publishesPages,
+} from '@deservefirst/contracts';
+
+import {
+  readSeo,
+  readTranslations,
+  writeSeo,
+  writeTranslations,
+  type SeoFields,
+  type SeoPort,
+  type EntityTranslations,
+  type StoreLocalesPort,
+  type TranslationPort,
+  type TranslationSubject,
+} from '../../../core/entity-toolkit';
+import { checkedValue, ContentInvariantError, entryDisplayName, entryTarget, holdsWords, type MetaobjectDefinition, type MetaobjectEntry } from '../domain';
+import { CONTENT_EVENTS } from '../events';
+import { entryIdentity, typeIdentity } from './content-type-ports';
+import type { MetaobjectService } from './index';
+
+interface Satellites {
+  readonly seo: SeoPort;
+  readonly translations: TranslationPort;
+}
+
+/** What a search listing shows before anybody writes one, and the address under it. */
+export interface PageListing {
+  readonly title: string;
+  readonly description: string;
+  readonly url: string;
+}
+
+export class EntryPageService {
+  constructor(
+    private readonly metaobjects: MetaobjectService,
+    private readonly parts: { readonly entries: Satellites; readonly types: Satellites },
+    private readonly storeLocales: StoreLocalesPort,
+    private readonly recordRedirect: (from: string, to: string) => Promise<void>,
+    private readonly emit: (type: string, payload: Record<string, unknown>) => Promise<void>,
+    private readonly slugify: (text: string) => string,
+  ) {}
+
+  // --- search listings ---------------------------------------------------------
+
+  async entryListing(id: string): Promise<PageListing> {
+    const { definition, entry } = await this.metaobjects.getEntry(id);
+    const { seoTitleKey, seoDescriptionKey, address } = definition.settings;
+    const words = (key: string | null) => (key !== null && typeof entry.values[key] === 'string' ? String(entry.values[key]) : '');
+    return {
+      title: words(seoTitleKey) || entryDisplayName(definition, entry),
+      description: words(seoDescriptionKey),
+      url: entryPath(address ?? definition.type, entry.handle),
+    };
+  }
+
+  async typeListing(id: string): Promise<PageListing> {
+    const { name, type, settings } = await this.metaobjects.getDefinition(id);
+    return { title: settings.listTitle ?? name, description: '', url: contentTypePath(settings.address ?? type) };
+  }
+
+  async entrySeo(id: string): Promise<SeoFields> {
+    await this.metaobjects.getEntry(id);
+    return readSeo(this.parts.entries.seo, id);
+  }
+
+  async saveEntrySeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.metaobjects.getEntry(id);
+    return writeSeo(this.parts.entries.seo, id, fields, 'entries');
+  }
+
+  async typeSeo(id: string): Promise<SeoFields> {
+    await this.metaobjects.getDefinition(id);
+    return readSeo(this.parts.types.seo, id);
+  }
+
+  async saveTypeSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    await this.metaobjects.getDefinition(id);
+    return writeSeo(this.parts.types.seo, id, fields, 'content types');
+  }
+
+  // --- other languages ----------------------------------------------------------
+
+  async entryTranslations(id: string, locale?: string | null): Promise<EntityTranslations> {
+    const { definition, entry } = await this.metaobjects.getEntry(id);
+    return readTranslations(this.entrySubject(definition, entry), id, locale);
+  }
+
+  async saveEntryTranslations(id: string, locale: string, sent: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+    const { definition, entry } = await this.metaobjects.getEntry(id);
+    // By the rules of the field it translates: it is printed in the same place, by the same theme.
+    const targets = new Map(definition.fields.map((field) => [entryTranslationKey(field.key), entryTarget(field)]));
+    const values = Object.fromEntries(
+      Object.entries(sent).map(([field, value]) => {
+        const target = targets.get(field);
+        const clean = target && holdsWords(target.type) ? (checkedValue(target, value) ?? '') : value;
+        return [field, field === 'handle' ? this.slugify(value) : clean];
+      }),
+    );
+    const before = await this.parts.entries.translations.forOwner(id, locale);
+    const saved = await writeTranslations(this.entrySubject(definition, entry), id, locale, values);
+    await this.emit(CONTENT_EVENTS.entryUpdated, {
+      ...entryIdentity(definition, entry),
+      previousHandle: entry.handle,
+      wasVisible: this.metaobjects.isLive(entry),
+    });
+
+    const was = before.handle?.value.trim() ?? '';
+    const now = values.handle ?? was;
+    if (was !== '' && now !== '' && was !== now && publishesPages(definition.settings)) {
+      const at = (handle: string) => `/${locale.trim().toLowerCase()}${entryPath(definition.settings.address!, handle)}`;
+      await this.recordRedirect(at(was), at(now));
+    }
+    return saved;
+  }
+
+  async typeTranslations(id: string, locale?: string | null): Promise<EntityTranslations> {
+    return readTranslations(this.typeSubject(await this.metaobjects.getDefinition(id)), id, locale);
+  }
+
+  async saveTypeTranslations(id: string, locale: string, values: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+    const definition = await this.metaobjects.getDefinition(id);
+    const saved = await writeTranslations(this.typeSubject(definition), id, locale, values);
+    await this.emit(CONTENT_EVENTS.definitionUpdated, typeIdentity(definition));
+    return saved;
+  }
+
+  private entrySubject(definition: MetaobjectDefinition, entry: MetaobjectEntry): TranslationSubject {
+    const sources = new Map([
+      ['handle', entry.handle],
+      ...definition.fields
+        .filter(({ type }) => holdsWords(type))
+        .map(({ key }): [string, string] => [entryTranslationKey(key), typeof entry.values[key] === 'string' ? String(entry.values[key]) : '']),
+    ]);
+    return {
+      port: this.parts.entries.translations,
+      storeLocales: this.storeLocales,
+      fields: definition.settings.translatable ? [...sources.keys()] : [],
+      source: (field) => sources.get(field) ?? '',
+      entity: 'entries',
+    };
+  }
+
+  private typeSubject({ settings }: MetaobjectDefinition): TranslationSubject {
+    return {
+      port: this.parts.types.translations,
+      storeLocales: this.storeLocales,
+      // Without a heading of its own the list is called what the type is.
+      fields: settings.translatable && settings.listTitle !== null ? ['listTitle'] : [],
+      source: () => settings.listTitle ?? '',
+      entity: 'content types',
+    };
+  }
+
+  // --- where they are ------------------------------------------------------------
+
+  /** An entry's own address. Refused when its type has no pages to preview it on. */
+  async pathOf(id: string): Promise<string> {
+    const { definition, entry } = await this.metaobjects.getEntry(id);
+    const { settings } = definition;
+    if (!publishesPages(settings)) {
+      throw new ContentInvariantError('preview', 'entries of this type have no page', 'content.error.noEntryPages', { type: definition.name });
+    }
+    return entryPath(settings.address, entry.handle);
+  }
+}

@@ -30,6 +30,7 @@ export * from './storefront-checkout';
 export * from './sql-redirects';
 export * from './theme-file-usage';
 export * from './blog-address-moves';
+export * from './entry-address-moves';
 export * from './sql-preferences';
 export * from './sql-storefront-access';
 export * from './storefront-comments';

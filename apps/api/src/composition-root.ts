@@ -71,6 +71,7 @@ import {
   SqlUrlRedirects,
   ThemeFileUsageSource,
   BlogAddressMoves,
+  EntryAddressMoves,
   SqlPreferences,
   SqlStorefrontAccess,
   storefrontCommentsFor,
@@ -243,7 +244,7 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
-  EntryTranslations,
+  EntryPageService,
   MetaobjectService,
   NO_EXTRAS,
   PageService,
@@ -259,6 +260,7 @@ import {
   SqlBlogPostRevisions,
   SqlEntryRevisions,
   SqlHeldFieldValues,
+  SqlPageAddresses,
   SqlRecordLabels,
   SqlBlogPostTags,
   SqlDefinitionRepository,
@@ -372,6 +374,8 @@ const JOB_WORK: Readonly<
       query: Query;
       pageService: PageService;
       blogPostService: BlogPostService;
+      metaobjectService: MetaobjectService;
+      entryAddressMoves: EntryAddressMoves;
     }) => StoreWork
   >
 > = {
@@ -395,6 +399,32 @@ const JOB_WORK: Readonly<
         .where('scheduled_at', '<=', new Date())
         .get(),
     run: () => pageService.publishDue(),
+  }),
+  /** The same two steps for entries of content types. */
+  'content.announce-scheduled-entries': ({ query, metaobjectService }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('metaobject_entries', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .where('status', 'published')
+        .whereNull('announced_at')
+        .whereNotNull('published_at')
+        .where('published_at', '<=', new Date())
+        .get(),
+    run: () => metaobjectService.announceDue(),
+  }),
+  /** The redirects of a renamed content type that did not fit in its save. */
+  'content.move-addresses': ({ query, entryAddressMoves }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('content_address_moves', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('finished_at')
+        .get(),
+    run: () => entryAddressMoves.work(requireStoreContext('content.move-addresses').storeId as string),
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -1341,6 +1371,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     blog: fieldsOn('blog', 'blogs_metafields'),
   };
 
+  const pageAddresses = new SqlPageAddresses(executor, dialect);
+  const pagePartsOf = (table: 'metaobject_entries' | 'metaobject_definitions') => ({
+    seo: new SqlSeoRepository(executor, `${table}_seo`, dialect),
+    translations: new SqlTranslationRepository(executor, `${table}_translations`, dialect),
+  });
+  const entryParts = pagePartsOf('metaobject_entries');
+  const typeParts = pagePartsOf('metaobject_definitions');
+
   const pageService = new PageService(
     pageRecords,
     pageToolkit,
@@ -1400,6 +1438,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      */
     recordSystemRedirect,
     recordFields.page,
+    pageAddresses,
   );
 
   /**
@@ -1483,23 +1522,29 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     return new SqlFileRepository(executor, storeId, dialect).get(fileId);
   };
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
-  const entryLanguages = new SqlTranslationRepository(executor, 'metaobject_entries_translations', dialect);
-  const metaobjectService = new MetaobjectService(
-    definitions,
-    entries,
-    metaobjectToolkit,
-    fileHere,
-    {
-      ...NO_EXTRAS,
-      history: new SqlEntryRevisions(executor, dialect),
-      seo: new SqlSeoRepository(executor, 'metaobject_entries_seo', dialect),
-      translations: entryLanguages,
-      redirect: recordSystemRedirect,
-      nameOf: staffName,
+  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
+    ...NO_EXTRAS,
+    history: new SqlEntryRevisions(executor, dialect),
+    nameOf: staffName,
+    seo: entryParts.seo,
+    addresses: pageAddresses,
+    languages: {
+      outdated: async (owner, id, fields) => {
+        if (fields.length > 0) await (owner === 'entry' ? entryParts : typeParts).translations.markOutdated(id, fields);
+      },
     },
-    { file: libraryFile, records: (kind, ids) => recordLabels.named(kind, ids) },
+  }, {
+    file: libraryFile,
+    records: (kind, ids) => recordLabels.named(kind, ids),
+  });
+  const entryPageService = new EntryPageService(
+    metaobjectService,
+    { entries: entryParts, types: typeParts },
+    localesHere,
+    recordSystemRedirect,
+    metaobjectToolkit.emit,
+    metaobjectToolkit.slugify,
   );
-  const entryTranslations = new EntryTranslations(metaobjectService, entryLanguages, localesHere, recordSystemRedirect);
 
   /**
    * What a store trades in.
@@ -2369,6 +2414,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * A post's address needs its blog's handle, which no event carries and only a
    * read can answer, so the working-out is a class rather than a pure function.
    */
+  const entryAddressMoves = new EntryAddressMoves(executor, dialect, async (storeId) => (await localesOf(storeId)).slice(1));
   const blogAddressMoves = new BlogAddressMoves(executor, dialect, urlRedirects, async (storeId) =>
     (await localesOf(storeId)).slice(1),
   );
@@ -2377,6 +2423,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
   events.subscribe('storefront', CONTENT_EVENTS.blogUpdated, async (envelope) => {
     await blogAddressMoves.blogUpdated(envelope.storeId, envelope.payload);
+  });
+  events.subscribe('storefront', CONTENT_EVENTS.entryUpdated, async (envelope) => {
+    await entryAddressMoves.entryUpdated(envelope.storeId, envelope.payload);
+  });
+  events.subscribe('storefront', CONTENT_EVENTS.definitionUpdated, async (envelope) => {
+    await entryAddressMoves.typeUpdated(envelope.storeId, envelope.payload);
   });
 
   /** How the redirects report asks what a visitor would find. */
@@ -2841,7 +2893,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService }), {
+        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3489,7 +3541,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: metaobjectService,
-        entryTranslations,
+        entryPages: entryPageService,
         customFields: customFieldService,
         recordFields,
         fileLabel,

@@ -11,12 +11,11 @@
 
 import { isDeepStrictEqual } from 'node:util';
 
-import { referencesIn, stripTags } from '@deservefirst/contracts';
+import { referencesIn } from '@deservefirst/contracts';
 
 import {
   checkedValue,
   ContentInvariantError,
-  entryDisplayName,
   entryTarget,
   readFieldValue,
   valueCheck,
@@ -107,17 +106,4 @@ function asToday(field: MetaobjectFieldDefinition, was: unknown, check: ValueChe
     if (error instanceof ContentInvariantError) return null;
     throw error;
   }
-}
-
-/** What a search result says of an entry that has no listing of its own: the fields its type names. */
-export function entryListingWords(
-  definition: MetaobjectDefinition,
-  entry: MetaobjectEntry,
-): { readonly title: string; readonly description: string } {
-  const words = (key: string | null): string => {
-    const value = key === null ? undefined : entry.values[key];
-    return typeof value === 'string' ? stripTags(value, ' ').replace(/\s+/g, ' ').trim() : '';
-  };
-  const { seoTitleKey, seoDescriptionKey } = definition.settings;
-  return { title: words(seoTitleKey) || entryDisplayName(definition, entry), description: words(seoDescriptionKey) };
 }

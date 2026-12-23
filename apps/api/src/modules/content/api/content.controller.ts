@@ -13,8 +13,8 @@ import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   CustomFieldService,
+  EntryPageService,
   MenuService,
-  EntryTranslations,
   MetaobjectService,
   PageService,
   PolicyService,
@@ -28,6 +28,7 @@ import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
 import { entryIndexRoutes } from './entry-index.routes';
+import { entryPageRoutes } from './entry-pages.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -57,8 +58,7 @@ export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
-  /** An entry in the store's other languages. */
-  readonly entryTranslations?: EntryTranslations;
+  readonly entryPages: EntryPageService;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
@@ -564,6 +564,7 @@ export function contentController(services: ContentServices): ModuleController {
             fields: body.fields === undefined ? undefined : entryFieldsFrom(body.fields),
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
+            createRedirects: yesNo(body, 'createRedirects'),
           }),
         );
       },
@@ -682,6 +683,7 @@ export function contentController(services: ContentServices): ModuleController {
     ...entryIndexRoutes(services),
     ...entryHistoryRoutes(services, toEntryDto),
     ...entryImportRoutes(services),
+    ...entryPageRoutes(services),
   ]);
 }
 

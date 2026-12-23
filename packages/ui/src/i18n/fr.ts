@@ -4353,6 +4353,9 @@ export const FR: Catalogue = {
   'content.error.settingField': 'Choisissez un champ de ce type, du bon format, à la place de « {key} ».',
   'content.error.typeAddress': 'L’adresse peut contenir des lettres minuscules, des chiffres et des traits d’union simples, {max} caractères au plus.',
   'content.error.typeAddressMissing': 'Il faut une adresse pour que les entrées aient des pages. Indiquez-la, ou désactivez les pages.',
+  'content.error.pageAddressTaken': 'L’adresse « {address} » est déjà utilisée par le type de contenu « {name} ». Choisissez-en une autre.',
+  'content.error.noEntryPages': 'Les entrées de « {type} » n’ont pas de page à prévisualiser. Activez d’abord les pages de ce type de contenu.',
+  'content.error.entryHandle': 'L’adresse d’une entrée doit contenir au moins une lettre ou un chiffre.',
   'content.error.typeAddressTaken': 'L’adresse « {address} » est déjà utilisée par « {name} ». Choisissez-en une autre.',
   'content.error.typeLimit': 'Une boutique peut avoir {max} types de contenu. Supprimez-en un qui ne sert plus.',
   'content.error.fieldLimit': 'Un type de contenu peut avoir {max} champs.',
@@ -4440,5 +4443,4 @@ export const FR: Catalogue = {
     'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette entrée.',
   'entryEditor.hide.title': 'Masquer cette entrée ?',
   'entryEditor.hide.action': 'Masquer et enregistrer',
-  'content.error.entryNoPage': 'Les entrées de ce type n’ont pas de page : il n’y a rien à prévisualiser.',
 };

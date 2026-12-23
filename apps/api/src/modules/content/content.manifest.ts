@@ -82,6 +82,21 @@ export const contentManifest: ModuleManifest = {
       tenantScoped: true,
       maxAttempts: 3,
     },
+    {
+      key: 'content.announce-scheduled-entries',
+      label: 'Announce scheduled entries',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
+    {
+      /** A renamed type may have thousands of entries, each with an old address to keep. */
+      key: 'content.move-addresses',
+      label: 'Redirect the pages of a renamed content type',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
   ],
 
   capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo', 'jobs'],

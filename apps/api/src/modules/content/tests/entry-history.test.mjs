@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { EMPTY_SEO } from '../../../../dist/core/entity-toolkit/index.js';
-import { EntryTranslations, MetaobjectService, NO_EXTRAS } from '../../../../dist/modules/content/application/index.js';
+import { EntryPageService, MetaobjectService, NO_EXTRAS } from '../../../../dist/modules/content/application/index.js';
 
 const NOW = new Date('2027-03-01T12:00:00Z');
 const LATER = new Date('2027-03-02T12:00:00Z');
@@ -42,10 +42,10 @@ async function shop({ fields = [field('title'), field('body', 'rich_text')], set
   const rows = new Map();
   const versions = [];
   const events = [];
-  const redirects = [];
   const listings = new Map();
   const files = new Map([['pic', { mimeType: 'image/png' }], ['new', { mimeType: 'image/png' }]]);
   const translations = translationPort();
+  const seo = { get: async (id) => listings.get(id) ?? EMPTY_SEO, put: async (id, listing) => void listings.set(id, listing) };
   let made = 0;
   const stored = (map) => ({
     findById: async (id) => map.get(id) ?? null,
@@ -77,12 +77,8 @@ async function shop({ fields = [field('title'), field('body', 'rich_text')], set
       ...NO_EXTRAS,
       now: () => NOW,
       nameOf: async (id) => NAMES[id] ?? null,
-      redirect: async (...pair) => void redirects.push(pair),
-      translations,
-      seo: {
-        get: async (id) => listings.get(id) ?? EMPTY_SEO,
-        put: async (id, listing) => void listings.set(id, listing),
-      },
+      languages: { outdated: (_owner, id, names) => translations.markOutdated(id, names) },
+      seo,
       history: {
         record: async (one) => void versions.unshift({ ...one, id: `v${versions.length + 1}`, createdAt: NOW.toISOString() }),
         list: async (id) => versions.filter(({ entryId }) => entryId === id),
@@ -96,7 +92,7 @@ async function shop({ fields = [field('title'), field('body', 'rich_text')], set
     type: 'recipe', name: 'Recipe', fields, settings: { address: 'recipes', hasPages: true, ...settings },
   });
   const write = (values, more = {}, who = EDITOR) => service.createEntry({ definitionId: type.id, values, ...more }, who);
-  return { service, type, write, rows, versions, events, redirects, listings, files, translations };
+  return { service, type, write, rows, versions, events, listings, files, translations, seo };
 }
 
 test('each change of words is a version under the name of whoever made it, and nothing else is', async () => {
@@ -185,16 +181,16 @@ test('markup a version holds is cleaned again, and fields the type hid or gained
   assert.deepEqual(rows.get(id).values, { title: 'One', body: '<p>One</p>', old: 'now', fresh: 'F' });
 });
 
-test('an address moves with a redirect, unless none was wanted or no reader could have had it', async () => {
-  const { service, write, redirects } = await shop();
+test('an address moves to one nobody has, and says whether a redirect was wanted', async () => {
+  const { service, write, events } = await shop();
   await write({ title: 'Taken' });
   const { id } = await write({ title: 'Pie' }, { status: 'published' });
   assert.equal((await service.updateEntry(id, 1, { handle: 'Taken' }, EDITOR)).handle, 'taken-2');
-  assert.deepEqual(redirects, [['/pages/recipes/pie', '/pages/recipes/taken-2']]);
   await service.updateEntry(id, 2, { handle: 'third', createRedirect: false }, EDITOR);
-  await service.updateEntry(id, 3, { status: 'draft' }, EDITOR);
-  await service.updateEntry(id, 4, { handle: 'fourth' }, EDITOR);
-  assert.equal(redirects.length, 1);
+  assert.deepEqual(
+    events.filter(({ name }) => name === 'content.entry.updated').map((one) => [one.previousHandle, one.handle, one.wasVisible, one.createRedirect]),
+    [['pie', 'taken-2', true, true], ['taken-2', 'third', true, false]],
+  );
 });
 
 test('a title no address can be made of still gives one', async () => {
@@ -226,8 +222,17 @@ test('a listing that is refused leaves the entry unsaved', async () => {
 });
 
 test('words are translated by the rules of their field, and marked when the original moves', async () => {
-  const { service, write, translations, redirects, type } = await shop({ fields: [field('title', 'single_line_text', { rules: { maxLength: 5 } }), field('body', 'rich_text'), field('count', 'integer')] });
-  const languages = new EntryTranslations(service, translations, async () => ['en', 'fr'], async (...pair) => void redirects.push(pair));
+  const { service, write, translations, seo, type } = await shop({ fields: [field('title', 'single_line_text', { rules: { maxLength: 5 } }), field('body', 'rich_text'), field('count', 'integer')] });
+  const redirects = [];
+  const parts = { seo, translations };
+  const pages = new EntryPageService(
+    service, { entries: parts, types: parts }, async () => ['en', 'fr'], async (...pair) => void redirects.push(pair),
+    async () => {}, (word) => word.toLowerCase().replaceAll(' ', '-'),
+  );
+  const languages = {
+    read: (...asked) => pages.entryTranslations(...asked),
+    write: (...asked) => pages.saveEntryTranslations(...asked),
+  };
   const { id } = await write({ title: 'Pie', body: '<p>Pie</p>', count: 2 });
 
   assert.deepEqual((await languages.read(id)).entries.map(({ field: name, source }) => [name, source]), [

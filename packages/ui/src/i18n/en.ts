@@ -4545,6 +4545,9 @@ export const EN: Catalogue = {
   'content.error.settingField': 'Choose one of this type’s own fields of the right kind instead of “{key}”.',
   'content.error.typeAddress': 'The address can hold lowercase letters, digits and single hyphens, up to {max} characters.',
   'content.error.typeAddressMissing': 'Entries with pages need an address. Fill it in, or turn pages off.',
+  'content.error.pageAddressTaken': 'The address “{address}” is already used by the content type “{name}”. Choose another one.',
+  'content.error.noEntryPages': 'Entries of “{type}” have no page to preview. Turn on pages for this content type first.',
+  'content.error.entryHandle': 'The address of an entry needs at least one letter or digit.',
   'content.error.typeAddressTaken': 'The address “{address}” is already used by “{name}”. Choose another one.',
   'content.error.typeLimit': 'A store can have {max} content types. Delete one you no longer use.',
   'content.error.fieldLimit': 'A content type can have {max} fields.',
@@ -4632,5 +4635,4 @@ export const EN: Catalogue = {
     'This store publishes in {language} only. Add another language in Settings to translate this entry.',
   'entryEditor.hide.title': 'Hide this entry?',
   'entryEditor.hide.action': 'Hide and save',
-  'content.error.entryNoPage': 'Entries of this type have no page of their own, so there is nothing to preview.',
 };
