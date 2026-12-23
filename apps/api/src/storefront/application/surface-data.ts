@@ -67,6 +67,14 @@ const NO_CONTENT: Partial<StorefrontData> = {
   policyByHandle: none,
   // A signed preview link outlives the module it was made in.
   savedContent: none,
+  contentTypeAt: none,
+  contentTypeNamed: none,
+  entryAt: none,
+  entriesOf: async () => ({ entries: [], total: 0 }),
+  publishedEntries: async () => [],
+  referencedPages: async () => [],
+  referencedArticles: async () => [],
+  referencedBlogs: async () => [],
 };
 
 const NOTHING: StorefrontSurface = {

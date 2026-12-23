@@ -26,6 +26,11 @@ const dateOf = (value: unknown): Date | null => (value ? new Date(value as strin
 /** Null is from before the switch, when everything was on. */
 const onUnlessOff = (value: unknown): boolean => value === null || value === undefined || Boolean(value);
 
+const fieldsIn = (stored: unknown): ContentTypeRow['fields'] => {
+  const fields: unknown = typeof stored === 'string' ? JSON.parse(stored) : stored;
+  return (Array.isArray(fields) ? fields : []).map(({ key, name, type }) => ({ key: String(key), name: String(name), type: String(type) }));
+};
+
 const toType = (row: Row): ContentTypeRow => ({
   id: String(row.id),
   type: String(row.type),
@@ -43,6 +48,7 @@ const toType = (row: Row): ContentTypeRow => ({
     onStorefront: onUnlessOff(row.on_storefront),
     translatable: onUnlessOff(row.translatable),
   },
+  fields: fieldsIn(row.fields),
   updatedAt: dateOf(row.updated_at),
 });
 

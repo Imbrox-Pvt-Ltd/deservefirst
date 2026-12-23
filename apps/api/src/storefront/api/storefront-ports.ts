@@ -319,6 +319,10 @@ export interface StorefrontData {
   entryAt(typeId: string, handle: string): Promise<PublicEntry | null>;
   /** Entries a visitor may see, in the type's order, and how many there are in all. */
   entriesOf(typeId: string, slice: EntrySlice): Promise<{ readonly entries: readonly PublicEntry[]; readonly total: number }>;
+  /** Those of these pages, posts and blogs that a visitor may see. */
+  referencedPages(ids: readonly string[]): Promise<readonly PageRow[]>;
+  referencedArticles(ids: readonly string[]): Promise<readonly ArticleRow[]>;
+  referencedBlogs(ids: readonly string[]): Promise<readonly BlogRow[]>;
   /** Those of these files that are in this store's library. */
   libraryFiles(ids: readonly string[]): Promise<readonly LibraryFileRow[]>;
 

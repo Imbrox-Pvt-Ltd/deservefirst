@@ -49,6 +49,8 @@ export interface DropContext {
    * the language a property of the URL they typed rather than of the visit.
    */
   readonly rootPath?: string;
+  /** How many entries deep in entries this record was reached. */
+  readonly referenceDepth?: number;
   /** Named as the author of a post whose own author has no name. */
   readonly shopName?: string;
   /**

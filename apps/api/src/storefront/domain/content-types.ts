@@ -16,6 +16,8 @@ export interface ContentTypeRow {
   readonly name: string;
   readonly description: string | null;
   readonly settings: ContentTypeSettings;
+  /** Its fields in order, with the names a person reads. */
+  readonly fields: readonly { readonly key: string; readonly name: string; readonly type: string }[];
   readonly updatedAt: Date | null;
 }
 

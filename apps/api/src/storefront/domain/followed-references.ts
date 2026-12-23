@@ -3,9 +3,9 @@
  * How much of what fields point at one page may load.
  *
  * A theme decides what is read, and a list of entries whose entries hold lists
- * of entries multiplies. Each different entry or file is loaded once per page
- * and counted once; past the limit the rest are treated as if they were not
- * there, so a page stays a page rather than running out of time.
+ * of entries multiplies. Each different record is counted once per page; past
+ * the limit the rest are treated as if they were not there, so a page stays a
+ * page rather than running out of time.
  * Layer: domain (pure).
  */
 
@@ -15,28 +15,79 @@ export { FOLLOWED_REFERENCES };
 
 export interface ReferenceBudget {
   left: number;
+  /** Records that may still be read early, on the guess that the theme goes on. */
+  ahead: number;
   /** Something was left out, which the theme editor tells the merchant. */
   cut: boolean;
 }
 
-export const referenceBudget = (): ReferenceBudget => ({ left: FOLLOWED_REFERENCES.perPage, cut: false });
+export const referenceBudget = (): ReferenceBudget => ({
+  left: FOLLOWED_REFERENCES.perPage,
+  ahead: FOLLOWED_REFERENCES.perPage * 3,
+  cut: false,
+});
 
-/** Loads by id, once each, in the order asked, for as long as the budget lasts. */
+export interface FollowedReferences<T> {
+  /** By id, once each, in the order asked, for as long as the budget lasts. */
+  (ids: readonly string[]): Promise<readonly T[]>;
+  /**
+   * Reads in one go what a loop is about to ask for one at a time, and gives
+   * those there are. Counts nothing: a record counts when a theme reads it.
+   */
+  readonly ahead: (ids: readonly string[]) => Promise<readonly T[]>;
+  /** Records a loop already holds, counted, so that a field naming one loads nothing. */
+  readonly holding: <Held extends T>(rows: readonly Held[]) => readonly Held[];
+}
+
 export function followReferences<T extends { readonly id: string }>(
   load: (ids: readonly string[]) => Promise<readonly T[]>,
   budget: ReferenceBudget,
-): (ids: readonly string[]) => Promise<readonly T[]> {
+): FollowedReferences<T> {
   const known = new Map<string, Promise<T | null>>();
-  return async (ids) => {
-    const wanted = [...new Set(ids)].filter((id) => !known.has(id));
-    const fresh = wanted.slice(0, budget.left);
-    if (fresh.length < wanted.length) budget.cut = true;
-    if (fresh.length > 0) {
-      budget.left -= fresh.length;
-      const rows = load(fresh).then((found) => new Map(found.map((row) => [row.id, row])));
-      for (const id of fresh) known.set(id, rows.then((found) => found.get(id) ?? null));
-    }
+  const counted = new Set<string>();
+
+  const fetch = (ids: readonly string[]): void => {
+    if (ids.length === 0) return;
+    const rows = load(ids).then((found) => new Map(found.map((row) => [row.id, row])));
+    // Awaited below or by a later read; a page that stops early must not crash.
+    rows.catch(() => undefined);
+    for (const id of ids) known.set(id, rows.then((found) => found.get(id) ?? null));
+  };
+  const heldOf = async (ids: readonly string[]): Promise<readonly T[]> => {
     const found = await Promise.all(ids.map((id) => known.get(id) ?? null));
     return found.filter((row): row is Awaited<T> & T => row !== null);
   };
+  /** Whether this record may be shown, counting it the first time. */
+  const count = (id: string): boolean => {
+    if (counted.has(id)) return true;
+    if (budget.left <= 0) {
+      budget.cut = true;
+      return false;
+    }
+    budget.left -= 1;
+    counted.add(id);
+    return true;
+  };
+
+  const follow = async (ids: readonly string[]): Promise<readonly T[]> => {
+    const shown = ids.filter(count);
+    fetch([...new Set(shown)].filter((id) => !known.has(id)));
+    return heldOf(shown);
+  };
+
+  return Object.assign(follow, {
+    ahead: async (ids: readonly string[]): Promise<readonly T[]> => {
+      const asked = [...new Set(ids)];
+      const fresh = asked.filter((id) => !known.has(id)).slice(0, Math.min(budget.left, budget.ahead));
+      budget.ahead -= fresh.length;
+      fetch(fresh);
+      return heldOf(asked);
+    },
+    holding: <Held extends T>(rows: readonly Held[]): readonly Held[] =>
+      rows.filter((row) => {
+        if (!count(row.id)) return false;
+        if (!known.has(row.id)) known.set(row.id, Promise.resolve(row));
+        return true;
+      }),
+  });
 }

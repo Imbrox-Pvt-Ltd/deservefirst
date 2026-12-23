@@ -13,8 +13,11 @@
  */
 
 import { imageDrop } from './catalog';
+import { articleDrop, blogDrop, pageDrop } from './content';
 import { defineDrop, dropList, type DropContext } from './define';
+import { printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
+import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { FOLLOWED_REFERENCES } from '../followed-references';
 
 export interface EntryRow {
@@ -25,6 +28,11 @@ export interface EntryRow {
   /** What the entry is called: the field its type names, or its handle. */
   readonly name: string;
   readonly fields: Readonly<Record<string, MetafieldRow>>;
+  /** Its page, without the language, or null when its type has none. */
+  readonly url?: string | null;
+  readonly templateSuffix?: string | null;
+  readonly publishedAt?: Date | string | null;
+  readonly updatedAt?: Date | string | null;
 }
 
 export interface LibraryFileRow {
@@ -37,10 +45,21 @@ export interface LibraryFileRow {
   readonly height: number | null;
 }
 
+const isoOrNull = (value: Date | string | null | undefined): string | null => {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+};
+
 export const entrySystemDrop = defineDrop<EntryRow>('metaobject_system', {
   id: (entry) => entry.id,
   handle: (entry) => entry.handle,
   type: (entry) => entry.type,
+  url: (entry, context) => (entry.url ? `${context.rootPath ?? ''}${entry.url}` : null),
+  template_suffix: (entry) => entry.templateSuffix ?? null,
+  /** Ours, with the two dates: a list of any type can title and date its entries. */
+  name: (entry) => entry.name,
+  published_at: (entry) => isoOrNull(entry.publishedAt),
+  updated_at: (entry) => isoOrNull(entry.updatedAt),
 });
 
 /** A file that is not a picture. A picture is an `image`, as it is anywhere else. */
@@ -53,47 +72,147 @@ export const genericFileDrop = defineDrop<LibraryFileRow>('generic_file', {
   mime_type: (file) => file.mimeType,
 });
 
+/** One thing a field points at. */
+interface Reference {
+  readonly kind: FollowedKind;
+  readonly id: string;
+}
+
+const KIND_OF: Readonly<Record<string, FollowedKind>> = {
+  metaobject_reference: 'entry',
+  file_reference: 'file',
+  page_reference: 'page',
+  article_reference: 'article',
+  blog_reference: 'blog',
+};
+
+const isList = (type: string): boolean => type.startsWith('list.');
+
+/** What a field points at, or null when it holds a value of its own. */
+function referencesIn({ type, value }: MetafieldRow): readonly Reference[] | null {
+  const single = type.replace(/^list\./, '');
+  const kind = KIND_OF[single];
+  if (!kind && single !== 'mixed_reference') return null;
+  const held: readonly unknown[] = isList(type) ? (Array.isArray(value) ? value : []) : [value];
+  return held.flatMap((one): readonly Reference[] => {
+    if (kind) return typeof one === 'string' && one !== '' ? [{ kind, id: one }] : [];
+    if (typeof one === 'string') return one === '' ? [] : [{ kind: 'entry', id: one }];
+    const { kind: named, id } = (one ?? {}) as { kind?: unknown; id?: unknown };
+    return typeof named === 'string' && Object.hasOwn(FOLLOWED_LOADERS, named) && typeof id === 'string'
+      ? [{ kind: named as FollowedKind, id }]
+      : [];
+  });
+}
+
+const idsOf = (references: readonly Reference[], kind: FollowedKind): readonly string[] =>
+  references.filter((one) => one.kind === kind).map(({ id }) => id);
+
+/**
+ * Entries that were read together, and are probably about to be shown together.
+ *
+ * A loop prints one entry's author, then the next one's. Asked one at a time
+ * that is a query each, so the first to be asked reads all of them.
+ */
+class Beside {
+  private readonly followed = new Map<string, Promise<Beside>>();
+
+  constructor(private readonly rows: readonly EntryRow[]) {}
+
+  /** Reads what this field points at in every entry here, those asked for first. */
+  follow(key: string, first: readonly Reference[], context: DropContext): Promise<Beside> {
+    const known = this.followed.get(key);
+    if (known) return known;
+    const ahead = context.load.readAhead as
+      | ((kind: FollowedKind, ids: readonly string[]) => Promise<readonly EntryRow[]>)
+      | undefined;
+    const all = [
+      ...first,
+      ...this.rows.flatMap((row) => (Object.hasOwn(row.fields, key) ? (referencesIn(row.fields[key]!) ?? []) : [])),
+    ];
+    const kinds = [...new Set(all.map(({ kind }) => kind))];
+    const read = Promise.all(
+      kinds.map(async (kind) => {
+        const rows = (await ahead?.(kind, idsOf(all, kind))) ?? [];
+        return kind === 'entry' ? rows : [];
+      }),
+    ).then((found) => new Beside(found.flat()));
+    this.followed.set(key, read);
+    return read;
+  }
+}
+
 /**
  * Keys are the merchant's, so this is a plain record rather than a declared
  * drop. `system` is ours: an entry's own handle would otherwise be hidden by a
  * field of that name. Printing an entry gives its name.
  */
-function entryDrop(entry: EntryRow, context: DropContext, depth: number): Record<string, unknown> {
+function entryDrop(entry: EntryRow, context: DropContext, depth: number, beside: Beside): Record<string, unknown> {
   const built: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(entry.fields)) built[key] = fieldDrop(field, context, depth);
+  for (const [key, field] of Object.entries(entry.fields)) built[key] = fieldDrop(field, context, depth, beside);
   built.system = entrySystemDrop(entry, context);
   return Object.freeze(Object.defineProperty(built, 'toString', { value: () => entry.name }));
 }
 
-const entriesIn = (rows: readonly EntryRow[], context: DropContext, depth: number) =>
-  dropList((entry: EntryRow) => entryDrop(entry, context, depth), rows, context);
+/** Entries shown together: a loop over a type, or the one a page is about. */
+export function entryDrops(rows: readonly EntryRow[], context: DropContext): readonly Record<string, unknown>[] {
+  const beside = new Beside(rows);
+  return dropList((entry: EntryRow) => entryDrop(entry, context, 1, beside), rows, context);
+}
 
-const listOf = (value: unknown): readonly string[] =>
-  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+/** The entry a page is about, or that a theme named. */
+export const entryPageDrop = (entry: EntryRow, context: DropContext): Record<string, unknown> =>
+  entryDrop(entry, context, 1, new Beside([entry]));
 
-type Loader<Row> = ((ids: readonly string[]) => Promise<readonly Row[]>) | undefined;
+type Loader = ((ids: readonly string[]) => Promise<readonly { readonly id: string }[]>) | undefined;
 
-function fieldDrop(field: MetafieldRow, context: DropContext, depth: number): Record<string, unknown> {
-  const isList = field.type === 'list.metaobject_reference';
-  const isFile = field.type === 'file_reference';
-  if (!isList && !isFile && field.type !== 'metaobject_reference') return metafieldDrop(field, context);
+const textOf = (value: unknown): string =>
+  Array.isArray(value) ? value.map(textOf).join(', ') : value === null || typeof value === 'object' ? '' : String(value ?? '');
+
+function fieldDrop(
+  field: MetafieldRow,
+  context: DropContext,
+  depth: number,
+  beside: Beside = new Beside([]),
+): Record<string, unknown> {
+  const references = referencesIn(field);
+  // Printed without `.value`, a field gives its text, as the reference shows it.
+  if (!references) return printsAs(metafieldDrop(field, context), textOf(field.value));
 
   const read = async (): Promise<unknown> => {
-    const ids = isList ? listOf(field.value) : typeof field.value === 'string' ? [field.value] : [];
-    if (isFile) {
-      const [file] = (await (context.load.libraryFiles as Loader<LibraryFileRow>)?.(ids)) ?? [];
-      if (!file) return null;
-      return file.mimeType.startsWith('image/') ? imageDrop(file, context) : genericFileDrop(file, context);
+    // A file leads nowhere, so it is not a step further.
+    const reachable = depth < FOLLOWED_REFERENCES.depth ? references : references.filter(({ kind }) => kind === 'file');
+    if (reachable.length < references.length) context.load.referencesCut?.();
+
+    const near = reachable.length > 0 ? await beside.follow(field.key, reachable, context) : beside;
+    const deeper: DropContext = { ...context, referenceDepth: depth + 1 };
+    const built = new Map<string, unknown>();
+    for (const kind of new Set(reachable.map((one) => one.kind))) {
+      const rows = (await (context.load[FOLLOWED_LOADERS[kind]] as Loader)?.(idsOf(reachable, kind))) ?? [];
+      for (const row of rows) built.set(`${kind}:${row.id}`, dropOf(kind, row, deeper, near));
     }
-    const tooDeep = depth >= FOLLOWED_REFERENCES.depth;
-    if (tooDeep && ids.length > 0) context.load.referencesCut?.();
-    const entries = tooDeep
-      ? []
-      : ((await (context.load.publishedEntries as Loader<EntryRow>)?.(ids)) ?? []);
-    if (isList) return entriesIn(entries, context, depth + 1);
-    return entries[0] ? entryDrop(entries[0], context, depth + 1) : null;
+    const shown = reachable.flatMap(({ kind, id }) => built.get(`${kind}:${id}`) ?? []);
+    return isList(field.type)
+      ? dropList((one: { readonly drop: unknown }) => one.drop as Record<string, unknown>, shown.map((drop) => ({ drop })), context)
+      : (shown[0] ?? null);
   };
   return metafieldDrop({ ...field, value: null, read }, context);
+}
+
+function dropOf(kind: FollowedKind, row: { readonly id: string }, context: DropContext, near: Beside): unknown {
+  switch (kind) {
+    case 'entry':
+      return entryDrop(row as EntryRow, context, context.referenceDepth ?? 1, near);
+    case 'file': {
+      const file = row as LibraryFileRow;
+      return file.mimeType.startsWith('image/') ? imageDrop(file, context) : genericFileDrop(file, context);
+    }
+    case 'page':
+      return pageDrop(row as Parameters<typeof pageDrop>[0], context);
+    case 'article':
+      return articleDrop(row as Parameters<typeof articleDrop>[0], context);
+    case 'blog':
+      return blogDrop(row as Parameters<typeof blogDrop>[0], context);
+  }
 }
 
 /** Every public field of one record, as `namespace.key`. */
@@ -110,7 +229,7 @@ export async function ownFields(
     Object.entries(tree).map(([namespace, fields]) => [
       namespace,
       Object.fromEntries(
-        Object.entries(fields).map(([key, field]) => [key, fieldDrop(field, context, 0)]),
+        Object.entries(fields).map(([key, field]) => [key, fieldDrop(field, context, context.referenceDepth ?? 0)]),
       ),
     ]),
   );
