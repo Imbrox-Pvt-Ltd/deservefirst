@@ -6,6 +6,8 @@
  * Layer: web/lib.
  */
 
+import type { CustomFieldType } from '@deservefirst/contracts';
+
 export interface ApiResponse<T> {
   readonly data: T | null;
   readonly meta: {
@@ -509,16 +511,14 @@ export interface PageDto {
   readonly previewUrl?: string | null;
 }
 
-export type MetaobjectFieldType =
-  | 'single_line_text' | 'multi_line_text' | 'rich_text' | 'integer' | 'decimal'
-  | 'boolean' | 'date' | 'url' | 'file_reference' | 'metaobject_reference';
-
 export interface MetaobjectFieldDto {
   readonly key: string;
   readonly name: string;
-  readonly type: MetaobjectFieldType;
+  readonly type: CustomFieldType;
   readonly required: boolean;
   readonly description: string | null;
+  /** The content type an entry field takes its entries from. */
+  readonly contentTypeId?: string | null;
 }
 
 export interface MetaobjectDefinitionDto {

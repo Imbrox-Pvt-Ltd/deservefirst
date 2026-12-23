@@ -212,6 +212,8 @@ export interface StorefrontResponse {
    * remembers it per path, the way HTTP's own `Vary` does.
    */
   readonly cacheVary?: readonly string[];
+  /** The theme asked for more entries and files than a page may show. Editor only. */
+  readonly referencesCut?: boolean;
   /**
    * The nonce in this response, for the cache to swap out before storing.
    *
@@ -1253,6 +1255,7 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
+              referencesCut: response.referencesCut ?? false,
               sectionIdPrefix: (await this.foreignNames(store)).wrapper
                 ? (this.options.sectionIdPrefix ?? '')
                 : 'section-',
@@ -2327,6 +2330,7 @@ export class StorefrontHandler {
      * than from a guess about which pages are personal.
      */
     const personal = watchPersonalData();
+    const references = referenceBudget();
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
@@ -2343,7 +2347,7 @@ export class StorefrontHandler {
        * would be a prefix that only survives typed URLs.
        */
       rootPath: prefix,
-      load: loadersFor(data, view, store.comments),
+      load: loadersFor(data, view, store.comments, references),
     });
 
     // Built before the engine, because the drops become its globals.
@@ -2682,6 +2686,7 @@ export class StorefrontHandler {
           : null,
       cacheVary: varyKeys,
       nonce,
+      ...(input.designMode && references.cut ? { referencesCut: true } : {}),
     };
   }
 
@@ -4895,9 +4900,9 @@ function loadersFor(
   data: StorefrontData,
   view?: CollectionView,
   comments?: StorefrontComments,
-): Record<string, (...args: never[]) => unknown> {
   /** Entries and files that fields point at share one allowance per render. */
-  const references = referenceBudget();
+  references = referenceBudget(),
+): Record<string, (...args: never[]) => unknown> {
 
   /** One grouped count per blog and per render, however many cards ask. */
   const counts = new Map<string, Promise<ReadonlyMap<string, number>>>();
@@ -4935,6 +4940,7 @@ function loadersFor(
     metafieldsOf: ((ownerEntity: string, ownerId: string) =>
       data.metafieldsOf(ownerEntity, ownerId)) as never,
     publishedEntries: followReferences((ids) => data.publishedEntries(ids), references) as never,
+    referencesCut: (() => { references.cut = true; }) as never,
     libraryFiles: followReferences((ids) => data.libraryFiles(ids), references) as never,
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,

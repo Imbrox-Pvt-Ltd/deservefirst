@@ -1305,20 +1305,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
     emit: metaobjectToolkit.emit,
   });
+  /** What a form shows of a file somebody chose, for whoever may see files. */
+  const fileLabel = async (id: string) => {
+    const file = await libraryFile(id);
+    const storeId = requireStoreContext('content.fields').storeId as StoreId;
+    return file && {
+      id: file.id,
+      name: file.name,
+      url: storageUrlFor(storeId, file.storageKey, file.contentVersion),
+      alt: file.alt,
+      mimeType: file.mimeType,
+    };
+  };
   const fieldsOn = (owner: FieldOwner, table: string) =>
     new RecordFields(owner, customFieldService, new SqlFieldValueRepository(executor, table, dialect), {
       entries: (ids) => metaobjectService.labels(ids),
-      file: async (id) => {
-        const file = await libraryFile(id);
-        const storeId = requireStoreContext('content.fields').storeId as StoreId;
-        return file && {
-          id: file.id,
-          name: file.name,
-          url: storageUrlFor(storeId, file.storageKey, file.contentVersion),
-          alt: file.alt,
-          mimeType: file.mimeType,
-        };
-      },
+      file: fileLabel,
     });
   const recordFields = {
     article: fieldsOn('article', 'blog_posts_metafields'),
@@ -3456,6 +3458,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         metaobjects: metaobjectService,
         customFields: customFieldService,
         recordFields,
+        fileLabel,
         // An entry is named by its id in a field, exactly as a file is.
         entryUsage: async (entryId) => {
           const storeId = requireStoreContext('content.entry.usage').storeId as string;

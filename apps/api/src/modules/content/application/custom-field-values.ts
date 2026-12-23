@@ -18,10 +18,11 @@ import type { StoredFieldValue } from '../../../core/entity-toolkit';
 import {
   ContentInvariantError,
   fieldNameOf,
-  fieldRefusal,
+  fieldTarget,
   idsIn,
   readFieldValue,
   storedFieldValue,
+  valueRefusal,
   valueTypeOf,
 } from '../domain';
 
@@ -134,7 +135,7 @@ export class RecordFields {
       const already = new Set(idsIn(field.type, before));
       const added = idsIn(field.type, stored).filter((id) => !already.has(id));
       if ((await this.missing(field, added, reader)).size > 0) {
-        throw fieldRefusal(field, 'links to something this store does not have', 'metaobject.reference.unknown');
+        throw valueRefusal(fieldTarget(field), 'links to something this store does not have', 'metaobject.reference.unknown');
       }
       put.push(rowOf(field, stored));
     }

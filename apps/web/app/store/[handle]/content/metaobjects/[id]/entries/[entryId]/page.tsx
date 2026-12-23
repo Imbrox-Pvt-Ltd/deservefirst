@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
+import type { EntryChoice, FileChoice } from '../../../../../../../../lib/custom-field-form';
 import type { FileUsageDto } from '../../../../../../../../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../../lib/types';
 
@@ -24,6 +25,8 @@ export default async function EntryDetail({
       apiFetch<{
         definition: MetaobjectDefinitionDto;
         entry: MetaobjectEntryDto;
+        entries: readonly EntryChoice[];
+        files: readonly FileChoice[];
       }>(`/content/metaobjects/${entryId}/detail`),
       // Not knowing where it is used must not keep anybody from editing it.
       apiFetch<readonly FileUsageDto[]>(`/content/metaobjects/${entryId}/usage`).then(
@@ -38,6 +41,8 @@ export default async function EntryDetail({
         definition={response.data.definition}
         entry={response.data.entry}
         usedIn={usedIn}
+        entries={response.data.entries}
+        files={response.data.files}
       />
     );
   } catch (error) {

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { fieldsMove, PageService, RecordFields } from '../../../../dist/modules/content/application/index.js';
-import { assertEntryValid, cleanedEntryValues } from '../../../../dist/modules/content/domain/index.js';
+import { checkedEntryValues, entryFieldsFrom } from '../../../../dist/modules/content/domain/index.js';
 
 const definition = (key, type, more = {}) => ({
   id: `d-${key}`, owner: 'page', namespace: 'custom', key, name: `The ${key}`, description: null, type,
@@ -228,11 +228,18 @@ test('an entry’s rich text is cleaned, and its address must be one a reader ca
       { key: 'site', name: 'Site', type: 'url', required: false, description: null },
     ],
   };
-  const clean = cleanedEntryValues(type, { bio: '<p>Hi<script>x()</script></p>', site: 'https://a.test' });
+  const clean = checkedEntryValues(type, { bio: '<p>Hi<script>x()</script></p>', site: 'https://a.test' });
   assert.equal(clean.bio.includes('script'), false);
   assert.equal(clean.site, 'https://a.test');
 
-  const entry = (site) => ({ id: 'e', definitionId: 't', handle: 'e', status: 'draft', version: 1, values: { site } });
-  assert.doesNotThrow(() => assertEntryValid(type, entry('mailto:a@b.test')));
-  assert.throws(() => assertEntryValid(type, entry('javascript:alert(1)')), { reason: 'content.error.url' });
+  assert.doesNotThrow(() => checkedEntryValues(type, { site: 'mailto:a@b.test' }));
+  assert.throws(() => checkedEntryValues(type, { site: 'javascript:alert(1)' }), (error) =>
+    error.reason === 'customField.error.url' && error.field === 'values.site');
+});
+
+test('a content type’s fields are only what a field has, of kinds that exist', () => {
+  const [field] = entryFieldsFrom([{ key: 'boss', name: 'Boss', type: 'metaobject_reference', contentTypeId: 't', extra: 1 }]);
+  assert.deepEqual(field, { key: 'boss', name: 'Boss', type: 'metaobject_reference', required: false, description: null, contentTypeId: 't' });
+  assert.throws(() => entryFieldsFrom([{ key: 'a', name: 'A', type: 'script' }]), { reason: 'customField.error.type' });
+  assert.throws(() => entryFieldsFrom('no'), { reason: 'content.list.invalid' });
 });

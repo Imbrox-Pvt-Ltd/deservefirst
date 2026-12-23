@@ -1482,6 +1482,8 @@ export const FR: Catalogue = {
   'themes.editor.needs.blog': 'Créez un blog pour le voir ici.',
   'themes.editor.needs.article': 'Créez un article de blog pour le voir ici.',
   'themes.editor.needs.create': 'Créer',
+  'themes.editor.referencesCut':
+    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle affiche les {max} premiers, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
   'themes.editor.hiddenSample': 'Vous seul voyez cet élément. Il n’est pas encore publié.',
   'themes.editor.imageUrl': 'URL de l’image',
   'themes.editor.videoUrl': 'URL de la vidéo',
@@ -3938,6 +3940,8 @@ export const FR: Catalogue = {
   'customField.error.contentTypeUnused': 'Seul un champ qui contient des entrées a un type de contenu.',
   'customField.error.taken': '« {field} » existe déjà. Choisissez une autre clé.',
   'customField.error.tooMany': 'Vous pouvez ajouter jusqu’à {max} champs ici. Supprimez-en un d’abord.',
+  'content.error.fieldContentType':
+    'Choisissez le type de contenu d’où viennent les entrées de « {field} ».',
   'customField.error.missing': 'Ce champ n’existe plus. Quelqu’un l’a peut-être supprimé.',
   'customField.seen.public': 'Les visiteurs peuvent le voir.',
   'customField.seen.private': 'Privé : seules les personnes qui travaillent sur cette boutique peuvent le voir.',
@@ -3950,6 +3954,8 @@ export const FR: Catalogue = {
   'customField.file.unknown': 'Un fichier supprimé, ou que vous ne pouvez pas voir.',
   'customField.entry.choose': 'Choisir une entrée',
   'customField.entry.add': 'Ajouter des entrées',
+  'customField.entry.noType':
+    'Choisissez d’abord le type de contenu de ce champ, sur la page du type de contenu.',
   'customField.entry.gone': 'Une entrée ou un fichier supprimé',
   'customField.entry.up': 'Monter {name}',
   'customField.entry.down': 'Descendre {name}',

@@ -21,16 +21,20 @@ export default async function DefinitionDetail({
   try {
     // One call: the entry list already carries its definition, because rendering
     // entries without it would mean guessing which field names each row.
-    const response = await apiFetch<{
-      definition: MetaobjectDefinitionDto;
-      entries: MetaobjectEntryDto[];
-    }>(`/content/metaobject-definitions/${id}/entries`);
+    const [response, types] = await Promise.all([
+      apiFetch<{
+        definition: MetaobjectDefinitionDto;
+        entries: MetaobjectEntryDto[];
+      }>(`/content/metaobject-definitions/${id}/entries`),
+      apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
+    ]);
 
     return (
       <MetaobjectDefinitionDetail
         handle={handle}
         definition={response.data.definition}
         entries={response.data.entries}
+        contentTypes={types.data}
       />
     );
   } catch (error) {
