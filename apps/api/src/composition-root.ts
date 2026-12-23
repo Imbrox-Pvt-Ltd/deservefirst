@@ -2787,8 +2787,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
               label: entry.item.label,
               description: entry.item.description,
               category,
+              moduleId: entry.moduleId,
             })),
           ),
+        availableModules: async (organizationId) => {
+          const stores = await query
+            .table<{ id: string }>('stores', { scope: 'none' })
+            .select('id')
+            .where('organization_id', organizationId)
+            .whereNull('deleted_at')
+            .get();
+          if (stores.length === 0) return moduleState.availableModules(null);
+          const each = await Promise.all(
+            stores.map((store) => moduleState.availableModules(store.id as StoreId)),
+          );
+          return new Set(each.flatMap((modules) => [...modules]));
+        },
       });
     })(),
     invitations: (() => {
@@ -3536,11 +3550,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ),
       partnerController({
         partners: partnerService,
-        grantablePermissions: () =>
-          registry
+        grantablePermissions: async () => {
+          const available = await moduleState.availableModules(
+            requireStoreContext('partners.permissions').storeId,
+          );
+          return registry
             .permissions()
-            .filter((entry) => isStoreGrantable(entry.item))
-            .map((entry) => ({ key: entry.item.key, label: entry.item.label })),
+            .filter((entry) => isStoreGrantable(entry.item) && available.has(entry.moduleId))
+            .map((entry) => ({ key: entry.item.key, label: entry.item.label }));
+        },
       }),
       // Core's own routes go through the same door as a module's, so they are
       // authorised the same way and — the reason this matters — appear in the

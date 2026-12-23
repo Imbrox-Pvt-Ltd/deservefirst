@@ -237,6 +237,7 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     assert.equal((await send(editor.id, [US])).reason, 'staff.error.roleAboveYou');
     const all = (await owner('GET', '/auth/organization/users')).data.roles.find((role) => role.wholeOrganization);
     assert.ok(all, 'the owner is offered a role for the whole organisation');
+    assert.equal(all.system, true, 'built in, so a screen may translate its name');
     assert.equal((await send(all.id, [], { wholeOrganization: true })).reason, 'staff.error.organizationNotYours');
     assert.equal((await send(author.id, [US])).status, 201);
 

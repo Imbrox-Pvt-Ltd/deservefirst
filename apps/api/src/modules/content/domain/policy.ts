@@ -76,7 +76,12 @@ export interface Policy {
 }
 
 export class PolicyInvalidError extends Error {
-  constructor(message: string) {
+  readonly status = 422;
+  constructor(
+    message: string,
+    /** The catalogue key, on the refusals somebody writing a policy can meet. */
+    readonly reason?: string,
+  ) {
     super(message);
     this.name = 'PolicyInvalidError';
   }
@@ -100,7 +105,7 @@ export function assertPolicyValid(policy: Policy): void {
     throw new PolicyInvalidError(`"${policy.policyType}" is not a policy this platform knows.`);
   }
   if (policy.title.trim() === '') {
-    throw new PolicyInvalidError('A policy needs a title — it is the heading customers see.');
+    throw new PolicyInvalidError('A policy needs a title — it is the heading customers see.', 'content.error.titleRequired');
   }
   if (policy.handle !== POLICY_SHAPES[policy.policyType].handle) {
     // Not a merchant-facing message: reaching this means code changed a handle,

@@ -18,8 +18,10 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { appLink } from './app-link';
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId, railSections } from './rail-sections';
+import { useMenu } from './use-menu';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -140,6 +142,8 @@ export function AdminFrame({
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const storeMenu = useMenu(storeMenuOpen, () => setStoreMenuOpen(false));
+  const addMenu = useMenu(addMenuOpen, () => setAddMenuOpen(false));
   // On a narrow screen the rail is a drawer; on a wide one this changes nothing.
   const [railOpen, setRailOpen] = useState(false);
   const railRef = useRef<HTMLElement>(null);
@@ -180,7 +184,7 @@ export function AdminFrame({
 
   useEffect(() => {
     if (!railOpen) return undefined;
-    railRef.current?.querySelector('button')?.focus();
+    railRef.current?.querySelector<HTMLElement>('a, button')?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setRailOpen(false);
@@ -231,16 +235,12 @@ export function AdminFrame({
               <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
           </button>
-          <button
-            type="button"
-            className="df-brand"
-            onClick={() => onNavigate(storeRoot)}
-          >
+          <a className="df-brand" {...appLink(storeRoot, () => onNavigate(storeRoot))}>
             <span className="df-brand__mark" aria-hidden="true">
               {brandName.slice(0, 1).toUpperCase()}
             </span>
             <span className="df-brand__name">{brandName}</span>
-          </button>
+          </a>
           {release ? <span className="df-brand__release">{release}</span> : null}
         </div>
 
@@ -307,7 +307,7 @@ export function AdminFrame({
             </button>
           ) : null}
 
-          <div className="df-storemenu">
+          <div className="df-storemenu" ref={storeMenu}>
             <button
               type="button"
               className="df-store"
@@ -320,8 +320,6 @@ export function AdminFrame({
             </button>
 
             {storeMenuOpen ? (
-              <>
-                <div className="df-storemenu__scrim" onClick={() => setStoreMenuOpen(false)} />
                 <div className="df-storemenu__list" role="menu">
                   {stores.map((entry) => (
                     <button
@@ -408,7 +406,6 @@ export function AdminFrame({
                     {t('chrome.signOut')}
                   </button>
                 </div>
-              </>
             ) : null}
           </div>
         </div>
@@ -496,6 +493,7 @@ export function AdminFrame({
                         // selected state.
                         open={open && !selected}
                         unavailable={item.unavailable}
+                        href={item.path}
                         onClick={() => onNavigate(item.path)}
                       />
 
@@ -508,6 +506,7 @@ export function AdminFrame({
                               child
                               selected={isCurrent(child)}
                               unavailable={child.unavailable}
+                              href={child.path}
                               onClick={() => onNavigate(child.path)}
                             />
                           ))}
@@ -551,16 +550,15 @@ export function AdminFrame({
 
           <div className="df-nav__footer">
             {createOptions.length > 0 ? (
-              <div className="df-addmenu">
+              <div className="df-addmenu" ref={addMenu}>
                 <NavRow
                   label={t('nav.store.add')}
                   icon="add"
                   open={addMenuOpen}
+                  menu
                   onClick={() => setAddMenuOpen((open) => !open)}
                 />
                 {addMenuOpen ? (
-                  <>
-                    <div className="df-addmenu__scrim" onClick={() => setAddMenuOpen(false)} />
                     <div className="df-addmenu__list" role="menu">
                       {createOptions.map((option) => (
                         <button
@@ -577,7 +575,6 @@ export function AdminFrame({
                         </button>
                       ))}
                     </div>
-                  </>
                 ) : null}
               </div>
             ) : null}
@@ -590,6 +587,7 @@ export function AdminFrame({
                 label={t('nav.store.settings')}
                 icon="settings"
                 selected={settingsSelected}
+                href={settingsPath}
                 onClick={() => onNavigate(settingsPath)}
               />
             ) : null}
@@ -624,6 +622,8 @@ function NavRow({
   open = false,
   child = false,
   unavailable = false,
+  menu = false,
+  href,
   onClick,
 }: {
   label: ReactNode;
@@ -632,6 +632,10 @@ function NavRow({
   open?: boolean;
   child?: boolean;
   unavailable?: boolean;
+  /** Opens a menu rather than going anywhere; `open` says whether it is. */
+  menu?: boolean;
+  /** Where the row goes. Absent for the one row that acts instead. */
+  href?: string;
   onClick: () => void;
 }) {
   const classes = [
@@ -651,8 +655,8 @@ function NavRow({
    */
   const t = useTranslate();
 
-  return (
-    <button type="button" className={classes} onClick={onClick} aria-current={selected ? 'page' : undefined}>
+  const content = (
+    <>
       {child ? (
         // The connector the reference draws from the open parent to the
         // selected child. Only the selected child gets it — on every child it
@@ -675,6 +679,21 @@ function NavRow({
       )}
       <span className="df-navrow__label">{label}</span>
       {unavailable ? <span className="df-navrow__dot" aria-label={t('chrome.notInInstall')} /> : null}
+    </>
+  );
+
+  return href ? (
+    <a className={classes} aria-current={selected ? 'page' : undefined} {...appLink(href, onClick)}>
+      {content}
+    </a>
+  ) : (
+    <button
+      type="button"
+      className={classes}
+      onClick={onClick}
+      {...(menu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open } : {})}
+    >
+      {content}
     </button>
   );
 }

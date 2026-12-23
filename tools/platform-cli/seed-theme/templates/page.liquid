@@ -1,6 +1,7 @@
 {% comment %}
   Starter theme · templates/page.liquid
-  A page or a policy.
+  A page or a policy. The page at /pages/contact has the form without being
+  given the contact template, since that is what its visitors came for.
 
   Layer: theme (seed fixture).
 {% endcomment %}
@@ -8,3 +9,4 @@
   <h1 dir="auto">{{ page.title | escape }}</h1>
   <div class="page-content rte" dir="auto">{{ page.content }}</div>
 </article>
+{%- if page.handle == 'contact' %}{% render 'contact-form', form: form %}{% endif %}

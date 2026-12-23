@@ -90,9 +90,10 @@ test('a wildcard is escaped rather than stripped', async () => {
    * matches the whole catalogue — a search box that ignores what you typed.
    * Stripped, it silently searches for something else.
    */
-  assert.equal(normaliseSearchTerms('50%'), '50\\%');
-  assert.equal(normaliseSearchTerms('a_b'), 'a\\_b');
-  assert.equal(normaliseSearchTerms('back\\slash'), 'back\\\\slash');
+  // Kept as typed: the statement escapes them, and a second time finds nothing.
+  assert.equal(normaliseSearchTerms('50%'), '50%');
+  assert.equal(normaliseSearchTerms('a_b'), 'a_b');
+  assert.equal(normaliseSearchTerms('back\\slash'), 'back\\slash');
 });
 
 test('the term is bounded and trimmed, because it arrives on every keystroke', async () => {

@@ -18,7 +18,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   Badge,
@@ -30,17 +30,16 @@ import {
   Card,
   Divider,
   InlineStack,
+  Modal,
   Text,
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
 
-import {
-  connectDomain,
-  disconnectDomain,
-  makeDomainPrimary,
-  verifyDomain,
-} from '../app/actions/domains';
+import { checkDomain, type DomainFinding } from '../app/actions/domain-check';
+import { connectDomain, disconnectDomain, makeDomainPrimary } from '../app/actions/domains';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 interface DnsRecord {
   readonly type: string;
@@ -68,11 +67,14 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
-  const [notices, setNotices] = useState<Record<string, string>>({});
-  const [pending, startTransition] = useTransition();
+  const [findings, setFindings] = useState<Record<string, DomainFinding>>({});
+  const [pending, startTransition] = useFormWork(setError);
+  /** The domain somebody asked to disconnect, until they say yes or no. */
+  const [leaving, setLeaving] = useState<DomainDto | null>(null);
+  useUnsavedChanges(host.trim() !== '');
   const t = useTranslate();
 
-  const run = (work: () => Promise<{ ok: boolean; error?: string; message?: string }>, id?: string) =>
+  const run = (work: () => Promise<{ ok: boolean; error?: string; finding?: DomainFinding }>, id?: string) =>
     startTransition(async () => {
       setError(null);
       const result = await work();
@@ -81,9 +83,10 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         setError(result.error ?? t('state.actionFailed'));
         return;
       }
-      // The platform decides the wording of a check's outcome; repeating that
-      // logic here would give the merchant a second answer that could disagree.
-      if (id && result.message) setNotices((current) => ({ ...current, [id]: result.message! }));
+      // The platform decides what a check found; deciding it again here would
+      // give the merchant a second answer that could disagree.
+      const { finding } = result;
+      if (id && finding) setFindings((current) => ({ ...current, [id]: finding }));
     });
 
   const primary = domains.find((domain) => domain.role === 'primary' && domain.status === 'verified');
@@ -147,8 +150,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
                * Said plainly, because it is the reassurance that makes somebody
                * willing to try the rest of this screen.
                */}
-              This store’s own address. It always works and cannot be removed
-              {primary ? `, and it now redirects to ${primary.host}.` : '.'}
+              {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
             </Text>
           </BlockStack>
         </BlockStack>
@@ -158,27 +160,60 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         <DomainCard
           key={domain.id}
           domain={domain}
-          notice={notices[domain.id]}
+          finding={findings[domain.id]}
           pending={pending}
-          onVerify={() => run(() => verifyDomain(handle, domain.id), domain.id)}
+          onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
           onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
-          onDisconnect={() => run(() => disconnectDomain(handle, domain.id))}
+          onDisconnect={() => setLeaving(domain)}
         />
       ))}
+
+      <Modal
+        open={leaving !== null}
+        destructive
+        title={t('domains.disconnect.title', { host: leaving?.host ?? '' })}
+        onClose={() => setLeaving(null)}
+        primaryAction={{
+          content: t('domains.disconnect'),
+          loading: pending,
+          disabled: pending,
+          onAction: () => {
+            const { id } = leaving!;
+            run(async () => {
+              const result = await disconnectDomain(handle, id);
+              // Closed either way: a refusal is said at the top of the screen.
+              setLeaving(null);
+              return result;
+            });
+          },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setLeaving(null) }}
+      >
+        <BlockStack gap="200">
+          <Text as="p">{t(effectOf(leaving), { address: platformHost })}</Text>
+          <Text as="p">{t('domains.disconnect.again')}</Text>
+        </BlockStack>
+      </Modal>
     </BlockStack>
   );
 }
 
+/** What visitors lose. Nothing, for a domain that never led here. */
+function effectOf(domain: DomainDto | null): string {
+  if (domain?.status !== 'verified') return 'domains.disconnect.pending';
+  return domain.role === 'primary' ? 'domains.disconnect.primary' : 'domains.disconnect.verified';
+}
+
 function DomainCard({
   domain,
-  notice,
+  finding,
   pending,
   onVerify,
   onPrimary,
   onDisconnect,
 }: {
   domain: DomainDto;
-  notice?: string;
+  finding?: DomainFinding;
   pending: boolean;
   onVerify: () => void;
   onPrimary: () => void;
@@ -221,7 +256,9 @@ function DomainCard({
           </ButtonGroup>
         </InlineStack>
 
-        {notice && <Banner tone={verified ? 'success' : 'info'}>{notice}</Banner>}
+        {finding && (
+          <Banner tone={verified ? 'success' : 'info'}>{t(finding.reason, finding.params)}</Banner>
+        )}
 
         {/**
          * The records stay visible after verification rather than disappearing.

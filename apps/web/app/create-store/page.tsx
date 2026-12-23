@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation';
 import { CreateStore } from '../../components/stores/CreateStore';
 import { signInUrl } from '../../lib/auth-entry';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { newStoreModules } from '../../lib/module-access';
 import { readSession } from '../../lib/stores';
 
 export default async function CreateStorePage() {
@@ -16,5 +17,5 @@ export default async function CreateStorePage() {
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/create-store'));
 
-  return <CreateStore />;
+  return <CreateStore modules={await newStoreModules()} />;
 }

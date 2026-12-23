@@ -25,6 +25,8 @@ export interface HeldRole {
   readonly name: string;
   /** Which ready-made role this is, so a screen can say it in its own language. */
   readonly preset: string | null;
+  /** Built in: its name is ours to translate, not something somebody chose. */
+  readonly system: boolean;
   /** Null for a role held in the whole organisation. */
   readonly storeId: string | null;
   readonly permissions: readonly string[];
@@ -43,6 +45,7 @@ export interface StaffRole {
   readonly id: string;
   readonly name: string;
   readonly preset: string | null;
+  readonly system: boolean;
   readonly permissions: readonly string[];
 }
 

@@ -239,6 +239,7 @@ export function ProductsList({
             ),
         },
       ]}
+      rowHref={(row) => `/store/${handle}/products/${row.id}`}
       onRowClick={(row) => router.push(`/store/${handle}/products/${row.id}`)}
     />
 

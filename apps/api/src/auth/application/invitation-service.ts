@@ -231,6 +231,7 @@ export class InvitationService {
       status: 'pending',
       roleName: invited.role.name,
       rolePreset: invited.role.preset,
+      roleSystem: invited.role.system,
       storeIds: invited.storeIds,
       wholeOrganization: invited.wholeOrganization,
       invitedByName: inviter,

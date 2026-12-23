@@ -71,6 +71,8 @@ export class DomainError extends Error {
   constructor(
     readonly code: 'invalid' | 'taken' | 'not_found' | 'not_verified' | 'last_primary',
     message: string,
+    /** The catalogue key the same sentence has. */
+    readonly reason: string,
   ) {
     super(message);
     this.name = 'DomainError';
@@ -110,7 +112,7 @@ export class DomainService {
    */
   async connect(input: string): Promise<ConnectedDomain> {
     const normalised = normaliseDomain(input, this.platformHosts);
-    if (!normalised.ok) throw new DomainError('invalid', normalised.message);
+    if (!normalised.ok) throw new DomainError('invalid', normalised.message, `domains.error.${normalised.reason}`);
 
     const host = normalised.host;
 
@@ -136,12 +138,13 @@ export class DomainService {
         // Deliberately not saying WHICH store. That would turn this endpoint
         // into a way to ask which of your competitors is on this platform.
         'That domain is already connected and verified elsewhere.',
+        'domains.error.elsewhere',
       );
     }
 
     const mine = await this.domains.all();
     if (mine.some((domain) => domain.host === host)) {
-      throw new DomainError('taken', 'That domain is already connected to this store.');
+      throw new DomainError('taken', 'That domain is already connected to this store.', 'domains.error.here');
     }
 
     /**
@@ -169,7 +172,7 @@ export class DomainService {
    */
   async verify(id: string): Promise<{ domain: StoreDomain; result: VerificationResult }> {
     const domain = await this.domains.byId(id);
-    if (!domain) throw new DomainError('not_found', 'That domain is not connected to this store.');
+    if (!domain) throw new DomainError('not_found', 'That domain is not connected to this store.', 'domains.error.gone');
 
     const records = expectedRecords(domain.host, domain.verificationToken, this.target);
     const observed = await this.probe.lookup(domain.host, records.ownership.name);
@@ -203,7 +206,12 @@ export class DomainService {
     try {
       changes = planPrimaryChange(all, id);
     } catch (error) {
-      throw new DomainError('not_verified', (error as Error).message);
+      const known = all.some((domain) => domain.id === id);
+      throw new DomainError(
+        'not_verified',
+        (error as Error).message,
+        known ? 'domains.error.notVerified' : 'domains.error.gone',
+      );
     }
 
     if (changes.length > 0) await this.domains.applyRoles(changes);
@@ -219,7 +227,7 @@ export class DomainService {
    */
   async disconnect(id: string): Promise<void> {
     const domain = await this.domains.byId(id);
-    if (!domain) throw new DomainError('not_found', 'That domain is not connected to this store.');
+    if (!domain) throw new DomainError('not_found', 'That domain is not connected to this store.', 'domains.error.gone');
     await this.domains.remove(id);
   }
 
