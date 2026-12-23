@@ -7,8 +7,8 @@
  */
 
 export interface CursorPosition {
-  /** The sort field's value at this row, as a string for stable encoding. */
-  readonly sortValue: string;
+  /** The sort field's value at this row, as a string; null when it had none. */
+  readonly sortValue: string | null;
   /** The row id, breaking ties so the ordering is total rather than partial. */
   readonly id: string;
 }
@@ -26,7 +26,7 @@ export function decodeCursor(cursor: string): CursorPosition | null {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
     if (!Array.isArray(decoded) || decoded.length !== 2) return null;
     const [sortValue, id] = decoded;
-    if (typeof sortValue !== 'string' || typeof id !== 'string') return null;
+    if ((sortValue !== null && typeof sortValue !== 'string') || typeof id !== 'string') return null;
     return { sortValue, id };
   } catch {
     // A malformed cursor is a client error, not a server one: treat it as absent
@@ -38,7 +38,9 @@ export function decodeCursor(cursor: string): CursorPosition | null {
 export function cursorFor(row: Record<string, unknown>, sortField: string, idField = 'id'): string {
   const raw = row[sortField];
   const id = String(row[idField] ?? '');
-  return encodeCursor({ sortValue: serializeSortValue(raw), id });
+  // "No value" and "an empty string" are different places in a list.
+  const sortValue = raw === null || raw === undefined ? null : serializeSortValue(raw);
+  return encodeCursor({ sortValue, id });
 }
 
 /**

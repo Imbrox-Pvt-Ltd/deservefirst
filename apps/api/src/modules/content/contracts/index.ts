@@ -33,7 +33,7 @@ export const pageResource: ResourceDefinition = {
     { name: 'body', type: 'richtext', searchable: true, translatable: true },
     { name: 'status', type: 'enum', values: ['draft', 'published'], filterable: true, sortable: true },
     { name: 'templateSuffix', type: 'string', filterable: true },
-    { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true },
+    { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true, emptyLast: true },
     /**
      * When this page should publish itself.
      *
@@ -43,7 +43,7 @@ export const pageResource: ResourceDefinition = {
      * now. This is the field the central scheduler acts on, and it is cleared
      * the moment it is honoured so a published page carries no stale promise.
      */
-    { name: 'scheduledAt', type: 'datetime', filterable: true, sortable: true },
+    { name: 'scheduledAt', type: 'datetime', filterable: true, sortable: true, emptyLast: true },
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
@@ -307,7 +307,7 @@ export const blogPostResource: ResourceDefinition = {
     { name: 'handle', type: 'handle', indexed: true, filterable: true, translatable: true },
     { name: 'body', type: 'richtext', searchable: true, translatable: true },
     { name: 'excerpt', type: 'text', translatable: true },
-    { name: 'author', type: 'string', filterable: true, sortable: true },
+    { name: 'author', type: 'string', filterable: true, sortable: true, emptyLast: true },
     /** The staff account behind the byline. The name is kept as text beside it. */
     { name: 'authorUserId', type: 'string', filterable: true },
     /** The library file, and what a page needs to draw it without a second read. */
@@ -320,7 +320,7 @@ export const blogPostResource: ResourceDefinition = {
     { name: 'status', type: 'enum', values: ['draft', 'published'], filterable: true, sortable: true },
     // Sortable and filterable because "scheduled" is a view over this, not a
     // separate status — see `isVisible`.
-    { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true },
+    { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true, emptyLast: true },
     /**
      * A post has NO `scheduledAt`, deliberately.
      *
