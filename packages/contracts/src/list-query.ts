@@ -23,6 +23,8 @@ export const LIST_QUERY_PARAMS = {
   cursor: 'after',
   before: 'before',
   limit: 'limit',
+  /** `true` asks how many there are in all. Never in a page's own URL. */
+  total: 'total',
   /** Row peek / side panel — a view-state of the list, not a destination. */
   selected: 'selected',
   /** Transient dialog flag, so even a delete confirm is deep-linkable. */
@@ -58,6 +60,8 @@ export interface ListQuery {
   readonly cursor: string | null;
   readonly before: string | null;
   readonly limit: number;
+  /** Asked for by a screen that says how many there are; it costs a count. */
+  readonly withTotalCount?: boolean;
   readonly selectedId: string | null;
   readonly dialog: string | null;
 }
@@ -141,6 +145,7 @@ export function parseListQuery(params: URLSearchParams): ListQuery {
     cursor: params.get(LIST_QUERY_PARAMS.cursor),
     before: params.get(LIST_QUERY_PARAMS.before),
     limit: Number.isNaN(limit) ? DEFAULT_PAGE_SIZE : Math.min(Math.max(limit, 1), MAX_PAGE_SIZE),
+    ...(params.get(LIST_QUERY_PARAMS.total) === 'true' ? { withTotalCount: true } : {}),
     selectedId: params.get(LIST_QUERY_PARAMS.selected),
     dialog: params.get(LIST_QUERY_PARAMS.dialog),
   };

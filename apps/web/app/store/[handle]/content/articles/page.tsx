@@ -11,7 +11,7 @@ import type { SavedView } from '@deservefirst/contracts';
 import { ContentIndex, type ContentRow } from '../../../../../components/content/ContentIndex';
 import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { allBlogs, contentRights, usedTags } from '../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../../lib/stores';
@@ -43,7 +43,7 @@ export default async function BlogPostsPage({
 
   try {
     const [response, facets, blogs, tags, clock, rights] = await Promise.all([
-      apiFetch<ContentRow[]>(withSearch('/content/blog_posts', query)),
+      apiFetch<ContentRow[]>(withSearch('/content/blog_posts', withTotal(query))),
       facetsFor('/content/blog_posts'),
       allBlogs(), usedTags(), storeClock(), contentRights(),
     ]);
@@ -81,6 +81,7 @@ export default async function BlogPostsPage({
         rights={rights}
         connection={{
           nodes: response.data,
+          totalCount: response.meta.pagination?.totalCount,
           pageInfo: response.meta.pagination ?? {
             hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null,
           },

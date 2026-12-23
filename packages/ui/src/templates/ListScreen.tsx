@@ -190,6 +190,7 @@ export function ListScreen<T extends { id: string }>({
              */
             selectable={bulkActions.length > 0}
             itemCount={rows.length}
+            totalCount={connection.totalCount}
             selectedItemsCount={selectedResources.length}
             allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}

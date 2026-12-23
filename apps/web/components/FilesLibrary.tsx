@@ -229,6 +229,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
                 itemCount={files.items.length}
+                totalCount={files.total}
                 selectable={canManage}
                 selectedItemsCount={selected.length}
                 allSelected={selected.length === files.items.length}

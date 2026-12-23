@@ -17,7 +17,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { withMerchantDates } from '../../../format-merchant-date';
-import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
+import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { storeClock } from '../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -99,7 +99,7 @@ export default async function MessagesPage({
   try {
     const clock = await storeClock();
     const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/storefront/contact-messages', query),
+      withSearch('/storefront/contact-messages', withTotal(query)),
     );
 
     // The store's own filter values (**B40-008**). A failure here costs the
@@ -115,6 +115,7 @@ export default async function MessagesPage({
         clock.locale,
         clock,
       ),
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

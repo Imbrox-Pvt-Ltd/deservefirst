@@ -84,9 +84,14 @@ export class ListEngine {
      */
     const sortField = compiled.sortColumn;
 
-    const totalCount = request.withTotalCount
-      ? await this.count(options)
-      : undefined;
+    // The first page, when there is no other, has already been counted.
+    const isWhole = compiled.paging === null && !hasExtra;
+    const totalCount =
+      request.withTotalCount || request.query.withTotalCount
+        ? isWhole
+          ? nodes.length
+          : await this.count(options)
+        : undefined;
 
     return {
       nodes,
@@ -105,6 +110,7 @@ export class ListEngine {
   private async count(options: Parameters<typeof compileCountQuery>[0]): Promise<number> {
     const counted = compileCountQuery(options);
     const rows = await this.executor.query<{ total: number }>(counted.sql, counted.parameters);
-    return rows[0]?.total ?? 0;
+    // MySQL answers with a number, Postgres with the digits of one.
+    return Number(rows[0]?.total ?? 0);
   }
 }

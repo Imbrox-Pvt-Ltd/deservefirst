@@ -10,7 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { CommentsList } from '../../../../../components/CommentsList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
+import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
 import { screenSession, storeClock } from '../../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../../lib/stores';
@@ -49,7 +49,7 @@ export default async function CommentsPage({
 
   try {
     const [session, clock] = await Promise.all([screenSession(), storeClock()]);
-    const response = await apiFetch<CommentDto[]>(withSearch('/content/comments', query));
+    const response = await apiFetch<CommentDto[]>(withSearch('/content/comments', withTotal(query)));
 
     // Losing the titles costs a column, not the queue.
     const ids = [...new Set([...response.data.map((row) => row.postId), filteredPost])].filter(Boolean);
@@ -69,6 +69,7 @@ export default async function CommentsPage({
         postTitle: titles.get(row.postId) ?? null,
         date: formatMerchantDate(row.createdAt, clock.locale, clock) ?? '',
       })),
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

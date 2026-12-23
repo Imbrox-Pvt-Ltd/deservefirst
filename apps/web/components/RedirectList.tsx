@@ -100,6 +100,7 @@ export interface RedirectListProps {
   /** What the list is narrowed to. Lives in the URL, so a search is a link. */
   readonly query?: string;
   readonly pageInfo?: {
+    readonly totalCount?: number;
     readonly hasNextPage: boolean;
     readonly hasPreviousPage: boolean;
     readonly startCursor: string | null;
@@ -323,6 +324,7 @@ export function RedirectList({
                   plural: t('redirect.resource.plural'),
                 }}
                 itemCount={redirects.length}
+                totalCount={pageInfo?.totalCount}
                 selectedItemsCount={selection.selectedResources.length}
                 onSelectionChange={selection.handleSelectionChange}
                 promotedBulkActions={[
