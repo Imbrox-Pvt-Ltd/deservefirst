@@ -20,6 +20,7 @@ import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
 import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
 import { nextSort, sortDirectionFor } from './list-sort';
+import { appliedFilterLabel } from './applied-filter-label';
 import { useTranslate } from '../i18n/provider';
 
 export {
@@ -33,6 +34,8 @@ export {
 } from './column-visibility';
 export { ariaSortFor, nextSort, sortDirectionFor } from './list-sort';
 export type { ListSort, ListSortDirection } from './list-sort';
+export { appliedFilterLabel } from './applied-filter-label';
+export type { AppliedFilterChoice, AppliedFilterToken } from './applied-filter-label';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -104,9 +107,18 @@ export function ListScreen<T extends { id: string }>({
    */
   const visibleColumns = columnsForToken(columns, state.query.columns);
 
+  /**
+   * The chip says what the chooser said, not the token the URL stores.
+   *
+   * `filterChoices` already carry the merchant's words — the products list
+   * hands Status / Active, and a French seat hands Statut / Actif. Building
+   * `${filter.field}: ${filter.value}` threw those away, so applying Active
+   * left a chip that read `status: active` beside a column that already
+   * said Active. The URL still holds the wire token; only the chip changes.
+   */
   const appliedFilters = state.query.filters.map((filter) => ({
     key: filter.field,
-    label: `${filter.field}: ${filter.value}`,
+    label: appliedFilterLabel(filter, filterChoices),
     onRemove: () => state.removeFilter(filter.field),
   }));
 
