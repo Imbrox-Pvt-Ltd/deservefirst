@@ -547,6 +547,9 @@ export async function bootstrap(): Promise<Platform> {
   registerStorageProvider('local', (config) => new LocalStorageProvider(config));
   registerStorageProvider('s3', (config) => new S3StorageProvider(config));
   const storageProvider = createStorageProvider(storageConfig);
+  /** Pass the file's `contentVersion` too: without it the address is not cached for long. */
+  const storageUrlFor = (storeId: string, key: string, version?: string | null): string =>
+    publicFileUrl(storageConfig, storeId, key, version);
   /** Filled once the modules and the theme store exist; read per request. */
   const fileUsageSources: UsageSource[] = [];
   const makeFileService = (storeId: string): FileService =>
@@ -554,7 +557,7 @@ export async function bootstrap(): Promise<Platform> {
       storeId as StoreId,
       new SqlFileRepository(executor, storeId, dialect),
       storageProvider,
-      (store, key, version) => publicFileUrl(storageConfig, store, key, version),
+      storageUrlFor,
       {
         usage: fileUsageSources,
         quota: async () => storageConfig.quotaBytes ?? null,
