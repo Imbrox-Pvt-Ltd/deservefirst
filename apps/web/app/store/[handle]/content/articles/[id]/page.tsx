@@ -11,9 +11,9 @@ import { storePaths } from '@deservefirst/contracts';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
-import type { PostRecord } from '../../../../../../lib/content-admin';
+import type { PostRecord, PostRevision } from '../../../../../../lib/content-admin';
 import {
-  allBlogs, alternateTemplates, staffAuthors, storeClock, usedTags,
+  allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
 } from '../../../../../../lib/content-admin-read';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
@@ -27,12 +27,16 @@ export default async function BlogPostDetail({
   try {
     const { data: post } = await apiFetch<PostRecord>(`/content/blog_posts/${id}/detail`);
     // The rest costs its own control when it fails, never the screen.
-    const [seo, translations, blogs, authors, tags, templates, clock] = await Promise.all([
+    const [seo, translations, revisions, blogs, authors, tags, templates, clock, rights] = await Promise.all([
       apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`).then((r) => r.data).catch(() => null),
       apiFetch<ProductTranslationsDto>(`/content/blog_posts/${id}/translations`)
         .then((r) => r.data)
         .catch(() => null),
+      apiFetch<readonly PostRevision[]>(`/content/blog_posts/${id}/revisions`)
+        .then((r) => r.data)
+        .catch(() => []),
       allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
+      contentRights(),
     ]);
 
     return (
@@ -47,6 +51,8 @@ export default async function BlogPostDetail({
         tags={tags}
         templates={templates}
         clock={clock}
+        rights={rights}
+        revisions={revisions}
       />
     );
   } catch (error) {

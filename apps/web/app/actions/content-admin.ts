@@ -111,6 +111,24 @@ export async function deletePost(handle: string, id: string): Promise<ContentRes
   }
 }
 
+/** The server decides what comes back: never the address, the visibility or the date. */
+export async function restorePost(
+  handle: string,
+  id: string,
+  revisionId: string,
+): Promise<ContentResult<PostRecord>> {
+  try {
+    const data = await send<PostRecord>(
+      `/content/blog_posts/${id}/revisions/${revisionId}/restore`,
+      'POST',
+    );
+    revalidatePath(storePaths.articles(handle));
+    return { ok: true, data };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
 export interface BulkOutcome {
   readonly succeeded: readonly string[];
   readonly failed: readonly { readonly id: string; readonly reason: string | null; readonly message: string }[];

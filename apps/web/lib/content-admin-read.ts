@@ -7,11 +7,18 @@
  * Layer: web/lib (server).
  */
 
+import { cache } from 'react';
+
 import { usableTimeZone } from '@deservefirst/contracts';
 
 import { apiFetch } from './api';
-import type { BlogRecord, PostAuthor, StoreClock } from './content-admin';
+import {
+  contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor, type StoreClock,
+} from './content-admin';
 import { currentSession } from './stores';
+
+/** Asked by the clock and by the rights below: one read per screen. */
+const session = cache(currentSession);
 
 async function orElse<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -28,12 +35,16 @@ async function orElse<T>(path: string, fallback: T): Promise<T> {
  * screen names the zone it used, so the time shown is still the true one.
  */
 export async function storeClock(): Promise<StoreClock> {
-  const [session, profile] = await Promise.all([
-    currentSession(),
+  const [person, profile] = await Promise.all([
+    session(),
     orElse<{ timeZone?: string } | null>('/auth/store-profile', null),
   ]);
-  return { timeZone: usableTimeZone(profile?.timeZone), locale: session?.locale ?? 'en' };
+  return { timeZone: usableTimeZone(profile?.timeZone), locale: person?.locale ?? 'en' };
 }
+
+/** Nothing at all when the session cannot be read. */
+export const contentRights = async (): Promise<ContentRights> =>
+  contentRightsFrom((await session())?.permissions);
 
 /**
  * The live theme's other templates for one kind of record.

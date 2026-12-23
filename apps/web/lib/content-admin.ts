@@ -139,6 +139,34 @@ export function postVisibilityPatch(
     : { status: 'published' };
 }
 
+// --- what this person may do ---------------------------------------------------
+
+/** Read from the session the server issued. The API refuses again, whatever this says. */
+export interface ContentRights {
+  /** Write, delete, restore. */
+  readonly manage: boolean;
+  /** Decide what readers see, and when. */
+  readonly publish: boolean;
+}
+
+export const contentRightsFrom = (permissions: readonly string[] = []): ContentRights => {
+  const manage = permissions.includes('content.manage');
+  return { manage, publish: manage && permissions.includes('content.publish') };
+};
+
+/** One saved version of a post's content. */
+export interface PostRevision {
+  readonly id: string;
+  readonly postVersion: number;
+  readonly title: string;
+  readonly body: string;
+  readonly excerpt: string | null;
+  readonly authorName: string | null;
+  readonly reason: 'saved' | 'restored';
+  readonly restoredFromVersion: number | null;
+  readonly createdAt: string;
+}
+
 // --- search listing ----------------------------------------------------------
 
 export interface ListingForm {

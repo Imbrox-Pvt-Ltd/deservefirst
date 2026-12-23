@@ -2665,4 +2665,23 @@ export const FR: Catalogue = {
   'cms.bulk.partial': 'Modifications effectuées : {done}. Sans changement : {failed}.',
   'page.versions.note':
     'La restauration ne rétablit que le titre et le contenu : l’adresse web de la page ne change pas et sa visibilité reste « {visibility} ». La version que vous quittez est conservée, vous pourrez donc y revenir.',
+
+  // Contenu — aperçu, versions des articles, consultation seule
+  'cms.preview': 'Aperçu',
+  'cms.preview.saved': 'Aperçu de la version enregistrée',
+  'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
+  'cms.readOnly.body':
+    'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',
+  'article.versions.note':
+    'La restauration ne rétablit que le titre, le contenu et l’extrait. L’article conserve son adresse web, sa visibilité et sa date. La version que vous quittez est conservée, vous pourrez donc y revenir.',
+  'richtext.image.spacing': 'Espacement en pixels',
+  'richtext.image.spacing.help': 'Espace vide laissé de chaque côté de l’image.',
+  'richtext.image.spacing.invalid': 'Saisissez un nombre entier jusqu’à {max}.',
+  'richtext.image.align': 'Alignement',
+  'richtext.image.align.none': 'Dans le texte',
+  'richtext.image.align.left': 'À gauche',
+  'richtext.image.align.center': 'Au centre',
+  'richtext.image.align.right': 'À droite',
+  'richtext.image.wrap': 'Habiller l’image avec le texte',
+  'richtext.image.wrap.help': 'Choisissez d’abord un alignement à gauche ou à droite.',
 };

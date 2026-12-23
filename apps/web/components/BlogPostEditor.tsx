@@ -26,12 +26,13 @@ import {
 } from '@deservefirst/ui';
 
 import {
-  deletePost, duplicatePost, saveBlog, savePost,
+  deletePost, duplicatePost, restorePost, saveBlog, savePost,
 } from '../app/actions/content-admin';
 import { readArticleTranslations, saveArticleTranslations } from '../app/actions/content-editing';
 import {
   isBlank, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
-  type BlogRecord, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
+  type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
+  type PostRevision,
   type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
@@ -42,6 +43,7 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { useUnsavedGuard } from './content/use-unsaved-guard';
+import { VersionsCard } from './content/VersionsCard';
 import { VisibilityCard } from './content/VisibilityCard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -98,6 +100,8 @@ export function BlogPostEditor({
   tags,
   templates,
   clock,
+  rights,
+  revisions = [],
   viewerId,
 }: {
   handle: string;
@@ -111,6 +115,8 @@ export function BlogPostEditor({
   tags: readonly string[];
   templates: readonly string[];
   clock: StoreClock;
+  rights: ContentRights;
+  revisions?: readonly PostRevision[];
   viewerId?: string;
 }) {
   const t = useTranslate();
@@ -136,6 +142,7 @@ export function BlogPostEditor({
   const [newBlog, setNewBlog] = useState<string | null>(null);
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
 
+  const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
   const guard = useUnsavedGuard(dirty);
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
@@ -233,6 +240,23 @@ export function BlogPostEditor({
       }),
     );
 
+  const restore = (revisionId: string) =>
+    guard.leave(() =>
+      startTransition(async () => {
+        const result = await restorePost(handle, record!.id, revisionId);
+        if (!result.ok || !result.data) return setRefusal(result);
+        const saved = formOf(result.data, base.listing, clock.timeZone, { blogId: '', authorUserId: '' });
+        guard.release();
+        setRecord(result.data);
+        setRefusal(null);
+        setRemoved([]);
+        setExcerptOpen(saved.excerpt !== '');
+        setBase(saved);
+        setForm(saved);
+        router.refresh();
+      }),
+    );
+
   const createBlog = () =>
     startTransition(async () => {
       const title = (newBlog ?? '').trim();
@@ -275,9 +299,17 @@ export function BlogPostEditor({
           ? [
               ...(previewUrl
                 ? [{ content: t('page.viewOnStore'), url: previewUrl, external: true }]
+                : [{
+                    content: t(dirty ? 'cms.preview.saved' : 'cms.preview'),
+                    url: `${storePaths.article(handle, record.id)}/preview`,
+                    external: true,
+                  }]),
+              ...(rights.manage
+                ? [
+                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
+                    { content: t('cms.post.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
+                  ]
                 : []),
-              { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
-              { content: t('cms.post.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
             ]
           : []
       }
@@ -287,6 +319,7 @@ export function BlogPostEditor({
         saving={pending}
         refusal={refusal}
         removed={removed}
+        readOnly={!rights.manage}
         onSave={save}
         onDiscard={discard}
         onReload={() => {
@@ -304,14 +337,14 @@ export function BlogPostEditor({
                     value={form.title}
                     maxLength={TITLE_MAX}
                     autoComplete="off"
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(title) => set({ title })}
                     error={errorFor('title')}
                   />
                   <RichTextEditor
                     label={t('article.field.content')}
                     value={form.body}
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={picker}
@@ -324,7 +357,7 @@ export function BlogPostEditor({
                   <RichTextEditor
                     label={t('article.field.excerpt')}
                     value={form.excerpt}
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(excerpt) => set({ excerpt })}
                     helpText={t('cms.excerpt.help')}
                     error={errorFor('excerpt')}
@@ -335,9 +368,11 @@ export function BlogPostEditor({
                     <Text as="h2" variant="headingSm">
                       {t('article.field.excerpt')}
                     </Text>
-                    <Button size="slim" onClick={() => setExcerptOpen(true)}>
-                      {t('cms.excerpt.add')}
-                    </Button>
+                    {rights.manage ? (
+                      <Button size="slim" onClick={() => setExcerptOpen(true)}>
+                        {t('cms.excerpt.add')}
+                      </Button>
+                    ) : null}
                   </InlineStack>
                 )}
               </Card>
@@ -354,7 +389,8 @@ export function BlogPostEditor({
                 fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
                 descriptionAdvice={DESCRIPTION_ADVICE}
                 redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                disabled={pending}
+                disabled={locked}
+                readOnly={!rights.manage}
                 errorFor={errorFor}
               />
 
@@ -362,6 +398,7 @@ export function BlogPostEditor({
                 <TranslationsEditorPanel
                   translations={translations}
                   emptyKey="article.translations.none"
+                  readOnly={!rights.manage}
                   labelFor={(field) => t(`article.field.${field}`)}
                   read={(locale) => readArticleTranslations(record!.id, locale)}
                   save={(locale, values) => saveArticleTranslations(handle, record!.id, locale, values)}
@@ -378,7 +415,7 @@ export function BlogPostEditor({
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}
-                disabled={pending}
+                disabled={locked || !rights.publish}
                 error={errorFor('visibility')}
               />
 
@@ -400,22 +437,22 @@ export function BlogPostEditor({
                         label={t('cms.image.alt')}
                         value={form.image.alt}
                         autoComplete="off"
-                        disabled={pending}
+                        disabled={locked}
                         onChange={(alt) => set({ image: { ...form.image!, alt } })}
                         helpText={t('cms.image.alt.help')}
                       />
                       <InlineStack gap="200">
-                        <Button size="slim" disabled={pending} onClick={() => setChoosing(true)}>
+                        <Button size="slim" disabled={locked} onClick={() => setChoosing(true)}>
                           {t('cms.image.change')}
                         </Button>
-                        <Button size="slim" disabled={pending} onClick={() => set({ image: null })}>
+                        <Button size="slim" disabled={locked} onClick={() => set({ image: null })}>
                           {t('cms.image.remove')}
                         </Button>
                       </InlineStack>
                     </>
                   ) : (
                     <div>
-                      <Button disabled={pending} onClick={() => setChoosing(true)}>
+                      <Button disabled={locked} onClick={() => setChoosing(true)}>
                         {t('cms.image.add')}
                       </Button>
                     </div>
@@ -437,7 +474,7 @@ export function BlogPostEditor({
                     label={t('cms.author.label')}
                     value={form.authorUserId}
                     options={authorOptions}
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(authorUserId) => set({ authorUserId })}
                     error={errorFor('authorUserId')}
                   />
@@ -453,7 +490,7 @@ export function BlogPostEditor({
                       ...blogs.map((blog) => ({ value: blog.id, label: blog.title })),
                       { value: NEW_BLOG, label: t('cms.blog.create') },
                     ]}
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(blogId) => {
                       if (blogId !== NEW_BLOG) return set({ blogId });
                       setBlogProblem(undefined);
@@ -465,7 +502,7 @@ export function BlogPostEditor({
                     value={form.tags}
                     onChange={(next) => set({ tags: next })}
                     used={tags}
-                    disabled={pending}
+                    disabled={locked}
                     error={errorFor('tags')}
                   />
                 </BlockStack>
@@ -475,9 +512,19 @@ export function BlogPostEditor({
                 value={form.templateSuffix}
                 onChange={(templateSuffix) => set({ templateSuffix })}
                 options={templates}
-                disabled={pending}
+                disabled={locked}
                 error={errorFor('templateSuffix')}
               />
+              {record ? (
+                <VersionsCard
+                  current={record}
+                  versions={revisions.map((revision) => ({ ...revision, number: revision.postVersion }))}
+                  note={t('article.versions.note')}
+                  clock={clock}
+                  pending={pending}
+                  onRestore={rights.manage ? restore : undefined}
+                />
+              ) : null}
             </BlockStack>
           </Layout.Section>
         </Layout>

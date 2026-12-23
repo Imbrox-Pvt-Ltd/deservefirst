@@ -22,7 +22,7 @@ import {
 import { deleteBlog, saveBlog } from '../app/actions/content-admin';
 import { readBlogTranslations, saveBlogTranslations } from '../app/actions/content-editing';
 import {
-  listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ListingForm,
+  listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
 } from '../lib/content-admin';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -54,6 +54,7 @@ export function BlogDetail({
   seo,
   templates,
   translations,
+  rights,
   others = [],
 }: {
   handle: string;
@@ -62,6 +63,7 @@ export function BlogDetail({
   seo?: PageSeoDto | null;
   templates: readonly string[];
   translations?: ProductTranslationsDto | null;
+  rights: ContentRights;
   /** The store's other blogs, where this one's posts could go. */
   others?: readonly BlogRecord[];
 }) {
@@ -77,6 +79,7 @@ export function BlogDetail({
   const [moveTo, setMoveTo] = useState('');
   const [redirects, setRedirects] = useState({ blog: false, posts: false });
 
+  const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
   const guard = useUnsavedGuard(dirty);
   const list = `/store/${handle}/content/blogs`;
@@ -128,7 +131,7 @@ export function BlogDetail({
       title={record ? record.title : t('cms.blogs.add')}
       backAction={{ content: t('blogs.title'), url: list }}
       secondaryActions={
-        record
+        record && rights.manage
           ? [{ content: t('cms.blogs.delete'), destructive: true, disabled: pending, onAction: () => setDeleting(true) }]
           : []
       }
@@ -137,6 +140,7 @@ export function BlogDetail({
         dirty={dirty}
         saving={pending}
         refusal={refusal}
+        readOnly={!rights.manage}
         onSave={save}
         onDiscard={() => {
           setForm(base);
@@ -156,7 +160,7 @@ export function BlogDetail({
                   value={form.title}
                   maxLength={255}
                   autoComplete="off"
-                  disabled={pending}
+                  disabled={locked}
                   onChange={(title) => set({ title })}
                   error={errorFor('title')}
                 />
@@ -176,13 +180,15 @@ export function BlogDetail({
                   { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
                   { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
                 ]}
-                disabled={pending}
+                disabled={locked}
+                readOnly={!rights.manage}
                 errorFor={errorFor}
               />
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
                   emptyKey="blog.translations.none"
+                  readOnly={!rights.manage}
                   labelFor={(field) => t(`blogs.field.${field}`)}
                   read={(locale) => readBlogTranslations(record!.id, locale)}
                   save={(locale, values) => saveBlogTranslations(handle, record!.id, locale, values)}
@@ -197,7 +203,7 @@ export function BlogDetail({
                 <Select
                   label={t('cms.comments.label')}
                   value={form.commentPolicy}
-                  disabled={pending}
+                  disabled={locked}
                   onChange={(commentPolicy) => set({ commentPolicy })}
                   error={errorFor('commentPolicy')}
                   options={(['disabled', 'moderated', 'open'] as const).map((value) => ({
@@ -210,7 +216,7 @@ export function BlogDetail({
                 value={form.templateSuffix}
                 onChange={(templateSuffix) => set({ templateSuffix })}
                 options={templates}
-                disabled={pending}
+                disabled={locked}
                 error={errorFor('templateSuffix')}
               />
             </BlockStack>

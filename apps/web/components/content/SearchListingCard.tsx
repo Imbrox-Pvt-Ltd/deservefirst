@@ -41,6 +41,7 @@ export function SearchListingCard({
   descriptionAdvice,
   redirects,
   disabled,
+  readOnly = false,
   errorFor,
 }: {
   value: ListingForm;
@@ -58,6 +59,8 @@ export function SearchListingCard({
   descriptionAdvice: number;
   redirects: readonly RedirectChoice[];
   disabled?: boolean;
+  /** The listing as it stands, with nothing offered to change it. */
+  readOnly?: boolean;
   errorFor(field: string): string | undefined;
 }) {
   const t = useTranslate();
@@ -80,9 +83,11 @@ export function SearchListingCard({
           <Text as="h2" variant="headingSm">
             {t('page.seo.title')}
           </Text>
-          <Button size="slim" pressed={open} onClick={() => setEditing(!open)}>
-            {t(open ? 'cms.listing.done' : 'cms.listing.edit')}
-          </Button>
+          {readOnly ? null : (
+            <Button size="slim" pressed={open} onClick={() => setEditing(!open)}>
+              {t(open ? 'cms.listing.done' : 'cms.listing.edit')}
+            </Button>
+          )}
         </InlineStack>
 
         {title === '' && description === '' ? (

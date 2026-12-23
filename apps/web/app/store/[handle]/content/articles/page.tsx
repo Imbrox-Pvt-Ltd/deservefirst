@@ -12,7 +12,7 @@ import { ContentIndex, type ContentRow } from '../../../../../components/content
 import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
-import { allBlogs, storeClock, usedTags } from '../../../../../lib/content-admin-read';
+import { allBlogs, contentRights, storeClock, usedTags } from '../../../../../lib/content-admin-read';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
@@ -41,10 +41,10 @@ export default async function BlogPostsPage({
   const query = listQueryFrom(await searchParams, VIEWS);
 
   try {
-    const [response, facets, blogs, tags, clock] = await Promise.all([
+    const [response, facets, blogs, tags, clock, rights] = await Promise.all([
       apiFetch<ContentRow[]>(withSearch('/content/blog_posts', query)),
       facetsFor('/content/blog_posts'),
-      allBlogs(), usedTags(), storeClock(),
+      allBlogs(), usedTags(), storeClock(), contentRights(),
     ]);
     const plain = (values: readonly string[] = []) => values.map((value) => ({ value, label: value }));
     const filters: DeclaredFilter[] = [
@@ -77,6 +77,7 @@ export default async function BlogPostsPage({
         tags={tags}
         clock={clock}
         now={Date.now()}
+        rights={rights}
         connection={{
           nodes: response.data,
           pageInfo: response.meta.pagination ?? {

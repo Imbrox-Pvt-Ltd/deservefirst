@@ -31,14 +31,24 @@ import { BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deserv
 
 import type { BlogRecord } from '../lib/content-admin';
 
-export function BlogsList({ handle, blogs }: { handle: string; blogs: readonly BlogRecord[] }) {
+export function BlogsList({
+  handle,
+  blogs,
+  canManage,
+}: {
+  handle: string;
+  blogs: readonly BlogRecord[];
+  canManage: boolean;
+}) {
   const t = useTranslate();
 
   return (
     <Page
       title={t('blogs.title')}
       backAction={{ content: t('articles.title'), url: `/store/${handle}/content/articles` }}
-      primaryAction={{ content: t('cms.blogs.add'), url: `/store/${handle}/content/blogs/new` }}
+      primaryAction={
+        canManage ? { content: t('cms.blogs.add'), url: `/store/${handle}/content/blogs/new` } : undefined
+      }
     >
       <BlockStack gap="300">
         <Text as="p" tone="subdued" variant="bodySm">

@@ -9,7 +9,7 @@ import type { SavedView } from '@deservefirst/contracts';
 import { ContentIndex, type ContentRow } from '../../../../components/content/ContentIndex';
 import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch } from '../../../../lib/api';
-import { storeClock } from '../../../../lib/content-admin-read';
+import { contentRights, storeClock } from '../../../../lib/content-admin-read';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -48,9 +48,10 @@ export default async function PagesPage({
   const query = listQueryFrom(await searchParams, VIEWS);
 
   try {
-    const [response, clock] = await Promise.all([
+    const [response, clock, rights] = await Promise.all([
       apiFetch<ContentRow[]>(withSearch('/content/pages', query)),
       storeClock(),
+      contentRights(),
     ]);
 
     return (
@@ -62,6 +63,7 @@ export default async function PagesPage({
         views={VIEWS}
         clock={clock}
         now={Date.now()}
+        rights={rights}
         connection={{
           nodes: response.data,
           pageInfo: response.meta.pagination ?? {

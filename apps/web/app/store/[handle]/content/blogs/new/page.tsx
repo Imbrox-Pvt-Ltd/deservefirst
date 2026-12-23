@@ -5,11 +5,30 @@
  */
 
 import { BlogDetail } from '../../../../../../components/BlogDetail';
-import { alternateTemplates } from '../../../../../../lib/content-admin-read';
+import { ErrorState } from '../../../../../../components/ErrorState';
+import { alternateTemplates, contentRights } from '../../../../../../lib/content-admin-read';
 
 export default async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  const rights = await contentRights();
+  if (!rights.manage) {
+    return (
+      <ErrorState
+        pageTitle="cms.blogs.add"
+        title="cms.readOnly.title"
+        message="access.denied.permissionMissing"
+        messageValues={{ permission: 'content.manage' }}
+        backUrl={`/store/${handle}/content/blogs`}
+      />
+    );
+  }
   return (
-    <BlogDetail key="new" handle={handle} blog={null} templates={await alternateTemplates('blog')} />
+    <BlogDetail
+      key="new"
+      handle={handle}
+      blog={null}
+      templates={await alternateTemplates('blog')}
+      rights={rights}
+    />
   );
 }

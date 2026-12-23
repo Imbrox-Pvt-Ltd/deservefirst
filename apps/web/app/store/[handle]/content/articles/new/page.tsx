@@ -4,14 +4,29 @@
  * Layer: web.
  */
 
+import { storePaths } from '@deservefirst/contracts';
+
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
+import { ErrorState } from '../../../../../../components/ErrorState';
 import {
-  allBlogs, alternateTemplates, staffAuthors, storeClock, usedTags,
+  allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
 } from '../../../../../../lib/content-admin-read';
 import { currentSession } from '../../../../../../lib/stores';
 
 export default async function NewPostPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  const rights = await contentRights();
+  if (!rights.manage) {
+    return (
+      <ErrorState
+        pageTitle="articles.add"
+        title="cms.readOnly.title"
+        message="access.denied.permissionMissing"
+        messageValues={{ permission: 'content.manage' }}
+        backUrl={storePaths.articles(handle)}
+      />
+    );
+  }
   const [blogs, authors, tags, templates, clock, session] = await Promise.all([
     allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(), currentSession(),
   ]);
@@ -26,6 +41,7 @@ export default async function NewPostPage({ params }: { params: Promise<{ handle
       tags={tags}
       templates={templates}
       clock={clock}
+      rights={rights}
       viewerId={session?.userId}
     />
   );

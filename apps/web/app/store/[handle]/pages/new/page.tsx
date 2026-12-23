@@ -4,11 +4,35 @@
  * Layer: web.
  */
 
+import { storePaths } from '@deservefirst/contracts';
+
+import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
-import { alternateTemplates, storeClock } from '../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
 
 export default async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  const rights = await contentRights();
+  if (!rights.manage) {
+    return (
+      <ErrorState
+        pageTitle="pages.add"
+        title="cms.readOnly.title"
+        message="access.denied.permissionMissing"
+        messageValues={{ permission: 'content.manage' }}
+        backUrl={storePaths.pages(handle)}
+      />
+    );
+  }
   const [templates, clock] = await Promise.all([alternateTemplates('page'), storeClock()]);
-  return <PageEditor key="new" handle={handle} page={null} templates={templates} clock={clock} />;
+  return (
+    <PageEditor
+      key="new"
+      handle={handle}
+      page={null}
+      templates={templates}
+      clock={clock}
+      rights={rights}
+    />
+  );
 }

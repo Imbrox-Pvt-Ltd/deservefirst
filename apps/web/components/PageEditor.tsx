@@ -26,7 +26,7 @@ import {
 import { deletePage, savePageRecord, type PageVisibilityChange } from '../app/actions/content-admin';
 import {
   isBlank, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
-  type ListingForm, type StoreClock, type VisibilityValue,
+  type ContentRights, type ListingForm, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -77,6 +77,7 @@ export function PageEditor({
   translations,
   templates,
   clock,
+  rights,
   history = [],
   revisions = [],
 }: {
@@ -87,6 +88,7 @@ export function PageEditor({
   translations?: ProductTranslationsDto | null;
   templates: readonly string[];
   clock: StoreClock;
+  rights: ContentRights;
   history?: readonly PageHistoryEntry[];
   revisions?: readonly PageRevisionEntry[];
 }) {
@@ -102,6 +104,7 @@ export function PageEditor({
   const [redirect, setRedirect] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
+  const locked = pending || !rights.manage;
   const dirty = differs(form, base);
   const guard = useUnsavedGuard(dirty);
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
@@ -194,8 +197,19 @@ export function PageEditor({
               ...(live && page?.previewUrl
                 ? [{ content: t('page.viewOnStore'), url: page.previewUrl, external: true }]
                 : []),
-              { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
-              { content: t('cms.page.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
+              ...(live
+                ? []
+                : [{
+                    content: t(dirty ? 'cms.preview.saved' : 'cms.preview'),
+                    url: `${storePaths.page(handle, record.id)}/preview`,
+                    external: true,
+                  }]),
+              ...(rights.manage
+                ? [
+                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
+                    { content: t('cms.page.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
+                  ]
+                : []),
             ]
           : []
       }
@@ -205,6 +219,7 @@ export function PageEditor({
         saving={pending}
         refusal={refusal}
         removed={removed}
+        readOnly={!rights.manage}
         onSave={save}
         onDiscard={() => {
           setForm(base);
@@ -226,14 +241,14 @@ export function PageEditor({
                     value={form.title}
                     maxLength={255}
                     autoComplete="off"
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(title) => set({ title })}
                     error={errorFor('title')}
                   />
                   <RichTextEditor
                     label={t('page.field.content')}
                     value={form.body}
-                    disabled={pending}
+                    disabled={locked}
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={({ onSelect, onClose }) => (
@@ -255,7 +270,8 @@ export function PageEditor({
                 fallbackDescription={plainText(form.body)}
                 descriptionAdvice={160}
                 redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                disabled={pending}
+                disabled={locked}
+                readOnly={!rights.manage}
                 errorFor={errorFor}
               />
 
@@ -263,6 +279,7 @@ export function PageEditor({
                 <TranslationsEditorPanel
                   translations={translations}
                   emptyKey="page.translations.none"
+                  readOnly={!rights.manage}
                   labelFor={(field) => t(`page.field.${field}`)}
                   read={(locale) => readPageTranslations(record!.id, locale)}
                   save={(locale, values) => savePageTranslations(handle, record!.id, locale, values)}
@@ -279,14 +296,14 @@ export function PageEditor({
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}
-                disabled={pending}
+                disabled={locked || !rights.publish}
                 error={errorFor('visibility')}
               />
               <TemplateCard
                 value={form.templateSuffix}
                 onChange={(templateSuffix) => set({ templateSuffix })}
                 options={templates}
-                disabled={pending}
+                disabled={locked}
                 error={errorFor('templateSuffix')}
               />
               {record ? (
@@ -296,7 +313,7 @@ export function PageEditor({
                   history={history}
                   clock={clock}
                   pending={pending}
-                  onRestore={restore}
+                  onRestore={rights.manage ? restore : undefined}
                 />
               ) : null}
             </BlockStack>

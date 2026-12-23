@@ -30,6 +30,7 @@ export function SaveFrame({
   saving,
   refusal,
   removed = [],
+  readOnly = false,
   onSave,
   onDiscard,
   onReload,
@@ -40,6 +41,8 @@ export function SaveFrame({
   refusal: Refusal | null;
   /** What the platform took out of the content when it saved. */
   removed?: readonly string[];
+  /** Somebody who may look and not change. Said once, above the disabled form. */
+  readOnly?: boolean;
   onSave(): void;
   onDiscard(): void;
   onReload(): void;
@@ -79,6 +82,12 @@ export function SaveFrame({
           </Banner>
         ) : null}
       </div>
+
+      {readOnly ? (
+        <Banner tone="info" title={t('cms.readOnly.title')}>
+          <Text as="p">{t('cms.readOnly.body')}</Text>
+        </Banner>
+      ) : null}
 
       {removed.length > 0 ? (
         <Banner tone="warning" title={t('page.sanitised.title')}>

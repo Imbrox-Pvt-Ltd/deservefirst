@@ -19,7 +19,7 @@ import { formatStoreTime, type Connection, type SavedView } from '@deservefirst/
 import { Badge, Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui';
 
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
-import type { BlogRecord, ContentResult, StoreClock } from '../../lib/content-admin';
+import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
 import { useRefusalText } from './SaveFrame';
 import { TagsField } from './TagsField';
@@ -39,6 +39,7 @@ export function ContentIndex({
   tags = [],
   clock,
   now,
+  rights,
 }: {
   kind: 'post' | 'page';
   handle: string;
@@ -51,6 +52,7 @@ export function ContentIndex({
   clock: StoreClock;
   /** When the server drew this, so a row reads the same before and after hydration. */
   now: number;
+  rights: ContentRights;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -179,19 +181,25 @@ export function ContentIndex({
         filters={filters}
         connection={connection}
         views={views}
-        createLabel={`${noun}.add`}
+        createLabel={rights.manage ? `${noun}.add` : undefined}
         secondaryActions={kind === 'post' ? [{ label: 'blogs.manage', href: 'content/blogs' }] : []}
         renderers={renderers}
         bulkActions={[
-          { id: 'publish', label: t('cms.bulk.visible'), onAction: immediately('publish') },
-          { id: 'unpublish', label: t('cms.bulk.hidden'), onAction: immediately('unpublish') },
-          ...(kind === 'post'
+          ...(rights.publish
+            ? [
+                { id: 'publish', label: t('cms.bulk.visible'), onAction: immediately('publish') },
+                { id: 'unpublish', label: t('cms.bulk.hidden'), onAction: immediately('unpublish') },
+              ]
+            : []),
+          ...(kind === 'post' && rights.manage
             ? [
                 { id: 'add_tags', label: t('cms.bulk.addTags'), onAction: ask('add_tags') },
                 { id: 'remove_tags', label: t('cms.bulk.removeTags'), onAction: ask('remove_tags') },
               ]
             : []),
-          { id: 'delete', label: t('cms.bulk.delete'), destructive: true, onAction: ask('delete') },
+          ...(rights.manage
+            ? [{ id: 'delete', label: t('cms.bulk.delete'), destructive: true, onAction: ask('delete') }]
+            : []),
         ]}
       />
 

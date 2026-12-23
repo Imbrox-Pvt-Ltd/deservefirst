@@ -2882,4 +2882,12 @@ export const EN: Catalogue = {
   'cms.bulk.apply': 'Apply',
   'cms.bulk.done': 'Changes made: {done}.',
   'cms.bulk.partial': 'Changes made: {done}. Not changed: {failed}.',
+
+  // Content — preview, post versions, looking without changing
+  'cms.preview': 'Preview',
+  'cms.preview.saved': 'Preview saved version',
+  'cms.readOnly.title': 'You can view this, but not change it',
+  'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
+  'article.versions.note':
+    'Restoring brings back the title, content and excerpt only. The post keeps its web address, its visibility and its date. The version you leave is kept, so you can go back again.',
 };
