@@ -840,6 +840,10 @@ export const EN: Catalogue = {
   'banner.create.opening': 'Opening editor…',
   'banner.email.confirm': 'Confirm your email',
   'banner.email.sent': 'Confirmation sent',
+  'banner.email.sent.body': 'Check {email}. The link works for 24 hours.',
+  'banner.email.resend': 'Resend confirmation',
+  'banner.email.sending': 'Sending…',
+  'banner.email.failed': 'The email could not be sent. Try again in a moment.',
 
   /**
    * The line under the title, on the same screens — found by the same rule.
@@ -3197,6 +3201,8 @@ export const EN: Catalogue = {
   'platform.stores.singular': 'store',
   'platform.stores.plural': 'stores',
   'platform.stores.this': 'this store',
+  'platform.stores.notFound.body': 'Check the address, or find the store in the list.',
+  'platform.stores.notFound.action': 'See all stores',
   'platform.users.title': 'Users',
   'platform.users.singular': 'user',
   'platform.users.plural': 'users',
@@ -3514,6 +3520,9 @@ export const EN: Catalogue = {
   'platform.modules.fixed': 'This module cannot be switched.',
   'platform.modules.fixed.noReason':
     'The platform needs it to run and to turn other modules back on.',
+  // Why a module has no switch. English repeats the API; a test holds them equal.
+  'platform.moduleFixed.platform': 'This is the module that turns modules on and off.',
+  'platform.moduleFixed.auth': 'Nobody could sign in without it, including to turn it back on.',
   'platform.modules.reach.off': 'No store',
   'platform.modules.reach.public': 'Every store',
   'platform.modules.stores.one': '1 store',

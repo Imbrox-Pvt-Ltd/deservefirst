@@ -676,6 +676,10 @@ export const FR: Catalogue = {
   'banner.create.opening': 'Ouverture de l’éditeur…',
   'banner.email.confirm': 'Confirmez votre adresse courriel',
   'banner.email.sent': 'Confirmation envoyée',
+  'banner.email.sent.body': 'Consultez {email}. Le lien fonctionne pendant 24 heures.',
+  'banner.email.resend': 'Renvoyer la confirmation',
+  'banner.email.sending': 'Envoi…',
+  'banner.email.failed': 'Le courriel n’a pas pu être envoyé. Réessayez dans un instant.',
 
   /**
    * La ligne sous le titre, sur les mêmes écrans (**B73-003**).
@@ -3033,6 +3037,8 @@ export const FR: Catalogue = {
   'platform.stores.history.empty': 'Aucun opérateur n’a modifié cette boutique.',
   'platform.stores.history.by': '{actor}, {at} UTC',
   'platform.stores.suspendedBanner': 'Cette boutique est suspendue',
+  'platform.stores.notFound.body': 'Vérifiez l’adresse, ou cherchez la boutique dans la liste.',
+  'platform.stores.notFound.action': 'Voir toutes les boutiques',
   'platform.stores.noReason': 'Aucun motif n’a été consigné.',
   'platform.action.store.suspended': 'Suspendue',
   'platform.action.store.reactivated': 'Réactivée',
@@ -3302,6 +3308,8 @@ export const FR: Catalogue = {
   'platform.modules.fixed': 'Ce module ne peut pas être modifié.',
   'platform.modules.fixed.noReason':
     'La plateforme en a besoin pour fonctionner et pour réactiver les autres modules.',
+  'platform.moduleFixed.platform': 'C’est ce module qui active et désactive les autres.',
+  'platform.moduleFixed.auth': 'Sans lui, personne ne pourrait se connecter, même pour le réactiver.',
   'platform.modules.reach.off': 'Aucune boutique',
   'platform.modules.reach.public': 'Toutes les boutiques',
   'platform.modules.stores.one': '1 boutique',
