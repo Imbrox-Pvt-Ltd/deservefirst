@@ -478,7 +478,7 @@ export const EN: Catalogue = {
   'error.resource.partners': 'your partner accounts',
   'error.unreachable': 'The server did not answer. Try again in a moment.',
   'stores.none.title': 'Create your first store',
-  'stores.none.body': 'Try out designs until you find what works. Nothing is public until you say so.',
+  'stores.none.body': 'Write posts, build pages and choose a design. Your store stays private until you open it.',
   'stores.none.create': 'Create store',
   'stores.none.operator': 'Open the operator screens',
   'error.unknown': 'Something failed without saying what.',
@@ -696,7 +696,7 @@ export const EN: Catalogue = {
   'auth.twoStep.sub.recovery': 'Enter one of the recovery codes you saved.',
   'auth.twoStep.sub.app': 'Enter the six-digit code from your authenticator app.',
   'auth.partnerStart': 'How would you like to get started as a partner?',
-  'auth.storeStart': 'What can we help you do?',
+  'auth.storeStart': 'What would you like to do first?',
 
   /**
    * The sign-in alternatives (**B82-036**, **B82-038**).
@@ -870,8 +870,7 @@ export const EN: Catalogue = {
   'auth.organization.name.sub':
     'We use this to create your organization. You can change it later in settings.',
   'auth.organization.goal.sub': 'We use this to suggest resources and training.',
-  'auth.storeStart.sub':
-    'Pick anything that applies. We will tailor the setup — none of it is binding.',
+  'auth.storeStart.sub': 'Your answer only decides which screen opens first. You can do the rest at any time.',
 
 
 
@@ -2930,11 +2929,6 @@ export const EN: Catalogue = {
   'app.overview.apiHealth': 'API health',
   'app.overview.logs': 'Logs',
   'app.overview.webhooks': 'Webhooks',
-  'store.intent.online': 'Sell online',
-  'store.intent.inPerson': 'Sell in person',
-  'store.intent.dropshipping': 'Dropshipping',
-  'store.intent.digital': 'Sell digital products',
-  'store.intent.migrate': 'Move an existing store',
   'partner.focus.buildStores': 'Build new {brand} stores for clients',
   'partner.focus.buildApps': 'Build apps',
   'partner.focus.buildThemes': 'Build themes',
@@ -3287,6 +3281,15 @@ export const EN: Catalogue = {
   'auth.signup.store.sub': 'Set up your store on {brand}. No card required.',
   'auth.signup.partner.title': 'Create an account',
   'auth.signup.partner.sub': 'Your account will allow you to partner with {brand}.',
+  'store.start.post': 'Write a blog post',
+  'store.start.page': 'Build a page',
+  'store.start.design': 'Choose a design',
+  'store.start.sell': 'Add a product to sell',
+  'store.create.defaultName': 'My Store',
+  'store.create.submit': 'Create store',
+  'store.create.creating': 'Creating…',
+  'store.create.skip': 'I’ll do this later',
+  'store.create.private': 'Your new store is private. Visitors see it only after you open it.',
   'store.create.name': 'What should we call your store?',
   'store.create.name.help': 'You can change this at any time. We will pick a web address for you.',
   'createOrg.businessName.help': 'This is how your business appears to {brand} merchants.',

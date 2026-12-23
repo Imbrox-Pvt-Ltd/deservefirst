@@ -370,7 +370,7 @@ export const FR: Catalogue = {
   'error.resource.partners': 'vos comptes partenaires',
   'error.unreachable': 'Le serveur n’a pas répondu. Réessayez dans un instant.',
   'stores.none.title': 'Créez votre première boutique',
-  'stores.none.body': 'Essayez des designs jusqu’à trouver le bon. Rien n’est public tant que vous ne le décidez pas.',
+  'stores.none.body': 'Rédigez des articles, créez des pages et choisissez un design. Votre boutique reste privée tant que vous ne l’ouvrez pas.',
   'stores.none.create': 'Créer une boutique',
   'stores.none.operator': 'Ouvrir l’espace opérateur',
   'error.unknown': 'Quelque chose a échoué sans dire quoi.',
@@ -555,7 +555,7 @@ export const FR: Catalogue = {
   'auth.twoStep.sub.recovery': 'Saisissez un des codes de récupération que vous avez conservés.',
   'auth.twoStep.sub.app': 'Saisissez le code à six chiffres de votre application d’authentification.',
   'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
-  'auth.storeStart': 'Que pouvons-nous faire pour vous ?',
+  'auth.storeStart': 'Que voulez-vous faire en premier ?',
 
   // Les autres méthodes de connexion (**B82-036**, **B82-038**). Deux clés : le
   // verbe s’accorde avec le nombre de méthodes nommées.
@@ -707,8 +707,7 @@ export const FR: Catalogue = {
   'auth.organization.name.sub':
     'Nous l’utilisons pour créer votre organisation. Vous pourrez le modifier plus tard dans les paramètres.',
   'auth.organization.goal.sub': 'Nous l’utilisons pour suggérer des ressources et des formations.',
-  'auth.storeStart.sub':
-    'Choisissez ce qui s’applique. Nous adapterons la configuration — rien n’est définitif.',
+  'auth.storeStart.sub': 'Votre réponse décide seulement de l’écran qui s’ouvre en premier. Le reste peut se faire à tout moment.',
   /**
    * Cinq clés que la règle de ce lot a trouvées : elles existaient en anglais
    * seulement, donc l’écran français affichait la clé anglaise sans que rien
@@ -2727,11 +2726,6 @@ export const FR: Catalogue = {
   'app.overview.apiHealth': 'Santé de l’API',
   'app.overview.logs': 'Journaux',
   'app.overview.webhooks': 'Webhooks',
-  'store.intent.online': 'Vendre en ligne',
-  'store.intent.inPerson': 'Vendre en personne',
-  'store.intent.dropshipping': 'Dropshipping',
-  'store.intent.digital': 'Vendre des produits numériques',
-  'store.intent.migrate': 'Transférer une boutique existante',
   'partner.focus.buildStores': 'Créer de nouvelles boutiques {brand} pour des clients',
   'partner.focus.buildApps': 'Créer des applications',
   'partner.focus.buildThemes': 'Créer des thèmes',
@@ -3077,6 +3071,15 @@ export const FR: Catalogue = {
   'auth.signup.store.sub': 'Configurez votre boutique sur {brand}. Aucune carte requise.',
   'auth.signup.partner.title': 'Créer un compte',
   'auth.signup.partner.sub': 'Votre compte vous permettra de devenir partenaire de {brand}.',
+  'store.start.post': 'Écrire un article de blog',
+  'store.start.page': 'Créer une page',
+  'store.start.design': 'Choisir un design',
+  'store.start.sell': 'Ajouter un produit à vendre',
+  'store.create.defaultName': 'Ma boutique',
+  'store.create.submit': 'Créer la boutique',
+  'store.create.creating': 'Création…',
+  'store.create.skip': 'Je le ferai plus tard',
+  'store.create.private': 'Votre nouvelle boutique est privée. Les visiteurs ne la voient qu’une fois que vous l’ouvrez.',
   'store.create.name': 'Comment souhaitez-vous appeler votre boutique ?',
   'store.create.name.help':
     'Vous pourrez le modifier à tout moment. Nous choisirons une adresse web pour vous.',

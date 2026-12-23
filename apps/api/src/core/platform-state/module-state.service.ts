@@ -300,6 +300,15 @@ export class ModuleStateService {
     return available;
   }
 
+  /**
+   * What a store that does not exist yet will have: the modules released to
+   * everybody. One released to chosen stores is not among them.
+   */
+  async modulesForNewStores(): Promise<readonly string[]> {
+    const states = await this.platformStates();
+    return this.options.known().filter((moduleId) => this.stateIn(states, moduleId) === 'public');
+  }
+
   // --- the operator's view --------------------------------------------------
 
   /** Every loaded module's release, for the platform admin screen. */

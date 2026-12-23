@@ -100,6 +100,14 @@ describe('who has a module', () => {
     assert.equal((await listed('gift-cards')).decided, true);
   });
 
+  test('a new store has what is released to everybody, and not what is released to some', async () => {
+    assert.equal((await modules.modulesForNewStores()).includes('content'), true);
+    await releaseTo('ads', 's1');
+    assert.equal((await modules.modulesForNewStores()).includes('ads'), false);
+    await modules.setReleaseState('ads', 'public');
+    assert.equal((await modules.modulesForNewStores()).includes('ads'), true);
+  });
+
   test('both kinds of change advance the version, and choosing stores decides nothing', async () => {
     const ads = async () => (await modules.platformOverview()).find((m) => m.moduleId === 'gift-cards');
     assert.equal((await ads()).version, 0);
