@@ -271,13 +271,15 @@ function DomainCard({
          */}
         <Divider />
         <BlockStack gap="200">
-          <Text as="p" variant="bodySm" tone="subdued">
-            {t('domains.records.lead')}
-          </Text>
+          {domain.records.connectivity ? (
+            <Text as="p" variant="bodySm" tone="subdued">
+              {t('domains.records.lead')}
+            </Text>
+          ) : null}
           <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
           {domain.records.connectivity ? (
             <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
-          ) : (
+          ) : verified ? null : (
             <Text as="p" variant="bodySm">
               {t('domains.error.notSetUp')}
             </Text>

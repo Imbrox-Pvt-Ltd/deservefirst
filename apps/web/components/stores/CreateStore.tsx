@@ -131,12 +131,12 @@ export function CreateStore({
             {t('store.create.submit')}
           </Button>
 
-          <div style={{ textAlign: 'center' }}>
-            {/* Creates the store and opens its home. Skipping is not abandoning. */}
+          {/* Creates the store and opens its home. Skipping is not abandoning. */}
+          <Text as="p" alignment="center">
             <Link onClick={() => void skip(undefined)}>
               {t(skipping ? 'store.create.creating' : 'store.create.skip')}
             </Link>
-          </div>
+          </Text>
         </BlockStack>
       </form>
     </AuthShell>

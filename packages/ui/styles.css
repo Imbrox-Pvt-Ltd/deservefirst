@@ -1780,7 +1780,7 @@ html.df-scheme-dark .dfp-main .df-card {
   margin-block-end: 28px; color: var(--df-inverse-text); font-family: var(--df-font-sans);
   font-size: 18px; font-weight: 600; line-height: 24px;
 }
-.df-auth__note a { color: var(--df-inverse-text); text-decoration: underline; }
+.df-auth__note a, .df-auth__note a:hover { color: var(--df-inverse-text) !important; text-decoration: underline; }
 .df-auth__out {
   min-height: 32px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: inherit;
   font: inherit; text-decoration: underline; cursor: pointer;
@@ -1799,7 +1799,10 @@ html.df-scheme-dark .dfp-main .df-card {
 /* The original beside its translation where both have room, above it where not. */
 .df-translate { display: grid; gap: 8px 12px; align-items: start; }
 .df-translate > * { min-width: 0; }
-.df-translate--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+/* The words to read take less room than the ones being written: the editor has a toolbar. */
+.df-translate--wide { display: flex; flex-wrap: wrap; }
+.df-translate--wide > :first-child { flex: 1 1 200px; }
+.df-translate--wide > :last-child { flex: 2 1 340px; }
 .df-rte__surface[data-placeholder]::before {
   content: attr(data-placeholder); position: absolute; color: var(--df-text-secondary); pointer-events: none;
 }

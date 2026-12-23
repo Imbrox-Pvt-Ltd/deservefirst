@@ -277,6 +277,7 @@ export function TranslationsEditorPanel({
       <RichTextEditor
         key={languages.locale}
         {...shared}
+        labelHidden
         renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
       />
     );

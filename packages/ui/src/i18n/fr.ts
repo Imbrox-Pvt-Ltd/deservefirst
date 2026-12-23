@@ -3409,7 +3409,7 @@ export const FR: Catalogue = {
   'auth.field.recovery': 'Code de récupération',
   'auth.field.verification': 'Code de vérification',
   'auth.signup.email.title': 'Créez votre compte',
-  'auth.signup.email.sub': 'Commencez par votre adresse e-mail. Elle vous servira à vous connecter à {brand}.',
+  'auth.signup.email.sub': 'Commencez par votre adresse courriel. Elle vous servira à vous connecter à {brand}.',
   'auth.haveAccount': 'Vous avez déjà un compte ?',
   'auth.login.do': 'Se connecter',
   'store.create.title': 'Créez votre boutique',
