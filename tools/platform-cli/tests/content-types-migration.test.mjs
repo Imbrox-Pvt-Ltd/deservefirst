@@ -50,9 +50,9 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
         `('e2', 's1', 'draft', 'd1', '{"name":7}', 'draft', '2026-01-02 03:04:05'), ` +
         `('e3', 's1', 'party', 'd2', '{}', 'draft', '2026-01-02 03:04:05'), ` +
         // What a name without a Latin letter in it was given, the first time and the second.
-        `('E4', 's1', '', 'd1', '{"name":"\u6771\u4eac"}', 'published', '2026-01-02 03:04:05'), ` +
-        `('E5', 's1', '-2', 'd1', '{"name":"\u5927\u962a"}', 'published', '2026-01-02 03:04:05'), ` +
-        `('E6', 's1', 'top-2', 'd1', '{"name":"Top 2"}', 'published', '2026-01-02 03:04:05')`,
+        `('N4', 's1', '', 'd1', '{"name":"\u6771\u4eac"}', 'published', '2026-01-02 03:04:05'), ` +
+        `('N5', 's1', '-2', 'd1', '{"name":"\u5927\u962a"}', 'published', '2026-01-02 03:04:05'), ` +
+        `('N6', 's1', 'top-2', 'd1', '{"name":"Top 2"}', 'published', '2026-01-02 03:04:05')`,
     );
     await migrate(ROOT, { url });
   });
@@ -91,7 +91,7 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
     const entries = await rows("SELECT `id`, `handle` FROM `metaobject_entries` WHERE `definition_id` = 'd1' ORDER BY `id`");
     assert.deepEqual(entries.map((row) => ({ ...row })), [
       { id: 'e1', handle: 'ada' }, { id: 'e2', handle: 'draft' },
-      { id: 'E4', handle: 'author-e4' }, { id: 'E5', handle: 'author-e5' }, { id: 'E6', handle: 'top-2' },
+      { id: 'N4', handle: 'author-n4' }, { id: 'N5', handle: 'author-n5' }, { id: 'N6', handle: 'top-2' },
     ]);
   });
 });

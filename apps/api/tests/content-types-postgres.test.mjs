@@ -24,6 +24,8 @@ import { SqlStorefrontData } from '../dist/storefront/infrastructure/index.js';
 import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
 import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
+import { SqlEditorContent } from '../dist/storefront/infrastructure/sql-editor-content.js';
+import { idsNamed } from '../dist/storefront/infrastructure/sql-setting-names.js';
 import { syntheticResource } from '../../../tools/platform-cli/src/manifests.mjs';
 import { skipNote } from './stack.mjs';
 
@@ -172,4 +174,24 @@ test('Postgres gives a field the pages, posts and blogs of its own store that an
   assert.deepEqual(await of('referencedArticles', 'post'), ['post']);
   assert.deepEqual(await of('referencedPages', 'page'), ['page']);
   assert.deepEqual(await of('referencedBlogs', 'news'), ['news']);
+});
+
+test('Postgres finds content for the theme editor, and records by the names settings hold', { skip }, async () => {
+  const picker = new SqlEditorContent(query, 's1');
+  const any = { of: null, record: null, fits: null, kinds: [], entryType: null };
+  const seen = (matches) => matches.map(({ handle, published }) => [handle, published]);
+  assert.deepEqual(seen(await picker.search('content_type', any, 'SHO')), [['shown', true]]);
+  assert.deepEqual(seen(await picker.resolve('content_type', any, ['kept', 'nothing'])), [['kept', false]]);
+  assert.deepEqual(seen(await picker.search('entry', { ...any, of: 'shown' }, 'DRA')), [['draft', false]]);
+  assert.deepEqual(seen(await picker.resolve('entry', any, ['shown/b', 'kept/b', 'shown/gone', 'shown/a'])), [['shown/b', true], ['shown/a', true]]);
+  assert.deepEqual(seen(await picker.search('content_field', { ...any, of: 'shown', fits: 'text' }, '')), [['name', true]]);
+  assert.equal((await picker.sample('shown', 'draft')).published, false);
+  assert.equal(await picker.sample('shown', 'gone'), null);
+  assert.deepEqual(await new SqlEditorContent(query, 's2').search('content_type', any, ''), []);
+
+  const page = psql("SELECT handle FROM pages WHERE store_id = 's1' AND deleted_at IS NULL LIMIT 1");
+  for (const [kind, name] of [['entry', 'shown/a'], ...(page ? [['page', page]] : [])]) {
+    assert.deepEqual([...(await idsNamed(query, 's1', kind, [name, 'nobody/here'])).keys()], [name]);
+    assert.equal((await idsNamed(query, 's2', kind, [name])).size, 0);
+  }
 });

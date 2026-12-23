@@ -125,9 +125,14 @@ export function applyEdit(
   }
 
   const sections = applyToSections(document, request.action, schemas, newId);
-  assertConnectionsAllowed(document, sections, schemas);
+  if (!ONLY_ARRANGES.has(request.action.kind)) assertConnectionsAllowed(document, sections, schemas);
   return { ...document, sections, version: document.version + 1 };
 }
+
+/** Edits that can add no setting to a template. */
+const ONLY_ARRANGES: ReadonlySet<EditorAction['kind']> = new Set([
+  'move_section', 'remove_section', 'toggle_section', 'move_block', 'remove_block', 'toggle_block',
+]);
 
 /** How many fields the settings of these sections show, all together. */
 function connectionsIn(sections: readonly TemplateSection[], schemas: SchemaLookup): number {
