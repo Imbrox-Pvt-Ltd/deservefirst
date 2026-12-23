@@ -195,6 +195,12 @@ export function api(answer) {
   asked.length = 0;
   navigations.length = 0;
   globalThis.fetch = async (url, init = {}) => {
+    // This origin's own route for long texts, which asks the API in its turn.
+    const own = /^\/store\/([^/]+)\/save$/.exec(String(url));
+    if (own) {
+      const { POST } = source('app/store/[handle]/save/route.ts');
+      return POST(new Request(`http://admin.test${url}`, init), { params: Promise.resolve({ handle: own[1] }) });
+    }
     const { pathname, search } = new URL(url);
     const call = {
       method: init.method ?? 'GET',
