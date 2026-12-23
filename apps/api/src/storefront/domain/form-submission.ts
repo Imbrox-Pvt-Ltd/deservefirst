@@ -97,9 +97,8 @@ export interface Accepted {
 
 export interface Refused {
   readonly ok: false;
+  /** The page says it as `storefront.form.<reason>`, in the visitor's language. */
   readonly reason: SubmissionRefusal;
-  /** What to tell the visitor. Deliberately vague where being specific helps an attacker. */
-  readonly message: string;
 }
 
 /**
@@ -111,11 +110,7 @@ export interface Refused {
  */
 export function admitSubmission(input: SubmissionInput): Accepted | Refused {
   if (!(FORM_TYPES as readonly string[]).includes(input.formType)) {
-    return {
-      ok: false,
-      reason: 'unknown_form',
-      message: 'That form is not one this store accepts.',
-    };
+    return { ok: false, reason: 'unknown_form' };
   }
 
   /**
@@ -128,11 +123,7 @@ export function admitSubmission(input: SubmissionInput): Accepted | Refused {
    * attack that gains the attacker nothing on a public form.
    */
   if (input.origin !== null && !sameHost(input.origin, input.host)) {
-    return {
-      ok: false,
-      reason: 'cross_origin',
-      message: 'This form was submitted from somewhere else and was not accepted.',
-    };
+    return { ok: false, reason: 'cross_origin' };
   }
 
   /**
@@ -142,23 +133,15 @@ export function admitSubmission(input: SubmissionInput): Accepted | Refused {
    * field. The caller reports success and stores nothing.
    */
   if ((input.fields[HONEYPOT_FIELD] ?? '').trim() !== '') {
-    return { ok: false, reason: 'honeypot', message: 'Thanks — your message has been sent.' };
+    return { ok: false, reason: 'honeypot' };
   }
 
   if (needsSessionToken(input.formType)) {
     if (!input.hasSession) {
-      return {
-        ok: false,
-        reason: 'needs_session',
-        message: 'You need to be signed in to do that.',
-      };
+      return { ok: false, reason: 'needs_session' };
     }
     if (!input.tokenValid) {
-      return {
-        ok: false,
-        reason: 'bad_token',
-        message: 'That form has expired. Please reload the page and try again.',
-      };
+      return { ok: false, reason: 'bad_token' };
     }
   }
 
@@ -177,38 +160,46 @@ function sameHost(origin: string, host: string): boolean {
   }
 }
 
+/** What is wrong with a field, as the key of a sentence (`shopper-messages.ts`). */
+export interface FieldRefusal {
+  readonly field: string;
+  readonly reason: string;
+}
+
+/** The same, said in the visitor's language. */
 export interface FieldError {
   readonly field: string;
   readonly message: string;
+  /** The field's own name in that language. */
+  readonly label?: string;
 }
 
 /**
  * Validates the fields a form type needs.
  *
- * Every message is written to be read by a customer rather than a developer:
- * "Enter an email address we can reply to" rather than "email is required".
- * This is the one error surface on the platform that a shopper sees.
+ * Answers with keys. This does not know which language the page is in, and a
+ * sentence written here is the one English line on a French page.
  */
 export function validateSubmission(
   formType: FormType,
   fields: Readonly<Record<string, string>>,
-): readonly FieldError[] {
-  const errors: FieldError[] = [];
+): readonly FieldRefusal[] {
+  const errors: FieldRefusal[] = [];
   const value = (name: string): string => (fields[name] ?? '').trim();
 
   const requireEmail = (name = 'email') => {
     const email = value(name);
     if (email === '') {
-      errors.push({ field: name, message: 'Enter an email address we can reply to.' });
+      errors.push({ field: name, reason: 'storefront.form.email.required' });
       return;
     }
     // Deliberately permissive. A regex that tries to fully validate an address
     // rejects real ones, and the only real test is whether mail arrives.
     if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email)) {
-      errors.push({ field: name, message: "That doesn't look like an email address." });
+      errors.push({ field: name, reason: 'storefront.form.email.invalid' });
     }
     if (email.length > 254) {
-      errors.push({ field: name, message: 'That email address is too long.' });
+      errors.push({ field: name, reason: 'storefront.form.email.tooLong' });
     }
   };
 
@@ -217,7 +208,7 @@ export function validateSubmission(
     case 'customer':
       requireEmail();
       if (value('body') === '') {
-        errors.push({ field: 'body', message: 'Add a message so we know how to help.' });
+        errors.push({ field: 'body', reason: 'storefront.form.body.required' });
       }
       break;
 
@@ -230,21 +221,21 @@ export function validateSubmission(
        */
       requireEmail();
       if (formType === 'product' && value('product_id') === '') {
-        errors.push({ field: 'product_id', message: 'Choose a product to request a quote for.' });
+        errors.push({ field: 'product_id', reason: 'storefront.form.product.required' });
       }
       break;
 
     case 'customer_login':
       requireEmail();
       if (value('password') === '') {
-        errors.push({ field: 'password', message: 'Enter your password.' });
+        errors.push({ field: 'password', reason: 'storefront.form.password.required' });
       }
       break;
 
     case 'customer_register':
       requireEmail();
       if (value('password').length < 8) {
-        errors.push({ field: 'password', message: 'Use at least 8 characters.' });
+        errors.push({ field: 'password', reason: 'storefront.form.password.tooShort' });
       }
       break;
 
@@ -255,10 +246,10 @@ export function validateSubmission(
     case 'new_comment':
       requireEmail();
       if (value('author') === '') {
-        errors.push({ field: 'author', message: 'Add your name.' });
+        errors.push({ field: 'author', reason: 'storefront.form.author.required' });
       }
       if (value('body') === '') {
-        errors.push({ field: 'body', message: 'Write a comment before posting.' });
+        errors.push({ field: 'body', reason: 'storefront.form.comment.required' });
       }
       break;
 
@@ -275,7 +266,7 @@ export function validateSubmission(
    */
   for (const [name, held] of Object.entries(fields)) {
     if (held.length > 10_000) {
-      errors.push({ field: name, message: 'That is longer than this form accepts.' });
+      errors.push({ field: name, reason: 'storefront.form.tooLong' });
     }
   }
 
@@ -311,7 +302,7 @@ export function formStateFor(
         : {
             messages: Object.fromEntries(errors.map((error) => [error.field, error.message])),
             translatedFields: Object.fromEntries(
-              errors.map((error) => [error.field, readableField(error.field)]),
+              errors.map((error) => [error.field, error.label ?? readableField(error.field)]),
             ),
           },
     // Never a password, whatever happened.

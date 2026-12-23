@@ -2967,6 +2967,16 @@ export const FR: Catalogue = {
   'dashboard.orders.awaiting-quote.label': 'En attente de devis',
   'dashboard.orders.awaiting-quote.description': 'Envoyées par un acheteur et pas encore chiffrées.',
   'menu.items': 'Éléments',
+  'menu.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue pour traduire ce menu.',
+  'menu.translations.title': 'Titre du menu traduit',
+  'menu.translations.label': 'Libellé : {item}',
+  'menu.translations.unsaved': 'Enregistrez d’abord le menu, puis traduisez cet élément.',
+  'translation.addLanguage': 'Ajouter une langue dans les paramètres',
+  'translation.stale':
+    'Quelqu’un d’autre a fait une modification pendant votre traduction. Chargez la version actuelle : ce que vous avez saisi est conservé, sauf pour les éléments supprimés.',
+  'translation.reload': 'Charger la version actuelle',
+  'panel.translations.language': 'Langue',
   'menu.empty': 'Ce menu est vide, rien n’apparaît donc dans la navigation de votre boutique.',
   'product.section.pricing': 'Tarification',
   'product.section.organization': 'Organisation du produit',

@@ -3180,6 +3180,16 @@ export const EN: Catalogue = {
   'dashboard.orders.awaiting-quote.label': 'Awaiting a quote',
   'dashboard.orders.awaiting-quote.description': 'Submitted by a buyer and not yet priced.',
   'menu.items': 'Items',
+  'menu.translations.none':
+    'This store publishes in {language} only. Add another language to translate this menu.',
+  'menu.translations.title': 'Translated menu title',
+  'menu.translations.label': 'Label: {item}',
+  'menu.translations.unsaved': 'Save the menu first, then translate this item.',
+  'translation.addLanguage': 'Add a language in Settings',
+  'translation.stale':
+    'Someone else changed this while you were translating it. Load it as it is now: what you typed stays, except for items that were removed.',
+  'translation.reload': 'Load the current version',
+  'panel.translations.language': 'Language',
   'menu.empty': 'This menu is empty, so nothing shows in your storefront navigation.',
   'product.section.pricing': 'Pricing',
   'product.section.organization': 'Product organization',
