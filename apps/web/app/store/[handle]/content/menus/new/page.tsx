@@ -1,12 +1,20 @@
 /**
  * Web · app/store/[handle]/content/menus/new/page.tsx
- * New menu — rendered from the shared create-form declaration.
+ * A new menu, in the same editor as an existing one.
  * Layer: web.
  */
 
-import { CreateForm } from '../../../../../../components/CreateForm';
+import { MenuEditor } from '../../../../../../components/MenuEditor';
+import { currentSession } from '../../../../../../lib/stores';
 
 export default async function NewMenu({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  return <CreateForm kind="menu" handle={handle} />;
+  const session = await currentSession();
+  return (
+    <MenuEditor
+      handle={handle}
+      menu={null}
+      canManage={session?.permissions.includes('content.manage') ?? false}
+    />
+  );
 }

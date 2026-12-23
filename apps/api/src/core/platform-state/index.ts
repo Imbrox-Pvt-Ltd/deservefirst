@@ -8,3 +8,4 @@
 
 export * from './module-state.service';
 export * from './settings.service';
+export * from './module-access';

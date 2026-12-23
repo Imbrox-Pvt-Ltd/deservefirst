@@ -27,6 +27,7 @@ import {
 const HANDLE = 'acme-us';
 
 const GRANTS = new Set([
+  'store.themes.read',
   'store.read', 'catalog.read', 'catalog.write', 'orders.read',
   'customers.read', 'inventory.read', 'content.read',
 ]);
@@ -96,7 +97,7 @@ test('the rail carries three sections, and Sales channels holds these two', () =
   assert.deepEqual(sections.find((s) => s.id === 'apps').items, []);
 });
 
-test('the four sections with children open onto these children, in this order', () => {
+test('the five sections with children open onto these children, in this order', () => {
   const sections = composeNavigation(HANDLE, [], GRANTS);
   const childIds = (id) => (itemOf(sections, id).children ?? []).map((child) => child.id);
 
@@ -110,13 +111,20 @@ test('the four sections with children open onto these children, in this order', 
     'gift-cards',
   ]);
   assert.deepEqual(childIds('customers'), ['segments', 'companies']);
-  assert.deepEqual(childIds('content'), [
-    'pages',
-    'metaobjects',
-    'files',
-    'menus',
-    'blog-posts',
-  ]);
+  /**
+   * Changed on evidence. `pages` was here because Content used to open the
+   * Pages list; the reference's help documents Pages at Online Store > Pages,
+   * and Themes and Preferences beside it. Its help states which rows each
+   * section holds but not their order, so the ORDER of these two is ours.
+   */
+  assert.deepEqual(childIds('content'), ['metaobjects', 'files', 'menus', 'blog-posts']);
+  const channel = sections
+    .find((section) => section.id === 'sales-channels')
+    .items.find((item) => item.id === 'online-store');
+  assert.deepEqual(
+    channel.children.map((child) => child.id),
+    ['themes', 'pages', 'online-store-preferences'],
+  );
 });
 
 test('the declared order and the rendered order are the same order', () => {

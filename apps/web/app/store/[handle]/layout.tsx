@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { AdminShell } from '../../../components/AdminShell';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
 import { apiFetch } from '../../../lib/api';
+import { moduleAccess } from '../../../lib/module-access';
 import { currentSession } from '../../../lib/stores';
 import type { NavigationDto } from '../../../lib/types';
 
@@ -121,6 +122,7 @@ export default async function StoreLayout({
       // The grants the session actually carries, so a nav entry the person
       // cannot open is not shown to them at all.
       permissions={session.permissions}
+      access={await moduleAccess()}
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}

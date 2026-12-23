@@ -90,6 +90,7 @@ export interface StoreSettingsProps {
   readonly platformHost: string;
   /** Shown under the store name in the rail, as the reference does. */
   readonly storeDomain?: string;
+  readonly hiddenSections: readonly string[];
   /** The store record's own fields. Null when the read failed. */
   readonly profile: StoreProfileDto | null;
   readonly canManageSettings: boolean;
@@ -193,6 +194,7 @@ export function StoreSettings({
   domains,
   platformHost,
   storeDomain,
+  hiddenSections,
   profile,
   canManageSettings,
   canManageContent,
@@ -274,6 +276,7 @@ export function StoreSettings({
       storeCount={storeCount}
       organizationName={organizationName}
       storeDomain={storeDomain}
+      hiddenSections={hiddenSections}
       // Closing returns to the admin behind the overlay, not to a blank page.
       onClose={() => router.push(`/store/${handle}`)}
       onNavigate={(next) => router.push(`/store/${handle}/settings/${next}`)}

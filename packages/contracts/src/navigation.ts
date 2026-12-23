@@ -62,6 +62,18 @@ export interface NavItem {
    * screen rather than a dead link.
    */
   readonly unavailable?: boolean;
+  /**
+   * The modules that provide this screen; any one of them is enough. A store
+   * with none of them is not shown the row. Absent means the platform itself.
+   */
+  readonly modules?: readonly string[];
+  /** Other addresses this row stands for: screens reached from its own page. */
+  readonly alsoAt?: readonly string[];
+  /**
+   * A heading with no screen of its own. It opens its first row, and goes when
+   * it has none.
+   */
+  readonly container?: boolean;
   readonly children?: readonly Omit<NavItem, 'children'>[];
 }
 
@@ -103,34 +115,34 @@ export function coreNavigation(handle: string): NavSection[] {
       items: [
         { id: 'home', label: 'Home', labelKey: 'nav.store.home', path: storePaths.root(handle), permission: 'store.read', icon: 'home', position: 0 },
         {
-          id: 'orders',
+          id: 'orders', modules: ['orders'],
           label: 'Orders',
           labelKey: 'nav.store.orders',
           path: storePaths.orders(handle),
           permission: 'orders.read', position: 10,
           icon: 'orders',
           children: [
-            soon({ id: 'drafts', label: 'Drafts', labelKey: 'nav.store.drafts', path: storePaths.draftOrders(handle), permission: 'orders.read' }),
+            soon({ id: 'drafts', modules: ['orders'], label: 'Drafts', labelKey: 'nav.store.drafts', path: storePaths.draftOrders(handle), permission: 'orders.read' }),
           ],
         },
         {
-          id: 'products',
+          id: 'products', modules: ['catalog'],
           label: 'Products',
           labelKey: 'nav.store.products',
           path: storePaths.products(handle),
           permission: 'catalog.read', position: 20,
           icon: 'products',
           children: [
-            { id: 'collections', label: 'Collections', labelKey: 'nav.store.collections', path: storePaths.collections(handle), permission: 'catalog.read' },
-            { id: 'inventory', label: 'Inventory', labelKey: 'nav.store.inventory', path: storePaths.inventory(handle), permission: 'inventory.read' },
+            { id: 'collections', modules: ['catalog'], label: 'Collections', labelKey: 'nav.store.collections', path: storePaths.collections(handle), permission: 'catalog.read' },
+            { id: 'inventory', modules: ['inventory'], label: 'Inventory', labelKey: 'nav.store.inventory', path: storePaths.inventory(handle), permission: 'inventory.read' },
             {
-              id: 'purchase-orders',
+              id: 'purchase-orders', modules: ['inventory'],
               label: 'Purchase orders',
               labelKey: 'nav.store.purchaseOrders',
               path: storePaths.purchaseOrders(handle),
               permission: 'inventory.read',
             },
-            { id: 'transfers', label: 'Transfers', labelKey: 'nav.store.transfers', path: storePaths.transfers(handle), permission: 'inventory.read' },
+            { id: 'transfers', modules: ['inventory'], label: 'Transfers', labelKey: 'nav.store.transfers', path: storePaths.transfers(handle), permission: 'inventory.read' },
             /**
              * Where an agency's catalogue arrives.
              *
@@ -139,17 +151,17 @@ export function coreNavigation(handle: string): NavSection[] {
              * reference row: this one resolves to a real screen.
              */
             {
-              id: 'partner-catalogs',
+              id: 'partner-catalogs', modules: ['catalogs'],
               label: 'Partner catalogs',
               labelKey: 'nav.store.partnerCatalogs',
               path: storePaths.partnerCatalogs(handle),
               permission: 'catalog.read',
             },
-            soon({ id: 'gift-cards', label: 'Gift cards', labelKey: 'nav.store.giftCards', path: storePaths.giftCards(handle), permission: 'catalog.read' }),
+            soon({ id: 'gift-cards', modules: ['gift-cards'], label: 'Gift cards', labelKey: 'nav.store.giftCards', path: storePaths.giftCards(handle), permission: 'catalog.read' }),
           ],
         },
         {
-          id: 'customers',
+          id: 'customers', modules: ['customers'],
           label: 'Customers',
           labelKey: 'nav.store.customers',
           path: storePaths.customers(handle),
@@ -157,18 +169,18 @@ export function coreNavigation(handle: string): NavSection[] {
           icon: 'customers',
           children: [
             {
-              id: 'segments',
+              id: 'segments', modules: ['customers'],
               label: 'Segments',
               labelKey: 'nav.store.segments',
               path: storePaths.customerSegments(handle),
               permission: 'customers.read',
             },
-            { id: 'companies', label: 'Companies', labelKey: 'nav.store.companies', path: storePaths.companies(handle), permission: 'customers.read' },
+            { id: 'companies', modules: ['customers'], label: 'Companies', labelKey: 'nav.store.companies', path: storePaths.companies(handle), permission: 'customers.read' },
           ],
         },
-        { id: 'growth', label: 'Growth', labelKey: 'nav.store.growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
+        { id: 'growth', modules: ['catalog', 'customers', 'inventory', 'orders'], label: 'Growth', labelKey: 'nav.store.growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
         soon({
-          id: 'discounts',
+          id: 'discounts', modules: ['discounts'],
           label: 'Discounts',
           labelKey: 'nav.store.discounts',
           path: storePaths.discounts(handle),
@@ -176,35 +188,30 @@ export function coreNavigation(handle: string): NavSection[] {
           icon: 'discounts',
         }),
         {
-          // "Content" opens the Pages list, matching the captured URL
-          // `/store/{h}/pages/new`.
+          // The four rows of the reference, in its order. Pages is not one of
+          // them: it belongs to the Online Store channel, below.
           id: 'content',
           label: 'Content',
           labelKey: 'nav.store.content',
-          path: storePaths.pages(handle),
+          path: storePaths.metaobjects(handle),
           permission: 'content.read', position: 40,
           icon: 'content',
+          container: true,
           children: [
-            /**
-             * Pages is listed even though the captured rail shows only the four
-             * below it.
-             *
-             * The capture is right about a rail whose parent is the section's
-             * own screen — until you open a page. On `/store/{h}/pages/42` the
-             * rail highlighted "Content" and no child, so the one screen a
-             * merchant spends the most time on was the one place the rail could
-             * not say where they were, and the way back to the list was a
-             * parent row that does not look like a destination.
-             *
-             * A child that matches the URL is worth more than a row saved.
-             */
-            { id: 'pages', label: 'Pages', labelKey: 'nav.store.pages', path: storePaths.pages(handle), permission: 'content.read' },
-            { id: 'metaobjects', label: 'Metaobjects', labelKey: 'nav.store.metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
-            soon({ id: 'files', label: 'Files', labelKey: 'nav.store.files', path: storePaths.files(handle), permission: 'content.read' }),
-            // Files is still `soon` above: it needs the CDN story (§22). These
-            // two are real, so marking them unavailable would now be a lie.
-            { id: 'menus', label: 'Menus', labelKey: 'nav.store.menus', path: storePaths.menus(handle), permission: 'content.read' },
-            { id: 'blog-posts', label: 'Blog posts', labelKey: 'nav.store.blogPosts', path: storePaths.articles(handle), permission: 'content.read' },
+            { id: 'metaobjects', modules: ['content'], label: 'Metaobjects', labelKey: 'nav.store.metaobjects', path: storePaths.metaobjects(handle), permission: 'content.read' },
+            soon({ id: 'files', modules: ['files'], label: 'Files', labelKey: 'nav.store.files', path: storePaths.files(handle), permission: 'content.read' }),
+            // Redirects are opened from the Menus page.
+            { id: 'menus', modules: ['content'], label: 'Menus', labelKey: 'nav.store.menus', path: storePaths.menus(handle), alsoAt: [storePaths.redirects(handle)], permission: 'content.read' },
+            // "Manage blogs" and "Manage comments" are buttons on this page.
+            {
+              id: 'blog-posts',
+              modules: ['content'],
+              label: 'Blog posts',
+              labelKey: 'nav.store.blogPosts',
+              path: storePaths.articles(handle),
+              alsoAt: [`${storePaths.content(handle)}/blogs`, `${storePaths.content(handle)}/comments`],
+              permission: 'content.read',
+            },
           ],
         },
         soon({ id: 'markets', label: 'Markets', labelKey: 'nav.store.markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),
@@ -217,7 +224,7 @@ export function coreNavigation(handle: string): NavSection[] {
          */
         soon({ id: 'finance', label: 'Finance', labelKey: 'nav.store.finance', path: storePaths.finance(handle), permission: 'store.read', icon: 'finance', position: 47 }),
         {
-          id: 'analytics',
+          id: 'analytics', modules: ['catalog', 'customers', 'inventory', 'orders'],
           label: 'Analytics',
           labelKey: 'nav.store.analytics',
           path: storePaths.analytics(handle),
@@ -231,14 +238,21 @@ export function coreNavigation(handle: string): NavSection[] {
       label: 'Sales channels',
       labelKey: 'nav.section.salesChannels',
       items: [
-        soon({
+        {
           id: 'online-store',
           label: 'Online Store',
           labelKey: 'nav.store.onlineStore',
-          path: storePaths.onlineStore(handle),
-          permission: 'store.read', position: 10,
+          path: storePaths.themes(handle),
+          permission: 'store.themes.read', position: 10,
           icon: 'online-store',
-        }),
+          container: true,
+          children: [
+            { id: 'themes', modules: ['storefront'], label: 'Themes', labelKey: 'nav.store.themes', path: storePaths.themes(handle), permission: 'store.themes.read' },
+            { id: 'pages', modules: ['content'], label: 'Pages', labelKey: 'nav.store.pages', path: storePaths.pages(handle), permission: 'content.read' },
+            // Claimed by the storefront module when it has the screen.
+            soon({ id: 'online-store-preferences', modules: ['storefront'], label: 'Preferences', labelKey: 'nav.store.preferences', path: `/store/${handle}/preferences`, permission: 'store.read' }),
+          ],
+        },
         soon({ id: 'agentic', label: 'Agentic', labelKey: 'nav.store.agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic', position: 20 }),
       ],
     },
@@ -253,6 +267,8 @@ export interface ContributedNavItem {
   readonly position: number;
   /** Nests the entry under a core item — see NavigationDeclaration.parentId. */
   readonly parentId?: string;
+  /** The module that contributed it. */
+  readonly moduleId?: string;
 }
 
 /**
@@ -270,12 +286,26 @@ export function composeNavigation(
   handle: string,
   contributed: readonly ContributedNavItem[],
   grantedPermissions: ReadonlySet<string>,
+  /**
+   * The modules this store has. Given, the rail holds only what the store can
+   * open: no row for a module it lacks, and none for a section nobody has built.
+   * Omitted, the answer is the whole information architecture.
+   */
+  availableModules?: ReadonlySet<string>,
 ): NavSection[] {
   const sections = coreNavigation(handle);
+  const has = (item: Omit<NavItem, 'children'>): boolean =>
+    availableModules === undefined ||
+    (!item.unavailable && (item.modules?.some((id) => availableModules.has(id)) ?? true));
+  const shown = (item: Omit<NavItem, 'children'>): boolean =>
+    has(item) && grantedPermissions.has(item.permission);
 
   return sections.map((section) => {
     const items = section.items.map((item) => ({ ...item }));
-    const extras = [...contributed.filter((entry) => entry.section === section.id)].sort(
+    const extras = contributed
+      .filter((entry) => entry.section === section.id)
+      .filter((entry) => !availableModules || !entry.moduleId || availableModules.has(entry.moduleId))
+      .sort(
       (a, b) => a.position - b.position,
     );
 
@@ -341,15 +371,15 @@ export function composeNavigation(
 
     return {
       ...section,
-      items: ordered
-        .filter((item) => grantedPermissions.has(item.permission))
-        .map((item) => ({
-          ...item,
-          // A parent may be visible while some children are not.
-          ...(item.children
-            ? { children: item.children.filter((child) => grantedPermissions.has(child.permission)) }
-            : {}),
-        })),
+      items: ordered.flatMap((item): NavItem[] => {
+        // A parent may be visible while some children are not.
+        const children = item.children?.filter(shown);
+        const row = { ...item, ...(children ? { children } : {}) };
+        if (!item.container && shown(item)) return [row];
+        // No screen of its own here, so it leads to the first row it still has.
+        const first = children?.[0];
+        return first && (item.container || !has(item)) ? [{ ...row, path: first.path }] : [];
+      }),
     };
   });
 }
@@ -424,6 +454,8 @@ function defined<T extends object>(value: T): T {
 /** A rail entry with the answer to "may this seat open it?" attached. */
 export interface DescribedNavItem extends Omit<NavItem, 'children'> {
   readonly permitted: boolean;
+  /** Whether the store has a module that provides it. */
+  readonly available: boolean;
   readonly children?: readonly DescribedNavItem[];
 }
 
@@ -450,7 +482,13 @@ export interface DescribedNavSection extends Omit<NavSection, 'items'> {
 export function describeNavigation(
   handle: string,
   grantedPermissions: ReadonlySet<string>,
+  /** The modules the store has; omitted, every row counts as available. */
+  availableModules?: ReadonlySet<string>,
 ): DescribedNavSection[] {
+  const available = (item: Omit<NavItem, 'children'>): boolean =>
+    availableModules === undefined ||
+    !item.modules ||
+    item.modules.some((id) => availableModules.has(id));
 
   // `children` is destructured out rather than spread: the source type carries
   // plain children and the result carries described ones, so spreading the
@@ -460,11 +498,14 @@ export function describeNavigation(
     return {
       ...rest,
       permitted: grantedPermissions.has(item.permission),
+      // A heading is there while anything under it is.
+      available: item.container ? (children ?? []).some(available) : available(item),
       ...(children
         ? {
             children: children.map((child) => ({
               ...child,
               permitted: grantedPermissions.has(child.permission),
+              available: available(child),
             })),
           }
         : {}),
@@ -775,31 +816,33 @@ export interface SettingsNavRow {
   readonly label: string;
   readonly labelKey?: string;
   readonly icon: string;
+  /** As `NavItem.modules`. */
+  readonly modules?: readonly string[];
 }
 
 /** The settings rail, in the order the reference product renders it. */
 export const SETTINGS_NAV: readonly SettingsNavRow[] = [
   { id: 'general', label: 'General', labelKey: 'nav.settings.general', icon: 'general' },
   { id: 'plan', label: 'Plan', labelKey: 'nav.settings.plan', icon: 'plan' },
-  { id: 'billing', label: 'Billing', labelKey: 'nav.settings.billing', icon: 'billing' },
-  { id: 'payments', label: 'Payments', labelKey: 'nav.settings.payments', icon: 'payments' },
-  { id: 'checkout', label: 'Checkout', labelKey: 'nav.settings.checkout', icon: 'checkout' },
-  { id: 'customer_accounts', label: 'Customer accounts', labelKey: 'nav.settings.customerAccounts', icon: 'customer-accounts' },
-  { id: 'shipping', label: 'Shipping and delivery', labelKey: 'nav.settings.shipping', icon: 'shipping' },
-  { id: 'taxes', label: 'Taxes and duties', labelKey: 'nav.settings.taxes', icon: 'taxes' },
-  { id: 'locations', label: 'Locations', labelKey: 'nav.settings.locations', icon: 'locations' },
+  { id: 'billing', label: 'Billing', labelKey: 'nav.settings.billing', icon: 'billing', modules: ['billing'] },
+  { id: 'payments', label: 'Payments', labelKey: 'nav.settings.payments', icon: 'payments', modules: ['payments'] },
+  { id: 'checkout', label: 'Checkout', labelKey: 'nav.settings.checkout', icon: 'checkout', modules: ['checkout'] },
+  { id: 'customer_accounts', label: 'Customer accounts', labelKey: 'nav.settings.customerAccounts', icon: 'customer-accounts', modules: ['customers'] },
+  { id: 'shipping', label: 'Shipping and delivery', labelKey: 'nav.settings.shipping', icon: 'shipping', modules: ['delivery'] },
+  { id: 'taxes', label: 'Taxes and duties', labelKey: 'nav.settings.taxes', icon: 'taxes', modules: ['checkout'] },
+  { id: 'locations', label: 'Locations', labelKey: 'nav.settings.locations', icon: 'locations', modules: ['inventory'] },
   // Five rows reuse a glyph this set already had, because the concept is the
   // same one — not because a shape was close enough.
-  { id: 'markets', label: 'Markets', labelKey: 'nav.settings.markets', icon: 'markets' },
-  { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps' },
-  { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales' },
-  { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains' },
+  { id: 'markets', label: 'Markets', labelKey: 'nav.settings.markets', icon: 'markets', modules: ['catalog'] },
+  { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps', modules: ['apps'] },
+  { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales', modules: ['catalog'] },
+  { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains', modules: ['storefront'] },
   { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events' },
   { id: 'notifications', label: 'Notifications', labelKey: 'nav.settings.notifications', icon: 'bell' },
-  { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields' },
+  { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields', modules: ['content'] },
   { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages' },
   { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy' },
-  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies' },
+  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'] },
 ];
 
 /** The two organisation-scoped rows the overlay draws above the store's. */

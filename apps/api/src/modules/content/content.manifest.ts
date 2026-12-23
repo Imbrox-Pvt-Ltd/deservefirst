@@ -170,28 +170,12 @@ export const contentManifest: ModuleManifest = {
     { path: '/store/:handle/content/metaobjects/:id/entries/:entryId', screen: 'DetailScreen', entity: 'MetaobjectEntry', permission: 'content.read' },
   ],
 
+  /**
+   * Rows the core rail already places; claiming them by id says who provides
+   * them. Pages sits under Online Store and the rest under Content, which is
+   * where the reference has them.
+   */
   navigation: [
-    {
-      // "Content" opens Pages, which is also listed beneath it — see the core
-      // rail for why the captured nav omits the child and this one does not.
-      id: 'content',
-      label: 'Content',
-      labelKey: 'nav.store.content',
-      path: '/store/:handle/pages',
-      section: 'primary',
-      position: 40,
-      permission: 'content.read',
-    },
-    {
-      id: 'pages',
-      label: 'Pages',
-      labelKey: 'nav.store.pages',
-      path: '/store/:handle/pages',
-      parentId: 'content',
-      section: 'primary',
-      position: 41,
-      permission: 'content.read',
-    },
     {
       id: 'metaobjects',
       label: 'Metaobjects',
@@ -199,11 +183,9 @@ export const contentManifest: ModuleManifest = {
       path: '/store/:handle/content/metaobjects',
       parentId: 'content',
       section: 'primary',
-      position: 42,
+      position: 41,
       permission: 'content.read',
     },
-    // Positions match the captured nav order: Files sits between these two and
-    // is still a placeholder, because it needs the CDN story first (§22).
     {
       id: 'menus',
       label: 'Menus',
@@ -222,6 +204,16 @@ export const contentManifest: ModuleManifest = {
       parentId: 'content',
       section: 'primary',
       position: 44,
+      permission: 'content.read',
+    },
+    {
+      id: 'pages',
+      label: 'Pages',
+      labelKey: 'nav.store.pages',
+      path: '/store/:handle/pages',
+      parentId: 'online-store',
+      section: 'sales-channels',
+      position: 12,
       permission: 'content.read',
     },
   ],

@@ -2,276 +2,402 @@
 
 /**
  * Web · components/MenuEditor.tsx
- * Editing a menu's tree.
+ * One storefront menu: its title, its handle, and a tree of links.
  *
- * The domain refuses a menu that nests too deep, repeats an item or carries a
- * `javascript:` link. This screen makes those refusals unreachable instead of
- * merely survivable: "Add sub-item" disappears at the depth limit rather than
- * failing on save, and every new item gets a fresh id so a duplicate cannot be
- * constructed by hand. A form whose only guard is the server's is a form that
- * teaches people to guess.
- *
- * The whole tree is saved at once, with the version it was loaded at. A menu is
- * a single thing a merchant reasons about — moving an item and renaming another
- * is one edit, not two — and per-item saves would let half of it land.
+ * The whole menu is saved at once with the version it was loaded at, because a
+ * merchant thinks of it as one thing. Items move by dragging or from the
+ * keyboard; both go through `lib/menu-tree`, so neither can build a menu the
+ * platform would refuse. An item that leads nowhere is marked here, where the
+ * merchant is, rather than found by a visitor.
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { useMemo, useRef, useState, useTransition } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import {
+  Banner,
+  BlockStack,
+  Button,
+  Card,
+  ContextualSaveBar,
+  InlineStack,
+  Modal,
+  Page,
+  Text,
+  TextField,
+  useTranslate,
+} from '@deservefirst/ui';
 
-import { saveMenu } from '../app/actions/content-editing';
-import type { MenuDto, MenuItemDto } from '../lib/types';
+import { deleteMenu, storeMenu } from '../app/actions/menus';
+import {
+  blockEnd,
+  landing,
+  moveRow,
+  replaceItem,
+  stepRow,
+  toRows,
+  toTree,
+  within,
+  type MenuStep,
+} from '../lib/menu-tree';
+import type { MenuDetailDto, MenuItemDto, MenuLinkDto } from '../lib/types';
+import { mayLeave, useUnsavedGuard } from '../lib/unsaved-guard';
+import { MenuItemDialog } from './MenuItemDialog';
+import { MENU_LEVEL_WIDTH, MenuItemRow } from './MenuItemRow';
 
-/** Mirrors MAX_MENU_DEPTH in the domain — see the note in `addChild`. */
-const MAX_DEPTH = 3;
-
-const TARGETS: { value: MenuItemDto['target']; labelKey: string }[] = [
-  { value: 'home', labelKey: 'menu.target.home' },
-  { value: 'collection', labelKey: 'menu.target.collection' },
-  { value: 'product', labelKey: 'menu.target.product' },
-  { value: 'page', labelKey: 'menu.target.page' },
-  { value: 'blog', labelKey: 'menu.target.blog' },
-  { value: 'policy', labelKey: 'menu.target.policy' },
-  { value: 'search', labelKey: 'menu.target.search' },
-  { value: 'http', labelKey: 'menu.target.http' },
-];
-
-/** Targets that point at one of our records, so they need a subject id. */
-const NEEDS_SUBJECT = new Set(['collection', 'product', 'page', 'blog', 'policy']);
-
-function blankItem(): MenuItemDto {
-  return {
-    // A fresh id every time. The domain refuses a tree where one id appears
-    // twice, because that is what a cycle looks like once flattened — and the
-    // only way to build one from this screen would be to reuse an id.
-    id: `mi-${Math.random().toString(36).slice(2, 10)}`,
-    title: '',
-    target: 'home',
-    url: '/',
-    subjectId: null,
-    children: [],
-  };
+export interface MenuEditorProps {
+  readonly handle: string;
+  /** Null for a menu that does not exist yet. */
+  readonly menu: MenuDetailDto | null;
+  readonly canManage: boolean;
 }
 
-/** Immutably replaces one item anywhere in the tree, found by id. */
-function edit(
-  items: readonly MenuItemDto[],
-  id: string,
-  change: (item: MenuItemDto) => MenuItemDto | null,
-): MenuItemDto[] {
-  return items.flatMap((item) => {
-    if (item.id === id) {
-      const next = change(item);
-      return next ? [next] : [];
-    }
-    return [{ ...item, children: edit(item.children, id, change) }];
-  });
+interface Draft {
+  readonly title: string;
+  readonly handle: string;
+  readonly items: readonly MenuItemDto[];
 }
 
-export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) {
+type Editing =
+  | { readonly kind: 'edit'; readonly item: MenuItemDto }
+  | { readonly kind: 'add'; readonly parentId: string | null };
+
+const draftOf = (menu: MenuDetailDto | null): Draft => ({
+  title: menu?.title ?? '',
+  handle: menu?.handle ?? '',
+  items: menu?.items ?? [],
+});
+
+const linksOf = (menu: MenuDetailDto | null): ReadonlyMap<string, MenuLinkDto> =>
+  new Map((menu?.links ?? []).map((link) => [link.itemId, link]));
+
+const handleFrom = (title: string): string =>
+  title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const router = useRouter();
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
-  const [title, setTitle] = useState(menu.title);
-  const [items, setItems] = useState<readonly MenuItemDto[]>(menu.items);
-  const [error, setError] = useState<string | null>(null);
+  const [stored, setStored] = useState(menu);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(menu));
+  const [links, setLinks] = useState(() => linksOf(menu));
+  const [handleTyped, setHandleTyped] = useState(menu !== null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [removing, setRemoving] = useState<MenuItemDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [drag, setDrag] = useState<{ id: string; to: number; depth: number } | null>(null);
+  const dragStart = useRef<{ x: number; depth: number } | null>(null);
+  const list = useRef<HTMLUListElement>(null);
 
-  const dirty = title !== menu.title || JSON.stringify(items) !== JSON.stringify(menu.items);
+  const rows = useMemo(() => toRows(draft.items), [draft.items]);
+  const dirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(draftOf(stored)),
+    [draft, stored],
+  );
+  useUnsavedGuard(dirty, t('menu.unsavedLeave'));
+
+  const change = (patch: Partial<Draft>) => {
+    setSaved(false);
+    setDraft((current) => ({ ...current, ...patch }));
+  };
+  const setItems = (items: readonly MenuItemDto[]) => change({ items });
+  const nameOf = (item: MenuItemDto) => item.title || t('menu.item.untitled');
+  const indexOf = (id: string) => rows.findIndex((row) => row.item.id === id);
 
   const save = () =>
     startTransition(async () => {
-      setError(null);
-      setSaved(false);
-      const result = await saveMenu(handle, menu.id, menu.version, { title, items });
+      setFailure(null);
+      const result = await storeMenu(
+        handle,
+        stored ? { id: stored.id, version: stored.version } : null,
+        draft,
+      );
       if (!result.ok) {
-        setError(result.error ?? t('state.saveFailed'));
+        setFailure(t(result.error, result.params));
         return;
       }
+      setStored(result.data);
+      setDraft(draftOf(result.data));
+      setLinks(linksOf(result.data));
+      setHandleTyped(true);
       setSaved(true);
-      router.refresh();
+      if (!stored) router.replace(storePaths.menu(handle, result.data.id));
     });
 
-  const renderItem = (item: MenuItemDto, depth: number) => (
-    <Box
-      key={item.id}
-      paddingInlineStart={depth > 1 ? '600' : undefined}
-      borderColor={depth > 1 ? 'border' : undefined}
-      borderInlineStartWidth={depth > 1 ? '025' : undefined}
-    >
-      <BlockStack gap="200">
-        <InlineStack gap="200" blockAlign="center" align="space-between">
-          <InlineStack gap="200" blockAlign="center">
-            <Text as="span" fontWeight="medium">
-              {item.title || t('menu.item.untitled')}
-            </Text>
-            <Badge>
-              {(() => {
-                const entry = TARGETS.find((target) => target.value === item.target);
-                return entry ? t(entry.labelKey) : item.target;
-              })()}
-            </Badge>
-          </InlineStack>
-          <Button
-            variant="tertiary"
-            tone="critical"
-            onClick={() => setItems((tree) => edit(tree, item.id, () => null))}
-          >
-            {t('variants.remove')}
-          </Button>
-        </InlineStack>
+  const remove = () =>
+    startTransition(async () => {
+      if (!stored) return;
+      const result = await deleteMenu(handle, stored.id);
+      setDeleting(false);
+      if (!result.ok) {
+        setFailure(t(result.error, result.params));
+        return;
+      }
+      // The menu is gone, so there is nothing left to lose by leaving.
+      setDraft(draftOf(stored));
+      router.push(storePaths.menus(handle));
+    });
 
-        <TextField
-          label={t('menu.field.title')}
-          value={item.title}
-          autoComplete="off"
-          onChange={(value) =>
-            setItems((tree) => edit(tree, item.id, (entry) => ({ ...entry, title: value })))
-          }
-        />
+  const step = (id: string, direction: MenuStep) => {
+    const from = indexOf(id);
+    const title = nameOf(rows[from]!.item);
+    const next = stepRow(rows, from, direction);
+    if (!next) {
+      setAnnouncement(t('menu.move.blocked', { title }));
+      return;
+    }
+    setItems(toTree(next));
+    const at = next.findIndex((row) => row.item.id === id);
+    setAnnouncement(
+      t('menu.move.done', {
+        title,
+        position: at + 1,
+        total: next.length,
+        level: next[at]!.depth,
+      }),
+    );
+  };
 
-        <Select
-          label={t('menu.field.linksTo')}
-          value={item.target}
-          options={TARGETS.map((entry) => ({ value: entry.value, label: t(entry.labelKey) }))}
-          onChange={(value) =>
-            setItems((tree) =>
-              edit(tree, item.id, (entry) => ({
-                ...entry,
-                target: value as MenuItemDto['target'],
-                // Clearing the subject when the kind changes: a product id left
-                // behind on a link that now points at a page is a dead link the
-                // merchant cannot see.
-                subjectId: NEEDS_SUBJECT.has(value) ? entry.subjectId : null,
-              })),
-            )
-          }
-        />
+  /** The gap under the pointer, counted without the rows being dragged. */
+  const gapAt = (from: number, y: number): number => {
+    const end = blockEnd(rows, from);
+    const elements = [...(list.current?.querySelectorAll('[data-menu-row]') ?? [])];
+    return elements.filter((element, index) => {
+      if (within(index, from, end)) return false;
+      const box = element.getBoundingClientRect();
+      return box.top + box.height / 2 < y;
+    }).length;
+  };
 
-        <TextField
-          label={item.target === 'http' ? t('pages.column.url') : t('menu.field.path')}
-          value={item.url}
-          autoComplete="off"
-          helpText={
-            item.target === 'http' ? t('menu.field.url.help') : t('menu.field.path.help')
-          }
-          onChange={(value) =>
-            setItems((tree) => edit(tree, item.id, (entry) => ({ ...entry, url: value })))
-          }
-        />
+  const dragTo = (id: string, x: number, y: number) => {
+    const start = dragStart.current;
+    if (!start) return;
+    const from = indexOf(id);
+    const wanted = start.depth + Math.round((x - start.x) / MENU_LEVEL_WIDTH);
+    const place = landing(rows, from, gapAt(from, y), wanted);
+    if (place) setDrag({ id, ...place });
+  };
 
-        {NEEDS_SUBJECT.has(item.target) ? (
-          <TextField
-            label={t('menu.field.subject')}
-            value={item.subjectId ?? ''}
-            autoComplete="off"
-            helpText={t('menu.field.subject.help')}
-            onChange={(value) =>
-              setItems((tree) =>
-                edit(tree, item.id, (entry) => ({ ...entry, subjectId: value || null })),
-              )
-            }
-          />
-        ) : null}
+  const endDrag = () => {
+    dragStart.current = null;
+    setDrag(null);
+  };
 
-        {item.children.map((child) => renderItem(child, depth + 1))}
+  const drop = (id: string) => {
+    const next = drag ? moveRow(rows, indexOf(id), drag.to, drag.depth) : null;
+    if (next) setItems(toTree(next));
+    endDrag();
+  };
 
-        {/*
-          * Hidden at the limit rather than shown and refused. The domain caps
-          * nesting at three, and a button that always fails is worse than no
-          * button — it teaches a merchant the screen is unreliable.
-          */}
-        {depth < MAX_DEPTH ? (
-          <InlineStack>
-            <Button
-              variant="tertiary"
-              onClick={() =>
-                setItems((tree) =>
-                  edit(tree, item.id, (entry) => ({
-                    ...entry,
-                    children: [...entry.children, blankItem()],
-                  })),
-                )
-              }
-            >
-              {t('menu.item.addSub')}
-            </Button>
-          </InlineStack>
-        ) : null}
-      </BlockStack>
-    </Box>
-  );
+  const apply = (item: MenuItemDto, link: MenuLinkDto) => {
+    setLinks((current) => new Map(current).set(item.id, link));
+    if (editing?.kind === 'edit') {
+      setItems(replaceItem(draft.items, item.id, (old) => ({ ...item, children: old.children })));
+    } else if (editing?.parentId) {
+      setItems(
+        replaceItem(draft.items, editing.parentId, (old) => ({
+          ...old,
+          children: [...old.children, item],
+        })),
+      );
+    } else {
+      setItems([...draft.items, item]);
+    }
+    setEditing(null);
+  };
+
+  const broken = rows.filter((row) => (links.get(row.item.id)?.state ?? 'ok') !== 'ok').length;
+  const lifted = drag ? indexOf(drag.id) : -1;
+  const liftedEnd = drag ? blockEnd(rows, lifted) : -1;
+  // The drop line sits above the row that will follow it, or ends the list.
+  const follower = drag
+    ? rows.filter((_, index) => !within(index, lifted, liftedEnd))[drag.to]?.item.id
+    : null;
+  const dropLine = drag ? (
+    <li
+      key="drop"
+      aria-hidden
+      className="df-menutree__drop"
+      style={{ marginInlineStart: (drag.depth - 1) * MENU_LEVEL_WIDTH }}
+    />
+  ) : null;
 
   return (
-    <Page
-      title={menu.title}
-      backAction={{ content: t('nav.store.menus'), url: storePaths.menus(handle) }}
-    >
-      <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('state.saveFailed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
+    <>
+      {dirty && canManage ? (
+        <ContextualSaveBar
+          saveAction={{ onAction: save, loading: pending, disabled: pending }}
+          discardAction={{
+            onAction: () => {
+              setDraft(draftOf(stored));
+              setLinks(linksOf(stored));
+              setHandleTyped(stored !== null);
+              setFailure(null);
+            },
+          }}
+        />
+      ) : null}
 
-        {saved && !dirty ? (
-          <Banner tone="success" title={t('state.saved')}>
-            <Text as="p">{t('menu.saved.body')}</Text>
-          </Banner>
-        ) : null}
-
-        <Card>
-          <BlockStack gap="300">
-            <TextField label={t('menu.field.menuTitle')} value={title} onChange={setTitle} autoComplete="off" />
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('menu.handle.help', { handle: menu.handle })}
-            </Text>
-          </BlockStack>
-        </Card>
-
-        <Card>
-          <BlockStack gap="400">
-            <Text as="h2" variant="headingMd">
-              {t('menu.items')}
-            </Text>
-
-            {items.length === 0 ? (
-              <Text as="p" tone="subdued">
-                {t('menu.empty')}
-              </Text>
-            ) : (
-              items.map((item) => renderItem(item, 1))
-            )}
-
-            <InlineStack>
-              <Button onClick={() => setItems((tree) => [...tree, blankItem()])}>{t('menu.item.add')}</Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-
-        <InlineStack gap="200">
-          <Button variant="primary" disabled={pending || !dirty} onClick={save}>
-            {t('menu.save')}
-          </Button>
-          {dirty ? (
-            <Button
-              variant="tertiary"
-              disabled={pending}
-              onClick={() => {
-                setTitle(menu.title);
-                setItems(menu.items);
-                setError(null);
-              }}
-            >
-              {t('menu.discard')}
-            </Button>
+      <Page
+        title={stored ? stored.title : t('menus.add')}
+        backAction={{
+          content: t('nav.store.menus'),
+          onAction: () => {
+            if (mayLeave()) router.push(storePaths.menus(handle));
+          },
+        }}
+        secondaryActions={
+          stored && !stored.isDefault && canManage
+            ? [{ content: t('menu.delete'), destructive: true, onAction: () => setDeleting(true) }]
+            : []
+        }
+      >
+        <BlockStack gap="400">
+          {failure ? (
+            <Banner tone="critical" title={t('state.saveFailed')}>
+              <Text as="p">{failure}</Text>
+            </Banner>
           ) : null}
-        </InlineStack>
-      </BlockStack>
-    </Page>
+          {saved && !dirty ? (
+            <Banner tone="success" title={t('state.saved')}>
+              <Text as="p">{t('menu.saved.body')}</Text>
+            </Banner>
+          ) : null}
+          {broken > 0 ? (
+            <Banner tone="warning" title={t('menu.links.broken.title', { count: broken })}>
+              <Text as="p">{t('menu.links.broken.body')}</Text>
+            </Banner>
+          ) : null}
+
+          <Card>
+            <BlockStack gap="300">
+              <TextField
+                label={t('menu.field.menuTitle')}
+                value={draft.title}
+                disabled={!canManage}
+                autoComplete="off"
+                onChange={(title) =>
+                  change({ title, ...(handleTyped ? {} : { handle: handleFrom(title) }) })
+                }
+              />
+              <TextField
+                label={t('menus.column.handle')}
+                value={draft.handle}
+                disabled={!canManage || (stored?.isDefault ?? false)}
+                autoComplete="off"
+                helpText={t(stored?.isDefault ? 'menu.handle.default' : 'menu.handle.edit')}
+                onChange={(next) => {
+                  setHandleTyped(true);
+                  change({ handle: next.trim().toLowerCase() });
+                }}
+              />
+            </BlockStack>
+          </Card>
+
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">
+                {t('menu.items')}
+              </Text>
+              {rows.length === 0 ? (
+                <Text as="p" tone="subdued">
+                  {t('menu.empty')}
+                </Text>
+              ) : (
+                <>
+                  {canManage ? (
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {t('menu.move.help')}
+                    </Text>
+                  ) : null}
+                  <ul className="df-menutree" ref={list} aria-label={t('menu.items')}>
+                    {rows.flatMap(({ item, depth }, index) => [
+                      follower === item.id ? dropLine : null,
+                      <MenuItemRow
+                        key={item.id}
+                        item={item}
+                        name={nameOf(item)}
+                        depth={depth}
+                        lifted={within(index, lifted, liftedEnd)}
+                        link={links.get(item.id)}
+                        canManage={canManage}
+                        onStep={(direction) => step(item.id, direction)}
+                        onLift={(x) => {
+                          dragStart.current = { x, depth };
+                        }}
+                        onDrag={(x, y) => dragTo(item.id, x, y)}
+                        onDrop={() => drop(item.id)}
+                        onCancel={endDrag}
+                        onEdit={() => setEditing({ kind: 'edit', item })}
+                        onAdd={() => setEditing({ kind: 'add', parentId: item.id })}
+                        onRemove={() => setRemoving(item)}
+                      />,
+                    ])}
+                    {follower === undefined ? dropLine : null}
+                  </ul>
+                </>
+              )}
+              {canManage ? (
+                <InlineStack>
+                  <Button onClick={() => setEditing({ kind: 'add', parentId: null })}>
+                    {t('menu.item.add')}
+                  </Button>
+                </InlineStack>
+              ) : null}
+              <div role="status" className="df-visually-hidden">
+                {announcement}
+              </div>
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </Page>
+
+      {editing ? (
+        <MenuItemDialog
+          item={editing.kind === 'edit' ? editing.item : null}
+          link={editing.kind === 'edit' ? links.get(editing.item.id) : undefined}
+          onApply={apply}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+
+      <Modal
+        open={removing !== null}
+        destructive
+        title={t('menu.item.remove.title', { title: removing ? nameOf(removing) : '' })}
+        onClose={() => setRemoving(null)}
+        primaryAction={{
+          content: t('variants.remove'),
+          onAction: () => {
+            if (removing) setItems(replaceItem(draft.items, removing.id, () => null));
+            setRemoving(null);
+          },
+        }}
+        secondaryAction={{ content: t('menu.cancel'), onAction: () => setRemoving(null) }}
+      >
+        {t(removing?.children.length ? 'menu.item.remove.nested' : 'menu.item.remove.body')}
+      </Modal>
+
+      <Modal
+        open={deleting}
+        destructive
+        title={t('menu.delete.title', { title: stored?.title ?? '' })}
+        onClose={() => setDeleting(false)}
+        primaryAction={{ content: t('menu.delete'), loading: pending, onAction: remove }}
+        secondaryAction={{ content: t('menu.cancel'), onAction: () => setDeleting(false) }}
+      >
+        {t('menu.delete.body')}
+      </Modal>
+    </>
   );
 }

@@ -1,0 +1,135 @@
+'use client';
+
+/**
+ * Web · components/MenuItemRow.tsx
+ * One item of a menu: its handle, what it says, where it leads, what can be done.
+ *
+ * The handle is one control for both ways of moving: drag it, or focus it and
+ * use the arrow keys. Pointer events rather than the browser's own drag and
+ * drop, which does not exist on a touch screen.
+ * Layer: web.
+ */
+
+import { Badge, Button, Text, useTranslate } from '@deservefirst/ui';
+
+import { MENU_MAX_DEPTH, type MenuStep } from '../lib/menu-tree';
+import type { MenuItemDto, MenuLinkDto } from '../lib/types';
+
+/** How far one level is indented, and how far sideways a drag must go. */
+export const MENU_LEVEL_WIDTH = 28;
+
+const STEPS: Readonly<Record<string, MenuStep>> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowRight: 'in',
+  ArrowLeft: 'out',
+};
+
+export interface MenuItemRowProps {
+  readonly item: MenuItemDto;
+  readonly name: string;
+  readonly depth: number;
+  readonly lifted: boolean;
+  readonly link: MenuLinkDto | undefined;
+  readonly canManage: boolean;
+  readonly onStep: (direction: MenuStep) => void;
+  readonly onLift: (x: number) => void;
+  readonly onDrag: (x: number, y: number) => void;
+  readonly onDrop: () => void;
+  readonly onCancel: () => void;
+  readonly onEdit: () => void;
+  readonly onAdd: () => void;
+  readonly onRemove: () => void;
+}
+
+export function MenuItemRow({
+  item,
+  name,
+  depth,
+  lifted,
+  link,
+  canManage,
+  onStep,
+  onLift,
+  onDrag,
+  onDrop,
+  onCancel,
+  onEdit,
+  onAdd,
+  onRemove,
+}: MenuItemRowProps) {
+  const t = useTranslate();
+  const state = link?.state ?? 'ok';
+  const kind = t(`menu.target.${item.target}`);
+  const leadsTo =
+    item.target === 'http' ? item.url : link?.subjectTitle ? `${kind}: ${link.subjectTitle}` : kind;
+
+  return (
+    <li
+      data-menu-row
+      className={lifted ? 'df-menutree__row df-menutree__row--lifted' : 'df-menutree__row'}
+      style={{ marginInlineStart: (depth - 1) * MENU_LEVEL_WIDTH }}
+    >
+      {canManage ? (
+        <button
+          type="button"
+          className="df-menutree__handle"
+          aria-label={t('menu.move.handle', { title: name })}
+          onClick={(event) => event.currentTarget.focus()}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onCancel();
+            const direction = STEPS[event.key];
+            if (!direction) return;
+            event.preventDefault();
+            onStep(direction);
+          }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            onLift(event.clientX);
+          }}
+          onPointerMove={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              onDrag(event.clientX, event.clientY);
+            }
+          }}
+          onPointerUp={onDrop}
+          onPointerCancel={onCancel}
+        >
+          <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden>
+            {[3, 8, 13].flatMap((y) =>
+              [3, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />),
+            )}
+          </svg>
+        </button>
+      ) : null}
+      <div className="df-menutree__text">
+        <Text as="span" fontWeight="medium">
+          {name}
+        </Text>
+        <Text as="span" tone="subdued" variant="bodySm">
+          {leadsTo}
+        </Text>
+        {state === 'ok' ? null : (
+          <Badge tone={state === 'deleted' ? 'critical' : 'warning'}>
+            {t(`menu.link.${state}`)}
+          </Badge>
+        )}
+      </div>
+      {canManage ? (
+        <div className="df-menutree__actions">
+          {depth < MENU_MAX_DEPTH ? (
+            <Button variant="tertiary" size="slim" onClick={onAdd}>
+              {t('menu.item.addSub')}
+            </Button>
+          ) : null}
+          <Button variant="tertiary" size="slim" onClick={onEdit}>
+            {t('menu.item.edit')}
+          </Button>
+          <Button variant="tertiary" size="slim" tone="critical" onClick={onRemove}>
+            {t('variants.remove')}
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}

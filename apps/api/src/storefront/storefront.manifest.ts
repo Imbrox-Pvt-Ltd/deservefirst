@@ -282,48 +282,20 @@ export const storefrontManifest: ModuleManifest = {
     },
   ],
 
+  /**
+   * Themes, under the channel the core rail declares. Redirects have no row:
+   * the reference opens them from Content, Menus, and so does this admin.
+   */
   navigation: [
     {
-      /**
-       * Claims the reference rail's own "Online Store" entry rather than
-       * sitting beside it. Contributing `storefront` produced two rows for one
-       * channel — the placeholder the core rail draws, and this — which is the
-       * duplicate `mergeById` exists to prevent and only prevents when the ids
-       * agree.
-       */
-      id: 'online-store',
-      label: 'Online Store',
-      labelKey: 'nav.store.onlineStore',
-      // The kit's own name. `StoreIcon` is the vendor library's, which this
-      // set cannot draw — and because a contribution overwrites the entry it
-      // claims, naming it erased the reference row's glyph rather than adding
-      // one.
-      icon: 'online-store',
+      id: 'themes',
+      label: 'Themes',
+      labelKey: 'nav.store.themes',
       path: '/store/:handle/themes',
-      // A storefront is a sales channel rather than a primary admin area: it is
-      // where the store is presented, not where its records are edited.
-      section: 'sales-channels',
-      position: 10,
-      permission: 'store.themes.read',
-    },
-    {
-      /**
-       * Beneath Online Store, where the addresses it serves are decided.
-       *
-       * The reference product reaches redirects through Online Store →
-       * Navigation. This install has no Navigation screen — menus live under
-       * Content — so hanging it directly off the channel is the closest honest
-       * placement, and it is where a merchant looking for "where do my old
-       * links go" would open first.
-       */
-      id: 'url-redirects',
-      label: 'URL redirects',
-      labelKey: 'nav.store.urlRedirects',
-      path: '/store/:handle/redirects',
       parentId: 'online-store',
       section: 'sales-channels',
-      position: 20,
-      permission: 'store.redirects.manage',
+      position: 11,
+      permission: 'store.themes.read',
     },
   ],
 

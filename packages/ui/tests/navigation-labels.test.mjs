@@ -2316,8 +2316,9 @@ test('the four finished screens ask for words both catalogues hold', () => {
     'team.field.role',
     'variants.title',
     'variants.remove',
+    // `pages.column.url` left with the menu editor's address field: a link is
+    // picked from a list now, so no finished screen here asks for a URL.
     'product.field.status',
-    'pages.column.url',
   ]) {
     assert.ok(keys.has(shared), `${shared} must be reused by a finished screen, not duplicated beside it`);
   }

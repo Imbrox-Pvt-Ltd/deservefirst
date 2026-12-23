@@ -172,9 +172,7 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
         label: 'Handle',
         required: true,
         placeholder: 'main-menu',
-        // The handle is what a theme references, so it is asked for rather than
-        // derived — a menu whose handle silently changed would break a theme.
-        helpText: 'Themes reference a menu by its handle. It cannot be changed later.',
+        helpText: 'Themes reference a menu by its handle.',
       },
     ],
   },

@@ -16,7 +16,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
-import { settingsPaths, storePaths } from '@deservefirst/contracts';
+import {
+  availableModuleIds,
+  settingsPaths,
+  storePaths,
+  unavailableScreen,
+  type StoreModuleAccess,
+} from '@deservefirst/contracts';
 
 import { signOut } from '../app/actions/auth';
 import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deservefirst/ui';
@@ -24,6 +30,8 @@ import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deserve
 import { CREATE_FORMS } from '../lib/create-forms';
 
 import type { NavigationDto } from '../lib/types';
+import { mayLeave } from '../lib/unsaved-guard';
+import { NotForThisStore } from './NotForThisStore';
 
 export interface AdminShellProps {
   readonly handle: string;
@@ -31,11 +39,10 @@ export interface AdminShellProps {
   readonly stores: readonly { handle: string; name: string }[];
   readonly contributed: readonly NavigationDto[];
   readonly permissions: readonly string[];
+  /** What the store has; the rail and the Add menu offer nothing else. */
+  readonly access: readonly StoreModuleAccess[];
   readonly children: ReactNode;
 }
-
-/** Sections whose list screens read `query` from the URL (§24.3). */
-const SEARCHABLE = /\/(products|collections|customers|requests|pages|purchase_orders|transfers)(\/|$)/;
 
 export function AdminShell({
   handle,
@@ -43,6 +50,7 @@ export function AdminShell({
   stores,
   contributed,
   permissions,
+  access,
   children,
 }: AdminShellProps) {
   const router = useRouter();
@@ -63,6 +71,7 @@ export function AdminShell({
               section: item.section,
               position: item.position,
               parentId: item.parentId,
+              moduleId: item.moduleId,
               item: {
                 id: item.id,
                 label: item.label,
@@ -78,8 +87,9 @@ export function AdminShell({
             }),
           ),
         new Set(permissions),
+        availableModuleIds(access),
       ),
-    [handle, contributed, permissions],
+    [handle, contributed, permissions, access],
   );
 
   /**
@@ -98,37 +108,23 @@ export function AdminShell({
     const granted = new Set(permissions);
     return Object.entries(CREATE_FORMS)
       .filter(([, spec]) => granted.has(spec.permission))
+      .filter(([, spec]) => unavailableScreen(handle, spec.newPath(handle), access) === null)
       .map(([id, spec]) => ({
         id,
         label: spec.title,
         labelKey: spec.labelKey,
         path: spec.newPath(handle),
       }));
-  }, [handle, permissions]);
+  }, [handle, permissions, access]);
 
-  /**
-   * Top-bar search sets `query` on the current list, because every list screen
-   * already reads its state from the URL. Off a list screen there is nothing to
-   * filter, so it goes to Products — the largest catalogue surface and the one
-   * the reference admin searches by default. A cross-entity search endpoint
-   * would let this stop guessing; until then, guessing quietly beats a control
-   * that silently does nothing.
-   */
-  const onSearch = useCallback(
-    (term: string) => {
-      const trimmed = term.trim();
-      const base = SEARCHABLE.test(pathname) ? pathname : storePaths.products(handle);
-      const next = new URLSearchParams(base === pathname ? searchParams.toString() : '');
-      if (trimmed) next.set('query', trimmed);
-      else next.delete('query');
-      // A new search starts at the first page; keeping a cursor from the
-      // previous result set would page through the wrong list.
-      next.delete('after');
-      next.delete('before');
-      const query = next.toString();
-      router.push(query ? `${base}?${query}` : base);
+  const missing = unavailableScreen(handle, pathname, access);
+
+  /** Every way out through the chrome, so unsaved work is asked about once. */
+  const go = useCallback(
+    (path: string) => {
+      if (mayLeave()) router.push(path);
     },
-    [handle, pathname, router, searchParams],
+    [router],
   );
 
   return (
@@ -142,9 +138,12 @@ export function AdminShell({
       pathname={pathname}
       store={{ handle, name: storeName }}
       stores={stores}
-      searchTerm={searchParams.get('query') ?? ''}
-      onNavigate={(path) => router.push(path)}
-      onSearch={onSearch}
+      // Elsewhere `query` is a list's own filter, not something typed up here.
+      searchTerm={pathname === storePaths.search(handle) ? (searchParams.get('query') ?? '') : ''}
+      onNavigate={go}
+      onSearch={(term) =>
+        go(`${storePaths.search(handle)}?${new URLSearchParams({ query: term.trim() }).toString()}`)
+      }
       /**
        * Through `/enter/{handle}`, not straight to the URL.
        *
@@ -165,9 +164,10 @@ export function AdminShell({
          */
         const query = searchParams.toString();
         const wanted = `${pathname.replace(`/store/${handle}`, `/store/${next}`)}${query ? `?${query}` : ''}`;
-        router.push(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
+        go(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
       }}
       onSignOut={() => {
+        if (!mayLeave()) return;
         // Revoked server-side, not merely forgotten locally: a cookie the
         // client drops is a session that still works for anyone holding it.
         void signOut().then(() => {
@@ -176,7 +176,7 @@ export function AdminShell({
         });
       }}
     >
-      {children}
+      {missing ? <NotForThisStore handle={handle} screen={missing} onHome={go} /> : children}
     </AdminFrame>
   );
 }

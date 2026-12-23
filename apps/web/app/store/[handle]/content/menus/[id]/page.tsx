@@ -11,7 +11,8 @@ import { storePaths } from '@deservefirst/contracts';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
-import type { MenuDto } from '../../../../../../lib/types';
+import { currentSession } from '../../../../../../lib/stores';
+import type { MenuDetailDto } from '../../../../../../lib/types';
 
 export default async function MenuDetail({
   params,
@@ -21,8 +22,17 @@ export default async function MenuDetail({
   const { handle, id } = await params;
 
   try {
-    const response = await apiFetch<MenuDto>(`/content/menus/${id}/detail`);
-    return <MenuEditor handle={handle} menu={response.data} />;
+    const [response, session] = await Promise.all([
+      apiFetch<MenuDetailDto>(`/content/menus/${id}/detail`),
+      currentSession(),
+    ]);
+    return (
+      <MenuEditor
+        handle={handle}
+        menu={response.data}
+        canManage={session?.permissions.includes('content.manage') ?? false}
+      />
+    );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
