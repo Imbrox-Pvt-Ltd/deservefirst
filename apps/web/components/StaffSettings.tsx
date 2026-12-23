@@ -33,18 +33,16 @@ export function StaffSettings({
   staff,
   overview,
   viewerId,
-  locale,
   storeId,
 }: {
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
   readonly overview: StaffOverviewDto | null;
   readonly viewerId: string;
-  readonly locale: string;
   readonly storeId: string;
 }) {
   const t = useTranslate();
-  if (overview) return <StaffAccess overview={overview} viewerId={viewerId} locale={locale} storeId={storeId} />;
+  if (overview) return <StaffAccess overview={overview} viewerId={viewerId} storeId={storeId} />;
 
   return (
     <SettingsCard title={t('staff.title')}>

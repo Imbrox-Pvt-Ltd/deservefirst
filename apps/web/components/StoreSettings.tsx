@@ -384,7 +384,7 @@ export function StoreSettings({
       ) : null}
 
       {section === 'organization-account' ? (
-        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} locale={locale} storeId={storeId} />
+        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} storeId={storeId} />
       ) : null}
 
       {section === 'organization-account' ? (
