@@ -6,7 +6,7 @@
  * optional on paper and imported by the wiring is only found by booting it.
  *
  * Needs a database, so it is skipped unless `DATABASE_URL` names a server. It
- * writes to this worktree's own test schema and never to the one named.
+ * writes to a schema of its own, because booting rewrites every system role.
  * Layer: tests.
  */
 
@@ -24,7 +24,7 @@ let boot = null;
 const running = [];
 
 before(async () => {
-  const url = await worktreeDatabase();
+  const url = await worktreeDatabase('_boot');
   if (!url) {
     console.log(skipNote('database server', 'DATABASE_URL'));
     return;
