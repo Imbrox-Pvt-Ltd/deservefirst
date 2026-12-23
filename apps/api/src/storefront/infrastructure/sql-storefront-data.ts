@@ -1689,6 +1689,35 @@ export class SqlStorefrontData implements StorefrontData {
     return publishedEntries(this.query, this.storeId(), ids);
   }
 
+  async referencedPages(ids: readonly string[]): Promise<readonly PageRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.query
+      .table<Row>('pages')
+      .whereIn('id', [...ids])
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .get();
+    return rows.map(toPage);
+  }
+
+  async referencedArticles(ids: readonly string[]): Promise<readonly ArticleRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.query
+      .table<Row>('blog_posts')
+      .whereIn('id', [...ids])
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .get();
+    return rows.map(toArticle);
+  }
+
+  async referencedBlogs(ids: readonly string[]): Promise<readonly BlogRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.query.table<Row>('blogs').whereIn('id', [...ids]).whereNull('deleted_at').get();
+    return rows.map(toBlog);
+  }
+
   contentTypeAt(address: string) {
     return typeAt(this.query, this.storeId(), address);
   }

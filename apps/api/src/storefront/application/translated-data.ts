@@ -553,6 +553,12 @@ export function translatedData(
     contentTypeAt: async (address) => translateType((await data.contentTypeAt?.(address)) ?? null),
     contentTypeNamed: async (type) => translateType((await data.contentTypeNamed?.(type)) ?? null),
     publishedEntries: async (ids) => translateEntries((await data.publishedEntries?.(ids)) ?? []),
+    referencedPages: async (ids) =>
+      translateRows('pages_translations', (await data.referencedPages?.(ids)) ?? [], [...PAGE_FIELDS]),
+    referencedArticles: async (ids) =>
+      translateRows('blog_posts_translations', (await data.referencedArticles?.(ids)) ?? [], [...ARTICLE_FIELDS]),
+    referencedBlogs: async (ids) =>
+      translateRows('blogs_translations', (await data.referencedBlogs?.(ids)) ?? [], [...BLOG_FIELDS]),
     entriesOf: async (typeId, slice) => {
       const found = await data.entriesOf(typeId, slice);
       return { ...found, entries: await translateEntries(found.entries) };

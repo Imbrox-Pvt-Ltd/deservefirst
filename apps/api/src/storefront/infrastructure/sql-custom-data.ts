@@ -14,7 +14,7 @@ import { entryPath, sanitiseRichText } from '@deservefirst/contracts';
 
 import { and, as, col, compare, isNotNull, isNull, now, or, type Condition, type Query } from '../../core/query';
 import { canNameEntry, valueTypeOf, type MetaobjectFieldDefinition } from '../../modules/content/contracts';
-import { safeUrl, type EntryRow, type LibraryFileRow, type MetafieldRow } from '../domain';
+import { safeUrl, type EntryRow, type PublicEntry, type LibraryFileRow, type MetafieldRow } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -41,7 +41,7 @@ export function shownValue(type: MetaobjectFieldDefinition['type'], value: unkno
   return value;
 }
 
-export function toEntry(row: Row): EntryRow {
+export function toEntry(row: Row): Omit<PublicEntry, 'typeId'> {
   const values = (parsed(row.entry_values) ?? {}) as Readonly<Record<string, unknown>>;
   const definitions = (parsed(row.entry_fields) ?? []) as readonly MetaobjectFieldDefinition[];
   const type = String(row.type);
@@ -68,6 +68,9 @@ export function toEntry(row: Row): EntryRow {
     typeAddress,
     url: typeAddress !== null && handle !== '' ? entryPath(typeAddress, handle) : null,
     translatable: onUnlessOff(row.translatable),
+    templateSuffix: typeof row.template_suffix === 'string' && row.template_suffix !== '' ? row.template_suffix : null,
+    publishedAt: row.published_at ? new Date(row.published_at as string | Date) : null,
+    updatedAt: row.updated_at ? new Date(row.updated_at as string | Date) : null,
   };
 }
 
@@ -83,6 +86,9 @@ export const ENTRY_COLUMNS = () => [
   as(col('d.address'), 'address'),
   as(col('d.on_storefront'), 'on_storefront'),
   as(col('d.translatable'), 'translatable'),
+  as(col('e.template_suffix'), 'template_suffix'),
+  as(col('e.published_at'), 'published_at'),
+  as(col('e.updated_at'), 'updated_at'),
 ];
 
 /** The type an entry is of, joined as `d`. */

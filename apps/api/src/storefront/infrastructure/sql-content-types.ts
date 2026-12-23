@@ -77,9 +77,6 @@ const entriesWithType = (query: Query) =>
     .select(
       ...ENTRY_COLUMNS(),
       as(col('e.definition_id'), 'definition_id'),
-      as(col('e.template_suffix'), 'template_suffix'),
-      as(col('e.published_at'), 'published_at'),
-      as(col('e.updated_at'), 'updated_at'),
     )
     .join('metaobject_definitions', TYPE_OF_ENTRY(), 'd');
 
@@ -92,9 +89,6 @@ const liveEntries = (query: Query, storeId: string, typeId: string) =>
 const toPublicEntry = (row: Row): PublicEntry => ({
   ...toEntry(row),
   typeId: String(row.definition_id),
-  templateSuffix: textOf(row.template_suffix),
-  publishedAt: dateOf(row.published_at),
-  updatedAt: dateOf(row.updated_at),
 });
 
 export async function entryAt(query: Query, storeId: string, typeId: string, handle: string): Promise<PublicEntry | null> {

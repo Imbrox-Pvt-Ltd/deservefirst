@@ -67,6 +67,16 @@ const NO_CONTENT: Partial<StorefrontData> = {
   policyByHandle: none,
   // A signed preview link outlives the module it was made in.
   savedContent: none,
+  contentTypeAt: none,
+  contentTypeNamed: none,
+  entryAt: none,
+  entryByTranslatedHandle: none,
+  handlesOfEntry: noHandles,
+  entriesOf: async () => ({ entries: [], total: 0 }),
+  publishedEntries: async () => [],
+  referencedPages: async () => [],
+  referencedArticles: async () => [],
+  referencedBlogs: async () => [],
 };
 
 const NOTHING: StorefrontSurface = {
@@ -95,7 +105,7 @@ export function dataForSurface(data: StorefrontData, surface: StorefrontSurface)
 
   const kinds: readonly SearchKind[] = [
     ...(surface.catalog ? (['products', 'collections'] as const) : []),
-    ...(surface.content ? (['pages', 'articles'] as const) : []),
+    ...(surface.content ? (['pages', 'articles', 'entries'] as const) : []),
   ];
 
   const overrides: Partial<StorefrontData> = {
@@ -112,6 +122,7 @@ export function dataForSurface(data: StorefrontData, surface: StorefrontSurface)
         collections: surface.catalog ? found.collections : [],
         pages: surface.content ? found.pages : [],
         articles: surface.content ? found.articles : [],
+        entries: surface.content ? (found.entries ?? []) : [],
         queries: found.queries,
       };
     },

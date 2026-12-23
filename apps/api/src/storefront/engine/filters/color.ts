@@ -21,7 +21,7 @@ import {
   rgbToHsl,
   saturate,
   type Rgb,
-} from '../color';
+} from '../../domain/color';
 import { arg, numberArg, type FilterDefinition, type FilterGroup } from '../types';
 
 /** Wraps a filter that needs one parseable colour. */

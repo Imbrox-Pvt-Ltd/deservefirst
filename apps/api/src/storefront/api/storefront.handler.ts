@@ -187,7 +187,7 @@ import {
   type RenderContext,
   imageUrl,
 } from '../engine';
-import { followReferences, referenceBudget, resolveLinkSettings } from '../domain';
+import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
 
 import { contentTypePath } from '@deservefirst/contracts';
@@ -3317,6 +3317,7 @@ export class StorefrontHandler {
         },
         drops,
       ),
+      metaobjects: metaobjectsDrop(budget, drops),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
         (store.closed
@@ -3591,7 +3592,7 @@ export class StorefrontHandler {
           scope: {
             ...base,
             metaobject: entryPageDrop(entry, drops),
-            content_type: typeScope(type, localeState.prefix),
+            content_type: contentTypeDrop(type, drops),
             ...(asPage ? { page: pageDrop(await entryPage(type, entry, data, { prefix: localeState.prefix, locale: activeLocale, timeZone: shop.timeZone ?? 'UTC' }), drops) } : {}),
             ...listing,
             [SEO_FACTS]: {
@@ -3629,7 +3630,7 @@ export class StorefrontHandler {
           contentType: type.type,
           scope: {
             ...base,
-            content_type: typeScope(type, localeState.prefix),
+            content_type: contentTypeDrop(type, drops),
             ...(asPage
               ? {
                   page: pageDrop(
@@ -5120,9 +5121,7 @@ function loadersFor(
     policies: (() => data.policies()) as never,
     metafieldsOf: ((ownerEntity: string, ownerId: string) =>
       data.metafieldsOf(ownerEntity, ownerId)) as never,
-    publishedEntries: followReferences((ids) => data.publishedEntries(ids), references) as never,
-    referencesCut: (() => { references.cut = true; }) as never,
-    libraryFiles: followReferences((ids) => data.libraryFiles(ids), references) as never,
+    ...entryLoaders(data, references),
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
     currentUrl: (() => view?.currentUrl ?? '/') as never,
@@ -5306,14 +5305,6 @@ function feedAnswer(input: StorefrontRequestInput, document: Parameters<typeof r
     ? { status: 304, headers, body: '', cacheKey: null }
     : { status: 200, headers, body, cacheKey: null };
 }
-
-/** The content type a page is about, for a theme with a template for it. */
-const typeScope = (type: ContentTypeRow, prefix: string) => ({
-  type: type.type,
-  name: type.name,
-  title: listTitleOf(type),
-  url: `${prefix}${contentTypePath(type.settings.address ?? '')}`,
-});
 
 /** One store's readers, answering with a record as saved instead of as published. */
 function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
