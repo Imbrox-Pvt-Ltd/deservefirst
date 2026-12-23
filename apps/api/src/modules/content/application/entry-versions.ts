@@ -9,6 +9,8 @@
  * Layer: application.
  */
 
+import { isDeepStrictEqual } from 'node:util';
+
 import { referencesIn, stripTags } from '@deservefirst/contracts';
 
 import {
@@ -27,7 +29,8 @@ import type { FieldReader } from './custom-field-values';
 
 type Values = MetaobjectEntry['values'];
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Whatever order the parts of a value were kept in; a database may choose its own. */
+const same = (a: unknown, b: unknown): boolean => isDeepStrictEqual(a ?? null, b ?? null);
 
 /**
  * An entry's values as a version keeps them.

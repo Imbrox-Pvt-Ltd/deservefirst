@@ -27,12 +27,16 @@ export interface FileChoice {
   readonly mimeType: string;
 }
 
-/** What the API answers for one record: its fields, their values, and what they point at. */
-export interface FieldFormData {
-  readonly definitions: readonly CustomFieldDefinition[];
-  readonly values: FieldValues;
+/** What the things a record points at are called. */
+export interface EntryNames {
   readonly entries: readonly EntryChoice[];
   readonly files: readonly FileChoice[];
+}
+
+/** What the API answers for one record: its fields, their values, and what they point at. */
+export interface FieldFormData extends EntryNames {
+  readonly definitions: readonly CustomFieldDefinition[];
+  readonly values: FieldValues;
 }
 
 export const fieldName = (field: Pick<CustomFieldDefinition, 'namespace' | 'key'>): string =>
@@ -62,6 +66,16 @@ export function withField(form: FieldValues, name: string, value: unknown): Fiel
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** A value with its parts in name order: a database may give them back in its own. */
+const settled = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(settled)
+    : typeof value === 'object' && value !== null
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, part]) => [key, settled(part)]))
+      : value;
+
+export const sameValues = (a: FieldValues, b: FieldValues): boolean => same(settled(a), settled(b));
+
 /** What a save sends: the fields that changed, null for one that was emptied. */
 export function fieldsPatch(base: FieldValues, form: FieldValues): { fields?: FieldValues } {
   const changed = [...new Set([...Object.keys(base), ...Object.keys(form)])].filter(
@@ -78,7 +92,10 @@ export const entryIds = (value: unknown): readonly string[] =>
 
 /** One line per filled field, for somebody choosing between saved versions. */
 export function fieldLines(
-  data: FieldFormData | null | undefined,
+  data:
+    | (EntryNames & { readonly definitions: readonly Pick<CustomFieldDefinition, 'namespace' | 'key' | 'name' | 'type'>[] })
+    | null
+    | undefined,
   values: FieldValues | undefined,
   words: { readonly yes: string; readonly no: string; readonly missing: string },
 ): readonly string[] {

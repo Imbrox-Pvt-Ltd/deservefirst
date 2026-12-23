@@ -119,10 +119,10 @@ export class ThemeWorkbench {
   }
 
   /** The alternate templates a record of this kind can choose, on the live theme. */
-  async suffixes(type: AlternateTemplateType): Promise<readonly string[]> {
+  async suffixes(type: AlternateTemplateType | 'metaobject', contentType?: string): Promise<readonly string[]> {
     const live = await this.repository().mainTheme();
     if (!live) return [];
-    return suffixesFor(type, await this.options.sourceFor(live).manifest());
+    return suffixesFor(type, await this.options.sourceFor(live).manifest(), contentType);
   }
 
   /** Gives a store that has no theme the one new stores open with. */

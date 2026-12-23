@@ -2,33 +2,53 @@
 
 /**
  * Web · components/MetaobjectEntryForm.tsx
- * The form for one entry, generated from its definition.
+ * Writing an entry of a content type: one form, one Save, as for a post.
  *
- * There is no per-type form and there cannot be one: the types are invented by
- * merchants at runtime. This renders whatever the definition declares, which is
- * the whole point of storing definitions as data (§17.4) — a new content type
- * gets a working editor without anyone shipping code.
+ * There is no form for each type and there cannot be one: merchants invent the
+ * types. This draws the fields a type declares, in its order, inside the same
+ * frame a post has, so what somebody learned there holds here.
+ *
+ * Its address, listing, template and preview are only there for a type whose
+ * entries have a page. The rest are still found by their handle.
  * Layer: web.
  */
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, Card, Modal, Page, Text, useTranslate } from '@deservefirst/ui';
+import { entryPath, entryTranslationKey, publishesPages, storePaths } from '@deservefirst/contracts';
+import {
+  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, useTranslate,
+} from '@deservefirst/ui';
 
+import { duplicateEntry, readEntryNames, readTranslations, restoreEntry } from '../app/actions/content-admin';
 import { deleteEntry } from '../app/actions/content-types';
-import { saveEntryForm } from '../app/actions/custom-fields';
-import type { ContentRights } from '../lib/content-admin';
+import {
+  listingForm, plainText, postVisibility, postVisibilityPatch,
+  type ContentRights, type ListingForm, type SavedRevision, type StoreClock, type VisibilityValue,
+} from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
-import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
-import { saveLongText } from '../lib/save-long-text';
+import {
+  fieldForm, fieldLines, withField,
+  type EntryChoice, type EntryNames, type FieldValues, type FileChoice,
+} from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
-import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
+import { saveLongText } from '../lib/save-long-text';
+import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
-import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
+import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
+import { SearchListingCard } from './content/SearchListingCard';
+import { TemplateCard } from './content/TemplateCard';
+import { useAfterSave } from './content/use-after-save';
+import { contentWasEdited } from './content/use-fresh-list';
+import { VersionsCard } from './content/VersionsCard';
+import { VisibilityCard } from './content/VisibilityCard';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
-import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+
+const DESCRIPTION_ADVICE = 320;
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
@@ -37,6 +57,13 @@ export interface MetaobjectEntryFormProps {
   readonly entry?: MetaobjectEntryDto;
   /** What this person may do. The API refuses again, whatever this says. */
   readonly rights: ContentRights;
+  readonly clock: StoreClock;
+  /** The full listing, when it could be read. */
+  readonly seo?: BlogPostSeoDto | null;
+  readonly translations?: ProductTranslationsDto | null;
+  readonly templates?: readonly string[];
+  readonly revisions?: readonly SavedRevision[];
+  readonly previewUrl?: string | null;
   /** What points at this entry. Null when it could not be read. */
   readonly usedIn?: readonly FileUsageDto[] | null;
   /** Names for the entries and files it points at. */
@@ -44,145 +71,354 @@ export interface MetaobjectEntryFormProps {
   readonly files?: readonly FileChoice[];
 }
 
+interface EntryForm {
+  readonly values: FieldValues;
+  readonly handle: string;
+  readonly templateSuffix: string;
+  readonly visibility: VisibilityValue;
+  readonly listing: ListingForm;
+}
+
+const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, timeZone: string): EntryForm => ({
+  values: fieldForm(entry?.values),
+  handle: entry?.handle ?? '',
+  templateSuffix: entry?.templateSuffix ?? '',
+  visibility: entry ? postVisibility(entry, timeZone, Date.now()) : { state: 'hidden', at: '' },
+  listing,
+});
+
+const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 const byId = <T extends { readonly id: string }>(list: readonly T[]) => new Map(list.map((item) => [item.id, item]));
 const NONE: readonly never[] = [];
 
-export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn = null, entries = NONE, files = NONE }: MetaobjectEntryFormProps) {
-  const router = useRouter();
-  const go = useGuardedPush();
-  const stored = useMemo(() => fieldForm(entry?.values), [entry]);
-  const [values, setValues] = useState<FieldValues>(stored);
-  const [picked, setPicked] = useState<{ entries: readonly EntryChoice[]; files: readonly FileChoice[] }>({ entries: [], files: [] });
-  const entryNames = useMemo(() => byId([...entries, ...picked.entries]), [entries, picked]);
-  const fileNames = useMemo(() => byId([...files, ...picked.files]), [files, picked]);
-  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(stored));
+export function MetaobjectEntryForm({
+  handle, definition, entry, rights, clock, seo, translations, templates = NONE, revisions, previewUrl,
+  usedIn = null, entries = NONE, files = NONE,
+}: MetaobjectEntryFormProps) {
   const t = useTranslate();
+  const router = useRouter();
   const refusalText = useRefusalText();
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pending, startTransition] = useTransition();
-  const [takingDown, setTakingDown] = useState(false);
+
+  const { settings } = definition;
+  const pages = publishesPages(settings) ? entryPath(settings.address, '') : null;
+
+  const [record, setRecord] = useState(entry);
+  const after = useAfterSave('metaobjects', { previewUrl, revisions });
+  const [base, setBase] = useState(() => formOf(entry, listingForm(seo), clock.timeZone));
+  const [form, setForm] = useState(base);
+  const [names, setNames] = useState<EntryNames>({ entries, files });
+  const entryNames = useMemo(() => byId(names.entries), [names]);
+  const fileNames = useMemo(() => byId(names.files), [names]);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  /** Fields a restore left as they were. */
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const [redirect, setRedirect] = useState(true);
+  const [hiding, setHiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const backPath = `/store/${handle}/content/metaobjects/${definition.id}`;
+  const locked = pending || !rights.manage;
+  const dirty = useMemo(() => differs(form, base), [form, base]);
+  useUnsavedChanges(dirty);
+  const leave = useLeave();
+  const set = (patch: Partial<EntryForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const target = entry ? { id: entry.id, version: entry.version } : null;
-  const submit = () =>
-    startTransition(async () => {
-      const result = await attempt(() =>
-        saveLongText(handle, 'entryForm', target, target ? { values } : { definitionId: definition.id, values }),
-      );
-      setRefusal(result.ok ? null : result);
-      if (!result.ok) return;
-      router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
-      router.refresh();
-    });
+  const errorFor = (field: string): string | undefined => {
+    if (!refusal?.field || refusal.conflict) return undefined;
+    // The API names the date; the control that sets it is the visibility card.
+    const named = refusal.field === 'publishedAt' || refusal.field === 'status' ? 'visibility' : refusal.field;
+    return named === field ? refusalText(refusal) : undefined;
+  };
 
-  const toggleStatus = () =>
+  const live = record?.status === 'published' && base.visibility.state === 'visible';
+  const wordsOf = (key: string | null): string => {
+    const value = key === null ? undefined : form.values[key];
+    return typeof value === 'string' ? plainText(value) : '';
+  };
+  const title = wordsOf(settings.seoTitleKey) || wordsOf(definition.displayNameKey) || record?.displayName || '';
+
+  const save = () => {
+    setHiding(false);
+    const listingChanged = differs(form.listing, base.listing);
+    const extra =
+      form.listing.canonicalUrl !== base.listing.canonicalUrl ||
+      form.listing.noIndex !== base.listing.noIndex ||
+      form.listing.noFollow !== base.listing.noFollow;
+    const moved = record !== undefined && form.handle.trim() !== base.handle;
+
+    const patch: Record<string, unknown> = {
+      ...(record ? {} : { definitionId: definition.id }),
+      ...(!record || differs(form.values, base.values) ? { values: form.values } : {}),
+      ...(form.handle.trim() !== base.handle ? { handle: form.handle.trim() } : {}),
+      ...(form.templateSuffix === base.templateSuffix ? {} : { templateSuffix: form.templateSuffix || null }),
+      ...(listingChanged
+        ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
+        : {}),
+      ...postVisibilityPatch(base.visibility, form.visibility, clock.timeZone),
+      ...(moved && live ? { createRedirect: redirect } : {}),
+    };
+
     startTransition(async () => {
-      const result = await attempt(() =>
-        saveEntryForm(target, { status: entry?.status === 'published' ? 'draft' : 'published' }),
-      );
-      setRefusal(result.ok ? null : result);
-      if (result.ok) router.refresh();
+      const result = await attempt(() => saveLongText(
+        handle,
+        'entry',
+        record ? { id: record.id, version: record.version } : null,
+        patch,
+        extra ? form.listing : null,
+      ));
+      if (result.data) setRecord(result.data);
+      if (!result.ok || !result.data) return setRefusal(result);
+
+      const saved = formOf(result.data, form.listing, clock.timeZone);
+      setRefusal(null);
+      setKept([]);
+      setRedirect(true);
+      setBase(saved);
+      setForm(saved);
+      contentWasEdited();
+      // Still pending until the saved entry's own screen is there, so nothing is typed into this one.
+      if (!record) return startTransition(() => router.replace(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
+      const shows = saved.visibility.state === 'visible';
+      if (!shows) after.dropLink();
+      void after.refresh(record.id, shows && (!live || moved));
     });
+  };
+
+  const discard = () => {
+    setForm(base);
+    setRefusal(null);
+    setRedirect(true);
+  };
+
+  const duplicate = () =>
+    leave(() =>
+      startTransition(async () => {
+        const result = await attempt(() => duplicateEntry(record!.id, t('entryEditor.copy', { name: record!.displayName })));
+        if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
+        contentWasEdited();
+        router.push(storePaths.metaobjectEntry(handle, definition.id, result.data.id));
+      }),
+    );
+
+  const restore = (revisionId: string) =>
+    leave(() =>
+      startTransition(async () => {
+        const result = await attempt(() => restoreEntry(record!.id, revisionId));
+        if (!result.ok || !result.data) return setRefusal({ ...result, again: () => restore(revisionId) });
+        const saved = formOf(result.data, base.listing, clock.timeZone);
+        setRecord(result.data);
+        setRefusal(null);
+        setKept(result.data.fieldsKept);
+        setBase(saved);
+        setForm(saved);
+        contentWasEdited();
+        void after.refresh(record!.id, false);
+        // What came back may point at things this screen has no name for.
+        const now = await attempt(() => readEntryNames(record!.id));
+        if (now.data) setNames(now.data);
+      }),
+    );
+
+  const linesOf = (version: SavedRevision) =>
+    fieldLines(
+      { ...names, definitions: definition.fields.map((field) => ({ ...field, namespace: 'values' })) },
+      Object.fromEntries(Object.entries(version.fields ?? {}).map(([key, value]) => [`values.${key}`, value])),
+      { yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone') },
+    );
+
+  const translated = (name: string) => definition.fields.find(({ key }) => entryTranslationKey(key) === name);
+  const link = after.shown.previewUrl;
+  const previewPath = record && `${storePaths.metaobjectEntry(handle, definition.id, record.id)}/preview`;
 
   return (
     <Page
-      title={entry ? entry.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
+      title={record ? record.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
       titleMetadata={
-        entry ? (
-          <Badge tone={entry.status === 'published' ? 'success' : 'info'}>
-            {t(`metaobject.status.${entry.status}`)}
-          </Badge>
-        ) : undefined
+        <Badge tone={live ? 'success' : 'info'}>{t(`page.visibility.${live ? 'visible' : 'hidden'}`)}</Badge>
       }
-      backAction={{ content: definition.name, onAction: () => go(backPath) }}
-      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, disabled: !rights.manage, onAction: submit }}
+      backAction={{ content: definition.name, url: storePaths.metaobject(handle, definition.id) }}
       secondaryActions={
-        entry
+        record
           ? [
-              ...(rights.publish ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: entry.status === 'published' && usedIn?.length !== 0 ? () => setTakingDown(true) : toggleStatus }] : []),
-              ...(rights.manage ? [{ content: t('metaobject.entry.delete'), onAction: () => setDeleting(true) }] : []),
+              ...(pages === null
+                ? []
+                : link
+                  ? [{ content: t('page.viewOnStore'), url: link, external: true }]
+                  : [{ content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]),
+              ...(rights.manage
+                ? [
+                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
+                    { content: t('metaobject.entry.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
+                  ]
+                : []),
             ]
           : []
       }
     >
-      <BlockStack gap="400">
-        {rights.manage ? null : <ReadOnlyNote />}
-        {refusal ? (
-          <Banner
-            tone={refusal.conflict ? 'warning' : 'critical'}
-            title={refusal.conflict ? t('banner.metaobject.conflict') : t('state.saveFailed')}
-          >
-            <Text as="p">{refusalText(refusal)}</Text>
-            {refusal.conflict ? (
-              <Box paddingBlockStart="200">
-                <Button onClick={() => router.refresh()}>{t('page.reload')}</Button>
-              </Box>
-            ) : null}
-          </Banner>
-        ) : null}
-
-        <Card>
-          <Box padding="400">
+      <SaveFrame
+        dirty={dirty}
+        saving={pending}
+        refusal={refusal}
+        outOfDate={after.outOfDate}
+        readOnly={!rights.manage}
+        // What shows this entry loses it, so whoever hides it is told where that is.
+        onSave={live && form.visibility.state === 'hidden' && usedIn?.length !== 0 ? () => setHiding(true) : save}
+        onDiscard={discard}
+        onReload={() => {
+          // Put back first: they were just told, and pressed Reload.
+          setForm(base);
+          setTimeout(() => window.location.reload());
+        }}
+      >
+        <Layout>
+          <Layout.Section>
             <BlockStack gap="400">
-              {definition.fields.map((field) => (
-                <FieldInput
-                  key={field.key}
-                  handle={handle}
-                  field={{
-                    ...field,
-                    name: field.required ? t('field.required', { label: field.name }) : field.name,
-                    contentTypeId: field.contentTypeId ?? null,
-                  }}
-                  value={values[field.key]}
-                  entries={entryNames}
-                  files={fileNames}
-                  disabled={pending || !rights.manage}
-                  error={refusal?.field === `values.${field.key}` && !refusal.conflict ? refusalText(refusal) : undefined}
-                  onPicked={({ entry: chosen, file }) =>
-                    setPicked((current) => ({
-                      entries: chosen ? [...current.entries, chosen] : current.entries,
-                      files: file ? [...current.files, file] : current.files,
-                    }))
-                  }
-                  onChange={(value) => setValues((current) => withField(current, field.key, value))}
-                />
-              ))}
-            </BlockStack>
-          </Box>
-        </Card>
+              {kept.length > 0 ? (
+                <Banner tone="warning" title={t('customField.kept.title')}>
+                  <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
+                </Banner>
+              ) : null}
+              <Card>
+                <BlockStack gap="400">
+                  {definition.fields.map((field) => (
+                    <FieldInput
+                      key={field.key}
+                      handle={handle}
+                      field={{
+                        ...field,
+                        name: field.required ? t('field.required', { label: field.name }) : field.name,
+                        contentTypeId: field.contentTypeId ?? null,
+                      }}
+                      value={form.values[field.key]}
+                      entries={entryNames}
+                      files={fileNames}
+                      disabled={locked}
+                      error={errorFor(`values.${field.key}`)}
+                      onPicked={({ entry: chosen, file }) =>
+                        setNames((current) => ({
+                          entries: chosen ? [...current.entries, chosen] : current.entries,
+                          files: file ? [...current.files, file] : current.files,
+                        }))
+                      }
+                      onChange={(value) =>
+                        setForm((current) => ({ ...current, values: withField(current.values, field.key, value) }))
+                      }
+                    />
+                  ))}
+                </BlockStack>
+              </Card>
 
-        {entry ? (
-          <Card>
-            <Box padding="400">
-              <BlockStack gap="200">
-                <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
-                {usedIn === null ? (
-                  <Text as="p">{t('metaobject.used.unread')}</Text>
-                ) : usedIn.length === 0 ? (
-                  <Text as="p">{t('files.used.nowhere')}</Text>
-                ) : (
-                  <UsageList handle={handle} usedIn={usedIn} />
-                )}
-              </BlockStack>
-            </Box>
-          </Card>
-        ) : null}
-      </BlockStack>
+              {pages === null ? (
+                <Card>
+                  <TextField
+                    label={t('article.field.handle')}
+                    value={form.handle}
+                    autoComplete="off"
+                    disabled={locked}
+                    onChange={(next) => set({ handle: next.replace(/\s+/g, '-') })}
+                    helpText={t('entryEditor.handle.help')}
+                    error={errorFor('handle')}
+                  />
+                </Card>
+              ) : (
+                <SearchListingCard
+                  value={form.listing}
+                  onChange={(listing) => set({ listing })}
+                  address={form.handle}
+                  onAddress={(next) => set({ handle: next })}
+                  savedAddress={record ? base.handle : ''}
+                  wasLive={live}
+                  path={pages}
+                  fallbackTitle={title}
+                  fallbackDescription={wordsOf(settings.seoDescriptionKey)}
+                  descriptionAdvice={DESCRIPTION_ADVICE}
+                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+                  disabled={locked}
+                  readOnly={!rights.manage}
+                  errorFor={errorFor}
+                />
+              )}
+
+              {record && translations && (translations.locale === null || translations.entries.length > 0) ? (
+                <TranslationsEditorPanel
+                  translations={translations}
+                  emptyKey="entryEditor.translations.none"
+                  readOnly={!rights.manage}
+                  changedOnly
+                  revision={record.version}
+                  labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
+                  kindOf={(name) =>
+                    translated(name)?.type === 'rich_text' ? 'rich' : translated(name)?.type === 'multi_line_text' ? 'lines' : 'line'
+                  }
+                  read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
+                  save={(locale, values) =>
+                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values))
+                  }
+                />
+              ) : null}
+            </BlockStack>
+          </Layout.Section>
+
+          <Layout.Section variant="oneThird">
+            <BlockStack gap="400">
+              <VisibilityCard
+                allowPast
+                words="page.visibility"
+                value={form.visibility}
+                onChange={(visibility) => set({ visibility })}
+                clock={clock}
+                disabled={locked || !rights.publish}
+                error={errorFor('visibility')}
+              />
+
+              {pages === null ? null : (
+                <TemplateCard
+                  value={form.templateSuffix}
+                  onChange={(templateSuffix) => set({ templateSuffix })}
+                  options={templates}
+                  disabled={locked}
+                  error={errorFor('templateSuffix')}
+                />
+              )}
+
+              {record ? (
+                <Card>
+                  <BlockStack gap="200">
+                    <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
+                    {usedIn === null ? (
+                      <Text as="p">{t('metaobject.used.unread')}</Text>
+                    ) : usedIn.length === 0 ? (
+                      <Text as="p">{t('files.used.nowhere')}</Text>
+                    ) : (
+                      <UsageList handle={handle} usedIn={usedIn} />
+                    )}
+                  </BlockStack>
+                </Card>
+              ) : null}
+
+              {record ? (
+                <VersionsCard
+                  current={{ fields: base.values }}
+                  versions={after.shown.revisions ?? []}
+                  note={t('entryEditor.versions.note')}
+                  clock={clock}
+                  pending={pending}
+                  onRestore={rights.manage ? restore : undefined}
+                  fieldLines={linesOf}
+                />
+              ) : null}
+            </BlockStack>
+          </Layout.Section>
+        </Layout>
+        <Box paddingBlockStart="400" />
+      </SaveFrame>
 
       <Modal
-        open={takingDown}
-        title={t('metaobject.takeDown.title')}
-        onClose={() => setTakingDown(false)}
-        primaryAction={{
-          content: t('metaobject.entry.unpublish'),
-          onAction: () => {
-            setTakingDown(false);
-            toggleStatus();
-          },
-        }}
-        secondaryAction={{ content: t('cms.cancel'), onAction: () => setTakingDown(false) }}
+        open={hiding}
+        title={t('entryEditor.hide.title')}
+        onClose={() => setHiding(false)}
+        primaryAction={{ content: t('entryEditor.hide.action'), onAction: save }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setHiding(false) }}
       >
         <BlockStack gap="200">
           <Text as="p">{t(usedIn === null ? 'metaobject.takeDown.unknown' : 'metaobject.takeDown.body')}</Text>
@@ -190,14 +426,14 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
         </BlockStack>
       </Modal>
 
-      {entry ? (
+      {record ? (
         <ConfirmDelete
           open={deleting}
           title={t('metaobject.entry.delete.title')}
           body={t('metaobject.entry.delete.body')}
-          run={() => deleteEntry(entry.id)}
+          run={() => deleteEntry(record.id)}
           onClose={() => setDeleting(false)}
-          onDone={() => router.push(backPath)}
+          onDone={() => router.push(storePaths.metaobject(handle, definition.id))}
         />
       ) : null}
     </Page>

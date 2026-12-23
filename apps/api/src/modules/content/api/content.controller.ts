@@ -44,7 +44,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { entryPath, type FieldOwner, parseListQuery, publishesPages, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 export interface EntryUse {
   readonly kind: string;
@@ -612,9 +612,15 @@ export function contentController(services: ContentServices): ModuleController {
           file: fileLabel,
           records: (kind, ids) => services.recordLabels.named(kind, ids),
         }, fieldReader(request));
+        const { settings } = definition;
         return {
           definition: toDefinitionDto(definition),
           entry: toEntryDto(definition, entry),
+          /** Where readers see it now, or null when they do not. */
+          previewUrl:
+            publishesPages(settings) && metaobjects.isLive(entry) && services.storefrontUrlFor
+              ? await services.storefrontUrlFor(request.storeId as string, entryPath(settings.address, entry.handle))
+              : null,
           ...named,
         };
       },

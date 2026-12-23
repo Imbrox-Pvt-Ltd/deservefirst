@@ -1,18 +1,24 @@
 /**
  * Web · app/store/[handle]/content/metaobjects/[id]/entries/[entryId]/page.tsx
- * One entry, on a form generated from its definition. `new` creates one.
+ * One entry, on a form generated from its definition.
  * Layer: web.
  */
 
 import { notFound } from 'next/navigation';
 
+import { publishesPages } from '@deservefirst/contracts';
+
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
-import { contentRights } from '../../../../../../../../lib/content-admin-read';
-import type { EntryChoice, FileChoice } from '../../../../../../../../lib/custom-field-form';
+import { entryVersion, type EntryRevision } from '../../../../../../../../lib/content-admin';
+import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
+import type { EntryNames } from '../../../../../../../../lib/custom-field-form';
 import type { FileUsageDto } from '../../../../../../../../lib/media';
-import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../../lib/types';
+import { storeClock } from '../../../../../../../../lib/store-clock';
+import type {
+  BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto,
+} from '../../../../../../../../lib/types';
 
 export default async function EntryDetail({
   params,
@@ -22,30 +28,38 @@ export default async function EntryDetail({
   const { handle, entryId } = await params;
 
   try {
-    const [response, usedIn, rights] = await Promise.all([
-      apiFetch<{
-        definition: MetaobjectDefinitionDto;
-        entry: MetaobjectEntryDto;
-        entries: readonly EntryChoice[];
-        files: readonly FileChoice[];
-      }>(`/content/metaobjects/${entryId}/detail`),
-      // Not knowing where it is used must not keep anybody from editing it.
-      apiFetch<readonly FileUsageDto[]>(`/content/metaobjects/${entryId}/usage`).then(
-        ({ data }) => data,
-        () => null,
-      ),
+    const { data } = await apiFetch<
+      EntryNames & { definition: MetaobjectDefinitionDto; entry: MetaobjectEntryDto; previewUrl: string | null }
+    >(`/content/metaobjects/${entryId}/detail`);
+    // The rest costs its own control when it fails, never the screen.
+    const orNull = <T,>(part: string): Promise<T | null> =>
+      apiFetch<T>(`/content/metaobjects/${entryId}/${part}`).then((answer) => answer.data, () => null);
+    const [usedIn, seo, translations, revisions, templates, clock, rights] = await Promise.all([
+      orNull<readonly FileUsageDto[]>('usage'),
+      orNull<BlogPostSeoDto>('seo'),
+      orNull<ProductTranslationsDto>('translations'),
+      orNull<readonly EntryRevision[]>('revisions'),
+      publishesPages(data.definition.settings) ? alternateTemplates('metaobject', data.definition.type) : [],
+      storeClock(),
       contentRights(),
     ]);
 
     return (
       <MetaobjectEntryForm
+        key={entryId}
         handle={handle}
-        definition={response.data.definition}
-        entry={response.data.entry}
-        rights={rights}
+        definition={data.definition}
+        entry={data.entry}
+        previewUrl={data.previewUrl}
+        entries={data.entries}
+        files={data.files}
         usedIn={usedIn}
-        entries={response.data.entries}
-        files={response.data.files}
+        seo={seo}
+        translations={translations}
+        revisions={revisions?.map(entryVersion)}
+        templates={templates}
+        clock={clock}
+        rights={rights}
       />
     );
   } catch (error) {

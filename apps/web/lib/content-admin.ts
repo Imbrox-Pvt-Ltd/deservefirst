@@ -9,7 +9,7 @@
 
 import { instantFromStoreTime, storeTimeFrom, type ContentToShow, stripTags } from '@deservefirst/contracts';
 
-import type { FieldValues } from './custom-field-form';
+import { fieldForm, type FieldValues } from './custom-field-form';
 
 export interface PostImage {
   readonly fileId: string;
@@ -161,12 +161,13 @@ export const contentRightsFrom = (permissions: readonly string[] = []): ContentR
   return { manage, publish: manage && permissions.includes('content.publish') };
 };
 
-/** One saved version of a page's or a post's content. */
+/** One saved version of a page's, a post's or an entry's content. */
 export interface SavedRevision {
   readonly id: string;
   /** The record's version it was saved at, under the name its kind gives it. */
   readonly postVersion?: number;
   readonly pageVersion?: number;
+  readonly entryVersion?: number;
   readonly title: string;
   readonly body: string;
   readonly excerpt?: string | null;
@@ -176,6 +177,21 @@ export interface SavedRevision {
   readonly fields?: FieldValues;
   readonly createdAt: string;
 }
+
+/** An entry's version as the API gives it. All of its words are in its fields. */
+export interface EntryRevision
+  extends Omit<SavedRevision, 'postVersion' | 'pageVersion' | 'title' | 'body' | 'excerpt' | 'fields'> {
+  readonly entryVersion: number;
+  readonly displayName: string | null;
+  readonly values: FieldValues;
+}
+
+export const entryVersion = ({ displayName, values, ...version }: EntryRevision): SavedRevision => ({
+  ...version,
+  title: displayName ?? '',
+  body: '',
+  fields: fieldForm(values),
+});
 
 export interface PageHistoryEntry {
   readonly id: string;

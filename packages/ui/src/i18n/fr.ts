@@ -4311,4 +4311,14 @@ export const FR: Catalogue = {
   'domains.disconnect.verified': 'Les visiteurs qui utilisent cette adresse n’atteindront plus votre boutique. Ses autres adresses continuent de fonctionner.',
   'domains.disconnect.pending': 'Cette adresse ne mène pas encore à votre boutique : rien ne change pour les visiteurs.',
   'domains.disconnect.again': 'Pour la reconnecter, vous devrez ajouter un nouvel enregistrement DNS.',
+  // Entrées des types de contenu : leur éditeur.
+  'entryEditor.handle.help': 'Les thèmes retrouvent cette entrée grâce à son identifiant.',
+  'entryEditor.copy': 'Copie de {name}',
+  'entryEditor.versions.note':
+    'La restauration ne rétablit que les champs. L’entrée conserve son adresse web, sa visibilité, sa date et son modèle. La version que vous quittez est conservée, vous pourrez donc y revenir.',
+  'entryEditor.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette entrée.',
+  'entryEditor.hide.title': 'Masquer cette entrée ?',
+  'entryEditor.hide.action': 'Masquer et enregistrer',
+  'content.error.entryNoPage': 'Les entrées de ce type n’ont pas de page : il n’y a rien à prévisualiser.',
 };

@@ -4503,4 +4503,14 @@ export const EN: Catalogue = {
   'domains.disconnect.verified': 'Visitors who use this address will no longer reach your store. Its other addresses keep working.',
   'domains.disconnect.pending': 'This address does not lead to your store yet, so nothing changes for visitors.',
   'domains.disconnect.again': 'To connect it again, you will have to add a new DNS record.',
+  // Entries of content types: their editor.
+  'entryEditor.handle.help': 'Themes find this entry by its handle.',
+  'entryEditor.copy': 'Copy of {name}',
+  'entryEditor.versions.note':
+    'Restoring brings back the fields only. The entry keeps its web address, its visibility, its date and its template. The version you leave is kept, so you can go back again.',
+  'entryEditor.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this entry.',
+  'entryEditor.hide.title': 'Hide this entry?',
+  'entryEditor.hide.action': 'Hide and save',
+  'content.error.entryNoPage': 'Entries of this type have no page of their own, so there is nothing to preview.',
 };
