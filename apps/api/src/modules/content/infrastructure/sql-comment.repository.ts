@@ -1,0 +1,207 @@
+/**
+ * Content · infrastructure/sql-comment.repository.ts
+ * Blog comments in SQL, and the one place a blog's comment policy is read.
+ *
+ * Every statement goes through the Query adapter with its tables declared, so
+ * the tenant predicate is injected rather than remembered.
+ * Layer: infrastructure.
+ */
+
+import type { ResourceDefinition } from '@deservefirst/contracts';
+
+import { parseJsonArray, SqlAggregateRepository } from '../../../core/database';
+import type { QueryExecutor } from '../../../core/list-engine';
+import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
+import { as, col, count, now, Query } from '../../../core/query';
+import type {
+  CommentHistoryEntry,
+  CommentPolicyPort,
+  CommentRepository,
+  CommentSubject,
+} from '../application/comment-service';
+import { blogCommentResource } from '../contracts/comments';
+import { commentPolicyFrom, type BlogComment, type CommentPolicy } from '../domain/comment';
+
+type Row = Record<string, unknown>;
+
+const dateOrNull = (value: unknown): Date | null => (value ? new Date(value as string | Date) : null);
+
+export class SqlCommentRepository
+  extends SqlAggregateRepository<BlogComment, Row>
+  implements CommentRepository
+{
+  protected readonly tableName = 'blog_comments';
+  protected readonly resource: ResourceDefinition = blogCommentResource;
+  protected readonly operation = 'content.comments';
+
+  protected toDomain(row: Row): BlogComment {
+    return {
+      id: String(row.id),
+      postId: String(row.post_id),
+      blogId: String(row.blog_id),
+      authorName: String(row.author_name ?? ''),
+      authorEmail: String(row.author_email ?? ''),
+      body: String(row.body ?? ''),
+      status: row.status as BlogComment['status'],
+      ipHash: (row.ip_hash as string | null) ?? null,
+      userAgent: (row.user_agent as string | null) ?? null,
+      createdAt: new Date(row.created_at as string | Date),
+      publishedAt: dateOrNull(row.published_at),
+      version: Number(row.version),
+    };
+  }
+
+  protected toColumns(entity: BlogComment): Record<string, unknown> {
+    return {
+      post_id: entity.postId,
+      blog_id: entity.blogId,
+      author_name: entity.authorName,
+      author_email: entity.authorEmail,
+      body: entity.body,
+      status: entity.status,
+      ip_hash: entity.ipHash,
+      user_agent: entity.userAgent,
+      created_at: entity.createdAt,
+      published_at: entity.publishedAt,
+    };
+  }
+
+  /** Oldest first, the order a conversation is read in. */
+  async publishedForPost(postId: string, limit: number): Promise<readonly BlogComment[]> {
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .where('post_id', postId)
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .orderBy('id', 'ASC')
+      .limit(limit)
+      .get();
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  /** One grouped read for a whole blog, so a list of posts is not a query each. */
+  async publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .select('post_id', as(count(), 'total'))
+      .where('blog_id', blogId)
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .groupBy('post_id')
+      .get();
+    return new Map(rows.map((row) => [String(row.post_id), Number(row.total)]));
+  }
+
+  async recentFrom(postId: string, ipHash: string, since: Date): Promise<readonly BlogComment[]> {
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .where('post_id', postId)
+      .where('ip_hash', ipHash)
+      .where('created_at', '>=', since)
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'DESC')
+      .limit(20)
+      .get();
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  /** Writes the tombstone and hides it in one versioned statement. */
+  async remove(tombstone: BlogComment, expectedVersion: number): Promise<boolean> {
+    const affected = await this.adapter
+      .table('blog_comments')
+      .where('id', tombstone.id)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({
+        ...(this.toColumns(tombstone) as Record<string, never>),
+        version: tombstone.version,
+        updated_at: now(),
+        deleted_at: now(),
+      });
+    return affected > 0;
+  }
+}
+
+/** Reads around a comment: what it is under, and who did what to it. */
+export class SqlCommentContext {
+  private readonly query: Query;
+
+  constructor(executor: QueryExecutor, dialect: SqlDialect = postgresDialect) {
+    this.query = new Query(executor, dialect, {
+      storeScopedTables: ['blog_posts', 'blogs', 'blog_comments_timeline'],
+    });
+  }
+
+  async subjects(postIds: readonly string[]): Promise<readonly CommentSubject[]> {
+    if (postIds.length === 0) return [];
+    const posts = await this.query
+      .table<Row>('blog_posts')
+      .select('id', 'title', 'handle', 'blog_id')
+      .whereIn('id', [...postIds])
+      .whereNull('deleted_at')
+      .get();
+    if (posts.length === 0) return [];
+    const blogs = await this.query
+      .table<Row>('blogs')
+      .select('id', 'title', 'handle')
+      .whereIn('id', [...new Set(posts.map((post) => String(post.blog_id)))])
+      .whereNull('deleted_at')
+      .get();
+    const byId = new Map(blogs.map((blog) => [String(blog.id), blog]));
+    return posts.map((post) => {
+      const blog = byId.get(String(post.blog_id));
+      return {
+        postId: String(post.id),
+        postTitle: String(post.title),
+        blogTitle: blog ? String(blog.title) : null,
+        path: blog ? `/blogs/${String(blog.handle)}/${String(post.handle)}` : null,
+      };
+    });
+  }
+
+  async history(commentId: string): Promise<readonly CommentHistoryEntry[]> {
+    const rows = await this.query
+      .table<Row>('blog_comments_timeline')
+      .select('id', 'actor_id', 'changes', 'created_at')
+      .where('owner_id', commentId)
+      .orderBy('created_at', 'DESC')
+      .limit(50)
+      .get();
+    return rows.map((row) => {
+      const change = parseJsonArray<{ field: string; from: unknown; to: unknown }>(row.changes).find(
+        (entry) => entry.field === 'status',
+      );
+      return {
+        id: String(row.id),
+        at: new Date(row.created_at as string | Date).toISOString(),
+        actorId: (row.actor_id as string | null) ?? null,
+        from: change?.from == null ? null : String(change.from),
+        to: change?.to == null ? null : String(change.to),
+      };
+    });
+  }
+}
+
+/**
+ * A blog's comment policy, from the `blogs.comment_policy` column that already
+ * exists. The only reader comments have; a different source replaces this class
+ * and nothing else.
+ */
+export class SqlCommentPolicy implements CommentPolicyPort {
+  private readonly query: Query;
+
+  constructor(executor: QueryExecutor, dialect: SqlDialect = postgresDialect) {
+    this.query = new Query(executor, dialect, { storeScopedTables: ['blogs'] });
+  }
+
+  async policyOf(blogId: string): Promise<CommentPolicy> {
+    const row = await this.query
+      .table<Row>('blogs')
+      .select(col('comment_policy'))
+      .where('id', blogId)
+      .whereNull('deleted_at')
+      .first();
+    return commentPolicyFrom(row?.comment_policy);
+  }
+}

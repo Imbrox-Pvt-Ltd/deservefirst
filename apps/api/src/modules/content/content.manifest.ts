@@ -21,6 +21,7 @@ import {
   menuResource,
   blogResource,
   blogPostResource,
+  blogCommentResource,
 } from './contracts';
 
 export const contentManifest: ModuleManifest = {
@@ -116,6 +117,12 @@ export const contentManifest: ModuleManifest = {
       translatableFields: ['title', 'body', 'excerpt', 'handle'],
     },
     {
+      // The timeline is the audit trail: who approved, marked or deleted it.
+      name: 'BlogComment',
+      tableName: 'blog_comments',
+      toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
+    },
+    {
       name: 'MetaobjectDefinition',
       tableName: 'metaobject_definitions',
       toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
@@ -135,6 +142,7 @@ export const contentManifest: ModuleManifest = {
     menuResource,
     blogResource,
     blogPostResource,
+    blogCommentResource,
     metaobjectDefinitionResource,
     metaobjectEntryResource,
   ],
@@ -146,6 +154,8 @@ export const contentManifest: ModuleManifest = {
     { path: '/store/:handle/content/articles', screen: 'ListScreen', entity: 'BlogPost', permission: 'content.read' },
     { path: '/store/:handle/content/articles/new', screen: 'CreateScreen', entity: 'BlogPost', permission: 'content.manage' },
     { path: '/store/:handle/content/articles/:id', screen: 'DetailScreen', entity: 'BlogPost', permission: 'content.read' },
+    { path: '/store/:handle/content/comments', screen: 'ListScreen', entity: 'BlogComment', permission: 'content.read' },
+    { path: '/store/:handle/content/comments/:id', screen: 'DetailScreen', entity: 'BlogComment', permission: 'content.read' },
     { path: '/store/:handle/pages', screen: 'ListScreen', entity: 'Page', permission: 'content.read' },
     { path: '/store/:handle/pages/new', screen: 'CreateScreen', entity: 'Page', permission: 'content.manage' },
     { path: '/store/:handle/pages/:id', screen: 'DetailScreen', entity: 'Page', permission: 'content.read' },
@@ -262,6 +272,9 @@ export const contentManifest: ModuleManifest = {
   events: [
     { type: 'content.page.published', version: 1, label: 'Page published', description: 'A page became publicly visible; SEO updates the sitemap.', direction: 'emits' },
     { type: 'content.page.unpublished', version: 1, label: 'Page unpublished', description: 'A page was hidden.', direction: 'emits' },
+    { type: 'content.comment.submitted', version: 1, label: 'Comment submitted', description: 'A visitor commented on a blog post.', direction: 'emits' },
+    { type: 'content.comment.published', version: 1, label: 'Comment published', description: 'A comment became visible on the storefront.', direction: 'emits' },
+    { type: 'content.comment.hidden', version: 1, label: 'Comment hidden', description: 'A visible comment was marked as spam or deleted.', direction: 'emits' },
     { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
   ],
 
