@@ -48,9 +48,11 @@ export class SqlSubscribers {
 
   async lastExport(storeId: string): Promise<LastExport | null> {
     const row = await this.query
-      .table('stores_timeline', { alias: 't' })
+      // The store's own record is not one of a store's rows, so nor is its history.
+      .table('stores_timeline', { scope: 'none', alias: 't' })
       .select(as(col('t.created_at'), 'at'), as(col('u.email'), 'by'))
       .leftJoin('users', compare(col('u.id'), '=', col('t.actor_id')), 'u')
+      .where('t.store_id', storeId)
       .where('t.owner_id', storeId)
       .where('t.kind', 'system')
       .where('t.message', EXPORTED)

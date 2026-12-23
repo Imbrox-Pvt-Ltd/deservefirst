@@ -213,7 +213,7 @@ export const EN: Catalogue = {
   'articles.status.draft': 'Draft',
 
   // Messages
-  'messages.title': 'Contact messages',
+  'messages.title': 'Messages',
   'messages.singular': 'message',
   'messages.plural': 'messages',
   'messages.column.from': 'From',

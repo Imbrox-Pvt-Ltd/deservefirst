@@ -6,9 +6,8 @@
  * read is a form that loses it. This is where a merchant finds out somebody
  * asked whether they ship to Ireland.
  *
- * The views matter more than usual here. A single undifferentiated list of
- * everything ever received is one people stop opening, so "New" leads — a
- * message inbox is only useful if it can be emptied.
+ * All of them lead, because that is what an address without a tab shows, and the
+ * list marks the first tab. The menu counts the unread ones, one press away.
  *
  * Addresses left in a theme's sign-up form have a tab of their own. They are
  * people to write to, not messages to answer, so no other tab shows them.
@@ -41,7 +40,7 @@ const SUBSCRIBER_COLUMNS = [
 ];
 
 /**
- * New first, and spam kept rather than hidden away.
+ * Unread ones apart, and spam kept rather than hidden away.
  *
  * A merchant who thinks something was wrongly marked spam needs somewhere to
  * look, so marking one is not the same as deleting it.
@@ -65,20 +64,20 @@ const FILTERS = [
 
 const VIEWS: SavedView[] = [
   {
-    id: 'new',
+    id: 'all',
     entity: 'ContactMessage',
-    name: 'messages.status.new',
-    query: 'status:new',
+    name: 'messages.views.all',
+    query: '',
     sort: { field: 'createdAt', direction: 'desc' },
     columns: [],
     shared: true,
     position: 0,
   },
   {
-    id: 'all',
+    id: 'new',
     entity: 'ContactMessage',
-    name: 'messages.views.all',
-    query: '',
+    name: 'messages.status.new',
+    query: 'status:new',
     sort: { field: 'createdAt', direction: 'desc' },
     columns: [],
     shared: true,

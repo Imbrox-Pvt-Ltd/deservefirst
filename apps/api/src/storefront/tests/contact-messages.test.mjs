@@ -43,7 +43,7 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     await dbSync(ROOT, { url: database, seededNext: true });
     pool = await createMysqlPool(database);
     executor = new MysqlExecutor({ pool });
-    query = new Query(executor, mysqlDialect, { storeScopedTables: ['contact_messages', 'stores_timeline'] });
+    query = new Query(executor, mysqlDialect, { storeScopedTables: ['contact_messages'] });
   });
   after(async () => {
     await server?.close();
