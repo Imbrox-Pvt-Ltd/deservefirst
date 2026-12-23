@@ -68,6 +68,7 @@ export type DiscountRuleRefusal =
   | 'discount.rule.valueWhole'
   | 'discount.rule.percentageTooHigh'
   | 'discount.rule.currencyRequired'
+  | 'discount.rule.currencyInvalid'
   | 'discount.rule.endBeforeStart'
   | 'discount.rule.minimumNegative'
   | 'discount.rule.usageLimitWhole'
@@ -104,6 +105,8 @@ export function ruleDetail(reason: DiscountRuleRefusal, params: DiscountRefusalP
       return `the percentage is above ${String(params.max)}`;
     case 'discount.rule.currencyRequired':
       return 'a fixed amount arrived without a currency';
+    case 'discount.rule.currencyInvalid':
+      return 'a fixed amount named a currency that is not a three-letter code';
     case 'discount.rule.endBeforeStart':
       return 'the end is not after the start';
     case 'discount.rule.minimumNegative':
@@ -157,6 +160,21 @@ export function normaliseCode(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
+/**
+ * The currency a fixed amount is in.
+ *
+ * Upper-cased and trimmed on the way in, for the same reason a code is:
+ * `usd` and `USD` are the same currency to the shop, and storing them as two
+ * spellings made checkout refuse a code the merchant had just created —
+ * "That code is in usd, and this basket is in USD."
+ */
+export function normaliseCurrency(raw: string): string {
+  return raw.trim().toUpperCase();
+}
+
+/** ISO 4217 alphabetic codes are three letters. Anything else cannot match a basket. */
+const ISO_CURRENCY = /^[A-Z]{3}$/;
+
 /** The column's width, named once so the message and the check agree. */
 export const MAX_CODE_LENGTH = 64;
 export const MAX_PERCENTAGE = 100;
@@ -203,12 +221,20 @@ export function assertDiscountValid(input: {
       max: MAX_PERCENTAGE,
     });
   }
-  if (input.kind === 'fixed' && !input.currency) {
+  if (input.kind === 'fixed' && (!input.currency || input.currency.trim() === '')) {
     /**
      * A fixed amount without a currency is a number nobody can act on — 5 of
      * what? The same pairing rule the catalog lines already enforce.
      */
     throw new DiscountRuleError('currency', 'discount.rule.currencyRequired');
+  }
+  if (input.kind === 'fixed' && input.currency && !ISO_CURRENCY.test(normaliseCurrency(input.currency))) {
+    /**
+     * `DOLLARS` is not a currency a basket can be in. Accepting it wrote a
+     * code checkout would refuse forever, with a mismatch nobody could fix
+     * except by creating the code again.
+     */
+    throw new DiscountRuleError('currency', 'discount.rule.currencyInvalid');
   }
 
   if (input.startsAt && input.endsAt && input.endsAt <= input.startsAt) {
@@ -299,6 +325,8 @@ export function evaluate(
   if (discount.usageLimit !== null && discount.usageCount >= discount.usageLimit) {
     return { ok: false, reason: 'discount.usedUp', params: {} };
   }
+  const basketCurrency = normaliseCurrency(input.currency);
+
   if (
     discount.minimumSubtotalMinor !== null &&
     input.subtotalMinor < discount.minimumSubtotalMinor
@@ -314,19 +342,29 @@ export function evaluate(
       params: {
         minimumMinor: discount.minimumSubtotalMinor,
         shortfallMinor: discount.minimumSubtotalMinor - input.subtotalMinor,
-        currency: input.currency,
+        currency: basketCurrency,
       },
     };
   }
-  if (discount.kind === 'fixed' && discount.currency !== input.currency) {
+  if (
+    discount.kind === 'fixed' &&
+    normaliseCurrency(discount.currency ?? '') !== basketCurrency
+  ) {
     /**
      * A fixed £5 off a basket priced in dollars is not a conversion this
      * platform is entitled to invent — the same refusal catalog adoption makes.
+     *
+     * Compared after normalising, so a row stored as `usd` still matches a
+     * basket in `USD`. The shopper sees the ISO codes, not the spelling the
+     * merchant happened to type.
      */
     return {
       ok: false,
       reason: 'discount.currencyMismatch',
-      params: { expected: discount.currency ?? '', basket: input.currency },
+      params: {
+        expected: normaliseCurrency(discount.currency ?? ''),
+        basket: basketCurrency,
+      },
     };
   }
 

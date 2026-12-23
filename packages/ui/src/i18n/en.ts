@@ -284,6 +284,7 @@ export const EN: Catalogue = {
   'discount.rule.valueWhole': 'The amount has to be a whole number greater than zero.',
   'discount.rule.percentageTooHigh': 'A percentage cannot be more than {max}.',
   'discount.rule.currencyRequired': 'A fixed amount needs the currency it is in.',
+  'discount.rule.currencyInvalid': 'A fixed amount needs a three-letter currency code, such as USD.',
   'discount.rule.endBeforeStart': 'The end date has to be after the start date.',
   'discount.rule.minimumNegative': 'A minimum basket cannot be negative.',
   'discount.rule.usageLimitWhole': 'A usage limit has to be a whole number, at least {min}.',
