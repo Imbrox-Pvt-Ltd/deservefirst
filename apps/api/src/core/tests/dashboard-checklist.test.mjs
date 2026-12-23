@@ -128,3 +128,16 @@ test('a viewer without the permission gets no card at all', async () => {
 
   assert.deepEqual(await service.compose('home', 'store-1', new Set()), []);
 });
+
+test('a step is offered to whoever may do it, and a guide with none left is no card', async () => {
+  const steps = STEPS.map((step, index) => ({ ...step, permission: ['catalog.write', 'store.domains.manage'][index] }));
+  const service = build(widget(), {
+    moduleId: 'platform', metrics: {}, checklists: { setup: async () => steps },
+  });
+  const seen = async (...held) =>
+    (await service.compose('home', 'store-1', new Set(['store.read', ...held]))).map((card) =>
+      card.steps.map((step) => step.id),
+    );
+  assert.deepEqual(await seen('catalog.write'), [['add-product']]);
+  assert.deepEqual(await seen('content.read'), []);
+});

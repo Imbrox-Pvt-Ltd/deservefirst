@@ -18,6 +18,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { branding } from '@deservefirst/config';
 import {
   availableModuleIds,
+  settingsEntry,
   settingsPaths,
   storePaths,
   unavailableScreen,
@@ -140,7 +141,7 @@ function Shell({
       brandName={branding.platformName}
       release={branding.release}
       sections={sections}
-      settingsPath={settingsPaths.general(handle)}
+      settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ?? undefined}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
       createOptions={createOptions}
       pathname={pathname}

@@ -10,10 +10,13 @@ import test from 'node:test';
 
 import {
   SETTINGS_NAV,
+  SETTINGS_ORG_NAV,
   availableModuleIds,
+  closedSettings,
   composeNavigation,
   coreNavigation,
   describeNavigation,
+  settingsEntry,
   unavailableScreen,
 } from '../dist/index.js';
 
@@ -100,4 +103,24 @@ test('settings rows a blog-only store cannot use are owned by a module', () => {
 test('the described rail says which core rows the store has', () => {
   const rows = describeNavigation('acme', GRANTS, new Set(['content'])).flatMap((section) => section.items);
   assert.deepEqual(rows.filter((entry) => entry.available).map((entry) => entry.id), ['home', 'content', 'online-store']);
+});
+
+test('a writer is offered what a writer can use, even in a store that sells', () => {
+  const author = ['store.read', 'content.read', 'content.manage', 'files.read', 'files.write'];
+  const everything = ['content', 'files', 'storefront', 'catalog', 'orders', 'customers', 'inventory', 'discounts'];
+  const core = [{ ...FILES, item: { ...FILES.item, permission: 'files.read' } }];
+  assert.deepEqual(railOf(everything, core, new Set(author)), [
+    ['home'],
+    ['content', 'metaobjects', 'files', 'menus', 'blog-posts'],
+    ['online-store', 'pages'],
+  ]);
+
+  const rows = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV].map((entry) => entry.id);
+  const closed = closedSettings(author);
+  assert.deepEqual(rows.filter((id) => !closed.includes(id)), ['policies']);
+  const available = new Set(everything);
+  assert.equal(settingsEntry('acme', author, available), '/store/acme/settings/policies');
+  assert.equal(settingsEntry('acme', ['store.settings.read'], available), '/store/acme/settings/general');
+  assert.equal(settingsEntry('acme', ['store.read'], available), null, 'nothing to open is no row');
+  assert.equal(settingsEntry('acme', ['payments.read'], available), null, 'nor is a module the store lacks');
 });

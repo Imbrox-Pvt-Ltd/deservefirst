@@ -156,6 +156,7 @@ class OrganizationRecords implements StaffRecords {
           as(col('u.email'), 'email'),
           as(col('u.first_name'), 'first_name'),
           as(col('u.last_name'), 'last_name'),
+          as(col('u.status'), 'account_status'),
         )
         .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
         .where('m.status', 'active')
@@ -176,6 +177,7 @@ class OrganizationRecords implements StaffRecords {
         name: fullName({ firstName: row.first_name, lastName: row.last_name }),
         storeIds: [],
         roles: roles.filter((role) => role.userId === userId),
+        canSignIn: row.account_status !== 'suspended',
       };
       const storeId = textOf(row.store_id);
       if (storeId && stores.has(storeId) && !person.storeIds.includes(storeId)) {

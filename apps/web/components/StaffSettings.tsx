@@ -17,7 +17,7 @@
 
 import { Badge, BlockStack, enumLabel, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
-import type { StaffOverviewDto } from '../lib/staff-access';
+import { roleLabels, type RoleLabelDto, type StaffOverviewDto } from '../lib/staff-access';
 import { StaffAccess } from './staff/StaffAccess';
 
 export interface StaffMemberDto {
@@ -25,7 +25,7 @@ export interface StaffMemberDto {
   readonly email: string;
   readonly name: string | null;
   readonly status: string;
-  readonly roles: readonly string[];
+  readonly roleLabels: readonly RoleLabelDto[];
   readonly joinedAt: string | null;
 }
 
@@ -76,7 +76,7 @@ export function StaffSettings({
                       * Every role, not the first. A seat can hold more than one
                       * and naming only one misdescribes what they can do.
                       */}
-                    {member.roles.length > 0 ? member.roles.join(' · ') : t('organization.users.noRole')}
+                    {roleLabels(t, member.roleLabels)}
                   </Text>
                 </BlockStack>
               </InlineStack>

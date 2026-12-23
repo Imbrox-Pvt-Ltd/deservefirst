@@ -28,7 +28,7 @@ const HANDLE = 'acme-us';
 
 const GRANTS = new Set([
   'store.themes.read',
-  'store.read', 'catalog.read', 'catalog.write', 'orders.read',
+  'store.read', 'analytics.read', 'catalog.read', 'catalog.write', 'orders.read',
   'customers.read', 'inventory.read', 'content.read',
 ]);
 

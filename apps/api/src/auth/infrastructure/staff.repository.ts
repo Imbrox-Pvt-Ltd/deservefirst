@@ -13,6 +13,7 @@
  * Layer: infrastructure.
  */
 
+import { presetOf } from '../domain';
 import { and, as, col, compare, inList, isNull, or, type Query } from '../../core/query';
 
 interface Row extends Record<string, unknown> {}
@@ -24,6 +25,8 @@ export interface StaffMember {
   /** `active`, `invited`, `suspended` — whatever the membership records. */
   readonly status: string;
   readonly roles: readonly string[];
+  /** The same roles, with what a screen needs to say each in its own language. */
+  readonly roleLabels: readonly { readonly name: string; readonly preset: string | null; readonly system: boolean }[];
   readonly joinedAt: string | null;
 }
 
@@ -65,6 +68,8 @@ export class SqlStaffRepository {
         as(col('m.status'), 'status'),
         as(col('m.created_at'), 'joined_at'),
         as(col('r.name'), 'role_name'),
+        as(col('r.handle'), 'role_handle'),
+        as(col('r.system'), 'role_system'),
       )
       .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
       .leftJoin(
@@ -89,15 +94,19 @@ export class SqlStaffRepository {
       .orderBy('u.email', 'ASC')
       .get();
 
-    const byUser = new Map<string, StaffMember & { roles: string[] }>();
+    const byUser = new Map<string, StaffMember & { roles: string[]; roleLabels: StaffMember['roleLabels'][number][] }>();
     for (const row of rows) {
       const userId = String(row.user_id);
       const existing = byUser.get(userId);
-      const role = row.role_name === null || row.role_name === undefined ? null : String(row.role_name);
+      const name = row.role_name === null || row.role_name === undefined ? null : String(row.role_name);
+      const label = name === null ? null : { name, preset: presetOf(row.role_handle, name), system: Boolean(row.role_system) };
 
       if (existing) {
         // One row per role assignment; the same person arrives more than once.
-        if (role && !existing.roles.includes(role)) existing.roles.push(role);
+        if (label && !existing.roles.includes(label.name)) {
+          existing.roles.push(label.name);
+          existing.roleLabels.push(label);
+        }
         continue;
       }
 
@@ -111,7 +120,8 @@ export class SqlStaffRepository {
           .filter((part) => part !== '')
           .join(' ') || null,
         status: String(row.status ?? 'active'),
-        roles: role ? [role] : [],
+        roles: label ? [label.name] : [],
+        roleLabels: label ? [label] : [],
         joinedAt: row.joined_at ? new Date(String(row.joined_at)).toISOString() : null,
       });
     }

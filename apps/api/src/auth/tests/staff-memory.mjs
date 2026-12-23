@@ -27,7 +27,7 @@ export function staffMemory(over = {}) {
       { id: 'gil', email: 'gil@acme.test', name: null, password: 'hashed' },
     ],
     roles: [
-      { id: 'owner', name: 'Owner', preset: null, system: false, permissions: RUN_EVERYTHING },
+      { id: 'owner', name: 'Organization owner', preset: null, system: true, permissions: RUN_EVERYTHING },
       { id: 'manager', name: 'Manager', preset: null, system: false, permissions: RUN_STORE },
       { id: 'editor', name: 'Editor', preset: null, system: false, permissions: PUBLISH },
       { id: 'author', name: 'Author', preset: null, system: false, permissions: WRITE },
@@ -75,6 +75,7 @@ export function staffMemory(over = {}) {
             .filter((m) => m.userId === user.id && m.status === 'active' && m.storeId)
             .map((m) => m.storeId),
           roles: held().filter((role) => role.userId === user.id),
+          canSignIn: !user.suspended,
         })),
     clearRoles: async (userId, where) => {
       state.assignments = state.assignments.filter(
