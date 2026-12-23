@@ -100,6 +100,8 @@ export const storefrontManifest: ModuleManifest = {
        */
       name: 'UrlRedirect',
       tableName: 'url_redirects',
+      /** Every missing page asks for one path. */
+      indexes: [{ name: 'path', fields: ['path'] }],
       toolkit: { ...STOREFRONT_TOOLKIT, importExport: true, audit: true },
       fields: [
         { name: 'path', type: 'string', required: true, indexed: true, filterable: true, searchable: true },

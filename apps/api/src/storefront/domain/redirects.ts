@@ -229,11 +229,24 @@ function decodedPath(path: string): string {
     });
 }
 
-/** How a rule saved before there was one spelling may have been written. */
+/**
+ * How a rule saved before there was one spelling may have been written: as
+ * typed, but in lower case, so with its spaces and its accents each encoded or
+ * not, an accent as a letter of its own, and a lone `%` as it was. One accent
+ * encoded beside another that is not, or an encoded plain letter, was never
+ * how a browser or a person writes an address, and is not looked for.
+ */
 export function redirectPathSpellings(path: string): readonly string[] {
   const canonical = normaliseRedirectPath(path);
-  const encoded = asSent(canonical);
-  return [...new Set([canonical, encoded, encoded.toLowerCase()])];
+  const spaced = canonical.replace(/ /g, '%20');
+  const accented = canonical.replace(/[^\x20-\x7e]+/g, (letters) => asSent(letters));
+  return [
+    ...new Set(
+      [canonical, spaced, accented, asSent(canonical), canonical.replace(/%25/g, '%')].flatMap((spelling) => [
+        spelling, spelling.toLowerCase(), spelling.normalize('NFD'),
+      ]),
+    ),
+  ];
 }
 
 /** An address as a header may carry it: anything beyond plain ASCII encoded. */
@@ -423,22 +436,68 @@ export function compileRedirects(
     table: {
       size: resolved.size,
       resolve: (path) => resolved.get(normaliseRedirectPath(path)) ?? null,
-      follow: async (path, isLive) => {
-        const seen = new Set([normaliseRedirectPath(path)]);
-        let current = direct.get(normaliseRedirectPath(path)) ?? null;
-        while (current !== null && externalTargetOf(current) === null) {
-          const key = normaliseRedirectPath(current);
-          const next = direct.get(key);
-          if (next === undefined || (await isLive(current))) return current;
-          if (seen.has(key) || seen.size > MAX_REDIRECT_CHAIN) return null;
-          seen.add(key);
-          current = next;
-        }
-        return current;
-      },
+      follow: (path, isLive) => followChain(async (from) => direct.get(from), path, isLive),
     },
     rejected,
   };
+}
+
+/** Follows rules from a path to the first page that is live, or to where they end. */
+async function followChain(
+  leadsTo: (from: string) => Promise<string | undefined>,
+  path: string,
+  isLive: (path: string) => Promise<boolean>,
+): Promise<string | null> {
+  const start = normaliseRedirectPath(path);
+  const seen = new Set([start]);
+  let current = (await leadsTo(start)) ?? null;
+  while (current !== null && externalTargetOf(current) === null) {
+    const key = normaliseRedirectPath(current);
+    const next = await leadsTo(key);
+    if (next === undefined || (await isLive(current))) return current;
+    if (seen.has(key) || seen.size > MAX_REDIRECT_CHAIN) return null;
+    seen.add(key);
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * The same rules as a compiled table, reading only the ones a request meets.
+ *
+ * Robots ask for missing pages all day, and a renamed type leaves a rule for
+ * each of its entries: compiling them all for one 404 would take longer than
+ * the page. `find` may answer with more than was asked for, since to some
+ * databases `/été` equals `/ete`; what does not match is dropped here.
+ */
+export function redirectsFoundBy(
+  find: (paths: readonly string[]) => Promise<readonly RedirectRule[]>,
+  ownHosts: readonly string[] = [],
+): Pick<RedirectTable, 'follow'> {
+  const known = new Map<string, Promise<string | undefined>>();
+  const leadsTo = (from: string): Promise<string | undefined> => {
+    const asked =
+      known.get(from) ??
+      find(redirectPathSpellings(from)).then((rules) => firstValid(rules, from, ownHosts));
+    known.set(from, asked);
+    return asked;
+  };
+  return { follow: (path, isLive) => followChain(leadsTo, path, isLive) };
+}
+
+/** Where the first usable rule for a path leads, as `compileRedirects` picks it. */
+function firstValid(rules: readonly RedirectRule[], from: string, ownHosts: readonly string[]): string | undefined {
+  for (const stored of rules) {
+    if (normaliseRedirectPath(stored.from) !== from) continue;
+    const rule = { from: stored.from, to: normaliseRedirectTarget(stored.to, ownHosts) };
+    try {
+      assertRedirectValid(rule);
+      return rule.to;
+    } catch {
+      // Refused, as the table refuses it: the next rule for this path may do.
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -452,7 +511,7 @@ export function compileRedirects(
  * brings may add to it, and what they bring is not that site's to read.
  */
 export async function redirectFor(
-  table: RedirectTable,
+  table: Pick<RedirectTable, 'follow'>,
   path: string,
   query: string,
   isLive: (path: string) => Promise<boolean>,

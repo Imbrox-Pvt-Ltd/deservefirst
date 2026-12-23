@@ -429,7 +429,8 @@ export interface StorefrontData {
     kinds?: readonly SearchKind[],
   ): Promise<SearchResults>;
 
-  redirects(): Promise<readonly RedirectRule[]>;
+  /** The live rules written for any of these paths, in the spellings given. */
+  redirects(paths: readonly string[]): Promise<readonly RedirectRule[]>;
   /** URLs for the sitemap, by kind. */
   sitemapEntries(kind: string, page?: number, host?: string): Promise<readonly SitemapEntry[]>;
   /**

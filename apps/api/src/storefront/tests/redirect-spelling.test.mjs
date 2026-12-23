@@ -10,6 +10,7 @@ import { test } from 'node:test';
 
 import {
   compileRedirects, isSafeRedirectTarget, normaliseRedirectPath, normaliseRedirectTarget, redirectFor, redirectPathSpellings,
+  redirectsFoundBy,
 } from '../../../dist/storefront/domain/index.js';
 import { RedirectService } from '../../../dist/storefront/application/index.js';
 
@@ -79,4 +80,26 @@ test('the service refuses the same source in another spelling and reports the pa
   assert.equal((await service.create({ from: '/A%20B', to: '/c d' })).from, '/a b');
   assert.deepEqual((await service.stale()).map((row) => row.id), ['2'], 'the first ends at the live blog');
   assert.deepEqual((await new RedirectService(store, undefined, lookup(null)).stale()).map((row) => row.id), ['1', '2']);
+});
+
+test('reading only the rules a request meets answers as reading them all does', async () => {
+  // Each as it may be stored: written by today's rule, or typed before there was one.
+  const stored = ['/a', '/b', '/c', '/été', '/%c3%a9t%c3%a9', '/%C3%A9t%C3%A9', '/e\u0301te\u0301', '/été à b', '/été%20à%20b', '/50% off', '/50%25 off', '/日本 語', '/%e6%97%a5%e6%9c%ac %e8%aa%9e', '/%E6%97%A5%E6%9C%AC%20%E8%AA%9E'];
+  const targets = [...stored, 'https://shop.test/a', 'https://partner.test/x', '//evil.test', '/page', '/page?x=1'];
+  let seed = 7;
+  const pick = (from) => from[(seed = (seed * 48271) % 2147483647) % from.length];
+  let led = 0;
+  for (let round = 0; round < 3000; round += 1) {
+    const rules = Array.from({ length: 1 + (round % 7) }, () => ({ from: pick(stored), to: pick(targets) }));
+    const { table } = compileRedirects(rules, ['shop.test']);
+    const asked = [];
+    const some = redirectsFoundBy(async (paths) => { asked.push(...paths); return rules.filter(({ from }) => paths.includes(from)); }, ['shop.test']);
+    const isLive = async (path) => path === '/c' && round % 2 === 0;
+    const path = requested(pick(stored));
+    const wanted = await table.follow(path, isLive);
+    assert.equal(await some.follow(path, isLive), wanted, `${path} ${JSON.stringify(rules)}`);
+    assert.equal(new Set(asked).size, asked.length, 'nothing is asked twice');
+    if (wanted !== null) led += 1;
+  }
+  assert.ok(led > 500, `only ${led} led anywhere`);
 });

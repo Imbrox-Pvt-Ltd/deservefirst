@@ -2577,11 +2577,13 @@ export class SqlStorefrontData implements StorefrontData {
       .then((row) => (row ? toImage(row) : null)) as unknown as ImageRow | null;
   }
 
-  async redirects(): Promise<readonly RedirectRule[]> {
+  async redirects(paths: readonly string[]): Promise<readonly RedirectRule[]> {
     const rows = await this.query
       .table<Row>('url_redirects')
       .select('path', 'target')
+      .whereIn('path', paths)
       .whereNull('deleted_at')
+      .orderBy('id', 'ASC')
       .get();
     return rows.map((row) => ({ from: String(row.path), to: String(row.target) }));
   }

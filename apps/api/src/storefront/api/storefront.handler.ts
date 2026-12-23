@@ -53,7 +53,7 @@ import {
   formDrop,
   formStateFor,
   collectionDrop,
-  compileRedirects,
+  redirectsFoundBy,
   externalTargetOf,
   type RedirectTable,
   createDropContext,
@@ -4611,10 +4611,10 @@ export class StorefrontHandler {
   private async redirectsOf(
     store: ResolvedStore,
     input: StorefrontRequestInput,
-  ): Promise<RedirectTable> {
-    const [rules, shop] = await Promise.all([store.data.redirects(), store.data.shop()]);
+  ): Promise<Pick<RedirectTable, 'follow'>> {
+    const shop = await store.data.shop();
     const hosts = [normaliseHost(input.host), shop.domain, store.primaryHost ?? ''];
-    return compileRedirects(rules, hosts.filter((host) => host !== '')).table;
+    return redirectsFoundBy((paths) => store.data.redirects(paths), hosts.filter((host) => host !== ''));
   }
 
   /**
