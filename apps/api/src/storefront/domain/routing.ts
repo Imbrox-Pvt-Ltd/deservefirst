@@ -16,6 +16,7 @@
 
 import { contentTypePath, entryPath } from '@deservefirst/contracts';
 
+import { handleInPath } from './handle-in-path';
 import type { PageType } from './template-resolution';
 
 export interface RouteMatch {
@@ -49,6 +50,12 @@ function segmentsOf(path: string): string[] {
     .split('/')
     .map((segment) => segment.trim())
     .filter((segment) => segment !== '');
+}
+
+/** `splitFormat` for a page, blog, post or entry, whose handle may be in any script. */
+function named(segment: string): { name: string; format?: string } {
+  const { name, ...rest } = splitFormat(segment);
+  return { name: handleInPath(name), ...rest };
 }
 
 /** Strips and reports a trailing `.json`-style extension. */
@@ -120,17 +127,17 @@ export function matchRoute(path: string): RouteMatch {
         // An entry of a content type, and nothing below it. `/pages/a/b` was
         // once answered with page `a`, so any word after it was a page too.
         if (segments.length > 3) return { pageType: '404' };
-        const entry = splitFormat(third);
+        const entry = named(third);
         return {
           pageType: 'metaobject',
           handle: entry.name,
-          parentHandle: second,
+          parentHandle: handleInPath(second),
           ...(entry.format ? { format: entry.format } : {}),
         };
       }
       // A page, or the list of a content type: only the store knows which.
       // `placed` asks it.
-      const { name, format } = splitFormat(second);
+      const { name, format } = named(second);
       return { pageType: 'page', handle: name, ...(format ? { format } : {}) };
     }
 
@@ -155,7 +162,7 @@ export function matchRoute(path: string): RouteMatch {
 
     case 'blogs': {
       if (!second) return { pageType: '404' };
-      const blog = splitFormat(second);
+      const blog = named(second);
       if (!third) return { pageType: 'blog', handle: blog.name, ...(blog.format ? { format: blog.format } : {}) };
       /**
        * A blog narrowed to a tag. Only with a tag after it: a post may be
@@ -165,7 +172,7 @@ export function matchRoute(path: string): RouteMatch {
         const tags = segments[3].split('+').filter(Boolean);
         return { pageType: 'blog', handle: blog.name, tags };
       }
-      const article = splitFormat(third);
+      const article = named(third);
       return {
         pageType: 'article',
         handle: article.name,

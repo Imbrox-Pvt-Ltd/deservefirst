@@ -185,6 +185,8 @@ export class SqlFieldIndex implements FieldIndex {
   async typeChanged<T>(definitionId: string, write: () => Promise<T>): Promise<T> {
     const scope: IndexScope = { kind: 'entry', typeId: definitionId };
     const done = await this.query.together(async () => {
+      // Taken first, as a save takes it first: then neither waits for what the other holds.
+      await this.run(scope).forUpdate().first();
       const written = await write();
       await this.wantInside(scope);
       return written;

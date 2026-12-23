@@ -17,6 +17,7 @@
 
 import { defineDrop, dropList, type DropFactory, pending, type DropContext } from './define';
 import { policyDrop, type PolicyRow } from './content';
+import { asSent } from '../redirects';
 import { safeUrl } from '../safe-url';
 import { escapeVisitorText } from '../comment-form';
 
@@ -309,7 +310,9 @@ export const linkDrop: DropFactory<LinkRow> = defineDrop<LinkRow>('link', {
    * menu. Addresses inside the store follow the language the page is read in.
    */
   url: (link, context) => {
-    const url = safeUrl(link.url ?? '');
+    const typed = safeUrl(link.url ?? '');
+    // Spelled as the page itself says its address, which a theme compares it to.
+    const url = /^\/(?:pages|blogs)\//.test(typed) ? asSent(typed) : typed;
     return /^\/(?!\/)/.test(url) ? `${context.rootPath ?? ''}${url}` : url;
   },
   type: (link) => link.type ?? 'http_link',

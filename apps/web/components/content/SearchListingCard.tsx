@@ -17,6 +17,7 @@ import {
   BlockStack, Box, Button, Card, Checkbox, InlineStack, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
+import { mixesScripts, REDIRECT_PATH_LENGTH } from '@deservefirst/contracts';
 import { handleFrom, REDIRECT_CHOICE_READY, type ListingForm } from '../../lib/content-admin';
 
 const TITLE_ADVICE = 70;
@@ -74,6 +75,7 @@ export function SearchListingCard({
   const description = value.description.trim() || fallbackDescription;
   const shown = address.trim() || handleFrom(fallbackTitle);
   const moved = savedAddress !== '' && address.trim() !== savedAddress;
+  const tooLong = Math.max(savedAddress.length, shown.length) + path.length > REDIRECT_PATH_LENGTH;
   const count = (length: number, max: number) => t('cms.listing.count', { length, max });
 
   return (
@@ -153,10 +155,15 @@ export function SearchListingCard({
               placeholder={handleFrom(fallbackTitle)}
               disabled={disabled}
               onChange={(next) => onAddress(next.replace(/\s+/g, '-'))}
+              helpText={mixesScripts(shown) ? t('cms.address.mixed') : undefined}
               error={errorFor('handle')}
             />
             {moved && wasLive ? (
-              REDIRECT_CHOICE_READY ? (
+              tooLong ? (
+                <Text as="p" tone="caution" variant="bodySm">
+                  {t('cms.redirect.tooLong', { max: REDIRECT_PATH_LENGTH })}
+                </Text>
+              ) : REDIRECT_CHOICE_READY ? (
                 redirects.map((choice) => (
                   <Checkbox
                     key={choice.labelKey}

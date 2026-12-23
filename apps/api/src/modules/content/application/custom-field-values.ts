@@ -128,6 +128,7 @@ export class RecordFields {
     const check = valueCheck();
 
     for (const name of names) {
+      await check.turn();
       const field = byName.get(name);
       if (!field) {
         throw new ContentInvariantError(`fields.${name}`, 'is not a field here', 'customField.error.unknown', { field: name });
@@ -195,6 +196,7 @@ export class RecordFields {
     const check = valueCheck();
 
     for (const field of await this.definitions.list(this.owner)) {
+      await check.turn();
       const was = snapshot[field.id];
       const now = held.get(field.id) ?? null;
       if (was === undefined || was === now) continue;

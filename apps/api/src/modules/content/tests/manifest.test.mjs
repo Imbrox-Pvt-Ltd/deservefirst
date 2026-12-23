@@ -128,37 +128,37 @@ const entry = (values, overrides = {}) => ({
   ...overrides,
 });
 
-test('an entry is validated against its definition, which is data not schema', () => {
-  assert.doesNotThrow(() =>
+test('an entry is validated against its definition, which is data not schema', async () => {
+  await assert.doesNotReject(
     checkedEntryValues(definition(), { full_name: 'Ada Lovelace', articles: 3 }),
   );
 });
 
-test('a required field must be present', () => {
-  assert.throws(() => checkedEntryValues(definition(), { bio: 'x' }), /"Full name" is required/);
-  assert.throws(() => checkedEntryValues(definition(), { full_name: '  ' }), /is required/);
+test('a required field must be present', async () => {
+  await assert.rejects(checkedEntryValues(definition(), { bio: 'x' }), /"Full name" is required/);
+  await assert.rejects(checkedEntryValues(definition(), { full_name: '  ' }), /is required/);
 });
 
-test('an unknown key is rejected rather than silently dropped', () => {
+test('an unknown key is rejected rather than silently dropped', async () => {
   // Dropping a value the merchant typed is worse than telling them the field
   // does not exist.
-  assert.throws(
-    () => checkedEntryValues(definition(), { full_name: 'Ada', nickname: 'A' }),
+  await assert.rejects(
+    checkedEntryValues(definition(), { full_name: 'Ada', nickname: 'A' }),
     /"nickname" is not a field on author/,
   );
 });
 
-test('field types are enforced', () => {
-  assert.throws(
-    () => checkedEntryValues(definition(), { full_name: 'Ada', articles: 1.5 }),
+test('field types are enforced', async () => {
+  await assert.rejects(
+    checkedEntryValues(definition(), { full_name: 'Ada', articles: 1.5 }),
     /must be a whole number/,
   );
-  assert.throws(
-    () => checkedEntryValues(definition(), { full_name: 'Ada', website: 'not a url' }),
+  await assert.rejects(
+    checkedEntryValues(definition(), { full_name: 'Ada', website: 'not a url' }),
     /must be a web address/,
   );
-  assert.throws(
-    () => checkedEntryValues(definition(), { full_name: 'Line\nBreak' }),
+  await assert.rejects(
+    checkedEntryValues(definition(), { full_name: 'Line\nBreak' }),
     /is single-line/,
   );
 });

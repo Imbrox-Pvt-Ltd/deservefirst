@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
 
 import { MetaobjectService, NO_EXTRAS } from '../../../../dist/modules/content/application/index.js';
-import { settingsFrom } from '../../../../dist/modules/content/domain/index.js';
+import { refittedValues, settingsFrom } from '../../../../dist/modules/content/domain/index.js';
 
 const NOW = new Date('2027-03-01T12:00:00Z');
 const LATER = new Date('2027-03-02T12:00:00Z');
@@ -44,6 +44,12 @@ function shop({ taken = null, index = NO_EXTRAS.index } = {}) {
       withIds: async () => [],
       takenHandlesFor: async () => new Set(),
       countFor: async (id) => live(rows).filter((one) => one.definitionId === id).length,
+      changeFieldTypes: async (next, _version, changes) => {
+        const count = live(rows).filter((one) => refittedValues(changes, one.values).misfits.length > 0).length;
+        if (count > 0) return { key: changes[0].to.key, count };
+        types.set(next.id, next);
+        return null;
+      },
       softDeleteAllOf: async (id) => live(rows).filter((one) => one.definitionId === id).forEach((one) => rows.delete(one.id)),
     },
     { newId: () => `id${++made}`, slugify: (word) => word.toLowerCase(), disambiguate: (base) => base, emit: async (name) => void events.push(name) },
@@ -110,7 +116,7 @@ test('a field taken off a type keeps what entries hold, through later saves, unt
 
   await assert.rejects(
     service.updateDefinition(made.id, 2, { fields: [text('name'), text('note', { type: 'integer' })] }),
-    { reason: 'content.error.fieldTypeInUse' },
+    { reason: 'content.error.fieldValuesDoNotFit', params: { field: 'note', count: 1 } },
   );
   const back = await service.updateDefinition(made.id, 2, { fields: [text('name'), text('note')] });
   assert.deepEqual(back.hiddenFields, []);

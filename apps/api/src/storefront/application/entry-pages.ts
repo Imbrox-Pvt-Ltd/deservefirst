@@ -13,6 +13,7 @@ import { formatStoreTime, isListKind, itemKind, referencesIn, storefrontPaths, t
 
 import type { StorefrontData } from '../api/storefront-ports';
 import {
+  asSent,
   entryAsPage,
   listTitleOf,
   metaDescriptionFrom,
@@ -75,7 +76,7 @@ const paragraphs = (text: string): string =>
     .map((part) => `<p>${escapeHtml(part.trim()).replace(/\n/g, '<br>')}</p>`)
     .join('');
 
-const link = (href: string, words: string): string => `<a href="${escapeHtml(href)}">${escapeHtml(words)}</a>`;
+const link = (href: string, words: string): string => `<a href="${escapeHtml(asSent(href))}">${escapeHtml(words)}</a>`;
 
 /**
  * The fields of an entry as markup, in the order of its type.

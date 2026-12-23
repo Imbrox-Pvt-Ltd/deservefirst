@@ -10,11 +10,11 @@
  */
 
 import {
-  ENTRY_COLUMNS, ENTRY_IMPORT_LIMITS, fieldColumn, isEntryColumn, isListKind, itemKind, pointsAt,
+  ENTRY_COLUMNS, ENTRY_IMPORT_LIMITS, fieldColumn, handleFrom, isEntryColumn, isListKind, itemKind, pointsAt,
   type FieldReference, type ImportProblemDto, type ReferenceKind,
 } from '@deservefirst/contracts';
 
-import { csvCell, parseCsvLine, slugifyHandle, splitCsvLines } from '../../../core/entity-toolkit';
+import { csvCell, parseCsvLine, splitCsvLines } from '../../../core/entity-toolkit';
 import {
   ContentInvariantError, type ContentRefusal, type MetaobjectDefinition, type MetaobjectEntry, type MetaobjectFieldDefinition,
 } from './content';
@@ -167,7 +167,7 @@ function repeatedHandles(lines: CsvPlan['lines'], at: number, separator: string)
   const first = new Map<string, number>();
   const repeats = new Map<number, number>();
   for (const { row, text } of lines) {
-    const handle = slugifyHandle(unmarked(parseCsvLine(text, separator)[at] ?? ''));
+    const handle = handleFrom(unmarked(parseCsvLine(text, separator)[at] ?? ''));
     if (handle === '') continue;
     const earlier = first.get(handle);
     if (earlier === undefined) first.set(handle, row);

@@ -90,9 +90,9 @@ function build(pattern: string): RE2JS | PatternProblem {
 }
 
 /** Asked when a rule is saved, so nobody meets a broken one while writing content. */
-export function patternProblem(pattern: string): PatternProblem | null {
+export function patternProblem(pattern: string, time: PatternTime = patternTime()): PatternProblem | null {
   if (pattern.length > PATTERN_LIMITS.length) return 'tooLong';
-  const made = within(patternTime(), () => compile(pattern));
+  const made = within(time, () => compile(pattern));
   if (made === null) return 'tooLarge';
   return typeof made.value === 'string' ? made.value : null;
 }

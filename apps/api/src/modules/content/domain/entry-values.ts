@@ -9,6 +9,7 @@
 
 import { CUSTOM_FIELD_TYPES, canBeUnique, canFilterBy, holdsEntries } from '@deservefirst/contracts';
 
+import { patternTime } from '../../../core/entity-toolkit';
 import { ContentInvariantError, type MetaobjectDefinition, type MetaobjectFieldDefinition } from './content';
 import { checkedValue, readFieldValue, valueCheck, type ValueCheck } from './custom-field-values';
 import { fieldRulesFrom } from './field-rules';
@@ -28,11 +29,11 @@ export const entryTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
  * An unknown key is refused rather than ignored: silently dropping a value the
  * merchant typed is worse than telling them the field does not exist.
  */
-export function checkedEntryValues(
+export async function checkedEntryValues(
   definition: Pick<MetaobjectDefinition, 'type' | 'fields'>,
   values: Readonly<Record<string, unknown>>,
   check: ValueCheck = valueCheck(),
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   for (const key of Object.keys(values)) {
     if (!definition.fields.some((field) => field.key === key)) {
       throw new ContentInvariantError('values', `"${key}" is not a field on ${definition.type}`, 'content.field.unknown', { field: key });
@@ -40,6 +41,7 @@ export function checkedEntryValues(
   }
   const checked: Record<string, unknown> = {};
   for (const field of definition.fields) {
+    await check.turn();
     const stored = checkedValue(entryTarget(field), values[field.key], check);
     if (stored !== null) checked[field.key] = readFieldValue(field.type, stored);
     else if (field.required) throw missing(field);
@@ -81,13 +83,15 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 /** A content type's fields as they were sent: only what a field has, of known kinds. */
 export function entryFieldsFrom(sent: unknown): readonly MetaobjectFieldDefinition[] {
   if (!Array.isArray(sent)) throw new ContentInvariantError('fields', 'must be a list', 'content.list.invalid');
+  // One allowance for all of its patterns, as for the values of one entry.
+  const time = patternTime();
   return sent.map((entry: unknown) => {
     const field = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
     const type = CUSTOM_FIELD_TYPES.find((known) => known === field.type);
     if (!type) throw new ContentInvariantError('fields', 'is not a kind of field this platform has', 'customField.error.type');
     const key = text(field.key);
     const name = text(field.name) || key;
-    const rules = fieldRulesFrom(field.rules, { name, type }, `fields.${key}.rules`);
+    const rules = fieldRulesFrom(field.rules, { name, type }, `fields.${key}.rules`, time);
     return {
       key,
       name,

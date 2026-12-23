@@ -292,6 +292,8 @@ test('reading a full file holds up nobody else', { skip }, async () => {
     slowest = Math.max(slowest, answer.ms);
     done = !answer.data.busy;
     if (done) assert.equal(answer.data.failedRows, 5000);
+    // The API lets one person ask only so often.
+    await new Promise((resolve) => setTimeout(resolve, 40));
   }
   console.log(`# an ordinary request waited ${Math.round(slowest)} ms at most`);
   assert.ok(slowest < 500, `an ordinary request waited ${Math.round(slowest)} ms`);
