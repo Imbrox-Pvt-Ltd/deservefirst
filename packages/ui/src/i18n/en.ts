@@ -2636,4 +2636,54 @@ export const EN: Catalogue = {
   'partnerStores.column.store': 'Store',
   'partnerStores.column.access': 'Access',
   'partnerStores.column.reach': 'What you can reach',
+
+  /**
+   * The three merchant detail screens whose field labels were keyed and whose
+   * remaining sentences were not. Headings without the body beside them is the
+   * half-translated state **B81-005** named on OrderDetail; these keys finish
+   * that screen and the two beside it.
+   */
+  'order.placed.notRecorded': 'Not recorded',
+  'order.payment.subtotal': 'Subtotal',
+  'order.payment.discount': 'Discount',
+  'order.payment.discountCode': 'Discount · {code}',
+  'order.payment.delivery': 'Delivery',
+  'order.payment.tax': 'Tax',
+  'order.tax.notCalculated': 'Not calculated',
+  'order.tax.notApplicable': 'Not applicable',
+  'order.customer.noEmail': 'No email recorded',
+  'order.customer.email': 'Email customer',
+  'customer.marketing.help':
+    'Only an explicit subscription permits marketing. “Not asked” and “pending” are not consent, and this is changed on its own rather than with the rest of the form.',
+  'customer.consent.set': '{channel} consent set to {state}.',
+  'customer.consent.subscribe': 'Subscribe',
+  'customer.consent.unsubscribe': 'Unsubscribe',
+  'customer.consent.unreachable.email':
+    'No email address on file — subscribing would send nothing, so it is refused.',
+  'customer.consent.unreachable.sms':
+    'No phone number on file — subscribing would send nothing, so it is refused.',
+  'customer.activity.account': 'Account',
+  'request.lines.none': 'No items on this request yet.',
+  'request.subtotal.excludes': 'Excludes tax and delivery — this platform does not price either yet.',
+  'request.buyer.noName': 'No name',
+  'request.buyer.noEmail': 'No email',
+  'request.buyer.submitted': 'Submitted {date}',
+  'request.quote.validUntil':
+    'Quote valid until {date}. After that the buyer must ask for a new one.',
+  'request.action.submit': 'Submit',
+  'request.action.sendQuote': 'Send quote',
+  'request.action.priceFirst': 'Price every line first.',
+  'request.action.accept': 'Record acceptance',
+  'request.action.decline': 'Decline',
+  'request.accepted.later':
+    'Accepted. Turning this into an order needs checkout and payment, which are a later phase.',
+  'request.submitted': 'Submitted.',
+  'request.quoteSent': 'Quote sent.',
+  'request.accepted': 'Accepted.',
+  'request.line.list': '{quantity} × {price} list',
+  'request.line.discounted': 'Discounted',
+  'request.line.update': 'Update',
+  'request.line.setPrice': 'Set price',
+  'request.line.quoted': 'Quoted {price} each · {total}',
+  'request.extension.delivery': 'Delivery estimate',
 };

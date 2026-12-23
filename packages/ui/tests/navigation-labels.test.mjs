@@ -697,6 +697,17 @@ const FINISHED_SCREENS = [
   'apps/web/components/CompanyDetail.tsx',
   'apps/web/components/MenuEditor.tsx',
   'apps/web/components/ProductDetail.tsx',
+  /**
+   * The next component pack: the three merchant detail screens whose field
+   * labels were keyed and whose remaining sentences were not. OrderDetail
+   * already had its four section headings (**B81-005**); leaving Subtotal,
+   * Tax and Email customer in English under those headings is the half
+   * screen that row exists to name. CustomerDetail and RequestDetail were
+   * the same shape one click from a list that already speaks French.
+   */
+  'apps/web/components/OrderDetail.tsx',
+  'apps/web/components/CustomerDetail.tsx',
+  'apps/web/components/RequestDetail.tsx',
 ];
 
 /**
@@ -858,6 +869,12 @@ const NOT_COPY_ON_A_SCREEN = new Set([
   // The detail template's slot bag. Copy inside it is still read by the
   // declaration pass, which scans the file rather than this position.
   'slotContent',
+  // Consent is per channel, and the channel is a wire token: `channel="email"`.
+  'channel',
+  // The tax figure's SOURCE, compared rather than shown: `taxSource === 'not applicable'`.
+  'taxSource',
+  // Layout the order breakdown uses: `columns="1fr auto"`.
+  'columns',
 ]);
 
 test('a finished screen declares its words under EVERY name, not just the known ones', () => {
@@ -2304,4 +2321,56 @@ test('the four finished screens ask for words both catalogues hold', () => {
   ]) {
     assert.ok(keys.has(shared), `${shared} must be reused by a finished screen, not duplicated beside it`);
   }
+});
+
+test('the three merchant detail screens ask for words both catalogues hold', () => {
+  const files = [
+    'apps/web/components/OrderDetail.tsx',
+    'apps/web/components/CustomerDetail.tsx',
+    'apps/web/components/RequestDetail.tsx',
+  ];
+  const keys = new Set();
+  for (const file of files) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    for (const match of source.matchAll(/t\('([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)'/g)) {
+      keys.add(match[1]);
+    }
+    // Status maps hold KEYS rather than words, the same move OrdersList made.
+    for (const match of source.matchAll(/'((?:orders|order|customer|request)\.[a-zA-Z0-9.]+)'/g)) {
+      if (Object.hasOwn(EN, match[1])) keys.add(match[1]);
+    }
+  }
+  assert.ok(keys.size >= 30, `expected the three screens' vocabulary, found ${keys.size}`);
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+
+  for (const shared of [
+    'orders.title',
+    'orders.payment.paid',
+    'orders.fulfilment.partial',
+    'orders.column.total',
+    'nav.store.products',
+    'nav.store.requests',
+    'customers.column.spent',
+    'state.saved',
+    'variants.remove',
+    'order.payment.subtotal',
+  ]) {
+    assert.ok(keys.has(shared), `${shared} must be reused by a finished screen, not duplicated beside it`);
+  }
+
+  // The consent badge resolves through `enumLabel`, so the namespace is what
+  // the file spells; the four values live in the catalogue the list already uses.
+  assert.match(
+    readFileSync(join(ROOT, 'apps/web/components/CustomerDetail.tsx'), 'utf8'),
+    /enumLabel\(t, 'customers\.consent'/,
+  );
+
+  const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+  assert.equal(fr('orders.payment.paid'), 'Payée');
+  assert.equal(fr('order.payment.subtotal'), 'Sous-total');
+  assert.equal(fr('customer.consent.unsubscribe'), 'Désabonner');
+  assert.equal(fr('request.action.sendQuote'), 'Envoyer l’offre');
 });
