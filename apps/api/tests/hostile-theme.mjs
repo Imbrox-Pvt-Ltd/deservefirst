@@ -103,5 +103,5 @@ export async function merchantOf(ask, { storeId, email = 'dev@acme.test', passwo
     assert.equal(live.status, 200, live.text);
     return theme.data.themeId;
   };
-  return { admin, install, publish, wear };
+  return { admin, install, publish, wear, cookie: () => cookie };
 }

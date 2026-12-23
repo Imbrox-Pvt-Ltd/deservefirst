@@ -541,6 +541,8 @@ export interface Platform {
   checkTheme(job: ThemeCheckJob): Promise<InstallVerdict | PreflightResult>;
   /** Reads a store again on a render thread, which hears of no change itself. */
   forgetForRendering(storeId: string): Promise<void>;
+  /** Begins no other job and no other email. Resolves when those under way have ended. */
+  finishWork(): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -3672,9 +3674,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       await moduleState.forget(storeId as StoreId);
       await storefront.forgetStore(storeId);
     },
+    finishWork: async () => {
+      await Promise.all([jobs.stop(), mailQueue?.stop()]);
+    },
     shutdown: async () => {
       await renderPool.stop();
-      await mailQueue?.stop();
       await pool.end();
     },
   };
