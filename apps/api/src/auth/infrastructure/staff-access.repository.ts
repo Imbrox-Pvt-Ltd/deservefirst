@@ -486,13 +486,15 @@ class OrganizationRecords implements StaffRecords {
     const theirs = () => this.query.table('users', { scope: 'none' }).where('id', userId);
     // Only from `invited`: an account an operator stopped is not reopened by a link.
     await theirs().where('status', 'invited').update({ status: 'active' });
+    // The link went to this address and nowhere else, so following it confirms it.
+    await theirs().whereNull('email_verified_at').update({ email_verified_at: now() });
     await theirs().update({
-        password_hash: account.passwordHash,
-        ...(account.firstName ? { first_name: account.firstName } : {}),
-        ...(account.lastName ? { last_name: account.lastName } : {}),
-        ...(account.locale ? { locale: account.locale } : {}),
-        updated_at: now(),
-        version: add(col('version'), 1),
-      });
+      password_hash: account.passwordHash,
+      ...(account.firstName ? { first_name: account.firstName } : {}),
+      ...(account.lastName ? { last_name: account.lastName } : {}),
+      ...(account.locale ? { locale: account.locale } : {}),
+      updated_at: now(),
+      version: add(col('version'), 1),
+    });
   }
 }

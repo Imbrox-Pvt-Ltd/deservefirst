@@ -122,6 +122,7 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
       'content.manage', 'content.read', 'files.read', 'files.write', 'store.read',
     ]);
     assert.equal(me.locale, 'fr-FR');
+    assert.equal((await call('GET', '/auth/me')).data.emailVerified, true, 'the link reached that address');
 
     const written = await draft(call, `Draft ${run}`);
     assert.equal(written.status, 201, JSON.stringify(written));

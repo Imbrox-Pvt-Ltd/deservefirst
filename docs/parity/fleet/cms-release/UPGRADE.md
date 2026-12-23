@@ -64,6 +64,12 @@ about since is public again, and one an operator switched off stays off.
   ```
   A store that has any theme, live or not, is left alone. Run it on the machine
   that holds the theme files, with the API's own `DF_THEME_ROOT` if it is set.
+- **Authors.** 0013 takes every email address out of the author of posts and
+  revisions. A person without a name is credited as the store until they add one
+  under their name in the top bar, Your account.
+- **Staff who can enter no store.** Invitations used to let people in without a
+  store. The upgrade gives nobody access. Open Settings, Users: they are marked
+  "No store access yet", with Give access beside them.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
