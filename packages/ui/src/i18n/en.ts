@@ -4042,6 +4042,15 @@ export const EN: Catalogue = {
   // Content — preview, post versions, looking without changing
   'cms.preview': 'Preview',
   'cms.preview.saved': 'Preview saved version',
+  // What somebody without the right to publish is told about something public.
+  'content.live.live':
+    'This is live on your site, so only somebody who may publish can change or delete it. You can duplicate it and edit the copy.',
+  'content.live.scheduled':
+    'This will go live by itself, so only somebody who may publish can change or delete it.',
+  'content.live.always':
+    'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
+  'content.live.file':
+    'This file is shown on your site, so only somebody who may publish can change or delete it.',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':

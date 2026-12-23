@@ -3841,6 +3841,15 @@ export const FR: Catalogue = {
   // Contenu — aperçu, versions des articles, consultation seule
   'cms.preview': 'Aperçu',
   'cms.preview.saved': 'Aperçu de la version enregistrée',
+  // Ce que lit une personne sans droit de publication devant un contenu public.
+  'content.live.live':
+    'Ce contenu est en ligne : seule une personne autorisée à publier peut le modifier ou le supprimer. Vous pouvez le dupliquer et modifier la copie.',
+  'content.live.scheduled':
+    'Ce contenu sera mis en ligne automatiquement : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'content.live.always':
+    'Ce contenu est en ligne dès son enregistrement : seule une personne autorisée à publier peut le modifier.',
+  'content.live.file':
+    'Ce fichier est affiché sur votre site : seule une personne autorisée à publier peut le modifier ou le supprimer.',
   'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
   'cms.readOnly.body':
     'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',
