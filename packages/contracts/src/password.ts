@@ -41,7 +41,7 @@ const KEYBOARD_WALKS = new Set(['1q2w3e4r5t6y', '1qaz2wsx3edc', 'qwerty123456', 
 const LOOKALIKES: Readonly<Record<string, string>> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's', '!': 'i' };
 
 /** `abcabcabc` as `abc`, so a word typed twice is still that word. */
-const once = (text: string): string => /^(.+?)\1+$/.exec(text)?.[1] ?? text;
+const once = (text: string): string => text.slice(0, (text + text).indexOf(text, 1));
 
 /**
  * One of the most used passwords, or one with the usual additions: digits or
