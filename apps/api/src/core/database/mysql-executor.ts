@@ -9,6 +9,7 @@
 
 import type { GuardableExecutor } from '../tenant-context/query-guard';
 import { reached } from './database-unavailable';
+import { againWhenUndone } from './lost-lock';
 
 /** One connection, checked out of the pool for the length of a transaction. */
 export interface MysqlConnection {
@@ -114,7 +115,8 @@ export class MysqlExecutor implements GuardableExecutor {
    * the loser expected to see.
    */
   async execute(sql: string, parameters: readonly unknown[] = []): Promise<WriteResult> {
-    const [result] = await reached(this.options.pool.query(sql, parameters));
+    // One statement on its own is a whole unit, so it may be sent again.
+    const [result] = await againWhenUndone(() => reached(this.options.pool.query(sql, parameters)));
     const header = result as { affectedRows?: number } | undefined;
     return { affectedRows: Number(header?.affectedRows ?? 0) };
   }
@@ -124,7 +126,7 @@ export class MysqlExecutor implements GuardableExecutor {
     parameters: readonly unknown[] = [],
   ): Promise<T[]> {
     const startedAt = Date.now();
-    const [rows] = await reached(this.options.pool.query(sql, parameters));
+    const [rows] = await againWhenUndone(() => reached(this.options.pool.query(sql, parameters)));
     const result = Array.isArray(rows) ? (rows as T[]) : [];
 
     this.options.onQuery?.({

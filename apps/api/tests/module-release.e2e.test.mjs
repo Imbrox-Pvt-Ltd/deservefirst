@@ -500,7 +500,8 @@ suite('a module release over HTTP', () => {
       const won = answers.filter((answer) => answer.status === 200);
       assert.equal(won.length, 1, answers.map((answer) => answer.status).join());
       for (const { status, body } of answers.filter((answer) => answer.status !== 200)) {
-        assert.equal(status, 409, JSON.stringify(body));
+        // With what the API printed: the cause of a 500 is nowhere in its answer.
+        assert.equal(status, 409, `${JSON.stringify(body)}\n${api.output()}`);
         assert.deepEqual([body.errors[0].code, body.errors[0].reason], ['conflict', 'module.release.conflict']);
       }
       const { data } = won[0].body;
@@ -534,11 +535,48 @@ suite('a module release over HTTP', () => {
     try {
       for (let round = 0; round < 3; round += 1) {
         await breathe();
-        await pool.query("DELETE FROM platform_module_states WHERE handle = 'ads'");
+        // The lock's row too, as in a database where nobody has changed one yet.
+        await pool.query("DELETE FROM platform_module_states WHERE handle IN ('ads', 'platform')");
         await pool.query("DELETE FROM platform_module_stores WHERE module_id = 'ads'");
         const never = await find('ads');
         assert.deepEqual([never.version, never.decided], [0, false]);
         await race('ads', 0);
+      }
+    } finally {
+      await pool.end();
+    }
+  });
+
+  test('a database no module was changed in yet: many first changes, and none is lost to a deadlock', async () => {
+    // Without HTTP, whose rate limit allows too few rounds to meet one: this was
+    // one answer of 500 in some three hundred bursts.
+    const { MysqlExecutor, createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const { mysqlDialect } = await import('../dist/core/list-engine/dialect.js');
+    const { ModuleStateService } = await import('../dist/core/platform-state/module-state.service.js');
+    const pool = await createMysqlPool(DATABASE);
+    const service = new ModuleStateService({
+      executor: new MysqlExecutor({ pool }),
+      dialect: mysqlDialect,
+      cache: { invalidateTags: async () => {} },
+      known: () => ['ads'],
+      requires: () => [],
+      initial: () => 'public',
+    });
+    try {
+      for (let round = 0; round < 200; round += 1) {
+        await pool.query("DELETE FROM platform_module_states WHERE handle IN ('ads', 'platform')");
+        await pool.query("DELETE FROM platform_module_stores WHERE module_id = 'ads'");
+        const change = { expectedVersion: 0 };
+        const answers = await Promise.allSettled(
+          Array.from({ length: 12 }, (_, i) =>
+            i % 2
+              ? service.changeReleasedStores('ads', { add: [i % 4 === 1 ? US : IN], remove: [] }, change)
+              : service.setReleaseState('ads', 'off', { ...change, reason: `First ${i}` }),
+          ),
+        );
+        const lost = answers.filter((answer) => answer.status === 'rejected').map(({ reason }) => reason);
+        assert.equal(lost.length, 11, `round ${round}`);
+        for (const error of lost) assert.equal(error.reason, 'module.release.conflict', String(error));
       }
     } finally {
       await pool.end();

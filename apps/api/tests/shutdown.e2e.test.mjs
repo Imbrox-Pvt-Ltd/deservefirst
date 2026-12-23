@@ -119,9 +119,9 @@ describe('stopping the API', { skip: OWN_API_WANTED ? false : `set ${OWN_API_NEE
   });
 
   test('an upload under way is finished, a second signal changes nothing, and what is new is refused', async () => {
-    const { cookie } = await fresh();
+    const { session } = await fresh();
     const file = video(2 * MEGABYTE);
-    const { socket, heard } = await uploading(cookie(), `${run}-finishes.mp4`, file.length);
+    const { socket, heard } = await uploading(session(), `${run}-finishes.mp4`, file.length);
     socket.write(file.subarray(0, MEGABYTE));
     await wait(500);
     const gone = leave();
@@ -139,9 +139,9 @@ describe('stopping the API', { skip: OWN_API_WANTED ? false : `set ${OWN_API_NEE
   });
 
   test('an upload and a download that do not end are cut off, and leave nothing half-written', async () => {
-    const { cookie } = await fresh();
+    const { session } = await fresh();
     const stored = video(40 * MEGABYTE);
-    const sent = await uploading(cookie(), 'large.mp4', stored.length);
+    const sent = await uploading(session(), 'large.mp4', stored.length);
     sent.socket.write(stored);
     for (let i = 0; i < 100 && !sent.heard(); i += 1) await wait(100);
     const { data: { url } } = JSON.parse(sent.heard().slice(sent.heard().indexOf('{')));
@@ -151,7 +151,7 @@ describe('stopping the API', { skip: OWN_API_WANTED ? false : `set ${OWN_API_NEE
     slow.socket.pause();
     assert.match(slow.heard(), /^HTTP\/1\.1 200/);
 
-    const stalled = await uploading(cookie(), `${run}-stalls.mp4`, 30 * MEGABYTE);
+    const stalled = await uploading(session(), `${run}-stalls.mp4`, 30 * MEGABYTE);
     stalled.socket.write(video(MEGABYTE));
     await wait(800);
     assert.equal(readdirSync(env.STORAGE_SPOOL_DIR).length, 1, 'it is waiting on disk');
