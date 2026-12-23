@@ -1,21 +1,43 @@
 /**
  * Web · app/platform/modules/page.tsx
+ * Every module and its release state.
+ *
+ * A failed read is an error, never an empty list. This page used to swallow it
+ * so that the console would still open, and what opened said the platform had no
+ * modules — on the screen an operator reaches for when something is wrong.
  * Layer: web.
  */
 
-import { apiFetch } from '../../../lib/api';
 import { PlatformModules } from '../../../components/PlatformModules';
+import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { apiFetch, refusal } from '../../../lib/api';
+import { isReleaseState } from '../../../lib/module-release';
 import type { PlatformModuleStateDto } from '../../../lib/types';
 
-export default async function PlatformPlatformModulesPage() {
-  let data: PlatformModuleStateDto[] = [];
+export default async function PlatformModulesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { query, state } = await searchParams;
+  let modules: PlatformModuleStateDto[];
   try {
-    data = (await apiFetch<PlatformModuleStateDto[]>('/platform/module-states')).data;
-  } catch {
-    // The operator console must still open when one endpoint is down; an empty
-    // list is better than a stack trace where the platform's controls should be.
-    data = [];
+    modules = (await apiFetch<PlatformModuleStateDto[]>('/platform/module-states')).data;
+  } catch (error) {
+    return (
+      <PlatformLoadError
+        titleKey="page.modules"
+        resourceKey="platform.resource.modules"
+        error={refusal(error)}
+      />
+    );
   }
 
-  return <PlatformModules modules={data} />;
+  return (
+    <PlatformModules
+      modules={modules}
+      initialQuery={typeof query === 'string' ? query : ''}
+      initialState={isReleaseState(state) ? state : null}
+    />
+  );
 }

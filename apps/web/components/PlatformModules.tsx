@@ -2,141 +2,187 @@
 
 /**
  * Web · components/PlatformModules.tsx
- * The kill switch: turning a module off for every store at once.
+ * Every module on the platform, and who each one is released to.
  *
- * The most dangerous screen on the platform, so it reads like it. Disabling a
- * module here overrides every store's own setting and cannot be undone from a
- * store — a merchant who turns it back on in their settings gets nothing,
- * because platform-off is absolute. The screen says that rather than leaving an
- * operator to discover it from a support queue.
+ * A list that decides nothing. Changing a release happens on the module's own
+ * page, where the stores and the other modules it affects can be read first; a
+ * switch in a row is one stray press away from every store.
+ *
+ * The search and the state filter live in the URL, so coming back from a module
+ * returns to the list the operator was working through.
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
-import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import {
+  Banner,
+  BlockStack,
+  Card,
+  EmptySearchResult,
+  InlineGrid,
+  InlineStack,
+  Link,
+  Page,
+  Select,
+  Text,
+  TextField,
+  useTranslate,
+} from '@deservefirst/ui';
 
-import { setModuleEnabled } from '../app/actions/platform';
-import type { PlatformModuleStateDto } from '../lib/types';
+import { filterModules, isReleaseState, RELEASE_STATES } from '../lib/module-release';
+import type { ModuleReleaseState, PlatformModuleStateDto } from '../lib/types';
+import { ReleaseStateBadge } from './platform/ReleaseStateBadge';
 
-export function PlatformModules({ modules }: { modules: readonly PlatformModuleStateDto[] }) {
-  const router = useRouter();
+export function PlatformModules({
+  modules,
+  initialQuery,
+  initialState,
+}: {
+  readonly modules: readonly PlatformModuleStateDto[];
+  readonly initialQuery: string;
+  readonly initialState: ModuleReleaseState | null;
+}) {
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [disabling, setDisabling] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
+  const [query, setQuery] = useState(initialQuery);
+  const [state, setState] = useState(initialState);
 
-  const run = (moduleId: string, enabled: boolean) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await setModuleEnabled(moduleId, { enabled, reason });
-      if (!result.ok) {
-        setError(result.error ?? t('state.actionFailed'));
-        return;
-      }
-      setDisabling(null);
-      setReason('');
-      router.refresh();
-    });
+  const show = (nextQuery: string, nextState: ModuleReleaseState | null) => {
+    setQuery(nextQuery);
+    setState(nextState);
+    const params = new URLSearchParams();
+    if (nextQuery.trim()) params.set('query', nextQuery.trim());
+    if (nextState) params.set('state', nextState);
+    const search = params.toString();
+    window.history.replaceState(null, '', search ? `?${search}` : window.location.pathname);
+  };
+
+  const labels = new Map(modules.map((module) => [module.moduleId, module.label]));
+  const shown = filterModules(modules, query, state);
 
   return (
-    <Page title={t('page.modules')}>
+    <Page title={t('page.modules')} subtitle={t('platform.modules.subtitle')}>
       <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('state.actionFailed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
-
         <Banner tone="warning" title={t('banner.platform.everyStore')}>
-          <Text as="p">
-            Turning a module off here overrides each store&rsquo;s own setting and cannot be undone
-            from a store. Merchants who switch it back on in their settings will get nothing.
-          </Text>
+          <Text as="p">{t('platform.modules.warning')}</Text>
         </Banner>
 
         <Card>
           <BlockStack gap="400">
-            {modules.map((module) => (
-              <InlineStack key={module.moduleId} align="space-between" blockAlign="center" gap="200">
-                <BlockStack gap="100">
-                  <InlineStack gap="200" blockAlign="center">
-                    <Text as="span" fontWeight="medium">
-                      {module.label}
-                    </Text>
-                    <Badge tone={module.enabled ? 'success' : 'critical'}>
-                      {module.enabled ? 'on' : 'off everywhere'}
-                    </Badge>
-                  </InlineStack>
-                  {module.disabledReason ? (
-                    <Text as="span" tone="critical" variant="bodySm">
-                      {module.disabledReason}
-                    </Text>
-                  ) : null}
-                </BlockStack>
+            <InlineGrid columns={{ xs: 1, md: 2 }} gap="300">
+              <TextField
+                label={t('platform.modules.search')}
+                type="search"
+                autoComplete="off"
+                value={query}
+                onChange={(value) => show(value, state)}
+              />
+              <Select
+                label={t('platform.modules.filter')}
+                value={state ?? ''}
+                options={[
+                  { value: '', label: t('platform.modules.filter.all') },
+                  ...RELEASE_STATES.map((value) => ({
+                    value,
+                    label: t(`platform.modules.state.${value}`),
+                  })),
+                ]}
+                onChange={(value) => show(query, isReleaseState(value) ? value : null)}
+              />
+            </InlineGrid>
 
-                {module.enabled ? (
-                  <Button
-                    variant="tertiary"
-                    tone="critical"
-                    disabled={pending}
-                    onClick={() => {
-                      setDisabling(module.moduleId);
-                      setReason('');
-                    }}
-                  >
-                    Turn off everywhere
-                  </Button>
-                ) : (
-                  <Button
-                    variant="tertiary"
-                    disabled={pending}
-                    onClick={() => run(module.moduleId, true)}
-                  >
-                    Turn back on
-                  </Button>
-                )}
-              </InlineStack>
-            ))}
+            <div role="status">
+              <Text as="p" tone="subdued" variant="bodySm">
+                {t('platform.modules.count', { shown: shown.length, total: modules.length })}
+              </Text>
+            </div>
+
+            {shown.length === 0 ? (
+              <EmptySearchResult
+                title={t('platform.modules.none')}
+                description={modules.length > 0 ? t('platform.modules.none.help') : undefined}
+              />
+            ) : (
+              <ul className="df-oprows" aria-label={t('page.modules')}>
+                {shown.map((module) => (
+                  <li key={module.moduleId}>
+                    <ModuleRow module={module} labels={labels} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </BlockStack>
         </Card>
-
-        {disabling ? (
-          <Card>
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                Turn off {modules.find((module) => module.moduleId === disabling)?.label}
-              </Text>
-              <Text as="p" tone="subdued">
-                Every screen and every endpoint this module owns stops responding, on every store.
-              </Text>
-              <TextField
-                label={t('platform.reason')}
-                value={reason}
-                onChange={setReason}
-                autoComplete="off"
-                multiline={2}
-                helpText={t('platform.modules.reason.help')}
-              />
-              <InlineStack gap="200">
-                <Button
-                  tone="critical"
-                  variant="primary"
-                  disabled={pending || !reason.trim()}
-                  onClick={() => run(disabling, false)}
-                >
-                  Turn off everywhere
-                </Button>
-                <Button variant="tertiary" disabled={pending} onClick={() => setDisabling(null)}>
-                  Cancel
-                </Button>
-              </InlineStack>
-            </BlockStack>
-          </Card>
-        ) : null}
       </BlockStack>
     </Page>
   );
+}
+
+function ModuleRow({
+  module,
+  labels,
+}: {
+  readonly module: PlatformModuleStateDto;
+  readonly labels: ReadonlyMap<string, string>;
+}) {
+  const t = useTranslate();
+  const names = (ids: readonly string[]) => ids.map((id) => labels.get(id) ?? id).join(', ');
+  const reason = module.reason ?? module.disabledReason;
+
+  return (
+    <div className="df-oprow">
+      <BlockStack gap="100">
+        <Text as="h2" variant="headingSm">
+          <Link url={`/platform/modules/${encodeURIComponent(module.moduleId)}`}>
+            {module.label}
+          </Link>
+        </Text>
+        {module.description ? (
+          <Text as="p" tone="subdued" variant="bodySm">
+            {module.description}
+          </Text>
+        ) : null}
+        {module.dependsOn.length > 0 ? (
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('platform.modules.needs', { names: names(module.dependsOn) })}
+          </Text>
+        ) : null}
+        {module.requiredBy.length > 0 ? (
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('platform.modules.neededBy', { names: names(module.requiredBy) })}
+          </Text>
+        ) : null}
+        {module.releaseState === 'off' && reason ? (
+          <Text as="p" tone="critical" variant="bodySm">
+            {t('platform.modules.offBecause', { reason })}
+          </Text>
+        ) : null}
+        {module.switchable ? null : (
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('platform.modules.fixed')} {reason ?? t('platform.modules.fixed.noReason')}
+          </Text>
+        )}
+      </BlockStack>
+      <InlineStack gap="200">
+        <Text as="span" tone="subdued" variant="bodySm">
+          {reachText(t, module)}
+        </Text>
+        <ReleaseStateBadge state={module.releaseState} />
+      </InlineStack>
+    </div>
+  );
+}
+
+/**
+ * How many stores have the module.
+ *
+ * `storeCount` is the length of its LIST, which is kept in every state and only
+ * decides anything in `selected`. Printed as it arrives, a public module would
+ * say "0 stores" while every store was using it.
+ */
+export function reachText(t: ReturnType<typeof useTranslate>, module: PlatformModuleStateDto): string {
+  if (module.releaseState !== 'selected') return t(`platform.modules.reach.${module.releaseState}`);
+  return module.storeCount === 1
+    ? t('platform.modules.stores.one')
+    : t('platform.modules.stores.many', { count: module.storeCount });
 }

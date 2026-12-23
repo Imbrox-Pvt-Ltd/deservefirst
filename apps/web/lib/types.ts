@@ -796,6 +796,24 @@ export interface PlatformModuleStateDto {
   readonly label: string;
   readonly enabled: boolean;
   readonly disabledReason?: string | null;
+  readonly description: string;
+  readonly releaseState: ModuleReleaseState;
+  readonly reason: string | null;
+  readonly storeCount: number;
+  /** False for a module the platform cannot run without; it is shown, never switched. */
+  readonly switchable: boolean;
+  readonly dependsOn: readonly string[];
+  readonly requiredBy: readonly string[];
+}
+
+/** Who may use a module: nobody, the stores on its list, or every store. */
+export type ModuleReleaseState = 'off' | 'selected' | 'public';
+
+/** One store on a module's list, or one the operator may add to it. */
+export interface PlatformStoreRef {
+  readonly storeId: string;
+  readonly name: string;
+  readonly handle: string;
 }
 
 export interface MenuItemDto {

@@ -1,0 +1,350 @@
+'use client';
+
+/**
+ * Web · components/platform/PlatformModuleDetail.tsx
+ * One module, and who it is released to.
+ *
+ * The most consequential form on the platform, so it is built to be read before
+ * it is saved: the impact is on the page while the choice is being made, and a
+ * change that alters who has the module is confirmed against the same words.
+ * Adding a store to a list is the one edit that saves without asking — it takes
+ * nothing from anybody.
+ *
+ * Turning a module off never waits on the store list. If that list cannot be
+ * loaded the page still opens and the switch still works, because the moment
+ * something is broken is the moment this control is for.
+ * Layer: web.
+ */
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import {
+  Banner,
+  BlockStack,
+  Card,
+  ContextualSaveBar,
+  InlineStack,
+  Link,
+  Modal,
+  Page,
+  Text,
+  TextField,
+  useAction,
+  useTranslate,
+} from '@deservefirst/ui';
+
+import {
+  saveModuleRelease,
+  type ReleaseFailure,
+  type StorePage,
+} from '../../app/actions/platform-modules';
+import { releaseImpact } from '../../lib/module-release';
+import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
+import { reachText } from '../PlatformModules';
+import { ImpactText } from './ImpactText';
+import { ModuleStorePicker, useModuleStores } from './ModuleStorePicker';
+import { ReleaseStateBadge } from './ReleaseStateBadge';
+import { ReleaseStateChooser } from './ReleaseStateChooser';
+import { useUnsavedChanges } from './UnsavedGuard';
+
+type Notice =
+  | { readonly tone: 'success' }
+  | { readonly tone: 'critical'; readonly error: ReleaseFailure; readonly storesSaved: boolean };
+
+const without = (stores: readonly PlatformStoreRef[], id: string) =>
+  stores.filter((store) => store.storeId !== id);
+
+export function PlatformModuleDetail({
+  module,
+  modules,
+  stores,
+  storesError,
+}: {
+  readonly module: PlatformModuleStateDto;
+  readonly modules: readonly PlatformModuleStateDto[];
+  /** Null when the list could not be loaded; `storesError` then says why. */
+  readonly stores: StorePage | null;
+  readonly storesError: ReleaseFailure | null;
+}) {
+  const t = useTranslate();
+  const router = useRouter();
+  const saved = useModuleStores(module.moduleId, stores, storesError);
+
+  /** What the server holds, moved forward by our own save before the refresh lands. */
+  const [base, setBase] = useState({
+    state: module.releaseState,
+    // Only a reason for being OFF belongs in the field that asks for one.
+    reason: module.releaseState === 'off' ? (module.reason ?? '') : '',
+  });
+  const [state, setState] = useState(base.state);
+  const [reason, setReason] = useState(base.reason);
+  const [added, setAdded] = useState<readonly PlatformStoreRef[]>([]);
+  const [removed, setRemoved] = useState<readonly PlatformStoreRef[]>([]);
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const listEdited = state === 'selected' && (added.length > 0 || removed.length > 0);
+  const stateEdited =
+    state !== base.state || (state === 'off' && reason.trim() !== base.reason.trim());
+  const dirty = listEdited || stateEdited;
+  useUnsavedChanges(dirty);
+
+  // A filtered list is not the whole list, however completely it has loaded.
+  const savedComplete = !saved.error && !saved.hasMore && saved.answered === '';
+  const impact = releaseImpact({
+    from: base.state,
+    to: state,
+    saved: saved.stores,
+    savedComplete,
+    added: listEdited ? added : [],
+    removed: listEdited ? removed : [],
+  });
+  const byId = new Map(modules.map((entry) => [entry.moduleId, entry]));
+  const dependents = module.requiredBy.map((id) => byId.get(id)?.label ?? id);
+
+  const discard = () => {
+    setState(base.state);
+    setReason(base.reason);
+    setAdded([]);
+    setRemoved([]);
+    setReasonMissing(false);
+    setNotice(null);
+  };
+
+  const { pending, run: commit } = useAction(async () => {
+    setNotice(null);
+    const nextReason = state === 'off' ? reason.trim() : '';
+    let result: Awaited<ReturnType<typeof saveModuleRelease>>;
+    try {
+      result = await saveModuleRelease(module.moduleId, {
+        ...(stateEdited
+          ? { state: { releaseState: state, ...(nextReason ? { reason: nextReason } : {}) } }
+          : {}),
+        add: listEdited ? added.map((store) => store.storeId) : [],
+        remove: listEdited ? removed.map((store) => store.storeId) : [],
+      });
+    } catch (failure) {
+      // The request never came back, so whether it was applied is unknown. The
+      // edits stay on the page and the refresh below shows what the server has.
+      const message = failure instanceof Error ? failure.message : 'error.unknown';
+      result = { ok: false, error: { message }, storesSaved: false };
+    }
+    setConfirming(false);
+
+    if (result.ok || result.storesSaved) {
+      setAdded([]);
+      setRemoved([]);
+      saved.reload();
+    }
+    if (result.ok) {
+      setBase({ state, reason: nextReason });
+      setReason(nextReason);
+      setNotice({ tone: 'success' });
+    } else {
+      setNotice({ tone: 'critical', error: result.error, storesSaved: result.storesSaved });
+    }
+    router.refresh();
+  });
+
+  const save = () => {
+    if (state === 'off' && reason.trim() === '') {
+      setReasonMissing(true);
+      return;
+    }
+    if (state !== base.state || impact.losing.kind !== 'none') setConfirming(true);
+    else void commit();
+  };
+
+  // Taken to the field the save was refused over, wherever the page is scrolled.
+  useEffect(() => {
+    if (reasonMissing) document.querySelector<HTMLElement>('#module-reason textarea')?.focus();
+  }, [reasonMissing]);
+
+  return (
+    <>
+      {dirty ? (
+        <ContextualSaveBar
+          saveAction={{ onAction: save, loading: pending }}
+          discardAction={{ onAction: discard }}
+        />
+      ) : null}
+      <Page
+        title={module.label}
+        subtitle={module.description}
+        titleMetadata={<ReleaseStateBadge state={base.state} />}
+        backAction={{ content: t('page.modules'), url: '/platform/modules' }}
+      >
+        <BlockStack gap="400">
+          {notice?.tone === 'success' ? (
+            <Banner tone="success">
+              <Text as="p">{t('state.saved')}</Text>
+            </Banner>
+          ) : null}
+          {notice?.tone === 'critical' ? (
+            <Banner tone="critical" title={t('state.saveFailed')}>
+              <Text as="p">{t(notice.error.message, notice.error.messageValues)}</Text>
+              {notice.storesSaved ? <Text as="p">{t('platform.module.listSavedOnly')}</Text> : null}
+            </Banner>
+          ) : null}
+
+          {module.switchable ? (
+            <Card>
+              <BlockStack gap="400">
+                <ReleaseStateChooser
+                  value={state}
+                  disabled={pending}
+                  onChange={(next) => {
+                    setState(next);
+                    setReasonMissing(false);
+                    setNotice(null);
+                  }}
+                />
+                {state === 'off' ? (
+                  <div id="module-reason">
+                    <TextField
+                      label={t('platform.module.reason')}
+                      required
+                      multiline={2}
+                      autoComplete="off"
+                      disabled={pending}
+                      value={reason}
+                      error={reasonMissing ? t('platform.module.reason.missing') : undefined}
+                      helpText={t('platform.modules.reason.help')}
+                      onChange={(value) => {
+                        setReason(value);
+                        setReasonMissing(false);
+                      }}
+                    />
+                  </div>
+                ) : null}
+                {state !== base.state || listEdited ? (
+                  <Banner
+                    tone={impact.losing.kind === 'none' ? 'info' : 'warning'}
+                    title={t('platform.impact.title')}
+                  >
+                    <ImpactText impact={impact} dependents={dependents} />
+                  </Banner>
+                ) : null}
+              </BlockStack>
+            </Card>
+          ) : (
+            <Card>
+              <BlockStack gap="200">
+                <Text as="h2" variant="headingMd">
+                  {t('platform.module.release')}
+                </Text>
+                <Text as="p">{t('platform.modules.fixed')}</Text>
+                <Text as="p" tone="subdued">
+                  {module.reason ?? module.disabledReason ?? t('platform.modules.fixed.noReason')}
+                </Text>
+              </BlockStack>
+            </Card>
+          )}
+
+          {module.switchable && state === 'selected' ? (
+            <ModuleStorePicker
+              saved={saved}
+              added={added}
+              removed={removed}
+              disabled={pending}
+              onAdd={(store) => setAdded((list) => [...without(list, store.storeId), store])}
+              onRemove={(store) => setRemoved((list) => [...without(list, store.storeId), store])}
+              onUndo={(store) => {
+                setAdded((list) => without(list, store.storeId));
+                setRemoved((list) => without(list, store.storeId));
+              }}
+            />
+          ) : null}
+
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">
+                {t('platform.module.about')}
+              </Text>
+              <Text as="p">{reachText(t, module)}</Text>
+              <Related
+                titleKey="platform.module.dependsOn"
+                emptyKey="platform.module.dependsOn.none"
+                ids={module.dependsOn}
+                byId={byId}
+              />
+              <Related
+                titleKey="platform.module.requiredBy"
+                emptyKey="platform.module.requiredBy.none"
+                ids={module.requiredBy}
+                byId={byId}
+              />
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </Page>
+
+      <Modal
+        open={confirming}
+        title={t(`platform.confirm.${state}`, { name: module.label })}
+        destructive={impact.losing.kind !== 'none'}
+        onClose={() => {
+          if (!pending) setConfirming(false);
+        }}
+        secondaryAction={{
+          content: t('platform.confirm.cancel'),
+          disabled: pending,
+          onAction: () => setConfirming(false),
+        }}
+        primaryAction={{
+          content: t(`platform.confirm.${state}.action`),
+          loading: pending,
+          onAction: () => void commit(),
+        }}
+      >
+        <ImpactText impact={impact} dependents={dependents} />
+      </Modal>
+    </>
+  );
+}
+
+function Related({
+  titleKey,
+  emptyKey,
+  ids,
+  byId,
+}: {
+  readonly titleKey: string;
+  readonly emptyKey: string;
+  readonly ids: readonly string[];
+  readonly byId: ReadonlyMap<string, PlatformModuleStateDto>;
+}) {
+  const t = useTranslate();
+  return (
+    <BlockStack gap="100">
+      <Text as="h3" variant="headingSm">
+        {t(titleKey)}
+      </Text>
+      {ids.length === 0 ? (
+        <Text as="p" tone="subdued">
+          {t(emptyKey)}
+        </Text>
+      ) : (
+        <ul className="df-oprows">
+          {ids.map((id) => {
+            const entry = byId.get(id);
+            return (
+              <li key={id}>
+                {entry ? (
+                  <InlineStack gap="200">
+                    <Link url={`/platform/modules/${encodeURIComponent(id)}`}>{entry.label}</Link>
+                    <ReleaseStateBadge state={entry.releaseState} />
+                  </InlineStack>
+                ) : (
+                  <Text>{id}</Text>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </BlockStack>
+  );
+}

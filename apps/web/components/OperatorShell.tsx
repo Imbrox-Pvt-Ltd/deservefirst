@@ -16,12 +16,14 @@
  */
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
-import { AdminFrame, type NavSection } from '@deservefirst/ui';
+import { AdminFrame, Button, useTranslate, type NavSection } from '@deservefirst/ui';
 
 import { signOut } from '../app/actions/auth';
+import { OPERATOR_DESTINATIONS } from '../lib/operator-nav';
+import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
 
 /**
  * The name the platform wears where a store would (**B82-038**, **B67-003**).
@@ -35,68 +37,72 @@ import { signOut } from '../app/actions/auth';
  */
 const platformStoreName = (platformName: string) => `${platformName} platform`;
 
+/**
+ * The rail's rows. The permission is what the frame's model asks for; the layout
+ * has already refused anybody who is not an operator, and the API decides each
+ * request.
+ */
+const SECTIONS: NavSection[] = [
+  {
+    id: 'primary',
+    label: null,
+    items: OPERATOR_DESTINATIONS.map(({ id, labelKey, path, permission }) => ({
+      id,
+      label: labelKey,
+      labelKey,
+      path,
+      permission,
+    })),
+  },
+];
+
 export function OperatorShell({ children }: { children: ReactNode }) {
+  return (
+    <UnsavedGuardProvider>
+      <OperatorFrame>{children}</OperatorFrame>
+    </UnsavedGuardProvider>
+  );
+}
+
+function OperatorFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-
-  const sections = useMemo(
-    (): NavSection[] => [
-      {
-        id: 'primary',
-        label: null,
-        items: [
-          {
-            id: 'apps',
-            label: 'nav.section.apps',
-            labelKey: 'nav.section.apps',
-            path: '/platform/apps',
-            permission: 'platform.apps.suspend',
-          },
-          {
-            id: 'reviews',
-            label: 'page.scopeRequests',
-            labelKey: 'page.scopeRequests',
-            path: '/platform/reviews',
-            permission: 'platform.apps.review',
-          },
-          {
-            id: 'explorer',
-            label: 'page.apiExplorer',
-            labelKey: 'page.apiExplorer',
-            path: '/platform/explorer',
-            permission: 'platform.modules.manage',
-          },
-          {
-            id: 'modules',
-            label: 'page.modules',
-            labelKey: 'page.modules',
-            path: '/platform/modules',
-            permission: 'platform.modules.manage',
-          },
-        ],
-      },
-    ],
-    [],
-  );
+  const leave = useLeave();
+  const t = useTranslate();
+  const go = (path: string) => leave(() => router.push(path));
 
   return (
     <AdminFrame
       brandName={branding.platformName}
       release={branding.release}
-      sections={sections}
+      sections={SECTIONS}
       settingsPath="/platform/modules"
       settingsSelected={false}
       pathname={pathname}
+      homePath="/platform"
       // The platform stands where a store would. It is the thing being
       // administered, and naming it plainly is how an operator knows the blast
       // radius of what they are looking at.
       store={{ handle: 'platform', name: platformStoreName(branding.platformName) }}
       stores={[]}
-      onNavigate={(path) => router.push(path)}
+      onNavigate={go}
       onSearch={() => {}}
       onSwitchStore={() => {}}
-      onSignOut={() => void signOut()}
+      onSignOut={() => leave(() => void signOut())}
     >
+      <nav className="df-opnav" aria-label={t('platform.nav.label')}>
+        {OPERATOR_DESTINATIONS.map(({ id, labelKey, path }) => (
+          <Button
+            key={id}
+            size="slim"
+            variant="tertiary"
+            pressed={pathname === path || pathname.startsWith(`${path}/`)}
+            onClick={() => go(path)}
+          >
+            {t(labelKey)}
+          </Button>
+        ))}
+      </nav>
       {children}
     </AdminFrame>
   );
