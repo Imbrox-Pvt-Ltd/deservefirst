@@ -19,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0014
-P migrate:status     # fourteen applied, none changed or missing
+P migrate            # applies 0003 to 0019; there is no 0015, 0016 or 0017
+P migrate:status     # sixteen applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -63,7 +63,7 @@ about since is public again, and one an operator switched off stays off.
   Until it is run, an older starter copy shows an empty Cart link even where
   selling is off. An unedited Folio home page loses its email sign-up, because
   nothing sends posts by email. A merchant can add the section back, and its
-  words now say what it does: the address joins the contact messages.
+  words now say what it does: the address is kept under Messages, Subscribers.
 
   **Comments become visible.** The older copies had no comment form. After the
   update, every blog whose comments are open or moderated shows one. The report
@@ -82,6 +82,11 @@ about since is public again, and one an operator switched off stays off.
 - **Authors.** 0013 takes every email address out of the author of posts and
   revisions. A person without a name is credited as the store until they add one
   under their name in the top bar, Your account.
+- **Messages.** What visitors write is now emailed to the store's contact
+  address, or to its owner, and read under Messages. Addresses left in a
+  sign-up form move to Subscribers there. Deleting a message and exporting
+  subscribers need a new permission, `store.messages.manage`. Roles that manage
+  staff get it; any other role that reads messages now only reads them.
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.
@@ -104,7 +109,7 @@ about since is public again, and one an operator switched off stays off.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0014 on an empty database
+P migrate            # applies 0001 to 0019 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

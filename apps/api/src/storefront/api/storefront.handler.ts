@@ -1831,6 +1831,9 @@ export class StorefrontHandler {
           email: (fields.email ?? '').trim(),
           name: (fields.name ?? '').trim() || null,
           body: (fields.body ?? '').trim(),
+          // A form sent straight to the endpoint does not say where it was.
+          sourcePath: path === '/' && !fields.return_to ? null : path,
+          signUp: formType === 'customer',
         });
         return this.redirectAfterPost(path, formType === 'customer' ? 'subscribed' : 'sent');
       }

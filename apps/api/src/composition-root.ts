@@ -50,6 +50,7 @@ import {
   SqlEditorResources,
   SqlMenuTargets,
   SqlMessageStatus,
+  SqlSubscribers,
   SqlStorefrontCheckout,
   SqlStorefrontData,
   SqlStorefrontSubmissions,
@@ -74,6 +75,7 @@ import {
   ThemeInstallService,
   ThemeSchemas,
   baseVersionOf,
+  sendContactNotice,
 } from './storefront/application';
 import {
   EditorError,
@@ -1759,8 +1761,35 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       () => randomUUID(),
       currency,
       dialect,
+      undefined,
+      (message) =>
+        sendContactNotice(storeId, message, {
+          storedSince: (at) => contactMessages.storedSince(at),
+          store: async () => {
+            const [record, profile] = await Promise.all([
+              tenancyRecords.findStore(storeId),
+              new SqlStoreProfileRepository(query).get(storeId as never),
+            ]);
+            return record && profile
+              ? {
+                  name: profile.name,
+                  handle: record.handle,
+                  contactEmail: profile.contactEmail,
+                  ownerEmail: record.owner?.email ?? null,
+                  locale: profile.defaultLocale,
+                  timeZone: profile.timeZone,
+                }
+              : null;
+          },
+          send: (mail) => mailer.send(mail),
+          brandName: () => branding.platformName,
+          adminUrl: () => (process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200').replace(/\/+$/, ''),
+          warn: (line) => console.warn(`WARN [Contact] ${line}`),
+        }),
     );
   };
+  // `mailer` is made further down; both are asked for only once requests arrive.
+  const contactMessages = new SqlMessageStatus(query, (id) => mailer.forget(id));
 
   /**
    * The theme editor, assembled.
@@ -3458,7 +3487,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             },
           }),
       }),
-      messagesController(new SqlMessageStatus(query) as never),
+      messagesController(
+        contactMessages as never,
+        new SqlSubscribers(
+          query,
+          createToolkitPorts({ executor, events, dialect, ownerEntity: 'Store', ownerTable: 'stores' }),
+        ),
+      ),
       /**
        * Where old links lead. The route, the permission and the event have been
        * declared since the storefront was built; nothing served them, so the

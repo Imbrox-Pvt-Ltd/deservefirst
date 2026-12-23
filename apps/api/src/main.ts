@@ -12,6 +12,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
+import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -23,6 +24,7 @@ import {
   bindResources,
   failure,
   GenericReader,
+  FileResult,
   PagedResult,
   availabilityForStore,
   moduleAccessFor,
@@ -884,7 +886,11 @@ async function start(): Promise<void> {
     await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
-  app.addHook('onSend', async (_request, reply) => {
+  app.addHook('onSend', async (request, reply) => {
+    // People's names, addresses and messages: no proxy or browser keeps a copy.
+    if (request.url.startsWith(`/${API_VERSION}/`) && !reply.hasHeader('cache-control')) {
+      reply.header('cache-control', 'no-store');
+    }
     // Correlation ids propagate end to end so a log line can be traced to a
     // request and an event (§14.7).
     reply.header('x-api-version', API_VERSION);
@@ -4195,6 +4201,14 @@ async function start(): Promise<void> {
             context,
             storeId: context.storeId as StoreId,
           });
+
+          if (payload instanceof FileResult) {
+            return reply
+              .type(payload.contentType)
+              .header('content-disposition', `attachment; filename="${payload.filename}"`)
+              .header('x-content-type-options', 'nosniff')
+              .send(Readable.from(payload.pieces));
+          }
 
           const body =
             payload instanceof PagedResult

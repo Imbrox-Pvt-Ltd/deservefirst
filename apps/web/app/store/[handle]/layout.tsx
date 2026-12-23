@@ -23,6 +23,7 @@ import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
 import { apiFetch } from '../../../lib/api';
 import { moduleAccess } from '../../../lib/module-access';
+import { unreadMessages } from '../../../lib/unread-messages';
 import { readSession } from '../../../lib/stores';
 import type { NavigationDto } from '../../../lib/types';
 
@@ -135,6 +136,7 @@ export default async function StoreLayout({
       // cannot open is not shown to them at all.
       permissions={session.permissions}
       access={await moduleAccess()}
+      counts={{ messages: await unreadMessages(session.permissions) }}
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}

@@ -680,6 +680,10 @@ export interface StorefrontSubmissions {
     readonly email: string;
     readonly name: string | null;
     readonly body: string;
+    /** The page the form was on, when the form says. */
+    readonly sourcePath?: string | null;
+    /** Somebody leaving an address to be written to: a subscriber, not a message. */
+    readonly signUp?: boolean;
   }): Promise<void>;
 }
 

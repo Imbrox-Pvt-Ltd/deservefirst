@@ -38,7 +38,7 @@
     "share": "Share links"
   },
   "settings": {
-    "contact_list_info": "Addresses arrive with your contact messages. No email is sent to them automatically.",
+    "contact_list_info": "Addresses are kept under Messages, Subscribers. No email is sent to them automatically.",
     "text": "Text",
     "text_description_info": "Shows the store description when empty.",
     "link": "Link",

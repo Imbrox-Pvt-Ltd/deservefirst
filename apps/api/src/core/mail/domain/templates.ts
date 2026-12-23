@@ -59,11 +59,13 @@ interface Wording {
   readonly heading: string;
   /** Plain text. Both parts are made from it, so they cannot disagree. */
   readonly paragraphs: readonly string[];
+  /** Somebody else's words, set apart and with their line breaks kept. */
+  readonly quoted?: string;
   readonly action?: { readonly label: string; readonly url: string };
 }
 
 function compose(language: MailLanguage, brand: string, wording: Wording): MailTemplate {
-  const { heading, paragraphs, action } = wording;
+  const { heading, paragraphs, quoted, action } = wording;
   const [first = '', ...rest] = paragraphs;
   return {
     subject: headerText(wording.subject),
@@ -73,7 +75,12 @@ function compose(language: MailLanguage, brand: string, wording: Wording): MailT
 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;padding:32px;">
 <tr><td style="font-size:18px;font-weight:700;padding-bottom:16px;">${escape(brand)}</td></tr>
 <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">${escape(heading)}</td></tr>
-<tr><td style="font-size:14px;line-height:22px;padding-bottom:24px;">${paragraphs.map(escape).join('<br><br>')}</td></tr>
+<tr><td style="font-size:14px;line-height:22px;padding-bottom:24px;">${paragraphs.map(escape).join('<br><br>')}</td></tr>${
+  quoted === undefined
+    ? ''
+    : `
+<tr><td style="font-size:14px;line-height:22px;padding:0 0 24px;"><div style="border-left:3px solid #d0d5da;padding-left:12px;overflow-wrap:anywhere;">${escape(quoted).replace(/\n/g, '<br>')}</div></td></tr>`
+}
 ${
   action
     ? `<tr><td><a href="${escape(action.url)}" style="display:inline-block;background:#1f6feb;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:500;">${escape(action.label)}</a></td></tr>
@@ -82,7 +89,7 @@ ${
 }
 </table></td></tr></table>
 </body></html>`,
-    text: `${[heading, first, ...(action ? [action.url] : []), ...rest].join('\n\n')}\n`,
+    text: `${[heading, first, ...(quoted === undefined ? [] : [quoted]), ...(action ? [action.url] : []), ...rest].join('\n\n')}\n`,
   };
 }
 
@@ -180,6 +187,94 @@ export function passwordResetTemplate(input: {
         'Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : votre mot de passe n’a pas changé.',
       ],
       action: { label: 'Choisir un nouveau mot de passe', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
+/**
+ * What a store's contact address gets when a visitor writes to it.
+ *
+ * The subject holds the time and never the visitor: mail programs put messages
+ * with one subject into one conversation, and a subject is what gets logged.
+ */
+export function contactMessageTemplate(input: {
+  language: MailLanguage;
+  brand: string;
+  url: string;
+  storeName: string;
+  /** Already written for the store's clock. */
+  receivedAt: string;
+  from: { readonly name: string | null; readonly email: string };
+  /** Whether answering this email reaches the visitor. */
+  canReply: boolean;
+  /** The page it was sent from, when known. */
+  page: string | null;
+  body: string;
+}): MailTemplate {
+  const { brand, url, page, receivedAt } = input;
+  const store = headerText(input.storeName, 80);
+  const name = headerText(input.from.name ?? '', 80);
+  const email = headerText(input.from.email, 254);
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `New message for ${store}, ${receivedAt}`,
+      heading: `New message for ${store}`,
+      paragraphs: [
+        `From: ${name ? `${name} (${email})` : email}`,
+        ...(page ? [`Sent from the page ${headerText(page)}`] : []),
+        input.canReply ? 'To answer, reply to this email.' : 'To answer, write to the address above.',
+      ],
+      quoted: input.body,
+      action: { label: 'Open the message', url },
+    },
+    fr: {
+      subject: `Nouveau message pour ${store}, ${receivedAt}`,
+      heading: `Nouveau message pour ${store}`,
+      paragraphs: [
+        `De : ${name ? `${name} (${email})` : email}`,
+        ...(page ? [`Envoyé depuis la page ${headerText(page)}`] : []),
+        input.canReply
+          ? 'Pour répondre au visiteur, répondez à cet e-mail.'
+          : 'Pour répondre au visiteur, écrivez à l’adresse ci-dessus.',
+      ],
+      quoted: input.body,
+      action: { label: 'Ouvrir le message', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
+/** Sent once when messages come too fast to email each one. It quotes none of them. */
+export function contactFloodTemplate(input: {
+  language: MailLanguage;
+  brand: string;
+  url: string;
+  storeName: string;
+  receivedAt: string;
+  /** How many an hour are emailed one by one. */
+  limit: number;
+}): MailTemplate {
+  const { brand, url, limit, receivedAt } = input;
+  const store = headerText(input.storeName, 80);
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `Many messages for ${store}, ${receivedAt}`,
+      heading: `Many messages for ${store}`,
+      paragraphs: [
+        `More than ${limit} messages arrived within an hour, so we have stopped emailing you each one. Every message is kept in your admin.`,
+        'These emails start again when fewer messages arrive.',
+      ],
+      action: { label: 'Open messages', url },
+    },
+    fr: {
+      subject: `Beaucoup de messages pour ${store}, ${receivedAt}`,
+      heading: `Beaucoup de messages pour ${store}`,
+      paragraphs: [
+        `Plus de ${limit} messages sont arrivés en une heure : nous ne vous envoyons donc plus un e-mail pour chacun. Tous les messages sont conservés dans votre administration.`,
+        'Ces e-mails reprendront quand les messages seront moins nombreux.',
+      ],
+      action: { label: 'Ouvrir les messages', url },
     },
   };
   return compose(input.language, brand, wording[input.language]);
