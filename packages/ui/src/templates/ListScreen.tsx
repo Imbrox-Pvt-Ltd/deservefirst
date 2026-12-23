@@ -19,6 +19,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
 import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
+import { nextSort, sortDirectionFor } from './list-sort';
 import { useTranslate } from '../i18n/provider';
 
 export {
@@ -30,6 +31,8 @@ export {
   toggleColumn,
   visibleColumns,
 } from './column-visibility';
+export { ariaSortFor, nextSort, sortDirectionFor } from './list-sort';
+export type { ListSort, ListSortDirection } from './list-sort';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -156,12 +159,22 @@ export function ListScreen<T extends { id: string }>({
             selectedItemsCount={selectedResources.length}
             allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}
-            headings={
-              visibleColumns.map((column) => ({ title: column.title })) as [
-                { title: string },
-                ...{ title: string }[],
-              ]
-            }
+            headings={visibleColumns.map((column) => ({
+              title: column.title,
+              /**
+               * Sort lives on the heading, and only when the column asked
+               * for it. `sortable` was declared on `ListColumn` and read by
+               * nobody — products and orders marked columns sortable, the
+               * URL already carried `order`, and the template never called
+               * `setSort`. A merchant who wanted title A–Z had to type the
+               * query string.
+               */
+              sortable: column.sortable === true,
+              sorted: sortDirectionFor(column.id, state.query.sort),
+              onSort: column.sortable
+                ? () => state.setSort(nextSort(state.query.sort, column.id))
+                : undefined,
+            }))}
             promotedBulkActions={bulkActions
               .filter((action) => !action.destructive)
               .map((action) => ({
