@@ -40,6 +40,8 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
   const t = useTranslate();
   const words = useRefusalText();
   const picker = useRef<HTMLInputElement>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const acted = useRef(false);
   const [current, setCurrent] = useState<EntryImportDto | null>(() => imports.find(isOpen) ?? null);
   const [history, setHistory] = useState(imports);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -47,12 +49,13 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
   const [undoing, setUndoing] = useState<EntryImportDto | null>(null);
 
   const ask = async (run: () => Promise<ContentResult<EntryImportDto>>) => {
+    acted.current = true;
     setPending(true);
     setRefusal(null);
-    const result = await attempt(run);
+    const answer = await attempt(run);
     setPending(false);
-    if (result.ok && result.data) setCurrent(result.data);
-    else setRefusal(result);
+    if (answer.ok && answer.data) setCurrent(answer.data);
+    else setRefusal(answer);
   };
 
   const { id, busy } = current ?? {};
@@ -78,6 +81,12 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
     };
   }, [id, busy, type.id]);
 
+  // The button that was pressed goes away as the work begins or ends. Whoever
+  // uses the keyboard goes on from the result, not from the top of the page.
+  useEffect(() => {
+    if (acted.current && document.activeElement === document.body) result.current?.focus({ preventScroll: true });
+  }, [current, history, undoing]);
+
   const choose = async (file: File | undefined) => {
     if (!file) return;
     const csv = await file.text();
@@ -88,9 +97,9 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
     await ask(() => startImport(type.id, csv, file.name));
   };
   const columns = async () => {
-    const result = await attempt(() => exportColumns(type.id));
-    if (result.data) saveCsv(result.data.csv, type.key);
-    else setRefusal(result);
+    const answer = await attempt(() => exportColumns(type.id));
+    if (answer.data) saveCsv(answer.data.csv, type.key);
+    else setRefusal(answer);
   };
 
   return (
@@ -134,7 +143,7 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
         </Card>
 
         {/* Said aloud as it changes: the work may take a minute, and nothing else on the screen moves. */}
-        <div aria-live="polite">
+        <div ref={result} tabIndex={-1} aria-live="polite">
           {current ? (
             <Current
               shown={current}
