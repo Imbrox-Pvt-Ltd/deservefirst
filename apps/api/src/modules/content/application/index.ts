@@ -11,6 +11,9 @@ import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery }
 import { pageResource, policyResource } from '../contracts';
 
 import {
+  assertMayChangeLive,
+  BY_PLATFORM,
+  mayPublish,
   markTranslationsOutdated,
   readSeo,
   readTranslations,
@@ -18,6 +21,8 @@ import {
   writeTranslations,
   redirectForHandleChange,
   type EntityTranslations,
+  type PublishRight,
+  type Reach,
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
@@ -51,6 +56,7 @@ import {
 
 import { CONTENT_EVENTS } from '../events';
 import { cleanTranslatedBody } from './body';
+import { publishNotAllowed } from './blog-post-service';
 import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
@@ -194,6 +200,10 @@ export const PAGE_TRANSLATABLE_FIELDS: readonly string[] = pageResource.fields
   .filter((field) => field.translatable)
   .map((field) => field.name);
 
+/** Whether readers have it, or will without anybody deciding again. */
+const reach = (page: Page): Reach =>
+  page.status === 'published' ? 'live' : page.scheduledAt ? 'scheduled' : 'draft';
+
 export class PageService {
   constructor(
     private readonly repository: PageRepository,
@@ -263,8 +273,10 @@ export class PageService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    right: PublishRight,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
+    assertMayChangeLive(right, reach(page));
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
@@ -276,7 +288,8 @@ export class PageService {
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
-    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+    // A redirect is public, whoever's draft it is for.
+    if (this.recordRedirect && mayPublish(right) && was !== '' && now !== '' && was !== now) {
       const prefix = locale.trim().toLowerCase();
       await this.recordRedirect(`/${prefix}/pages/${was}`, `/${prefix}/pages/${now}`);
     }
@@ -316,8 +329,8 @@ export class PageService {
    * writers, and the fix was applied to one service rather than to the rule.
    * The rule is in core now, so this cannot drift back.
    */
-  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.get(id);
+  async saveSeo(id: string, fields: SeoFields, right: PublishRight): Promise<SeoFields> {
+    assertMayChangeLive(right, reach(await this.get(id)));
     return writeSeo(this.seo, id, fields, 'pages');
   }
 
@@ -436,9 +449,11 @@ export class PageService {
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
     },
-    author: string | null = null,
+    author: string | null,
+    right: PublishRight,
   ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
+    assertMayChangeLive(right, reach(current));
 
     /**
      * Cleaned once, and what it took out is carried back to the caller.
@@ -479,7 +494,7 @@ export class PageService {
      * renamed it has no way to know. The storefront has read `url_redirects`
      * since it was built; this is the write that was missing.
      */
-    if (this.redirects && patch.createRedirect !== false) {
+    if (this.redirects && mayPublish(right) && patch.createRedirect !== false) {
       const redirect = redirectForHandleChange(
         '' as never,
         'pages',
@@ -585,8 +600,14 @@ export class PageService {
    * does not carry status, so restoring old wording cannot republish a page the
    * merchant has since taken down.
    */
-  async restoreRevision(id: string, revisionId: string, author: string | null = null): Promise<Page> {
+  async restoreRevision(
+    id: string,
+    revisionId: string,
+    author: string | null,
+    right: PublishRight,
+  ): Promise<Page> {
     const page = await this.get(id);
+    assertMayChangeLive(right, reach(page));
     const revision = this.revisions ? await this.revisions.find(id, revisionId) : null;
     if (!revision) throw new PageRevisionNotFoundError(revisionId);
 
@@ -623,7 +644,13 @@ export class PageService {
    * "posted on" refers to when the page appeared, and moving it every time
    * someone fixes a typo is a lie about the page.
    */
-  async setStatus(id: string, expectedVersion: number, status: Page['status']): Promise<Page> {
+  async setStatus(
+    id: string,
+    expectedVersion: number,
+    status: Page['status'],
+    right: PublishRight,
+  ): Promise<Page> {
+    if (!mayPublish(right)) throw publishNotAllowed();
     const current = await this.get(id);
     if (current.status === status) return current;
 
@@ -672,7 +699,13 @@ export class PageService {
    * merchant clearing the date is un-scheduling, and two paths for one act is
    * how they drift.
    */
-  async schedule(id: string, expectedVersion: number, at: Date | null): Promise<Page> {
+  async schedule(
+    id: string,
+    expectedVersion: number,
+    at: Date | null,
+    right: PublishRight,
+  ): Promise<Page> {
+    if (!mayPublish(right)) throw publishNotAllowed();
     const current = await this.get(id);
 
     if (at !== null) {
@@ -725,7 +758,7 @@ export class PageService {
         // The promise is cleared in the same write as the status — see
         // `setStatus`. A page that published but kept its promise would be
         // found due again on the next tick.
-        published.push(await this.setStatus(page.id, page.version, 'published'));
+        published.push(await this.setStatus(page.id, page.version, 'published', BY_PLATFORM));
       } catch (error) {
         /**
          * A stale version is not a failure — it is the CLAIM working.
@@ -750,8 +783,9 @@ export class PageService {
     return published;
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, right: PublishRight): Promise<void> {
     const page = await this.get(id);
+    assertMayChangeLive(right, reach(page));
     await this.repository.softDelete(id);
     await this.toolkit.emit(CONTENT_EVENTS.pageDeleted, {
       pageId: id,
@@ -765,14 +799,18 @@ export class PageService {
   }
 
   /** One action over many pages, answered per page as it is for posts. */
-  async bulk(action: PageBulkAction, ids: readonly string[]): Promise<BulkResult> {
+  async bulk(
+    action: PageBulkAction,
+    ids: readonly string[],
+    right: PublishRight,
+  ): Promise<BulkResult> {
     return eachOf(ids, async (id) => {
-      if (action === 'delete') return this.delete(id);
+      if (action === 'delete') return this.delete(id, right);
       const page = await this.get(id);
       const status = action === 'publish' ? 'published' : 'draft';
-      if (page.status !== status) await this.setStatus(id, page.version, status);
+      if (page.status !== status) await this.setStatus(id, page.version, status, right);
       // A scheduled page is a draft already. Hiding it means it stays hidden.
-      else if (status === 'draft' && page.scheduledAt) await this.schedule(id, page.version, null);
+      else if (status === 'draft' && page.scheduledAt) await this.schedule(id, page.version, null, right);
     });
   }
 }
@@ -847,7 +885,9 @@ export class PolicyService {
     kind: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    right: PublishRight,
   ): Promise<EntityTranslations> {
+    assertMayChangeLive(right, 'always');
     const policy = await this.written(kind);
     return writeTranslations(this.translationSubject(policy), policy.id, locale, values);
   }
@@ -933,7 +973,13 @@ export class PolicyService {
     });
   }
 
-  async save(kind: PolicyKind, input: { title?: string; body?: string }): Promise<Policy> {
+  async save(
+    kind: PolicyKind,
+    input: { title?: string; body?: string },
+    right: PublishRight,
+  ): Promise<Policy> {
+    // Visitors read a policy as it was last saved: it has no draft.
+    assertMayChangeLive(right, 'always');
     if (!isPolicyKind(kind)) {
       throw new PolicyInvalidError(`"${kind}" is not a policy this platform knows.`);
     }

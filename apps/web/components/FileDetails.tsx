@@ -48,7 +48,7 @@ export function FileDetails({
   handle,
   id,
   locale,
-  canManage,
+  canManage: mayManage,
   limits,
   onClose,
   onChanged,
@@ -74,6 +74,8 @@ export function FileDetails({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+
+  const canManage = mayManage && file?.locked === false;
 
   const turn = useRef(0);
   const load = useCallback(async () => {
@@ -173,6 +175,11 @@ export function FileDetails({
       <BlockStack gap="300">
         {error ? <Banner tone="critical">{error}</Banner> : null}
         {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
+        {mayManage && file?.locked ? (
+          <Banner tone="info" title={t('cms.readOnly.title')}>
+            {t('content.live.file')}
+          </Banner>
+        ) : null}
         {asking && dirty ? <Banner tone="warning">{t('files.discard.body')}</Banner> : null}
 
         {file === null ? (

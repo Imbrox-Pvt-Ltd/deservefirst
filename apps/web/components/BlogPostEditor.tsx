@@ -30,7 +30,7 @@ import {
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY, rightsOver,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
@@ -104,7 +104,7 @@ export function BlogPostEditor({
   tags,
   templates,
   clock,
-  rights,
+  rights: given,
   revisions,
   viewerId,
 }: {
@@ -147,6 +147,8 @@ export function BlogPostEditor({
   const [newBlog, setNewBlog] = useState<string | null>(null);
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
 
+  const live = record?.status === 'published' && base.visibility.state === 'visible';
+  const rights = rightsOver(given, live ? 'live' : record?.status === 'published' ? 'scheduled' : 'draft');
   const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
   useUnsavedChanges(dirty);
@@ -161,7 +163,6 @@ export function BlogPostEditor({
   };
 
   const blogHandle = blogs.find((blog) => blog.id === form.blogId)?.handle ?? '';
-  const live = record?.status === 'published' && base.visibility.state === 'visible';
 
   const save = () => {
     // Said here in the reader's language, before a round trip that would say it in English.
@@ -326,9 +327,11 @@ export function BlogPostEditor({
                 content: t('comments.manage'),
                 url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
               },
+              ...(given.manage
+                ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
+                : []),
               ...(rights.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('cms.post.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -343,6 +346,7 @@ export function BlogPostEditor({
         outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={discard}
         onReload={() => {

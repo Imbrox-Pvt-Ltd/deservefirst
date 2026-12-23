@@ -9,6 +9,9 @@ import test from 'node:test';
 
 import { HandleTakenError, MenuService } from '../../../../dist/modules/content/application/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 function world({ offered = ['page', 'blog', 'article', 'policy'], ...ports } = {}) {
   const rows = new Map();
   const records = new Map([
@@ -44,7 +47,7 @@ const reason = (key) => (error) => error.reason === key;
 
 test('the address comes from the record, and follows a rename', async () => {
   const { service, records } = world();
-  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] }, PUBLISHER);
   assert.equal(menu.items[0].url, '/pages/about');
 
   records.set('page:p1', { ...records.get('page:p1'), title: 'Our story', url: '/pages/our-story' });
@@ -54,7 +57,7 @@ test('the address comes from the record, and follows a rename', async () => {
 
 test('an unpublished, deleted or unavailable target is reported', async () => {
   const { service, records } = world();
-  const { id } = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  const { id } = await service.create({ title: 'M', handle: 'm', items: [link('a')] }, PUBLISHER);
   const state = async () => (await service.detail(id)).links[0].state;
 
   records.set('page:p1', { ...records.get('page:p1'), visible: false });
@@ -63,18 +66,18 @@ test('an unpublished, deleted or unavailable target is reported', async () => {
   assert.equal(await state(), 'deleted');
 
   const none = world({ offered: [] });
-  const other = await none.service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  const other = await none.service.create({ title: 'M', handle: 'm', items: [link('a')] }, PUBLISHER);
   assert.equal((await none.service.detail(other.id)).links[0].state, 'unavailable');
 });
 
 test('a dead link already in the menu can be saved; a new one is refused', async () => {
   const { service, records } = world();
-  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] }, PUBLISHER);
   records.clear();
-  const saved = await service.save(menu.id, 1, { title: 'Renamed', items: menu.items });
+  const saved = await service.save(menu.id, 1, { title: 'Renamed', items: menu.items }, PUBLISHER);
   assert.equal(saved.items[0].url, '/pages/about');
   await assert.rejects(
-    service.save(menu.id, 2, { items: [link('b', { subjectId: 'someone-elses' })] }),
+    service.save(menu.id, 2, { items: [link('b', { subjectId: 'someone-elses' })] }, PUBLISHER),
     reason('menu.error.targetMissing'),
   );
 });
@@ -86,9 +89,9 @@ test('the default menus keep their handle and cannot be deleted', async () => {
   assert.deepEqual([...rows.values()].map((menu) => menu.handle), ['main-menu', 'footer']);
 
   const [main] = rows.values();
-  await assert.rejects(service.remove(main.id), reason('menu.error.deleteProtected'));
-  await assert.rejects(service.save(main.id, 1, { handle: 'other' }), reason('menu.error.handleProtected'));
-  assert.equal((await service.save(main.id, 1, { title: 'Top' })).title, 'Top');
+  await assert.rejects(service.remove(main.id, PUBLISHER), reason('menu.error.deleteProtected'));
+  await assert.rejects(service.save(main.id, 1, { handle: 'other' }, PUBLISHER), reason('menu.error.handleProtected'));
+  assert.equal((await service.save(main.id, 1, { title: 'Top' }, PUBLISHER)).title, 'Top');
 });
 
 test('a new store can reach its blog from the main menu', async () => {
@@ -121,27 +124,27 @@ test('labels are translated by item, and a rename marks only its own for review'
     },
   });
   const child = link('b', { title: 'Team' });
-  const menu = await service.create({ title: 'Main', handle: 'm', items: [link('a', { title: 'About', children: [child] })] });
+  const menu = await service.create({ title: 'Main', handle: 'm', items: [link('a', { title: 'About', children: [child] })] }, PUBLISHER);
   const empty = await service.translationsFor(menu.id);
   assert.deepEqual(empty.entries.map((entry) => [entry.field, entry.source]), [['title', 'Main'], ['item:a', 'About'], ['item:b', 'Team']]);
 
-  await service.saveTranslations(menu.id, 'fr', { 'item:a': 'À propos', 'item:b': 'Équipe' });
-  await service.save(menu.id, 1, { items: [link('b', { title: 'People' }), link('a', { title: 'About' })] });
+  await service.saveTranslations(menu.id, 'fr', { 'item:a': 'À propos', 'item:b': 'Équipe' }, PUBLISHER);
+  await service.save(menu.id, 1, { items: [link('b', { title: 'People' }), link('a', { title: 'About' })] }, PUBLISHER);
   const after = await service.translationsFor(menu.id, 'fr');
   assert.deepEqual(after.entries.map((entry) => [entry.field, entry.value, entry.outdated]), [
     ['title', '', false], ['item:b', 'Équipe', true], ['item:a', 'À propos', false],
   ]);
-  await assert.rejects(service.saveTranslations(menu.id, 'fr', { 'item:gone': 'x' }), reason('translation.field.notTranslatable'));
-  await assert.rejects(service.saveTranslations(menu.id, 'de', {}), reason('translation.locale.notPublished'));
+  await assert.rejects(service.saveTranslations(menu.id, 'fr', { 'item:gone': 'x' }, PUBLISHER), reason('translation.field.notTranslatable'));
+  await assert.rejects(service.saveTranslations(menu.id, 'de', {}, PUBLISHER), reason('translation.locale.notPublished'));
 });
 
 test('another menu may change its handle, but not to one in use', async () => {
   const { service, rows, changes } = world();
-  await service.create({ title: 'A', handle: 'a-menu' });
-  const menu = await service.create({ title: 'B', handle: 'b-menu' });
-  await assert.rejects(service.save(menu.id, 1, { handle: 'a-menu' }), HandleTakenError);
-  assert.equal((await service.save(menu.id, 1, { handle: 'c-menu' })).handle, 'c-menu');
-  await service.remove(menu.id);
+  await service.create({ title: 'A', handle: 'a-menu' }, PUBLISHER);
+  const menu = await service.create({ title: 'B', handle: 'b-menu' }, PUBLISHER);
+  await assert.rejects(service.save(menu.id, 1, { handle: 'a-menu' }, PUBLISHER), HandleTakenError);
+  assert.equal((await service.save(menu.id, 1, { handle: 'c-menu' }, PUBLISHER)).handle, 'c-menu');
+  await service.remove(menu.id, PUBLISHER);
   assert.equal(rows.size, 1);
   assert.equal(changes(), 4, 'every write retires the cached pages');
 });
@@ -149,11 +152,11 @@ test('another menu may change its handle, but not to one in use', async () => {
 test('a heading, an email and a web address are links; a script is not', async () => {
   const { service } = world();
   for (const [index, url] of ['#', 'mailto:hi@example.com', 'https://example.com'].entries()) {
-    await service.create({ title: 'M', handle: `m-${index}`, items: [link('a', { target: 'http', url, subjectId: null })] });
+    await service.create({ title: 'M', handle: `m-${index}`, items: [link('a', { target: 'http', url, subjectId: null })] }, PUBLISHER);
   }
   await assert.rejects(service.create({
     title: 'M', handle: 'bad', items: [link('a', { target: 'http', url: 'javascript:alert(1)', subjectId: null })],
-  }));
+  }, PUBLISHER));
 });
 
 test('a menu nested too deep, or with a bad link, is refused by key', async () => {
@@ -161,12 +164,12 @@ test('a menu nested too deep, or with a bad link, is refused by key', async () =
   const free = (id, children = [], url = '#') => link(id, { target: 'http', url, subjectId: null, children });
   const four = free('a', [free('b', [free('c', [free('d')])])]);
   await assert.rejects(
-    service.create({ title: 'M', handle: 'deep', items: [four] }),
+    service.create({ title: 'M', handle: 'deep', items: [four] }, PUBLISHER),
     (error) => error.reason === 'menu.error.tooDeep' && error.params.levels === 3,
   );
   for (const url of ['javascript:alert(1)', 'not a link']) {
     await assert.rejects(
-      service.create({ title: 'M', handle: 'bad', items: [free('a', [], url)] }),
+      service.create({ title: 'M', handle: 'bad', items: [free('a', [], url)] }, PUBLISHER),
       (error) => error.reason === 'menu.error.badLink' && error.params.url === url,
     );
   }

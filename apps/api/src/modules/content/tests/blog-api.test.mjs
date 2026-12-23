@@ -11,6 +11,9 @@ import { test } from 'node:test';
 import { BlogPostService, BlogService, PageService } from '../../../../dist/modules/content/application/index.js';
 import { cleanTags, publishMoment } from '../../../../dist/modules/content/domain/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 /** Rows in memory, with the one property the repository promises: a version check. */
 function table(rows) {
   const held = new Map(rows.map((row) => [row.id, row]));
@@ -80,9 +83,9 @@ function build(rows = [row()]) {
 
 test('the second of two saves is refused by name, and changes nothing', async () => {
   const { service, posts } = build();
-  await service.save('p1', 1, { title: 'First' });
+  await service.save('p1', 1, { title: 'First' }, PUBLISHER);
   await assert.rejects(
-    () => service.save('p1', 1, { title: 'Second' }),
+    () => service.save('p1', 1, { title: 'Second' }, PUBLISHER),
     (error) => error.status === 409 && error.reason === 'blogPost.conflict' && error.params.current === 2,
   );
   assert.equal(posts.held.get('p1').title, 'First');
@@ -90,7 +93,7 @@ test('the second of two saves is refused by name, and changes nothing', async ()
 
 test('a rename and a move are announced with both halves of the old address', async () => {
   const { service, sent } = build();
-  await service.save('p1', 1, { handle: 'two', blogId: 'b2', createRedirect: false });
+  await service.save('p1', 1, { handle: 'two', blogId: 'b2', createRedirect: false }, PUBLISHER);
   const { payload } = sent.find((event) => event.type === 'content.blog_post.updated');
   assert.deepEqual(
     [payload.previousHandle, payload.handle, payload.previousBlogId, payload.blogId, payload.createRedirect],
@@ -100,9 +103,9 @@ test('a rename and a move are announced with both halves of the old address', as
 
 test('a redirect is asked for unless a post says no, and only when a blog says yes', async () => {
   const { service, blogService, sent } = build();
-  await service.save('p1', 1, { handle: 'two' });
-  await blogService.update('b1', 1, { handle: 'journal' });
-  await blogService.update('b2', 1, { handle: 'memos', createRedirect: true, createPostRedirects: true });
+  await service.save('p1', 1, { handle: 'two' }, PUBLISHER);
+  await blogService.update('b1', 1, { handle: 'journal' }, PUBLISHER);
+  await blogService.update('b2', 1, { handle: 'memos', createRedirect: true, createPostRedirects: true }, PUBLISHER);
   const [post, silent, asked] = sent.filter((event) => event.type.endsWith('.updated')).map((e) => e.payload);
   assert.equal(post.createRedirect, true);
   assert.deepEqual([silent.createRedirect, silent.createPostRedirects], [false, false]);
@@ -115,11 +118,11 @@ test('a redirect is asked for unless a post says no, and only when a blog says y
 test('a blog with posts is refused with their count, and goes once they have moved', async () => {
   const { blogService, blogs, posts } = build();
   await assert.rejects(
-    () => blogService.delete('b1'),
+    () => blogService.delete('b1', {}, PUBLISHER),
     (error) => error.status === 409 && error.reason === 'blog.delete.hasPost' && error.params.count === 1,
   );
   assert.ok(blogs.held.has('b1'));
-  await blogService.delete('b1', { moveTo: 'b2' });
+  await blogService.delete('b1', { moveTo: 'b2' }, PUBLISHER);
   assert.equal(blogs.held.has('b1'), false);
   assert.equal(posts.held.get('p1').blogId, 'b2');
 });
@@ -135,17 +138,17 @@ test('publishing needs the right to publish, in one save and in many', async () 
 
 test('a bulk action answers for each post', async () => {
   const { service, tags } = build([row(), row({ id: 'p2', handle: 'two' })]);
-  const added = await service.bulk('add_tags', ['p1', 'missing', 'p2'], ['Linen', 'linen']);
+  const added = await service.bulk('add_tags', ['p1', 'missing', 'p2'], ['Linen', 'linen'], PUBLISHER);
   assert.deepEqual(added.succeeded, ['p1', 'p2']);
   assert.equal(added.failed[0].id, 'missing');
   assert.deepEqual(tags.get('p1'), ['Linen']);
-  await service.bulk('remove_tags', ['p1'], ['LINEN']);
+  await service.bulk('remove_tags', ['p1'], ['LINEN'], PUBLISHER);
   assert.deepEqual(tags.get('p1'), []);
 });
 
 test('an account from elsewhere cannot be named as the author', async () => {
   const { service } = build();
-  await assert.rejects(() => service.save('p1', 1, { authorUserId: 'stranger' }), {
+  await assert.rejects(() => service.save('p1', 1, { authorUserId: 'stranger' }, PUBLISHER), {
     reason: 'blogPost.author.unknown',
   });
 });
@@ -156,16 +159,16 @@ test('restoring an old version cleans what that version held', async () => {
     id: 'old', postVersion: 1, title: 'Old', excerpt: null,
     body: '<p style="color:#f00">x</p><script>alert(1)</script>',
   });
-  const restored = await service.restoreRevision('p1', 'old');
+  const restored = await service.restoreRevision('p1', 'old', PUBLISHER);
   assert.match(restored.body, /color: #ff0000/);
   assert.doesNotMatch(restored.body, /script/);
 });
 
 test('three saves of the same text store the same text', async () => {
   const { service } = build();
-  let post = await service.save('p1', 1, { body: '<p>A &amp; B</p>', excerpt: '<p>A & B</p>' });
+  let post = await service.save('p1', 1, { body: '<p>A &amp; B</p>', excerpt: '<p>A & B</p>' }, PUBLISHER);
   for (let turn = 0; turn < 3; turn += 1) {
-    post = await service.save('p1', post.version, { body: post.body, excerpt: post.excerpt });
+    post = await service.save('p1', post.version, { body: post.body, excerpt: post.excerpt }, PUBLISHER);
   }
   assert.deepEqual([post.body, post.excerpt], ['<p>A &amp; B</p>', '<p>A &amp; B</p>']);
 });
@@ -174,10 +177,10 @@ test('a scheduled post waits to be announced; one published now is not announced
   const { service, posts, sent } = build();
   const later = await service.save('p1', 1, {
     status: 'published', publishedAt: new Date('2026-03-02T12:00:00Z'),
-  });
+  }, PUBLISHER);
   assert.equal(posts.held.get('p1').announcedAt, null);
   assert.equal(sent.some((event) => event.type === 'content.blog_post.published'), false);
-  await service.save('p1', later.version, { publishedAt: NOW });
+  await service.save('p1', later.version, { publishedAt: NOW }, PUBLISHER);
   assert.deepEqual(posts.held.get('p1').announcedAt, NOW);
 });
 
@@ -206,9 +209,9 @@ test('a page moved without a redirect leaves none', async () => {
     undefined,
     { record: async (redirect) => void written.push(redirect) },
   );
-  await service.update('g1', 1, { handle: 'who', createRedirect: false });
+  await service.update('g1', 1, { handle: 'who', createRedirect: false }, undefined, PUBLISHER);
   assert.equal(written.length, 0);
-  await service.update('g1', 2, { handle: 'us' });
+  await service.update('g1', 2, { handle: 'us' }, undefined, PUBLISHER);
   assert.equal(written.length, 1);
 });
 
@@ -230,7 +233,7 @@ test('a comment count is read once per blog, and absent where nothing counts', a
 
 test('deleting a page or a post is announced, drafts included', async () => {
   const { service, sent } = build();
-  await service.delete('p1');
+  await service.delete('p1', PUBLISHER);
   const post = sent.find((event) => event.type === 'content.blog_post.deleted').payload;
   assert.deepEqual([post.postId, post.handle, post.blogId, post.wasVisible], ['p1', 'one', 'b1', false]);
 
@@ -239,7 +242,7 @@ test('deleting a page or a post is announced, drafts included', async () => {
     table([{ id: 'g1', title: 'About', handle: 'about', body: '', status: 'draft', version: 1 }]),
     { emit: async (type, payload) => void events.push({ type, payload }), recordTimeline: async () => {} },
   );
-  await pages.delete('g1');
+  await pages.delete('g1', PUBLISHER);
   assert.deepEqual(events, [
     { type: 'content.page.deleted', payload: { pageId: 'g1', handle: 'about', wasVisible: false } },
   ]);
@@ -250,14 +253,14 @@ const LATER = new Date('2026-04-01T09:00:00Z');
 test('hiding a scheduled page takes its schedule away, and hiding a scheduled post does too', async () => {
   const pages = table([row({ id: 'g1', scheduledAt: LATER, version: 3 }), row({ id: 'g2', scheduledAt: null })]);
   const service = new PageService(pages, { emit: async () => {}, recordTimeline: async () => {}, now: () => NOW });
-  const result = await service.bulk('unpublish', ['g1', 'g2']);
+  const result = await service.bulk('unpublish', ['g1', 'g2'], PUBLISHER);
   assert.deepEqual([result.succeeded, result.failed], [['g1', 'g2'], []]);
   assert.deepEqual([pages.held.get('g1').status, pages.held.get('g1').scheduledAt], ['draft', null]);
   assert.equal(pages.held.get('g2').version, 1, 'a page with nothing to undo is not written');
 
   // A scheduled post is `published` with a date to come; hidden, it keeps neither.
   const { service: posts, posts: held } = build([row({ status: 'published', publishedAt: LATER })]);
-  await posts.bulk('unpublish', ['p1']);
+  await posts.bulk('unpublish', ['p1'], [], PUBLISHER);
   assert.deepEqual([held.held.get('p1').status, held.held.get('p1').publishedAt], ['draft', null]);
 });
 
@@ -269,8 +272,12 @@ test('restoring a version never publishes a post and never moves its date', asyn
   ]) {
     const { service, posts, versions } = build([row({ status, publishedAt, handle: 'kept' })]);
     versions.push({ id: 'old', postId: 'p1', postVersion: 1, title: 'Before', body: '<p>before</p>', excerpt: null });
-    // Even somebody who may not publish may put wording back.
-    const restored = await service.restoreRevision('p1', 'old', { userId: 'u1', canPublish: false });
+    const writer = { userId: 'u1', canPublish: false };
+    // Wording put back on the site is wording published.
+    if (status === 'published') {
+      await assert.rejects(service.restoreRevision('p1', 'old', writer), { status: 403 });
+    }
+    const restored = await service.restoreRevision('p1', 'old', status === 'draft' ? writer : PUBLISHER);
     assert.equal(restored.title, 'Before');
     const now = posts.held.get('p1');
     assert.deepEqual([now.status, now.publishedAt, now.handle], [status, publishedAt, 'kept']);
@@ -281,7 +288,7 @@ test('an excerpt keeps what the editor offers it, and still nothing that runs', 
   const { service, posts } = build();
   await service.save('p1', 1, {
     excerpt: '<p style="text-align: center"><span style="color: #ff0000">a</span></p><script>x</script>',
-  });
+  }, PUBLISHER);
   assert.equal(
     posts.held.get('p1').excerpt,
     '<p style="text-align: center"><span style="color: #ff0000">a</span></p>',
@@ -299,28 +306,28 @@ test('a post with nothing in it is not made visible: create, save, schedule, bul
     row({ id: 'p4', handle: 'four', status: 'published', publishedAt: NOW }),
     row({ id: 'p5', handle: 'five', body: '', image: { fileId: 'f1', url: '/a.png', alt: '' } }),
   ]);
-  await assert.rejects(service.create({ title: 'New', body: '<p>&nbsp;</p>', status: 'published' }), empty);
-  await assert.rejects(service.save('p1', 1, { status: 'published' }), empty);
+  await assert.rejects(service.create({ title: 'New', body: '<p>&nbsp;</p>', status: 'published' }, PUBLISHER), empty);
+  await assert.rejects(service.save('p1', 1, { status: 'published' }, PUBLISHER), empty);
   await assert.rejects(
-    service.save('p1', 1, { status: 'published', publishedAt: new Date('2026-04-01T00:00:00Z') }),
+    service.save('p1', 1, { status: 'published', publishedAt: new Date('2026-04-01T00:00:00Z') }, PUBLISHER),
     empty,
   );
-  await assert.rejects(service.save('p4', 1, { body: '' }), empty);
+  await assert.rejects(service.save('p4', 1, { body: '' }, PUBLISHER), empty);
 
-  const { succeeded, failed } = await service.bulk('publish', ['p1', 'p2', 'p5']);
+  const { succeeded, failed } = await service.bulk('publish', ['p1', 'p2', 'p5'], [], PUBLISHER);
   assert.deepEqual(succeeded, ['p2', 'p5'], 'a picture is something to see, in the text or above it');
-  await assert.rejects(service.save('p5', 2, { image: null }), empty);
+  await assert.rejects(service.save('p5', 2, { image: null }, PUBLISHER), empty);
   assert.deepEqual(failed.map(({ id, reason }) => [id, reason]), [['p1', 'cms.body.required']]);
 
   // One that was already out there empty can still be renamed, and hidden.
-  await service.save('p3', 1, { title: 'Renamed' });
+  await service.save('p3', 1, { title: 'Renamed' }, PUBLISHER);
   assert.equal(posts.held.get('p3').status, 'published');
-  await service.save('p3', 2, { status: 'draft' });
-  await assert.rejects(service.save('p3', 3, { status: 'published' }), empty);
+  await service.save('p3', 2, { status: 'draft' }, PUBLISHER);
+  await assert.rejects(service.save('p3', 3, { status: 'published' }, PUBLISHER), empty);
 
   // An empty version cannot be put back in front of readers either.
   versions.push({ id: 'old', title: 'Old', body: '', excerpt: null, postVersion: 1 });
-  await assert.rejects(service.restoreRevision('p4', 'old'), empty);
+  await assert.rejects(service.restoreRevision('p4', 'old', PUBLISHER), empty);
 });
 
 test('a page follows the same rule', async () => {
@@ -331,7 +338,7 @@ test('a page follows the same rule', async () => {
   const service = new PageService(pages, {
     now: () => NOW, emit: async () => {}, recordTimeline: async () => {},
   });
-  await assert.rejects(service.setStatus('g1', 1, 'published'), empty);
-  await assert.rejects(service.schedule('g1', 1, new Date('2030-01-01T00:00:00Z')), empty);
-  assert.equal((await service.bulk('publish', ['g1'])).failed[0].reason, 'cms.body.required');
+  await assert.rejects(service.setStatus('g1', 1, 'published', PUBLISHER), empty);
+  await assert.rejects(service.schedule('g1', 1, new Date('2030-01-01T00:00:00Z'), PUBLISHER), empty);
+  assert.equal((await service.bulk('publish', ['g1'], PUBLISHER)).failed[0].reason, 'cms.body.required');
 });

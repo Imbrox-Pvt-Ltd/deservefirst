@@ -13,6 +13,9 @@ import { FileDelivery, FileService, createServingGate, withCurrentVersions } fro
 import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
 import { fileIdOfKey } from '../../../../dist/modules/files/domain/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const png = (width, height, tail = '') => {
   const head = Buffer.alloc(33);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
@@ -77,7 +80,7 @@ test('a failed row leaves no bytes behind', async () => {
 test('replacing keeps the address and changes only its version', async () => {
   const { service, events } = setup();
   const before = await service.upload({ name: 'a.png', body: png(1, 1) });
-  const after = await service.replace(before.id, png(5, 4));
+  const after = await service.replace(before.id, png(5, 4), undefined, PUBLISHER);
   assert.equal(after.url.split('?')[0], before.url.split('?')[0]);
   assert.notEqual(after.url, before.url);
   assert.deepEqual([after.width, after.height], [5, 4]);
@@ -89,26 +92,26 @@ test('a replacement of another type, or one that lost a race, changes nothing', 
   const file = await service.upload({ name: 'a.png', body: png(1, 1) });
   const held = () => String(objects.get(file.storageKey));
   const original = held();
-  await assert.rejects(service.replace(file.id, Buffer.from('GIF89a\x02\0\x02\0\0\0', 'latin1')), /same type/);
+  await assert.rejects(service.replace(file.id, Buffer.from('GIF89a\x02\0\x02\0\0\0', 'latin1'), undefined, PUBLISHER), /same type/);
   // Text is storable, only not in place of a picture, and the refusal says so.
-  await assert.rejects(service.replace(file.id, Buffer.from('notes')), (error) => error.reason === 'files.error.sameType');
-  await assert.rejects(service.replace(file.id, png(2, 2), 7), (error) => error.status === 409);
+  await assert.rejects(service.replace(file.id, Buffer.from('notes'), undefined, PUBLISHER), (error) => error.reason === 'files.error.sameType');
+  await assert.rejects(service.replace(file.id, png(2, 2), 7, PUBLISHER), (error) => error.status === 409);
   files.raced = true;
-  await assert.rejects(service.replace(file.id, png(2, 2)), (error) => error.status === 409);
+  await assert.rejects(service.replace(file.id, png(2, 2), undefined, PUBLISHER), (error) => error.status === 409);
   files.raced = false;
   files.fail = true;
-  await assert.rejects(service.replace(file.id, png(2, 2)), /database down/);
+  await assert.rejects(service.replace(file.id, png(2, 2), undefined, PUBLISHER), /database down/);
   assert.equal(held(), original);
 });
 
 test('a rename changes the name and nothing an address depends on', async () => {
   const { service, objects } = setup();
   const file = await service.upload({ name: 'a.png', body: png(1, 1) });
-  const renamed = await service.describe(file.id, { name: 'b' }, 1);
+  const renamed = await service.describe(file.id, { name: 'b' }, 1, PUBLISHER);
   assert.equal(renamed.name, 'b.png');
   assert.equal(renamed.url, file.url);
   assert.deepEqual([...objects.keys()], [file.storageKey]);
-  await assert.rejects(service.describe(file.id, { name: 'c' }, 1), (error) => error.status === 409);
+  await assert.rejects(service.describe(file.id, { name: 'c' }, 1, PUBLISHER), (error) => error.status === 409);
 });
 
 test('the quota counts what a replacement gives back', async () => {
@@ -116,24 +119,24 @@ test('the quota counts what a replacement gives back', async () => {
   const { service } = setup({ quota: one + 10 });
   const file = await service.upload({ name: 'a.png', body: png(1, 1) });
   await assert.rejects(service.upload({ name: 'b.png', body: png(1, 1) }), /no room/);
-  await service.replace(file.id, png(2, 2, '12345'));
-  await assert.rejects(service.replace(file.id, png(2, 2, 'x'.repeat(50))), /no room/);
+  await service.replace(file.id, png(2, 2, '12345'), undefined, PUBLISHER);
+  await assert.rejects(service.replace(file.id, png(2, 2, 'x'.repeat(50)), undefined, PUBLISHER), /no room/);
 });
 
 test('a bulk delete reports each file, and one missing does not keep the rest', async () => {
   const { service } = setup();
   const a = await service.upload({ name: 'a.png', body: png(1, 1) });
   const b = await service.upload({ name: 'b.png', body: png(1, 1) });
-  assert.deepEqual(await service.removeMany([a.id, 'gone', b.id]), { deleted: [a.id, b.id], failed: ['gone'] });
-  await assert.rejects(service.removeMany(Array(101).fill('x')), /100 files/);
+  assert.deepEqual(await service.removeMany([a.id, 'gone', b.id], PUBLISHER), { deleted: [a.id, b.id], failed: ['gone'] });
+  await assert.rejects(service.removeMany(Array(101).fill('x'), PUBLISHER), /100 files/);
 });
 
 test('usage is matched to the file it names', async () => {
-  const usage = [{ kind: 'post', find: async (_store, files) => files.map((file) => ({ kind: 'post', id: 'p', parentId: 'b', title: 'T', file })).slice(0, 1) }];
+  const usage = [{ kind: 'post', find: async (_store, files) => files.map((file) => ({ kind: 'post', id: 'p', parentId: 'b', title: 'T', reach: 'live', file })).slice(0, 1) }];
   const { service } = setup({ usage });
   const a = await service.upload({ name: 'a.png', body: png(1, 1) });
   const b = await service.upload({ name: 'b.png', body: png(1, 1) });
-  const found = await service.usage([a.id, b.id]);
+  const found = await service.usage([a.id, b.id], PUBLISHER);
   assert.deepEqual(found.map((entry) => entry.usedIn.length), [1, 0]);
   assert.equal('file' in found[0].usedIn[0], false);
 });

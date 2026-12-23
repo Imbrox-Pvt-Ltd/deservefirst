@@ -117,9 +117,11 @@ test('a writer is offered what a writer can use, even in a store that sells', ()
 
   const rows = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV].map((entry) => entry.id);
   const closed = closedSettings(author);
-  assert.deepEqual(rows.filter((id) => !closed.includes(id)), ['policies']);
+  assert.deepEqual(rows.filter((id) => !closed.includes(id)), [], 'a policy is public once saved, so not a writer’s');
+  const editor = [...author, 'content.publish'];
+  assert.deepEqual(rows.filter((id) => !closedSettings(editor).includes(id)), ['policies']);
   const available = new Set(everything);
-  assert.equal(settingsEntry('acme', author, available), '/store/acme/settings/policies');
+  assert.equal(settingsEntry('acme', editor, available), '/store/acme/settings/policies');
   assert.equal(settingsEntry('acme', ['store.settings.read'], available), '/store/acme/settings/general');
   assert.equal(settingsEntry('acme', ['store.read'], available), null, 'nothing to open is no row');
   assert.equal(settingsEntry('acme', ['payments.read'], available), null, 'nor is a module the store lacks');

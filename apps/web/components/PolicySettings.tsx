@@ -215,6 +215,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       <TranslationsEditorPanel
                         translations={translations[policy.policyType]!}
                         emptyKey="policy.translations.none"
+                        readOnly={!canManage}
                         labelFor={(field) => t(`settings.policies.field.${field}`)}
                         read={(locale) => readPolicyTranslations(policy.policyType, locale)}
                         save={(locale, values) =>

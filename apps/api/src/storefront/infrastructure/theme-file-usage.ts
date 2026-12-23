@@ -62,7 +62,7 @@ export class ThemeFileUsageSource implements UsageSource {
 
       for (const file of named) {
         if (wanted && !wanted.has(file)) continue;
-        found.push({ kind: this.kind, id: theme.id, parentId: null, title: theme.name, file });
+        found.push({ kind: this.kind, id: theme.id, parentId: null, title: theme.name, reach: 'always', file });
       }
     }
     return found;

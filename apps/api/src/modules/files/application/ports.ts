@@ -6,6 +6,7 @@
  * unlimited, no usage source reports nothing used. Layer: application.
  */
 
+import type { Reach } from '../../../core/entity-toolkit';
 import type { FocalPoint, ImageVariant } from '../domain';
 
 /** Something that can make a sized copy of an image. */
@@ -38,6 +39,8 @@ export interface FileUsage {
   /** What the admin address needs besides the id: a post's blog, an entry's definition. */
   readonly parentId: string | null;
   readonly title: string;
+  /** Whether readers see it there. A draft that shows a file shows it to nobody. */
+  readonly reach: Reach;
 }
 
 export interface FoundUsage extends FileUsage {
