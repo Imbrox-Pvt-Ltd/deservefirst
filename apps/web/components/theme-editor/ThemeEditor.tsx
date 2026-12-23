@@ -125,11 +125,22 @@ export function ThemeEditor(props: ThemeEditorProps) {
   };
 
   const edit = async (path: string, action: Readonly<Record<string, unknown>>) => {
-    const before = new Set(documents[path]?.sections.map((section) => section.id));
+    const key = (sectionId: string, blockId: string | null) => `${sectionId}/${blockId ?? ''}`;
+    const before = new Set(
+      documents[path]?.sections.flatMap((section) => [
+        key(section.id, null),
+        ...section.blocks.map((block) => key(section.id, block.id)),
+      ]),
+    );
     const sections = await editor.edit(path, action);
     // What was just added is what the merchant wants to fill in next.
-    const added = sections?.find((section) => !before.has(section.id));
-    if (added) setSelection({ path, sectionId: added.id, blockId: null });
+    for (const section of sections ?? []) {
+      const parts = [null, ...section.blocks.map((block) => block.id)];
+      const added = parts.find((blockId) => !before.has(key(section.id, blockId)));
+      if (added === undefined) continue;
+      setSelection({ path, sectionId: section.id, blockId: added });
+      return;
+    }
   };
 
   const onPick = useCallback(

@@ -7,8 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EditorService, InMemoryDraftStore, keepInPreview } from '../../../dist/storefront/application/index.js';
+import { EditorService, baseVersionOf, InMemoryDraftStore, keepInPreview } from '../../../dist/storefront/application/index.js';
 import {
+  TEMPLATE_MODULES,
   applyEdit,
   contentLookup,
   createLookupBudget,
@@ -19,6 +20,7 @@ import {
   signPreview,
   suffixesFor,
   templateSuffixFrom,
+  templatesInOrder,
 } from '../../../dist/storefront/domain/index.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
 
@@ -194,4 +196,34 @@ test('content by handle is loaded once and counted against the budget', async ()
   assert.equal(await posts['news/third'], null, 'past the budget nothing is loaded');
   assert.deepEqual(asked, ['news/first-post', 'news/missing']);
   assert.equal(posts.then, undefined);
+});
+
+test('templates come in the order merchants look for them, alternates after their default', () => {
+  const paths = ['404.liquid', 'article.long.json', 'article.json', 'cart.json', 'page.json', 'product.json', 'index.json'];
+  const order = (offered) => templatesInOrder(paths.map((path) => `templates/${path}`), offered).map((path) => path.slice(10));
+  assert.deepEqual(order(), ['index.json', 'product.json', 'page.json', 'cart.json', 'article.json', 'article.long.json', '404.liquid']);
+
+  const off = new Set(['catalog', 'checkout']);
+  assert.deepEqual(
+    order((type) => !off.has(TEMPLATE_MODULES[type])),
+    ['index.json', 'page.json', 'article.json', 'article.long.json', '404.liquid'],
+  );
+});
+
+test('a tab opened before a save cannot edit what was saved after it', async () => {
+  const drafts = new InMemoryDraftStore();
+  const source = new InMemoryThemeSource({ 'templates/index.json': serialiseTemplate(template()) });
+  const service = new EditorService(drafts, () => `s${++id}`);
+  const session = (versionRef) => ({ themeId: 't', source, schemas, baseVersion: baseVersionOf(versionRef) });
+  const opened = await service.open(session('v_00000010aaaaaaaa'), 'templates/index.json');
+
+  const change = { action: { kind: 'remove_section', sectionId: 'text' }, expectedVersion: opened.version };
+  await assert.rejects(service.edit(session('v_00000020aaaaaaaa'), 'templates/index.json', change), { code: 'conflict' });
+  await service.edit(session('v_00000010aaaaaaaa'), 'templates/index.json', change);
+});
+
+test('a template written in code is refused as an edit, not parsed as sections', async () => {
+  const source = new InMemoryThemeSource({ 'templates/index.liquid': '<h1>{{ shop.name | escape }}</h1>' });
+  const service = new EditorService(new InMemoryDraftStore(), () => 'x');
+  await assert.rejects(service.open({ themeId: 't', source, schemas }, 'templates/index.liquid'), /is code/);
 });

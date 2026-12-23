@@ -8,5 +8,5 @@
 {%- assign month = month_key | t -%}
 {%- assign day = date | date: '%-d' -%}
 {%- assign year = date | date: '%Y' -%}
-<time datetime="{{ date | date: '%Y-%m-%dT%H:%M:%SZ' }}">{{ 'dates.long' | t: day: day, month: month, year: year }}</time>
+<time datetime="{{ date | escape }}">{{ 'dates.long' | t: day: day, month: month, year: year }}</time>
 {%- endif -%}
