@@ -123,7 +123,7 @@ CREATE TABLE pages_timeline (
 );
 
 CREATE TABLE stores (
-  id TEXT PRIMARY KEY, handle TEXT, base_currency TEXT
+  id TEXT PRIMARY KEY, handle TEXT, base_currency TEXT, status TEXT
 );
 
 -- Batch 36: the checkout, for the gift-card write.

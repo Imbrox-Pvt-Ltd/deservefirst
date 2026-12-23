@@ -138,7 +138,7 @@ CREATE TABLE `pages_timeline` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `stores` (
-  `id` VARCHAR(64) PRIMARY KEY, `handle` TEXT, `base_currency` TEXT
+  `id` VARCHAR(64) PRIMARY KEY, `handle` TEXT, `base_currency` TEXT, `status` TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `checkouts` (

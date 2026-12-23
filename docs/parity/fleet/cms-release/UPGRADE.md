@@ -1,0 +1,77 @@
+# Upgrading to the CMS release
+
+Back up the database first: MySQL does not roll schema changes back. Set
+`DATABASE_URL`, build the API, and run every command from the repository root.
+`P` stands for `node tools/platform-cli/bin/platform.mjs`.
+
+## A database made by `db:sync`
+
+It already has everything in 0001 and 0002. Record those two, then migrate:
+
+```
+P migrate:mark 0001
+P migrate:mark 0002
+P migrate            # applies 0003 to 0009
+P migrate:status     # nine applied, none changed or missing
+```
+
+Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
+changes nothing that matters: add the marks and run it again.
+
+**Nobody loses a feature.** 0003 records every module as public when the
+database already has stores, and a module that was switched off stays off.
+
+Do not use `db:sync` for this upgrade. It builds the same tables but records no
+release states, and commerce with no recorded state is off for every store. If
+it was used, run `P module:enable <module>` for each one, in the reverse of the
+order under "Release setup".
+
+### Then, once
+
+- **Files.** Content now needs the file library, and the switches enforce it. A
+  store that turned files off earlier keeps its pages and posts but cannot
+  choose images. Find such stores and turn files on:
+  ```
+  SELECT store_id FROM store_module_states WHERE module_id = 'files' AND enabled = 0;
+  P module:enable files --store=<handle>
+  ```
+- **Installed starter themes.** Older copies print titles and search terms
+  unescaped. A store serves its own copy, so new code alone does not fix it:
+  ```
+  P theme:upgrade-starter            # reports, changes nothing
+  P theme:upgrade-starter --write    # [--store=<id>] for one store
+  ```
+  A file somebody edited is left alone, and each line to change is listed.
+- **Menus.** New stores get a main menu and a footer menu. Existing stores do
+  not: add menus with the handles `main-menu` and `footer` under Content, Menus.
+  Until then the Folio theme shows Home and the main blog.
+
+## A new install
+
+```
+P migrate            # applies 0001 to 0009 on an empty database
+```
+
+No marks and no `db:sync`. Pages, blogs, files and the online store are on.
+Commerce, apps and the developer tools are off until an operator releases them.
+A store created through the normal screens opens with the Folio theme and both
+menus. Folio is read from `tools/platform-cli/blog-theme`, so deploy that folder
+or point `DF_DEFAULT_THEME` at a copy.
+
+`P seed` is for development only.
+
+## Release setup: publishing only
+
+A new install is already set up this way. On an upgraded one, turn commerce off
+in this order, because nothing may stay on without what it needs:
+
+```
+for m in orders catalog catalogs inventory checkout payments delivery discounts gift-cards customers; do
+  P module:disable $m --reason="Publishing-only release"
+done
+P module:states
+```
+
+An operator can do the same at `/platform/modules`, and can release a module to
+selected stores there. Turning a module off hides it and closes its addresses;
+its data stays. To bring commerce back, run `module:enable` in the reverse order.
