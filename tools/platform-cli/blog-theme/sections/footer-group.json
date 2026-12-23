@@ -1,0 +1,29 @@
+{
+  "type": "footer",
+  "name": "t:groups.footer",
+  "sections": {
+    "footer": {
+      "type": "footer",
+      "settings": {},
+      "blocks": {
+        "about": {
+          "type": "text",
+          "settings": {}
+        },
+        "menu": {
+          "type": "menu",
+          "settings": {
+            "menu": "footer"
+          }
+        }
+      },
+      "block_order": [
+        "about",
+        "menu"
+      ]
+    }
+  },
+  "order": [
+    "footer"
+  ]
+}

@@ -20,4 +20,4 @@
   <li data-fact="currency">{{ shop.currency }}</li>
 </ul>
 
-<p><a href="{{ routes.collections_url }}">Browse the collections</a></p>
+{% if routes.collections_url %}<p><a href="{{ routes.collections_url }}">Browse the collections</a></p>{% endif %}

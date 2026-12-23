@@ -1,0 +1,18 @@
+{% comment %}
+  Folio · sections/main-404.liquid
+  A dead end with two ways out: the home page and search.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="wrap wrap--text not-found">
+  <h1>{{ 'not_found.title' | t }}</h1>
+  <p>{{ 'not_found.text' | t }}</p>
+  <form class="search__form" action="{{ routes.search_url }}" method="get" role="search">
+    <label class="visually-hidden" for="missing-q">{{ 'general.search.label' | t }}</label>
+    <input id="missing-q" type="search" name="q" placeholder="{{ 'general.search.placeholder' | t | escape }}">
+    <button type="submit">{{ 'general.search.submit' | t }}</button>
+  </form>
+  <p><a href="{{ routes.root_url }}">{{ 'not_found.home' | t }}</a></p>
+</div>
+{% schema %}
+{ "name": "t:sections.main_404", "tag": "section", "class": "section section--main", "limit": 1, "enabled_on": { "templates": ["404"] }, "settings": [] }
+{% endschema %}

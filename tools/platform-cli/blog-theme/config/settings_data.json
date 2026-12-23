@@ -1,0 +1,12 @@
+{
+  "current": {
+    "color_background": "#ffffff",
+    "color_text": "#17202e",
+    "color_accent": "#0a6650",
+    "color_on_accent": "#ffffff",
+    "heading_font": "serif",
+    "body_font": "sans",
+    "text_size": 18,
+    "page_width": 1080
+  }
+}

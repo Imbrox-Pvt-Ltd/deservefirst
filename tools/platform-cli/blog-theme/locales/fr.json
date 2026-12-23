@@ -1,0 +1,149 @@
+{
+  "general": {
+    "accessibility": {
+      "skip": "Aller au contenu",
+      "new_window": "(ouvre une nouvelle fenêtre)"
+    },
+    "meta": {
+      "tagged": "étiquette {{ tags }}",
+      "page": "page {{ page }}"
+    },
+    "menu": {
+      "toggle": "Menu",
+      "main": "Menu principal",
+      "home": "Accueil",
+      "overview": "Tout voir : {{ title }}"
+    },
+    "language": {
+      "label": "Langue",
+      "submit": "Changer de langue"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "page": "Page {{ page }}"
+    },
+    "search": {
+      "title": "Recherche",
+      "title_for": "Recherche : {{ terms }}",
+      "label": "Rechercher sur ce site",
+      "placeholder": "Que cherchez-vous ?",
+      "submit": "Rechercher",
+      "results": {
+        "one": "1 résultat pour « {{ terms }} »",
+        "other": "{{ count }} résultats pour « {{ terms }} »",
+        "zero": "Aucun résultat pour « {{ terms }} ». Essayez avec moins de mots ou d’autres mots."
+      },
+      "kinds": {
+        "article": "Article",
+        "page": "Page",
+        "product": "Produit"
+      }
+    }
+  },
+  "dates": {
+    "long": "{{ day }} {{ month }} {{ year }}",
+    "months": {
+      "m1": "janvier",
+      "m2": "février",
+      "m3": "mars",
+      "m4": "avril",
+      "m5": "mai",
+      "m6": "juin",
+      "m7": "juillet",
+      "m8": "août",
+      "m9": "septembre",
+      "m10": "octobre",
+      "m11": "novembre",
+      "m12": "décembre"
+    }
+  },
+  "sections": {
+    "featured_posts": {
+      "heading": "Derniers articles",
+      "view_all": "Tous les articles"
+    }
+  },
+  "blog": {
+    "feed": "Suivre ce blog par flux",
+    "filter": "Filtrer par étiquette",
+    "all_posts": "Tous les articles",
+    "empty": "Aucun article pour le moment. Les nouveaux textes apparaîtront ici.",
+    "empty_tag": "Aucun article avec cette étiquette."
+  },
+  "article": {
+    "by": "Par {{ author }}",
+    "tags": "Étiquettes",
+    "more": "Autres articles",
+    "previous": "Article précédent",
+    "next": "Article suivant",
+    "share": {
+      "heading": "Partager",
+      "copy": "Copier le lien",
+      "copied": "Lien copié",
+      "email": "E-mail"
+    }
+  },
+  "comments": {
+    "heading": "Commentaires",
+    "count": {
+      "one": "1 commentaire",
+      "other": "{{ count }} commentaires"
+    },
+    "leave": "Laisser un commentaire",
+    "body": "Commentaire",
+    "submit": "Publier le commentaire",
+    "email_private": "(jamais publiée)",
+    "moderated": "Les commentaires sont relus avant d’être publiés.",
+    "success": "Votre commentaire a été publié.",
+    "success_moderated": "Merci. Votre commentaire apparaîtra après relecture."
+  },
+  "forms": {
+    "name": "Nom",
+    "email": "Adresse e-mail",
+    "message": "Message",
+    "optional": "(facultatif)",
+    "error_heading": "Veuillez vérifier les points suivants :",
+    "errors": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "author": "Saisissez votre nom.",
+      "body": "Rédigez un message."
+    },
+    "contact": {
+      "submit": "Envoyer le message",
+      "success": "Votre message a été envoyé. Nous vous répondrons par e-mail."
+    }
+  },
+  "newsletter": {
+    "heading": "Recevez les nouveaux articles par e-mail",
+    "text": "Laissez votre adresse et nous vous écrirons dès qu’il y a du nouveau.",
+    "placeholder": "vous@exemple.com",
+    "submit": "S’abonner",
+    "success": "Merci, votre adresse a bien été reçue.",
+    "message": "Inscription à la newsletter"
+  },
+  "not_found": {
+    "title": "Cette page n’existe pas",
+    "text": "L’adresse est peut-être erronée, ou la page a été déplacée. Recherchez-la ici :",
+    "home": "Aller à la page d’accueil"
+  },
+  "password": {
+    "title": "Ouverture prochaine",
+    "text": "Ce site n’est pas encore ouvert. Merci de revenir plus tard."
+  },
+  "products": {
+    "collections": "Collections",
+    "empty": "Rien ici pour le moment.",
+    "option": "Option",
+    "quantity": "Quantité",
+    "add": "Ajouter au panier"
+  },
+  "cart": {
+    "title": "Panier",
+    "empty": "Votre panier est vide.",
+    "total": "Total",
+    "update": "Mettre à jour le panier",
+    "checkout": "Passer la commande"
+  }
+}

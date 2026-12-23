@@ -1,0 +1,15 @@
+{% comment %}
+  Folio · snippets/share-links.liquid
+  Share by link, email and two networks. No third-party script. Parameters: url, title.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="share">
+  <h2 class="share__title">{{ 'article.share.heading' | t }}</h2>
+  <ul>
+    <li><button type="button" class="share__copy" data-copy="{{ url | escape }}" data-copied="{{ 'article.share.copied' | t | escape }}" hidden>{{ 'article.share.copy' | t }}</button></li>
+    <li><a href="mailto:?subject={{ title | url_encode | replace: '+', '%20' }}&amp;body={{ url | url_encode }}">{{ 'article.share.email' | t }}</a></li>
+    <li><a href="https://www.facebook.com/sharer/sharer.php?u={{ url | url_encode }}" target="_blank" rel="noopener">Facebook<span class="visually-hidden"> {{ 'general.accessibility.new_window' | t }}</span></a></li>
+    <li><a href="https://www.linkedin.com/sharing/share-offsite/?url={{ url | url_encode }}" target="_blank" rel="noopener">LinkedIn<span class="visually-hidden"> {{ 'general.accessibility.new_window' | t }}</span></a></li>
+  </ul>
+  <p class="visually-hidden" role="status" data-copy-status></p>
+</div>

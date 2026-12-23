@@ -1,0 +1,57 @@
+{% comment %}
+  Folio · sections/article-comments.liquid
+  What readers said, and the form to add to it. Shown only while the blog takes comments.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign open = article.comments_enabled -%}
+{%- if open == false and blog.comments_enabled %}{% assign open = true %}{% endif -%}
+{%- assign comments = article.comments -%}
+{%- if open or comments.size > 0 %}
+<div class="wrap wrap--text comments" id="comments">
+  <h2>{% if comments.size > 0 %}{{ 'comments.count' | t: count: comments.size }}{% else %}{{ 'comments.heading' | t }}{% endif %}</h2>
+  {%- if comments.size > 0 %}
+  {%- assign page_size = section.settings.page_size %}
+  {% paginate comments by page_size %}
+  <ol class="comments__list">
+    {%- for comment in comments %}
+    <li id="comment-{{ comment.id }}">
+      <p class="comments__meta"><strong>{{ comment.author | escape }}</strong> {% render 'date', date: comment.created_at %}</p>
+      <div class="rte">{{ comment.content }}</div>
+    </li>
+    {%- endfor %}
+  </ol>
+  {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+  {%- endif %}
+  {%- if open %}
+  <h3 id="comment-form">{{ 'comments.leave' | t }}</h3>
+  {%- form 'new_comment', article, class: 'form' %}
+    {%- if form.type == 'new_comment' %}
+      {%- if blog.moderated %}{% assign success = 'comments.success_moderated' | t %}{% else %}{% assign success = 'comments.success' | t %}{% endif %}
+      {% render 'form-status', form: form, success: success, id: section.id %}
+    {%- endif %}
+    {%- if blog.moderated %}<p class="field__hint">{{ 'comments.moderated' | t }}</p>{% endif %}
+    <p class="field"><label for="comment-author">{{ 'forms.name' | t }}</label>
+      <input id="comment-author" type="text" name="author" autocomplete="name" required value="{% if form.errors %}{{ form.author | escape }}{% endif %}"></p>
+    <p class="field"><label for="comment-email">{{ 'forms.email' | t }} <span class="field__hint">{{ 'comments.email_private' | t }}</span></label>
+      <input id="comment-email" type="email" name="email" autocomplete="email" required value="{% if form.errors %}{{ form.email | escape }}{% endif %}"></p>
+    <p class="field"><label for="comment-body">{{ 'comments.body' | t }}</label>
+      <textarea id="comment-body" name="body" rows="5" required>{% if form.errors %}{{ form.body | escape }}{% endif %}</textarea></p>
+    <p><button type="submit">{{ 'comments.submit' | t }}</button></p>
+  {%- endform %}
+  {%- endif %}
+</div>
+{%- endif %}
+{% schema %}
+{
+  "name": "t:sections.article_comments",
+  "tag": "section",
+  "class": "section section--rule",
+  "limit": 1,
+  "enabled_on": { "templates": ["article"] },
+  "settings": [
+    { "type": "range", "id": "page_size", "label": "t:settings.comments_per_page", "min": 5, "max": 50, "step": 5, "default": 20 }
+  ],
+  "presets": [{ "name": "t:sections.article_comments" }]
+}
+{% endschema %}

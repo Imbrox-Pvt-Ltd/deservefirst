@@ -1,0 +1,18 @@
+{% comment %}
+  Folio · sections/main-list-collections.liquid
+  Every collection. Reached only where the site sells something.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="wrap">
+  <h1>{{ 'products.collections' | t }}</h1>
+  <ul class="product-list">
+    {%- for collection in collections %}
+    <li><a href="{{ collection.url }}">{{ collection.title | escape }}</a></li>
+    {%- else %}
+    <li class="empty">{{ 'products.empty' | t }}</li>
+    {%- endfor %}
+  </ul>
+</div>
+{% schema %}
+{ "name": "t:sections.main_list_collections", "tag": "section", "class": "section section--main", "limit": 1, "enabled_on": { "templates": ["list-collections"] }, "settings": [] }
+{% endschema %}

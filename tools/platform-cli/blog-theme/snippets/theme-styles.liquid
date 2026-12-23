@@ -1,0 +1,23 @@
+{% comment %}
+  Folio · snippets/theme-styles.liquid
+  The merchant's colours, type and width, as custom properties the stylesheet reads.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- liquid
+  assign heading = settings.heading_font | default: 'serif'
+  assign body = settings.body_font | default: 'sans'
+  assign serif = 'Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif'
+  assign sans = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+-%}
+{% style %}
+:root {
+  --color-background: {{ settings.color_background | default: '#ffffff' }};
+  --color-text: {{ settings.color_text | default: '#17202e' }};
+  --color-accent: {{ settings.color_accent | default: '#0a6650' }};
+  --color-on-accent: {{ settings.color_on_accent | default: '#ffffff' }};
+  --font-heading: {% if heading == 'serif' %}{{ serif }}{% else %}{{ sans }}{% endif %};
+  --font-body: {% if body == 'serif' %}{{ serif }}{% else %}{{ sans }}{% endif %};
+  --text-size: {{ settings.text_size | default: 18 }}px;
+  --page-width: {{ settings.page_width | default: 1080 }}px;
+}
+{% endstyle %}

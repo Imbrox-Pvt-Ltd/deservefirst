@@ -1,0 +1,23 @@
+{% comment %}
+  Folio · sections/main-collection.liquid
+  A collection's products. Reached only where the site sells something.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign products = collection.products -%}
+<div class="wrap">
+  <h1>{{ collection.title | escape }}</h1>
+  {%- if collection.description != blank %}<div class="rte">{{ collection.description }}</div>{% endif %}
+  {% paginate products by 24 %}
+  <ul class="product-list">
+    {%- for product in products %}
+    <li><a href="{{ product.url }}">{{ product.title | escape }}</a> <span>{{ product.price | money }}</span></li>
+    {%- else %}
+    <li class="empty">{{ 'products.empty' | t }}</li>
+    {%- endfor %}
+  </ul>
+  {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+</div>
+{% schema %}
+{ "name": "t:sections.main_collection", "tag": "section", "class": "section section--main", "limit": 1, "enabled_on": { "templates": ["collection"] }, "settings": [] }
+{% endschema %}

@@ -1,0 +1,50 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-article",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "image": {
+          "type": "image",
+          "settings": {}
+        },
+        "content": {
+          "type": "content",
+          "settings": {}
+        },
+        "tags": {
+          "type": "tags",
+          "settings": {}
+        },
+        "share": {
+          "type": "share",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "image",
+        "content",
+        "tags",
+        "share"
+      ]
+    },
+    "navigation": {
+      "type": "article-navigation",
+      "settings": {}
+    },
+    "comments": {
+      "type": "article-comments",
+      "settings": {}
+    }
+  },
+  "order": [
+    "main",
+    "navigation",
+    "comments"
+  ]
+}

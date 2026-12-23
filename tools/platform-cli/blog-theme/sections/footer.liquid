@@ -1,0 +1,85 @@
+{% comment %}
+  Folio · sections/footer.liquid
+  Menus, a few words, and a newsletter form, in the order the merchant puts them.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="site-footer wrap">
+  {%- if section.blocks.size > 0 %}
+  <div class="site-footer__blocks">
+    {%- for block in section.blocks %}
+    {%- case block.type %}
+    {%- when 'menu' %}
+      {%- assign list = linklists[block.settings.menu] %}
+      {%- if list.links.size > 0 %}
+      <nav {{ block.editor_attributes }} aria-label="{{ block.settings.heading | default: list.title | escape }}">
+        <h2>{{ block.settings.heading | default: list.title | escape }}</h2>
+        <ul>
+          {%- for link in list.links %}
+          <li><a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+            {%- if link.links.size > 0 %}
+            <ul>
+              {%- for child in link.links %}
+              <li><a href="{{ child.url }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+              {%- endfor %}
+            </ul>
+            {%- endif %}
+          </li>
+          {%- endfor %}
+        </ul>
+      </nav>
+      {%- endif %}
+    {%- when 'text' %}
+      {%- assign words = block.settings.text | default: shop.description %}
+      {%- if words != blank %}
+      <div {{ block.editor_attributes }}>
+        <h2>{{ block.settings.heading | default: shop.name | escape }}</h2>
+        <div class="rte">{{ words }}</div>
+      </div>
+      {%- endif %}
+    {%- when 'newsletter' %}
+      <div {{ block.editor_attributes }}>
+        {%- assign heading = 'newsletter.heading' | t %}
+        <h2>{{ block.settings.heading | default: heading | escape }}</h2>
+        {% render 'newsletter-form', id: block.id %}
+      </div>
+    {%- endcase %}
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  <div class="site-footer__legal">
+    <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</p>
+    {%- if section.settings.show_policies %}
+    <ul>
+      {%- if shop.privacy_policy.body != blank %}<li><a href="{{ shop.privacy_policy.url }}">{{ shop.privacy_policy.title | escape }}</a></li>{% endif %}
+      {%- if shop.terms_of_service.body != blank %}<li><a href="{{ shop.terms_of_service.url }}">{{ shop.terms_of_service.title | escape }}</a></li>{% endif %}
+    </ul>
+    {%- endif %}
+  </div>
+</div>
+{% schema %}
+{
+  "name": "t:sections.footer",
+  "tag": "footer",
+  "class": "section-footer",
+  "limit": 1,
+  "max_blocks": 6,
+  "enabled_on": { "groups": ["footer"] },
+  "settings": [
+    { "type": "checkbox", "id": "show_policies", "label": "t:settings.show_policies", "default": true }
+  ],
+  "blocks": [
+    { "type": "menu", "name": "t:blocks.menu", "settings": [
+      { "type": "text", "id": "heading", "label": "t:settings.heading", "info": "t:settings.heading_menu_info" },
+      { "type": "link_list", "id": "menu", "label": "t:settings.menu", "default": "footer" }
+    ] },
+    { "type": "text", "name": "t:blocks.text", "limit": 2, "settings": [
+      { "type": "text", "id": "heading", "label": "t:settings.heading" },
+      { "type": "richtext", "id": "text", "label": "t:settings.text", "info": "t:settings.text_description_info" }
+    ] },
+    { "type": "newsletter", "name": "t:blocks.newsletter", "limit": 1, "settings": [
+      { "type": "text", "id": "heading", "label": "t:settings.heading" }
+    ] }
+  ],
+  "presets": [{ "name": "t:sections.footer", "blocks": [{ "type": "text" }, { "type": "menu" }] }]
+}
+{% endschema %}

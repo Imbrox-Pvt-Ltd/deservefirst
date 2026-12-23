@@ -1,0 +1,14 @@
+{% comment %}
+  Folio · snippets/newsletter-form.liquid
+  An email address and a button. Parameters: id.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- form 'customer', class: 'newsletter-form' %}
+  {%- if form.type == 'customer' %}{%- assign success = 'newsletter.success' | t %}{% render 'form-status', form: form, success: success, id: id %}{% endif %}
+  <input type="hidden" name="body" value="{{ 'newsletter.message' | t | escape }}">
+  <div class="newsletter-form__row">
+    <label class="visually-hidden" for="newsletter-{{ id }}">{{ 'forms.email' | t }}</label>
+    <input id="newsletter-{{ id }}" type="email" name="email" autocomplete="email" required placeholder="{{ 'newsletter.placeholder' | t | escape }}">
+    <button type="submit">{{ 'newsletter.submit' | t }}</button>
+  </div>
+{%- endform %}

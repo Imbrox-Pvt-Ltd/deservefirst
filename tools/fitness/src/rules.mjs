@@ -210,6 +210,7 @@ export const competitorNames = {
         }
       };
       scan(joinPath(rootDir, 'tools/platform-cli/seed-theme'));
+      scan(joinPath(rootDir, 'tools/platform-cli/blog-theme'));
       scan(joinPath(rootDir, 'packages/ui'));
     }
 

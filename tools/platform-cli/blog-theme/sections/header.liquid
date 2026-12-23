@@ -1,0 +1,61 @@
+{% comment %}
+  Folio · sections/header.liquid
+  Site name or logo, navigation, search, and language. A cart link only where there is a cart.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="site-header wrap">
+  <p class="site-header__name">
+    <a href="{{ routes.root_url }}">
+      {%- if section.settings.logo != blank -%}
+        {{ section.settings.logo | image_url: width: 480 | image_tag: alt: shop.name, class: 'site-header__logo' }}
+      {%- else -%}
+        {{ shop.name | escape }}
+      {%- endif -%}
+    </a>
+  </p>
+  <details class="site-nav" data-site-nav>
+    <summary class="site-nav__toggle">{{ 'general.menu.toggle' | t }}</summary>
+    <nav aria-label="{{ 'general.menu.main' | t }}">
+      {% render 'site-menu', menu: section.settings.menu, blog: section.settings.blog, id: 'header' %}
+    </nav>
+  </details>
+  <ul class="site-header__tools">
+    {%- if section.settings.show_search %}
+    <li><a href="{{ routes.search_url }}"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{{ 'general.search.title' | t }}</a></li>
+    {%- endif %}
+    {%- if section.settings.show_cart and routes.cart_url %}
+    <li><a href="{{ routes.cart_url }}">{{ 'cart.title' | t }}{% if cart.item_count > 0 %} ({{ cart.item_count }}){% endif %}</a></li>
+    {%- endif %}
+  </ul>
+  {%- if section.settings.show_languages and localization.available_languages.size > 1 %}
+  <div class="site-header__language">
+    {%- form 'localization', id: 'header-language' -%}
+      <label class="visually-hidden" for="header-language-code">{{ 'general.language.label' | t }}</label>
+      <select id="header-language-code" name="locale_code" data-submit-on-change>
+        {%- for language in localization.available_languages %}
+        <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>{{ language.endonym_name }}</option>
+        {%- endfor %}
+      </select>
+      <button type="submit">{{ 'general.language.submit' | t }}</button>
+    {%- endform -%}
+  </div>
+  {%- endif %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.header",
+  "tag": "header",
+  "class": "section-header",
+  "limit": 1,
+  "enabled_on": { "groups": ["header"] },
+  "settings": [
+    { "type": "image_picker", "id": "logo", "label": "t:settings.logo" },
+    { "type": "link_list", "id": "menu", "label": "t:settings.menu", "default": "main-menu" },
+    { "type": "blog", "id": "blog", "label": "t:settings.fallback_blog", "info": "t:settings.fallback_blog_info", "default": "news" },
+    { "type": "checkbox", "id": "show_search", "label": "t:settings.show_search", "default": true },
+    { "type": "checkbox", "id": "show_languages", "label": "t:settings.show_languages", "default": true },
+    { "type": "checkbox", "id": "show_cart", "label": "t:settings.show_cart", "info": "t:settings.show_cart_info", "default": true }
+  ],
+  "presets": [{ "name": "t:sections.header" }]
+}
+{% endschema %}

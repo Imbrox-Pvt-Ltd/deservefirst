@@ -24,9 +24,9 @@
   <header class="site-header">
     <a class="site-name" href="{{ routes.root_url }}">{{ shop.name }}</a>
     <nav class="site-nav">
-      <a href="{{ routes.collections_url }}">Collections</a>
+      {% if routes.collections_url %}<a href="{{ routes.collections_url }}">Collections</a>{% endif %}
       <a href="{{ routes.search_url }}">Search</a>
-      <a href="{{ routes.cart_url }}">Cart</a>
+      {% if routes.cart_url %}<a href="{{ routes.cart_url }}">Cart</a>{% endif %}
     </nav>
   </header>
 
