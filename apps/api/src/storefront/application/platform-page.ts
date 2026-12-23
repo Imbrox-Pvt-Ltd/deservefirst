@@ -46,7 +46,11 @@ export interface PlatformPageOptions {
    * Never says which stores exist: `no-theme` is only ever reached for a host
    * that resolved, so it discloses nothing a visitor could not already infer.
    */
-  readonly reason?: 'unknown' | 'no-theme';
+  readonly reason?:
+    | 'unknown'
+    | 'no-theme'
+    /** The store is there and its online store is switched off. Sent as a 503. */
+    | 'unavailable';
   /**
    * The language to speak, when anything is known about it (**B67-004**).
    *
@@ -97,7 +101,7 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t('store.notFound.title')} &middot; ${platform}</title>
-<meta name="robots" content="noindex, nofollow">
+${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex, nofollow">'}
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
@@ -133,7 +137,10 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
 <body>
 <main>
   ${
-    options.reason === 'no-theme'
+    options.reason === 'unavailable'
+      ? `<h1>${t('store.unavailable.heading')}</h1>
+  <p>${t('store.unavailable.body')}</p>`
+      : options.reason === 'no-theme'
       ? `<h1>${t('store.noTheme.heading')}</h1>
   ${host ? `<p>${tWithHost('store.noTheme.host')}</p>` : ''}
   <p>${t('store.noTheme.body')}</p>

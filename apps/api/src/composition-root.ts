@@ -276,10 +276,12 @@ const JOB_WORK: Readonly<
       /** The adapter, so a job does not hand-build one and pick a dialect. */
       query: Query;
       pageService: PageService;
+      /** Whether a store has the module that declared this job. */
+      availableTo: (storeId: string) => Promise<boolean>;
     }) => Promise<void>
   >
 > = {
-  'content.publish-scheduled': async ({ query, pageService }) => {
+  'content.publish-scheduled': async ({ query, pageService, availableTo }) => {
     /**
      * Which stores have something due, asked once across the platform.
      *
@@ -306,6 +308,8 @@ const JOB_WORK: Readonly<
     );
 
     for (const row of due) {
+      // Left scheduled, not dropped: it publishes if the store gets it back.
+      if (!(await availableTo(String(row.store_id)))) continue;
       // Each store's publishing happens in that store's own context, so the
       // tenant guard is satisfied by the same rule as a request.
       await withRequestContext(jobContext(String(row.store_id)), () => pageService.publishDue());
@@ -634,6 +638,10 @@ export async function bootstrap(): Promise<Platform> {
     dialect,
     cache,
     known: () => registry.all().map((entry) => entry.manifest.id),
+    requires: (moduleId) =>
+      (registry.get(moduleId)?.manifest.dependsOn ?? [])
+        .filter((dependency) => dependency.type === 'required')
+        .map((dependency) => dependency.module),
   });
 
   const settings = new SettingsService({
@@ -752,7 +760,12 @@ export async function bootstrap(): Promise<Platform> {
    */
   const functionRegistry = new FunctionRegistry({
     deployments: new SqlDeploymentRepository(executor, dialect),
-    installedAppIds: (storeId) => appService.liveAppIdsOn(storeId as StoreId),
+    // A partner's code runs only where both modules behind it are available.
+    installedAppIds: async (storeId) =>
+      (await moduleState.isEnabledForStore(storeId as StoreId, 'apps')) &&
+      (await moduleState.isEnabledForStore(storeId as StoreId, 'functions'))
+        ? appService.liveAppIdsOn(storeId as StoreId)
+        : [],
     /**
      * Read off the manifest that declared the point.
      *
@@ -1299,6 +1312,7 @@ export async function bootstrap(): Promise<Platform> {
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
     transport: httpTransport(),
+    isModuleAvailable: (storeId, moduleId) => moduleState.isEnabledForStore(storeId, moduleId),
   });
 
   /** Event types already reported as unscoped, so each is said once. */
@@ -1345,6 +1359,7 @@ export async function bootstrap(): Promise<Platform> {
       }
 
       await webhooks.enqueue({
+        moduleId: entry.moduleId,
         storeId,
         eventId: envelope.id,
         eventType: envelope.type,
@@ -1933,6 +1948,7 @@ export async function bootstrap(): Promise<Platform> {
       dialect,
     ),
     {
+      isOpen: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'storefront'),
       // A section failure explains itself in the markup outside production,
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
@@ -2105,7 +2121,19 @@ export async function bootstrap(): Promise<Platform> {
           'manifest contract exists to prevent.',
       );
     }
-    jobs.register({ ...item, run: () => work({ executor, query, pageService }) });
+    jobs.register({
+      ...item,
+      // Asked on every run, so a kill switch stops the schedule without a deploy.
+      run: async () => {
+        if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
+        await work({
+          executor,
+          query,
+          pageService,
+          availableTo: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
+        });
+      },
+    });
   }
 
   return {

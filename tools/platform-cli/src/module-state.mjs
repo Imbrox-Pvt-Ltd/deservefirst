@@ -32,6 +32,10 @@ export async function setModuleState(root, { moduleId, enabled, reason, storeHan
   if (!known.includes(moduleId)) {
     throw new Error(`No module "${moduleId}". Known: ${known.join(', ')}`);
   }
+  // The same two the API refuses: with either off, nothing could turn it back on.
+  if (!enabled && ['platform', 'auth'].includes(moduleId)) {
+    throw new Error(`"${moduleId}" cannot be switched off: the platform cannot run without it.`);
+  }
   if (!enabled && !storeHandle && !reason) {
     throw new Error('Disabling platform-wide needs --reason="…".');
   }
@@ -81,7 +85,7 @@ export async function listModuleStates(root, { url } = {}) {
 
   try {
     const [rows] = await pool.query(
-      'SELECT `handle`, `enabled`, `reason` FROM `platform_module_states` WHERE `deleted_at` IS NULL',
+      'SELECT `handle`, `enabled`, `release_state`, `reason` FROM `platform_module_states` WHERE `deleted_at` IS NULL',
     );
     const decided = new Map(rows.map((row) => [row.handle, row]));
 
@@ -91,7 +95,8 @@ export async function listModuleStates(root, { url } = {}) {
       const row = decided.get(moduleId);
       return {
         moduleId,
-        enabled: row ? Boolean(row.enabled) : true,
+        // `selected` is on for some stores, so it is not reported as disabled.
+        enabled: row ? Boolean(row.enabled) || row.release_state === 'selected' : true,
         decided: Boolean(row),
         reason: row?.reason ?? null,
       };

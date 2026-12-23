@@ -88,9 +88,30 @@ export const platformManifest: ModuleManifest = {
       fields: [
         { name: 'moduleId', type: 'string', required: true, indexed: true, filterable: true },
         { name: 'enabled', type: 'boolean', filterable: true },
+        // Which stores the module is released to. Null on a row written before
+        // this existed and on one the terminal switch writes: `enabled` decides.
+        { name: 'releaseState', type: 'enum', values: ['off', 'selected', 'public'], filterable: true },
         // Required when disabling: the person who finds a module missing is
         // never the person who turned it off.
         { name: 'reason', type: 'text' },
+      ],
+    },
+    {
+      /**
+       * The stores a `selected` module is released to.
+       *
+       * Platform-scoped although every row names a store: it records what the
+       * OPERATOR decided about that store, which the store may not edit.
+       * `handle` is `moduleId:storeId`, so the base entity's unique index is
+       * the constraint wanted — a store is on a module's list once.
+       */
+      name: 'PlatformModuleStore',
+      tableName: 'platform_module_stores',
+      scope: 'platform',
+      toolkit: { ...OPERATOR_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'moduleId', type: 'string', required: true, indexed: true, filterable: true },
+        { name: 'storeId', type: 'reference', references: 'Store', required: true, indexed: true, filterable: true },
       ],
     },
     {

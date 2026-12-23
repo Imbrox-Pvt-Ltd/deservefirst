@@ -534,6 +534,19 @@ export const EN: Catalogue = {
     '{module} is switched off for everyone right now. Nothing you can change from here.',
   'access.denied.moduleDisabledStore': '{module} is not enabled for this store.',
   'access.denied.notEntitled': 'This store’s plan does not include {module}.',
+  'module.release.notSwitchable': '{module} can’t be switched. The platform can’t run without it.',
+  'module.release.reasonRequired': 'Enter a reason for turning this module off.',
+  'module.release.stateInvalid': 'Choose off, selected stores or public.',
+  'module.release.unknownModule': 'No module called {module} is installed.',
+  'module.release.requiredBy':
+    '{module} is required by {dependents} in stores that would lose it. Turn those off, or release them to the same stores, first.',
+  'module.release.requires':
+    '{module} needs {dependencies}, which some of those stores don’t have. Release that to them first.',
+  'module.release.unknownStores': 'These stores don’t exist: {stores}.',
+  'module.release.storeListInvalid':
+    'Choose each store once, to add or to remove, and no more than {limit} at a time.',
+  'module.release.offEverywhere': '{module} is off for every store, so it can’t be turned on here.',
+  'module.release.notReleasedHere': '{module} hasn’t been released to this store.',
 
   /**
    * The English a component holds in its STATE — **B74-001** (§4.9.1 / R20).
