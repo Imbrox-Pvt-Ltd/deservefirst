@@ -47,10 +47,29 @@ test('a theme and a feed still get the markup', () => {
   assert.match(feed, /<summary type="html">&lt;p&gt;Ampersands &amp;amp; accents/);
 });
 
-test('a post with an empty excerpt is summed up by its body, on whole characters', () => {
-  assert.equal(articleDrop({ ...post, excerpt: '<p></p>' }, context).summary, 'Body');
-  const long = articleDrop({ ...post, excerpt: `${'a'.repeat(319)}😀😀` }, context).summary;
-  assert.ok(long.endsWith('😀'), 'never half of one');
+test('a post with no excerpt is summed up by its body, clean and escaped once', async () => {
+  const body = '<h2>Dye&nbsp;day</h2><p>Salt &amp; light&nbsp;&mdash; &quot;slow&quot;</p><table><tr><td>a</td><td>b</td></tr></table>';
+  for (const excerpt of [null, '', '<p></p>', '<p>&nbsp;</p>']) {
+    const drop = articleDrop({ ...post, excerpt, body }, context);
+    assert.equal(drop.summary, 'Dye day Salt & light — "slow" a b');
+    const html = await createThemeEngine(defaultContext()).render('{{ article.summary | truncatewords: 34 | escape }}', { article: drop });
+    assert.doesNotMatch(html, /&amp;(?:amp|nbsp|quot)|&nbsp;/);
+    assert.equal(metaDescriptionFrom(excerpt, body), drop.summary);
+  }
+});
+
+test('a long opening is cut between words and never inside a character', () => {
+  const summaryOf = (body) => articleDrop({ ...post, excerpt: null, body }, context).summary;
+  const english = summaryOf('wonderful linen '.repeat(60));
+  assert.match(english, / (?:wonderful|linen)…$/);
+  assert.ok(english.length <= 321);
+  const parts = (text) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment);
+  for (const unit of ['👩‍👩‍👧', '🇫🇷', 'e\u0301', '日本語の朝は静かです。', 'صباح الخير يا نور ']) {
+    const source = unit.repeat(400);
+    const cut = summaryOf(source).slice(0, -1);
+    assert.ok(cut.length > 150 && cut.length <= 320, unit);
+    assert.deepEqual(parts(cut), parts(source).slice(0, parts(cut).length), unit);
+  }
 });
 
 test('the theme check asks for the words to be escaped, and leaves the markup alone', () => {

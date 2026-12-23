@@ -24,7 +24,7 @@
  * Layer: domain (pure).
  */
 
-import { plainText } from './plain-text';
+import { openingOf, plainText } from './plain-text';
 
 /**
  * How long a description may be before it is cut.
@@ -56,19 +56,7 @@ export function metaDescriptionFrom(
 
     const text = plainText(candidate);
     if (text === '') continue;
-    if (text.length <= MAX_LENGTH) return text;
-
-    /**
-     * Cut at a space, not at a character.
-     *
-     * `slice(0, 160)` lands mid-word about six times in seven, and "Soft and
-     * breathab…" is worse than a shorter sentence. If there is no space to fall
-     * back to — one long word — the hard cut is taken rather than returning
-     * something longer than asked for.
-     */
-    const cut = text.slice(0, MAX_LENGTH);
-    const lastSpace = cut.lastIndexOf(' ');
-    return `${(lastSpace > MAX_LENGTH / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+    return openingOf(text, MAX_LENGTH);
   }
 
   return '';

@@ -36,3 +36,27 @@ function decoded(text: string): string {
 export function plainText(html: string): string {
   return decoded(html.replace(BOUNDARY, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * The opening of a text, cut where a reader would stop.
+ *
+ * On a word where there is one, which in Japanese or Thai is not a matter of
+ * spaces, and never inside a character: an emoji or a letter with its accent
+ * can be several units long and half of one prints as a box.
+ */
+export function openingOf(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const near = text.slice(0, max * 2);
+  const fit = (granularity: 'word' | 'grapheme'): string => {
+    let kept = 0;
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity }).segment(near)) {
+      if (kept + segment.length > max) break;
+      kept += segment.length;
+    }
+    return near.slice(0, kept);
+  };
+  const words = fit('word');
+  // One very long word would leave next to nothing.
+  const cut = words.length > max / 2 ? words : fit('grapheme');
+  return `${cut.trimEnd()}…`;
+}

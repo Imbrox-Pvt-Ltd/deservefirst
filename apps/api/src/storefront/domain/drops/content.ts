@@ -17,7 +17,7 @@
 import { defineDrop, dropList , type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
-import { plainText } from '../plain-text';
+import { openingOf, plainText } from '../plain-text';
 
 export interface PageRow {
   readonly id: string;
@@ -247,11 +247,10 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
   /**
    * The excerpt as words, or the opening of the body where nothing was written.
    *
-   * Text and not markup, so a theme escapes it like a title. Whole characters:
-   * a cut through the middle of one prints a broken glyph.
+   * Text and not markup, so a theme escapes it once, like a title.
    */
   summary: (article) =>
-    [...(plainText(article.excerpt ?? '') || plainText(article.body ?? ''))].slice(0, 320).join(''),
+    openingOf(plainText(article.excerpt ?? '') || plainText(article.body ?? ''), 320),
 });
 
 /** The neighbours of the article being read, or none if there is not one. */
