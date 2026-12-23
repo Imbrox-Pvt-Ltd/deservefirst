@@ -163,15 +163,39 @@ describe('what may not be changed', () => {
     assert.equal(await modules.isEnabledForStore('s1', 'orders'), true);
   });
 
-  test('a store cannot turn off what a module still waiting for release needs', async () => {
+  test('a module this store does not have cannot refuse its switch', async () => {
+    // Only `library` is released; `late` needs it and is waiting.
     await modules.setReleaseState('library', 'public');
+    await modules.setStoreState('s1', 'library', false);
+    assert.equal(await modules.isEnabledForStore('s1', 'library'), false);
+
+    // Released to another store, it is still not in this one.
+    await modules.setStoreState('s1', 'library', true);
+    await releaseTo('late', 's2');
+    await modules.setStoreState('s1', 'library', false);
     await assert.rejects(
-      modules.setStoreState('s1', 'library', false),
+      modules.setStoreState('s2', 'library', false),
       refusal('module.release.storeRequiredBy', { dependents: 'late' }),
     );
+  });
+
+  test('what was waiting does not arrive later without what it needs', async () => {
+    await modules.setReleaseState('library', 'public');
+    await modules.setStoreState('s1', 'library', false);
+    await modules.setReleaseState('late', 'public');
+    assert.equal(await modules.isEnabledForStore('s1', 'late'), false, 'late has no library here');
+    assert.equal(await modules.isEnabledForStore('s2', 'late'), true);
+
+    await assert.rejects(modules.setStoreState('s1', 'late', true), refusal('module.release.storeRequires'));
+    for (const id of ['library', 'late']) await modules.setStoreState('s1', id, true);
+    assert.equal(await modules.isEnabledForStore('s1', 'late'), true);
+  });
+
+  test('off and on again leaves no trace on what was waiting', async () => {
+    await modules.setReleaseState('library', 'public');
+    for (const on of [false, true]) await modules.setStoreState('s1', 'library', on);
     await modules.setReleaseState('late', 'public');
     assert.equal(await modules.isEnabledForStore('s1', 'late'), true);
-    assert.equal(await modules.isEnabledForStore('s1', 'library'), true);
   });
 
   test('a module something still needs cannot be taken away', async () => {

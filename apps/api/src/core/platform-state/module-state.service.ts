@@ -651,9 +651,12 @@ export class ModuleStateService {
    * A store's own toggle. It can only narrow what the platform permits.
    *
    * It keeps what the platform keeps: nothing stays on without what it needs.
-   * That is judged by the store's own toggles alone, whether or not a module
-   * is released here yet. Otherwise a store could turn off something a waiting
-   * module needs, and the release would hand it over already broken.
+   * Only a module this store HAS can refuse: being told that something it
+   * never got is in the way leaves an owner with nothing to do about it.
+   *
+   * What still waits for release here and needs this one follows it, off and
+   * on. Left on, a later release would hand it over already broken; left off,
+   * it would arrive switched off by an owner who never saw it.
    */
   async setStoreState(storeId: StoreId, moduleId: string, enabled: boolean): Promise<void> {
     this.assertKnown(moduleId);
@@ -690,23 +693,32 @@ export class ModuleStateService {
         .whereNull('deleted_at')
         .get();
       const off = new Set(rows.map((row) => row.handle));
+      const waiting = await this.waitingOn(tx, storeId, moduleId);
       if (enabled) this.assertStoreSupports(moduleId, off);
-      else this.assertStoreCanSpare(moduleId, off);
+      else this.assertStoreCanSpare(moduleId, new Set([...off, ...waiting]));
+
+      const following: string[] = [];
+      for (const id of waiting) {
+        if (enabled !== off.has(id)) continue;
+        // Something else it needs is still off, so it stays off too.
+        const missing = this.requires(id).some(
+          (needed) => needed !== moduleId && off.has(needed) && !following.includes(needed),
+        );
+        if (!enabled || !missing) following.push(id);
+      }
 
       await tx
         .forStore(storeId)
         .table(STORE_TABLE)
         .upsert(
-          [
-            {
-              id: randomUUID(),
-              handle: moduleId,
-              module_id: moduleId,
-              enabled,
-              version: 1,
-              deleted_at: null,
-            },
-          ],
+          [moduleId, ...following].map((id) => ({
+            id: randomUUID(),
+            handle: id,
+            module_id: id,
+            enabled,
+            version: 1,
+            deleted_at: null,
+          })),
           { conflict: ['store_id', 'handle'], update: ['enabled', 'deleted_at'] },
         );
     });
@@ -781,6 +793,30 @@ export class ModuleStateService {
       'module.release.storeRequiredBy',
       { module: moduleId, dependents: needing.join(', ') },
     );
+  }
+
+  /**
+   * The modules that need this one, directly or through another, and have not
+   * been released to the store. Nearest first.
+   */
+  private async waitingOn(tx: Query, storeId: StoreId, moduleId: string): Promise<readonly string[]> {
+    const needing = [moduleId];
+    // Grows as it is walked, which is how it reaches the ones further out.
+    for (const id of needing) needing.push(...this.requiredBy(id).filter((next) => !needing.includes(next)));
+    needing.shift();
+    if (needing.length === 0) return [];
+
+    const states = await this.readStates(tx);
+    const grants = await tx
+      .table<{ module_id: string }>(GRANT_TABLE, { scope: 'none' })
+      .select('module_id')
+      .whereIn('handle', needing.map((id) => grantHandle(id, storeId)))
+      .get();
+    const listed = new Set(grants.map((row) => row.module_id));
+    return needing.filter((id) => {
+      const state = this.stateIn(states, id);
+      return state === 'off' || (state === 'selected' && !listed.has(id));
+    });
   }
 
   private assertStoreSupports(moduleId: string, off: ReadonlySet<string>): void {

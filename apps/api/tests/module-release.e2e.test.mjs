@@ -227,6 +227,19 @@ suite('a module release over HTTP', () => {
     }
   });
 
+  test('a store given only Apps can turn Apps off, and on again', async () => {
+    for (const id of ['ads', 'billing', 'functions']) ok(await release(id, 'off', 'Not in this release'));
+    await releaseTo('apps', US);
+    const toggle = (enabled) => us.send('PUT', '/platform/store-modules/apps', { enabled });
+    assert.equal(ok(await toggle(false)).available, false);
+    assert.equal(ok(await toggle(true)).available, true);
+    // The other way round: what it does have still refuses.
+    for (const id of ['apps', 'functions']) ok(await release(id, 'public'));
+    const refused = await toggle(false);
+    assert.equal(refused.status, 422);
+    assert.deepEqual(refused.body.errors[0].params, { module: 'apps', dependents: 'functions' });
+  });
+
   test('the terminal keeps the same rules, and a closed library gives up no image', async () => {
     const { setModuleState } = await import(join(ROOT, 'tools/platform-cli/src/module-state.mjs'));
     const files = { moduleId: 'files', enabled: false, url: DATABASE };
