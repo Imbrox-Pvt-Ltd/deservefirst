@@ -9,6 +9,8 @@ export const CONTENT_EVENTS = {
   pagePublished: 'content.page.published',
   pageUnpublished: 'content.page.unpublished',
   pageUpdated: 'content.page.updated',
+  /** `{ pageId, handle, wasVisible }`, for a draft as well: a menu may link to one. */
+  pageDeleted: 'content.page.deleted',
   blogCreated: 'content.blog.created',
   blogUpdated: 'content.blog.updated',
   blogDeleted: 'content.blog.deleted',

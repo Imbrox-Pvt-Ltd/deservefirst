@@ -67,6 +67,7 @@ const toPostDto = (post: BlogPostRecord) => ({
   publishedAt: iso(post.publishedAt),
   templateSuffix: post.templateSuffix ?? null,
   seo: { title: post.seo.title, description: post.seo.description },
+  ...(post.commentsCount === undefined ? {} : { commentsCount: post.commentsCount }),
   version: post.version,
   createdAt: iso(post.createdAt),
   updatedAt: iso(post.updatedAt),

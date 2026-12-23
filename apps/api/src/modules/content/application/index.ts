@@ -740,7 +740,12 @@ export class PageService {
   async delete(id: string): Promise<void> {
     const page = await this.get(id);
     await this.repository.softDelete(id);
-    // Unpublishing is what a reader sees happen, so that is what is announced.
+    await this.toolkit.emit(CONTENT_EVENTS.pageDeleted, {
+      pageId: id,
+      handle: page.handle,
+      wasVisible: page.status === 'published',
+    });
+    // Unpublishing is what a reader sees happen, so that is announced too.
     if (page.status === 'published') {
       await this.toolkit.emit(CONTENT_EVENTS.pageUnpublished, { pageId: id, handle: page.handle });
     }

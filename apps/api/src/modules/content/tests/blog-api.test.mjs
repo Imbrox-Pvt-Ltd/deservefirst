@@ -211,3 +211,36 @@ test('a page moved without a redirect leaves none', async () => {
   await service.update('g1', 2, { handle: 'us' });
   assert.equal(written.length, 1);
 });
+
+test('a comment count is read once per blog, and absent where nothing counts', async () => {
+  const { service: without } = build();
+  assert.equal('commentsCount' in (await without.record('p1')), false);
+
+  const asked = [];
+  const posts = table([row(), row({ id: 'p2', handle: 'two' }), row({ id: 'p3', handle: 'three', blogId: 'b2' })]);
+  const service = new BlogPostService(posts, table([]), undefined, undefined, undefined, undefined, {
+    comments: {
+      publishedCounts: async (blogId) => (asked.push(blogId), new Map(blogId === 'b1' ? [['p1', 4]] : [])),
+    },
+  });
+  const { nodes } = await service.listRecords({});
+  assert.deepEqual(nodes.map((post) => post.commentsCount), [4, 0, 0]);
+  assert.deepEqual(asked, ['b1', 'b2']);
+});
+
+test('deleting a page or a post is announced, drafts included', async () => {
+  const { service, sent } = build();
+  await service.delete('p1');
+  const post = sent.find((event) => event.type === 'content.blog_post.deleted').payload;
+  assert.deepEqual([post.postId, post.handle, post.blogId, post.wasVisible], ['p1', 'one', 'b1', false]);
+
+  const events = [];
+  const pages = new PageService(
+    table([{ id: 'g1', title: 'About', handle: 'about', body: '', status: 'draft', version: 1 }]),
+    { emit: async (type, payload) => void events.push({ type, payload }), recordTimeline: async () => {} },
+  );
+  await pages.delete('g1');
+  assert.deepEqual(events, [
+    { type: 'content.page.deleted', payload: { pageId: 'g1', handle: 'about', wasVisible: false } },
+  ]);
+});

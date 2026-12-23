@@ -100,6 +100,11 @@ export type LibraryImagePort = (
   fileId: string,
 ) => Promise<{ url: string; alt: string; width: number | null; height: number | null } | null>;
 
+/** How many comments readers can see, for every post of one blog at once. */
+export interface CommentCountPort {
+  publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>>;
+}
+
 /** What the post store answers beyond the four verbs every store has. */
 export interface PostStore extends Store<BlogPost> {
   softDelete?(id: string): Promise<void>;
@@ -120,6 +125,7 @@ export interface BlogPostExtras {
   readonly revisions?: BlogPostRevisionPort;
   readonly staff?: StaffPort;
   readonly imageOf?: LibraryImagePort;
+  readonly comments?: CommentCountPort;
   readonly toolkit?: Pick<ToolkitPorts, 'emit' | 'recordTimeline'>;
   readonly now?: () => Date;
 }
@@ -128,6 +134,8 @@ export interface BlogPostExtras {
 export interface BlogPostRecord extends BlogPost {
   readonly tags: readonly string[];
   readonly seo: SeoFields;
+  /** Absent, rather than 0, where this store has nothing that counts comments. */
+  readonly commentsCount?: number;
 }
 
 /** What a create or a save may carry. Absent means "leave it alone". */
@@ -406,11 +414,20 @@ export class BlogPostService {
       forOwners?(ids: readonly string[]): Promise<ReadonlyMap<string, SeoFields>>;
     }) | undefined;
     const listings = await many?.forOwners?.(ids);
+    const counts = new Map<string, number>();
+    if (this.extras.comments) {
+      for (const blogId of new Set(posts.map((post) => post.blogId))) {
+        for (const [id, total] of await this.extras.comments.publishedCounts(blogId)) {
+          counts.set(id, total);
+        }
+      }
+    }
 
     return Promise.all(
       posts.map(async (post) => ({
         ...post,
         tags: tags?.get(post.id) ?? [],
+        ...(this.extras.comments ? { commentsCount: counts.get(post.id) ?? 0 } : {}),
         seo: listings ? (listings.get(post.id) ?? EMPTY_SEO) : await readSeo(this.seo, post.id),
       })),
     );
@@ -528,12 +545,7 @@ export class BlogPostService {
         blogId: patch.blogId,
         title: patch.title?.trim(),
         body: cleaned?.html,
-        // Sent back as it was read, it is already clean — and cleaning it again
-        // would escape its `&` a second time.
-        excerpt:
-          patch.excerpt === undefined || patch.excerpt === current.excerpt
-            ? undefined
-            : cleanExcerpt(patch.excerpt),
+        excerpt: patch.excerpt === undefined ? undefined : cleanExcerpt(patch.excerpt),
         templateSuffix:
           patch.templateSuffix === undefined
             ? undefined

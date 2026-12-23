@@ -288,6 +288,7 @@ export const contentManifest: ModuleManifest = {
   events: [
     { type: 'content.page.published', version: 1, label: 'Page published', description: 'A page became publicly visible; SEO updates the sitemap.', direction: 'emits' },
     { type: 'content.page.unpublished', version: 1, label: 'Page unpublished', description: 'A page was hidden.', direction: 'emits' },
+    { type: 'content.page.deleted', version: 1, label: 'Page deleted', description: 'A page was deleted, published or not.', direction: 'emits' },
     { type: 'content.page.updated', version: 1, label: 'Page updated', description: 'A page was edited or restored.', direction: 'emits' },
     { type: 'content.blog.created', version: 1, label: 'Blog created', description: 'A new blog exists.', direction: 'emits' },
     { type: 'content.blog.updated', version: 1, label: 'Blog updated', description: 'A blog changed; carries the handle before and after.', direction: 'emits' },
