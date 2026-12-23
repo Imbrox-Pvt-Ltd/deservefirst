@@ -99,7 +99,9 @@ check('a store is private from the moment it is created', async () => {
   for (const path of ['/', '/blogs/news', '/search?q=a']) {
     const response = await visit(path);
     assert.equal(response.status, 200, path);
-    assert.ok(isPasswordPage(response), path);
+    // With no password set there is nothing to type, so no box asks for one.
+    assert.match(response.body, /not open|private/i, path);
+    assert.ok(!isPasswordPage(response), path);
     assert.equal(response.headers['cache-control'], 'private, no-store', path);
     assert.match(response.headers['x-robots-tag'], /noindex/, path);
   }

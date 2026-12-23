@@ -22,11 +22,13 @@
  * Layer: web.
  */
 
+import { useRouter } from 'next/navigation';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -36,7 +38,8 @@ import {
 import { Modal, Text, useTranslate } from '@deservefirst/ui';
 
 interface Guard {
-  readonly setDirty: (dirty: boolean) => void;
+  /** One form's answer. A screen can hold several, and each speaks for itself. */
+  readonly setDirty: (form: string, dirty: boolean) => void;
   /** Runs `go` now, or after the operator agrees to lose the change. */
   readonly leave: (go: () => void) => void;
 }
@@ -55,17 +58,19 @@ const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => g
 
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const t = useTranslate();
-  const dirty = useRef(false);
+  const dirty = useRef(new Set<string>());
   /** Where in the browser's history the edit is being made. */
   const editedAt = useRef(0);
   const [waiting, setWaiting] = useState<{ readonly go: () => void } | null>(null);
 
-  const setDirty = useCallback((value: boolean) => {
-    if (value) editedAt.current = historyIndex();
-    dirty.current = value;
+  const setDirty = useCallback((form: string, value: boolean) => {
+    if (value) {
+      editedAt.current = historyIndex();
+      dirty.current.add(form);
+    } else dirty.current.delete(form);
   }, []);
   const leave = useCallback((go: () => void) => {
-    if (dirty.current) setWaiting({ go });
+    if (dirty.current.size > 0) setWaiting({ go });
     else go();
   }, []);
   const stay = useCallback(() => setWaiting(null), []);
@@ -73,7 +78,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault();
+      if (dirty.current.size > 0) event.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -92,7 +97,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
         return;
       }
       const moved = (navigation.currentEntry?.index ?? editedAt.current) - editedAt.current;
-      if (!dirty.current || moved === 0) return;
+      if (dirty.current.size === 0 || moved === 0) return;
       event.stopImmediatePropagation();
       returning = true;
       window.history.go(-moved);
@@ -115,7 +120,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
         primaryAction={{
           content: t('platform.leave.confirm'),
           onAction: () => {
-            dirty.current = false;
+            dirty.current.clear();
             waiting?.go();
             setWaiting(null);
           },
@@ -131,11 +136,19 @@ export function useLeave(): Guard['leave'] {
   return useContext(GuardContext).leave;
 }
 
+/** Goes to another screen, for a form's own Back and Cancel and links. */
+export function useGuardedPush(): (path: string) => void {
+  const leave = useLeave();
+  const router = useRouter();
+  return useCallback((path: string) => leave(() => router.push(path)), [leave, router]);
+}
+
 /** Declares this screen dirty for as long as it is mounted and says so. */
 export function useUnsavedChanges(dirty: boolean): void {
   const { setDirty } = useContext(GuardContext);
+  const form = useId();
   useEffect(() => {
-    setDirty(dirty);
-    return () => setDirty(false);
-  }, [dirty, setDirty]);
+    setDirty(form, dirty);
+    return () => setDirty(form, false);
+  }, [dirty, form, setDirty]);
 }

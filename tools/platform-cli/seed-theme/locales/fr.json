@@ -89,11 +89,7 @@
     "email": "Courriel",
     "message": "Message",
     "submit": "Envoyer le message",
-    "success": "Votre message a été envoyé. Merci.",
-    "errors": {
-      "email": "Saisissez une adresse courriel valide.",
-      "body": "Rédigez un message."
-    }
+    "success": "Votre message a été envoyé. Merci."
   },
   "not_found": {
     "title": "Cette page n’existe pas",
