@@ -89,6 +89,13 @@ export interface RenderContext {
   readonly nonce?: string | null;
 
   /**
+   * Texts that were escaped before a theme got them: what connected settings
+   * show. Many themes print a setting as it is and many escape it, so `escape`
+   * leaves exactly these alone and both print the same.
+   */
+  readonly escaped?: Set<string>;
+
+  /**
    * Areas this store does not have, for the filters that build links into them
    * (§36.2). A tag or an account link then prints as its label, because the
    * page behind it would be a 404.

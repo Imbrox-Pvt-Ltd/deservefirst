@@ -629,6 +629,13 @@ class ThemeEngineCore {
       return ownDate.call(this, writtenMoment(fromEngine(value), stateIn(this.context).render.timeZone), ...rest);
     });
 
+    // The engine's own as well, but for text that is escaped already.
+    const ownEscape = this.liquid.filters.escape as (this: FilterCallSite, value: unknown) => unknown;
+    this.liquid.registerFilter('escape', function (this: FilterCallSite, value: unknown) {
+      const done = typeof value === 'string' && stateIn(this.context).render.escaped?.has(value);
+      return done ? value : ownEscape.call(this, value);
+    });
+
     this.registerTags();
   }
 
@@ -1086,6 +1093,9 @@ class LiquidThemeEngine implements ThemeEngine {
    */
   private chosen: ThemeEngineCore | null = null;
 
+  /** See `RenderContext.escaped`. This render's own. */
+  readonly escaped = new Set<string>();
+
   /**
    * This render's ceiling in milliseconds, or `null` for none.
    *
@@ -1108,7 +1118,7 @@ class LiquidThemeEngine implements ThemeEngine {
     private readonly options: EngineOptions = {},
   ) {
     this.base = { ...(options.globals ?? {}) };
-    const state: RenderState = { render: context, globals: this.base };
+    const state: RenderState = { render: { ...context, escaped: this.escaped }, globals: this.base };
     (this.base as Record<symbol, unknown>)[RENDER_STATE] = state;
 
     const requested = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
