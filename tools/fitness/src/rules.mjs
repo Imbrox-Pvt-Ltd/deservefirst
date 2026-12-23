@@ -201,7 +201,7 @@ export const competitorNames = {
           if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.next') continue;
           const full = joinPath(dir, entry.name);
           if (entry.isDirectory()) scan(full);
-          else if (/\.(liquid|css)$/.test(entry.name) || /theme.*\.json$/.test(full)) {
+          else if (/\.(liquid|css)$/.test(entry.name) || /-theme\/.*\.(js|json|svg)$/.test(full) || /theme.*\.json$/.test(full)) {
             shipped.push({
               relativePath: relativePath(rootDir, full).split(sepChar).join('/'),
               text: readFileSync(full, 'utf8'),

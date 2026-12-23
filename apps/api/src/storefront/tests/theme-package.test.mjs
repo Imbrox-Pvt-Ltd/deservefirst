@@ -176,6 +176,22 @@ test('an archive with no folder gets a name the merchant can change', () => {
   assert.equal(themeNameFrom(''), 'Uploaded theme');
 });
 
+test('a theme that declares its name is called that, whatever the folder says', () => {
+  const schema = (contents) => [file('config/settings_schema.json', contents)];
+  const declared = JSON.stringify([{ name: 'theme_info', theme_name: ' Folio ' }, { name: 'Colours', settings: [] }]);
+  assert.equal(themeNameFrom('blog-theme-main', schema(declared)), 'Folio');
+  assert.equal(themeNameFrom(null, schema(declared)), 'Folio');
+  assert.equal(themeNameFrom('broadcast', schema('{ not json')), 'Broadcast');
+  assert.equal(themeNameFrom('broadcast', schema('[{"name":"theme_info","theme_name":7}]')), 'Broadcast');
+});
+
+test('what a Mac adds beside the folder does not hide the folder', () => {
+  const wrapped = minimal().map((entry) => ({ ...entry, path: `my-theme/${entry.path}` }));
+  const result = readThemePackage([...wrapped, file('__MACOSX/my-theme/._layout'), file('__MACOSX/._my-theme')]);
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.equal(result.strippedRoot, 'my-theme');
+});
+
 // ------------------------------------------------------------ binary files
 
 import { versionRefFor } from '../../../dist/storefront/domain/index.js';

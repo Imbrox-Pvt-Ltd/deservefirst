@@ -2,11 +2,34 @@
   "general": {
     "search": {
       "placeholder": "Search",
-      "submit": "Search"
+      "submit": "Search",
+      "title": "Search",
+      "label": "Search this site",
+      "results": {
+        "zero": "Nothing found for “{{ terms }}”. Try fewer or different words.",
+        "one": "1 result for “{{ terms }}”",
+        "other": "{{ count }} results for “{{ terms }}”"
+      }
     },
     "cart": {
       "title": "Cart",
-      "empty": "Your cart is empty."
+      "empty": "Your cart is empty.",
+      "update": "Update",
+      "total": "Total",
+      "clear": "Empty the cart"
+    },
+    "skip": "Skip to content",
+    "menu": {
+      "main": "Main menu",
+      "footer": "Footer",
+      "home": "Home"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Newer",
+      "next": "Older",
+      "page": "Page {{ page }} of {{ pages }}",
+      "page_number": "page {{ page }}"
     }
   },
   "products": {
@@ -28,10 +51,58 @@
       "success_moderated": "Your comment was sent. It will appear once it has been approved.",
       "previous": "Previous comments",
       "next": "More comments"
+    },
+    "latest": "Latest posts",
+    "all_posts": "All posts",
+    "empty": "Nothing published yet. New posts will appear here.",
+    "filter": "Filter by tag",
+    "tags": "Tags",
+    "more": "More posts",
+    "older": "Older post",
+    "newer": "Newer post"
+  },
+  "dates": {
+    "long": "{{ month }} {{ day }}, {{ year }}",
+    "months": {
+      "m1": "January",
+      "m2": "February",
+      "m3": "March",
+      "m4": "April",
+      "m5": "May",
+      "m6": "June",
+      "m7": "July",
+      "m8": "August",
+      "m9": "September",
+      "m10": "October",
+      "m11": "November",
+      "m12": "December"
     }
   },
+  "collections": {
+    "title": "Collections",
+    "browse": "Browse the collections",
+    "empty": "Nothing in this collection yet.",
+    "none": "No collections yet."
+  },
+  "contact": {
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "submit": "Send message",
+    "success": "Your message was sent. Thank you.",
+    "errors": {
+      "email": "Enter a valid email address.",
+      "body": "Write a message."
+    }
+  },
+  "not_found": {
+    "title": "This page does not exist",
+    "text": "The address may be mistyped, or the page may have moved. Search for it here:",
+    "home": "Go to the home page"
+  },
   "password": {
-    "notice": "This store is not open yet.",
+    "notice": "This site is not open yet. If you have the password, enter it here.",
+    "closed": "This site is not open yet. Please come back later.",
     "label": "Password",
     "submit": "Enter"
   }

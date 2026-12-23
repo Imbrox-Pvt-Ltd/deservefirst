@@ -13,7 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 
 import {
   Badge,
@@ -62,11 +62,13 @@ export interface ThemeEditorProps {
 }
 
 /**
- * Three columns when there is room for them. Below that the settings slide up
+ * As tall as what is left under the bars above it, which `useTopOffset` measures:
+ * a notice over the page pushed the settings below the window. Three columns when
+ * there is room for them. Below that the settings slide up
  * over the preview; on a phone the preview sits under the list.
  */
 const LAYOUT = `
-.theme-editor { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - 124px); min-height: 480px; }
+.theme-editor { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - var(--theme-editor-top, 124px)); min-height: 320px; }
 .theme-editor > * { box-sizing: border-box; min-width: 0; overflow-y: auto; }
 .theme-editor__list { border-inline-end: 1px solid ${color('border')}; padding: 12px; }
 .theme-editor__preview { background: ${color('surfaceSecondary')}; padding: 8px; }
@@ -85,9 +87,46 @@ const LAYOUT = `
   .theme-editor__settings { position: fixed; inset-inline: 0; max-height: 55vh; z-index: 20; }
 }`;
 
+/** Keeps `--theme-editor-top` at the space above the columns, whatever is there. */
+function useTopOffset() {
+  const columns = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = columns.current;
+    if (!element) return;
+    const measure = () => {
+      // Where it sits before any scrolling, whichever parent does the scrolling.
+      let top = element.getBoundingClientRect().top;
+      for (let at = element.parentElement; at; at = at.parentElement) top += at.scrollTop;
+      element.style.setProperty('--theme-editor-top', `${Math.round(top)}px`);
+    };
+    measure();
+    // Anything above that opens, closes or wraps changes the size of a parent.
+    const observer = new ResizeObserver(measure);
+    for (let at = element.parentElement; at; at = at.parentElement) observer.observe(at);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return columns;
+}
+
+const NEW_RECORD: Readonly<Record<string, string>> = {
+  article: 'content/articles/new',
+  blog: 'content/blogs/new',
+  page: 'pages/new',
+};
+
+function newRecordUrl(storeHandle: string, kind: string | null): string | null {
+  const path = kind === null ? undefined : NEW_RECORD[kind];
+  return path ? `/store/${storeHandle}/${path}` : null;
+}
+
 export function ThemeEditor(props: ThemeEditorProps) {
   const t = useTranslate();
   const router = useRouter();
+  const columns = useTopOffset();
   const editor = useThemeDocuments(props.themeId, props.documents, props.unsaved.length > 0);
   const { documents, undo, redo } = editor;
 
@@ -324,7 +363,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         </Box>
       ) : null}
 
-      <div className="theme-editor">
+      <div className="theme-editor" ref={columns}>
         <div className="theme-editor__list">
           {tab === 'settings' ? (
             <SettingsPanel
@@ -381,6 +420,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <div className="theme-editor__preview">
           <PreviewPane
             preview={props.preview}
+            createUrl={newRecordUrl(props.storeHandle, props.preview.needs)}
             revision={editor.revision}
             device={device}
             busy={editor.busy}

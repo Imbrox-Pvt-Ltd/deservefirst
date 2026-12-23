@@ -48,13 +48,23 @@ about since is public again, and one an operator switched off stays off.
   SELECT store_id FROM store_module_states WHERE module_id = 'files' AND enabled = 0;
   P module:enable files --store=<handle>
   ```
-- **Installed starter themes.** Older copies print titles and search terms
+- **Installed starter and Folio themes.** The command covers both. Folio copies
+  gain the new password page, header and footer. Older starter copies print titles and search terms
   unescaped. A store serves its own copy, so new code alone does not fix it:
   ```
   P theme:upgrade-starter            # reports, changes nothing
   P theme:upgrade-starter --write    # [--store=<id>] for one store
   ```
-  A file somebody edited is left alone, and each line to change is listed.
+  It also turns the copy into a plain blog theme: dates, pictures, tags, pages
+  and a menu, in place of the old development page. A file somebody edited is
+  left alone, and each line to change is listed. An edited translation keeps its
+  words and gains the missing ones.
+
+  **Comments become visible.** The older copies had no comment form. After the
+  update, every blog whose comments are open or moderated shows one. The report
+  names those blogs under COMMENTS before anything is written. The command
+  changes no blog's setting: to keep the form off, set that blog's comments to
+  Disabled first, under Content, Blog posts, Manage blogs.
 - **Stores with no theme.** A store made through the API before this release may
   never have had one, and its site answers 404, "Store not available". Give those
   stores the theme a new store opens with:
@@ -67,6 +77,18 @@ about since is public again, and one an operator switched off stays off.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
+
+- **Content policy.** Browsers can now be told to refuse any script or style on
+  a storefront that neither the platform nor the theme's own files wrote. An
+  upgraded install only reports, as before, until `DF_CSP_ENFORCE=true` is set;
+  a new one gets that line from `.env.example`. Set `DF_ADMIN_ORIGIN` with it,
+  or the theme editor's preview stays empty.
+  Both built-in themes run with it on. The platform marks a theme's own script
+  files by itself. It does not mark a theme's inline `<script>`, an `onclick`
+  attribute, or a script from another address: those stop. Run
+  `P theme:check <folder>` on an uploaded theme, which lists the inline scripts.
+  To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
+  `DF_CSP=off` sends no policy at all.
 
 ## A new install
 

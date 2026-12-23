@@ -1,23 +1,28 @@
 {% comment %}
   Starter theme · templates/product.liquid
-  One product, and the form that puts it in the cart.
-
-  The hidden `id` input is not decoration: the end-to-end purchase suite reads
-  the variant out of this page the way a browser would, so the form has to carry
-  what a real one carries or the suite is testing its own fixture.
+  One product, and the form that puts it in the cart. The hidden id is what the cart is sent.
 
   Layer: theme (seed fixture).
 {% endcomment %}
 <article class="product">
-  <h1>{{ product.title | escape }}</h1>
+  <h1 dir="auto">{{ product.title | escape }}</h1>
   <p class="product-price" data-price="{{ product.price }}">{{ product.price | money }}</p>
+  {%- if settings.show_vendor and product.vendor != blank %}
   <p class="product-vendor">{{ product.vendor | escape }}</p>
+  {%- endif %}
+  {%- if product.featured_image %}
+  <div class="article-image">
+    {{ product.featured_image | image_url: width: 1200 | image_tag: widths: '480, 800, 1200', sizes: '(min-width: 760px) 720px, 100vw', width: product.featured_image.width, height: product.featured_image.height, alt: product.featured_image.alt }}
+  </div>
+  {%- endif %}
 
-  <div class="product-description">{{ product.description }}</div>
+  <div class="product-description rte" dir="auto">{{ product.description }}</div>
 
+  {%- if routes.cart_add_url %}
   <form method="post" action="{{ routes.cart_add_url }}">
     <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id | default: product.id | escape }}">
-    <label>Quantity <input type="number" name="quantity" value="1" min="1"></label>
-    <button type="submit">Add to cart</button>
+    <label>{{ 'products.product.quantity' | t }} <input type="number" name="quantity" value="1" min="1"></label>
+    <button type="submit">{{ 'products.product.add_to_cart' | t }}</button>
   </form>
+  {%- endif %}
 </article>

@@ -4,13 +4,16 @@
   Layer: theme (first-party blog theme).
 {% endcomment %}
 <div class="wrap image-with-text{% if section.settings.image_position == 'right' %} image-with-text--reverse{% endif %}">
+  {%- assign picture = section.settings.image %}
+  {%- if picture != blank or request.design_mode %}
   <div class="image-with-text__media">
-    {%- if section.settings.image != blank -%}
-      {{ section.settings.image | image_url: width: 1200 | image_tag: widths: '480, 800, 1200', sizes: '(min-width: 750px) 50vw, 100vw', loading: 'lazy', alt: section.settings.image_alt }}
+    {%- if picture != blank -%}
+      {{ picture | image_url: width: 1200 | image_tag: widths: '480, 800, 1200', sizes: '(min-width: 750px) 50vw, 100vw', loading: 'lazy', width: picture.width, height: picture.height, alt: section.settings.image_alt }}
     {%- else -%}
       <div class="image-with-text__empty" aria-hidden="true"></div>
     {%- endif -%}
   </div>
+  {%- endif %}
   <div class="image-with-text__words">
     {%- if section.settings.heading != blank %}<h2>{{ section.settings.heading | escape }}</h2>{% endif %}
     {%- if section.settings.text != blank %}<div class="rte">{{ section.settings.text }}</div>{% endif %}

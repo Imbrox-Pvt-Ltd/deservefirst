@@ -1,15 +1,15 @@
 {% comment %}
   Starter theme · templates/list-collections.liquid
-  The collections directory.
+  Every collection.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ page_title | default: 'Collections' | escape }}</h1>
+<h1>{{ 'collections.title' | t }}</h1>
 
 <ul class="collection-grid">
-  {% for collection in collections %}
-    <li class="collection-card"><a href="{{ collection.url | escape }}">{{ collection.title | escape }}</a></li>
-  {% else %}
-    <li class="collection-grid-empty">No collections yet.</li>
-  {% endfor %}
+  {%- for collection in collections %}
+    <li class="collection-card" dir="auto"><a href="{{ collection.url | escape }}">{{ collection.title | escape }}</a></li>
+  {%- else %}
+    <li class="collection-grid-empty">{{ 'collections.none' | t }}</li>
+  {%- endfor %}
 </ul>

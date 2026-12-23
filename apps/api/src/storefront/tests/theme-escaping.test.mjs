@@ -99,6 +99,8 @@ function siteWith(theme) {
         currency: 'USD', enabledLocales: ['en', 'fr'], defaultLocale: 'en',
       }),
       settings: async () => ({}),
+      productCount: async () => 1,
+      collectionCount: async () => 1,
       productByHandle: async (handle) => (handle === 'thing' ? product : null),
       collectionByHandle: async (handle) => (handle === 'all-things' ? collection : null),
       allCollections: async () => [collection],
@@ -184,8 +186,8 @@ for (const name of ['blog-theme', 'seed-theme']) {
       /^(cart\.item_count|item\.quantity|search\.results_count|shop\.(products|collections)_count|shop\.currency)$/,
       /^(product\.price|cart\.total_price|item\.(final_)?line_price)( \| money)?$/, /^template\.name$/,
       /^request\.locale \| default: 'en'$/, /^language\.iso_code$/, /^heading \| default: 'h3'$/, /^block\.settings\.level$/,
-      /^settings\.(text_size|page_width|color_\w+) \| default: /, /^(date|'now'|comment\.created_at) \| date: '[^']*'$/,
-      /^'[\w.]+' \| (t|asset_url)$/, /^'[\w.]+' \| t: (count|page|day): ?[\w. ,:]+$/,
+      /^settings\.(text_size|page_width|color_\w+|accent_colour) \| default: /, /^(date|'now'|comment\.created_at) \| date: '[^']*'$/,
+      /^'[\w.]+' \| (t|asset_url)$/, /^'[\w.]+' \| t: (count|page|day): ?[\w. ,:]+$/, /^paginate\.\w+$/,
     ];
     const ESCAPED = /\| (escape|escape_once|handle|url_encode( \| replace: '\+', '%20')?)$/;
     for (const path of files(join(TOOLS, name)).filter((file) => file.endsWith('.liquid'))) {
