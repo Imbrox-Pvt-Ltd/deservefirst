@@ -14,6 +14,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
+import { contentRights } from '../../../../../../../../lib/content-admin-read';
 import type { MetaobjectDefinitionDto } from '../../../../../../../../lib/types';
 
 export default async function NewEntryPage({
@@ -27,7 +28,7 @@ export default async function NewEntryPage({
     const definition = await apiFetch<MetaobjectDefinitionDto>(
       `/content/metaobject-definitions/${id}/detail`,
     );
-    return <MetaobjectEntryForm handle={handle} definition={definition.data} />;
+    return <MetaobjectEntryForm handle={handle} definition={definition.data} rights={await contentRights()} />;
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

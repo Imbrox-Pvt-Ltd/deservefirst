@@ -105,7 +105,7 @@ const toBlogDto = (blog: Blog, seo: { title: string | null; description: string 
   updatedAt: iso(blog.updatedAt),
 });
 
-const actorOf = (request: RouteRequest): Actor => ({
+export const actorOf = (request: RouteRequest): Actor => ({
   userId: request.context.userId,
   canPublish: request.context.permissions.includes('content.publish'),
   ...fieldReader(request),

@@ -20,6 +20,14 @@ export const CONTENT_EVENTS = {
   blogPostUnpublished: 'content.blog_post.unpublished',
   blogPostDeleted: 'content.blog_post.deleted',
   definitionCreated: 'content.definition.created',
+  definitionUpdated: 'content.definition.updated',
+  definitionDeleted: 'content.definition.deleted',
+  entryCreated: 'content.entry.created',
+  entryUpdated: 'content.entry.updated',
+  entryPublished: 'content.entry.published',
+  entryUnpublished: 'content.entry.unpublished',
+  /** Carries `wasVisible`, as a post's does. */
+  entryDeleted: 'content.entry.deleted',
   /** A custom field was added, changed or removed, so what themes may read moved. */
   fieldDefinitionChanged: 'content.field_definition.changed',
   commentSubmitted: 'content.comment.submitted',

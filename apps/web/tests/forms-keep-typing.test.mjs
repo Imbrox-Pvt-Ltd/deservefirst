@@ -60,7 +60,7 @@ const forms = {
     field: 'metaobjects.column.name', save: 'kit.save', actions: 'custom-fields',
   },
   'metaobject entry': {
-    file: 'MetaobjectEntryForm', props: { definition, entry },
+    file: 'MetaobjectEntryForm', props: { definition, entry, rights: { manage: true, publish: true } },
     field: /^(Title|.*"Title".*)/, save: /^(Save|kit.save)$/, actions: 'custom-fields',
   },
   'new metaobject definition': {

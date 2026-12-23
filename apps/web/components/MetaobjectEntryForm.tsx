@@ -16,11 +16,14 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, Modal, Page, Text, useTranslate } from '@deservefirst/ui';
 
+import { deleteEntry } from '../app/actions/content-types';
 import { saveEntryForm } from '../app/actions/custom-fields';
+import type { ContentRights } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
+import { ConfirmDelete } from './content/ConfirmDelete';
 import { useRefusalText, type Refusal } from './content/SaveFrame';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
@@ -31,6 +34,8 @@ export interface MetaobjectEntryFormProps {
   readonly definition: MetaobjectDefinitionDto;
   /** Absent when creating. */
   readonly entry?: MetaobjectEntryDto;
+  /** What this person may do. The API refuses again, whatever this says. */
+  readonly rights: ContentRights;
   /** What points at this entry. Null when it could not be read. */
   readonly usedIn?: readonly FileUsageDto[] | null;
   /** Names for the entries and files it points at. */
@@ -41,7 +46,7 @@ export interface MetaobjectEntryFormProps {
 const byId = <T extends { readonly id: string }>(list: readonly T[]) => new Map(list.map((item) => [item.id, item]));
 const NONE: readonly never[] = [];
 
-export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null, entries = NONE, files = NONE }: MetaobjectEntryFormProps) {
+export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn = null, entries = NONE, files = NONE }: MetaobjectEntryFormProps) {
   const router = useRouter();
   const go = useGuardedPush();
   const stored = useMemo(() => fieldForm(entry?.values), [entry]);
@@ -55,6 +60,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null, 
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pending, startTransition] = useTransition();
   const [takingDown, setTakingDown] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const backPath = `/store/${handle}/content/metaobjects/${definition.id}`;
 
@@ -91,7 +97,10 @@ export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null, 
       primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, onAction: submit }}
       secondaryActions={
         entry
-          ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: entry.status === 'published' && usedIn?.length !== 0 ? () => setTakingDown(true) : toggleStatus }]
+          ? [
+              ...(rights.publish ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: entry.status === 'published' && usedIn?.length !== 0 ? () => setTakingDown(true) : toggleStatus }] : []),
+              ...(rights.manage ? [{ content: t('metaobject.entry.delete'), onAction: () => setDeleting(true) }] : []),
+            ]
           : []
       }
     >
@@ -176,6 +185,17 @@ export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null, 
           {usedIn ? <UsageList handle={handle} usedIn={usedIn} /> : null}
         </BlockStack>
       </Modal>
+
+      {entry ? (
+        <ConfirmDelete
+          open={deleting}
+          title={t('metaobject.entry.delete.title')}
+          body={t('metaobject.entry.delete.body')}
+          run={() => deleteEntry(entry.id)}
+          onClose={() => setDeleting(false)}
+          onDone={() => router.push(backPath)}
+        />
+      ) : null}
     </Page>
   );
 }

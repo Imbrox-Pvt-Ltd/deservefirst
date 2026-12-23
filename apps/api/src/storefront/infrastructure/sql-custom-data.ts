@@ -12,7 +12,7 @@
 
 import { sanitiseRichText } from '@deservefirst/contracts';
 
-import { and, as, col, compare, isNull, type Query } from '../../core/query';
+import { and, as, col, compare, isNull, now, or, type Condition, type Query } from '../../core/query';
 import { canNameEntry, valueTypeOf, type MetaobjectFieldDefinition } from '../../modules/content/contracts';
 import { safeUrl, type EntryRow, type LibraryFileRow, type MetafieldRow } from '../domain';
 
@@ -37,7 +37,7 @@ function shown(type: MetaobjectFieldDefinition['type'], value: unknown): unknown
   return value;
 }
 
-function toEntry(row: Row): EntryRow {
+export function toEntry(row: Row): EntryRow {
   const values = (parsed(row.entry_values) ?? {}) as Readonly<Record<string, unknown>>;
   const definitions = (parsed(row.entry_fields) ?? []) as readonly MetaobjectFieldDefinition[];
   const type = String(row.type);
@@ -61,6 +61,15 @@ function toEntry(row: Row): EntryRow {
     fields,
   };
 }
+
+/** Entry `e` of type `d` is one a visitor may see: visible, its date come, its type open to themes. */
+export const LIVE_ENTRY = (): Condition =>
+  and(
+    compare(col('e.status'), '=', 'published'),
+    or(isNull(col('e.published_at')), compare(col('e.published_at'), '<=', now())),
+    or(isNull(col('d.on_storefront')), compare(col('d.on_storefront'), '=', true)),
+    isNull(col('e.deleted_at')),
+  );
 
 export async function publishedEntries(
   query: Query,
@@ -88,8 +97,7 @@ export async function publishedEntries(
       'd',
     )
     .where('e.store_id', storeId)
-    .where('e.status', 'published')
-    .whereNull('e.deleted_at')
+    .whereCondition(LIVE_ENTRY())
     .whereIn('e.id', ids)
     .get();
   return rows.map(toEntry);

@@ -5,8 +5,7 @@
  * A content type: the fields it has, and the entries that use them.
  *
  * The field list is deliberately conservative about editing. The API refuses to
- * remove a field, change its type, or add a required one while entries exist —
- * so this screen says so up front rather than letting someone build a change the
+ * change a field's type or add a required one while entries exist, so this screen says so up front rather than letting someone build a change the
  * save will reject.
  * Layer: web.
  */
@@ -14,9 +13,10 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { CUSTOM_FIELD_TYPES, holdsEntries, type CustomFieldType } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { CUSTOM_FIELD_TYPES, holdsEntries, type Connection, type CustomFieldType } from '@deservefirst/contracts';
+import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
+import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
 import type {
@@ -24,6 +24,7 @@ import type {
   MetaobjectEntryDto,
   MetaobjectFieldDto,
 } from '../lib/types';
+import { ConfirmDelete } from './content/ConfirmDelete';
 import { useRefusalText } from './content/SaveFrame';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -49,7 +50,12 @@ const seedFieldName = (position: number) => `Field ${position}`;
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
+  /** One page of them. */
   readonly entries: readonly MetaobjectEntryDto[];
+  readonly pageInfo: Connection<unknown>['pageInfo'];
+  /** How many there are on every page together. */
+  readonly total: number;
+  readonly mayDelete: boolean;
   /** Every content type here, for a field that points at an entry. */
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
 }
@@ -58,6 +64,9 @@ export function MetaobjectDefinitionDetail({
   handle,
   definition,
   entries,
+  pageInfo,
+  total,
+  mayDelete,
   contentTypes,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
@@ -70,7 +79,9 @@ export function MetaobjectDefinitionDetail({
   const [pending, startTransition] = useFormWork(setError);
 
   const refusalText = useRefusalText();
-  const locked = entries.length > 0;
+  const [deleting, setDeleting] = useState(false);
+  const here = `/store/${handle}/content/metaobjects`;
+  const locked = total > 0;
   const dirty =
     name !== definition.name ||
     displayKey !== (definition.displayNameKey ?? '') ||
@@ -129,6 +140,7 @@ export function MetaobjectDefinitionDetail({
           onAction: () =>
             go(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
         },
+        ...(mayDelete ? [{ content: t('metaobject.type.delete'), onAction: () => setDeleting(true) }] : []),
       ]}
     >
       <BlockStack gap="400">
@@ -139,7 +151,7 @@ export function MetaobjectDefinitionDetail({
         ) : null}
 
         {locked ? (
-          <Banner tone="info" title={t(entries.length === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: entries.length })}>
+          <Banner tone="info" title={t(total === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: total })}>
             <Text as="p">{t('metaobject.locked.note')}</Text>
           </Banner>
         ) : null}
@@ -294,8 +306,27 @@ export function MetaobjectDefinitionDetail({
               </Box>
             ))
           )}
+          {pageInfo.hasNextPage || pageInfo.hasPreviousPage ? (
+            <Box padding="300">
+              <Pagination
+                hasPrevious={pageInfo.hasPreviousPage}
+                hasNext={pageInfo.hasNextPage}
+                onPrevious={() => go(`${here}/${definition.id}?before=${encodeURIComponent(pageInfo.startCursor ?? '')}`)}
+                onNext={() => go(`${here}/${definition.id}?after=${encodeURIComponent(pageInfo.endCursor ?? '')}`)}
+              />
+            </Box>
+          ) : null}
         </Card>
       </BlockStack>
+
+      <ConfirmDelete
+        open={deleting}
+        title={t('metaobject.type.delete.title', { name: definition.name })}
+        body={t(total === 0 ? 'metaobject.type.delete.none' : total === 1 ? 'metaobject.type.delete.one' : 'metaobject.type.delete.many', { count: total })}
+        run={() => deleteContentType(definition.id, total)}
+        onClose={() => setDeleting(false)}
+        onDone={() => router.push(here)}
+      />
     </Page>
   );
 }

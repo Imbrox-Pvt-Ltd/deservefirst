@@ -45,6 +45,19 @@ export function checkedEntryValues(
   return checked;
 }
 
+/** An entry's values without the ones of fields its type no longer shows. */
+export const shownValues = (
+  definition: Pick<MetaobjectDefinition, 'fields'>,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> =>
+  Object.fromEntries(definition.fields.flatMap(({ key }) => (key in values ? [[key, values[key]]] : [])));
+
+/** What an entry holds in fields taken off its type, which a save must not lose. */
+export const hiddenValues = (
+  definition: Pick<MetaobjectDefinition, 'hiddenFields'>,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> => shownValues({ fields: definition.hiddenFields }, values);
+
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /** A content type's fields as they were sent: only what a field has, of known kinds. */

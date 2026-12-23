@@ -15,6 +15,7 @@ import { contentController } from '../../../../dist/modules/content/api/content.
 
 const { routes } = contentController({});
 const mine = routes.filter(({ path }) => /^\/(pages|blogs|blog_posts)(\/|$)/.test(path));
+const types = routes.filter(({ path }) => /^\/(metaobjects|metaobject-definitions)(\/|$)/.test(path));
 
 /** A link to what the asker can already read here. It changes nothing. */
 const READS_BY_POST = ['/pages/:id/preview-link', '/blog_posts/:id/preview-link'];
@@ -30,5 +31,14 @@ test('every write to a page, a post or a blog needs more than the right to read'
 test('a page is published and scheduled by whoever may publish', () => {
   for (const path of ['/pages/:id/status', '/pages/:id/schedule']) {
     assert.equal(mine.find((route) => route.path === path).permission, 'content.publish', path);
+  }
+});
+
+test('an entry is written by an author, and its type by whoever may define types', () => {
+  const writes = types.filter(({ method }) => method !== 'GET');
+  assert.ok(writes.length >= 6, `found only ${writes.length} writes`);
+  for (const { method, path, permission } of writes) {
+    const wanted = path.startsWith('/metaobject-definitions') ? ['content.definitions.manage'] : ['content.manage', 'content.publish'];
+    assert.ok(wanted.includes(permission), `${method} ${path}: ${permission}`);
   }
 });

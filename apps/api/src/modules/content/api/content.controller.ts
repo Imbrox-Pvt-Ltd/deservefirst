@@ -22,8 +22,11 @@ import type {
 } from '../application';
 import { entryReferences } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes } from './custom-field.routes';
+import { entryHistoryRoutes } from './entry-history.routes';
+import { entryImportRoutes } from './entry-import.routes';
+import { entryIndexRoutes } from './entry-index.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -33,6 +36,9 @@ import {
   entryDisplayName,
   entryFieldsFrom,
   readMenuItems,
+  settingsFrom,
+  shownValues,
+  type EntryVisibility,
   type MetaobjectDefinition,
   type MetaobjectEntry,
   type Page,
@@ -83,6 +89,8 @@ const toDefinitionDto = (definition: MetaobjectDefinition) => ({
   description: definition.description,
   fields: definition.fields,
   displayNameKey: definition.displayNameKey,
+  hiddenFields: definition.hiddenFields,
+  settings: definition.settings,
   version: definition.version,
 });
 
@@ -94,8 +102,10 @@ const toEntryDto = (definition: MetaobjectDefinition, entry: MetaobjectEntry) =>
   id: entry.id,
   definitionId: entry.definitionId,
   handle: entry.handle,
-  values: entry.values,
+  values: shownValues(definition, entry.values),
   status: entry.status,
+  publishedAt: entry.publishedAt?.toISOString() ?? null,
+  templateSuffix: entry.templateSuffix,
   displayName: entryDisplayName(definition, entry),
   version: entry.version,
 });
@@ -109,6 +119,19 @@ export function contentController(services: ContentServices): ModuleController {
   const { pages, metaobjects, entryUsage, fileLabel } = services;
   /** One page read by itself, with what it holds in the store's own fields. */
   const onePage = async (page: Page) => ({ ...toPageDto(page), fields: await pages.fieldsOf(page.id) });
+
+  /** When readers may see an entry, and the template it asks for. Only what was sent. */
+  const visibilityOf = async ({ body, storeId }: RouteRequest): Promise<EntryVisibility & { templateSuffix?: string | null }> => {
+    const { status, publishedAt, templateSuffix } = body;
+    if (status !== undefined && status !== 'published' && status !== 'draft') {
+      throw new ContentInvariantError('status', 'must be draft or published', 'content.pageStatus.invalid');
+    }
+    return {
+      ...(status === undefined ? {} : { status }),
+      ...(publishedAt === undefined ? {} : { publishedAt: publishMoment(publishedAt, (await services.timeZoneFor?.(storeId as string)) ?? 'UTC') }),
+      ...(templateSuffix === undefined ? {} : { templateSuffix: cleanTemplateSuffix(templateSuffix) }),
+    };
+  };
 
   return controller('content', [
     // --- pages ----------------------------------------------------------------
@@ -515,6 +538,7 @@ export function contentController(services: ContentServices): ModuleController {
             description: (body.description ?? null) as string | null,
             fields: entryFieldsFrom(body.fields ?? []),
             displayNameKey: (body.displayNameKey ?? null) as string | null,
+            settings: settingsFrom(body.settings),
           }),
         );
       },
@@ -531,8 +555,20 @@ export function contentController(services: ContentServices): ModuleController {
             description: body.description as string | null | undefined,
             fields: body.fields === undefined ? undefined : entryFieldsFrom(body.fields),
             displayNameKey: body.displayNameKey as string | null | undefined,
+            settings: settingsFrom(body.settings),
           }),
         );
+      },
+    },
+    {
+      /** `entries` is how many the person was told would go with it. */
+      method: 'DELETE',
+      path: '/metaobject-definitions/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        const seen = request.query.get('entries');
+        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        return { deleted: true };
       },
     },
     {
@@ -542,13 +578,16 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.read',
       handle: async (request) => {
-        const { definition, entries } = await metaobjects.listEntries(
+        const { definition, entries, total } = await metaobjects.listEntries(
           request.params.id!,
           parseListQuery(request.query),
         );
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
+          pageInfo: entries.pageInfo,
+          /** Of the whole type, whatever the list was narrowed to. */
+          total,
         };
       },
     },
@@ -582,8 +621,9 @@ export function contentController(services: ContentServices): ModuleController {
         const entry = await metaobjects.createEntry({
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
-          values: (body.values ?? {}) as Record<string, unknown>,
-        }, fieldReader(request));
+          values: fieldValuesFrom(body.values, 'values') ?? {},
+          ...(await visibilityOf(request)),
+        }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
@@ -604,13 +644,24 @@ export function contentController(services: ContentServices): ModuleController {
       handle: async (request) => {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
-          values: body.values as Record<string, unknown> | undefined,
-          status:
-            body.status === 'published' ? 'published' : body.status === 'draft' ? 'draft' : undefined,
-        }, fieldReader(request));
+          values: fieldValuesFrom(body.values, 'values'),
+          ...(await visibilityOf(request)),
+        }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
+    {
+      method: 'DELETE',
+      path: '/metaobjects/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await metaobjects.deleteEntry(request.params.id!);
+        return { deleted: true };
+      },
+    },
+    ...entryIndexRoutes(services),
+    ...entryHistoryRoutes(services),
+    ...entryImportRoutes(services),
   ]);
 }
 

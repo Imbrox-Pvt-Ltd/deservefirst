@@ -41,7 +41,7 @@ const customData = (view) => ({
 
 const screens = {
   'new definition': ['CreateForm', { kind: 'metaobject-definition' }],
-  entry: ['MetaobjectEntryForm', { definition }],
+  entry: ['MetaobjectEntryForm', { definition, rights: { manage: true, publish: true } }],
   'custom data': ['CustomDataSettings', { data: customData(null) }],
   'custom fields': ['CustomDataSettings', { data: customData({ owner: 'article', field: null }) }],
   'new custom field': ['CustomDataSettings', { data: customData({ owner: 'article', field: 'create' }) }],

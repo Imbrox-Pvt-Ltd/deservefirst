@@ -11,7 +11,13 @@
  * Layer: infrastructure.
  */
 
-import { type Connection, type ListQuery, type ResourceDefinition } from '@deservefirst/contracts';
+import {
+  isEntryOrder,
+  NEW_CONTENT_TYPE,
+  type Connection,
+  type ListQuery,
+  type ResourceDefinition,
+} from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
 import { Query, now } from '../../../core/query';
@@ -371,8 +377,22 @@ interface DefinitionRow extends Record<string, unknown> {
   description: string | null;
   fields: unknown;
   display_name_key: string | null;
+  hidden_fields: unknown;
+  has_pages: unknown;
+  address: string | null;
+  list_title: string | null;
+  entry_order: string | null;
+  list_template_suffix: string | null;
+  seo_title_key: string | null;
+  seo_description_key: string | null;
+  thumbnail_key: string | null;
+  on_storefront: unknown;
+  translatable: unknown;
   version: number;
 }
+
+/** Null is a type from before the switch, which behaves as it did: on. */
+const onUnlessOff = (value: unknown): boolean => value === null || value === undefined || Boolean(value);
 
 export class SqlDefinitionRepository
   extends SqlAggregateRepository<MetaobjectDefinition, DefinitionRow>
@@ -390,6 +410,19 @@ export class SqlDefinitionRepository
       description: row.description,
       fields: parseJsonArray<MetaobjectFieldDefinition>(row.fields),
       displayNameKey: row.display_name_key,
+      hiddenFields: parseJsonArray<MetaobjectFieldDefinition>(row.hidden_fields),
+      settings: {
+        hasPages: Boolean(row.has_pages),
+        address: row.address,
+        listTitle: row.list_title,
+        order: isEntryOrder(row.entry_order) ? row.entry_order : NEW_CONTENT_TYPE.order,
+        listTemplateSuffix: row.list_template_suffix,
+        seoTitleKey: row.seo_title_key,
+        seoDescriptionKey: row.seo_description_key,
+        thumbnailKey: row.thumbnail_key,
+        onStorefront: onUnlessOff(row.on_storefront),
+        translatable: onUnlessOff(row.translatable),
+      },
       version: Number(row.version),
     };
   }
@@ -405,7 +438,40 @@ export class SqlDefinitionRepository
       description: entity.description,
       fields: JSON.stringify(entity.fields),
       display_name_key: entity.displayNameKey,
+      hidden_fields: JSON.stringify(entity.hiddenFields),
+      has_pages: entity.settings.hasPages,
+      address: entity.settings.address,
+      list_title: entity.settings.listTitle,
+      entry_order: entity.settings.order,
+      list_template_suffix: entity.settings.listTemplateSuffix,
+      seo_title_key: entity.settings.seoTitleKey,
+      seo_description_key: entity.settings.seoDescriptionKey,
+      thumbnail_key: entity.settings.thumbnailKey,
+      on_storefront: entity.settings.onStorefront,
+      translatable: entity.settings.translatable,
     };
+  }
+
+  async count(): Promise<number> {
+    return this.adapter.table(this.tableName).whereNull('deleted_at').count();
+  }
+
+  async findByAddress(address: string): Promise<MetaobjectDefinition | null> {
+    const row = await this.adapter
+      .table<DefinitionRow>(this.tableName)
+      .where('address', address)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toDomain(row) : null;
+  }
+
+  /** Frees the type's key and its address: the unique indexes count deleted rows. */
+  override async softDelete(id: string): Promise<void> {
+    await this.adapter
+      .table(this.tableName)
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now(), handle: null, address: null });
   }
 
   async findByType(type: string): Promise<MetaobjectDefinition | null> {
@@ -426,8 +492,17 @@ interface EntryRow extends Record<string, unknown> {
   handle: string;
   values: unknown;
   status: string;
+  published_at: Date | string | null;
+  announced_at: Date | string | null;
+  author_user_id: string | null;
+  author_name: string | null;
+  template_suffix: string | null;
+  display_name: string | null;
+  search_text: string | null;
   version: number;
 }
+
+const dateOrNull = (value: Date | string | null | undefined): Date | null => (value ? new Date(value) : null);
 
 export class SqlEntryRepository
   extends SqlAggregateRepository<MetaobjectEntry, EntryRow>
@@ -445,6 +520,13 @@ export class SqlEntryRepository
       handle: row.handle,
       values: (values && typeof values === 'object' ? values : {}) as Record<string, unknown>,
       status: row.status as MetaobjectEntry['status'],
+      publishedAt: dateOrNull(row.published_at),
+      announcedAt: dateOrNull(row.announced_at),
+      authorUserId: row.author_user_id,
+      authorName: row.author_name,
+      templateSuffix: row.template_suffix,
+      displayName: row.display_name,
+      searchText: row.search_text,
       version: Number(row.version),
     };
   }
@@ -455,6 +537,13 @@ export class SqlEntryRepository
       handle: entity.handle,
       values: JSON.stringify(entity.values),
       status: entity.status,
+      published_at: entity.publishedAt,
+      announced_at: entity.announcedAt,
+      author_user_id: entity.authorUserId,
+      author_name: entity.authorName,
+      template_suffix: entity.templateSuffix,
+      display_name: entity.displayName,
+      search_text: entity.searchText,
     };
   }
 
@@ -513,13 +602,32 @@ export class SqlEntryRepository
     return rows.map((row) => this.toDomain(row));
   }
 
-  /**
-   * Handles are unique per STORE, not per definition, so the definition does not
-   * narrow the search. Scoping it would let two content types both settle on
-   * "acme" and fail at insert instead of disambiguating to "acme-2".
-   */
-  async takenHandlesFor(_definitionId: string, prefix: string): Promise<ReadonlySet<string>> {
-    return this.takenHandles(prefix);
+  /** Handles in use in this type. Another type's do not matter: a handle is unique in its type. */
+  async takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>> {
+    const rows = await this.adapter
+      .table<{ handle: string }>(this.tableName)
+      .select('handle')
+      .where('definition_id', definitionId)
+      .whereContains('handle', prefix)
+      .get();
+    return new Set(rows.map(({ handle }) => handle).filter((handle) => handle.startsWith(prefix)));
+  }
+
+  /** Frees the handle: the unique index counts deleted rows. */
+  override async softDelete(id: string): Promise<void> {
+    await this.adapter
+      .table(this.tableName)
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now(), handle: null });
+  }
+
+  async softDeleteAllOf(definitionId: string): Promise<void> {
+    await this.adapter
+      .table(this.tableName)
+      .where('definition_id', definitionId)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now(), handle: null });
   }
 }
 

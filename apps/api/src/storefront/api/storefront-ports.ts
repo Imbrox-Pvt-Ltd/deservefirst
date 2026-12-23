@@ -23,7 +23,10 @@ import type {
   FilterCriteria,
   FilterRow,
   MetafieldTree,
+  ContentTypeRow,
   EntryRow,
+  EntrySlice,
+  PublicEntry,
   LibraryFileRow,
   ImageRow,
   PageRow,
@@ -308,6 +311,14 @@ export interface StorefrontData {
 
   /** Those of these entries a visitor may see. A draft is left out, not marked. */
   publishedEntries(ids: readonly string[]): Promise<readonly EntryRow[]>;
+  /** The content type with pages at `/pages/{address}`. Null when that address is not one. */
+  contentTypeAt(address: string): Promise<ContentTypeRow | null>;
+  /** The content type a theme names by its key, unless the store keeps it from themes. */
+  contentTypeNamed(type: string): Promise<ContentTypeRow | null>;
+  /** One entry a visitor may see, by its handle inside its type. */
+  entryAt(typeId: string, handle: string): Promise<PublicEntry | null>;
+  /** Entries a visitor may see, in the type's order, and how many there are in all. */
+  entriesOf(typeId: string, slice: EntrySlice): Promise<{ readonly entries: readonly PublicEntry[]; readonly total: number }>;
   /** Those of these files that are in this store's library. */
   libraryFiles(ids: readonly string[]): Promise<readonly LibraryFileRow[]>;
 

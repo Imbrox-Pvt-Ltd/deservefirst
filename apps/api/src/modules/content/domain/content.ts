@@ -7,7 +7,7 @@
  * Layer: domain (pure).
  */
 
-import { holdsEntries, wouldShowNothing, type ContentToShow, type CustomFieldType } from '@deservefirst/contracts';
+import { holdsEntries, wouldShowNothing, type ContentToShow, type ContentTypeSettings, type CustomFieldType } from '@deservefirst/contracts';
 
 export type PageStatus = 'draft' | 'published';
 
@@ -45,6 +45,10 @@ export type ContentRefusal =
   | 'blog.move.sameBlog'
   | 'content.choice.invalid'
   | 'content.error.fieldContentType'
+  | 'content.error.setting'
+  | 'content.error.settingField'
+  | 'content.error.typeAddress'
+  | 'content.error.typeAddressMissing'
   | 'content.field.unknown'
   | 'content.list.invalid'
   | 'content.pageStatus.separate'
@@ -162,6 +166,10 @@ export interface MetaobjectFieldDefinition {
   readonly description: string | null;
   /** The content type an entry field takes its entries from. Absent on ones made before this was asked. */
   readonly contentTypeId?: string | null;
+  /** Rules beyond the kind, by the rule's name. */
+  readonly rules?: Readonly<Record<string, unknown>>;
+  readonly filterable?: boolean;
+  readonly uniqueValues?: boolean;
 }
 
 /**
@@ -177,6 +185,9 @@ export interface MetaobjectDefinition {
   readonly fields: readonly MetaobjectFieldDefinition[];
   /** The field whose value names an entry in lists. */
   readonly displayNameKey: string | null;
+  /** Taken off the type while entries held values in them. Those values are kept. */
+  readonly hiddenFields: readonly MetaobjectFieldDefinition[];
+  readonly settings: ContentTypeSettings;
   readonly version: number;
 }
 
@@ -184,8 +195,18 @@ export interface MetaobjectEntry {
   readonly id: string;
   readonly definitionId: string;
   readonly handle: string;
+  /** Holds the values of hidden fields too. `shownValues` leaves those out. */
   readonly values: Readonly<Record<string, unknown>>;
   readonly status: PageStatus;
+  /** Null on one published before dates were kept, which readers see. */
+  readonly publishedAt: Date | null;
+  readonly announcedAt: Date | null;
+  readonly authorUserId: string | null;
+  readonly authorName: string | null;
+  readonly templateSuffix: string | null;
+  /** Kept beside the values for lists and search; see `withEntryText`. */
+  readonly displayName: string | null;
+  readonly searchText: string | null;
   readonly version: number;
 }
 

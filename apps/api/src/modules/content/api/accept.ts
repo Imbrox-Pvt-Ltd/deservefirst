@@ -40,11 +40,11 @@ export function listOf(value: unknown, field: string): readonly unknown[] | unde
   throw new ContentInvariantError(field, 'must be a list', 'content.list.invalid');
 }
 
-/** The store's own fields, by `namespace.key`; what each may hold is the service's to say. */
-export function fieldValuesFrom(value: unknown): FieldValues | undefined {
+/** Values by field; what each may hold is the service's to say. `within` is what the sender calls them. */
+export function fieldValuesFrom(value: unknown, within = 'fields'): FieldValues | undefined {
   if (value === undefined) return undefined;
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as FieldValues;
-  throw new ContentInvariantError('fields', 'must name each field and its value', 'content.field.unknown', { field: 'fields' });
+  throw new ContentInvariantError(within, 'must name each field and its value', 'content.field.unknown', { field: within });
 }
 
 /** What this caller may be shown of a field that points somewhere else. */

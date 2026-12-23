@@ -449,6 +449,13 @@ export const contentManifest: ModuleManifest = {
     { type: 'content.comment.published', version: 1, label: 'Comment published', description: 'A comment became visible on the storefront.', direction: 'emits' },
     { type: 'content.comment.hidden', version: 1, label: 'Comment hidden', description: 'A visible comment was marked as spam or deleted.', direction: 'emits' },
     { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
+    { type: 'content.definition.updated', version: 1, label: 'Content type changed', description: 'The fields or settings of a content type changed; carries the address before and after.', direction: 'emits' },
+    { type: 'content.definition.deleted', version: 1, label: 'Content type deleted', description: 'A content type and its entries were removed.', direction: 'emits' },
+    { type: 'content.entry.created', version: 1, label: 'Entry created', description: 'An entry of a content type was started.', direction: 'emits' },
+    { type: 'content.entry.updated', version: 1, label: 'Entry updated', description: 'An entry changed.', direction: 'emits' },
+    { type: 'content.entry.published', version: 1, label: 'Entry published', description: 'An entry became visible to readers.', direction: 'emits' },
+    { type: 'content.entry.unpublished', version: 1, label: 'Entry hidden', description: 'A visible entry was hidden.', direction: 'emits' },
+    { type: 'content.entry.deleted', version: 1, label: 'Entry deleted', description: 'An entry was removed.', direction: 'emits' },
     { type: 'content.field_definition.changed', version: 1, label: 'Custom field changed', description: 'A custom field of posts, pages or blogs was added, changed or removed.', direction: 'emits' },
   ],
 

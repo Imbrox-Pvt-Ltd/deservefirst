@@ -18,7 +18,7 @@ afterEach(() => leave());
 
 const open = async (usedIn) => {
   api(() => ({ ...entry, status: 'draft', version: 4 }));
-  leave = await mount(element(source('components/MetaobjectEntryForm.tsx').MetaobjectEntryForm, { handle: 'shop', definition, entry, usedIn }));
+  leave = await mount(element(source('components/MetaobjectEntryForm.tsx').MetaobjectEntryForm, { handle: 'shop', definition, entry, usedIn, rights: { manage: true, publish: true } }));
   await act(() => one('Page').secondaryActions[0].onAction());
 };
 const dialog = () => all('Modal', (props) => props.open);

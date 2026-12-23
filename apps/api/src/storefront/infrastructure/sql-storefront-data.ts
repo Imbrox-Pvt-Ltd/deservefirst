@@ -62,6 +62,7 @@ import {
 } from '../../core/query';
 import type { SearchKind } from '../api/storefront-ports';
 import { changedSince } from './content-changes';
+import { entriesOf, entryAt, typeAt, typeNamed } from './sql-content-types';
 import { libraryFiles, publishedEntries, type FileUrl } from './sql-custom-data';
 import {
   DEFAULT_SORT,
@@ -72,6 +73,7 @@ import {
   isRequestToken,
   mentions,
   recordsPerSitemap,
+  type EntrySlice,
   type SeoOwnerTable,
   type StorefrontSurface,
   type SitemapSummary,
@@ -1666,6 +1668,22 @@ export class SqlStorefrontData implements StorefrontData {
 
   publishedEntries(ids: readonly string[]) {
     return publishedEntries(this.query, this.storeId(), ids);
+  }
+
+  contentTypeAt(address: string) {
+    return typeAt(this.query, this.storeId(), address);
+  }
+
+  contentTypeNamed(type: string) {
+    return typeNamed(this.query, this.storeId(), type);
+  }
+
+  entryAt(typeId: string, handle: string) {
+    return entryAt(this.query, this.storeId(), typeId, handle);
+  }
+
+  entriesOf(typeId: string, slice: EntrySlice) {
+    return entriesOf(this.query, this.storeId(), typeId, slice);
   }
 
   libraryFiles(ids: readonly string[]) {

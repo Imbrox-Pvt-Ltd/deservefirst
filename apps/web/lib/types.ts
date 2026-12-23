@@ -6,7 +6,7 @@
  * Layer: web/lib.
  */
 
-import type { CustomFieldType } from '@deservefirst/contracts';
+import type { ContentTypeSettings, CustomFieldType } from '@deservefirst/contracts';
 
 export interface ApiResponse<T> {
   readonly data: T | null;
@@ -529,6 +529,8 @@ export interface MetaobjectDefinitionDto {
   readonly fields: readonly MetaobjectFieldDto[];
   /** The field whose value names an entry in lists. */
   readonly displayNameKey: string | null;
+  readonly hiddenFields: readonly MetaobjectFieldDto[];
+  readonly settings: ContentTypeSettings;
   readonly version: number;
 }
 
@@ -538,6 +540,8 @@ export interface MetaobjectEntryDto {
   readonly handle: string;
   readonly values: Readonly<Record<string, unknown>>;
   readonly status: 'draft' | 'published';
+  readonly publishedAt: string | null;
+  readonly templateSuffix: string | null;
   /** Resolved server-side: the naming rule belongs with the definition. */
   readonly displayName: string;
   readonly version: number;

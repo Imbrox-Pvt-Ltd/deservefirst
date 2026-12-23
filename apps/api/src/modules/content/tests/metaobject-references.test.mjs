@@ -6,10 +6,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
+
 import { MetaobjectService } from '../../../../dist/modules/content/application/index.js';
 
 const definition = {
   id: 'def', type: 'author', name: 'Author', description: null, displayNameKey: 'name', version: 1,
+  hiddenFields: [], settings: NEW_CONTENT_TYPE,
   fields: [
     { key: 'name', name: 'Name', type: 'single_line_text', required: true, description: null },
     { key: 'photo', name: 'Photo', type: 'file_reference', required: false, description: null },
@@ -23,7 +26,7 @@ function serviceWith(held = {}) {
   const rows = new Map([['entry-here', { id: 'entry-here', definitionId: 'def', handle: 'a', values: { name: 'A', ...held }, status: 'draft', version: 1 }],
     ['of-another-type', { id: 'of-another-type', definitionId: 'other', handle: 'o', values: {}, status: 'published', version: 1 }]]);
   const service = new MetaobjectService(
-    { findById: async (id) => (id === 'def' ? definition : null), findByType: async () => null, insert: async (made) => made, update: async (made) => made },
+    { findById: async (id) => (id === 'def' ? definition : null), findByType: async () => null, insert: async (made) => made, update: async (made) => made, count: async () => 1 },
     {
       findById: async (id) => rows.get(id) ?? null,
       withIds: async (ids) => ids.flatMap((id) => rows.get(id) ?? []),
@@ -31,7 +34,7 @@ function serviceWith(held = {}) {
       insert: async (entry) => (rows.set(entry.id, entry), entry),
       update: async (entry) => (rows.set(entry.id, entry), entry),
     },
-    { newId: () => 'new', slugify: (text) => text.toLowerCase(), disambiguate: (base) => base },
+    { newId: () => 'new', slugify: (text) => text.toLowerCase(), disambiguate: (base) => base, emit: async () => {} },
     async (fileId) => fileId === 'file-here',
   );
   return { service, rows };
