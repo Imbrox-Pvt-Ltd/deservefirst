@@ -13,7 +13,8 @@ import { redirect } from 'next/navigation';
 import { storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../../components/ErrorState';
-import { apiFetch, refusal } from '../../../../../../../lib/api';
+import { refusal } from '../../../../../../../lib/api';
+import { previewUrl } from '../../../../../../../lib/content-admin-read';
 
 export default async function PostPreview({
   params,
@@ -24,11 +25,7 @@ export default async function PostPreview({
 
   let url: string;
   try {
-    const link = await apiFetch<{ url: string }>(`/content/blog_posts/${id}/preview-link`, {
-      method: 'POST',
-      body: '{}',
-    });
-    url = link.data.url;
+    url = await previewUrl('blog_posts', id);
   } catch (error) {
     return (
       <ErrorState

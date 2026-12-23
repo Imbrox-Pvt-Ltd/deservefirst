@@ -252,7 +252,7 @@ export function PageEditor({
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={({ onSelect, onClose }) => (
-                      <ImageChooser handle={handle} onSelect={onSelect} onClose={onClose} />
+                      <ImageChooser onSelect={onSelect} onClose={onClose} />
                     )}
                   />
                 </BlockStack>

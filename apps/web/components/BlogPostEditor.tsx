@@ -280,7 +280,7 @@ export function BlogPostEditor({
   ];
 
   const picker = ({ onSelect, onClose }: { onSelect(image: { url: string; alt: string }): void; onClose(): void }) => (
-    <ImageChooser handle={handle} onSelect={onSelect} onClose={onClose} />
+    <ImageChooser onSelect={onSelect} onClose={onClose} />
   );
 
   const previewUrl = post?.id === record?.id ? post?.previewUrl : null;
@@ -533,7 +533,6 @@ export function BlogPostEditor({
 
       {choosing ? (
         <ImageChooser
-          handle={handle}
           onClose={() => setChoosing(false)}
           onSelect={(image) => {
             set({ image });

@@ -18,7 +18,7 @@ import { storePaths } from '@deservefirst/contracts';
 
 import { ApiError, apiFetch } from '../../lib/api';
 import type { BlogRecord, ContentResult, ListingForm, PostRecord } from '../../lib/content-admin';
-import type { FileDto, PageDto } from '../../lib/types';
+import type { PageDto } from '../../lib/types';
 
 function refused(error: unknown): ContentResult<never> {
   if (error instanceof ApiError) {
@@ -267,20 +267,6 @@ export async function bulkPages(
     const data = await send<BulkOutcome>('/content/pages/bulk', 'POST', { action, ids });
     revalidatePath(`/store/${handle}/pages`);
     return { ok: true, data };
-  } catch (error) {
-    return refused(error);
-  }
-}
-
-// --- images ------------------------------------------------------------------
-
-/** The store's images for a chooser, newest first. */
-export async function findImages(query: string): Promise<ContentResult<readonly FileDto[]>> {
-  const search = new URLSearchParams({ status: 'ready', kind: 'image' });
-  if (query.trim() !== '') search.set('query', query.trim());
-  try {
-    const { data } = await apiFetch<readonly FileDto[]>(`/files/files?${search.toString()}`);
-    return { ok: true, data: data.filter((file) => file.mimeType.startsWith('image/')) };
   } catch (error) {
     return refused(error);
   }

@@ -74,3 +74,12 @@ export async function staffAuthors(): Promise<readonly PostAuthor[]> {
 export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tags', []);
 
 export const allBlogs = () => orElse<readonly BlogRecord[]>('/content/blogs?limit=250', []);
+
+/** A fresh signed link to one record as it was last saved. Throws the refusal. */
+export async function previewUrl(kind: 'pages' | 'blog_posts', id: string): Promise<string> {
+  const { data } = await apiFetch<{ url: string }>(`/content/${kind}/${id}/preview-link`, {
+    method: 'POST',
+    body: '{}',
+  });
+  return data.url;
+}
