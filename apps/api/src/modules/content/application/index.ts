@@ -680,12 +680,14 @@ export class PageService {
         throw new ContentInvariantError(
           'scheduledAt',
           'that page is already published — there is nothing left to schedule',
+          'content.error.alreadyVisible',
         );
       }
       if (at.getTime() <= this.now().getTime()) {
         throw new ContentInvariantError(
           'scheduledAt',
           'that moment has already passed — pick a future one, or publish it now',
+          'content.error.pastDate',
         );
       }
     }
@@ -1018,7 +1020,7 @@ export class MetaobjectService {
     displayNameKey?: string | null;
   }): Promise<MetaobjectDefinition> {
     if (await this.definitions.findByType(input.type)) {
-      throw new ContentInvariantError('type', `"${input.type}" is already defined in this store`);
+      throw new ContentInvariantError('type', `"${input.type}" is already defined in this store`, 'content.error.typeTaken', { type: input.type });
     }
 
     const definition: MetaobjectDefinition = {
@@ -1198,12 +1200,16 @@ function assertFieldsCompatible(
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot be removed while ${records} still use this type`,
+        'content.error.fieldInUse',
+        { field: field.name, count: entryCount },
       );
     }
     if (replacement.type !== field.type) {
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot change type while ${records} still use this type`,
+        'content.error.fieldTypeInUse',
+        { field: field.name, count: entryCount },
       );
     }
   }
@@ -1215,6 +1221,8 @@ function assertFieldsCompatible(
         'fields',
         `"${field.name}" cannot be added as required while ${records} already exist — ` +
           `add it optional, fill it in, then require it`,
+        'content.error.fieldRequiredLate',
+        { field: field.name, count: entryCount },
       );
     }
   }

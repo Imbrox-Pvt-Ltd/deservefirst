@@ -97,7 +97,7 @@ export async function setupSteps(
   const count = async (moduleId: string, table: string, where?: Readonly<Record<string, string>>) =>
     (await has(moduleId)) ? countFor(executor, dialect, table, where) : null;
 
-  const [products, posts, pages, domains, providers] = await Promise.all([
+  const [products, posts, pages, domains, providers, opened] = await Promise.all([
     count('catalog', 'products'),
     count('content', 'blog_posts'),
     count('content', 'pages'),
@@ -107,6 +107,7 @@ export async function setupSteps(
     // dropped the step, which is the failure mode `countFor` returning null is
     // designed to make visible rather than to hide.
     count('payments', 'payment_providers', { active: '1' }),
+    count('storefront', 'storefront_access', { state: 'open' }),
   ]);
 
   const base = `/store/${handle}`;
@@ -165,6 +166,13 @@ export async function setupSteps(
       label: 'setup.writePage.label',
       description: 'setup.writePage.description',
       href: `${base}/pages/new`,
+    }),
+    // Last, because it shows everybody what the steps before it made.
+    step(opened, {
+      id: 'open-store',
+      label: 'setup.openStore.label',
+      description: 'setup.openStore.description',
+      href: `${base}/preferences#store-access`,
     }),
   ].filter((entry): entry is SetupStep => entry !== null);
 }

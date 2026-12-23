@@ -68,6 +68,7 @@ import {
   allProductsCollection,
   isAllProducts,
   isRequestToken,
+  mentions,
   recordsPerSitemap,
   type SeoOwnerTable,
   type SitemapSummary,
@@ -1185,7 +1186,7 @@ export class SqlStorefrontData implements StorefrontData {
      * "anything after 50" and the search quietly returns the catalogue — which
      * looks like a working search returning too much rather than like a bug.
      */
-    const pattern = `%${escapeLikeTerm(terms)}%`;
+    const term = escapeLikeTerm(terms);
     const cap = Math.max(1, Math.min(Math.floor(limit), 20));
 
     /**
@@ -1203,20 +1204,55 @@ export class SqlStorefrontData implements StorefrontData {
       columns: readonly string[],
       published: readonly SqlCondition[],
       map: (row: Row) => T,
+      written?: { readonly text: readonly string[]; readonly tags?: string },
     ): Promise<T[]> => {
       // A kind the store does not have is not queried, because on an install
       // without that module its table does not exist.
       if (kinds && !kinds.includes(kind)) return Promise.resolve([]);
 
-      const search = this.query
-        .table<Row>(table)
-        .whereNull('deleted_at')
-        .whereCondition(or(...columns.map((column) => like(column, pattern))))
-        .orderBy('title', 'ASC')
-        .limit(cap);
+      const matching = (condition: SqlCondition, most: number): Promise<Row[]> => {
+        const search = this.query
+          .table<Row>(table)
+          .whereNull('deleted_at')
+          .whereCondition(condition)
+          .orderBy('title', 'ASC')
+          .limit(most);
+        for (const rule of published) search.whereCondition(rule);
+        return search.get() as Promise<Row[]>;
+      };
 
-      for (const condition of published) search.whereCondition(condition);
-      return search.get().then((rows) => rows.map(map));
+      const names = columns.map((column) => contains(column, term));
+      if (written?.tags) {
+        names.push(
+          exists(
+            this.query
+              .table<Row>(written.tags, { scope: 'none', alias: 't' })
+              .select(col('t.id'))
+              .where('t.store_id', this.storeId())
+              .whereCondition(compare(col('t.owner_id'), '=', col(`${table}.id`)))
+              .whereCondition(contains('t.tag', term)),
+          ),
+        );
+      }
+
+      return matching(or(...names), cap).then(async (named) => {
+        if (!written || named.length >= cap) return named.map(map);
+        /**
+         * Then what only the text says, after what is called that.
+         *
+         * The statement narrows and `mentions` decides, because a body is
+         * markup and SQL would find "strong" in every bold word. Reading a few
+         * times the room left is what that costs.
+         */
+        const shown = new Set(named.map((row) => String(row.id)));
+        const said = await matching(or(...written.text.map((column) => contains(column, term))), cap * 4);
+        const more = said.filter(
+          (row) =>
+            !shown.has(String(row.id)) &&
+            written.text.some((column) => mentions(String(row[column] ?? ''), terms)),
+        );
+        return [...named, ...more].slice(0, cap).map(map);
+      });
     };
 
     const products = find(
@@ -1246,6 +1282,7 @@ export class SqlStorefrontData implements StorefrontData {
         title: String(row.title),
         body: (row.body as string | null) ?? null,
       }),
+      { text: ['body'] },
     );
 
     // A search result is a public page, so the same visibility rule applies:
@@ -1256,6 +1293,7 @@ export class SqlStorefrontData implements StorefrontData {
       ['title', 'handle'],
       [compare(col('status'), '=', 'published'), LIVE_ARTICLE()],
       toArticle,
+      { text: ['excerpt', 'body'], tags: 'blog_posts_tags' },
     );
 
     const [foundProducts, foundCollections, foundPages, foundArticles] = await Promise.all([

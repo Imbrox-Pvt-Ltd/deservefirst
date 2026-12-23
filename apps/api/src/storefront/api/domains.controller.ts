@@ -72,7 +72,7 @@ function asHttp(error: unknown): never {
      * merchant typing a domain they already own got a server error instead of
      * being told they already own it.
      */
-    throw Object.assign(new Error(error.message), { status, code });
+    throw Object.assign(new Error(error.message), { status, code, reason: error.reason });
   }
   throw error;
 }
@@ -122,6 +122,8 @@ export function domainsController(services: DomainServices): ModuleController {
             owns: result.owns,
             reachesUs: result.reachesUs,
             message: result.message,
+            reason: result.reason,
+            params: result.params,
           };
         } catch (error) {
           asHttp(error);

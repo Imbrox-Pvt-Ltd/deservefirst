@@ -22,11 +22,12 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { moderateComment } from '../app/actions/comments';
 import { COMMENT_TONE, type CommentAction, type CommentDetailDto, type CommentStatus } from '../lib/comments';
 import { useStoreTime } from './StoreTime';
+import { useFormWork } from './platform/use-form-work';
 
 /** There is no way back from approved to not approved: spam or delete it. */
 const OPEN_ACTIONS: Record<CommentStatus, readonly ('approve' | 'spam' | 'not_spam')[]> = {
@@ -62,7 +63,10 @@ export function CommentDetail({
   const [current, setCurrent] = useState({ status: comment.status, version: comment.version });
   const [banner, setBanner] = useState<{ tone: 'success' | 'critical'; message: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork((message) => {
+    setConfirming(false);
+    setBanner({ tone: 'critical', message });
+  });
 
   const list = `/store/${handle}/content/comments`;
   const statusLabel = (value: string) => enumLabel(t, 'comments.status', value);

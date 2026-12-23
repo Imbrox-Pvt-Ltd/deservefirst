@@ -35,12 +35,14 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { deleteRedirects, exportRedirects, updateRedirect } from '../app/actions/redirect-editing';
 import { fitsInAction } from '../lib/action-limit';
 import { createRedirect, importRedirects } from '../app/actions/redirects';
 import type { RedirectImportReportDto } from '../lib/types';
+import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /**
  * A translated sentence with some of its values still in `<code>`.
@@ -153,7 +155,20 @@ export function RedirectList({
   const [map, setMap] = useState('');
   const [mapReport, setMapReport] = useState<RedirectImportReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork((sentence) => {
+    // Beside the fields when a dialog is open, on the page when it is not.
+    if (draft || importing) return setDraftError(sentence);
+    setRemoving(null);
+    setError(sentence);
+  });
+  const opened = redirects.find((redirect) => redirect.id === draft?.id);
+  useUnsavedChanges(
+    map.trim() !== '' ||
+      (draft !== null &&
+        (draft.from !== (draft.seen?.from ?? opened?.path ?? '') ||
+          draft.to !== (draft.seen?.to ?? opened?.target ?? ''))),
+  );
+  const leave = useLeave();
   const file = useRef<HTMLInputElement>(null);
   const selection = useIndexResourceState(redirects);
 
@@ -245,6 +260,7 @@ export function RedirectList({
   return (
     <Page
       title={t('redirect.page.title')}
+      backAction={{ content: t('nav.store.menus'), url: `/store/${handle}/content/menus` }}
       subtitle={t('redirect.page.subtitle')}
       primaryAction={{
         content: t('redirect.form.submit'),
@@ -457,7 +473,8 @@ export function RedirectList({
       <Modal
         open={draft !== null}
         title={t(draft?.id ? 'redirect.edit.heading' : 'redirect.form.heading')}
-        onClose={() => setDraft(null)}
+        // Cancel is an answer. Escape and a click beside the dialog may be a slip.
+        onClose={() => leave(() => setDraft(null))}
         secondaryAction={{ content: t('redirect.cancel'), onAction: () => setDraft(null) }}
         primaryAction={{
           content: t(draft?.id ? 'redirect.edit.submit' : 'redirect.form.submit'),

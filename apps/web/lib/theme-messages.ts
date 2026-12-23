@@ -24,16 +24,25 @@ const KEYS: Readonly<Record<string, string>> = {
   not_allowed_here: 'themes.error.notHere',
   conflict: 'themes.editor.conflictBody',
   forbidden: 'themes.error.forbidden',
-  // Answered by the upload route itself, before the API is asked.
-  'files.upload.signedOut': 'files.upload.signedOut',
-  'files.upload.otherStore': 'files.upload.otherStore',
-  'files.upload.network': 'themes.error.unreachable',
 };
+
+export interface ThemeRefusal {
+  readonly code?: string;
+  readonly error?: string;
+  /** A catalogue key, with what fills it in. */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
 
 export function themeMessage(
   t: Translator,
-  result: { readonly code?: string; readonly error?: string },
+  result: ThemeRefusal,
 ): string {
+  // More exact than the code, when the answer came with one.
+  if (result.reason) {
+    const text = t(result.reason, result.params);
+    if (text !== result.reason) return text;
+  }
   const key = result.code ? KEYS[result.code] : undefined;
   return key ? t(key) : (result.error ?? t('themes.error.generic'));
 }

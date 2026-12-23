@@ -10,6 +10,7 @@
 
 import type { MediaResult } from './media';
 import type { ThemeResult } from '../app/actions/theme-library';
+import type { ThemeRefusal } from './theme-messages';
 import type { ApiResponse, FileDto } from './types';
 
 export interface UploadRequest {
@@ -41,7 +42,7 @@ export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<File
 /** Adds a theme archive to the drafts. The first error sums up; the rest are each problem found. */
 export async function uploadThemeArchive(
   upload: Pick<UploadRequest, 'handle' | 'file' | 'onProgress'>,
-): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly unknown[] }>> {
+): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly unknown[] }> & ThemeRefusal> {
   const answer = await send<{ name: string; fileCount: number; warnings: readonly unknown[] }>(
     `/uploads/${encodeURIComponent(upload.handle)}/theme`,
     upload,
@@ -49,9 +50,7 @@ export async function uploadThemeArchive(
   if ('failed' in answer) return { ok: false, code: 'unreachable' };
   const [error, ...problems] = answer.errors;
   if (!error && answer.data) return { ok: true, data: answer.data };
-  // Our own route names its refusals by catalogue key; the API's have codes.
-  const code = error?.reason?.startsWith('files.upload.') ? error.reason : error?.code;
-  return { ok: false, code, error: error?.detail, problems };
+  return { ok: false, code: error?.code, error: error?.detail, reason: error?.reason, params: error?.params, problems };
 }
 
 /** The bytes to one of our own upload routes. Settles whatever happens. */

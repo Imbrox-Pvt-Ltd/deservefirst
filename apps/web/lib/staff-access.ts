@@ -4,10 +4,14 @@
  * Layer: web/lib.
  */
 
+import { roleName } from './declared-words';
+
 export interface RoleLabelDto {
   readonly name: string;
   /** A ready-made role, named by the catalogue instead of by its stored name. */
   readonly preset: string | null;
+  /** Built in, so its name is translated. One somebody wrote is shown as written. */
+  readonly system: boolean;
 }
 
 export interface StaffPersonDto {
@@ -38,6 +42,7 @@ export interface StaffInvitationDto {
   readonly status: 'pending' | 'revoked';
   readonly roleName: string | null;
   readonly rolePreset: string | null;
+  readonly roleSystem: boolean;
   readonly storeNames: readonly string[];
   readonly wholeOrganization: boolean;
   readonly invitedByName: string | null;
@@ -60,7 +65,7 @@ export interface AccessChoiceDto {
 type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 export const roleLabel = (t: Translate, role: RoleLabelDto): string =>
-  role.preset ? t(`staff.role.${role.preset}`) : role.name;
+  role.preset ? t(`staff.role.${role.preset}`) : roleName(t, role);
 
 export const roleLabels = (t: Translate, roles: readonly RoleLabelDto[]): string =>
   roles.length === 0

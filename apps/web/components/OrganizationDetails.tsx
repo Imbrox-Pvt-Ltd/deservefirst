@@ -29,10 +29,11 @@ import {
   Select,
   Text,
   TextField,
+  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   addBusinessEntity,
@@ -44,6 +45,10 @@ import {
 } from '../app/actions/organization';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffAccess } from './staff/StaffAccess';
+import { StoreTime } from './StoreTime';
+import { permissionLabel, roleName as shownRole } from '../lib/declared-words';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** A role this organisation can hand out. */
 export interface RoleDto {
@@ -59,6 +64,8 @@ export interface OrganizationEntityDto {
   readonly id: string;
   readonly name: string;
   readonly countryCode: string;
+  /** In the reader's language, worked out on the server. */
+  readonly countryName?: string;
   readonly companyType: string | null;
   readonly hasTaxRegistrationId?: boolean;
   readonly archivedAt: string | null;
@@ -94,6 +101,7 @@ export function OrganizationDetails({
   orgRoles = [],
   grantable = [],
   holding = [],
+  backTo,
 }: {
   readonly profile: OrganizationProfileDto;
   /** Null for somebody who may not see who works here. */
@@ -111,8 +119,11 @@ export function OrganizationDetails({
   readonly grantable?: readonly { key: string; label: string; description: string }[];
   /** What the viewer holds. They cannot grant beyond it, and the boxes say so. */
   readonly holding?: readonly string[];
+  /** The settings this screen was opened from; it stands outside every store. */
+  readonly backTo?: string;
 }) {
   const t = useTranslate();
+  const readerLocale = useLocale();
   const router = useRouter();
   const [name, setName] = useState(profile.name);
   const [adding, setAdding] = useState(false);
@@ -121,12 +132,32 @@ export function OrganizationDetails({
   const [entityType, setEntityType] = useState('');
   const [entityTax, setEntityTax] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
   const [roleName, setRoleName] = useState('');
   const [rolePermissions, setRolePermissions] = useState<readonly string[]>([]);
 
   /** Which role the one form is currently editing, or null when creating. */
   const [editing, setEditing] = useState<string | null>(null);
+
+  const edited = orgRoles.find((role) => role.id === editing);
+  useUnsavedChanges(
+    name !== profile.name ||
+      (adding && [entityName, entityType, entityTax].some((typed) => typed !== '')) ||
+      roleName !== (edited?.name ?? '') ||
+      [...rolePermissions].sort().join() !== [...(edited?.permissions ?? [])].sort().join(),
+  );
+
+  /**
+   * Permissions of the role being edited that have no checkbox, because their
+   * module is switched off. The server keeps them; the person is told.
+   */
+  const hidden = (edited?.permissions ?? []).filter(
+    (key) => !grantable.some((permission) => permission.key === key),
+  ).length;
+  // In the order of the words being read, not of the English ones.
+  const offered = [...grantable].sort((a, b) =>
+    permissionLabel(t, a).localeCompare(permissionLabel(t, b), readerLocale),
+  );
 
   const startEdit = (role: RoleDto) => {
     setEditing(role.id);
@@ -176,7 +207,11 @@ export function OrganizationDetails({
     });
 
   return (
-    <Page title={t('organization.title')} subtitle={t('organization.subtitle')}>
+    <Page
+      title={t('organization.title')}
+      subtitle={t('organization.subtitle')}
+      backAction={backTo ? { content: t('nav.store.settings'), url: backTo } : undefined}
+    >
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
@@ -246,7 +281,7 @@ export function OrganizationDetails({
                       <Text as="span" tone="subdued" variant="bodySm">
                         {[
                           entity.companyType,
-                          entity.countryCode,
+                          entity.countryName ?? entity.countryCode,
                           // The number itself is not served — see the repository.
                           // What a merchant needs here is confirmation that what
                           // they typed was kept.
@@ -400,7 +435,10 @@ export function OrganizationDetails({
         </Card>
 
         {staff ? (
-          <StaffAccess overview={staff} viewerId={currentUserId} locale={locale} />
+          // No store is open here, so there is no store's clock to take.
+          <StoreTime clock={{ timeZone: 'UTC', locale }}>
+            <StaffAccess overview={staff} viewerId={currentUserId} />
+          </StoreTime>
         ) : (
           <Card>
             <BlockStack gap="100">
@@ -424,7 +462,7 @@ export function OrganizationDetails({
             <BlockStack gap="200">
               {orgRoles.map((role) => (
                 <InlineStack key={role.id} gap="200" blockAlign="center">
-                  <Text as="span" fontWeight="medium">{role.name}</Text>
+                  <Text as="span" fontWeight="medium">{shownRole(t, role)}</Text>
                   {role.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : null}
                   <Text as="span" tone="subdued" variant="bodySm">
                     {t('organization.roles.summary', {
@@ -475,7 +513,7 @@ export function OrganizationDetails({
                   {t('organization.roles.choose')}
                 </Text>
                 <BlockStack gap="50">
-                  {grantable.map((permission) => (
+                  {offered.map((permission) => (
                     <label key={permission.key} style={{ display: 'flex', gap: 8 }}>
                       <input
                         type="checkbox"
@@ -490,7 +528,7 @@ export function OrganizationDetails({
                         }
                       />
                       <Text as="span" variant="bodySm">
-                        {permission.label}
+                        {permissionLabel(t, permission)}
                         {holding.includes(permission.key)
                           ? ''
                           : ` — ${t('organization.roles.notYours')}`}
@@ -498,6 +536,13 @@ export function OrganizationDetails({
                     </label>
                   ))}
                 </BlockStack>
+                {hidden > 0 ? (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {hidden === 1
+                      ? t('organization.roles.hidden.one')
+                      : t('organization.roles.hidden.many', { count: hidden })}
+                  </Text>
+                ) : null}
                 <div>
                   <Button
                     loading={pending}

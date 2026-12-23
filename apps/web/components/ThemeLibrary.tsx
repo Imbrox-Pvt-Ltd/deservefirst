@@ -11,7 +11,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import {
   Badge,
@@ -37,11 +37,12 @@ import {
   themePreviewLink,
   type ThemeResult,
 } from '../app/actions/theme-library';
-import { themeMessage } from '../lib/theme-messages';
+import { themeMessage, type ThemeRefusal } from '../lib/theme-messages';
 import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
 import { useStoreTime } from './StoreTime';
+import { useFormWork } from './platform/use-form-work';
 
 export interface ThemeDto {
   readonly id: string;
@@ -82,13 +83,19 @@ export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
   /** 0 to 1 while it is on its way; at 1 the server is checking it. */
   const [sent, setSent] = useState<number | null>(null);
   const uploading = sent !== null;
-  const [pending, startTransition] = useTransition();
+  /** A refused name is said beside the name, which stays where it was typed. */
+  const refuse = (said: Notice) => {
+    if (dialog?.kind === 'rename') return setNameError(said.text);
+    setDialog(null);
+    setNotice(said);
+  };
+  const [pending, startTransition] = useFormWork((text) => refuse({ tone: 'critical', text }));
   const fileInput = useRef<HTMLInputElement>(null);
 
   const live = themes.find((theme) => theme.role === 'main');
   const drafts = themes.filter((theme) => theme.role !== 'main');
 
-  const refused = (result: ThemeResult, title?: string): Notice => ({
+  const refused = (result: ThemeResult & ThemeRefusal, title?: string): Notice => ({
     tone: 'critical',
     title,
     text: themeMessage(t, result),
@@ -101,9 +108,9 @@ export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
     setNotice(null);
     startTransition(async () => {
       const result = await work();
+      if (!result.ok) return refuse(refused(result));
       setDialog(null);
-      if (!result.ok) setNotice(refused(result));
-      else if (done) setNotice({ tone: 'success', text: done });
+      if (done) setNotice({ tone: 'success', text: done });
     });
   };
 

@@ -45,6 +45,7 @@ import {
   type StaffOverviewDto,
   type StaffPersonDto,
 } from '../../lib/staff-access';
+import { useStoreTime } from '../StoreTime';
 import { AccessChooser, isComplete, startingChoice } from './AccessChooser';
 
 type Asking =
@@ -59,18 +60,16 @@ type Asking =
 export function StaffAccess({
   overview,
   viewerId,
-  locale,
   storeId = null,
 }: {
   readonly overview: StaffOverviewDto;
   /** Whose session this is: nobody changes their own access. */
   readonly viewerId: string;
-  /** The reader's, for dates. */
-  readonly locale: string;
   /** The store being looked at. None on the organisation's own screen. */
   readonly storeId?: string | null;
 }) {
   const t = useTranslate();
+  const writeDate = useStoreTime();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const fresh = startingChoice(overview, storeId ? [storeId] : []);
@@ -269,7 +268,7 @@ export function StaffAccess({
               <InvitationRow
                 key={invitation.membershipId}
                 invitation={invitation}
-                date={new Date(invitation.invitedAt).toLocaleDateString(locale)}
+                date={writeDate(invitation.invitedAt)}
                 disabled={pending}
                 onWithdraw={
                   canGive
@@ -375,7 +374,7 @@ function InvitationRow({
   const waiting = invitation.status === 'pending';
   const facts = [
     invitation.roleName
-      ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset })
+      ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset, system: invitation.roleSystem })
       : null,
     invitation.wholeOrganization
       ? t('staff.wholeOrganization')

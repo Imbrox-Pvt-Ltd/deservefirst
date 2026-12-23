@@ -271,6 +271,9 @@ export interface VerificationResult {
   readonly reachesUs: boolean;
   /** What to tell the merchant to do next. */
   readonly message: string;
+  /** The catalogue key the same sentence has, and its values. */
+  readonly reason: string;
+  readonly params: Readonly<Record<string, string>>;
 }
 
 /**
@@ -298,6 +301,8 @@ export function evaluateVerification(
       owns: false,
       reachesUs: false,
       message: 'We could not read this domain’s DNS yet. New records can take a while to appear.',
+      reason: 'domains.check.unreadable',
+      params: {},
     };
   }
 
@@ -322,6 +327,8 @@ export function evaluateVerification(
       owns: false,
       reachesUs,
       message: `Add a TXT record at ${expected.ownership.name} with the value we show, then check again.`,
+      reason: 'domains.check.ownership',
+      params: { name: expected.ownership.name },
     };
   }
 
@@ -333,10 +340,19 @@ export function evaluateVerification(
       message:
         `Ownership confirmed. Traffic is not reaching us yet — point ${expected.connectivity.name} ` +
         `at ${expected.connectivity.value} with ${expected.connectivity.type === 'A' ? 'an A' : 'a CNAME'} record.`,
+      reason: 'domains.check.traffic',
+      params: { ...expected.connectivity },
     };
   }
 
-  return { status: 'verified', owns: true, reachesUs: true, message: 'This domain is connected.' };
+  return {
+    status: 'verified',
+    owns: true,
+    reachesUs: true,
+    message: 'This domain is connected.',
+    reason: 'domains.check.connected',
+    params: {},
+  };
 }
 
 /**

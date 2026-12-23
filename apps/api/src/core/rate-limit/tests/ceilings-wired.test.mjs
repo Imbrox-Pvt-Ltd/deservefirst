@@ -21,6 +21,7 @@ const MUST_ENFORCE = [
   ['authPerAccount', 'rateLimitBuckets.authPerAccount'],
   ['adminApi', 'rateLimitBuckets.adminApi'],
   ['storefrontApi', 'rateLimitBuckets.storefrontApi'],
+  ['storefrontSearch', 'rateLimitBuckets.storefrontSearch'],
   ['graphqlCost', 'rateLimitBuckets.graphqlCost'],
 ];
 
@@ -51,6 +52,7 @@ test('GraphQL cost is computed from the document, not charged as 1', () => {
 
 test('storefrontApi is keyed per source address, not per store', () => {
   assert.match(main, /storefront:ip:/);
+  assert.match(main, /storefront:search:\$\{address\}/);
   assert.doesNotMatch(
     main,
     /storefront:store:/,

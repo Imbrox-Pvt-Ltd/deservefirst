@@ -34,6 +34,7 @@ import {
 import {
   commentPolicyFrom,
   ContentInvariantError,
+  type ContentRefusal,
   publishMoment,
   type Blog,
 } from '../domain';
@@ -59,7 +60,7 @@ export async function previewLink(
   record: { readonly kind: 'page' | 'article'; readonly id: string; readonly path: string },
 ) {
   const link = await services.previewLinkFor?.(request.storeId as string, record);
-  if (!link) throw new ContentInvariantError('preview', 'this store has no storefront address yet');
+  if (!link) throw new ContentInvariantError('preview', 'this store has no storefront address yet', 'content.error.noAddress');
   return link;
 }
 
@@ -137,7 +138,8 @@ const versionOf = (request: RouteRequest): number => {
   return Number.isInteger(version) ? version : -1;
 };
 
-const invalid = (field: string, detail: string) => new ContentInvariantError(field, detail);
+const invalid = (field: string, detail: string, reason: ContentRefusal) =>
+  new ContentInvariantError(field, detail, reason);
 
 /** A choice, or nothing said. `"false"` is a string, and would read as yes. */
 export function yesNo(body: Record<string, unknown>, field: string): boolean | undefined {
@@ -156,14 +158,14 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
     const { body } = request;
     acceptOnly(body, [...POST_FIELDS, ...more]);
     if (body.status !== undefined && body.status !== 'draft' && body.status !== 'published') {
-      throw invalid('status', 'must be draft or published');
+      throw invalid('status', 'must be draft or published', 'content.pageStatus.invalid');
     }
     if (body.tags !== undefined && !Array.isArray(body.tags)) {
-      throw invalid('tags', 'must be a list');
+      throw invalid('tags', 'must be a list', 'content.list.invalid');
     }
     const image = body.image as { fileId?: unknown; alt?: unknown } | null | undefined;
     if (image !== undefined && image !== null && typeof image !== 'object') {
-      throw invalid('image', 'must be an image from the library, or null');
+      throw invalid('image', 'must be an image from the library, or null', 'blogPost.image.unknown');
     }
     // `url` is what a read answers with; the file decides it, so it may come back.
     if (image) acceptOnly(image, ['fileId', 'alt', 'url'], 'image.');

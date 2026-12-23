@@ -116,12 +116,12 @@
     }
   },
   "newsletter": {
-    "heading": "Recevez les nouveaux articles par courriel",
-    "text": "Laissez votre adresse et nous vous écrirons dès qu’il y a du nouveau.",
+    "heading": "Rejoignez notre liste de contacts",
+    "text": "Laissez votre adresse courriel si vous acceptez que nous vous écrivions.",
     "placeholder": "vous@exemple.com",
-    "submit": "S’abonner",
-    "success": "Merci, votre adresse a bien été reçue.",
-    "message": "Inscription à la newsletter"
+    "submit": "Rejoindre",
+    "success": "Merci, vous êtes sur notre liste de contacts.",
+    "message": "A rejoint la liste de contacts"
   },
   "not_found": {
     "title": "Cette page n’existe pas",

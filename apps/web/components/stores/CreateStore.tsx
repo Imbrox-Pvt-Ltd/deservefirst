@@ -4,10 +4,9 @@
  * Web · components/stores/CreateStore.tsx
  * Opening a store.
  *
- * Everything here is OPTIONAL. The reference lets this whole screen be skipped,
- * and it is right to: the answers tailor onboarding, and a required field
- * between somebody and the product they just signed up for is a field that
- * loses them. "I'll do this later" creates the store with defaults.
+ * Everything here is OPTIONAL. A required field between somebody and the
+ * product they just signed up for is a field that loses them. "I'll do this
+ * later" creates the store with a default name and opens its home.
  *
  * The address is generated rather than asked for — see lib/store-handle.
  * Layer: web.
@@ -16,6 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { storePaths } from '@deservefirst/contracts';
 import { AuthShell, Banner, BlockStack, Button, InlineStack, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { createStore } from '../../app/actions/stores';
@@ -23,101 +23,109 @@ import { generateStoreHandle } from '../../lib/store-handle';
 
 const BRAND = themeMeta.platformName;
 
-/** What they plan to do. Several can be true at once. */
-const INTENTS = [
-  { id: 'online', labelKey: 'store.intent.online' },
-  { id: 'in-person', labelKey: 'store.intent.inPerson' },
-  { id: 'dropshipping', labelKey: 'store.intent.dropshipping' },
-  { id: 'digital', labelKey: 'store.intent.digital' },
-  { id: 'migrate', labelKey: 'store.intent.migrate' },
+/**
+ * What can be done first, and the screen that does it.
+ *
+ * The answer opens that screen and nothing else. It is not stored, so the words
+ * around it do not say it is. Publishing comes first; selling is offered only
+ * where a new store would have the catalog.
+ */
+const STARTS = [
+  { id: 'post', module: 'content', open: (handle: string) => storePaths.articleNew(handle) },
+  { id: 'page', module: 'content', open: (handle: string) => storePaths.pageNew(handle) },
+  { id: 'design', module: 'storefront', open: (handle: string) => storePaths.themes(handle) },
+  { id: 'sell', module: 'catalog', open: (handle: string) => storePaths.productNew(handle) },
 ] as const;
 
-export function CreateStore() {
+export function CreateStore({
+  modules,
+}: {
+  /** What the new store will have. */
+  readonly modules: readonly string[];
+}) {
   const router = useRouter();
-  const [chosen, setChosen] = useState<readonly string[]>(['online']);
+  const starts = STARTS.filter((start) => modules.includes(start.module));
+  const [chosen, setChosen] = useState<string | undefined>(starts[0]?.id);
   const t = useTranslate();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async () => {
-    const storeName = name.trim() || 'My Store';
-    const result = await createStore({
-      name: storeName,
-      handle: generateStoreHandle(storeName),
-    });
-
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
+  const submit = async (first: string | undefined) => {
+    setError(null);
+    const storeName = name.trim() || t('store.create.defaultName');
+    try {
+      const result = await createStore({
+        name: storeName,
+        handle: generateStoreHandle(storeName),
+      });
+      if (!result.ok || !result.handle) {
+        setError(result.error ?? t('state.actionFailed'));
+        return;
+      }
+      // Through /enter, so the session is scoped on the way in.
+      const start = starts.find((entry) => entry.id === first);
+      const next = start ? `?returnPath=${encodeURIComponent(start.open(result.handle))}` : '';
+      router.push(`/enter/${result.handle}${next}`);
+      router.refresh();
+    } catch {
+      setError(t('cms.save.unreachable'));
     }
-    // Through /enter, so the session is scoped on the way in.
-    router.push(`/enter/${result.handle}`);
-    router.refresh();
   };
 
   const { pending, run } = useAction(submit);
   const { pending: skipping, run: skip } = useAction(submit);
 
-  const toggle = (id: string) =>
-    setChosen((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
-
   return (
     <AuthShell
       brandName={BRAND}
-      title={t('auth.storeStart')}
-      subtitle="auth.storeStart.sub"
+      title={t(starts.length > 0 ? 'auth.storeStart' : 'stores.none.title')}
+      subtitle={starts.length > 0 ? 'auth.storeStart.sub' : undefined}
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          setError(null);
-          void run();
+          void run(chosen);
         }}
       >
         <BlockStack gap="500">
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
-          {/**
-           * Toggles, not radio buttons: "sell online AND in person" is the
-           * ordinary case for a shop with a counter, and forcing one would make
-           * the answer wrong for most of them.
-           */}
-          <InlineStack gap="200">
-            {INTENTS.map((intent) => (
-              <Button
-                key={intent.id}
-                size="slim"
-                pressed={chosen.includes(intent.id)}
-                onClick={() => toggle(intent.id)}
-              >
-                {t(intent.labelKey)}
-              </Button>
-            ))}
-          </InlineStack>
+          {starts.length > 0 ? (
+            <InlineStack gap="200">
+              {starts.map((start) => (
+                <Button
+                  key={start.id}
+                  size="slim"
+                  pressed={chosen === start.id}
+                  onClick={() => setChosen(start.id)}
+                >
+                  {t(`store.start.${start.id}`)}
+                </Button>
+              ))}
+            </InlineStack>
+          ) : null}
 
           <TextField
             label={t('store.create.name')}
             value={name}
             onChange={setName}
-            placeholder="My Store"
+            placeholder={t('store.create.defaultName')}
             helpText={t('store.create.name.help')}
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Continue
+            {t('store.create.submit')}
           </Button>
 
           <div style={{ textAlign: 'center' }}>
-            {/* Creates the store with defaults. Skipping is not abandoning. */}
-            <Link onClick={() => void skip()}>
-              {skipping ? 'Creating…' : "I'll do this later"}
+            {/* Creates the store and opens its home. Skipping is not abandoning. */}
+            <Link onClick={() => void skip(undefined)}>
+              {t(skipping ? 'store.create.creating' : 'store.create.skip')}
             </Link>
           </div>
 
           <Text as="p" variant="bodySm" tone="subdued" alignment="center">
-            Nothing is public until you publish it.
+            {t('store.create.private')}
           </Text>
         </BlockStack>
       </form>
