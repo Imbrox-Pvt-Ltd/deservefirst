@@ -44,10 +44,14 @@ export function PlatformUsers({
       <Button
         size="slim"
         tone={suspend ? 'critical' : undefined}
-        accessibilityLabel={t(`platform.users.${suspend ? 'suspend' : 'reactivate'}.title`, { name: row.email })}
+        accessibilityLabel={
+          suspend
+            ? t('platform.users.suspend.title', { name: row.email })
+            : t('platform.users.reactivate.title', { name: row.email })
+        }
         onClick={() => setTarget({ subject: 'users', id: row.id, name: row.email, suspend })}
       >
-        {t(suspend ? 'platform.suspend' : 'platform.reactivate')}
+        {suspend ? t('platform.suspend') : t('platform.reactivate')}
       </Button>
     );
   };

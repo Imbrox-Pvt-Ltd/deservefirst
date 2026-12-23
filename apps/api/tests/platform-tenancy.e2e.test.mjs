@@ -400,5 +400,7 @@ describe('suspending a person', () => {
     assert.equal(refused.status, 409);
     assert.equal(refused.body.errors[0].reason, 'platform.refusal.self');
     assert.ok((await operator.get('/auth/session')).body.data);
+    const [after] = (await operator.get(`/platform/users?query=${OPERATOR}`)).body.data;
+    assert.equal(after.status, 'active', 'and the refusal left nothing behind');
   });
 });

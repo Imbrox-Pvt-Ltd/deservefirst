@@ -57,7 +57,7 @@ export function PlatformStoreDetail({
         secondaryActions={
           canManage && store.status !== 'closed'
             ? [{
-                label: t(suspended ? 'platform.reactivate' : 'platform.suspend'),
+                label: suspended ? t('platform.reactivate') : t('platform.suspend'),
                 destructive: !suspended,
                 onAction: () => setOpen(true),
               }]
@@ -90,7 +90,7 @@ export function PlatformStoreDetail({
                     <IndexTable.Cell>{entry.label}</IndexTable.Cell>
                     <IndexTable.Cell>
                       <Badge tone={entry.available ? 'success' : undefined}>
-                        {t(entry.available ? 'platform.module.on' : 'platform.module.off')}
+                        {entry.available ? t('platform.module.on') : t('platform.module.off')}
                       </Badge>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
@@ -115,7 +115,7 @@ export function PlatformStoreDetail({
                 <BlockStack gap="300">
                   {store.history.map((entry) => (
                     <BlockStack gap="100" key={entry.id}>
-                      <Text as="p" fontWeight="medium">{t(`platform.action.${entry.action}`)}</Text>
+                      <Text as="p" fontWeight="medium">{enumLabel(t, 'platform.action', entry.action)}</Text>
                       <Text as="p">{entry.reason}</Text>
                       <Text as="p" tone="subdued" variant="bodySm">
                         {t('platform.stores.history.by', { actor: entry.actorLabel, at: entry.at })}

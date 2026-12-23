@@ -22,10 +22,14 @@ export default async function PlatformStoresPage({
       currentSession(),
     ]);
     const connection = connectionOf(response);
-    const nodes = connection.nodes.map((row) => ({ ...row }));
+    const nodes = withMerchantDates(
+      connection.nodes.map((row) => ({ ...row })),
+      'createdAt',
+      session?.locale ?? 'en',
+    );
     return (
       <PlatformStores
-        connection={{ ...connection, nodes: withMerchantDates(nodes, 'createdAt', session?.locale ?? 'en') }}
+        connection={{ ...connection, nodes }}
       />
     );
   } catch (error) {

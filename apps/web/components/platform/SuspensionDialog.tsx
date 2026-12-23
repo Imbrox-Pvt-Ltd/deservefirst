@@ -39,7 +39,7 @@ export function SuspensionDialog({
   const [reason, setReason] = useState('');
   const [failure, setFailure] = useState<Extract<SuspensionResult, { ok: false }> | null>(null);
 
-  const copy = `platform.${target.subject}.${target.suspend ? 'suspend' : 'reactivate'}`;
+  const ofStore = target.subject === 'stores';
 
   const submit = () =>
     startTransition(async () => {
@@ -58,11 +58,19 @@ export function SuspensionDialog({
   return (
     <Modal
       open
-      title={t(`${copy}.title`, { name: target.name })}
+      title={
+        ofStore
+          ? target.suspend
+            ? t('platform.stores.suspend.title', { name: target.name })
+            : t('platform.stores.reactivate.title', { name: target.name })
+          : target.suspend
+            ? t('platform.users.suspend.title', { name: target.name })
+            : t('platform.users.reactivate.title', { name: target.name })
+      }
       onClose={onClose}
       destructive={target.suspend}
       primaryAction={{
-        content: t(target.suspend ? 'platform.suspend' : 'platform.reactivate'),
+        content: target.suspend ? t('platform.suspend') : t('platform.reactivate'),
         onAction: submit,
         loading: pending,
         disabled: pending || reason.trim() === '',
@@ -75,7 +83,15 @@ export function SuspensionDialog({
             <Text as="p">{t(failure.message, failure.messageValues)}</Text>
           </Banner>
         ) : null}
-        <Text as="p">{t(`${copy}.body`)}</Text>
+        <Text as="p">
+          {ofStore
+            ? target.suspend
+              ? t('platform.stores.suspend.body')
+              : t('platform.stores.reactivate.body')
+            : target.suspend
+              ? t('platform.users.suspend.body')
+              : t('platform.users.reactivate.body')}
+        </Text>
         <TextField
           label={t('platform.reason')}
           helpText={t('platform.tenancy.reason.help')}

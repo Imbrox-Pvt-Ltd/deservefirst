@@ -348,6 +348,21 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
           .update({ category: 'platform' });
       }
 
+      /**
+       * Every write comes before the read that may refuse them all.
+       *
+       * The first read fixes what this transaction can see, and MariaDB then
+       * rejects a write to any row changed since. Revoking walks the whole
+       * sessions table, so with the read first, one stranger's click was enough
+       * to fail the suspension. A refusal throws, and the writes roll back.
+       */
+      if (!(await this.moveStatus(tx, 'users', change))) return null;
+      await this.record(tx, 'user', change);
+      const sessionsRevoked =
+        change.to === 'active'
+          ? 0
+          : await new SqlSessionRepository(tx).revokeAllForUser(change.id as UserId, change.at);
+
       const grants = await this.operatorGrants(null, tx);
       allow({
         targetIsOperator: grants.some((grant) => grant.userId === change.id),
@@ -358,13 +373,6 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
             .map((grant) => grant.userId),
         ).size,
       });
-
-      if (!(await this.moveStatus(tx, 'users', change))) return null;
-      await this.record(tx, 'user', change);
-      const sessionsRevoked =
-        change.to === 'active'
-          ? 0
-          : await new SqlSessionRepository(tx).revokeAllForUser(change.id as UserId, change.at);
       return { sessionsRevoked };
     });
   }

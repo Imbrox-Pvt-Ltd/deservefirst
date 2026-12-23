@@ -22,11 +22,15 @@ export default async function PlatformUsersPage({
       currentSession(),
     ]);
     const connection = connectionOf(response);
-    const nodes = connection.nodes.map((row) => ({ ...row }));
+    const nodes = withMerchantDates(
+      connection.nodes.map((row) => ({ ...row })),
+      'createdAt',
+      session?.locale ?? 'en',
+    );
     return (
       <PlatformUsers
         canManage={session?.permissions.includes('platform.users.manage') ?? false}
-        connection={{ ...connection, nodes: withMerchantDates(nodes, 'createdAt', session?.locale ?? 'en') }}
+        connection={{ ...connection, nodes }}
       />
     );
   } catch (error) {
