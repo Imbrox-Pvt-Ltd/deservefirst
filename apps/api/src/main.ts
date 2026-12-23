@@ -7,6 +7,7 @@
  * Layer: transport.
  */
 
+import { discardRest } from './core/http';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -302,6 +303,10 @@ async function start(): Promise<void> {
   app.addContentTypeParser('application/octet-stream', (request, payload, done) => {
     if ((request.routeOptions.config as { streams?: boolean }).streams === true) return done(null, payload);
     done(Object.assign(new Error('This address does not take a file.'), { status: 415, code: 'validation_failed' }));
+  });
+  // Whatever refused it, an upload not read to its end must not block the connection.
+  app.addHook('onSend', async (request) => {
+    if (request.headers['content-type'] === 'application/octet-stream') discardRest(request.raw);
   });
 
   /**

@@ -150,6 +150,25 @@ describe('the media library over HTTP', { skip: BASE ? false : 'API_TEST_URL is 
     assert.ok(sent < 60, `stopped after ${sent} MB`);
   });
 
+  test('a refusal half way through does not hang whoever uses the connection next', async () => {
+    // The admin sends everything over a few kept connections. One left holding
+    // the rest of a refused upload answers nothing that is sent on it again.
+    const megabyte = new Uint8Array(1024 * 1024);
+    let left = 24;
+    const body = new ReadableStream({ pull: (to) => (left-- > 0 ? to.enqueue(megabyte) : to.close()) });
+    const refused = await fetch(`${BASE}/${V}/files/uploads?name=big.bin`, {
+      method: 'POST', duplex: 'half', body,
+      headers: { cookie: a, 'content-type': 'application/octet-stream' },
+    });
+    await refused.text();
+    assert.equal(refused.status, 422);
+    for (let index = 0; index < 3; index += 1) {
+      const next = await fetch(`${BASE}/${V}/files/limits`, { headers: { cookie: a }, signal: AbortSignal.timeout(3000) });
+      assert.equal(next.status, 200);
+      await next.text();
+    }
+  });
+
   test('an SVG is served without its script, under a policy that forbids one', async () => {
     const { data } = await upload('logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="x()"><script>x()</script><path d="M0 0"/></svg>'));
     const served = await fetch(data.url);
@@ -266,5 +285,83 @@ describe('the media library over HTTP', { skip: BASE ? false : 'API_TEST_URL is 
     assert.deepEqual([plain.readUInt32BE(16), plain.readUInt32BE(20)], [100, 50]);
     const crop = Buffer.from(await (await fetch(`${data.url}&width=50&height=50&crop=center&format=png`)).arrayBuffer());
     assert.deepEqual([crop.readUInt32BE(16), crop.readUInt32BE(20)], [50, 50]);
+  });
+});
+
+/** Asks until the address answers with `status`, or the wait is clearly over. */
+async function settles(url, status) {
+  let response;
+  for (const end = Date.now() + 15_000; Date.now() < end; ) {
+    response = await fetch(url);
+    if (response.status === status) return response;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.fail(`${url} answers ${response.status}, not ${status}`);
+}
+
+/**
+ * In this file, after the cases above, because files run side by side and these
+ * switch modules off. Content needs Files, so an operator cannot turn Files off
+ * alone: the address closes when both are off, or when the store is suspended.
+ * A store's own switch reaches its files within ten seconds, so this waits.
+ */
+describe('a store whose files should not answer', { skip: BASE === null }, () => {
+  let mine;
+  let other;
+  const send = async (cookie, method, path, sent) => {
+    const response = await fetch(`${BASE}/${V}${path}`, {
+      method, headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(sent),
+    });
+    return { status: response.status, text: await response.text() };
+  };
+  const toggle = (moduleId, enabled) => send(b, 'PUT', `/platform/store-modules/${moduleId}`, { enabled });
+
+  before(async () => {
+    a = await session(STORE_A);
+    b = await session(STORE_B);
+    mine = (await call(b, 'POST', '/uploads?name=gate.txt', Buffer.from('gate'))).data;
+    other = (await call(a, 'POST', '/uploads?name=gate.txt', Buffer.from('gate'))).data;
+  });
+  after(async () => {
+    await call(b, 'DELETE', `/files/${mine.id}`);
+    await call(a, 'DELETE', `/files/${other.id}`);
+  });
+
+  test('Content and Files both off: 404, not stored, and back when they return', async () => {
+    assert.match((await settles(mine.url, 200)).headers.get('cache-control'), /immutable/);
+    try {
+      for (const moduleId of ['content', 'files']) {
+        const off = await toggle(moduleId, false);
+        assert.equal(off.status, 200, off.text);
+      }
+      const closed = await settles(mine.url, 404);
+      assert.equal(closed.headers.get('cache-control'), 'no-store');
+      assert.equal((await fetch(other.url)).status, 200);
+    } finally {
+      for (const moduleId of ['files', 'content']) assert.equal((await toggle(moduleId, true)).status, 200);
+    }
+    await settles(mine.url, 200);
+  });
+
+  test('a suspended store: 503, not stored, and back when it is restored', async (t) => {
+    const login = await fetch(`${BASE}/${V}/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'operator@deservefirst.test', password: 'a-perfectly-fine-passphrase' }),
+    });
+    const operator = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const suspend = (on) =>
+      send(operator, 'POST', `/platform/stores/${STORE_B}/suspension`, { suspend: on, reason: 'File gate test' });
+    const first = await suspend(true);
+    if (first.status === 404) return t.skip('this build has no store suspension');
+    assert.equal(first.status, 200, first.text);
+    try {
+      const closed = await settles(mine.url, 503);
+      assert.equal(closed.headers.get('cache-control'), 'no-store');
+      assert.equal((await fetch(other.url)).status, 200);
+    } finally {
+      assert.equal((await suspend(false)).status, 200);
+    }
+    await settles(mine.url, 200);
   });
 });

@@ -7,6 +7,8 @@
  * Layer: api.
  */
 
+import { Readable } from 'node:stream';
+
 import { MAX_FILE_BYTES, tooLarge } from '../domain';
 
 export async function readUpload(
@@ -15,9 +17,10 @@ export async function readUpload(
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of stream ?? []) {
+  // Left open on refusal: the transport answers first, then drops the rest.
+  const chunksOf = stream instanceof Readable ? stream.iterator({ destroyOnReturn: false }) : (stream ?? []);
+  for await (const chunk of chunksOf as AsyncIterable<Buffer>) {
     size += chunk.length;
-    // Leaving the loop closes the stream, so the rest is never received.
     if (size > limit) throw tooLarge();
     chunks.push(chunk);
   }
