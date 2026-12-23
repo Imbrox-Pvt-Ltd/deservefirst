@@ -34,6 +34,7 @@
  */
 
 import { normalizeLocale } from '../../core/entity-toolkit/translations';
+import { asSent } from './redirects';
 
 export interface LocaleRoute {
   /** The language this request is in, normalised — `fr-CA`, `en-US`. */
@@ -143,7 +144,7 @@ export function alternateLocaleLinks(
 ): readonly { readonly hreflang: string; readonly href: string }[] {
   const links = store.locales.map((locale) => ({
     hreflang: normalizeLocale(locale),
-    href: `${origin}${localeUrlFor(pathFor(locale), locale, store)}`,
+    href: asSent(`${origin}${localeUrlFor(pathFor(locale), locale, store)}`),
   }));
 
   return links.length > 1
@@ -151,7 +152,7 @@ export function alternateLocaleLinks(
         ...links,
         {
           hreflang: 'x-default',
-          href: `${origin}${localeUrlFor(pathFor(store.defaultLocale), store.defaultLocale, store)}`,
+          href: asSent(`${origin}${localeUrlFor(pathFor(store.defaultLocale), store.defaultLocale, store)}`),
         },
       ]
     : [];

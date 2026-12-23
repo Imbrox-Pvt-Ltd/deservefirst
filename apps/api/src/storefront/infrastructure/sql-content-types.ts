@@ -15,7 +15,7 @@ import {
   publishesPages,
 } from '@deservefirst/contracts';
 
-import { and, as, col, compare, contains, escapeLikeTerm, isNull, or, type Condition, type Query } from '../../core/query';
+import { and, as, col, compare, contains, escapeLikeTerm, exactly, isNull, or, type Condition, type Query } from '../../core/query';
 import type { ContentTypeRow, EntrySlice, PublicEntry } from '../domain';
 import { ENTRY_COLUMNS, LIVE_ENTRY, onUnlessOff, PAGES_OF_TYPE, toEntry, TYPE_OF_ENTRY } from './sql-custom-data';
 
@@ -54,7 +54,7 @@ async function typeWhere(query: Query, storeId: string, column: 'address' | 'typ
   const row = await query
     .table<Row>('metaobject_definitions', { scope: 'none' })
     .where('store_id', storeId)
-    .where(column, value)
+    .whereCondition(exactly(column, value))
     .whereNull('deleted_at')
     .first();
   const type = row && toType(row);
@@ -92,7 +92,7 @@ const toPublicEntry = (row: Row): PublicEntry => ({
 });
 
 export async function entryAt(query: Query, storeId: string, typeId: string, handle: string): Promise<PublicEntry | null> {
-  const row = await liveEntries(query, storeId, typeId).where('e.handle', handle).first();
+  const row = await liveEntries(query, storeId, typeId).whereCondition(exactly('e.handle', handle)).first();
   return row ? toPublicEntry(row) : null;
 }
 
@@ -113,7 +113,7 @@ export async function entryTranslatedAs(
         compare(col('t.owner_id'), '=', col('e.id')),
         compare(col('t.field'), '=', 'handle'),
         compare(col('t.status'), '=', 'published'),
-        compare(col('t.value'), '=', handle),
+        exactly('t.value', handle),
       ),
       't',
     )

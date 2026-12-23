@@ -15,6 +15,7 @@
 import { contentTypePath, publishesPages, type EntryOrder } from '@deservefirst/contracts';
 
 import { handleize } from '../handles';
+import { asSent } from '../redirects';
 import { answersByName, LARGEST_PAGE, readByPage, type ReadPage } from '../paged-lists';
 import type { ContentTypeRow, PublicEntry } from '../content-types';
 import { entryDrops, entryPageDrop } from './custom-fields';
@@ -74,7 +75,7 @@ const typeDrop = defineDrop<ContentTypeRow>('content_type', {
   title: (type) => type.settings.listTitle ?? type.name,
   /** Its list page, or null when it has none. */
   url: (type, context) =>
-    publishesPages(type.settings) ? `${context.rootPath ?? ''}${contentTypePath(type.settings.address)}` : null,
+    publishesPages(type.settings) ? `${context.rootPath ?? ''}${asSent(contentTypePath(type.settings.address))}` : null,
   fields: (type, context) => dropList(contentTypeFieldDrop, type.fields, context),
   /** The key of the file field that pictures an entry in lists, or null. */
   thumbnail_key: (type) => type.settings.thumbnailKey,

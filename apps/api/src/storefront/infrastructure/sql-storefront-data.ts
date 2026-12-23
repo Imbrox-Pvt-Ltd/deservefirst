@@ -39,6 +39,7 @@ import {
   count,
   countDistinct,
   escapeLikeTerm,
+  exactly,
   exists,
   inList,
   isNotNull,
@@ -514,7 +515,7 @@ export class SqlStorefrontData implements StorefrontData {
   async pageByHandle(handle: string): Promise<PageRow | null> {
     const row = await this.query
       .table<Row>('pages')
-      .where('handle', handle)
+      .whereCondition(exactly('handle', handle))
       .where('status', 'published')
       .whereNull('deleted_at')
       .first();
@@ -565,7 +566,7 @@ export class SqlStorefrontData implements StorefrontData {
           compare(col('t.owner_id'), '=', col('p.id')),
           compare(col('t.field'), '=', 'handle'),
           compare(col('t.status'), '=', 'published'),
-          compare(col('t.value'), '=', handle),
+          exactly('t.value', handle),
         ),
         't',
       )
@@ -603,7 +604,7 @@ export class SqlStorefrontData implements StorefrontData {
   async blogByHandle(handle: string): Promise<BlogRow | null> {
     const row = await this.query
       .table<Row>('blogs')
-      .where('handle', handle)
+      .whereCondition(exactly('handle', handle))
       .whereNull('deleted_at')
       .first();
 
@@ -638,7 +639,7 @@ export class SqlStorefrontData implements StorefrontData {
           compare(col('t.owner_id'), '=', col('b.id')),
           compare(col('t.field'), '=', 'handle'),
           compare(col('t.status'), '=', 'published'),
-          compare(col('t.value'), '=', handle),
+          exactly('t.value', handle),
         ),
         't',
       )
@@ -684,8 +685,8 @@ export class SqlStorefrontData implements StorefrontData {
       .table<Row>('blog_posts', { alias: 'a' })
       .select(star('a'))
       .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
-      .where('b.handle', blogHandle)
-      .where('a.handle', handle)
+      .whereCondition(exactly('b.handle', blogHandle))
+      .whereCondition(exactly('a.handle', handle))
       .where('a.status', 'published')
       .whereCondition(LIVE_ARTICLE('a'))
       .whereNull('a.deleted_at')
@@ -762,12 +763,12 @@ export class SqlStorefrontData implements StorefrontData {
           compare(col('t.owner_id'), '=', col('a.id')),
           compare(col('t.field'), '=', 'handle'),
           compare(col('t.status'), '=', 'published'),
-          compare(col('t.value'), '=', handle),
+          exactly('t.value', handle),
         ),
         't',
       )
       .whereIn('t.locale', [...locales])
-      .where('b.handle', blogHandle)
+      .whereCondition(exactly('b.handle', blogHandle))
       .where('a.status', 'published')
       .whereCondition(LIVE_ARTICLE('a'))
       .whereNull('a.deleted_at')

@@ -18,6 +18,7 @@ export * from './locale-path';
 export * from './request-params';
 export * from './handles';
 export * from './redirects';
+export * from './handle-in-path';
 export * from './stale-redirects';
 export * from './sitemap';
 export * from './robots';
