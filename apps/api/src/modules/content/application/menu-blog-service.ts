@@ -15,6 +15,7 @@ import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst
 import { blogPostResource, blogResource } from '../contracts';
 
 import {
+  disambiguateHandle,
   readSeo,
   writeSeo,
   type SeoFields,
@@ -564,11 +565,23 @@ export class BlogPostService {
   }): Promise<BlogPost> {
     const blogId = input.blogId?.trim() || (await this.defaultBlog()).id;
 
+    /**
+     * Two posts named the same thing is normal, not a merchant error.
+     *
+     * `blog_posts` is unique on `(store_id, handle)`. Inserting the slug as-is
+     * hit that index and the transport answered 500 — an unexpected error for
+     * a collision pages already suffix. Same rule as pages: suffix rather than
+     * fail, because a second "Live probe CMS" is a second post, not a fight
+     * over an address the merchant has to invent.
+     */
+    const base = (input.handle ?? slug(input.title)).trim().toLowerCase();
+    const handle = disambiguateHandle(base, await this.posts.takenHandles(base));
+
     const post: BlogPost = {
       id: randomUUID(),
       blogId,
       title: input.title.trim(),
-      handle: (input.handle ?? slug(input.title)).trim().toLowerCase(),
+      handle,
       // Sanitised on the way in: a post body is rendered by the theme the same
       // way a page body is — unescaped. See `core/entity-toolkit/rich-text`.
       body: sanitiseRichText(input.body ?? '').html,
