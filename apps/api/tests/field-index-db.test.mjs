@@ -45,11 +45,12 @@ for (const engine of ENGINES) {
     const type = (fields = FIELDS, from = shop) =>
       from.service.createDefinition({ type: `type_${++types}`, name: 'Type', fields, displayNameKey: fields[0].key });
     const entry = (definitionId, values, from = shop) => from.service.createEntry({ definitionId, values });
-    const names = async (typeId, address, from = shop) => {
+    const namesFrom = async (typeId, address, from = shop) => {
       const { query, ...narrowed } = await from.lists.refine({ kind: 'entry', typeId }, listOf(address));
       const { entries } = await from.service.listEntries(typeId, query, narrowed);
-      return { names: entries.nodes.map(({ values }) => values.name), page: entries.pageInfo };
+      return { names: entries.nodes.map(({ values }) => values.name), ids: entries.nodes.map(({ id }) => id), page: entries.pageInfo, total: entries.totalCount };
     };
+    const names = namesFrom;
     const finish = async (scope, from = shop) => { while (await from.index.advance(scope)); };
 
     const rowsIn = async () =>
@@ -71,8 +72,11 @@ for (const engine of ENGINES) {
       return held;
     };
 
-    test('a list is narrowed, sorted and paged by a field, and another store sees none of it', () => {
+    // When few can match they are named, and else the list is walked: more than 0 is many here.
+    for (const few of [undefined, 0]) test(`a list is narrowed, sorted and paged by a field, ${few === 0 ? 'walking' : 'naming the few'}, and another store sees none of it`, () => {
       const here = newStore();
+      const lists = shopOn(stores, { few });
+      const names = (typeId, address) => namesFrom(typeId, address, lists);
       return within(here, async () => {
         const { id } = await type();
         const stars = [3, 1, null, 2, 3, null, 1, 2, 3];
@@ -89,6 +93,17 @@ for (const engine of ENGINES) {
         assert.deepEqual(await of('query=values.photo:*'), [1, 3, 5, 7]);
         assert.deepEqual(await of('query=values.photo:file-3 values.stars:2'), [3]);
         assert.deepEqual(await of('query=values.stars:lots'), []);
+
+        // Counted by the index or by the records, on whichever page: as many as there are.
+        for (const [address, total] of [
+          ['query=values.stars:>=2', 5], ['query=values.stars:!3', 6], ['query=values.stars:!3 values.day:>=2026-01-03', 5],
+          ['query=status:draft values.stars:>=2&order=values.stars asc', 5], ['query=values.stars:>=2&order=values.stars desc', 5],
+          ['query=status:published values.stars:3', 0], ['query=entree values.stars:3', 3],
+        ]) {
+          const first = await names(id, `${address}&total=true&limit=2`);
+          assert.equal(first.total, total, address);
+          if (first.page.hasNextPage) assert.equal((await names(id, `${address}&total=true&limit=2&after=${first.page.endCursor}`)).total, total, address);
+        }
 
         for (const direction of ['asc', 'desc']) {
           const order = `order=values.stars ${direction}&limit=2`;
@@ -148,6 +163,11 @@ for (const engine of ENGINES) {
         assert.equal(again.version, 2);
         await shop.service.deleteEntry(held.id);
         await entry(id, { name: 'Next', sku: 'once' });
+        const known = (source, values) => shop.index.taken({ kind: 'entry', typeId: id }, source, values);
+        const [next] = (await names(id, 'query=values.name:Next')).ids;
+        assert.deepEqual([...await known('sku', ['once', 'nobody', '', 'R1x'])], [['once', next]]);
+        assert.deepEqual([...await known('name', ['Next'])], []);
+        assert.deepEqual([...await within(newStore(), () => known('sku', ['once']))], []);
         await agrees(id);
       }));
 
@@ -242,8 +262,8 @@ for (const engine of ENGINES) {
         fields = [{ ...stars, filterable: true }];
         await own.index.fieldsChanged('page');
         const titles = async (address) => {
-          const { query, conditions, through } = await own.lists.refine({ kind: 'page' }, listOf(address));
-          return (await own.pageRows.list(query, conditions, through)).nodes.map(({ title }) => title);
+          const { query, conditions, ...extras } = await own.lists.refine({ kind: 'page' }, listOf(address));
+          return (await own.pageRows.list(query, conditions, extras)).nodes.map(({ title }) => title);
         };
         assert.deepEqual(await titles('order=fields.custom.stars desc'), ['High', 'Low', 'None']);
         assert.deepEqual(await titles('query=fields.custom.stars:>=2'), ['High']);

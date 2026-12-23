@@ -559,7 +559,7 @@ export class SqlEntryRepository
     narrowed: Omit<ListRefinement, 'query'> = {},
   ): Promise<Connection<MetaobjectEntry>> {
     const filters = [...(query.filters ?? []), { field: 'definitionId', operator: ':', value: definitionId } as const];
-    return this.list({ ...query, filters }, narrowed.conditions, narrowed.through);
+    return this.list({ ...query, filters }, narrowed.conditions, narrowed);
   }
 
   async countFor(definitionId: string): Promise<number> {

@@ -55,7 +55,7 @@ import {
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
 import { CONTENT_EVENTS } from '../events';
-import type { ListRefinement } from '../../../core/list-engine';
+import type { ListExtras, ListRefinement } from '../../../core/list-engine';
 import { NO_INDEX, type FieldIndex } from './content-type-ports';
 import type { FieldReader, FieldValues, RecordFields } from './custom-field-values';
 import { ContentNotFoundError } from './index';
@@ -66,7 +66,7 @@ import { ContentNotFoundError } from './index';
  * expected version and throws on a mismatch; it does not return a boolean.
  */
 export interface Store<T> {
-  list(query: ListQuery, conditions?: ListRefinement['conditions'], through?: ListRefinement['through']): Promise<Connection<T>>;
+  list(query: ListQuery, conditions?: ListRefinement['conditions'], extras?: ListExtras): Promise<Connection<T>>;
   findById(id: string): Promise<T | null>;
   insert(entity: T): Promise<T>;
   update(entity: T, expectedVersion: number): Promise<T>;

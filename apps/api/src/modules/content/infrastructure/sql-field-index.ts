@@ -296,6 +296,23 @@ export class SqlFieldIndex implements FieldIndex {
     return (await this.query.table(RUNS).whereNull('built_plan').count()) === 0;
   }
 
+  /** Which of these values somebody has in a field without repeats, and who. */
+  async taken(scope: IndexScope, source: string, values: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const field = (await this.shapeOf(scope))?.fields.find((one) => one.source === source && one.uniqueValues);
+    if (!field) return new Map();
+    const asked = values.flatMap((value) => {
+      const digest = valuesOf(field, value)[0]?.unique;
+      return digest ? [{ value, digest }] : [];
+    });
+    const holders = await this.holdersOf(asked.map(({ digest }) => ({ field, digest })));
+    return new Map(
+      asked.flatMap(({ value, digest }) => {
+        const holder = holders.get(`${field.fieldKey} ${digest}`);
+        return holder ? [[value, holder] as const] : [];
+      }),
+    );
+  }
+
   // --- inside -------------------------------------------------------------------
 
   private run(scope: IndexScope) {

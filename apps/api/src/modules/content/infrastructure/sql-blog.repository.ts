@@ -17,7 +17,7 @@
 import type { Connection, FilterToken, ListQuery, ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository } from '../../../core/database';
-import type { SortThrough } from '../../../core/list-engine';
+import type { ListExtras } from '../../../core/list-engine';
 import type { VersionedAggregate } from '../../../core/database/aggregate-repository';
 import {
   and,
@@ -164,7 +164,7 @@ export class SqlBlogPostRepository extends HandledRepository<BlogPost> implement
   override async list(
     query: ListQuery,
     more: readonly Condition[] = [],
-    through?: SortThrough,
+    extras?: ListExtras,
   ): Promise<Connection<BlogPost>> {
     const filters: FilterToken[] = [];
     const conditions: Condition[] = [...more];
@@ -177,7 +177,7 @@ export class SqlBlogPostRepository extends HandledRepository<BlogPost> implement
         filters.push({ ...filter, field: FILTER_ALIASES[filter.field] ?? filter.field });
       }
     }
-    return super.list({ ...query, filters, columns: [] }, conditions, through);
+    return super.list({ ...query, filters, columns: [] }, conditions, extras);
   }
 
   private tagged(tag: string, negated: boolean): Condition {

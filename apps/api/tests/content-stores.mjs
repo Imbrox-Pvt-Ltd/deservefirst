@@ -37,8 +37,17 @@ export async function mysqlStores(suffix) {
   return { name: 'MySQL', dialect: mysqlDialect, executor: new MysqlExecutor({ pool }), end: () => pool.end(), url };
 }
 
-export async function postgresStores(database, schema) {
+/** `fresh: false` goes on with the tables an earlier run left. */
+export async function postgresStores(database, schema, { fresh = true } = {}) {
   const pool = psqlPool(database, schema);
+  const stores = {
+    name: 'Postgres', dialect: postgresDialect, executor: pool, raw: pool.raw,
+    end: async () => {
+      await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`);
+      pool.end();
+    },
+  };
+  if (!fresh) return stores;
   await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE; CREATE SCHEMA ${schema};`);
   const ddls = entities.flatMap((entity) => {
     const resource = contentManifest.resources.find((candidate) => candidate.entity === entity.name) ?? { fields: [] };
@@ -46,17 +55,11 @@ export async function postgresStores(database, schema) {
   });
   await pool.raw(ddls.flatMap((ddl) => [ddl.createTable, ...ddl.indexes.map(({ sql }) => sql)]).map((sql) => `${sql};`).join('\n'));
   await pool.raw('CREATE TABLE stores (id text PRIMARY KEY, deleted_at timestamptz);');
-  return {
-    name: 'Postgres', dialect: postgresDialect, executor: pool, raw: pool.raw,
-    end: async () => {
-      await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`);
-      pool.end();
-    },
-  };
+  return stores;
 }
 
 /** One shop's worth of services. `spoil(sql)` may throw where a statement would run. */
-export function shopOn({ dialect, executor }, { pageFields = () => [], spoil = () => {}, timeZone = 'UTC' } = {}) {
+export function shopOn({ dialect, executor }, { pageFields = () => [], spoil = () => {}, timeZone = 'UTC', few } = {}) {
   const spoiled = (inner) => ({
     query: async (sql, parameters) => (spoil(sql), inner.query(sql, parameters)),
     execute: async (sql, parameters) => (spoil(sql), inner.execute(sql, parameters)),
@@ -70,7 +73,7 @@ export function shopOn({ dialect, executor }, { pageFields = () => [], spoil = (
   const entries = new SqlEntryRepository(db, dialect);
   const customFields = async (owner) => (owner === 'page' ? pageFields() : []);
   const index = new SqlFieldIndex(query, { definition: (id) => definitions.findById(id), customFields });
-  const lists = new SqlFieldLists(query, index, async () => timeZone);
+  const lists = new SqlFieldLists(query, index, async () => timeZone, few);
   const service = new MetaobjectService(
     definitions, entries, createToolkitPorts({ executor: db, events, dialect, ownerEntity: 'MetaobjectEntry', ownerTable: 'metaobject_entries' }),
     async () => true, { ...NO_EXTRAS, index },

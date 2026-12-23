@@ -57,6 +57,7 @@ import {
   isNull,
   or,
   type Condition,
+  inList,
 } from '../query';
 import type { QueryRunner } from '../query/builder';
 
@@ -123,6 +124,8 @@ export interface CompileOptions {
   readonly dialect?: SqlDialect;
   /** Extra conditions from the entity's repository; see `ListRequest`. */
   readonly conditions?: readonly Condition[];
+  /** Among these records alone; see `ListRequest`. */
+  readonly ids?: readonly string[] | undefined;
 }
 
 
@@ -208,6 +211,7 @@ export function conditionsFor(options: CompileOptions): {
     }
   }
 
+  if (options.ids) conditions.push(inList(col('id'), [...options.ids]));
   conditions.push(...(options.conditions ?? []));
 
   // 4. Free-text search across the declared searchable fields.
@@ -274,9 +278,9 @@ export function conditionsFor(options: CompileOptions): {
 export const limitOf = (query: ListQuery): number => Math.min(query.limit, MAX_PAGE_SIZE);
 
 /** The listed table, for a statement that is built here and run elsewhere. */
-export const listTable = (options: CompileOptions, alias?: string) =>
+export const listTable = (options: CompileOptions, { table = options.tableName, alias }: { table?: string; alias?: string } = {}) =>
   new Query(COMPILE_ONLY, options.dialect ?? postgresDialect, { storeScopedTables: [] }).table(
-    safeIdentifier(options.tableName),
+    safeIdentifier(table),
     { scope: 'none', ...(alias ? { alias } : {}) },
   );
 

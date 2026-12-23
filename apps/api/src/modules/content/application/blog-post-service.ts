@@ -418,7 +418,7 @@ export class BlogPostService {
 
   /** A page of posts with their tags and listings, in one read of each. */
   async listRecords(query: ListQuery, narrowed?: Omit<ListRefinement, 'query'>): Promise<Connection<BlogPostRecord>> {
-    const page = await this.posts.list(query, narrowed?.conditions, narrowed?.through);
+    const page = await this.posts.list(query, narrowed?.conditions, narrowed);
     return { ...page, nodes: await this.complete(page.nodes) };
   }
 
