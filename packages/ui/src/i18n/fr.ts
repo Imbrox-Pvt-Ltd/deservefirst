@@ -429,7 +429,7 @@ export const FR: Catalogue = {
   'error.requestTooLarge': 'C’est plus que ce qui peut être envoyé en une fois. Raccourcissez le contenu et réessayez.',
   'error.tooLongToStore': 'L’un de ces textes est trop long pour être enregistré. Raccourcissez-le et réessayez.',
   'error.unreachable': 'Le serveur n’a pas répondu. Réessayez dans un instant.',
-  'stores.none.title': 'Créez votre première boutique',
+  'stores.none.title': 'Vous n’avez pas encore de boutique à ouvrir',
   'stores.none.body': 'Rédigez des articles, créez des pages et choisissez un design. Une nouvelle boutique est privée jusqu’à ce que vous l’ouvriez.',
   'stores.none.create': 'Créer une boutique',
   'stores.none.operator': 'Ouvrir l’espace opérateur',
@@ -573,7 +573,7 @@ export const FR: Catalogue = {
   'state.upload.failed': 'Échec du téléversement de {name}.',
   'state.import.drafts.one': '1 produit importé comme brouillon.',
   'state.import.drafts.many': '{count} produits importés comme brouillons.',
-  'state.email.invalid': 'Saisissez une adresse courriel valide.',
+  'state.email.invalid': 'Saisissez une adresse e-mail valide.',
   'state.password.required': 'Saisissez votre mot de passe.',
   'state.password.mismatch': 'Les deux mots de passe ne sont pas identiques.',
   'state.code.sixDigits': 'Saisissez le code à six chiffres.',
@@ -607,7 +607,7 @@ export const FR: Catalogue = {
   'auth.linkIncomplete': 'Ce lien est incomplet',
   'auth.linkFailed': 'Ce lien n’a pas fonctionné',
   'auth.invitationFailed': 'Cette invitation n’a pas fonctionné',
-  'auth.emailConfirmed': 'Adresse courriel confirmée',
+  'auth.emailConfirmed': 'Adresse e-mail confirmée',
   'auth.twoStep': 'Vérification en deux étapes',
   // « un des codes de récupération » s’accorde avec « code », « votre
   // application » avec « application » : chaque phrase porte son propre nom
@@ -621,9 +621,9 @@ export const FR: Catalogue = {
   // verbe s’accorde avec le nombre de méthodes nommées.
   'signIn.or': 'ou',
   'signIn.pending.one':
-    '{methods} arrive bientôt. Utilisez votre courriel et votre mot de passe pour l’instant.',
+    '{methods} arrive bientôt. Utilisez votre e-mail et votre mot de passe pour l’instant.',
   'signIn.pending.many':
-    '{methods} arrivent bientôt. Utilisez votre courriel et votre mot de passe pour l’instant.',
+    '{methods} arrivent bientôt. Utilisez votre e-mail et votre mot de passe pour l’instant.',
   'page.apiExplorer': 'Explorateur d’API',
   'page.modules': 'Modules',
   'page.developerMailbox': 'Boîte de réception du développeur',
@@ -734,12 +734,12 @@ export const FR: Catalogue = {
   'banner.receiving.conflict': 'Quelqu’un d’autre a apporté des modifications',
   'banner.metaobject.conflict': 'Quelqu’un d’autre a modifié cette entrée',
   'banner.create.opening': 'Ouverture de l’éditeur…',
-  'banner.email.confirm': 'Confirmez votre adresse courriel',
+  'banner.email.confirm': 'Confirmez votre adresse e-mail',
   'banner.email.sent': 'Confirmation envoyée',
   'banner.email.sent.body': 'Consultez {email}. Le lien fonctionne pendant 24 heures.',
   'banner.email.resend': 'Renvoyer la confirmation',
   'banner.email.sending': 'Envoi…',
-  'banner.email.failed': 'Le courriel n’a pas pu être envoyé. Réessayez dans un instant.',
+  'banner.email.failed': 'L’e-mail n’a pas pu être envoyé. Réessayez dans un instant.',
 
   /**
    * La ligne sous le titre, sur les mêmes écrans (**B73-003**).
@@ -761,10 +761,10 @@ export const FR: Catalogue = {
   'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
   'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
-  'auth.resetPassword.sub': 'Nous vous enverrons un lien par courriel pour en choisir un nouveau.',
+  'auth.resetPassword.sub': 'Nous vous enverrons un lien par e-mail pour en choisir un nouveau.',
   'auth.setNewPassword.sub': 'Choisissez quelque chose que vous n’avez pas déjà utilisé ici.',
   'auth.linkIncomplete.sub':
-    'Ouvrez de nouveau le lien reçu par courriel, ou demandez-en un autre.',
+    'Ouvrez de nouveau le lien reçu par e-mail, ou demandez-en un autre.',
   'auth.passwordChanged.sub': 'Connectez-vous avec votre nouveau mot de passe.',
   'auth.organization.region.sub':
     'Cela détermine votre région de versement et les règles fiscales applicables.',
@@ -2268,7 +2268,7 @@ export const FR: Catalogue = {
   'settings.general.name': 'Nom de la boutique',
   'settings.general.name.help':
     'Affiché au personnel dans l’administration et aux clients partout où la boutique est nommée.',
-  'settings.general.email': 'Courriel de contact de la boutique',
+  'settings.general.email': 'E-mail de contact de la boutique',
   'settings.general.email.help':
     'Là où les clients vous joignent. Laissez vide si vous préférez ne pas en publier.',
   'settings.general.phone': 'Téléphone de la boutique',
@@ -2364,13 +2364,13 @@ export const FR: Catalogue = {
    */
 
   // Clients — colonnes, vues, filtres et valeurs de filtre
-  'customers.column.consent': 'Abonnement aux courriels',
+  'customers.column.consent': 'Abonnement aux e-mails',
   'customers.column.orders': 'Commandes',
   'customers.column.spent': 'Montant dépensé',
-  'customers.views.subscribed': 'Abonnés aux courriels',
+  'customers.views.subscribed': 'Abonnés aux e-mails',
   'customers.views.active': 'Avec un compte',
   'customers.filters.status': 'Statut du compte',
-  'customers.filters.consent': 'Abonnement aux courriels',
+  'customers.filters.consent': 'Abonnement aux e-mails',
   /**
    * Valeurs du filtre « Statut du compte » : elles s’accordent avec *le compte*,
    * le nom que porte leur propre colonne, et non avec la personne.
@@ -2395,7 +2395,7 @@ export const FR: Catalogue = {
   'customers.consent.pending': 'En attente',
   'customers.consent.unknown': 'Inconnu',
 
-  // Le générateur de segments (**B82-038**). « Abonnement aux courriels » et
+  // Le générateur de segments (**B82-038**). « Abonnement aux e-mails » et
   // « Statut du compte » viennent de `customers.filters.*`, qui les tient déjà
   // pour les filtres de la liste de la clientèle.
   'segment.field.name': 'Nom',
@@ -2614,7 +2614,7 @@ export const FR: Catalogue = {
 
   // Organisation — invitations
   'organization.invitations.description':
-    'Une invitation envoie un lien par courriel. Personne n’obtient d’accès avant de l’avoir suivi — jusque-là, l’invitation figure ici et peut être retirée.',
+    'Une invitation envoie un lien par e-mail. Personne n’obtient d’accès avant de l’avoir suivi — jusque-là, l’invitation figure ici et peut être retirée.',
   'organization.invitations.empty': 'Aucune invitation en attente.',
   'organization.invitations.role': 'Peut agir en tant que',
   'organization.invitations.sent.body':
@@ -2908,7 +2908,7 @@ export const FR: Catalogue = {
   'partnerStart.join': 'Rejoindre une organisation partenaire existante',
   'partnerStart.join.help':
     'On rejoint une organisation sur invitation : demandez-en une à une personne qui l’administre.',
-  // Les deux pages SERVEUR vers lesquelles un courriel renvoie (**B82-028**).
+  // Les deux pages SERVEUR vers lesquelles un e-mail renvoie (**B82-028**).
   'auth.emailConfirmed.done': 'Rien d’autre à faire. Vous pouvez fermer cet onglet.',
   'auth.emailConfirmed.resend':
     'Connectez-vous : vous pourrez en demander un autre depuis les paramètres de votre compte.',
@@ -3193,11 +3193,11 @@ export const FR: Catalogue = {
     'Affiché aux marchands lorsque vous leur demandez l’accès à leur boutique.',
   'customer.field.firstName': 'Prénom',
   'customer.field.lastName': 'Nom',
-  'customer.field.email': 'Courriel',
+  'customer.field.email': 'E-mail',
   'customer.field.phone': 'Téléphone',
   'customer.field.taxExempt': 'Exonéré de taxe',
   'customer.field.email.help':
-    'Le courriel identifie l’acheteur et sert à dédoublonner les fiches ; le modifier est une fusion, pas une correction.',
+    'L’e-mail identifie l’acheteur et sert à dédoublonner les fiches ; le modifier est une fusion, pas une correction.',
   'customer.section.marketing': 'Marketing',
   'customer.section.activity': 'Activité',
   'customer.consent.sms': 'SMS',
@@ -3342,7 +3342,7 @@ export const FR: Catalogue = {
   'platform.apps.column.app': 'Application',
   'platform.apps.column.status': 'Statut',
   'platform.apps.column.stores': 'Boutiques',
-  'auth.field.email': 'Courriel',
+  'auth.field.email': 'E-mail',
   'auth.field.password': 'Mot de passe',
   'auth.field.password.confirm': 'Confirmer le mot de passe',
   'auth.field.password.new': 'Nouveau mot de passe',
@@ -3352,13 +3352,13 @@ export const FR: Catalogue = {
   'auth.field.lastName': 'Nom',
   'auth.field.recovery': 'Code de récupération',
   'auth.field.verification': 'Code de vérification',
-  'auth.signup.store.title': 'Commencez votre essai gratuit',
+  'auth.signup.store.title': 'Créez votre compte',
   'auth.signup.store.sub': 'Configurez votre boutique sur {brand}. Aucune carte requise.',
   'auth.signup.partner.title': 'Créer un compte',
   'auth.signup.partner.sub': 'Votre compte vous permettra de devenir partenaire de {brand}.',
   'auth.invitedOnly.title': 'Les comptes se font sur invitation',
-  'auth.invitedOnly.body': 'Vous ne pouvez pas vous inscrire ici de vous-même. Si quelqu’un vous a invité, ouvrez le lien du courriel reçu. Si vous avez déjà un compte, connectez-vous.',
-  'auth.invitedOnly.note': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez d’abord le lien reçu par courriel.',
+  'auth.invitedOnly.body': 'Vous ne pouvez pas vous inscrire ici de vous-même. Si quelqu’un vous a invité, ouvrez le lien de l’e-mail reçu. Si vous avez déjà un compte, connectez-vous.',
+  'auth.invitedOnly.note': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez d’abord le lien reçu par e-mail.',
   'store.start.post': 'Écrire un article de blog',
   'store.start.page': 'Créer une page',
   'store.start.design': 'Choisir un design',
@@ -3407,7 +3407,7 @@ export const FR: Catalogue = {
   'order.payment.tax': 'Taxe',
   'order.tax.notCalculated': 'Non calculée',
   'order.tax.notApplicable': 'Sans objet',
-  'order.customer.noEmail': 'Aucun courriel consigné',
+  'order.customer.noEmail': 'Aucun e-mail consigné',
   'order.customer.email': 'Écrire au client',
   'customer.marketing.help':
     'Seul un abonnement explicite autorise le marketing. « Non demandé » et « en attente » ne sont pas un consentement, et ceci se change tout seul plutôt qu’avec le reste du formulaire.',
@@ -3415,7 +3415,7 @@ export const FR: Catalogue = {
   'customer.consent.subscribe': 'Abonner',
   'customer.consent.unsubscribe': 'Désabonner',
   'customer.consent.unreachable.email':
-    'Aucune adresse courriel au dossier — un abonnement n’enverrait rien, il est donc refusé.',
+    'Aucune adresse e-mail au dossier — un abonnement n’enverrait rien, il est donc refusé.',
   'customer.consent.unreachable.sms':
     'Aucun numéro de téléphone au dossier — un abonnement n’enverrait rien, il est donc refusé.',
   'customer.activity.account': 'Compte',
@@ -3423,7 +3423,7 @@ export const FR: Catalogue = {
   'request.subtotal.excludes':
     'Hors taxe et livraison — cette plateforme ne calcule encore ni l’une ni l’autre.',
   'request.buyer.noName': 'Aucun nom',
-  'request.buyer.noEmail': 'Aucun courriel',
+  'request.buyer.noEmail': 'Aucun e-mail',
   'request.buyer.submitted': 'Soumise le {date}',
   'request.quote.validUntil':
     'Offre valable jusqu’au {date}. Ensuite, l’acheteur doit en demander une nouvelle.',
@@ -3464,13 +3464,13 @@ export const FR: Catalogue = {
   // Signed-out screens.
   'error.serverFailed': 'Un problème est survenu de notre côté. Réessayez dans un instant.',
   'signIn.passkey': 'La connexion par clé d’accès',
-  'auth.continueWithEmail': 'Continuer avec le courriel',
+  'auth.continueWithEmail': 'Continuer avec l’e-mail',
   'auth.verifyCode': 'Vérifier',
   'auth.useAuthenticator': 'Utiliser plutôt votre application d’authentification',
   'auth.useRecoveryCode': 'Utiliser un code de récupération',
   'auth.forgotPassword': 'Mot de passe oublié ?',
-  'auth.differentEmail': 'Utiliser une autre adresse courriel',
-  'auth.emailAddress': 'Adresse courriel',
+  'auth.differentEmail': 'Utiliser une autre adresse e-mail',
+  'auth.emailAddress': 'Adresse e-mail',
   'auth.changeEmail': 'Modifier',
   'auth.createAccount': 'Créer un compte',
   'auth.resetSent.help': 'Le lien fonctionne pendant 30 minutes et une seule fois. S’il n’arrive pas, vérifiez l’adresse et réessayez.',
@@ -3480,15 +3480,15 @@ export const FR: Catalogue = {
   'auth.signsOutElsewhere': 'Changer votre mot de passe vous déconnecte partout ailleurs.',
   'auth.changePassword': 'Changer le mot de passe',
   'auth.invitation': 'Votre invitation',
-  'auth.confirmEmail': 'Confirmer votre adresse courriel',
-  'auth.error.credentials': 'Adresse courriel ou mot de passe incorrect.',
+  'auth.confirmEmail': 'Confirmer votre adresse e-mail',
+  'auth.error.credentials': 'Adresse e-mail ou mot de passe incorrect.',
   'auth.error.inactive': 'Ce compte n’est pas actif.',
-  'auth.error.invitedOnly': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez le lien reçu par courriel.',
+  'auth.error.invitedOnly': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez le lien reçu par e-mail.',
   'auth.error.startAgain': 'Cette connexion n’est plus ouverte. Recommencez.',
   'auth.link.invalid': 'Ce lien n’est pas valide. Demandez-en un nouveau.',
   'auth.link.expired': 'Ce lien a expiré. Demandez-en un nouveau.',
   'auth.link.used': 'Ce lien a déjà été utilisé. Demandez-en un nouveau si vous en avez encore besoin.',
-  'auth.link.revoked': 'Ce lien n’est plus valide : un plus récent a été envoyé. Utilisez le courriel le plus récent.',
+  'auth.link.revoked': 'Ce lien n’est plus valide : un plus récent a été envoyé. Utilisez l’e-mail le plus récent.',
   'invitation.for': 'Cette invitation est destinée à {email}.',
   'invitation.haveAccount': 'Vous avez déjà un compte : il n’y a rien à configurer. En acceptant, vous y ajoutez cette organisation.',
   'invitation.setPassword': 'Définir le mot de passe et rejoindre',
@@ -4126,4 +4126,81 @@ export const FR: Catalogue = {
   'password.error.common':
     'C’est l’un des mots de passe les plus utilisés, donc l’un des premiers essayés. Choisissez-en un autre : quelques mots à la suite conviennent bien.',
   'password.error.email': 'Votre mot de passe ne peut pas contenir votre adresse e-mail.',
+
+  // --- partner screens ---
+  'partner.list.person': 'personne',
+  'partner.list.person.plural': 'personnes',
+  'partner.list.partner': 'partenaire',
+  'partner.list.partner.plural': 'partenaires',
+  'partner.list.store': 'boutique',
+  'partner.list.store.plural': 'boutiques',
+  'partner.settings.organization': 'Organisation',
+  'partner.settings.seat': 'Votre rôle ici : {role}',
+  'partner.settings.people': 'Équipe',
+  'partner.settings.team': 'Voir qui travaille ici et ce que chacun peut ouvrir',
+  'partner.settings.ownerOnly': 'Seul un propriétaire peut modifier qui travaille ici.',
+  'partner.settings.api': 'Accès à l’API',
+  'partner.settings.api.body':
+    'L’accès à l’API pour les partenaires n’est pas encore disponible. Il apparaîtra ici dès qu’il le sera.',
+  'partner.picker.none': 'Vous ne travaillez pas encore chez un partenaire',
+  'partner.picker.none.body':
+    'Un compte partenaire sert à créer ou à gérer des boutiques qui appartiennent à d’autres personnes. Vous n’en avez pas besoin pour gérer la vôtre.',
+  'partner.picker.create': 'Créer un compte partenaire',
+  'partner.picker.create.action': 'Créer',
+  'partner.picker.role.owner': 'Ce compte est à vous',
+  'partner.picker.role.admin': 'Vous êtes administrateur',
+  'partner.picker.role.member': 'Vous êtes membre',
+  'partner.overview.next': 'Et maintenant ?',
+  'partner.overview.asked.full': '{store} : vous avez demandé un accès complet',
+  'partner.overview.asked.limited': '{store} : vous avez demandé un accès limité',
+  'partnerStores.gone': 'Cette boutique n’existe plus',
+  'partnerStores.requestSent.body':
+    'Le propriétaire de la boutique décide d’accepter ou non, et de ce qu’il vous accorde. Sa réponse apparaîtra ici.',
+  'partnerStores.hand.warning.body':
+    'La boutique cesse d’être à vous. Vous ne pourrez continuer à y travailler que si le nouveau propriétaire vous y donne accès.',
+  'partnerStores.ask.body':
+    'Le propriétaire décide d’accepter ou non, et de ce qu’il vous accorde. Ne demandez que ce dont vous avez besoin.',
+  'partnerStores.status.pending': 'En attente du propriétaire',
+  'partnerStores.status.active': 'Actif',
+  'partnerStores.status.revoked': 'Retiré',
+  'partnerStores.reach.none': 'Rien pour l’instant',
+  'partnerStores.reach.removed': 'Accès retiré',
+  'partnerStores.reach.full': 'Toute la boutique',
+  'partnerStores.reach.one': '1 autorisation',
+  'partnerStores.reach.many': '{count} autorisations',
+  'developer.stores.empty': 'Rien pour l’instant',
+  'developer.stores.empty.dev':
+    'Les boutiques que vous créez pour développer et tester apparaissent ici. Créez-en une ci-dessous.',
+  'developer.stores.empty.transfer':
+    'Une boutique que vous avez créée apparaît ici lorsqu’elle est prête à être remise à son propriétaire.',
+  'developer.stores.empty.collaborations':
+    'Les boutiques auxquelles un marchand vous a donné accès, et celles pour lesquelles vous l’avez demandé. Demandez un accès ci-dessous.',
+  'partner.search.help':
+    'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',
+  'partner.search.none': 'Aucun résultat pour « {term} »',
+  'partner.search.none.body':
+    'La recherche porte sur les noms et les adresses de vos boutiques, applications et catalogues, pas sur leur contenu.',
+  'partner.search.kind.store': 'Boutique',
+  'partner.search.kind.app': 'Application',
+  'partner.search.kind.catalog': 'Catalogue',
+  'partner.search.start': 'Saisissez votre recherche',
+  'partner.search.more': 'Continuez à saisir',
+  'partnerApps.secret.body':
+    'C’est la seule fois où il est affiché. Si vous le perdez, enregistrez à nouveau l’application.',
+  'partnerApps.asks': 'Demande : {scopes}',
+  'partnerApps.asksNothing': 'Ne demande rien',
+  'partner.leads.empty': 'Aucune recommandation',
+  'partner.leads.empty.body':
+    'Une recommandation est un marchand que vous avez présenté à la plateforme. Aucune n’est enregistrée pour cette organisation.',
+  'partner.leads.empty.detail': 'Il n’est pas encore possible d’en ajouter ici.',
+  'partner.leads.kinds': 'Types de recommandations reconnus',
+  'partner.leads.kinds.body': 'Chaque type est rémunéré différemment.',
+  'partner.leads.kind.plus': 'Forfait Entreprise',
+  'partner.leads.kind.pos': 'Point de vente',
+  'partner.leads.kind.b2b': 'B2B / vente en gros',
+  'themes.partner.empty.detail':
+    'Cette page concerne les thèmes que vous vendez. Le thème d’un marchand se gère dans sa boutique, sous Boutique en ligne.',
+
+  // What a button in a list of people says to somebody who cannot see its row.
+  'staff.actionFor': '{action} : {name}',
 };

@@ -139,7 +139,7 @@ test('the missing-field list speaks the shopper’s language', () => {
    */
   const fr = renderCheckoutPage({ ...VIEW, locale: 'fr-CA' });
 
-  assert.ok(fr.includes('Indiquez une adresse courriel'));
+  assert.ok(fr.includes('Indiquez une adresse e-mail'));
   assert.ok(fr.includes('Choisissez le mode de livraison'));
   assert.ok(!fr.includes('Enter an email address'));
 });

@@ -10,7 +10,7 @@
  */
 
 import type { Connection } from '@deservefirst/contracts';
-import { Badge, Link, ListScreen, Text, enumLabel } from '@deservefirst/ui';
+import { Badge, ListScreen, Text, enumLabel } from '@deservefirst/ui';
 
 import type { PlatformStoreDto, PlatformStoreStatus } from '../../lib/platform-tenancy';
 import { useOperatorList } from './use-operator-list';
@@ -34,7 +34,7 @@ export function PlatformStores({ connection }: { connection: Connection<Platform
       views={[]}
       state={state}
       filterChoices={filterChoices}
-      rowHref={(row) => `/platform/stores/${row.id}`}
+      rowHref={(row) => `/platform/stores/${encodeURIComponent(row.id)}`}
       onRowClick={(row) => router.push(`/platform/stores/${row.id}`)}
       columns={[
         {
@@ -43,11 +43,9 @@ export function PlatformStores({ connection }: { connection: Connection<Platform
           sortable: true,
           render: (row) => (
             <>
-              {/* The row answers a mouse only. The link is for a keyboard, and
-                  a press on it is not also a press on the row. */}
-              <span onClick={(event) => event.stopPropagation()}>
-                <Link url={`/platform/stores/${encodeURIComponent(row.id)}`}>{row.name}</Link>
-              </span>
+              {/* `rowHref` already makes this cell a link. One inside it is not
+                  HTML, and the browser drew the page a second time. */}
+              <Text as="span">{row.name}</Text>
               <Text as="p" tone="subdued" variant="bodySm">{row.handle}</Text>
             </>
           ),

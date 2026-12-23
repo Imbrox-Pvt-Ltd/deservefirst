@@ -83,7 +83,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
 
       <Card>
         <IndexTable
-          resourceName={{ singular: 'person', plural: 'people' }}
+          resourceName={{ singular: t('partner.list.person'), plural: t('partner.list.person.plural') }}
           itemCount={listed.length}
           selectable={false}
           headings={[

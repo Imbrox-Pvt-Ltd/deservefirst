@@ -83,7 +83,7 @@ test('what is wrong is said in the language of the page', async () => {
     return [...body.matchAll(/<b>(.*?)<\/b>/g)].map(([, words]) => words);
   };
   assert.deepEqual(await said('/fr/contact', wrong), [
-    'Cela ne ressemble pas à une adresse courriel.',
+    'Cela ne ressemble pas à une adresse e-mail.',
     'Ajoutez un message pour que nous sachions comment vous aider.',
   ]);
   assert.deepEqual(await said('/contact', wrong), [

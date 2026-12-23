@@ -189,13 +189,25 @@ export function StaffAccess({
               {person.canChange && person.userId !== viewerId ? (
                 <InlineStack gap="200">
                   {canGive ? (
-                    <Button size="slim" disabled={pending} onClick={() => askAccess(person)}>
+                    <Button
+                      size="slim"
+                      disabled={pending}
+                      accessibilityLabel={t('staff.actionFor', {
+                        action: t(person.stores.length === 0 ? 'staff.give' : 'staff.change'),
+                        name: nameOf(person),
+                      })}
+                      onClick={() => askAccess(person)}
+                    >
                       {t(person.stores.length === 0 ? 'staff.give' : 'staff.change')}
                     </Button>
                   ) : null}
                   <Button
                     size="slim"
                     disabled={pending}
+                    accessibilityLabel={t('staff.actionFor', {
+                      action: t('organization.users.remove'),
+                      name: nameOf(person),
+                    })}
                     onClick={() => {
                       setRefused(null);
                       setAsking({ kind: 'remove', person });
@@ -397,7 +409,15 @@ function InvitationRow({
         {facts.join(' · ')}
       </Text>
       {waiting && onWithdraw ? (
-        <Button size="slim" disabled={disabled} onClick={onWithdraw}>
+        <Button
+          size="slim"
+          disabled={disabled}
+          accessibilityLabel={t('staff.actionFor', {
+            action: t('organization.invitations.withdraw'),
+            name: invitation.email,
+          })}
+          onClick={onWithdraw}
+        >
           {t('organization.invitations.withdraw')}
         </Button>
       ) : null}
