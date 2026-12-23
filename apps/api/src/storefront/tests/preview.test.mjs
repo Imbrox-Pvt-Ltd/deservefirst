@@ -57,6 +57,15 @@ test('account templates are not previewable at all', () => {
   assert.equal(target.path, null);
 });
 
+test('a template for entries is shown on the entry, or the list, it is given', () => {
+  for (const path of ['templates/metaobject.json', 'templates/metaobject/recipe.json', 'templates/metaobject-list/recipe.short.liquid']) {
+    assert.deepEqual(previewTargetFor(path), { path: null, needs: 'entry', previewable: true });
+    assert.equal(previewTargetFor(path, '/pages/recipes/pie').path, '/pages/recipes/pie');
+    // A handle alone says nothing of where the type is.
+    assert.equal(previewTargetFor(path, 'pie').path, null);
+  }
+});
+
 test('an unrecognised template is not guessed at', () => {
   const target = previewTargetFor('templates/something-new.json');
   assert.equal(target.previewable, false);

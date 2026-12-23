@@ -59,6 +59,7 @@ import {
   NodeDnsProbe,
   SqlDomainRepository,
   SqlDraftStore,
+  sampleEntryPath,
   SqlEditorResources,
   SqlMenuTargets,
   SqlMessageStatus,
@@ -2119,6 +2120,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     templatePath: string,
     resource?: string,
     designMode = true,
+    themePaths: Iterable<string> = [],
   ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
     const target = previewTargetFor(templatePath);
 
@@ -2130,11 +2132,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     if (path === null && target.needs) {
       // One a visitor could open when there is one. A draft or a scheduled post
       // is shown through a signed link, as it would be from its own editor.
-      const sample = await new SqlEditorResources(executor, dialect).sample(
-        target.needs as never,
-        resource,
-      );
-      const resolved = previewTargetFor(templatePath, sample?.handle ?? null);
+      const entryPath =
+        target.needs === 'entry'
+          ? await sampleEntryPath(new Query(executor, dialect, { storeScopedTables: [] }), storeId, templatePath, themePaths)
+          : null;
+      const sample =
+        target.needs === 'entry'
+          ? entryPath && { id: entryPath, handle: entryPath, published: true }
+          : await new SqlEditorResources(executor, dialect).sample(target.needs as never, resource);
+      const resolved = previewTargetFor(templatePath, sample ? sample.handle : null);
       path = resolved.path;
       if (sample && !sample.published) {
         hidden = true;
@@ -2242,7 +2248,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          */
         previewUrl: (templatePath: string, resource?: string) =>
           withRequestContext(storefrontContext(storeId), () =>
-            previewFor(storeId, theme.id, templatePath, resource),
+            previewFor(storeId, theme.id, templatePath, resource, true, manifest),
           ),
       };
     },

@@ -155,3 +155,21 @@ test('a page at every limit is answered in few queries, and no more than the lim
   assert.ok(Math.min(...cost.map(({ queries }) => queries)) > 0, 'nothing was counted');
   assert.ok(Math.max(...cost.map(({ queries }) => queries)) <= MOST_QUERIES, JSON.stringify(cost));
 });
+
+test('the theme editor opens a template for entries and shows it on a page that uses it', { skip }, async () => {
+  const shownOn = async (template) => {
+    const opened = await ok('GET', `/storefront/editor?template=${template}`);
+    return { editable: opened.editable, sections: opened.sections.length, needs: opened.preview.needs, path: opened.preview.url && new URL(opened.preview.url).pathname };
+  };
+  const general = await shownOn('templates/metaobject.json');
+  assert.equal(general.editable, true);
+  assert.ok(general.sections > 0);
+  // The holder has a template of its own, so the general one is shown on another type.
+  assert.match(general.path, /^\/pages\/[^/]+\/[^/]+$/);
+  assert.ok(!general.path.startsWith(`/pages/${HOLDER.replaceAll('_', '-')}/`), general.path);
+  assert.match((await shownOn('templates/metaobject-list.json')).path, /^\/pages\/[^/]+$/);
+  assert.match((await shownOn(`templates/metaobject/${HOLDER}.liquid`)).path, new RegExp(`^/pages/${HOLDER.replaceAll('_', '-')}/`));
+
+  const recipe = await shownOn('templates/metaobject/recipe.json');
+  assert.deepEqual([recipe.editable, recipe.sections > 0, recipe.path, recipe.needs], [true, true, null, 'entry']);
+});
