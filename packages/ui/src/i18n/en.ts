@@ -2990,4 +2990,18 @@ export const EN: Catalogue = {
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':
     'Restoring brings back the title, content and excerpt only. The post keeps its web address, its visibility and its date. The version you leave is kept, so you can go back again.',
+
+  // Content — a save or a read that got no usable answer
+  'cms.tryAgain': 'Try again',
+  'cms.signIn': 'Sign in again (opens a new tab)',
+  'cms.outOfDate.title': 'Saved, but the rest of this screen may be out of date',
+  'cms.save.unreachable':
+    'The server could not be reached, so this may not have been saved. Everything you typed is still here.',
+  'cms.save.unreadable':
+    'The server gave an answer we could not read. You may have been signed out. Everything you typed is still here.',
+  'cms.save.signedOut': 'Your session has ended. Sign in again, then come back to this tab. Everything you typed is still here.',
+  'cms.save.otherStore':
+    'You are now signed in to another store, so nothing was created. Open this store again, then try again. Everything you typed is still here.',
+  'cms.save.serverError': 'Something went wrong on the server. Everything you typed is still here.',
+  'error.rateLimited': 'Too many requests in a short time. Wait {seconds} s, then try again.',
 };

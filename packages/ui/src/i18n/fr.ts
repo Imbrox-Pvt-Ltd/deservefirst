@@ -2786,4 +2786,18 @@ export const FR: Catalogue = {
   'richtext.image.align.right': 'À droite',
   'richtext.image.wrap': 'Habiller l’image avec le texte',
   'richtext.image.wrap.help': 'Choisissez d’abord un alignement à gauche ou à droite.',
+
+  // Contenu — un enregistrement ou une lecture sans réponse exploitable
+  'cms.tryAgain': 'Réessayer',
+  'cms.signIn': 'Se reconnecter (nouvel onglet)',
+  'cms.outOfDate.title': 'Enregistré, mais le reste de cet écran n’est peut-être pas à jour',
+  'cms.save.unreachable':
+    'Le serveur est injoignable : l’enregistrement n’a peut-être pas eu lieu. Tout ce que vous avez saisi est encore là.',
+  'cms.save.unreadable':
+    'La réponse du serveur est illisible. Vous avez peut-être été déconnecté. Tout ce que vous avez saisi est encore là.',
+  'cms.save.signedOut': 'Votre session a expiré. Reconnectez-vous, puis revenez à cet onglet. Tout ce que vous avez saisi est encore là.',
+  'cms.save.otherStore':
+    'Vous êtes maintenant connecté à une autre boutique : rien n’a été créé. Rouvrez cette boutique, puis réessayez. Tout ce que vous avez saisi est encore là.',
+  'cms.save.serverError': 'Une erreur s’est produite sur le serveur. Tout ce que vous avez saisi est encore là.',
+  'error.rateLimited': 'Trop de requêtes en peu de temps. Patientez {seconds} s, puis réessayez.',
 };
