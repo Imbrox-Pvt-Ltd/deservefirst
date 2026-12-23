@@ -8,12 +8,16 @@
  * supposed to arrive here, and the reference makes it an empty state with one
  * action. Rendering the store picker with an empty list instead — which is what
  * happened before — shows "Choose a store" above nothing at all.
+ *
+ * An operator often has no store at all, and this is where sign-in leaves
+ * them, so it also points to the screens they came for.
  * Layer: web.
  */
 
-import { BlockStack, Box, Button, Card, Text } from '@deservefirst/ui';
+import { BlockStack, Box, Button, Card, Text, useTranslate } from '@deservefirst/ui';
 
-export function NoStores() {
+export function NoStores({ operator = false }: { readonly operator?: boolean }) {
+  const t = useTranslate();
   return (
     <Box padding="1200">
       <Box maxWidth="480px" width="100%">
@@ -21,17 +25,17 @@ export function NoStores() {
           <BlockStack gap="500" inlineAlign="center">
             <BlockStack gap="200">
               <Text as="h1" variant="headingXl" alignment="center">
-                Create your first store
+                {t('stores.none.title')}
               </Text>
               <Text as="p" variant="bodyMd" tone="subdued" alignment="center">
-                Try out designs and products until you find what works. Nothing is public
-                until you say so.
+                {t('stores.none.body')}
               </Text>
             </BlockStack>
 
             <Button variant="primary" size="large" url="/create-store">
-              Create store
+              {t('stores.none.create')}
             </Button>
+            {operator ? <Button url="/platform">{t('stores.none.operator')}</Button> : null}
           </BlockStack>
         </Card>
       </Box>

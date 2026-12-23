@@ -47,7 +47,8 @@ export default async function StoreEntry({
    * an account arrives here, and rendering the picker with an empty list showed
    * "Choose a store" above nothing.
    */
-  if (session.stores.length === 0) return <NoStores />;
+  const operator = session.permissions.some((permission) => permission.startsWith('platform.'));
+  if (session.stores.length === 0) return <NoStores operator={operator} />;
 
   // One store means no choice worth making. Through /enter, so the session is
   // scoped on the way — going straight to /store/{handle} arrives unscoped.
