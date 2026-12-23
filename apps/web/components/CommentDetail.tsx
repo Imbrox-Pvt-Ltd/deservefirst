@@ -164,6 +164,36 @@ export function CommentDetail({
           </BlockStack>
         </Card>
 
+        {comment.spam ? (
+          <Card>
+            <BlockStack gap="200">
+              <Text as="h2" variant="headingMd">
+                {t('comments.check.title')}
+              </Text>
+              {comment.spam.reasons.length === 0 ? (
+                <Text as="p">{t('comments.check.none')}</Text>
+              ) : (
+                <>
+                  <Text as="p">
+                    {t(comment.spam.spam ? 'comments.check.spam' : 'comments.check.clear', {
+                      score: comment.spam.score,
+                      threshold: comment.spam.threshold,
+                    })}
+                  </Text>
+                  {comment.spam.reasons.map((reason) => (
+                    <Text as="p" key={reason.rule}>
+                      {t('comments.check.line', {
+                        reason: t(`comments.check.rule.${reason.rule}`, { count: reason.count }),
+                        points: reason.points,
+                      })}
+                    </Text>
+                  ))}
+                </>
+              )}
+            </BlockStack>
+          </Card>
+        ) : null}
+
         <Card>
           <BlockStack gap="200">
             <Text as="h2" variant="headingMd">

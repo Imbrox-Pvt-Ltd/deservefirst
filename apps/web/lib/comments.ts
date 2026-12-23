@@ -29,6 +29,13 @@ export interface CommentRow extends CommentDto {
 export interface CommentDetailDto extends CommentDto {
   readonly version: number;
   readonly userAgent: string | null;
+  /** What the automatic check found; null when it did not run. */
+  readonly spam: {
+    readonly spam: boolean;
+    readonly score: number;
+    readonly threshold: number;
+    readonly reasons: readonly { readonly rule: string; readonly points: number; readonly count: number }[];
+  } | null;
   readonly postTitle: string | null;
   readonly blogTitle: string | null;
   readonly postUrl: string | null;
