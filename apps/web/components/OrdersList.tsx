@@ -31,6 +31,7 @@ import {
   useListState,
   useTranslate,
 } from '@deservefirst/ui';
+import { useStoreTime } from './StoreTime';
 
 /**
  * Tones chosen for what a merchant should DO, not for how the word sounds.
@@ -74,14 +75,6 @@ const FULFILMENT_LABEL: Record<string, string> = {
   cancelled: 'orders.fulfilment.cancelled',
 };
 
-/** A date a merchant scans down a column, not a timestamp. */
-function placedAt(value: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 export function OrdersList({
   handle,
   connection,
@@ -96,6 +89,7 @@ export function OrdersList({
   const searchParams = useSearchParams();
 
   const t = useTranslate();
+  const when = useStoreTime();
   const state = useListState({
     searchParams: new URLSearchParams(searchParams.toString()),
     pathname,
@@ -119,7 +113,7 @@ export function OrdersList({
         id: 'placedAt',
         title: t('orders.column.date'),
         sortable: true,
-        render: (row) => placedAt(row.placedAt),
+        render: (row) => when(row.placedAt) || '—',
       },
       {
         id: 'email',

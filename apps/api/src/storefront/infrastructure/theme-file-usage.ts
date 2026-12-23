@@ -2,9 +2,10 @@
  * Storefront · infrastructure/theme-file-usage.ts
  * Which themes show one of the store's files.
  *
- * An image setting is an address inside a theme's own JSON, so the question is
- * asked of the text: every JSON file of every installed theme, and the editor's
- * unpublished drafts. Drafts count because deleting the picture somebody is
+ * An image setting is an address inside a theme's own JSON, and a developer may
+ * write one straight into a template or a stylesheet, so the question is asked of
+ * the text: those files of every installed theme, and the editor's unpublished
+ * drafts. Drafts count because deleting the picture somebody is
  * half way through placing is the same surprise a day earlier.
  * Layer: infrastructure.
  */
@@ -12,8 +13,10 @@
 import { Query, asText, col, escapeLikeTerm, like } from '../../core/query';
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
-import { filesNamedIn, type FoundUsage, type UsageSource } from '../../modules/files/contracts';
+import { fileIdsLinkedIn, type FoundUsage, type UsageSource } from '../../modules/files/contracts';
 import type { ThemeRecord } from '../domain';
+
+const READ = /\.(?:json|liquid|css|js|svg)$/;
 
 /** A theme's files, as every source that can be listed offers them. */
 interface ReadableTheme {
@@ -49,11 +52,11 @@ export class ThemeFileUsageSource implements UsageSource {
     const found: FoundUsage[] = [];
     for (const theme of await this.themesOf(storeId)) {
       const named = new Set<string>();
-      const note = (text: string) => filesNamedIn(text, storeId).forEach((file) => named.add(file));
+      const note = (text: string) => fileIdsLinkedIn(text, storeId).forEach((file) => named.add(file));
 
       const source = this.sourceFor(theme);
       for (const path of await source.manifest()) {
-        if (path.endsWith('.json')) note((await source.read(path)) ?? '');
+        if (READ.test(path)) note((await source.read(path)) ?? '');
       }
       for (const draft of drafts) if (draft.theme_id === theme.id) note(String(draft.body ?? ''));
 

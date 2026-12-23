@@ -7,10 +7,11 @@
  * Layer: transport.
  */
 
-import { listenHost, platformEnv } from '@deservefirst/config';
+import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
+import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
-import { discardRest, errorStatusOf, streamedBody } from './core/http';
-import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
+import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
+import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -41,7 +42,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
-import { PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
+import { ADMIN_LOCALES, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -257,7 +258,14 @@ function firstOf(lists: Record<string, string[]>): Record<string, string> {
 
 async function start(): Promise<void> {
   const platform = await bootstrap();
-  const app = Fastify({ logger: false });
+  const trusts = trustedProxies(process.env);
+  if (platformEnv(process.env.NODE_ENV) === 'production' && !process.env.TRUSTED_PROXIES?.trim()) {
+    console.warn(
+      'WARN [api] TRUSTED_PROXIES is not set, so everybody who comes through a proxy or the admin shares one ' +
+        'sign-in limit. Set it to the addresses of both.',
+    );
+  }
+  const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
 
   /**
    * A DELETE with no body is normal, and clients routinely send a default
@@ -478,6 +486,12 @@ async function start(): Promise<void> {
     const identity = await platform.resolveSession(sessionId);
     if (!identity) return anonymous;
 
+    // Refused here because everything that acts for a session comes through here.
+    const opened = header(OPENED_STORE_HEADER);
+    if (opened && identity.storeId && opened !== (await platform.tenancy.storeHandle(identity.storeId))) {
+      throw new OtherStoreError(opened);
+    }
+
     return {
       ...base,
       userId: identity.userId,
@@ -640,11 +654,8 @@ async function start(): Promise<void> {
      * `MemoryTokenBucketStore` never evicts, so a varying Host mints unbounded
      * keys in a map that only grows.
      *
-     * `request.ip` is Fastify's own resolution of the socket, not a header we
-     * read: `trustProxy` is off, so `x-forwarded-for` cannot be used to reset
-     * somebody else's budget or to spend somebody else's. Behind a real proxy
-     * that has to be revisited, and is noted here so it is revisited rather
-     * than discovered.
+     * `request.ip` is the visitor by TRUSTED_PROXIES, so a caller who writes
+     * `x-forwarded-for` can neither reset a budget nor spend somebody else's.
      *
      * CHARGED BEFORE THE BODY IS READ. `storefrontFormBody` drains the raw
      * stream and the render below is the expensive thing; a limit that fires
@@ -697,9 +708,9 @@ async function start(): Promise<void> {
       /**
        * The scheme the page's own assets are requested on.
        *
-       * Fastify's `protocol` honours `x-forwarded-proto` behind a proxy, which
-       * is where every production storefront sits — without it a TLS-terminated
-       * request would be told its own stylesheets live on `http`.
+       * `protocol` honours `x-forwarded-proto` from a trusted proxy — without
+       * it a TLS-terminated request would be told its own stylesheets live on
+       * `http`.
        */
       scheme: request.protocol === 'https' ? 'https' : 'http',
       /**
@@ -740,6 +751,37 @@ async function start(): Promise<void> {
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
     await reply.status(response.status).send(sent.body);
+  });
+
+  /**
+   * A web page may write here only if it is one of ours.
+   *
+   * `SameSite=Lax` does not cover this: a store under the same parent domain is
+   * the same site, so its theme could post a form here with the session cookie.
+   *
+   * An app's token is exempt. A browser never adds one by itself.
+   */
+  const ownOrigins = adminOrigins(process.env);
+  app.addHook('onRequest', async (request, reply) => {
+    if (isStorefrontHost(String(request.headers.host ?? ''))) return;
+    if (/^Bearer\s/i.test(request.headers.authorization ?? '')) return;
+
+    const { origin, cookie, 'sec-fetch-site': fetchSite, 'content-type': type } = request.headers;
+    if (!isOwnWrite({ method: request.method, origin, fetchSite: fetchSite as string | undefined }, ownOrigins)) {
+      return reply.status(403).send(
+        failure([apiError('forbidden', 'Not allowed', 'A page on another website sent this request.')], {
+          requestId: request.id,
+        }),
+      );
+    }
+    // The types an HTML form can send are the ones a browser sends without asking first.
+    if (cookieFrom(cookie ?? null) && type && !/^application\/(json|octet-stream)\s*(;|$)/i.test(type)) {
+      return reply.status(415).send(
+        failure([apiError('validation_failed', 'Unsupported type', 'Send this request as application/json.')], {
+          requestId: request.id,
+        }),
+      );
+    }
   });
 
   /**
@@ -1202,6 +1244,9 @@ async function start(): Promise<void> {
         );
       }
 
+      const origin = localOrigin(request.headers.origin);
+      if (origin) void reply.header('access-control-allow-origin', origin).header('vary', 'origin');
+
       const query = (request.query ?? {}) as Record<string, string | undefined>;
       const limit = Math.min(Number(query.limit ?? 25) || 25, 100);
 
@@ -1285,10 +1330,27 @@ async function start(): Promise<void> {
         emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
         mfaEnabled: user.mfaEnabled,
         locale: user.locale,
+        locales: ADMIN_LOCALES,
         timeZone: user.timeZone,
       },
       { requestId: context.requestId },
     );
+  });
+
+  /** A person's own name and language. Nobody else's: there is no id to name. */
+  app.patch(`/${API_VERSION}/auth/me`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const text = (key: string) =>
+      body[key] === undefined ? undefined : body[key] === null ? null : String(body[key]);
+    await platform.account.update(context.userId as UserId, {
+      firstName: text('firstName'),
+      lastName: text('lastName'),
+      locale: text('locale') ?? undefined,
+    });
+    return success({ saved: true }, { requestId: context.requestId });
   });
 
   /** Who am I, and which stores may I open. */
@@ -2068,99 +2130,80 @@ async function start(): Promise<void> {
   });
 
   /**
-   * Who holds a seat in this organisation.
+   * Whoever may see, or change, who works here.
    *
-   * Its own permission — `organization.users.read` — because knowing which
-   * stores exist and knowing who can get into them are different questions, and
-   * the second is the one an operator is careful about.
+   * Two permissions open it: managing the organisation's users, and managing
+   * the staff of the store this session is in. This is only the door. WHICH
+   * people, stores and roles is decided against stored seats, per store, by
+   * `StaffAccessService`, and never from what the session says it holds.
    */
-  /**
-   * Inviting a colleague, and the invitations already out.
-   *
-   * `organization.users.manage` rather than `organization.manage`: giving
-   * somebody a way into every store is a larger act than renaming the company,
-   * and the permissions have said so since they were declared.
-   */
-  app.get(`/${API_VERSION}/auth/organization/invitations`, async (request, reply) => {
+  const requireStaffAccess = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    organizationPermission: 'organization.users.read' | 'organization.users.manage',
+  ): Promise<(RequestContext & { organizationId: OrganizationId; userId: UserId }) | null> => {
     const context = await requireUser(request, reply);
-    if (!context) return reply;
-    if (context.organizationId === null) {
-      return reply.status(404).send(
+    if (!context) return null;
+    if (context.organizationId === null || context.userId === null) {
+      reply.status(404).send(
         failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
           requestId: context.requestId,
         }),
       );
+      return null;
     }
-
     await platform.access.assert({
       context,
-      permission: 'organization.users.read',
+      permission: context.permissions.includes(organizationPermission)
+        ? organizationPermission
+        : 'store.staff.manage',
       moduleId: 'auth',
     });
+    return context as RequestContext & { organizationId: OrganizationId; userId: UserId };
+  };
 
-    return success(
-      {
-        invitations: await platform.invitations.list(context.organizationId),
-        roles: await platform.invitations.assignableRoles(context.organizationId),
-      },
-      { requestId: context.requestId },
-    );
+  /** Which role, and where. Read strictly: only `true` is the whole organisation. */
+  const accessChoice = (request: FastifyRequest) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    return {
+      roleId: String(body.roleId ?? ''),
+      storeIds: Array.isArray(body.storeIds) ? body.storeIds.map(String) : [],
+      wholeOrganization: body.wholeOrganization === true,
+    };
+  };
+
+  /** Everybody who works here, who has been invited, and what the reader may hand out. */
+  app.get(`/${API_VERSION}/auth/organization/users`, async (request, reply) => {
+    const context = await requireStaffAccess(request, reply, 'organization.users.read');
+    if (!context) return reply;
+    return success(await platform.staffAccess.overview(context.organizationId, context.userId), {
+      requestId: context.requestId,
+    });
   });
 
   app.post(`/${API_VERSION}/auth/organization/invitations`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await requireStaffAccess(request, reply, 'organization.users.manage');
     if (!context) return reply;
-    if (context.organizationId === null) {
-      return reply.status(404).send(
-        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
-          requestId: context.requestId,
-        }),
-      );
-    }
-
-    await platform.access.assert({
-      context,
-      permission: 'organization.users.manage',
-      moduleId: 'auth',
-    });
-
-    const body = request.body as Record<string, unknown>;
     const invited = await platform.invitations.invite({
       organizationId: context.organizationId,
-      email: String(body.email ?? ''),
-      roleId: String(body.roleId ?? ''),
       invitedBy: context.userId,
+      email: String((request.body as { email?: unknown } | null)?.email ?? ''),
+      choice: accessChoice(request),
     });
-
     return reply.status(201).send(success(invited, { requestId: context.requestId }));
   });
 
   app.post(
     `/${API_VERSION}/auth/organization/invitations/:membershipId/revoke`,
     async (request, reply) => {
-      const context = await requireUser(request, reply);
+      const context = await requireStaffAccess(request, reply, 'organization.users.manage');
       if (!context) return reply;
-      if (context.organizationId === null) {
-        return reply.status(404).send(
-          failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
-            requestId: context.requestId,
-          }),
-        );
-      }
-
-      await platform.access.assert({
-        context,
-        permission: 'organization.users.manage',
-        moduleId: 'auth',
+      await platform.invitations.revoke({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        membershipId: (request.params as { membershipId: string }).membershipId,
       });
-
-      const { membershipId } = request.params as { membershipId: string };
-      await platform.invitations.revoke(context.organizationId, membershipId);
-
-      return success(
-        { invitations: await platform.invitations.list(context.organizationId) },
-        { requestId: context.requestId },
-      );
+      return success({ revoked: true }, { requestId: context.requestId });
     },
   );
 
@@ -2293,42 +2336,52 @@ async function start(): Promise<void> {
     });
   });
 
+  /** Giving a colleague a role in the chosen stores, or changing the one they have. */
+  app.post(`/${API_VERSION}/auth/organization/members/:userId/access`, async (request, reply) => {
+    const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+    if (!context) return reply;
+    await platform.staffAccess.setAccess({
+      organizationId: context.organizationId,
+      actorId: context.userId,
+      userId: (request.params as { userId: string }).userId,
+      choice: accessChoice(request),
+    });
+    return success({ changed: true }, { requestId: context.requestId });
+  });
+
   /**
-   * Taking a colleague's seat away.
+   * Taking one store away from a colleague, or every store.
    *
-   * A POST to its own path rather than a DELETE on the membership: what happens
-   * here is larger than deleting a row — role assignments go and every session
-   * that person holds is ended — and the URL says which act it is.
+   * POSTs to their own paths rather than a DELETE on the membership: what
+   * happens is larger than deleting a row. The role goes, and every session the
+   * person has in that store ends.
    */
   app.post(
-    `/${API_VERSION}/auth/organization/members/:userId/remove`,
+    `/${API_VERSION}/auth/organization/members/:userId/stores/:storeId/remove`,
     async (request, reply) => {
-      const context = await requireUser(request, reply);
+      const context = await requireStaffAccess(request, reply, 'organization.users.manage');
       if (!context) return reply;
-      if (context.organizationId === null) {
-        return reply.status(404).send(
-          failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
-            requestId: context.requestId,
-          }),
-        );
-      }
-
-      await platform.access.assert({
-        context,
-        permission: 'organization.users.manage',
-        moduleId: 'auth',
-      });
-
-      const { userId } = request.params as { userId: string };
-      const removed = await platform.invitations.removeMember(
-        context.organizationId,
+      const { userId, storeId } = request.params as { userId: string; storeId: string };
+      const removed = await platform.staffAccess.removeFromStore({
+        organizationId: context.organizationId,
+        actorId: context.userId,
         userId,
-        context.userId,
-      );
-
+        storeId,
+      });
       return success(removed, { requestId: context.requestId });
     },
   );
+
+  app.post(`/${API_VERSION}/auth/organization/members/:userId/remove`, async (request, reply) => {
+    const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+    if (!context) return reply;
+    const removed = await platform.staffAccess.remove({
+      organizationId: context.organizationId,
+      actorId: context.userId,
+      userId: (request.params as { userId: string }).userId,
+    });
+    return success(removed, { requestId: context.requestId });
+  });
 
   /**
    * Accepting one.
@@ -2340,10 +2393,14 @@ async function start(): Promise<void> {
    */
   app.post(`/${API_VERSION}/auth/invitations/accept`, async (request, reply) => {
     const body = request.body as Record<string, unknown>;
-    const accepted = await platform.invitations.accept(
-      String(body.token ?? ''),
-      body.password === undefined ? undefined : String(body.password),
-    );
+    const text = (key: string) => (body[key] === undefined ? undefined : String(body[key]));
+    const accepted = await platform.invitations.accept({
+      token: String(body.token ?? ''),
+      password: text('password'),
+      firstName: text('firstName'),
+      lastName: text('lastName'),
+      locale: text('locale'),
+    });
     return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
   });
 
@@ -2469,27 +2526,6 @@ async function start(): Promise<void> {
 
     const profile = await platform.organizations.profile(context.organizationId);
     return success(profile, { requestId: context.requestId });
-  });
-
-  app.get(`/${API_VERSION}/auth/organization/users`, async (request, reply) => {
-    const context = await requireUser(request, reply);
-    if (!context) return reply;
-    if (context.organizationId === null) {
-      return reply.status(404).send(
-        failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
-          requestId: context.requestId,
-        }),
-      );
-    }
-
-    await platform.access.assert({
-      context,
-      permission: 'organization.users.read',
-      moduleId: 'auth',
-    });
-
-    const members = await platform.organizations.members(context.organizationId);
-    return success(members, { requestId: context.requestId });
   });
 
   /** Which modules the partner area has. Any seat: it says what exists, not what they may do. */
@@ -4300,12 +4336,14 @@ async function start(): Promise<void> {
 
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
-    if (name === 'InvitationError' || name === 'RoleRuleError') {
-      const rule = error as { field?: string; reason?: string };
+    if (name === 'InvitationError' || name === 'RoleRuleError' || name === 'AuthRuleError') {
+      const rule = error as { field?: string; reason?: string; params?: Record<string, string | number> };
       return reply
         .status(422)
         .send(
-          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason)], { requestId }),
+          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason, rule.params)], {
+            requestId,
+          }),
         );
     }
 

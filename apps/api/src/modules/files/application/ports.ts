@@ -25,19 +25,23 @@ export interface ImageEngine {
  */
 export type StorageQuota = (storeId: string) => Promise<number | null>;
 
-export type UsageKind = 'post' | 'page' | 'policy' | 'product' | 'collection' | 'theme' | 'other';
+/** Everything that can show a file, as the library names it. A closed list. */
+export const USAGE_KINDS = [
+  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'other',
+] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
 
 /** One place that shows a file. */
 export interface FileUsage {
   readonly kind: UsageKind;
   readonly id: string;
-  /** The blog a post is in, which its admin address needs. */
+  /** What the admin address needs besides the id: a post's blog, an entry's definition. */
   readonly parentId: string | null;
   readonly title: string;
 }
 
 export interface FoundUsage extends FileUsage {
-  /** The last part of the storage key, which is unique to one file. */
+  /** The file's id. Never its name or address, which are what a rename touches. */
   readonly file: string;
 }
 
@@ -47,15 +51,16 @@ export interface UsageSource {
   find(storeId: string, files: readonly string[] | null): Promise<readonly FoundUsage[]>;
 }
 
-/** The part of a storage key that appears in every address of the file. */
-export const fileNameOfKey = (key: string): string => key.slice(key.lastIndexOf('/') + 1);
+/** A large upload on disk, not yet part of any library. */
+export interface SpooledFile {
+  readonly path: string;
+  readonly size: number;
+  readonly sha256: string;
+  /** The first few kilobytes, which say what it is. */
+  readonly head: Buffer;
+  discard(): Promise<void>;
+}
 
-/** Every one of this store's files a piece of text points at. */
-export function filesNamedIn(text: string, storeId: string): readonly string[] {
-  const found = new Set<string>();
-  for (const match of text.matchAll(/\/files\/([A-Za-z0-9_-]+)\/files\/([A-Za-z0-9._-]+)/g)) {
-    // Sentence punctuation after a pasted address is not part of it.
-    if (match[1] === storeId) found.add(match[2]!.replace(/\.+$/, ''));
-  }
-  return [...found];
+export interface UploadSpool {
+  receive(source: AsyncIterable<Buffer>, limitBytes: number): Promise<SpooledFile>;
 }

@@ -32,3 +32,14 @@ export function isLocalCaller(
   const claimed = String(forwardedFor ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
   return [remoteAddress ?? '', ...claimed].every((address) => LOOPBACK.test(address));
 }
+
+/**
+ * The origin allowed to read it from a browser: a page this machine served.
+ *
+ * The admin's mailbox page asks from the browser and not from its server. Its
+ * server is always local, so asking from there would vouch for anybody.
+ */
+export function localOrigin(origin: string | undefined): string | null {
+  if (!origin || !URL.canParse(origin)) return null;
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname) ? origin : null;
+}

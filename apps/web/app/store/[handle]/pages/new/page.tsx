@@ -8,7 +8,8 @@ import { storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
-import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights } from '../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../lib/store-clock';
 
 export default async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;

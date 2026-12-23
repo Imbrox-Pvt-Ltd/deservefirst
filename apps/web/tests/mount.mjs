@@ -144,14 +144,20 @@ const standIns = {
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
   'next/headers': {
-    cookies: async () => ({ get: () => undefined, set: () => {}, delete: (name) => void navigations.push(`forget ${name}`) }),
+    cookies: async () => ({ get: () => undefined, set: (name, value) => void (value === '' && navigations.push(`forget ${name}`)), delete: (name) => void navigations.push(`forget ${name}`) }),
     headers: async () => new Headers({ 'accept-language': 'fr-CA' }),
   },
   'next/link': { __esModule: true, default: recorder('Link') },
 };
 
 const load = Module._load;
-Module._load = (request, ...rest) => standIns[request] ?? load(request, ...rest);
+/** Set while a part of the kit is loaded by itself, with stand-ins for its neighbours. */
+let alone = false;
+const besideKit = (request, parent) =>
+  alone && parent?.filename?.includes('/packages/ui/src/') && /^\.\.?\/(?!.*system\/)/.test(request);
+Module._load = (request, parent, ...rest) =>
+  standIns[request] ??
+  (besideKit(request, parent) ? standIns['@deservefirst/ui'] : load(request, parent, ...rest));
 for (const extension of ['.ts', '.tsx']) {
   Module._extensions[extension] = (module, filename) => {
     const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
@@ -168,7 +174,14 @@ for (const extension of ['.ts', '.tsx']) {
 }
 
 /** A shipped module, by its path under apps/web. */
-export const source = (path) => require(`../${path}`);
+export const source = (path, options = {}) => {
+  alone = options.alone === true;
+  try {
+    return require(`../${path}`);
+  } finally {
+    alone = false;
+  }
+};
 
 // --- the API ---------------------------------------------------------------------
 

@@ -22,6 +22,8 @@
 
 import { createHash } from 'node:crypto';
 
+import { publicName } from '@deservefirst/contracts';
+
 import { escapeXml } from './sitemap';
 
 /** How many posts a feed carries. A reader polls; it does not need an archive. */
@@ -115,7 +117,7 @@ export function renderAtomFeed(input: FeedInput): string {
       `    <link rel="alternate" type="text/html" href="${xmlText(entry.url)}"/>`,
       ...(published === null ? [] : [`    <published>${new Date(published).toISOString()}</published>`]),
       `    <updated>${new Date(changedAt(entry)).toISOString()}</updated>`,
-      `    <author><name>${xmlText(entry.author?.trim() || input.shopName)}</name></author>`,
+      `    <author><name>${xmlText(publicName(entry.author) ?? input.shopName)}</name></author>`,
       ...(entry.tags ?? []).map((tag) => `    <category term="${xmlText(tag)}"/>`),
       ...(entry.summary?.trim()
         ? [`    <summary type="html">${xmlText(absoluteUrls(entry.summary, origin))}</summary>`]

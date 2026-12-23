@@ -24,6 +24,7 @@
 import { AcceptInvitation } from '../../components/AcceptInvitation';
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { InvitationFailedScreen } from '../../components/auth/InvitationFailedScreen';
+import { invitationOffer } from '../actions/auth';
 import { previewInvitation } from '../actions/auth';
 import { platformName } from '../../lib/brand';
 
@@ -40,6 +41,7 @@ export default async function InvitationPage({
     : { ok: false as const, error: 'auth.linkIncomplete.sub', retry: false };
 
   if (preview.ok) {
+    const offer = await invitationOffer(token);
     return (
       <AcceptInvitation
         token={token}
@@ -54,6 +56,7 @@ export default async function InvitationPage({
          */
         organizationName={preview.organizationName ?? 'invitation.organization.unnamed'}
         email={preview.email ?? null}
+        offer={offer}
         needsPassword={preview.needsPassword ?? false}
         brandName={platformName}
       />

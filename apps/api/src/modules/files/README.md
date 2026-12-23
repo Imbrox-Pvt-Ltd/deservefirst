@@ -8,9 +8,12 @@ The media library: what a merchant has uploaded, and where it is stored.
 - **Version** — a short hash of the current bytes, carried in the address as
   `?v=`. An address with the current version is cached for a year; any other
   address of the same file still answers, and is revalidated.
-- **Replace** — new bytes of the same type under the same key. Everything that
+- **Replace** — new bytes of the same type under the same key. The storefront names
+  the current version in every page it sends, so everything that
   shows the file shows the new one.
-- **Rename** — the name is part of the key, so the old address stops answering.
+- **Rename** — changes the name people see and nothing else. The key is settled at
+  upload, so nothing that shows the file has to be found and rewritten. An address
+  is answered by the id in it: one written under another name still works.
 - **Storage key** — where the bytes live *inside a store*. Always store-prefixed
   by the provider, never by the caller.
 - **Address** — the public URL the bytes answer on. Built by the storage
@@ -43,6 +46,8 @@ on a merchant's first upload.
 | `STORAGE_PREFIX` | Shares one directory or bucket between installs |
 | `STORAGE_PUBLIC_URL` | A CDN in front of this API's `/files` route |
 | `STORAGE_QUOTA_BYTES` | The most one store may keep; unset is no limit |
+| `STORAGE_MAX_VIDEO_BYTES` | The most one video may be: 1 GB when unset, 2147483647 at most |
+| `STORAGE_SPOOL_DIR` | Where a video waits until it is accepted; the temporary directory when unset |
 
 The `s3` provider is tested against a local server that verifies its signatures.
 It has not been run against a real bucket.
@@ -55,6 +60,21 @@ It has not been run against a real bucket.
 3. Every response forbids script and sniffing (`domain/serving.ts`).
 4. Both halves of an address are checked before a path or a key is built
    (`domain/object-path.ts`).
+
+## Large files
+
+Video may be up to 1 GB; every other file 20 MB, because it has to be held in
+memory to be checked. A video is written to `STORAGE_SPOOL_DIR` as it arrives,
+hashed on the way, then moved or sent to storage, and served a piece at a time.
+An upload is refused when it would leave the disk with less than 1 GB.
+
+It reaches the API through the admin (`apps/web/lib/send-upload.ts`), which reads
+from the browser only as fast as the API takes it. Three uploads of 1 GB at once
+add about 60 MB to the admin and 100 MB to the API, fast or slow. Do not go back
+to `fetch` there: it keeps a copy of the whole body.
+
+A proxy in front of the admin has limits of its own on the size of a body and on
+how long it may take.
 
 ## When files stop answering
 
@@ -78,7 +98,9 @@ file's focal point when it has one.
 
 Read from the content each time, never from a table of links. Columns come from
 the declared resources, so a new image field is covered once it is declared with
-a text, JSON or file type. Metafields are not searched.
+a text, JSON or file type. Custom fields, metaobject entries, theme files and the
+home page's sharing image are searched too, by address or by a file's id alone.
+Revision history is not: a file only an old revision shows counts as unused.
 
 ## What is deliberately absent
 

@@ -6,22 +6,18 @@
  * lives only in a log line. Without this, testing the email flows means reading
  * a URL out of server output and pasting it by hand.
  *
- * NO SESSION REQUIRED, because it is for whoever cannot sign in yet. That is
- * safe only while it does not exist outside development and answers only to
- * this machine, here and again in the endpoint behind it: it shows
- * password-reset links to anybody who can open it.
+ * NO SESSION REQUIRED, because it is for whoever cannot sign in yet. So the
+ * BROWSER asks the API, which answers only to its own machine. Asked from this
+ * server, which is always local, it would answer for anybody who opened this.
  * Layer: web.
  */
 
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { DevMailbox } from '../../../components/DevMailbox';
 
 const API_VERSION = '2026-01';
 const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
-
-const LOOPBACK = /^(::ffff:)?127(\.\d{1,3}){3}$|^::1$/;
 
 export interface CapturedMail {
   readonly id: string;
@@ -34,26 +30,10 @@ export interface CapturedMail {
   readonly links: readonly string[];
 }
 
-export default async function DevMailPage() {
-  // The API sees this server and not the reader, so it is told who is asking.
-  const reader = (await headers()).get('x-forwarded-for') ?? '';
-  const local = reader.split(',').every((address) => LOOPBACK.test(address.trim()));
-  if (!['development', 'test'].includes(process.env.NODE_ENV ?? '') || !local) notFound();
+/** Read per request: the API's address is decided when this server starts. */
+export const dynamic = 'force-dynamic';
 
-  let messages: readonly CapturedMail[] | null = null;
-
-  try {
-    const response = await fetch(`${BASE_URL}/${API_VERSION}/dev/mail?limit=50`, {
-      cache: 'no-store',
-      headers: { 'x-forwarded-for': reader },
-    });
-    if (response.ok) {
-      const body = await response.json();
-      messages = body?.data?.messages ?? [];
-    }
-  } catch {
-    // Null below distinguishes "not available" from "nothing sent yet".
-  }
-
-  return <DevMailbox messages={messages} />;
+export default function DevMailPage() {
+  if (process.env.NODE_ENV === 'production') notFound();
+  return <DevMailbox source={`${BASE_URL}/${API_VERSION}/dev/mail?limit=50`} />;
 }

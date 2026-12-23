@@ -6,8 +6,11 @@
  * Layer: web/lib.
  */
 
+import { LIST_QUERY_PARAMS } from '@deservefirst/contracts';
 import { cookies, headers } from 'next/headers';
 
+import { SESSION_COOKIE } from './auth-entry';
+import { openedStoreHeaders, visitorHeaders } from './request-facts';
 import { withReadRetry } from './read-retry';
 import { translatorFor } from './server-translate';
 import type { ApiResponse } from './types';
@@ -83,6 +86,8 @@ export async function apiFetch<T>(
   const sent = {
     'content-type': 'application/json',
     ...(await sessionHeader()),
+    ...(await visitorHeaders()),
+    ...(await openedStoreHeaders(path)),
     ...(init.headers ?? {}),
   };
   const { response, body } = await answerOf<ApiResponse<T>>(() => withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
@@ -99,7 +104,10 @@ export async function apiFetch<T>(
     throw new ApiError(
       response.status,
       error?.code ?? 'internal_error',
-      error?.detail ?? `Request to ${path} failed with ${response.status}`,
+      // Most actions pass on the message alone, so this one is already in words.
+      error?.reason === 'error.otherStore'
+        ? await inTheirLanguage(error.reason, error.params)
+        : (error?.detail ?? `Request to ${path} failed with ${response.status}`),
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
       body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
@@ -118,10 +126,23 @@ async function unreachableText(): Promise<string> {
   return translatorFor(browserLocale(accepted))('error.unreachable');
 }
 
+/** For somebody whose session answers, which `unreachableText` cannot assume. */
+async function inTheirLanguage(key: string, params?: Readonly<Record<string, string | number>>): Promise<string> {
+  const session = await apiFetch<{ locale?: string } | null>('/auth/session').catch(() => null);
+  return translatorFor(session?.data?.locale ?? 'en')(key, params);
+}
+
 /** Passes the caller's URL search params straight through — list state is the URL. */
 export function withSearch(path: string, search: URLSearchParams | string): string {
   const query = typeof search === 'string' ? search : search.toString();
   return query ? `${path}?${query}` : path;
+}
+
+/** The same list, also asking how many there are on every page together. */
+export function withTotal(search: URLSearchParams): URLSearchParams {
+  const query = new URLSearchParams(search);
+  query.set(LIST_QUERY_PARAMS.total, 'true');
+  return query;
 }
 
 /**
@@ -148,7 +169,7 @@ export function isForbidden(error: unknown): boolean {
 async function sessionHeader(): Promise<Record<string, string>> {
   try {
     const jar = await cookies();
-    const session = jar.get('df_session');
+    const session = jar.get(SESSION_COOKIE);
     return session ? { cookie: `df_session=${session.value}` } : {};
   } catch {
     return {};

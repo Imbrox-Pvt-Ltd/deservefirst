@@ -10,6 +10,7 @@
  * Layer: web/lib.
  */
 
+import { visitorHeaders } from './request-facts';
 import { UnreachableError, answerOf } from './unreachable';
 
 const API_VERSION = '2026-01';
@@ -46,11 +47,13 @@ export async function askAuth<T>(
   { method = 'POST', body, cookie }: { method?: string; body?: unknown; cookie?: string } = {},
 ): Promise<AuthAnswer<T> | AuthRefusal> {
   try {
+    const visitor = await visitorHeaders();
     const { response, body: envelope } = await answerOf<Envelope<T> | null>(
       () =>
         fetch(`${BASE_URL}/${API_VERSION}${path}`, {
           method,
           headers: {
+            ...visitor,
             ...(body === undefined ? {} : { 'content-type': 'application/json' }),
             ...(cookie ? { cookie } : {}),
           },

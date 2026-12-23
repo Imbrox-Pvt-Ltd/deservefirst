@@ -135,7 +135,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
-import { isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { fullName, isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -174,7 +174,11 @@ import {
   guardExecutor,
   type SqlDialect,
 } from './core';
+import { AccountService } from './auth/application/account-service';
+import { StaffAccessService } from './auth/application/staff-access-service';
+import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
+import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
 import { StoreProvisioningService } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
@@ -303,11 +307,20 @@ import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
-import { FileDelivery, FileService, createServingGate, type UsageSource } from './modules/files/application';
+import {
+  FileDelivery,
+  FileService,
+  createServingGate,
+  withCurrentVersions,
+  type UsageSource,
+} from './modules/files/application';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
   S3StorageProvider,
+  DiskSpool,
+  PREFERENCES_USAGE,
   SqlFileUsageSource,
   SqlFileRepository,
   createImageEngine,
@@ -408,7 +421,11 @@ export interface Platform {
   readonly partnerSearch: PartnerSearchService;
   /** The organisation as its own settings screen reads it. */
   readonly organizations: SqlOrganizationRepository;
+  /** A person's own name and language. */
+  readonly account: AccountService;
   readonly invitations: InvitationService;
+  /** Who works here, in which stores, as what. */
+  readonly staffAccess: StaffAccessService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -494,7 +511,9 @@ export interface Platform {
   readonly sessionSecret: string;
   storesFor(
     userId: string,
-  ): Promise<readonly { id: string; handle: string; name: string; status: string }[]>;
+  ): Promise<
+    readonly { id: string; handle: string; name: string; status: string; timeZone: string }[]
+  >;
   readonly products: ProductRepositoryImpl;
   /** Built per request: the service is scoped to whichever store is active. */
   productServiceFor(storeId: string): ProductService;
@@ -656,6 +675,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     publicFileUrl(storageConfig, storeId, key, version);
   /** Filled once the modules and the theme store exist; read per request. */
   const fileUsageSources: UsageSource[] = [];
+  const uploadLimits = {
+    maxBytes: MAX_FILE_BYTES,
+    maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
+  };
+  const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -665,6 +689,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       {
         usage: fileUsageSources,
         quota: async () => storageConfig.quotaBytes ?? null,
+        limits: uploadLimits,
+        spool: uploadSpool,
         emit: async (type, payload) => {
           await events.emit(type, payload as never);
         },
@@ -824,8 +850,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const fileDelivery = new FileDelivery(
     storageProvider,
     createImageEngine(),
-    async (storeId, key) =>
-      (await new SqlFileRepository(executor, storeId, dialect).getByKey(key))?.focalPoint ?? null,
+    (storeId, key) => new SqlFileRepository(executor, storeId, dialect).getByAddress(key),
     createServingGate({
       enabledPlatformWide: () => moduleState.isEnabledPlatformWide('files'),
       enabledForStore: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'files'),
@@ -1283,16 +1308,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     async (userId) => {
       // `users` is platform-scoped — a person exists above any store.
       const row = await query
-        .table<{ first_name: string | null; last_name: string | null; email: string }>('users', {
+        .table<{ first_name: string | null; last_name: string | null }>('users', {
           scope: 'none',
         })
-        .select('first_name', 'last_name', 'email')
+        .select('first_name', 'last_name')
         .where('id', userId)
         .whereNull('deleted_at')
         .first();
-      if (!row) return null;
-      const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
-      return name === '' ? row.email : name;
+      return row ? fullName({ firstName: row.first_name, lastName: row.last_name }) : null;
     },
     /**
      * A page's other languages (**B53-005**).
@@ -1321,8 +1344,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const blogPostToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'BlogPost' });
   const storeTimeZone = async (storeId: string): Promise<string> =>
     (await storeRow<{ time_zone: string | null }>(storeId, 'time_zone'))?.time_zone ?? 'UTC';
-  const personName = (row: { first_name: unknown; last_name: unknown; email: unknown }): string =>
-    [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || String(row.email);
+  const personName = (row: { first_name: unknown; last_name: unknown }): string =>
+    fullName({ firstName: row.first_name, lastName: row.last_name }) ?? '';
   /**
    * People who may be named as an author HERE: an active membership of the
    * store in context. Accounts are above any store, so without the join an id
@@ -1330,12 +1353,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   const staffHere = () =>
     query
-      .table<{ id: string; first_name: string | null; last_name: string | null; email: string }>(
+      .table<{ id: string; first_name: string | null; last_name: string | null }>(
         'users',
         { scope: 'none', alias: 'u' },
       )
       .distinct()
-      .select('u.id', 'u.first_name', 'u.last_name', 'u.email')
+      .select('u.id', 'u.first_name', 'u.last_name')
       .join('memberships', compare(col('m.user_id'), '=', col('u.id')), 'm')
       .where('m.store_id', requireStoreContext('content.staff').storeId as string)
       .where('m.status', 'active')
@@ -1375,7 +1398,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const file = await new SqlFileRepository(executor, storeId, dialect).get(fileId);
         if (!file || !file.mimeType.startsWith('image/')) return null;
         return {
-          url: storageUrlFor(storeId as StoreId, file.storageKey),
+          url: storageUrlFor(storeId as StoreId, file.storageKey, file.contentVersion),
           alt: file.alt,
           width: file.width,
           height: file.height,
@@ -1810,7 +1833,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ...usageSpecsFrom(
       registry.enabled().flatMap((entry) => entry.manifest.entities ?? []),
       registry.resources().map((entry) => entry.item),
-    ).map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
+    )
+      .concat(PREFERENCES_USAGE)
+      .map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
     new ThemeFileUsageSource(
       executor,
       dialect,
@@ -2525,6 +2550,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
+      currentFiles: (storeId, text) =>
+        withCurrentVersions(text, storeId, async (ids) => {
+          const files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
+          return new Map(files.flatMap((file) => (file.contentVersion ? [[file.id, file.contentVersion]] : [])));
+        }),
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
       /**
@@ -2710,6 +2740,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
+  const staffRecords = new SqlStaffAccessRepository(query);
+  /** Permissions that reach past any one store, into the organisation's own settings. */
+  const isOrganizationOnly = (key: string): boolean => {
+    const declared = registry.permissions().filter((entry) => entry.item.key === key);
+    return declared.length > 0 && !declared.some((entry) => isStoreGrantable(entry.item));
+  };
+
   return {
     jobs,
     mailMessages,
@@ -2733,11 +2770,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * provider earns its keep.
      */
     organizations: new SqlOrganizationRepository(query),
-    /**
-     * Invitations. The repository is one object serving every port the service
-     * declares, because they are all the same handful of tables — splitting it
-     * would be five constructor arguments describing one thing.
-     */
+    account: new AccountService({
+      findUserById: (id) => identity.findUserById(id),
+      updateProfile: (id, changes) => identity.updateProfile(id, changes),
+      named: async (id, name) => {
+        for (const { store } of await identity.membershipsFor(id)) {
+          if ((await nameAuthor(query, store.id, id, name)) > 0) {
+            await pageCache.invalidateStore(store.id);
+          }
+        }
+      },
+    }),
     /**
      * Roles an organisation writes for itself. Shares the invitation
      * repository because these are the same three tables — roles, assignments
@@ -2753,6 +2796,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         update: (organizationId, roleId, changes) =>
           repository.updateRole(organizationId, roleId, changes),
         remove: (organizationId, roleId) => repository.removeRole(organizationId, roleId),
+        heldInStores: (organizationId, roleId) => repository.heldInStores(organizationId, roleId),
+        isOrganizationOnly,
         /**
          * Read from the registry per request, not snapshotted at boot: a module
          * enabled later declares permissions later, and a role editor composed
@@ -2780,35 +2825,30 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
           brandName: () => branding.platformName,
           organizationName: (id) => repository.organizationName(id),
-          findUserByEmail: (email) => repository.findUserByEmail(email),
-          createUser: (email) => repository.createUser(email),
-          findMembership: (organizationId, userId) => repository.findMembership(organizationId, userId),
-          findMembershipByUser: (userId) => repository.findMembershipByUser(userId),
-          createMembership: (input) => repository.createMembership(input),
-          setMembershipStatus: (id, status) => repository.setMembershipStatus(id, status),
-          assignRole: (input) => repository.assignRole(input),
-          assignableRoles: (organizationId) => repository.assignableRoles(organizationId),
-          listInvitations: (organizationId) => repository.listInvitations(organizationId),
-          createToken: (token) => repository.createToken(token),
+          records: (id) => staffRecords.records(id),
+          exclusively: (id, body) => staffRecords.exclusively(id, body),
+          invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
-          markTokenUsed: (id, at) => repository.markTokenUsed(id, at),
           displayName: (userId) => repository.displayName(userId),
           hasPassword: (userId) => repository.hasPassword(userId),
-          setPassword: (userId, hash) => repository.setPassword(userId, hash),
           emailOf: (userId) => repository.emailOf(userId),
           localeOf: (userId) => repository.localeOf(userId),
-          activeMembers: (organizationId) => repository.activeMembers(organizationId),
-          rolesThatManageUsers: (organizationId) => repository.rolesThatManageUsers(organizationId),
-          removeRoleAssignments: (organizationId, userId) =>
-            repository.removeRoleAssignments(organizationId, userId),
-          // The same revocation the password reset uses — one way to end
-          // somebody's sessions, not two that can disagree.
-          revokeSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+          isOrganizationOnly,
         },
         mailer,
       );
       return invitationService;
     })(),
+    staffAccess: new StaffAccessService({
+      records: (id) => staffRecords.records(id),
+      exclusively: (id, body) => staffRecords.exclusively(id, body),
+      invitationOf: (link) => staffRecords.invitationOf(link),
+      isOrganizationOnly,
+      // The same revocation a password reset uses: one way to end a session.
+      endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+      endStoreSessions: (userId, storeIds) =>
+        sessions.revokeForStores(userId as never, storeIds, new Date()),
+    }),
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
@@ -3073,6 +3113,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           name: membership.store.name,
           // So the admin can say a store is suspended instead of rendering one.
           status: membership.store.status,
+          // The clock its schedules and dates are in. Whoever works here needs
+          // it, with or without the right to change the store's settings.
+          timeZone: membership.store.timeZone,
         }));
     },
 
@@ -3249,6 +3292,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       filesController({
         fileServiceFor: makeFileService,
         resizesImages: fileDelivery.resizes,
+        limits: uploadLimits,
+        spool: uploadSpool,
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>

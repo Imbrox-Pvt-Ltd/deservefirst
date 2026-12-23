@@ -17,6 +17,7 @@ import {
   mailLanguage,
   createMailTransport,
   isLocalCaller,
+  localOrigin,
   mailboxExists,
   normalizeRecipients,
   passwordResetTemplate,
@@ -230,4 +231,11 @@ test('the mailbox answers this machine, and a header cannot say otherwise', () =
   assert.equal(isLocalCaller('127.0.0.1', '203.0.113.9'), false);
   assert.equal(isLocalCaller('127.0.0.1', '127.0.0.1, 203.0.113.9'), false);
   assert.equal(isLocalCaller(undefined, undefined), false);
+});
+
+test('only a page this machine served may read the mailbox from a browser', () => {
+  assert.equal(localOrigin('http://localhost:5200'), 'http://localhost:5200');
+  for (const origin of [undefined, 'null', 'https://evil.example', 'http://localhost.evil.example']) {
+    assert.equal(localOrigin(origin), null);
+  }
 });

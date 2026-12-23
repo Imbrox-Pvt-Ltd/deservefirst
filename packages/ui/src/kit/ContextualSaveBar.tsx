@@ -10,13 +10,19 @@
  *
  * `role="region"` with a name, so it is reachable by landmark navigation rather
  * than only by scrolling to it — the whole point is that it is always there.
+ *
+ * Discard asks first. It sits next to Save, it cannot be undone, and the bar is
+ * only here when there is something to lose.
  * Layer: ui.
  */
+
+import { useState } from 'react';
 
 import { color } from '../system/colors';
 import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
+import { Modal } from './Modal';
 import { InlineStack } from './Stack';
 import { Text } from './Text';
 
@@ -35,6 +41,7 @@ export interface ContextualSaveBarProps {
      */
     readonly formId?: string;
   };
+  /** Runs once the person has confirmed. */
   readonly discardAction?: { readonly onAction: () => void };
 }
 
@@ -52,6 +59,7 @@ export function ContextualSaveBar({
    */
   const t = useTranslate();
   const label = message ?? t('kit.saveBar.unsaved');
+  const [asking, setAsking] = useState(false);
 
   return (
     <div
@@ -79,7 +87,7 @@ export function ContextualSaveBar({
 
       <InlineStack gap="200" wrap={false}>
         {discardAction ? (
-          <Button size="slim" onClick={discardAction.onAction}>
+          <Button size="slim" onClick={() => setAsking(true)}>
             {t('kit.discard')}
           </Button>
         ) : null}
@@ -96,6 +104,25 @@ export function ContextualSaveBar({
           </Button>
         ) : null}
       </InlineStack>
+
+      {discardAction ? (
+        <Modal
+          open={asking}
+          destructive
+          title={t('kit.discard.title')}
+          onClose={() => setAsking(false)}
+          primaryAction={{
+            content: t('kit.discard.confirm'),
+            onAction: () => {
+              setAsking(false);
+              discardAction.onAction();
+            },
+          }}
+          secondaryAction={{ content: t('kit.discard.keep'), onAction: () => setAsking(false) }}
+        >
+          {t('kit.discard.body')}
+        </Modal>
+      ) : null}
     </div>
   );
 }

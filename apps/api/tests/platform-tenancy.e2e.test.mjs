@@ -5,19 +5,21 @@
  * What matters here is reach, which no unit test can show: whether "suspended"
  * stops the admin, the storefront and an open session on the next request.
  *
- * RUNS ONLY WHEN `API_TEST_URL` NAMES A STACK, for the reason `stack.mjs`
- * gives: this suite writes. It makes its own person and store and suspends
- * those, never the seeded ones.
+ * An API of its own, because it suspends the seeded store too. On the shared one
+ * whichever suite was working in that store was refused, a different one each run.
+ * SKIPPED unless `API_TEST_URL` names a stack (**B82-017**).
  * Layer: tests.
  */
 
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
-import { before, describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 
-import { apiBaseUrl, skipNote } from './stack.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { skipNote } from './stack.mjs';
 
-const BASE = apiBaseUrl();
+let BASE = null;
+let api = null;
 const V = '2026-01';
 const PASSWORD = 'a-perfectly-fine-passphrase';
 const OPERATOR = 'operator@deservefirst.test';
@@ -81,15 +83,10 @@ const visit = (handle, { path = '/', method = 'GET', language = 'en' } = {}) =>
   });
 
 before(async () => {
-  if (BASE === null) {
-    console.log(skipNote('running API', 'API_TEST_URL'));
-    return;
-  }
-  reachable = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
-  if (!reachable) {
-    console.log(`      (skipped — no API at ${BASE})`);
-    return;
-  }
+  if (!OWN_API_WANTED) return void console.log(skipNote('running API', OWN_API_NEEDS));
+  api = await startOwnApi('_tenancy');
+  BASE = api.url;
+  reachable = true;
 
   const stamp = Date.now().toString(36);
   ownerEmail = `tenancy-${stamp}@example.test`;
@@ -105,6 +102,8 @@ before(async () => {
   operator = await signIn(OPERATOR);
   ownerId = (await owner.get('/auth/session')).body.data.userId;
 });
+
+after(() => api?.stop());
 
 const check = (name, body) => test(name, (t) => (reachable ? body(t) : t.skip()));
 

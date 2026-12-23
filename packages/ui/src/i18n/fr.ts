@@ -49,6 +49,7 @@ export const FR: Catalogue = {
   'richtext.group.insert': 'Insertion',
   'richtext.group.edit': 'Effacer et annuler',
   'richtext.group.table': 'Tableau',
+  'richtext.group.image': 'Image',
   'richtext.bold': 'Gras',
   'richtext.italic': 'Italique',
   'richtext.underline': 'Souligné',
@@ -92,6 +93,7 @@ export const FR: Catalogue = {
   'richtext.video.invalid': 'Ce n’est pas une vidéo YouTube ou Vimeo.',
   'richtext.video.title': 'Titre',
   'richtext.video.title.help': 'Lu à voix haute aux personnes qui ne voient pas la vidéo.',
+  'richtext.image.hint': 'Texte alternatif, taille et alignement. Vous pouvez aussi double-cliquer sur l’image.',
   'richtext.image.edit': 'Détails de l’image',
   'richtext.image.remove': 'Supprimer l’image',
   'richtext.image.alt': 'Texte alternatif',
@@ -775,8 +777,6 @@ export const FR: Catalogue = {
    * plutôt que fusionné ici (**B81-002**).
    */
   'organization.error.title': 'L’enregistrement a échoué',
-  'organization.users.removed.title': 'Retiré',
-  'organization.invitations.sent.title': 'Invitation envoyée',
   'page.sanitised.title': 'Une partie du balisage a été retirée',
   'products.archive.failed.title': 'Impossible d’archiver',
   'page.seo.error': 'L’enregistrement a échoué',
@@ -842,6 +842,10 @@ export const FR: Catalogue = {
   'kit.saveBar.unsaved': 'Modifications non enregistrées',
   'kit.save': 'Enregistrer',
   'kit.discard': 'Annuler les modifications',
+  'kit.discard.title': 'Annuler vos modifications ?',
+  'kit.discard.body': 'Tout ce que vous avez modifié depuis le dernier enregistrement sera perdu.',
+  'kit.discard.confirm': 'Annuler les modifications',
+  'kit.discard.keep': 'Continuer la modification',
   'kit.back': 'Retour',
   'kit.password.show': 'Afficher le mot de passe',
   'kit.password.hide': 'Masquer le mot de passe',
@@ -1259,19 +1263,21 @@ export const FR: Catalogue = {
   'files.one': 'fichier',
   'files.many': 'fichiers',
   'files.name': 'Nom du fichier',
-  'files.name.help': 'Le nom fait partie de l’adresse. Le modifier change l’adresse.',
+  'files.name.help': 'Seul le nom affiché ici change. Les liens vers ce fichier continuent de fonctionner.',
   'files.column.date': 'Date d’ajout',
   'files.column.size': 'Taille',
   'files.column.link': 'Lien',
   'files.selected': 'Sélection : {count}',
   'files.pageOf': 'Page {page} sur {pages}',
   'files.empty.filtered.body': 'Effacez la recherche ou les filtres pour voir tous les fichiers.',
-  'files.storage.used': '{used} stockés',
-  'files.storage.of': '{used} stockés sur {quota}',
+  'files.storage.used.one': '{used} stocké',
+  'files.storage.used.many': '{used} stockés',
+  'files.storage.of.one': '{used} stocké sur {quota}',
+  'files.storage.of.many': '{used} stockés sur {quota}',
   'files.drop': 'Déposez les fichiers à téléverser',
-  'files.upload.limit': 'Jusqu’à {megabytes} Mo par fichier',
-  'files.upload.summary': '{done} sur {total} téléversés',
-  'files.upload.summaryFailed': '{done} sur {total} téléversés, {failed} en échec',
+  'files.upload.limit': 'Jusqu’à {size} par fichier, ou {video} pour une vidéo',
+  'files.upload.summary': 'Téléversement : {done} sur {total}',
+  'files.upload.summaryFailed': 'Téléversement : {done} sur {total}, {failed} en échec',
   'files.upload.dismiss': 'Fermer la liste',
   'files.upload.retry': 'Réessayer',
   'files.upload.retryNamed': 'Réessayer {name}',
@@ -1304,10 +1310,6 @@ export const FR: Catalogue = {
   'files.replaced': 'Fichier remplacé. Son adresse n’a pas changé.',
   'files.replace.help':
     'Le nouveau fichier doit être au même format. Il apparaît partout où celui-ci est utilisé.',
-  'files.rename.title': 'Ce fichier est utilisé',
-  'files.rename.body':
-    'Le renommer change son adresse. Ces emplacements ne l’afficheront plus tant que vous ne l’aurez pas choisi à nouveau :',
-  'files.rename.confirm': 'Renommer quand même',
   'files.focal.help': 'Cliquez sur la partie à garder visible lorsque l’image est recadrée.',
   'files.focal.at':
     'Point focal à {x} % de la largeur et {y} % de la hauteur. Déplacez-le avec les touches fléchées.',
@@ -1323,6 +1325,9 @@ export const FR: Catalogue = {
   'files.used.product': 'Produit',
   'files.used.collection': 'Collection',
   'files.used.theme': 'Thème',
+  'files.used.blog': 'Blog',
+  'files.used.metaobject': 'Entrée de métaobjet',
+  'files.used.preferences': 'Préférences de la boutique en ligne',
   'files.used.other': 'Autre contenu',
   'files.deleteFiles': 'Supprimer les fichiers',
   'files.delete.titleOne': 'Supprimer ce fichier ?',
@@ -1350,6 +1355,7 @@ export const FR: Catalogue = {
     'Cette image est trop étroite. Un côté peut mesurer au plus 100 fois l’autre.',
   'files.error.svg': 'Ce SVG n’a pas pu être lu.',
   'files.error.quota': 'Il n’y a plus de place pour ce fichier. Supprimez d’abord des fichiers.',
+  'files.error.serverFull': 'Le serveur n’a pas de place pour ce fichier pour le moment. Réessayez plus tard.',
   'files.error.sameType': 'Le nouveau fichier doit être au même format que celui qu’il remplace.',
   'files.error.focalPoint': 'Ce point focal n’est pas sur l’image.',
   'files.error.bulk': 'Choisissez entre 1 et {count} fichiers.',
@@ -1715,6 +1721,7 @@ export const FR: Catalogue = {
   'blog.handle.taken': 'Un autre blog occupe déjà {handle}.',
   'blog.commentPolicy.unknown': 'Indiquez si les commentaires sont désactivés, modérés ou ouverts.',
   'blog.move.sameBlog': 'Choisissez un autre blog vers lequel déplacer les articles.',
+  'blog.delete.hasPost': 'Ce blog contient encore 1 article. Déplacez-le vers un autre blog ou supprimez-le d’abord.',
   'blog.delete.hasPosts': 'Ce blog contient encore {count} articles. Déplacez-les vers un autre blog ou supprimez-les d’abord.',
   'blog.conflict': 'Une autre personne a modifié ce blog. Rechargez-le avant d’enregistrer à nouveau.',
   'blogPost.conflict': 'Une autre personne a modifié cet article. Rechargez-le avant d’enregistrer à nouveau.',
@@ -1966,6 +1973,140 @@ export const FR: Catalogue = {
   'staff.subtitle':
     'Les personnes disposant d’un identifiant pour cette boutique. Ce que chacune peut faire découle de ses rôles.',
   'staff.empty': 'Personne n’a encore reçu l’accès à cette boutique.',
+  'staff.noStore':
+    'Aucun accès à une boutique',
+  'staff.noStore.help':
+    'Cette personne a un compte ici, mais ne peut entrer dans aucune boutique. Donnez-lui un accès, ou retirez-la.',
+  'staff.wholeOrganization':
+    'Toute l’organisation',
+  'staff.inStore':
+    '{store} : {role}',
+  'staff.give':
+    'Donner un accès',
+  'staff.change':
+    'Modifier l’accès',
+  'staff.removeStore':
+    'Retirer de la boutique',
+  'staff.removeStore.label':
+    'Retirer {name} de {store}',
+  'staff.removeStore.title':
+    'Retirer {name} de {store} ?',
+  'staff.removeStore.body':
+    'Cette personne perd immédiatement l’accès à cette boutique et en est déconnectée. Ses autres boutiques ne changent pas.',
+  'staff.removeStore.done':
+    '{name} ne peut plus entrer dans {store}.',
+  'staff.remove.title':
+    'Retirer {name} ?',
+  'staff.remove.body':
+    'Cette personne perd immédiatement l’accès à toutes les boutiques de cette organisation et est déconnectée partout. Ce qu’elle a écrit est conservé.',
+  'staff.withdrawn':
+    'L’invitation envoyée à {email} a été retirée. Son lien ne fonctionne plus.',
+  'staff.access.title':
+    'Accès de {name}',
+  'staff.access.save':
+    'Enregistrer l’accès',
+  'staff.access.saved':
+    'L’accès de {name} a été enregistré.',
+  'staff.access.replaces':
+    'Le rôle remplace celui que cette personne a dans les boutiques choisies. Les autres boutiques gardent le leur.',
+  'staff.access.replacesOrganization':
+    'Cette personne peut aujourd’hui travailler dans toute l’organisation. Votre choix remplace cet accès : elle perd toutes les boutiques non cochées.',
+  'staff.access.chooseRole':
+    'Choisissez un rôle',
+  'staff.access.organizationRole':
+    '{role} (toute l’organisation)',
+  'staff.access.organization.title':
+    'Ce rôle couvre toute l’organisation',
+  'staff.access.organization.body':
+    'Il s’applique à toutes les boutiques, y compris celles ouvertes plus tard, et donne accès aux paramètres de l’organisation.',
+  'staff.access.organization.confirm':
+    'Donner accès à toute l’organisation',
+  'staff.access.stores':
+    'Boutiques accessibles',
+  'staff.access.stores.help':
+    'Cette personne ne peut entrer que dans les boutiques cochées. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.allStores':
+    'Tout sélectionner',
+  'staff.role.blog-author':
+    'Auteur du blog',
+  'staff.role.blog-author.help':
+    'Rédige et modifie des pages et des articles, et ajoute des images. Ne peut ni publier, ni modérer les commentaires.',
+  'staff.role.content-editor':
+    'Éditeur de contenu',
+  'staff.role.content-editor.help':
+    'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+  'staff.error.notManager':
+    'Vous ne gérez pas l’équipe ici.',
+  'staff.error.role':
+    'Choisissez ce que cette personne pourra faire.',
+  'staff.error.reachesOrganization':
+    'Le rôle {role} couvre toute l’organisation. Confirmez-le, ou choisissez un autre rôle.',
+  'staff.error.stores':
+    'Choisissez au moins une boutique.',
+  'staff.error.organizationNotYours':
+    'Seule une personne qui gère toute l’organisation peut donner cet accès.',
+  'staff.error.storeNotYours':
+    'Vous ne pouvez modifier l’accès qu’aux boutiques dont vous gérez l’équipe.',
+  'staff.error.roleAboveYou':
+    'Le rôle {role} permet plus que ce que vous pouvez faire : vous ne pouvez pas le donner.',
+  'staff.error.personAboveYou':
+    'Cette personne peut faire plus que vous : vous ne pouvez pas modifier son accès.',
+  'staff.error.self':
+    'Vous ne pouvez pas modifier votre propre accès. Demandez à une autre personne qui administre la boutique.',
+  'staff.error.notHere':
+    'Cette personne ne travaille plus ici. Rechargez la page.',
+  'staff.error.holdsOrganization':
+    'Le rôle de cette personne couvre toute l’organisation. Utilisez « Modifier l’accès » pour choisir ses boutiques.',
+  'staff.error.email':
+    'Saisissez l’adresse e-mail à inviter.',
+  'staff.error.alreadyHere':
+    'Cette personne travaille déjà ici. Modifiez plutôt son accès dans la liste.',
+  'staff.error.alreadyInvited':
+    'Cette personne a déjà été invitée. Retirez d’abord l’invitation pour en envoyer une nouvelle.',
+  'staff.error.notSent':
+    'L’invitation n’a pas pu être envoyée : personne n’a été invité. Vérifiez l’adresse et réessayez.',
+  'staff.error.notWaiting':
+    'Cette invitation n’attend plus de réponse. Rechargez la page.',
+  'organization.roles.error.heldInStores':
+    'Ce rôle est donné dans certaines boutiques : il ne peut pas couvrir toute l’organisation. Créez un autre rôle pour cela.',
+  'invitation.error.passwordWeak':
+    'Ce mot de passe est trop facile à deviner. Utilisez au moins 12 caractères, sans mot courant ni votre adresse e-mail.',
+  'invitation.opens.stores':
+    'Vous pourrez entrer dans {stores} avec le rôle : {role}.',
+  'invitation.opens.organization':
+    'Vous pourrez entrer dans toutes les boutiques de cette organisation avec le rôle : {role}.',
+  'account.title':
+    'Votre compte',
+  'account.name.title':
+    'Votre nom',
+  'account.name.help':
+    'Affiché aux lecteurs comme auteur de ce que vous publiez. Votre adresse e-mail n’est jamais affichée.',
+  'account.name.save':
+    'Enregistrer le nom',
+  'account.name.saved':
+    'Votre nom a été enregistré.',
+  'account.language':
+    'Langue',
+  'account.language.help':
+    'La langue de l’administration, pour vous seulement. Elle s’applique immédiatement.',
+  'account.language.saved':
+    'Votre langue a été enregistrée.',
+  'account.error.firstName':
+    'Saisissez votre prénom.',
+  'account.error.nameTooLong':
+    'Utilisez {max} caractères au maximum.',
+  'account.error.nameIsEmail':
+    'Les lecteurs voient ce nom : il ne peut pas être une adresse e-mail.',
+  'account.error.locale':
+    'Choisissez une langue de la liste.',
+  'blogPost.author.email':
+    'Les lecteurs voient l’auteur : il ne peut pas être une adresse e-mail.',
+  'cms.author.addYourName':
+    'Ajoutez votre nom',
+  'cms.author.addYourName.why':
+    'Ajoutez votre nom. En attendant, les lecteurs voient le nom de la boutique comme auteur.',
+  'cms.author.unnamed':
+    'Collègue sans nom',
   'storeSettings.notifications': 'Notifications',
   'storeSettings.resetInherited': 'Rétablir la valeur héritée',
   'storeSettings.saveFailed': 'Impossible d’enregistrer',
@@ -2420,20 +2561,14 @@ export const FR: Catalogue = {
   'organization.entities.none': 'Aucune entité',
 
   // Organisation — les personnes qui y ont un accès
-  'organization.users.description':
-    'Toute personne ayant un accès dans cette organisation. Quelqu’un qui peut atteindre trois boutiques est une seule personne ici, et non trois lignes.',
-  'organization.users.empty': 'Personne n’a encore d’accès dans cette organisation.',
   'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
   'organization.users.noRole': 'Aucun rôle',
-  'organization.users.stores.one': '1 boutique',
-  'organization.users.stores.many': '{count} boutiques',
   /**
    * Le sujet est une personne : la phrase ne porte donc aucun participe accordé
    * (« n’a plus accès » et non « a été retiré·e »).
    */
   'organization.users.removed.body':
     '{name} n’a plus accès, et toute session ouverte a été fermée.',
-  'organization.users.remove.failed': 'Impossible de retirer cette personne.',
 
   // Organisation — invitations
   'organization.invitations.description':
@@ -2443,10 +2578,6 @@ export const FR: Catalogue = {
   'organization.invitations.sent.body':
     'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, l’invitation est retirée.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
-  'organization.invitations.noRoles':
-    'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',
-  'organization.invitations.oneRole':
-    'Cette organisation n’a qu’un seul rôle, et il permet de gérer l’organisation. Tant qu’il n’existe pas de rôles plus restreints, toute personne que vous invitez pourra faire tout ce que vous faites.',
   /**
    * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
    * choisi un genre pour elle, donc la phrase s’accorde avec l’invitation.
@@ -2455,8 +2586,6 @@ export const FR: Catalogue = {
   'organization.invitations.withdrawn': 'Invitation retirée',
   'organization.invitations.withdraw': 'Retirer',
   'organization.invitations.invitedBy': 'invitation envoyée par {name}',
-  'organization.invitations.failed': 'Impossible d’envoyer cette invitation.',
-  'organization.invitations.withdraw.failed': 'Impossible de retirer cette invitation.',
 
   // Organisation — ce qui n’existe pas encore
   'organization.missing.body':
@@ -3609,6 +3738,9 @@ export const FR: Catalogue = {
   'cms.page.delete.title': 'Supprimer « {title} » ?',
   'cms.page.delete.body': 'Les visiteurs ne pourront plus ouvrir cette page. Cette action est irréversible ici.',
   'cms.delete.confirm': 'Supprimer',
+  'cms.delete.menuItem': 'Un élément de menu mène ici ({menus}). Il reste dans le menu et ne mènera nulle part tant que vous ne l’aurez pas modifié ou supprimé.',
+  'cms.delete.menuItems': '{count} éléments de menu mènent ici ({menus}). Ils restent dans les menus et ne mèneront nulle part tant que vous ne les aurez pas modifiés ou supprimés.',
+  'cms.delete.menuItems.unknown': 'Si un élément de menu mène ici, il reste dans le menu et ne mènera nulle part tant que vous ne l’aurez pas modifié ou supprimé.',
   'cms.delete.failed': 'La suppression n’a pas eu lieu',
   'cms.blogs.add': 'Ajouter un blog',
   'cms.blogs.delete': 'Supprimer le blog',
@@ -3667,5 +3799,7 @@ export const FR: Catalogue = {
   'cms.save.otherStore':
     'Vous êtes maintenant connecté à une autre boutique : rien n’a été créé. Rouvrez cette boutique, puis réessayez. Tout ce que vous avez saisi est encore là.',
   'cms.save.serverError': 'Une erreur s’est produite sur le serveur. Tout ce que vous avez saisi est encore là.',
+  'error.otherStore':
+    'Cette page est ouverte sur {store}, mais une autre boutique est maintenant ouverte dans ce navigateur. Rien n’a été fait. Copiez ce que vous avez saisi, puis rechargez la page pour revenir à {store}.',
   'error.rateLimited': 'Trop de requêtes en peu de temps. Patientez {seconds} s, puis réessayez.',
 };

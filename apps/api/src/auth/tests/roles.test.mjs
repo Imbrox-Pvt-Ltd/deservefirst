@@ -32,7 +32,7 @@ const CATALOGUE = [
   { key: 'platform.modules.manage', label: 'Manage modules', description: '', category: 'platform' },
 ];
 
-const build = (roles = []) => {
+const build = (roles = [], over = {}) => {
   const state = { roles: [...roles] };
   const service = new RoleService({
     newId: () => `role-${state.roles.length + 1}`,
@@ -47,7 +47,10 @@ const build = (roles = []) => {
     remove: async (_organizationId, roleId) => {
       state.roles = state.roles.filter((entry) => entry.id !== roleId);
     },
+    heldInStores: async () => false,
+    isOrganizationOnly: (key) => key.startsWith('organization.'),
     grantable: () => CATALOGUE,
+    ...over,
   });
   return { service, state };
 };
@@ -201,4 +204,20 @@ test('an unheld role is deleted', async () => {
 
   await service.remove('org-1', 'r1');
   assert.equal(state.roles.length, 0);
+});
+
+test('a role people hold in one store cannot be edited into one for the whole organisation', async () => {
+  const held = { id: 'role-1', name: 'Writer', permissions: ['content.read'], system: false, memberCount: 2 };
+  const change = (service) =>
+    service.update({
+      organizationId: 'org-1',
+      roleId: 'role-1',
+      name: 'Writer',
+      description: null,
+      permissions: ['content.read', 'organization.users.manage'],
+      actingPermissions: EVERYTHING,
+    });
+  const inStores = build([held], { heldInStores: async () => true });
+  await assert.rejects(change(inStores.service), (error) => error.reason === 'organization.roles.error.heldInStores');
+  await change(build([held]).service);
 });

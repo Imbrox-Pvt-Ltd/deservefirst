@@ -41,6 +41,7 @@ import { themeMessage } from '../lib/theme-messages';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
 import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
+import { useStoreTime } from './StoreTime';
 
 export interface ThemeDto {
   readonly id: string;
@@ -52,8 +53,6 @@ export interface ThemeDto {
 
 export interface ThemeLibraryProps {
   readonly handle: string;
-  /** The reader's language, so a date is written the way they write one. */
-  readonly locale: string;
   readonly themes: readonly ThemeDto[];
   readonly problems?: readonly ThemeRenderProblem[];
   /** Said first while visitors cannot see any of these themes. */
@@ -73,8 +72,9 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, locale, themes, problems = [], privacy }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLibraryProps) {
   const t = useTranslate();
+  const when = useStoreTime();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState('');
@@ -202,7 +202,7 @@ export function ThemeLibrary({ handle, locale, themes, problems = [], privacy }:
             </InlineStack>
             {theme.updatedAt ? (
               <Text as="p" tone="subdued" variant="bodySm">
-                {t('themes.library.savedAt', { date: formatDate(theme.updatedAt, locale) })}
+                {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
               </Text>
             ) : null}
           </BlockStack>
@@ -414,15 +414,4 @@ function readAsBase64(file: File): Promise<string | null> {
     reader.onerror = () => resolve(null);
     reader.readAsDataURL(file);
   });
-}
-
-/** In UTC, because the server renders it first and both must write the same. */
-function formatDate(iso: string, locale: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(date);
 }

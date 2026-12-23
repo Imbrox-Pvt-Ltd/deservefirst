@@ -17,6 +17,7 @@
  */
 
 import { ApiError, apiFetch } from '../../lib/api';
+import { menuItemsLeadingTo, type LinkedMenu, type MenuLinkKind } from '../../lib/menu-items-to';
 import type {
   BlogRecord, ContentResult, ListingForm, PageHistoryEntry, PostRecord, SavedRevision,
 } from '../../lib/content-admin';
@@ -299,6 +300,21 @@ export async function bulkPages(
     return { ok: true, data };
   } catch (error) {
     return await refused(error);
+  }
+}
+
+// --- before a delete ---------------------------------------------------------
+
+/** The menu items that lead to these records. Null when the menus cannot be read. */
+export async function menuItemsTo(
+  target: MenuLinkKind,
+  ids: readonly string[],
+): Promise<{ readonly count: number; readonly menus: readonly string[] } | null> {
+  try {
+    const { data } = await apiFetch<readonly LinkedMenu[]>('/content/menus?limit=250');
+    return menuItemsLeadingTo(data, target, ids);
+  } catch {
+    return null;
   }
 }
 

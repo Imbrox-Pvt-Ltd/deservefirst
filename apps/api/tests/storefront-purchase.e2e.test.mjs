@@ -105,7 +105,8 @@ before(async () => {
          * `page_title` is set per page type by the handler, so every theme's
          * head carries it — unlike an `<h1>`, which is the theme's own choice.
          */
-        productTitle = /<title>([^<]*)<\/title>/.exec(page)?.[1]?.trim() || null;
+        // A theme may write the store's name after the product's.
+        productTitle = /<title>([^<]*)<\/title>/.exec(page)?.[1]?.split(' – ')[0].trim() || null;
       }
     }
   } catch {

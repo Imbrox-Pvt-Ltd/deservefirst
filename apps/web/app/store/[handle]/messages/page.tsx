@@ -17,8 +17,9 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { withMerchantDates } from '../../../format-merchant-date';
-import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { currentSession, listQueryFrom } from '../../../../lib/stores';
+import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
+import { storeClock } from '../../../../lib/store-clock';
+import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'email', label: 'messages.column.from', defaultVisible: true },
@@ -94,11 +95,11 @@ export default async function MessagesPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
-  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
+    const clock = await storeClock();
     const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/storefront/contact-messages', query),
+      withSearch('/storefront/contact-messages', withTotal(query)),
     );
 
     // The store's own filter values (**B40-008**). A failure here costs the
@@ -107,12 +108,14 @@ export default async function MessagesPage({
 
     const connection = {
       // `EntityList` prints a date as the wire wrote it — an ISO timestamp
-      // in the Reçu le column. The route formats it in the reader's locale.
+      // in the Reçu le column. The route writes it on the store's clock.
       nodes: withMerchantDates(
         response.data as ({ id: string } & Record<string, unknown>)[],
         'createdAt',
-        locale,
+        clock.locale,
+        clock,
       ),
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

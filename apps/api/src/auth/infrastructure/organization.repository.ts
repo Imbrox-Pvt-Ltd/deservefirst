@@ -35,16 +35,6 @@ export interface OrganizationStore {
   readonly businessEntityId: string | null;
 }
 
-export interface OrganizationMember {
-  readonly userId: string;
-  readonly email: string;
-  readonly name: string | null;
-  readonly status: string;
-  /** Roles held anywhere in this organisation, store-level ones included. */
-  readonly roles: readonly string[];
-  readonly storeCount: number;
-}
-
 export interface OrganizationProfile {
   readonly id: string;
   readonly name: string;
@@ -56,7 +46,6 @@ export interface OrganizationProfile {
 
 import {
   add,
-  and,
   as,
   caseWhen,
   col,
@@ -265,89 +254,10 @@ export class SqlOrganizationRepository {
   }
 
   /**
-   * Who holds a seat in this organisation.
-   *
-   * Grouped per person rather than per membership: somebody with access to
-   * three stores is one colleague, and a list that repeats them three times is
-   * a list nobody can count. The store count is what tells two otherwise
-   * identical rows apart.
-   */
-  async members(organizationId: string): Promise<readonly OrganizationMember[]> {
-    const rows = await this.query
-      .table<Row>('memberships', { scope: 'none', alias: 'm' })
-      .select(
-        as(col('m.user_id'), 'user_id'),
-        as(col('u.email'), 'email'),
-        as(col('u.first_name'), 'first_name'),
-        as(col('u.last_name'), 'last_name'),
-        as(col('m.status'), 'status'),
-        as(col('m.store_id'), 'store_id'),
-        as(col('r.name'), 'role_name'),
-      )
-      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
-      .leftJoin(
-        'role_assignments',
-        and(
-          compare(col('ra.user_id'), '=', col('m.user_id')),
-          compare(col('ra.organization_id'), '=', organizationId),
-        ),
-        'ra',
-      )
-      .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
-      .where('m.organization_id', organizationId)
-      .whereNull('m.deleted_at')
-      // Same rule as the count: an invitation is not a seat until accepted.
-      .whereCondition(or(isNull(col('m.status')), compare(col('m.status'), '=', 'active')))
-      .orderBy('u.email', 'ASC')
-      .get();
-
-    const byUser = new Map<
-      string,
-      { member: OrganizationMember; stores: Set<string>; roles: Set<string> }
-    >();
-    for (const row of rows) {
-      const userId = String(row.user_id);
-      const entry = byUser.get(userId);
-      const role = this.text(row.role_name);
-      const storeId = this.text(row.store_id);
-
-      if (entry) {
-        if (role) entry.roles.add(role);
-        if (storeId) entry.stores.add(storeId);
-        continue;
-      }
-
-      byUser.set(userId, {
-        member: {
-          userId,
-          email: String(row.email ?? ''),
-          // Assembled here so a person with only a first name is not "Ada undefined".
-          name:
-            [row.first_name, row.last_name]
-              .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
-              .filter((part) => part !== '')
-              .join(' ') || null,
-          status: String(row.status ?? 'active'),
-          roles: [],
-          storeCount: 0,
-        },
-        stores: new Set(storeId ? [storeId] : []),
-        roles: new Set(role ? [role] : []),
-      });
-    }
-
-    return [...byUser.values()].map((entry) => ({
-      ...entry.member,
-      roles: [...entry.roles].sort(),
-      storeCount: entry.stores.size,
-    }));
-  }
-
-  /**
    * How many people hold a seat here.
    *
-   * A count rather than the list: who they are is the Users screen's question,
-   * and answering it here would be a second place that has to agree about it.
+   * A count rather than the list: who they are is `StaffAccessService`'s answer,
+   * and giving it here would be a second place that has to agree about it.
    *
    * **Seats, not rows.** Once invitations existed, a `pending` membership
    * started counting as a colleague — so the screen said "3 people" for an

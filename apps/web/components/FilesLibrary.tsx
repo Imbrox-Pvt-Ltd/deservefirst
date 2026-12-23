@@ -44,6 +44,8 @@ import {
   USED_IN,
   failureText,
   searchOf,
+  pluralOf,
+  sizePlural,
   sizeText,
   type FileLimitsDto,
   type FilePageDto,
@@ -54,6 +56,7 @@ import { DeleteFiles } from './DeleteFiles';
 import { FileDetails } from './FileDetails';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useUploads } from './use-uploads';
+import { useStoreTime } from './StoreTime';
 
 const TABS = [
   { id: 'ready', key: 'files.tab.all' },
@@ -74,11 +77,13 @@ export interface FilesLibraryProps {
   readonly view: LibraryView;
   readonly files: FilePageDto;
   readonly limits: FileLimitsDto;
+  /** The places this store has, for the "used in" filter. */
+  readonly usedInChoices: readonly LibraryView['usedIn'][];
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
 
-export function FilesLibrary({ handle, locale, view, files, limits, canManage }: FilesLibraryProps) {
+export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage }: FilesLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -91,7 +96,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
   const { selectedResources: selected, clearSelection } = selection;
 
   const refresh = () => startTransition(() => router.refresh());
-  const queue = useUploads({ handle, maxBytes: limits.maxBytes, onUploaded: refresh });
+  const queue = useUploads({ handle, limits, onUploaded: refresh });
 
   const latest = useRef(view);
   latest.current = view;
@@ -136,7 +141,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
     sorted: view.sort === ascending ? ('asc' as const) : view.sort === descending ? ('desc' as const) : null,
     onSort: () => go({ sort: view.sort === descending ? ascending : descending }),
   });
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const when = useStoreTime();
   const nameButton = (id: string, name: string) => (
     <Button variant="tertiary" size="slim" textAlign="left" onClick={() => setOpen(id)}>
       {name}
@@ -181,7 +186,10 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
               filterChoices={FILTERS.map(({ field, values }) => ({
                 key: field,
                 label: t(`files.filter.${field}`),
-                options: values.map((value) => ({ value, label: t(`files.${field}.${value}`) })),
+                options: (field === 'usedIn' ? usedInChoices : values).map((value) => ({
+                  value,
+                  label: t(`files.${field}.${value}`),
+                })),
                 onSelect: (value: string) => go({ [field]: value }),
               }))}
               appliedFilters={applied.map(({ field }) => ({
@@ -195,9 +203,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
             <Box padding="200">
               <InlineStack align="space-between" blockAlign="center" gap="200">
                 <Text as="span" variant="bodySm" tone="subdued">
-                  {files.total === 1
-                    ? t('files.count.one', { count: 1 })
-                    : t('files.count.many', { count: files.total })}
+                  {t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })}
                 </Text>
                 <InlineStack gap="200" blockAlign="center">
                   <Select
@@ -228,6 +234,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
                 itemCount={files.items.length}
+                total={String(files.total)}
                 selectable={canManage}
                 selectedItemsCount={selected.length}
                 allSelected={selected.length === files.items.length}
@@ -256,7 +263,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
                       </InlineStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{file.alt || '—'}</IndexTable.Cell>
-                    <IndexTable.Cell>{dates.format(new Date(file.createdAt))}</IndexTable.Cell>
+                    <IndexTable.Cell>{when(file.createdAt)}</IndexTable.Cell>
                     <IndexTable.Cell>{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
                     <IndexTable.Cell>
                       <CopyLink url={file.url} name={file.name} />
@@ -345,12 +352,15 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
 
           <Text as="p" variant="bodySm" tone="subdued">
             {limits.quotaBytes
-              ? t('files.storage.of', {
+              ? t(`files.storage.of.${sizePlural(limits.usedBytes, locale)}`, {
                   used: sizeText(limits.usedBytes, locale),
                   quota: sizeText(limits.quotaBytes, locale),
                 })
-              : t('files.storage.used', { used: sizeText(limits.usedBytes, locale) })}
-            {` · ${t('files.upload.limit', { megabytes: Math.floor(limits.maxBytes / 1024 / 1024) })}`}
+              : t(`files.storage.used.${sizePlural(limits.usedBytes, locale)}`, { used: sizeText(limits.usedBytes, locale) })}
+            {` · ${t('files.upload.limit', {
+              size: sizeText(limits.maxBytes, locale),
+              video: sizeText(limits.maxVideoBytes, locale),
+            })}`}
           </Text>
         </BlockStack>
       </DropArea>
@@ -362,7 +372,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
           id={open}
           locale={locale}
           canManage={canManage}
-          canSetFocalPoint={limits.resizesImages}
+          limits={limits}
           onClose={() => setOpen(null)}
           onChanged={refresh}
           onDelete={(id) => {

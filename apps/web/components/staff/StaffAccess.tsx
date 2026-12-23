@@ -1,0 +1,407 @@
+'use client';
+
+/**
+ * Web · components/staff/StaffAccess.tsx
+ * The people who work here, the ones invited, and the form that invites.
+ *
+ * One component for the store's Users page and the organisation's: they are the
+ * same people and the same rules, and two copies would come to disagree about
+ * who may do what. What the reader may hand out, and to whom, arrives decided
+ * by the API; nothing here guesses at a permission.
+ * Layer: web.
+ */
+
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+
+import {
+  Badge,
+  Banner,
+  BlockStack,
+  Button,
+  Card,
+  InlineStack,
+  Link,
+  Modal,
+  Text,
+  TextField,
+  useTranslate,
+} from '@deservefirst/ui';
+
+import {
+  inviteStaff,
+  removeStaff,
+  removeStaffFromStore,
+  setStaffAccess,
+  withdrawInvitation,
+  type StaffResult,
+} from '../../app/actions/staff';
+import {
+  peopleOf,
+  roleLabel,
+  roleLabels,
+  type AccessChoiceDto,
+  type StaffInvitationDto,
+  type StaffOverviewDto,
+  type StaffPersonDto,
+} from '../../lib/staff-access';
+import { AccessChooser, isComplete, startingChoice } from './AccessChooser';
+
+type Asking =
+  | { readonly kind: 'access'; readonly person: StaffPersonDto }
+  | { readonly kind: 'remove'; readonly person: StaffPersonDto }
+  | {
+      readonly kind: 'removeStore';
+      readonly person: StaffPersonDto;
+      readonly store: StaffPersonDto['stores'][number];
+    };
+
+export function StaffAccess({
+  overview,
+  viewerId,
+  locale,
+  storeId = null,
+}: {
+  readonly overview: StaffOverviewDto;
+  /** Whose session this is: nobody changes their own access. */
+  readonly viewerId: string;
+  /** The reader's, for dates. */
+  readonly locale: string;
+  /** The store being looked at. None on the organisation's own screen. */
+  readonly storeId?: string | null;
+}) {
+  const t = useTranslate();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const fresh = startingChoice(overview, storeId ? [storeId] : []);
+  const [email, setEmail] = useState('');
+  const [choice, setChoice] = useState<AccessChoiceDto>(fresh);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [access, setAccess] = useState<AccessChoiceDto>(fresh);
+  const [refused, setRefused] = useState<StaffResult | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const run = (act: () => Promise<StaffResult>, said: string, after: () => void = () => {}) =>
+    startTransition(async () => {
+      setRefused(null);
+      setDone(null);
+      const result = await act();
+      if (!result.ok) {
+        setRefused(result);
+        return;
+      }
+      after();
+      setAsking(null);
+      setDone(said);
+      router.refresh();
+    });
+
+  const nameOf = (person: { readonly name: string | null; readonly email: string }) =>
+    person.name ?? person.email;
+
+  const askAccess = (person: StaffPersonDto) => {
+    setRefused(null);
+    setAccess(
+      startingChoice(
+        overview,
+        person.stores.length > 0 ? person.stores.map((store) => store.id) : storeId ? [storeId] : [],
+      ),
+    );
+    setAsking({ kind: 'access', person });
+  };
+
+  const people = peopleOf(overview, storeId);
+  const canGive = overview.roles.length > 0;
+  const problem = refused?.error ? (
+    <Banner tone="critical">{t(refused.error, refused.params)}</Banner>
+  ) : null;
+
+  return (
+    <BlockStack gap="400">
+      {asking ? null : problem}
+      {done ? (
+        <Banner tone="success" onDismiss={() => setDone(null)}>
+          {done}
+        </Banner>
+      ) : null}
+
+      <Card>
+        <BlockStack gap="300">
+          <Text as="h2" variant="headingSm">
+            {t('organization.users.title')}
+          </Text>
+          {people.map((person) => (
+            <InlineStack key={person.userId} align="space-between" blockAlign="start" gap="300">
+              <BlockStack gap="50">
+                <InlineStack gap="200" blockAlign="center">
+                  <Text as="h3" variant="headingSm">
+                    {nameOf(person)}
+                  </Text>
+                  {person.stores.length === 0 ? (
+                    <Badge tone="attention">{t('staff.noStore')}</Badge>
+                  ) : null}
+                  {person.organizationRoles.length > 0 ? (
+                    <Badge tone="info">{t('staff.wholeOrganization')}</Badge>
+                  ) : null}
+                </InlineStack>
+                <Text as="p" tone="subdued" variant="bodySm">
+                  {person.email}
+                </Text>
+                {person.userId === viewerId && person.name === null ? (
+                  <Link url="/account">{t('cms.author.addYourName')}</Link>
+                ) : null}
+                {person.organizationRoles.length > 0 ? (
+                  <Text as="p" variant="bodySm">
+                    {roleLabels(t, person.organizationRoles)}
+                  </Text>
+                ) : null}
+                {person.stores.length === 0 ? (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {t('staff.noStore.help')}
+                  </Text>
+                ) : null}
+                {person.stores.map((store) =>
+                  // Somebody with the whole organisation has no role of their own per store.
+                  store.roles.length === 0 && person.organizationRoles.length > 0 ? null : (
+                    <InlineStack key={store.id} gap="200" blockAlign="center">
+                      <Text as="span" variant="bodySm">
+                        {t('staff.inStore', { store: store.name, role: roleLabels(t, store.roles) })}
+                      </Text>
+                      {store.canChange && person.organizationRoles.length === 0 ? (
+                        <Button
+                          size="slim"
+                          disabled={pending}
+                          accessibilityLabel={t('staff.removeStore.label', {
+                            name: nameOf(person),
+                            store: store.name,
+                          })}
+                          onClick={() => {
+                            setRefused(null);
+                            setAsking({ kind: 'removeStore', person, store });
+                          }}
+                        >
+                          {t('staff.removeStore')}
+                        </Button>
+                      ) : null}
+                    </InlineStack>
+                  ),
+                )}
+              </BlockStack>
+              {person.canChange && person.userId !== viewerId ? (
+                <InlineStack gap="200">
+                  {canGive ? (
+                    <Button size="slim" disabled={pending} onClick={() => askAccess(person)}>
+                      {t(person.stores.length === 0 ? 'staff.give' : 'staff.change')}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="slim"
+                    disabled={pending}
+                    onClick={() => {
+                      setRefused(null);
+                      setAsking({ kind: 'remove', person });
+                    }}
+                  >
+                    {t('organization.users.remove')}
+                  </Button>
+                </InlineStack>
+              ) : null}
+            </InlineStack>
+          ))}
+        </BlockStack>
+      </Card>
+
+      <Card>
+        <BlockStack gap="300">
+          <BlockStack gap="100">
+            <Text as="h2" variant="headingSm">
+              {t('organization.invitations.title')}
+            </Text>
+            <Text as="p" tone="subdued" variant="bodySm">
+              {t('organization.invitations.description')}
+            </Text>
+          </BlockStack>
+
+          {canGive ? (
+            <BlockStack gap="300">
+              <TextField
+                label={t('organization.invitations.email')}
+                type="email"
+                value={email}
+                autoComplete="off"
+                disabled={pending}
+                onChange={setEmail}
+              />
+              <AccessChooser offer={overview} value={choice} disabled={pending} onChange={setChoice} />
+              <div>
+                <Button
+                  variant="primary"
+                  loading={pending}
+                  disabled={email.trim() === '' || !isComplete(overview, choice)}
+                  onClick={() =>
+                    run(
+                      () => inviteStaff(email, choice),
+                      // The address is what can be mistyped and waited on for days.
+                      t('organization.invitations.sent.body', { email: email.trim() }),
+                      () => {
+                        setEmail('');
+                        setChoice(fresh);
+                      },
+                    )
+                  }
+                >
+                  {t('organization.invitations.send')}
+                </Button>
+              </div>
+            </BlockStack>
+          ) : (
+            <Text as="p" tone="subdued">
+              {t('organization.invitations.cannot')}
+            </Text>
+          )}
+
+          {overview.invitations.length === 0 ? (
+            <Text as="p" tone="subdued">
+              {t('organization.invitations.empty')}
+            </Text>
+          ) : (
+            overview.invitations.map((invitation) => (
+              <InvitationRow
+                key={invitation.membershipId}
+                invitation={invitation}
+                date={new Date(invitation.invitedAt).toLocaleDateString(locale)}
+                disabled={pending}
+                onWithdraw={
+                  canGive
+                    ? () =>
+                        run(
+                          () => withdrawInvitation(invitation.membershipId),
+                          t('staff.withdrawn', { email: invitation.email }),
+                        )
+                    : undefined
+                }
+              />
+            ))
+          )}
+        </BlockStack>
+      </Card>
+
+      <Modal
+        open={asking?.kind === 'access'}
+        title={asking ? t('staff.access.title', { name: nameOf(asking.person) }) : ''}
+        onClose={() => setAsking(null)}
+        primaryAction={{
+          content: t('staff.access.save'),
+          loading: pending,
+          disabled: pending || !isComplete(overview, access),
+          onAction: () =>
+            asking &&
+            run(
+              () => setStaffAccess(asking.person.userId, access),
+              t('staff.access.saved', { name: nameOf(asking.person) }),
+            ),
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setAsking(null) }}
+      >
+        <BlockStack gap="300">
+          {problem}
+          <Text as="p">
+            {t(
+              asking && asking.person.organizationRoles.length > 0
+                ? 'staff.access.replacesOrganization'
+                : 'staff.access.replaces',
+            )}
+          </Text>
+          <AccessChooser offer={overview} value={access} disabled={pending} onChange={setAccess} />
+        </BlockStack>
+      </Modal>
+
+      <Modal
+        open={asking?.kind === 'remove' || asking?.kind === 'removeStore'}
+        destructive
+        title={
+          asking?.kind === 'removeStore'
+            ? t('staff.removeStore.title', { name: nameOf(asking.person), store: asking.store.name })
+            : asking
+              ? t('staff.remove.title', { name: nameOf(asking.person) })
+              : ''
+        }
+        onClose={() => setAsking(null)}
+        primaryAction={{
+          content: t('organization.users.remove'),
+          loading: pending,
+          disabled: pending,
+          onAction: () => {
+            if (asking?.kind === 'removeStore') {
+              const { person, store } = asking;
+              run(
+                () => removeStaffFromStore(person.userId, store.id),
+                t('staff.removeStore.done', { name: nameOf(person), store: store.name }),
+              );
+            } else if (asking?.kind === 'remove') {
+              const { person } = asking;
+              run(
+                () => removeStaff(person.userId),
+                t('organization.users.removed.body', { name: nameOf(person) }),
+              );
+            }
+          },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setAsking(null) }}
+      >
+        <BlockStack gap="300">
+          {problem}
+          <Text as="p">
+            {t(asking?.kind === 'removeStore' ? 'staff.removeStore.body' : 'staff.remove.body')}
+          </Text>
+        </BlockStack>
+      </Modal>
+    </BlockStack>
+  );
+}
+
+function InvitationRow({
+  invitation,
+  date,
+  disabled,
+  onWithdraw,
+}: {
+  readonly invitation: StaffInvitationDto;
+  readonly date: string;
+  readonly disabled: boolean;
+  readonly onWithdraw?: () => void;
+}) {
+  const t = useTranslate();
+  const waiting = invitation.status === 'pending';
+  const facts = [
+    invitation.roleName
+      ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset })
+      : null,
+    invitation.wholeOrganization
+      ? t('staff.wholeOrganization')
+      : invitation.storeNames.join(', ') || null,
+    invitation.invitedByName
+      ? t('organization.invitations.invitedBy', { name: invitation.invitedByName })
+      : null,
+    date,
+  ].filter(Boolean);
+
+  return (
+    <InlineStack gap="200" blockAlign="center">
+      <Text as="span" fontWeight="medium">
+        {invitation.email}
+      </Text>
+      <Badge tone={waiting ? 'attention' : undefined}>
+        {t(waiting ? 'organization.invitations.invited' : 'organization.invitations.withdrawn')}
+      </Badge>
+      <Text as="span" tone="subdued" variant="bodySm">
+        {facts.join(' · ')}
+      </Text>
+      {waiting && onWithdraw ? (
+        <Button size="slim" disabled={disabled} onClick={onWithdraw}>
+          {t('organization.invitations.withdraw')}
+        </Button>
+      ) : null}
+    </InlineStack>
+  );
+}

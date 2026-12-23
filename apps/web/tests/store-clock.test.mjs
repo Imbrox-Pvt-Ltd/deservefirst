@@ -9,26 +9,34 @@ import { test } from 'node:test';
 
 import { api, asked, refuse, source, tooMany } from './mount.mjs';
 
-const { storeClock } = source('lib/content-admin-read.ts');
+const { storeClock } = source('lib/store-clock.ts');
 const { withReadRetry } = source('lib/read-retry.ts');
-const profile = (answer) => ({ path }) => {
-  if (path === '/auth/store-profile') return answer();
-  if (path === '/auth/session') return { permissions: ['content.manage'] };
+/** An API whose session says this; every other read is an empty answer. */
+const signedIn = (answer) => ({ path }) => {
+  if (path === '/auth/session') return answer();
+  // What staff who only write are told about the store's settings.
+  if (path === '/auth/store-profile') throw refuse(403, { code: 'forbidden' });
   return path.endsWith('/detail') ? { id: 'r1' } : [];
 };
-
-test('an unreadable time zone is thrown, whatever made it unreadable', async () => {
-  for (const failure of [tooMany(), refuse(500), new TypeError('fetch failed')]) {
-    api(profile(() => { throw failure; }));
-    await assert.rejects(storeClock());
-  }
+const inStore = (timeZone) => () => ({
+  storeId: 's1',
+  permissions: ['content.manage'],
+  stores: [{ id: 's2', handle: 'other', timeZone: 'America/New_York' }, { id: 's1', handle: 'shop', timeZone }],
 });
 
-test('UTC only for somebody who may not read the setting', async () => {
-  api(profile(() => { throw refuse(403, { code: 'forbidden' }); }));
-  assert.equal((await storeClock()).timeZone, 'UTC');
-  api(profile(() => ({ timeZone: 'Asia/Kolkata' })));
+test('the time zone is the open store’s, whatever this person may read', async () => {
+  api(signedIn(inStore('Asia/Kolkata')));
   assert.equal((await storeClock()).timeZone, 'Asia/Kolkata');
+  assert.deepEqual(asked.map(({ path }) => path), ['/auth/session']);
+});
+
+test('a time zone nobody could give is an error, never UTC', async () => {
+  for (const failure of [tooMany(), refuse(500), new TypeError('fetch failed')]) {
+    api(signedIn(() => { throw failure; }));
+    await assert.rejects(storeClock());
+  }
+  api(signedIn(inStore(undefined)));
+  await assert.rejects(storeClock());
 });
 
 test('the post and page routes show the error in place of an editor', async () => {
@@ -41,9 +49,9 @@ test('the post and page routes show the error in place of an editor', async () =
     ['app/store/[handle]/pages/[id]/page.tsx', PageEditor],
   ]) {
     const draw = source(route).default;
-    api(profile(() => ({ timeZone: 'Asia/Kolkata' })));
+    api(signedIn(inStore('Asia/Kolkata')));
     assert.equal((await draw({ params })).type, editor);
-    api(profile(() => { throw tooMany(); }));
+    api(signedIn(() => { throw tooMany(); }));
     const drawn = await draw({ params });
     assert.equal(drawn.type, ErrorState);
     assert.equal(drawn.props.message, 'error.rateLimited');
@@ -81,4 +89,18 @@ test('once only, not for a long wait, not without being told when, and never a w
   assert.deepEqual(await tries('GET', 500, '1'), [1]);
   assert.deepEqual(await tries('PATCH', 429, '1'), [1]);
   assert.deepEqual(await tries('POST', 503, '1'), [1]);
+});
+
+test('a new post is offered the store’s first blog, as the API would choose', async () => {
+  const { BlogPostEditor } = source('components/BlogPostEditor.tsx');
+  const { all, element, mount } = await import('./mount.mjs');
+  const { allBlogs } = source('lib/content-admin-read.ts');
+  const blogs = [{ id: 'b1', title: 'News' }, { id: 'b2', title: 'Notes' }];
+  api(({ path }) => (/order=createdAt(\+|%20)asc/.test(path) ? blogs : [...blogs].reverse()));
+  const leave = await mount(element(BlogPostEditor, {
+    handle: 'shop', post: null, seo: null, blogs: await allBlogs(), authors: [], tags: [], templates: [], revisions: [],
+    clock: { timeZone: 'UTC', locale: 'en' }, rights: { manage: true, publish: true },
+  }));
+  assert.equal(all('Select', (props) => props.label === 'cms.blog.label')[0].value, 'b1');
+  await leave();
 });
