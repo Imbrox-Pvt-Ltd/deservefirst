@@ -32,6 +32,7 @@ import { runDeploymentDoctor } from '../src/deployment-doctor.mjs';
 import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
+import { grantOwners, printOwners } from '../src/grant-owners.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
@@ -125,6 +126,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
   ${cyan('theme:upgrade-starter')}   Bring installed starter themes up to this checkout ${dim('(reports)')}  [--write] [--store=id]
   ${cyan('theme:default')}          Give the default theme to stores that have none ${dim('(reports)')}  [--write] [--store=handle]
+  ${cyan('owners:grant')}          Make early sign-ups owners of what they created ${dim('(reports)')}  [--write]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
   ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
@@ -494,6 +496,19 @@ switch (command) {
       process.exit(report.some((entry) => entry.problem) ? 1 : 0);
     } catch (error) {
       console.error(red(`\ntheme:default failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
+  case 'owners:grant': {
+    try {
+      const wrong = args.find((a) => a !== '--write' && !a.startsWith('--url='));
+      if (wrong) throw new Error(`it does not know "${wrong}". It takes --write and --url=.`);
+      const url = args.find((a) => a.startsWith('--url='))?.slice('--url='.length);
+      printOwners(await grantOwners(ROOT, { url, write: args.includes('--write') }));
+      process.exit(0);
+    } catch (error) {
+      console.error(red(`\nowners:grant failed: ${error.message}`));
       process.exit(1);
     }
     break;

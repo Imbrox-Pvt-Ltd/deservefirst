@@ -74,6 +74,11 @@ export interface StoreProvisioningPorts {
    * permission a module adds is granted the day it exists.
    */
   readonly storePermissions?: () => readonly string[];
+  /**
+   * Every permission the owner of an organisation holds: what belongs to the
+   * organisation itself, and everything in its stores.
+   */
+  readonly ownerPermissions?: () => readonly string[];
   /** Records that a partner built this one, so it is theirs without asking. */
   readonly recordPartnerStore: (partnerId: string, storeId: StoreId) => Promise<void>;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
@@ -89,6 +94,11 @@ export class StoreProvisioningService {
 
   async create(input: {
     organizationId: OrganizationId;
+    /**
+     * The organisation was made for this store, by this person, who then owns
+     * it. Never said for one that already existed: it has its own owner.
+     */
+    foundsOrganization?: boolean;
     createdByUserId: UserId;
     handle: string;
     name: string;
@@ -188,6 +198,8 @@ export class StoreProvisioningService {
       });
     }
 
+    if (input.foundsOrganization) await this.makeOwner(input.organizationId, input.createdByUserId);
+
     if (input.partnerId) {
       // A store the partner built is theirs without the approval an ordinary
       // client store needs — see `linkGrantsAccess`.
@@ -212,5 +224,31 @@ export class StoreProvisioningService {
     });
 
     return store;
+  }
+
+  /**
+   * The built-in owner role, held in the whole organisation.
+   *
+   * The store role cannot stand in for it: creating a second store, defining a
+   * content type and running the organisation belong to no store, so a store
+   * role never carries them and its holder was refused in their own company.
+   */
+  private async makeOwner(organizationId: OrganizationId, userId: UserId): Promise<void> {
+    const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
+    const roleId = randomUUID();
+    await this.ports.identity.createRole({
+      id: roleId,
+      organizationId,
+      storeId: null,
+      category: owner.category,
+      name: owner.name,
+      description: 'Created with the organization, for whoever created it.',
+      permissions: this.ports.ownerPermissions?.() ?? owner.permissions,
+      system: true,
+      grantsApproval: owner.grantsApproval,
+    });
+    await this.ports.identity.assignRole({
+      id: randomUUID(), organizationId, userId, roleId, storeId: null,
+    });
   }
 }
