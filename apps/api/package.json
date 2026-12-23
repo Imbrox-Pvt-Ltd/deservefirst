@@ -14,7 +14,8 @@
     "@deservefirst/contracts": "workspace:*",
     "fastify": "^5.2.0",
     "mysql2": "^3.11.0",
-    "nodemailer": "10.6.8"
+    "nodemailer": "10.6.8",
+    "re2js": "2.10.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

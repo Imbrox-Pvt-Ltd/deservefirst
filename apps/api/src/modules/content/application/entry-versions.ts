@@ -9,7 +9,7 @@
  * Layer: application.
  */
 
-import { stripTags } from '@deservefirst/contracts';
+import { referencesIn, stripTags } from '@deservefirst/contracts';
 
 import {
   checkedValue,
@@ -17,6 +17,8 @@ import {
   entryDisplayName,
   entryTarget,
   readFieldValue,
+  valueCheck,
+  type ValueCheck,
   type MetaobjectDefinition,
   type MetaobjectEntry,
   type MetaobjectFieldDefinition,
@@ -71,13 +73,18 @@ export async function restoredValues(
 ): Promise<RestoredValues> {
   const values: Record<string, unknown> = { ...now };
   const kept: string[] = [];
+  const check = valueCheck();
+  const hasFile = (field: MetaobjectFieldDefinition, value: unknown): boolean =>
+    referencesIn(field.type, value).some(({ kind }) => kind === 'file');
 
   for (const field of definition.fields) {
     const was = version[field.key];
     if (was === undefined || same(was, now[field.key])) continue;
-    const value = await asToday(field, was);
-    const hiddenFile = field.type.endsWith('file_reference') && reader.canSeeFiles === false;
-    if (hiddenFile || (value === null && (was !== null || field.required)) || (value !== null && !(await allowed(field, value)))) {
+    const value = asToday(field, was, check);
+    // Neither brought back nor taken away by somebody who may not see which file it is.
+    const hiddenFile = reader.canSeeFiles === false && (hasFile(field, was) || hasFile(field, now[field.key]));
+    const refused = value === null ? was !== null || field.required : !(await allowed(field, value));
+    if (hiddenFile || refused) {
       kept.push(field.name);
     } else if (value === null) {
       delete values[field.key];
@@ -89,9 +96,9 @@ export async function restoredValues(
 }
 
 /** A version's value by the rules a value typed today follows, or null when there is none left. */
-async function asToday(field: MetaobjectFieldDefinition, was: unknown): Promise<unknown> {
+function asToday(field: MetaobjectFieldDefinition, was: unknown, check: ValueCheck): unknown {
   try {
-    const stored = checkedValue(entryTarget(field), was);
+    const stored = checkedValue(entryTarget(field), was, check);
     return stored === null ? null : readFieldValue(field.type, stored);
   } catch (error) {
     if (error instanceof ContentInvariantError) return null;

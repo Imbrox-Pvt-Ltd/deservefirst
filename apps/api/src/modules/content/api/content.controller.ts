@@ -21,10 +21,10 @@ import type {
   RecordFields,
   FileLabel,
 } from '../application';
-import { entryReferences } from '../application';
+import { entryReferences, referenceLabels } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
 import { actorOf, blogRoutes, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
-import { customFieldRoutes } from './custom-field.routes';
+import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
 import { entryIndexRoutes } from './entry-index.routes';
@@ -66,6 +66,8 @@ export interface ContentServices extends BlogServices {
   readonly entryUsage: (entryId: string) => Promise<readonly EntryUse[]>;
   /** What a file is called and looks like. Null when this store has none such. */
   readonly fileLabel: (id: string) => Promise<FileLabel | null>;
+  /** What this store's pages, posts and blogs are called. */
+  readonly recordLabels: RecordLookup;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -605,15 +607,15 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.read',
       handle: async (request) => {
         const { definition, entry } = await metaobjects.getEntry(request.params.id!);
-        const pointed = entryReferences(definition, entry.values);
-        const files = fieldReader(request).canSeeFiles
-          ? await Promise.all([...new Set(pointed.files)].map((id) => fileLabel(id)))
-          : [];
+        const named = await referenceLabels(entryReferences(definition, entry.values), {
+          entries: (ids) => metaobjects.labels(ids),
+          file: fileLabel,
+          records: (kind, ids) => services.recordLabels.named(kind, ids),
+        }, fieldReader(request));
         return {
           definition: toDefinitionDto(definition),
           entry: toEntryDto(definition, entry),
-          entries: await metaobjects.labels([...new Set(pointed.entries)]),
-          files: files.filter((file) => file !== null),
+          ...named,
         };
       },
     },

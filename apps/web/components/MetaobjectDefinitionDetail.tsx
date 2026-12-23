@@ -11,7 +11,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 
 import { CUSTOM_FIELD_TYPES, holdsEntries, type Connection, type CustomFieldType } from '@deservefirst/contracts';
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
@@ -19,15 +19,16 @@ import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Pa
 import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
+import { settingsPatch } from '../lib/content-type-form';
 import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
   MetaobjectFieldDto,
 } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
-import { ReadOnlyNote, useRefusalText } from './content/SaveFrame';
+import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
+import { TypeSettingsCard } from './content-types/TypeSettingsCard';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
-import { useFormWork } from './platform/use-form-work';
 
 /**
  * The seed name of a field nobody has named yet — and the one literal on this
@@ -78,8 +79,9 @@ export function MetaobjectDefinitionDetail({
   const t = useTranslate();
   const [name, setName] = useState(definition.name);
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useFormWork(setError);
+  const [settings, setSettings] = useState(definition.settings);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const refusalText = useRefusalText();
   const [deleting, setDeleting] = useState(false);
@@ -89,20 +91,20 @@ export function MetaobjectDefinitionDetail({
   const dirty =
     name !== definition.name ||
     displayKey !== (definition.displayNameKey ?? '') ||
-    JSON.stringify(fields) !== JSON.stringify(definition.fields);
+    JSON.stringify(fields) !== JSON.stringify(definition.fields) ||
+    JSON.stringify(settings) !== JSON.stringify(definition.settings);
   useUnsavedChanges(dirty);
+  /** Said beside the setting it is about, as well as at the top. */
+  const settingError = (name: string) =>
+    refusal?.field === `settings.${name}` && !refusal.conflict ? refusalText(refusal) : undefined;
 
   const save = () =>
     startTransition(async () => {
       const result = await attempt(() =>
-        saveContentType(definition, { name, fields, displayNameKey: displayKey || null }),
+        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings) }),
       );
-      if (result.ok) {
-        setError(null);
-        router.refresh();
-      } else {
-        setError(refusalText(result));
-      }
+      setRefusal(result.ok ? null : result);
+      if (result.ok) router.refresh();
     });
 
   const addField = () =>
@@ -146,9 +148,9 @@ export function MetaobjectDefinitionDetail({
       ]}
     >
       <BlockStack gap="400">
-        {error ? (
+        {refusal ? (
           <Banner tone="critical" title={t('state.saveFailed')}>
-            <Text as="p">{error}</Text>
+            <Text as="p">{refusalText(refusal)}</Text>
           </Banner>
         ) : null}
 
@@ -190,6 +192,16 @@ export function MetaobjectDefinitionDetail({
             </BlockStack>
           </Box>
         </Card>
+
+        <TypeSettingsCard
+          typeName={name}
+          fields={fields}
+          saved={definition.settings}
+          value={settings}
+          disabled={fixed}
+          onChange={setSettings}
+          errorFor={settingError}
+        />
 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">

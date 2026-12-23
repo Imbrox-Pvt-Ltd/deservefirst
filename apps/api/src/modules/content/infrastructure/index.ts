@@ -638,3 +638,4 @@ export * from './sql-entry-revisions.repository';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';
+export * from './sql-record-labels';

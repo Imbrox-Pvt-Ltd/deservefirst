@@ -7,15 +7,18 @@
  * Layer: domain (pure).
  */
 
-import { CUSTOM_FIELD_TYPES, holdsEntries } from '@deservefirst/contracts';
+import { CUSTOM_FIELD_TYPES, canBeUnique, canFilterBy, holdsEntries } from '@deservefirst/contracts';
 
 import { ContentInvariantError, type MetaobjectDefinition, type MetaobjectFieldDefinition } from './content';
-import { checkedValue, readFieldValue, type ValueTarget } from './custom-field-values';
+import { checkedValue, readFieldValue, valueCheck, type ValueCheck } from './custom-field-values';
+import { fieldRulesFrom } from './field-rules';
+import type { ValueTarget } from './value-refusal';
 
 export const entryTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
   name: field.name,
   type: field.type,
   pointer: `values.${field.key}`,
+  rules: field.rules,
 });
 
 /**
@@ -28,6 +31,7 @@ export const entryTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
 export function checkedEntryValues(
   definition: Pick<MetaobjectDefinition, 'type' | 'fields'>,
   values: Readonly<Record<string, unknown>>,
+  check: ValueCheck = valueCheck(),
 ): Record<string, unknown> {
   for (const key of Object.keys(values)) {
     if (!definition.fields.some((field) => field.key === key)) {
@@ -36,7 +40,7 @@ export function checkedEntryValues(
   }
   const checked: Record<string, unknown> = {};
   for (const field of definition.fields) {
-    const stored = checkedValue(entryTarget(field), values[field.key]);
+    const stored = checkedValue(entryTarget(field), values[field.key], check);
     if (stored !== null) checked[field.key] = readFieldValue(field.type, stored);
     else if (field.required) {
       throw new ContentInvariantError(`values.${field.key}`, `"${field.name}" is required`, 'content.error.valueRequired', { field: field.name });
@@ -67,16 +71,20 @@ export function entryFieldsFrom(sent: unknown): readonly MetaobjectFieldDefiniti
     const field = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
     const type = CUSTOM_FIELD_TYPES.find((known) => known === field.type);
     if (!type) throw new ContentInvariantError('fields', 'is not a kind of field this platform has', 'customField.error.type');
+    const key = text(field.key);
+    const name = text(field.name) || key;
+    const rules = fieldRulesFrom(field.rules, { name, type }, `fields.${key}.rules`);
     return {
-      key: text(field.key),
-      name: text(field.name) || text(field.key),
+      key,
+      name,
       type,
       required: field.required === true,
       description: text(field.description) || null,
       ...(holdsEntries(type) ? { contentTypeId: text(field.contentTypeId) || null } : {}),
+      ...(Object.keys(rules).length > 0 ? { rules } : {}),
+      // A switch its kind cannot have is dropped, as one left on when the kind changed.
+      ...(field.filterable === true && canFilterBy(type) ? { filterable: true } : {}),
+      ...(field.uniqueValues === true && canBeUnique(type) ? { uniqueValues: true } : {}),
     };
   });
 }
-
-/** Kinds whose value says nothing to a reader, so it cannot name an entry. */
-export const canNameEntry = (type: string): boolean => type !== 'file_reference' && !holdsEntries(type);

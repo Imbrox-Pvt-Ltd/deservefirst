@@ -16,6 +16,8 @@ export * from './comment';
 export * from './spam-score';
 export * from './policy';
 export * from './custom-fields';
+export * from './value-refusal';
+export * from './field-rules';
 export * from './custom-field-values';
 export * from './entry-values';
 export * from './content-type';

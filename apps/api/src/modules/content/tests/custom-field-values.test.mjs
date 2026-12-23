@@ -85,7 +85,7 @@ test('a value of the wrong kind is refused at its own field, and nothing is stor
     ['link', 'javascript:alert(1)', 'customField.error.url'],
     ['link', 'java\nscript:alert(1)', 'customField.error.url'],
     ['link', 'data:text/html,x', 'customField.error.url'],
-    ['link', '/relative', 'customField.error.url'],
+    ['link', '//evil.example/a', 'customField.error.url'],
     ['link', `https://example.com/${'a'.repeat(2_048)}`, 'customField.error.url'],
     ['authors', 'ann', 'customField.error.list'],
     ['authors', Array.from({ length: 129 }, (_, at) => `e${at}`), 'customField.error.listTooLong'],

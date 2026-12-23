@@ -1,0 +1,135 @@
+'use client';
+
+/**
+ * Web · components/content-types/TypeSettingsCard.tsx
+ * What a content type does beyond holding fields: pages of its own, who may
+ * read its entries, and which fields describe them.
+ *
+ * Part of the type screen's one form, so its Save sends these with the fields.
+ * Settings that need pages are only asked while pages are on; what was set is
+ * kept, because turning pages on again should bring the same addresses back.
+ * Layer: web.
+ */
+
+import {
+  CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, type ContentTypeSettings, type EntryOrder,
+} from '@deservefirst/contracts';
+import { BlockStack, Card, Checkbox, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+
+import { addressFrom } from '../../lib/content-type-form';
+import type { MetaobjectFieldDto } from '../../lib/types';
+
+const DESCRIBES: readonly string[] = ['single_line_text', 'multi_line_text', 'rich_text'];
+
+export function TypeSettingsCard({
+  typeName,
+  fields,
+  saved,
+  value,
+  disabled,
+  onChange,
+  errorFor,
+}: {
+  readonly typeName: string;
+  readonly fields: readonly MetaobjectFieldDto[];
+  readonly saved: ContentTypeSettings;
+  readonly value: ContentTypeSettings;
+  readonly disabled: boolean;
+  onChange(value: ContentTypeSettings): void;
+  errorFor(setting: keyof ContentTypeSettings): string | undefined;
+}) {
+  const t = useTranslate();
+  const set = (patch: Partial<ContentTypeSettings>) => onChange({ ...value, ...patch });
+  const pages = value.hasPages && value.onStorefront;
+  const moved = saved.hasPages && saved.address !== null && value.address !== saved.address;
+
+  /** One of this type's own fields, or none. */
+  const field = (
+    name: 'seoTitleKey' | 'seoDescriptionKey' | 'thumbnailKey',
+    fits: (field: MetaobjectFieldDto) => boolean,
+  ) => (
+    <Select
+      label={t(`contentType.${name}`)}
+      helpText={t(`contentType.${name}.help`)}
+      value={value[name] ?? ''}
+      disabled={disabled}
+      error={errorFor(name)}
+      onChange={(key) => set({ [name]: key || null })}
+      options={[
+        { value: '', label: t(`contentType.${name}.none`) },
+        ...fields.filter(fits).map((one) => ({ value: one.key, label: one.name })),
+      ]}
+    />
+  );
+
+  return (
+    <Card>
+      <BlockStack gap="400">
+        <Text as="h2" variant="headingSm">{t('contentType.settings')}</Text>
+        <Checkbox
+          label={t('contentType.onStorefront')}
+          helpText={t('contentType.onStorefront.help')}
+          checked={value.onStorefront}
+          disabled={disabled}
+          onChange={(onStorefront) => set({ onStorefront })}
+        />
+        <Checkbox
+          label={t('contentType.hasPages')}
+          helpText={t(value.onStorefront ? 'contentType.hasPages.help' : 'contentType.hasPages.private')}
+          checked={value.hasPages}
+          disabled={disabled}
+          onChange={(hasPages) =>
+            set({ hasPages, address: value.address ?? (hasPages ? addressFrom(typeName) || null : null) })
+          }
+        />
+        {value.hasPages ? (
+          <>
+            <TextField
+              label={t('contentType.address')}
+              value={value.address ?? ''}
+              maxLength={CONTENT_TYPE_LIMITS.address}
+              autoComplete="off"
+              disabled={disabled}
+              error={errorFor('address')}
+              helpText={[
+                pages && value.address
+                  ? t('contentType.address.help', { path: contentTypePath(value.address) })
+                  : null,
+                moved ? t('contentType.address.moved') : null,
+              ].filter(Boolean).join(' ') || undefined}
+              onChange={(address) => set({ address: address || null })}
+            />
+            <TextField
+              label={t('contentType.listTitle')}
+              value={value.listTitle ?? ''}
+              placeholder={typeName}
+              maxLength={255}
+              autoComplete="off"
+              disabled={disabled}
+              error={errorFor('listTitle')}
+              helpText={t('contentType.listTitle.help')}
+              onChange={(listTitle) => set({ listTitle: listTitle || null })}
+            />
+            <Select
+              label={t('contentType.order')}
+              value={value.order}
+              disabled={disabled}
+              onChange={(order) => set({ order: order as EntryOrder })}
+              options={ENTRY_ORDERS.map((order) => ({ value: order, label: t(`contentType.order.${order}`) }))}
+            />
+            {field('seoTitleKey', ({ type }) => DESCRIBES.includes(type))}
+            {field('seoDescriptionKey', ({ type }) => DESCRIBES.includes(type))}
+          </>
+        ) : null}
+        {field('thumbnailKey', ({ type }) => type === 'file_reference')}
+        <Checkbox
+          label={t('contentType.translatable')}
+          helpText={t('contentType.translatable.help')}
+          checked={value.translatable}
+          disabled={disabled}
+          onChange={(translatable) => set({ translatable })}
+        />
+      </BlockStack>
+    </Card>
+  );
+}
