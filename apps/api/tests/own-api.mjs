@@ -36,7 +36,8 @@ export async function startOwnApi(suffix, extra = {}) {
   // Every run, not only the first: this schema outlives the branch it was made
   // on, and an API missing a column fails in a way that looks like a defect.
   const { dbSync } = await import(join(ROOT, 'tools/platform-cli/src/db-sync.mjs'));
-  await dbSync(ROOT, { url: database });
+  // `seed` below records the release states an older copy does not have.
+  await dbSync(ROOT, { url: database, seededNext: true });
   const { seed } = await import(join(ROOT, 'tools/platform-cli/src/seed.mjs'));
   await seed(ROOT, { url: database });
 

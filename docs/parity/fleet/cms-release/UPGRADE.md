@@ -21,10 +21,10 @@ changes nothing that matters: add the marks and run it again.
 **Nobody loses a feature.** 0003 records every module as public when the
 database already has stores, and a module that was switched off stays off.
 
-Do not use `db:sync` for this upgrade. It builds the same tables but records no
-release states, and commerce with no recorded state is off for every store. If
-it was used, run `P module:enable <module>` for each one, in the reverse of the
-order under "Release setup".
+Do not use `db:sync` for this upgrade: it cannot record release states, and
+commerce with no recorded state is off for every store. It stops before changing
+anything on a database that has stores and none recorded, and prints the
+commands above.
 
 ### Then, once
 

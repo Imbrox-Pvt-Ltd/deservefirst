@@ -73,6 +73,9 @@ export async function dbSync(root, options = {}) {
   let applied = 0;
 
   try {
+    // Before the first statement, so a refusal leaves the database as it was.
+    if (!options.seededNext) await refuseUnreleasedInstall(pool);
+
     for (const ddl of statements) {
       await pool.query(ddl.createTable);
       tables.push(ddl.table);
@@ -106,6 +109,41 @@ export async function dbSync(root, options = {}) {
   }
 
   return { applied, tables, addedColumns, dialect: dialectName };
+}
+
+/**
+ * Stops on a database that has stores and has never recorded a release state.
+ *
+ * A module with no recorded state starts as its manifest says, which for
+ * commerce is off. Adding the column here and nothing else took commerce away
+ * from every store without a word; migration 0003 adds it and records each
+ * module as public in the same step. Asked of the COLUMN, because an empty one
+ * is also what a new install has, and there off is the intended answer.
+ */
+async function refuseUnreleasedInstall(pool) {
+  const has = async (sql) => (await pool.query(sql))[0].length > 0;
+  if (!(await has("SHOW TABLES LIKE 'stores'"))) return;
+  if (
+    (await has("SHOW TABLES LIKE 'platform_module_states'")) &&
+    (await has("SHOW COLUMNS FROM `platform_module_states` LIKE 'release_state'"))
+  ) {
+    return;
+  }
+  if (!(await has('SELECT 1 FROM `stores` LIMIT 1'))) return;
+
+  const recorded = (await has("SHOW TABLES LIKE 'schema_migrations'"))
+    ? (await pool.query('SELECT `version` FROM `schema_migrations`'))[0].map((row) => row.version)
+    : [];
+  const commands = [
+    ...['0001', '0002'].filter((version) => !recorded.includes(version)).map((version) => `migrate:mark ${version}`),
+    'migrate',
+  ];
+  throw new Error(
+    'this database has stores and no recorded release states, and db:sync would turn commerce off for all of them. ' +
+      `Nothing was changed. Upgrade it with migrations instead:\n\n${commands
+        .map((command) => `  platform ${command}`)
+        .join('\n')}\n\nThose keep every module as it is now. A database you can throw away can be dropped and made again.`,
+  );
 }
 
 /**
