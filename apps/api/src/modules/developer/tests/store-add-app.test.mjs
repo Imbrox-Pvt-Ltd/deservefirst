@@ -119,7 +119,7 @@ test('the store rail draws no Add app control', () => {
     readFileSync(join(ROOT, 'packages/ui/src/components/AdminFrame.tsx'), 'utf8'),
   );
   assert.ok(!frame.includes('nav.store.addApp'), 'the Add app row is back');
-  const railStart = frame.indexOf('<nav className="df-nav"');
+  const railStart = frame.indexOf('id="df-rail"');
   const railEnd = frame.indexOf('<main className="df-main">');
   assert.ok(railStart >= 0 && railEnd > railStart, 'found the rail markup to read');
   const rail = frame.slice(railStart, railEnd);

@@ -297,7 +297,23 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'GET',
       path: '/menus/:id/detail',
       permission: 'content.read',
-      handle: async (request) => services.menus.get(request.params.id!),
+      handle: async (request) => services.menus.detail(request.params.id!),
+    },
+    {
+      /** Records a menu item can point at, for the link picker. */
+      method: 'GET',
+      path: '/menu_link_targets',
+      permission: 'content.read',
+      handle: async (request) => services.menus.searchTargets(request.query.get('q') ?? ''),
+    },
+    {
+      method: 'DELETE',
+      path: '/menus/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await services.menus.remove(request.params.id!);
+        return { id: request.params.id! };
+      },
     },
     {
       method: 'GET',
@@ -330,6 +346,7 @@ export function contentController(services: ContentServices): ModuleController {
         const { body } = request;
         return services.menus.save(request.params.id!, Number(body.version ?? 0), {
           title: body.title === undefined ? undefined : String(body.title),
+          handle: body.handle === undefined ? undefined : String(body.handle),
           items: Array.isArray(body.items) ? (body.items as never) : undefined,
         });
       },

@@ -14,7 +14,7 @@
 import { type Connection, type ListQuery, type ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
-import { Query } from '../../../core/query';
+import { Query, now } from '../../../core/query';
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { requireStoreContext } from '../../../core/tenant-context';
@@ -347,6 +347,19 @@ export class SqlMenuRepository extends SqlAggregateRepository<Menu, MenuRow> {
       title: entity.title,
       items: JSON.stringify(entity.items),
     };
+  }
+
+  /**
+   * Deletes a menu and frees its handle in the same statement. The unique index
+   * counts deleted rows, so without this a merchant could never make another
+   * menu with that handle.
+   */
+  async remove(menu: Menu): Promise<void> {
+    await this.adapter
+      .table(this.tableName)
+      .where('id', menu.id)
+      .whereNull('deleted_at')
+      .update({ handle: `deleted-${menu.id}`, deleted_at: now() });
   }
 }
 

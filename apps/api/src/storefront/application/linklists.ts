@@ -1,0 +1,113 @@
+/**
+ * Storefront · application/linklists.ts
+ * The store's menus as a theme reads them: `linklists['main-menu'].links`.
+ *
+ * Addresses are worked out from the records, so a renamed page keeps its place
+ * in the menu. An item whose record a visitor could not open is left out; one
+ * that still has working items beneath it stays as a heading, because dropping
+ * it would take those with it.
+ * Layer: application.
+ */
+
+import { linklistDrop, type DropContext, type LinkRow, type LinklistRow } from '../domain';
+
+export interface MenuItemRecord {
+  readonly title: string;
+  readonly target: string;
+  readonly url: string;
+  readonly subjectId: string | null;
+  readonly children?: readonly MenuItemRecord[];
+}
+
+interface ResolvedTarget {
+  readonly url: string;
+  readonly visible: boolean;
+}
+
+/** What the storefront needs from wherever menus are kept. */
+export interface MenuReader<Type extends string = string> {
+  menus(): Promise<
+    readonly { readonly handle: string; readonly title: string; readonly items: unknown }[]
+  >;
+  offered(): Promise<readonly Type[]>;
+  resolve(
+    refs: readonly { readonly type: Type; readonly id: string }[],
+  ): Promise<ReadonlyMap<string, ResolvedTarget>>;
+}
+
+/** The names themes compare `link.type` with. */
+const LINK_TYPES: Readonly<Record<string, string>> = {
+  home: 'frontpage_link',
+  search: 'search_link',
+  collection: 'collection_link',
+  product: 'product_link',
+  page: 'page_link',
+  blog: 'blog_link',
+  article: 'article_link',
+  policy: 'policy_link',
+  http: 'http_link',
+};
+
+const FREE = new Set(['home', 'search', 'http']);
+
+export async function loadLinklists<Type extends string>(
+  reader: MenuReader<Type>,
+  path: string,
+): Promise<readonly LinklistRow[]> {
+  const menus = await reader.menus();
+  if (menus.length === 0) return [];
+
+  const trees = menus.map((menu) => ({
+    ...menu,
+    items: Array.isArray(menu.items) ? (menu.items as readonly MenuItemRecord[]) : [],
+  }));
+  const offered = new Set<string>(await reader.offered());
+  const refs = new Map<string, { type: Type; id: string }>();
+  const collect = (items: readonly MenuItemRecord[]): void => {
+    for (const item of items) {
+      if (item.subjectId && offered.has(item.target)) {
+        refs.set(`${item.target}:${item.subjectId}`, {
+          type: item.target as Type,
+          id: item.subjectId,
+        });
+      }
+      collect(item.children ?? []);
+    }
+  };
+  for (const tree of trees) collect(tree.items);
+  const targets = await reader.resolve([...refs.values()]);
+
+  const toLinks = (items: readonly MenuItemRecord[]): LinkRow[] =>
+    items.flatMap((item) => {
+      const children = toLinks(item.children ?? []);
+      const target = targets.get(`${item.target}:${item.subjectId}`);
+      const url = FREE.has(item.target) ? item.url : target?.visible ? target.url : null;
+      if (url === null && children.length === 0) return [];
+      const current = url !== null && url === path;
+      return [
+        {
+          title: item.title,
+          url: url ?? '#',
+          type: LINK_TYPES[item.target] ?? 'http_link',
+          current,
+          // The home address starts every path, so it is only ever exact.
+          active: current || (url !== null && url !== '/' && path.startsWith(`${url}/`)),
+          children,
+        },
+      ];
+    });
+
+  return trees.map((tree) => ({
+    handle: tree.handle,
+    title: tree.title,
+    links: toLinks(tree.items),
+  }));
+}
+
+/** Keyed by handle, which is how every theme reaches one. */
+export function linklistsScope(
+  rows: readonly LinklistRow[],
+  context: DropContext,
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(rows.map((row) => [row.handle, linklistDrop(row, context)]));
+}

@@ -39,6 +39,7 @@ import {
   SqlDomainRepository,
   SqlDraftStore,
   SqlEditorResources,
+  SqlMenuTargets,
   SqlMessageStatus,
   SqlStorefrontCheckout,
   SqlStorefrontData,
@@ -50,6 +51,7 @@ import {
 import {
   DomainService,
   EditorService,
+  loadLinklists,
   PublishService,
   RedirectService,
   ThemeInstallService,
@@ -899,6 +901,20 @@ export async function bootstrap(): Promise<Platform> {
 
   const pageRecords = new SqlPageRepository(executor, dialect);
   const menuRecords = new SqlMenuRepository(executor, dialect);
+  /** What menus link to: one reader for the editor and the storefront. */
+  const menuTargets = new SqlMenuTargets(executor, dialect, (storeId, moduleId) =>
+    moduleState.isEnabledForStore(storeId as StoreId, moduleId),
+  );
+  const menuService = new MenuService(menuRecords, {
+    targets: menuTargets,
+    changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
+    remove: (menu) => menuRecords.remove(menu),
+  });
+  // A new store starts with the two menus every theme names.
+  events.subscribe('content', 'auth.tenant.created', async (envelope) => {
+    const { storeId } = envelope.payload as { storeId: string };
+    await withRequestContext(jobContext(storeId), () => menuService.ensureDefaults());
+  });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);
   /** Live post addresses per language, for a blog rename's fan-out (**B62-004**). */
@@ -1276,7 +1292,9 @@ export async function bootstrap(): Promise<Platform> {
           setup: async () => {
             const storeId = requireStoreContext('platform.setup').storeId as string;
             const row = await storeRow<{ handle: string }>(storeId, 'handle');
-            return setupSteps(executor, dialect, String(row?.handle ?? ''));
+            return setupSteps(executor, dialect, String(row?.handle ?? ''), (moduleId) =>
+              moduleState.isEnabledForStore(storeId as StoreId, moduleId),
+            );
           },
         },
       },
@@ -1937,6 +1955,7 @@ export async function bootstrap(): Promise<Platform> {
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
+      linklists: (path) => loadLinklists(menuTargets, path),
 
       /**
        * A CSP, report-only until it has been measured.
@@ -2702,7 +2721,7 @@ export async function bootstrap(): Promise<Platform> {
           new SqlTranslationRepository(executor, 'policies_translations', dialect),
           localesHere,
         ),
-        menus: new MenuService(menuRecords),
+        menus: menuService,
         /**
          * Blogs, with a rename and a translation panel (**B55-005**).
          *

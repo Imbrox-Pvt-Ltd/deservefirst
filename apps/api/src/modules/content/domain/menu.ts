@@ -20,6 +20,7 @@ export type MenuItemTarget =
   | 'product'
   | 'page'
   | 'blog'
+  | 'article'
   | 'policy'
   | 'search'
   | 'http';
@@ -112,12 +113,17 @@ function assertItemsValid(items: readonly MenuItem[], depth: number, seen: Set<s
 }
 
 function assertExternalUrl(url: string): void {
+  // A heading: it opens its own children and leads nowhere itself.
+  if (url === '#') return;
+
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     throw new ContentInvariantError('items', `"${url}" is not a valid link`);
   }
+  // An email link is the one address here that is not a web page.
+  if (parsed.protocol === 'mailto:') return;
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     // `javascript:` in a menu item is stored XSS on the storefront.
     throw new ContentInvariantError('items', 'an external link must be http or https');

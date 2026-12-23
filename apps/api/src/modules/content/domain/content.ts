@@ -38,7 +38,11 @@ export interface Page {
 export type ContentRefusal =
   | 'blog.title.required'
   | 'blog.title.tooLong'
-  | 'blog.handle.taken';
+  | 'blog.handle.taken'
+  | 'menu.error.targetMissing'
+  | 'menu.error.handleProtected'
+  | 'menu.error.deleteProtected'
+  | 'menu.error.handleTaken';
 
 /** Values a catalogue interpolates into the message for a refusal. */
 export type ContentRefusalParams = Readonly<Record<string, string | number>>;

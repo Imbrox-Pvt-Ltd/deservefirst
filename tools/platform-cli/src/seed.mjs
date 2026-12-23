@@ -258,6 +258,7 @@ export async function seed(root, options = {}) {
     for (const [table, column, value] of [
       ['themes', 'store_id', [SEED.storeA, SEED.storeB]],
       ['store_domains', 'store_id', [SEED.storeA, SEED.storeB]],
+      ['menus', 'store_id', [SEED.storeA, SEED.storeB]],
       // Before the products they hang off: deleting the product leaves the
       // variant row behind, and the next seed's unique index on
       // (product, option values) then refuses the combination it just removed.
@@ -358,6 +359,20 @@ export async function seed(root, options = {}) {
         ],
       );
       domains += 1;
+
+      // The two menus every theme names, as a newly created store gets them.
+      for (const [handle, title, item] of [
+        ['main-menu', 'Main menu', { id: 'mi-home', title: 'Home', target: 'home', url: '/' }],
+        ['footer', 'Footer menu', { id: 'mi-search', title: 'Search', target: 'search', url: '/search' }],
+      ]) {
+        await executor.query(
+          `INSERT INTO menus (id, store_id, handle, title, items, version) VALUES (?,?,?,?,?,1)`,
+          [
+            `seed-menu-${handle}-${storeId}`, storeId, handle, title,
+            JSON.stringify([{ ...item, subjectId: null, children: [] }]),
+          ],
+        );
+      }
     }
 
     await identity.createUser(

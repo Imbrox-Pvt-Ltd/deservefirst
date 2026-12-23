@@ -30,12 +30,23 @@ import {
 } from '../../../core/entity-toolkit';
 import {
   assertBlogValid,
+  assertHandleMayChange,
+  assertMenuDeletable,
   assertMenuValid,
   assertPostValid,
   ContentInvariantError,
+  DEFAULT_MENUS,
+  isDefaultMenu,
+  linkReports,
+  subjectsOf,
+  withResolvedLinks,
   type Blog,
   type BlogPost,
   type Menu,
+  type MenuLinkReport,
+  type MenuLinkTarget,
+  type MenuLinkTargets,
+  type MenuSubjectTarget,
 } from '../domain';
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
@@ -56,14 +67,35 @@ interface Store<T> {
 
 export class HandleTakenError extends Error {
   readonly status = 409;
-  constructor(what: string, handle: string) {
+  readonly params: Readonly<Record<string, string | number>>;
+  constructor(what: string, handle: string, readonly reason?: 'menu.error.handleTaken') {
     super(`A ${what} with the handle "${handle}" already exists.`);
     this.name = 'HandleTakenError';
+    this.params = { handle };
   }
 }
 
+/** What a menu needs beyond its own row. */
+export interface MenuPorts {
+  readonly targets: MenuLinkTargets;
+  /** Told after every write, so a cached storefront page stops showing the old menu. */
+  readonly changed: () => Promise<void>;
+  readonly remove: (menu: Menu) => Promise<void>;
+}
+
+/** A menu for the editor: what each item leads to now, and what may change. */
+export interface MenuDetail extends Menu {
+  readonly isDefault: boolean;
+  readonly links: readonly MenuLinkReport[];
+  readonly linkTypes: readonly MenuSubjectTarget[];
+}
+
 export class MenuService {
-  constructor(private readonly menus: Store<Menu>) {}
+  constructor(
+    private readonly menus: Store<Menu>,
+    /** Absent in a test of the row alone; then links are kept as sent. */
+    private readonly ports?: MenuPorts,
+  ) {}
 
   list(query: ListQuery): Promise<Connection<Menu>> {
     return this.menus.list(query);
@@ -75,12 +107,63 @@ export class MenuService {
     return menu;
   }
 
+  async detail(id: string): Promise<MenuDetail> {
+    const menu = await this.get(id);
+    const [offered, targets] = this.ports
+      ? await Promise.all([
+          this.ports.targets.offered(),
+          this.ports.targets.resolve(subjectsOf(menu.items)),
+        ])
+      : [[], new Map<string, MenuLinkTarget>()];
+    return {
+      ...menu,
+      isDefault: isDefaultMenu(menu.handle),
+      links: this.ports ? linkReports(menu.items, targets, offered) : [],
+      linkTypes: offered,
+    };
+  }
+
+  /** Everything this store can link to whose name matches, kind by kind. */
+  async searchTargets(term: string): Promise<readonly MenuLinkTarget[]> {
+    if (!this.ports) return [];
+    const { targets } = this.ports;
+    const offered = await targets.offered();
+    return (await Promise.all(offered.map((type) => targets.search(type, term)))).flat();
+  }
+
+  /** Gives the store in context the two menus every theme names. Safe to repeat. */
+  async ensureDefaults(): Promise<void> {
+    for (const menu of DEFAULT_MENUS) {
+      if ((await this.menus.takenHandles(menu.handle)).has(menu.handle)) continue;
+      await this.create({
+        ...menu,
+        items: [
+          menu.handle === 'main-menu'
+            ? { id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }
+            : { id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] },
+        ],
+      });
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    const menu = await this.get(id);
+    assertMenuDeletable(menu);
+    await this.ports?.remove(menu);
+    await this.ports?.changed();
+  }
+
+  private async resolved(items: Menu['items'], before: Menu['items']): Promise<Menu['items']> {
+    if (!this.ports) return items;
+    return withResolvedLinks(items, before, await this.ports.targets.resolve(subjectsOf(items)));
+  }
+
   async create(input: { title: string; handle: string; items?: Menu['items'] }): Promise<Menu> {
     const menu: Menu = {
       id: randomUUID(),
       title: input.title.trim(),
       handle: input.handle.trim().toLowerCase(),
-      items: input.items ?? [],
+      items: await this.resolved(input.items ?? [], []),
       version: 1,
     };
     assertMenuValid(menu);
@@ -89,18 +172,24 @@ export class MenuService {
     // rather than a unique-constraint error naming a column.
     const taken = await this.menus.takenHandles(menu.handle);
     if (taken.has(menu.handle)) {
-      throw new HandleTakenError('menu', menu.handle);
+      throw new HandleTakenError('menu', menu.handle, 'menu.error.handleTaken');
     }
 
-    return this.menus.insert(menu);
+    const created = await this.menus.insert(menu);
+    await this.ports?.changed();
+    return created;
   }
 
-  async save(id: string, version: number, patch: Partial<Pick<Menu, 'title' | 'items'>>): Promise<Menu> {
+  async save(id: string, version: number, patch: Partial<Pick<Menu, 'title' | 'handle' | 'items'>>): Promise<Menu> {
     const current = await this.get(id);
+    const handle = patch.handle?.trim().toLowerCase() ?? current.handle;
+    assertHandleMayChange(current, handle);
     const next: Menu = {
       ...current,
       ...defined(patch),
       title: patch.title?.trim() ?? current.title,
+      handle,
+      items: patch.items ? await this.resolved(patch.items, current.items) : current.items,
       /**
        * The NEXT version, not the one the caller sent.
        *
@@ -113,9 +202,14 @@ export class MenuService {
       version: version + 1,
     };
     assertMenuValid(next);
+    if (handle !== current.handle && (await this.menus.takenHandles(handle)).has(handle)) {
+      throw new HandleTakenError('menu', handle, 'menu.error.handleTaken');
+    }
     // The repository decides the outcome from affected rows and throws its own
     // stale-write error, which the transport already maps to a 409.
-    return this.menus.update(next, version);
+    const saved = await this.menus.update(next, version);
+    await this.ports?.changed();
+    return saved;
   }
 }
 

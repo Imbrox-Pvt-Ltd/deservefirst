@@ -98,11 +98,13 @@ import {
   shopDrop,
   templateDrop,
   validateSubmission,
+  type LinklistRow,
   type PageType,
   type RouteMatch,
 } from '../domain';
 import {
   PageRenderer,
+  linklistsScope,
   translatedData,
   renderContentForHeader,
   money,
@@ -270,6 +272,8 @@ export interface StorefrontRequestInput {
 }
 
 export interface StorefrontOptions {
+  /** The store's menus, for `linklists`. Absent, a theme finds none. */
+  readonly linklists?: (path: string) => Promise<readonly LinklistRow[]>;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -2228,6 +2232,10 @@ export class StorefrontHandler {
        * built yet.
        */
       current_tags: null,
+      linklists: linklistsScope(
+        (await this.options.linklists?.(canonicalPath(match))) ?? [],
+        drops,
+      ),
       all_products: lookupDrop(
         {
           load: (handle) => syncOf(data.productByHandle(handle)),

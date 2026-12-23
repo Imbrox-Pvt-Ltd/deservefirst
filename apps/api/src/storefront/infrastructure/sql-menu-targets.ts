@@ -1,0 +1,172 @@
+/**
+ * Storefront · infrastructure/sql-menu-targets.ts
+ * The records a menu can point at: found by id, searched by name.
+ *
+ * One reader for the storefront and for the menu editor, so "a visitor can open
+ * this" is decided once. Its visibility rules are the storefront's own: a page
+ * and a product by status, a post also by its date and its blog, a policy by
+ * having any text.
+ * Layer: infrastructure.
+ */
+
+import type { QueryExecutor } from '../../core/list-engine';
+import type { SqlDialect } from '../../core/list-engine/dialect';
+import { Query, as, col, compare, like, or } from '../../core/query';
+import { requireStoreContext } from '../../core/tenant-context';
+import { normaliseSearchTerm, SEARCH_LIMIT } from '../domain';
+
+export type MenuTargetType = 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy';
+
+export interface MenuTarget {
+  readonly type: MenuTargetType;
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly visible: boolean;
+}
+
+type Row = Record<string, unknown>;
+
+const TABLES: Readonly<Record<MenuTargetType, { table: string; moduleId: string; path: string }>> = {
+  collection: { table: 'collections', moduleId: 'catalog', path: '/collections' },
+  product: { table: 'products', moduleId: 'catalog', path: '/products' },
+  page: { table: 'pages', moduleId: 'content', path: '/pages' },
+  blog: { table: 'blogs', moduleId: 'content', path: '/blogs' },
+  article: { table: 'blog_posts', moduleId: 'content', path: '/blogs' },
+  policy: { table: 'policies', moduleId: 'content', path: '/policies' },
+};
+
+const TYPES = Object.keys(TABLES) as readonly MenuTargetType[];
+
+export class SqlMenuTargets {
+  private readonly query: Query;
+
+  constructor(
+    executor: QueryExecutor,
+    dialect: SqlDialect,
+    /** Whether the store in context has a module. */
+    private readonly hasModule: (storeId: string, moduleId: string) => Promise<boolean>,
+    private readonly now: () => Date = () => new Date(),
+  ) {
+    this.query = new Query(executor, dialect, {
+      storeScopedTables: [...TYPES.map((type) => TABLES[type].table), 'menus'],
+    });
+  }
+
+  /** Every menu of the store in context, whole. */
+  async menus(): Promise<
+    readonly { readonly handle: string; readonly title: string; readonly items: unknown }[]
+  > {
+    const storeId = String(requireStoreContext('storefront.menus').storeId);
+    if (!(await this.hasModule(storeId, 'content'))) return [];
+    const rows = await this.query
+      .table<Row>('menus')
+      .select('handle', 'title', 'items')
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => ({
+      handle: String(row.handle),
+      title: String(row.title),
+      items: typeof row.items === 'string' ? (JSON.parse(row.items) as unknown) : row.items,
+    }));
+  }
+
+  async offered(): Promise<readonly MenuTargetType[]> {
+    const storeId = String(requireStoreContext('storefront.menu-targets').storeId);
+    const [catalog, content] = await Promise.all([
+      this.hasModule(storeId, 'catalog'),
+      this.hasModule(storeId, 'content'),
+    ]);
+    return TYPES.filter((type) => (TABLES[type].moduleId === 'catalog' ? catalog : content));
+  }
+
+  /** One query per kind present, whatever the menu's size. */
+  async resolve(
+    refs: readonly { readonly type: MenuTargetType; readonly id: string }[],
+  ): Promise<ReadonlyMap<string, MenuTarget>> {
+    const found = new Map<string, MenuTarget>();
+    await Promise.all(
+      TYPES.map(async (type) => {
+        const ids = refs.filter((ref) => ref.type === type).map((ref) => ref.id);
+        if (ids.length === 0) return;
+        const rows = await this.rows(type).whereIn(column(type, 'id'), ids).get();
+        for (const row of rows) found.set(`${type}:${String(row.id)}`, this.toTarget(type, row));
+      }),
+    );
+    return found;
+  }
+
+  async search(type: MenuTargetType, term: string): Promise<readonly MenuTarget[]> {
+    if (!(await this.offered()).includes(type)) return [];
+    const query = this.rows(type).orderBy(column(type, 'title'), 'ASC').limit(SEARCH_LIMIT);
+    const wanted = normaliseSearchTerm(term);
+    if (wanted !== '') {
+      const pattern = `%${wanted}%`;
+      query.whereCondition(
+        or(like(col(column(type, 'title')), pattern), like(col(column(type, 'handle')), pattern)),
+      );
+    }
+    return (await query.get()).map((row) => this.toTarget(type, row));
+  }
+
+  private rows(type: MenuTargetType) {
+    const { table } = TABLES[type];
+    if (type === 'article') {
+      // A post's address carries its blog's handle, and a post whose blog is
+      // gone has no address at all.
+      return this.query
+        .table<Row>(table, { alias: 'a' })
+        .select(
+          as(col('a.id'), 'id'),
+          as(col('a.handle'), 'handle'),
+          as(col('a.title'), 'title'),
+          as(col('a.status'), 'status'),
+          as(col('a.published_at'), 'published_at'),
+          as(col('b.handle'), 'blog_handle'),
+        )
+        .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
+        .where('b.store_id', String(requireStoreContext('storefront.menu-targets').storeId))
+        .whereNull('b.deleted_at')
+        .whereNull('a.deleted_at');
+    }
+    const extra =
+      type === 'page' || type === 'product' ? ['status'] : type === 'policy' ? ['body'] : [];
+    return this.query
+      .table<Row>(table)
+      .select('id', 'handle', 'title', ...extra)
+      .whereNull('deleted_at');
+  }
+
+  private toTarget(type: MenuTargetType, row: Row): MenuTarget {
+    const handle = String(row.handle);
+    const { path } = TABLES[type];
+    return {
+      type,
+      id: String(row.id),
+      title: String(row.title ?? handle),
+      url: type === 'article' ? `${path}/${String(row.blog_handle)}/${handle}` : `${path}/${handle}`,
+      visible: this.visible(type, row),
+    };
+  }
+
+  private visible(type: MenuTargetType, row: Row): boolean {
+    switch (type) {
+      case 'page':
+        return row.status === 'published';
+      case 'product':
+        return row.status === 'active';
+      case 'article': {
+        if (row.status !== 'published' || !row.published_at) return false;
+        return new Date(row.published_at as string | Date).getTime() <= this.now().getTime();
+      }
+      case 'policy':
+        return String(row.body ?? '').trim() !== '';
+      default:
+        return true;
+    }
+  }
+}
+
+function column(type: MenuTargetType, name: string): string {
+  return type === 'article' ? `a.${name}` : name;
+}

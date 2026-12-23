@@ -7,5 +7,6 @@
 
 export * from './content';
 export * from './menu';
+export * from './menu-links';
 export * from './blog';
 export * from './policy';

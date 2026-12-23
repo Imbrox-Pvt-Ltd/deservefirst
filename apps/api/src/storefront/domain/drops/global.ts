@@ -65,6 +65,7 @@ export interface LinkRow {
   readonly url: string;
   readonly type?: string | null;
   readonly active?: boolean;
+  readonly current?: boolean;
   readonly children?: readonly LinkRow[];
 }
 
@@ -276,11 +277,25 @@ export const templateDrop = defineDrop<TemplateState>('template', {
   directory: (template) => template.directory ?? null,
 });
 
+/** How many further levels there are, which is what a theme picks a layout by. */
+function levelsBeneath(links: readonly LinkRow[] | undefined): number {
+  return links?.length ? 1 + Math.max(...links.map((link) => levelsBeneath(link.children))) : 0;
+}
+
+function anyBeneath(link: LinkRow, test: (child: LinkRow) => boolean): boolean {
+  return (link.children ?? []).some((child) => test(child) || anyBeneath(child, test));
+}
+
 export const linkDrop: DropFactory<LinkRow> = defineDrop<LinkRow>('link', {
   title: (link) => link.title,
-  url: (link) => link.url,
+  // Addresses inside the store follow the language this page is read in.
+  url: (link, context) =>
+    link.url.startsWith('/') ? `${context.rootPath ?? ''}${link.url}` : link.url,
   type: (link) => link.type ?? 'http_link',
   active: (link) => link.active ?? false,
+  current: (link) => link.current ?? false,
+  child_active: (link) => anyBeneath(link, (child) => child.active ?? false),
+  child_current: (link) => anyBeneath(link, (child) => child.current ?? false),
   /**
    * Child links, recursively.
    *
@@ -288,7 +303,7 @@ export const linkDrop: DropFactory<LinkRow> = defineDrop<LinkRow>('link', {
    * a cycle is impossible because a menu is stored as a tree, not as edges.
    */
   links: (link, context) => dropList(linkDrop, link.children ?? [], context),
-  levels: (link) => (link.children?.length ? 1 : 0),
+  levels: (link) => levelsBeneath(link.children),
   object: () => null,
 });
 
@@ -296,6 +311,7 @@ export const linklistDrop = defineDrop<LinklistRow>('linklist', {
   handle: (list) => list.handle,
   title: (list) => list.title,
   links: (list, context) => dropList(linkDrop, list.links, context),
+  levels: (list) => levelsBeneath(list.links),
 });
 
 /**

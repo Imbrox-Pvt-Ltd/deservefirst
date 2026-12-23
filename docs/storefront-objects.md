@@ -143,15 +143,15 @@ Also answers to, for themes written elsewhere:
 
 ## `link`
 
-7 implemented, 0 pending.
+10 implemented, 0 pending.
 
-`title`, `url`, `type`, `active`, `links`, `levels`, `object`
+`title`, `url`, `type`, `active`, `current`, `child_active`, `child_current`, `links`, `levels`, `object`
 
 ## `linklist`
 
-3 implemented, 0 pending.
+4 implemented, 0 pending.
 
-`handle`, `title`, `links`
+`handle`, `title`, `links`, `levels`
 
 ## `localization`
 
