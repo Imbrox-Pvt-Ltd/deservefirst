@@ -2155,6 +2155,7 @@ export const FR: Catalogue = {
   'webhooks.field.url.help': 'Doit être en https et accessible depuis Internet.',
   'webhooks.error.notAUrl': 'Saisissez une adresse web complète, commençant par https://.',
   'webhooks.error.notHttps': 'Utilisez une adresse commençant par https://.',
+  'webhooks.error.deliveryGone': 'Cette livraison n’est plus dans la liste. Rechargez la page.',
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',

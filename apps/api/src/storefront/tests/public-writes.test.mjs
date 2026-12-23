@@ -153,8 +153,8 @@ test('the one connection the platform opens is the watched one', () => {
     .map(String)
     .filter((path) => path.endsWith('.ts') && path !== 'composition-root.ts')
     .filter((path) => /new MysqlExecutor\(/.test(read(path)));
-  // Where a store is kept. No page says.
-  assert.deepEqual(elsewhere, ['core/platform/shard-directory-store.ts']);
+  // Where a store is kept, and what the query guard found. No page says either.
+  assert.deepEqual(elsewhere.sort(), ['core/platform/isolation-findings.ts', 'core/platform/shard-directory-store.ts']);
 });
 
 test('a write reaches the resolver and the pages of the store it names', async () => {

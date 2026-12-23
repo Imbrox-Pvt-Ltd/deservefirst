@@ -2570,6 +2570,7 @@ export const EN: Catalogue = {
   'webhooks.field.url.help': 'Must be https and reachable from the internet.',
   'webhooks.error.notAUrl': 'Enter a full web address, starting with https://.',
   'webhooks.error.notHttps': 'Use an address that starts with https://.',
+  'webhooks.error.deliveryGone': 'This delivery is no longer in the list. Reload the page.',
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
