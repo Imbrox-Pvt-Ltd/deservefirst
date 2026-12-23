@@ -15,6 +15,7 @@ import type { PostRecord, SavedRevision } from '../../../../../../lib/content-ad
 import {
   allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { currentSession } from '../../../../../../lib/stores';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function BlogPostDetail({
@@ -27,7 +28,7 @@ export default async function BlogPostDetail({
   try {
     const { data: post } = await apiFetch<PostRecord>(`/content/blog_posts/${id}/detail`);
     // The rest costs its own control when it fails, never the screen.
-    const [seo, translations, revisions, blogs, authors, tags, templates, clock, rights] = await Promise.all([
+    const [seo, translations, revisions, blogs, authors, tags, templates, clock, rights, session] = await Promise.all([
       apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`).then((r) => r.data).catch(() => null),
       apiFetch<ProductTranslationsDto>(`/content/blog_posts/${id}/translations`)
         .then((r) => r.data)
@@ -36,7 +37,7 @@ export default async function BlogPostDetail({
         .then((r) => r.data)
         .catch(() => []),
       allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
-      contentRights(),
+      contentRights(), currentSession(),
     ]);
 
     return (
@@ -53,6 +54,7 @@ export default async function BlogPostDetail({
         clock={clock}
         rights={rights}
         revisions={revisions}
+        viewerId={session?.userId}
       />
     );
   } catch (error) {

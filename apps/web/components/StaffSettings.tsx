@@ -9,12 +9,16 @@
  * were nowhere in the admin at all. The rows have existed since the auth module
  * was built; nothing read them.
  *
- * Read-only, and it says so rather than offering an invite button that would
- * add a row nobody can sign in with.
+ * Somebody who manages staff gets the same people, form and rules as the
+ * organisation's own screen. Anybody else who may read this section gets the
+ * names, and no control that would only be refused.
  * Layer: web.
  */
 
 import { Badge, BlockStack, enumLabel, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+
+import type { StaffOverviewDto } from '../lib/staff-access';
+import { StaffAccess } from './staff/StaffAccess';
 
 export interface StaffMemberDto {
   readonly userId: string;
@@ -25,8 +29,22 @@ export interface StaffMemberDto {
   readonly joinedAt: string | null;
 }
 
-export function StaffSettings({ staff }: { readonly staff: readonly StaffMemberDto[] }) {
+export function StaffSettings({
+  staff,
+  overview,
+  viewerId,
+  locale,
+  storeId,
+}: {
+  readonly staff: readonly StaffMemberDto[];
+  /** Null for somebody who may not manage staff. */
+  readonly overview: StaffOverviewDto | null;
+  readonly viewerId: string;
+  readonly locale: string;
+  readonly storeId: string;
+}) {
   const t = useTranslate();
+  if (overview) return <StaffAccess overview={overview} viewerId={viewerId} locale={locale} storeId={storeId} />;
 
   return (
     <SettingsCard title={t('staff.title')}>
@@ -48,9 +66,6 @@ export function StaffSettings({ staff }: { readonly staff: readonly StaffMemberD
                     <Text as="h3" variant="headingSm">
                       {member.name ?? member.email}
                     </Text>
-                    {/* Live, unlike the organisation screen's equivalent: the
-                        staff repository has no status predicate, so a pending
-                        or revoked seat really does reach this badge. */}
                     {member.status === 'active' ? null : (
                       <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>
                     )}
@@ -63,18 +78,13 @@ export function StaffSettings({ staff }: { readonly staff: readonly StaffMemberD
                       * Every role, not the first. A seat can hold more than one
                       * and naming only one misdescribes what they can do.
                       */}
-                    {member.roles.length > 0 ? member.roles.join(' · ') : 'No role at this store'}
+                    {member.roles.length > 0 ? member.roles.join(' · ') : t('organization.users.noRole')}
                   </Text>
                 </BlockStack>
               </InlineStack>
             ))}
           </BlockStack>
         )}
-
-        <Text as="p" tone="subdued" variant="bodySm">
-          Inviting and removing staff is not part of this install yet — an invitation needs an
-          email and an acceptance, and half of that would add people who cannot sign in.
-        </Text>
       </BlockStack>
     </SettingsCard>
   );

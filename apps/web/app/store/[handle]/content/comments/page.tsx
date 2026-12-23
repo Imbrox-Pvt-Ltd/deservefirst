@@ -83,7 +83,7 @@ export default async function CommentsPage({
         connection={connection}
         posts={posts}
         views={VIEWS}
-        canManage={session?.permissions.includes('content.manage') ?? false}
+        canManage={session?.permissions.includes('content.publish') ?? false}
       />
     );
   } catch (error) {

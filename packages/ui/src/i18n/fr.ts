@@ -716,8 +716,6 @@ export const FR: Catalogue = {
    * plutôt que fusionné ici (**B81-002**).
    */
   'organization.error.title': 'L’enregistrement a échoué',
-  'organization.users.removed.title': 'Retiré',
-  'organization.invitations.sent.title': 'Invitation envoyée',
   'page.sanitised.title': 'Une partie du balisage a été retirée',
   'products.archive.failed.title': 'Impossible d’archiver',
   'page.seo.error': 'L’enregistrement a échoué',
@@ -1897,6 +1895,140 @@ export const FR: Catalogue = {
   'staff.subtitle':
     'Les personnes disposant d’un identifiant pour cette boutique. Ce que chacune peut faire découle de ses rôles.',
   'staff.empty': 'Personne n’a encore reçu l’accès à cette boutique.',
+  'staff.noStore':
+    'Aucun accès à une boutique',
+  'staff.noStore.help':
+    'Cette personne a un compte ici, mais ne peut entrer dans aucune boutique. Donnez-lui un accès, ou retirez-la.',
+  'staff.wholeOrganization':
+    'Toute l’organisation',
+  'staff.inStore':
+    '{store} : {role}',
+  'staff.give':
+    'Donner un accès',
+  'staff.change':
+    'Modifier l’accès',
+  'staff.removeStore':
+    'Retirer de la boutique',
+  'staff.removeStore.label':
+    'Retirer {name} de {store}',
+  'staff.removeStore.title':
+    'Retirer {name} de {store} ?',
+  'staff.removeStore.body':
+    'Cette personne perd immédiatement l’accès à cette boutique et en est déconnectée. Ses autres boutiques ne changent pas.',
+  'staff.removeStore.done':
+    '{name} ne peut plus entrer dans {store}.',
+  'staff.remove.title':
+    'Retirer {name} ?',
+  'staff.remove.body':
+    'Cette personne perd immédiatement l’accès à toutes les boutiques de cette organisation et est déconnectée partout. Ce qu’elle a écrit est conservé.',
+  'staff.withdrawn':
+    'L’invitation envoyée à {email} a été retirée. Son lien ne fonctionne plus.',
+  'staff.access.title':
+    'Accès de {name}',
+  'staff.access.save':
+    'Enregistrer l’accès',
+  'staff.access.saved':
+    'L’accès de {name} a été enregistré.',
+  'staff.access.replaces':
+    'Le rôle remplace celui que cette personne a dans les boutiques choisies. Les autres boutiques gardent le leur.',
+  'staff.access.replacesOrganization':
+    'Cette personne peut aujourd’hui travailler dans toute l’organisation. Votre choix remplace cet accès : elle perd toutes les boutiques non cochées.',
+  'staff.access.chooseRole':
+    'Choisissez un rôle',
+  'staff.access.organizationRole':
+    '{role} (toute l’organisation)',
+  'staff.access.organization.title':
+    'Ce rôle couvre toute l’organisation',
+  'staff.access.organization.body':
+    'Il s’applique à toutes les boutiques, y compris celles ouvertes plus tard, et donne accès aux paramètres de l’organisation.',
+  'staff.access.organization.confirm':
+    'Donner accès à toute l’organisation',
+  'staff.access.stores':
+    'Boutiques accessibles',
+  'staff.access.stores.help':
+    'Cette personne ne peut entrer que dans les boutiques cochées. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.allStores':
+    'Tout sélectionner',
+  'staff.role.blog-author':
+    'Auteur du blog',
+  'staff.role.blog-author.help':
+    'Rédige et modifie des pages et des articles, et ajoute des images. Ne peut ni publier, ni modérer les commentaires.',
+  'staff.role.content-editor':
+    'Éditeur de contenu',
+  'staff.role.content-editor.help':
+    'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+  'staff.error.notManager':
+    'Vous ne gérez pas l’équipe ici.',
+  'staff.error.role':
+    'Choisissez ce que cette personne pourra faire.',
+  'staff.error.reachesOrganization':
+    'Le rôle {role} couvre toute l’organisation. Confirmez-le, ou choisissez un autre rôle.',
+  'staff.error.stores':
+    'Choisissez au moins une boutique.',
+  'staff.error.organizationNotYours':
+    'Seule une personne qui gère toute l’organisation peut donner cet accès.',
+  'staff.error.storeNotYours':
+    'Vous ne pouvez modifier l’accès qu’aux boutiques dont vous gérez l’équipe.',
+  'staff.error.roleAboveYou':
+    'Le rôle {role} permet plus que ce que vous pouvez faire : vous ne pouvez pas le donner.',
+  'staff.error.personAboveYou':
+    'Cette personne peut faire plus que vous : vous ne pouvez pas modifier son accès.',
+  'staff.error.self':
+    'Vous ne pouvez pas modifier votre propre accès. Demandez à une autre personne qui administre la boutique.',
+  'staff.error.notHere':
+    'Cette personne ne travaille plus ici. Rechargez la page.',
+  'staff.error.holdsOrganization':
+    'Le rôle de cette personne couvre toute l’organisation. Utilisez « Modifier l’accès » pour choisir ses boutiques.',
+  'staff.error.email':
+    'Saisissez l’adresse e-mail à inviter.',
+  'staff.error.alreadyHere':
+    'Cette personne travaille déjà ici. Modifiez plutôt son accès dans la liste.',
+  'staff.error.alreadyInvited':
+    'Cette personne a déjà été invitée. Retirez d’abord l’invitation pour en envoyer une nouvelle.',
+  'staff.error.notSent':
+    'L’invitation n’a pas pu être envoyée : personne n’a été invité. Vérifiez l’adresse et réessayez.',
+  'staff.error.notWaiting':
+    'Cette invitation n’attend plus de réponse. Rechargez la page.',
+  'organization.roles.error.heldInStores':
+    'Ce rôle est donné dans certaines boutiques : il ne peut pas couvrir toute l’organisation. Créez un autre rôle pour cela.',
+  'invitation.error.passwordWeak':
+    'Ce mot de passe est trop facile à deviner. Utilisez au moins 12 caractères, sans mot courant ni votre adresse e-mail.',
+  'invitation.opens.stores':
+    'Vous pourrez entrer dans {stores} avec le rôle : {role}.',
+  'invitation.opens.organization':
+    'Vous pourrez entrer dans toutes les boutiques de cette organisation avec le rôle : {role}.',
+  'account.title':
+    'Votre compte',
+  'account.name.title':
+    'Votre nom',
+  'account.name.help':
+    'Affiché aux lecteurs comme auteur de ce que vous publiez. Votre adresse e-mail n’est jamais affichée.',
+  'account.name.save':
+    'Enregistrer le nom',
+  'account.name.saved':
+    'Votre nom a été enregistré.',
+  'account.language':
+    'Langue',
+  'account.language.help':
+    'La langue de l’administration, pour vous seulement. Elle s’applique immédiatement.',
+  'account.language.saved':
+    'Votre langue a été enregistrée.',
+  'account.error.firstName':
+    'Saisissez votre prénom.',
+  'account.error.nameTooLong':
+    'Utilisez {max} caractères au maximum.',
+  'account.error.nameIsEmail':
+    'Les lecteurs voient ce nom : il ne peut pas être une adresse e-mail.',
+  'account.error.locale':
+    'Choisissez une langue de la liste.',
+  'blogPost.author.email':
+    'Les lecteurs voient l’auteur : il ne peut pas être une adresse e-mail.',
+  'cms.author.addYourName':
+    'Ajoutez votre nom',
+  'cms.author.addYourName.why':
+    'Ajoutez votre nom. En attendant, les lecteurs voient le nom de la boutique comme auteur.',
+  'cms.author.unnamed':
+    'Collègue sans nom',
   'storeSettings.notifications': 'Notifications',
   'storeSettings.resetInherited': 'Rétablir la valeur héritée',
   'storeSettings.saveFailed': 'Impossible d’enregistrer',
@@ -2351,20 +2483,14 @@ export const FR: Catalogue = {
   'organization.entities.none': 'Aucune entité',
 
   // Organisation — les personnes qui y ont un accès
-  'organization.users.description':
-    'Toute personne ayant un accès dans cette organisation. Quelqu’un qui peut atteindre trois boutiques est une seule personne ici, et non trois lignes.',
-  'organization.users.empty': 'Personne n’a encore d’accès dans cette organisation.',
   'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
   'organization.users.noRole': 'Aucun rôle',
-  'organization.users.stores.one': '1 boutique',
-  'organization.users.stores.many': '{count} boutiques',
   /**
    * Le sujet est une personne : la phrase ne porte donc aucun participe accordé
    * (« n’a plus accès » et non « a été retiré·e »).
    */
   'organization.users.removed.body':
     '{name} n’a plus accès, et toute session ouverte a été fermée.',
-  'organization.users.remove.failed': 'Impossible de retirer cette personne.',
 
   // Organisation — invitations
   'organization.invitations.description':
@@ -2374,10 +2500,6 @@ export const FR: Catalogue = {
   'organization.invitations.sent.body':
     'Nous avons écrit à {email}. Cette personne apparaîtra parmi vos collègues dès qu’elle aura accepté.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
-  'organization.invitations.noRoles':
-    'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',
-  'organization.invitations.oneRole':
-    'Cette organisation n’a qu’un seul rôle, et il permet de gérer l’organisation. Tant qu’il n’existe pas de rôles plus restreints, toute personne que vous invitez pourra faire tout ce que vous faites.',
   /**
    * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
    * choisi un genre pour elle, donc la phrase s’accorde avec l’invitation.
@@ -2386,8 +2508,6 @@ export const FR: Catalogue = {
   'organization.invitations.withdrawn': 'Invitation retirée',
   'organization.invitations.withdraw': 'Retirer',
   'organization.invitations.invitedBy': 'invitation envoyée par {name}',
-  'organization.invitations.failed': 'Impossible d’envoyer cette invitation.',
-  'organization.invitations.withdraw.failed': 'Impossible de retirer cette invitation.',
 
   // Organisation — ce qui n’existe pas encore
   'organization.missing.body':

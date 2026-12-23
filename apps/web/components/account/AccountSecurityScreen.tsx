@@ -26,7 +26,7 @@ export function AccountSecurityScreen({ mfaEnabled }: { mfaEnabled: boolean }) {
   const t = useTranslate();
 
   return (
-    <Page title={t('page.security')} subtitle={t('page.security.sub')} narrowWidth>
+    <Page title={t('page.security')} subtitle={t('page.security.sub')} narrowWidth backAction={{ content: t('account.title'), url: '/account' }}>
       <TwoStepSettings enabled={mfaEnabled} />
     </Page>
   );

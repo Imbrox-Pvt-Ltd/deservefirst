@@ -134,7 +134,8 @@ export function ContentIndex({
       </Link>
     ),
     blogId: (row: ContentRow) => blogs.find((blog) => blog.id === row.blogId)?.title ?? '—',
-    authorName: (row: ContentRow) => String(row.authorName ?? row.author ?? '') || '—',
+    authorName: (row: ContentRow) => 
+      String(row.authorName ?? row.author ?? '') || (row.authorUserId ? t('cms.author.unnamed') : '—'),
     status: (row: ContentRow) => {
       const promised = (kind === 'post' ? row.publishedAt : row.scheduledAt) as string | null;
       const future = Boolean(promised) && new Date(promised!).getTime() > now;

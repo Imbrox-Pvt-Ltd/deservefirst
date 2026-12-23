@@ -21,7 +21,9 @@ import { useState, useTransition } from 'react';
 
 import { AuthShell, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { acceptInvitation } from '../app/actions/auth';
+import { joinByInvitation, type InvitationOffer } from '../app/actions/account';
+import { roleLabel } from '../lib/staff-access';
+import { PersonNameFields } from './auth/PersonNameFields';
 import { useAuthForm } from './auth/use-auth-form';
 
 export function AcceptInvitation({
@@ -29,6 +31,7 @@ export function AcceptInvitation({
   organizationName,
   email,
   needsPassword,
+  offer,
   brandName,
 }: {
   readonly token: string;
@@ -36,10 +39,14 @@ export function AcceptInvitation({
   readonly email: string | null;
   /** False for somebody who already has an account — they are not asked again. */
   readonly needsPassword: boolean;
+  /** The stores and role behind the link, when they could be read. */
+  readonly offer: InvitationOffer | null;
   readonly brandName: string;
 }) {
   const router = useRouter();
   const t = useTranslate();
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [pending, startTransition] = useTransition();
@@ -63,7 +70,9 @@ export function AcceptInvitation({
         return;
       }
 
-      const joined = await form.ask(() => acceptInvitation(token, needsPassword ? password : undefined));
+      const joined = await form.ask(() =>
+        joinByInvitation({ token, ...(needsPassword ? { password, firstName, lastName } : {}) }),
+      );
       if (joined) router.push('/lookup');
     });
 
@@ -95,8 +104,24 @@ export function AcceptInvitation({
           </Text>
         ) : null}
 
+        {offer?.role && (offer.wholeOrganization || offer.storeNames.length > 0) ? (
+          <Text as="p" variant="bodyMd">
+            {t(offer.wholeOrganization ? 'invitation.opens.organization' : 'invitation.opens.stores', {
+              stores: offer.storeNames.join(', '),
+              role: roleLabel(t, offer.role),
+            })}
+          </Text>
+        ) : null}
+
         {needsPassword ? (
           <>
+            <PersonNameFields
+              firstName={firstName}
+              lastName={lastName}
+              disabled={pending}
+              onFirstName={setFirstName}
+              onLastName={setLastName}
+            />
             <TextField
               label={t('auth.field.password')}
               type="password"
@@ -132,7 +157,7 @@ export function AcceptInvitation({
           size="large"
           fullWidth
           loading={pending}
-          disabled={needsPassword && (password === '' || confirm === '')}
+          disabled={needsPassword && (firstName.trim() === '' || password === '' || confirm === '')}
           onClick={submit}
         >
           {form.submitLabel(needsPassword ? 'invitation.setPassword' : 'invitation.accept')}

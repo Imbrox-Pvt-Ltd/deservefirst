@@ -36,6 +36,7 @@ import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
 import { CustomDataSettings } from './CustomDataSettings';
+import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
 import { InstalledApps } from './InstalledApps';
@@ -81,6 +82,11 @@ export interface StoreSettingsProps {
   readonly canApproveCharges: boolean;
   readonly policies: readonly PolicyDto[];
   readonly staff: readonly StaffMemberDto[];
+  /** Null for somebody who may not manage staff. */
+  readonly staffOverview: StaffOverviewDto | null;
+  readonly viewerId: string;
+  readonly locale: string;
+  readonly storeId: string;
   readonly locations: readonly LocationSettingsDto[];
   /** From the store profile's own list, so both screens offer the same set. */
   readonly countries: readonly { value: string; label: string }[];
@@ -188,6 +194,10 @@ export function StoreSettings({
   effective,
   policies,
   staff,
+  staffOverview,
+  viewerId,
+  locale,
+  storeId,
   locations,
   countries,
   definitionCount,
@@ -373,7 +383,9 @@ export function StoreSettings({
         <InstalledApps handle={handle} installed={installedApps} canManage={canManageApps} />
       ) : null}
 
-      {section === 'organization-account' ? <StaffSettings staff={staff} /> : null}
+      {section === 'organization-account' ? (
+        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} locale={locale} storeId={storeId} />
+      ) : null}
 
       {section === 'organization-account' ? (
         <PartnerAccessSettings
