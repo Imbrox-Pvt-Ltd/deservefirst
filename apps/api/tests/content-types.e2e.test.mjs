@@ -16,7 +16,7 @@ import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
 const THERE = 'seed-store-in';
@@ -86,6 +86,7 @@ const newEntry = (definitionId, name, more = {}, call = owner) =>
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_ctypes', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   pool = await createMysqlPool(api.database);
   query = new Query(new MysqlExecutor({ pool }), mysqlDialect, { storeScopedTables: [] });
   owner = await signIn('dev@acme.test', HERE);

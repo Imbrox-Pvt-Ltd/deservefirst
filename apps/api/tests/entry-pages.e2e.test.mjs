@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
 const THERE = 'seed-store-in';
@@ -51,6 +51,7 @@ const said = (html, type) => jsonLd(html).find((one) => one['@type'] === type);
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_epages', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   ask = askerOf(api);
   owner = await merchantOf(ask, { storeId: HERE });
   for (const storeId of [THERE, HERE]) {
@@ -271,8 +272,6 @@ test('menus lead to a list and to an entry, for as long as a visitor could', { s
 
 test('the admin names ten types with pages, and then all of them', { skip }, async () => {
   const rows = async () => (await ok('GET', '/platform/navigation?shell=store')).filter(({ parentId, position }) => parentId === 'content' && position < 0);
-  // This database outlives a run, and the menu goes by name.
-  for (const { path, label } of await rows()) if (label.startsWith('Aa ')) await ok('DELETE', `/content/metaobject-definitions/${path.split('/').at(-1)}?entries=0`);
   for (let n = 0; n < 11; n += 1) await typeOf(`aa_${n}_${run}`, `Aa ${String(n).padStart(2, '0')}`, RECIPE);
   assert.deepEqual((await rows()).map(({ label }) => label).slice(0, 2), ['Aa 00', 'Aa 01']);
   assert.equal((await rows()).length, 10);

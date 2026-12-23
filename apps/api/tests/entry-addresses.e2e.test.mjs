@@ -15,7 +15,7 @@ import { createMysqlPool, MysqlExecutor } from '../dist/core/database/mysql-exec
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { EntryAddressMoves } from '../dist/storefront/infrastructure/entry-address-moves.js';
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
 const here = 'acme-us.localhost';
@@ -76,6 +76,7 @@ const rulesFrom = async (address) =>
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_eaddr', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   pool = await createMysqlPool(api.database);
   ask = askerOf(api);
   owner = await merchantOf(ask, { storeId: HERE });

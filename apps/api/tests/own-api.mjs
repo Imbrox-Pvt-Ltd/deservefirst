@@ -95,3 +95,16 @@ export async function runApi(database, extra = {}) {
     },
   };
 }
+
+/** A store may have 128 content types, and a suite's database outlives a run: the types of earlier runs go. */
+export async function forgetContentTypes(api) {
+  const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+  const pool = await createMysqlPool(api.database);
+  try {
+    for (const table of ['metaobject_entries', 'metaobject_definitions']) {
+      await pool.query(`UPDATE ${table} SET deleted_at = NOW() WHERE deleted_at IS NULL`);
+    }
+  } finally {
+    await pool.end();
+  }
+}
