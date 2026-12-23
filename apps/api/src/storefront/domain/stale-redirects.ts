@@ -48,7 +48,9 @@ export type RedirectTarget =
    * whole stale column in English because nothing above this could look these
    * up. Same move as `Banner`'s `wordKey` (§4.9.4).
    */
-  | { readonly kind: 'unverifiable'; readonly whyKey: StaleReason };
+  | { readonly kind: 'unverifiable'; readonly whyKey: StaleReason }
+  /** No page of any kind answers there, whatever the store contains. */
+  | { readonly kind: 'nowhere' };
 
 /**
  * Every sentence this report can say to a merchant, as keys.
@@ -70,7 +72,19 @@ export type StaleReason =
   | 'redirect.stale.noBlogHandle'
   | 'redirect.stale.noArticleHandle'
   | 'redirect.stale.policyAlwaysPublished'
-  | 'redirect.stale.pathNotChecked';
+  | 'redirect.stale.pathNotChecked'
+  | 'redirect.stale.pathMissing';
+
+/** Answered by the platform itself, before any page is matched. */
+const PLATFORM_PATHS: readonly string[] = [
+  'account',
+  'assets',
+  'checkout',
+  'localization',
+  'recommendations',
+  'robots.txt',
+  'variants',
+];
 
 export function redirectTargetOf(to: string): RedirectTarget {
   /**
@@ -117,15 +131,22 @@ export function redirectTargetOf(to: string): RedirectTarget {
       return match.handle && match.parentHandle
         ? { kind: 'article', blogHandle: match.parentHandle, handle: match.handle }
         : { kind: 'unverifiable', whyKey: 'redirect.stale.noArticleHandle' };
-    default:
+    case '404': {
       /**
-       * Index, search, cart, account, and anything the router calls 404.
+       * The router's 404 is the visitor's 404: the storefront renders the
+       * theme's "not found" page for every path it does not match, so a rule
+       * leading to one never works. This was reported as "not checked", on the
+       * belief that a theme template could serve `/tools`. None can.
        *
-       * A 404 pageType here does NOT mean the target is broken — it means the
-       * path is not one of the five shapes that name a record, e.g. `/tools`
-       * served by a theme template. Treating "I do not recognise it" as "it is
-       * broken" is the failure mode that would make this column noise.
+       * Except a path the platform answers before routing.
        */
+      const first = path.split('/').find((segment) => segment !== '') ?? '';
+      return PLATFORM_PATHS.includes(first) || /^sitemap[_.]/.test(first)
+        ? { kind: 'unverifiable', whyKey: 'redirect.stale.pathNotChecked' }
+        : { kind: 'nowhere' };
+    }
+    default:
+      // Index, search and cart always answer.
       return { kind: 'unverifiable', whyKey: 'redirect.stale.pathNotChecked' };
   }
 }
@@ -146,6 +167,8 @@ export function missingTargetReason(target: RedirectTarget): StaleReason {
       return 'redirect.stale.blogMissing';
     case 'article':
       return 'redirect.stale.articleMissing';
+    case 'nowhere':
+      return 'redirect.stale.pathMissing';
     case 'unverifiable':
       return target.whyKey;
   }

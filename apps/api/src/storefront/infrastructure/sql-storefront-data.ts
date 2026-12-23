@@ -65,7 +65,9 @@ import {
   allProductsCollection,
   isAllProducts,
   isRequestToken,
+  recordsPerSitemap,
   type SeoOwnerTable,
+  type SitemapSummary,
 } from '../domain';
 import type {
   ProductTranslationRow,
@@ -111,6 +113,17 @@ interface Row extends Record<string, unknown> {}
  * pages and wrong totals. The rule is the same one; this is where it has to be
  * enforced.
  */
+/** Which records one sitemap file holds. */
+interface SitemapSlice {
+  readonly limit: number;
+  readonly offset: number;
+}
+
+function sliceFor(page: number, locales: readonly string[]): SitemapSlice {
+  const limit = recordsPerSitemap(locales.length);
+  return { limit, offset: (Math.max(1, page) - 1) * limit };
+}
+
 /** A column that is present but blank is the same as absent, for SEO. */
 function textOrNull(value: unknown): string | null {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -165,6 +178,7 @@ export class SqlStorefrontData implements StorefrontData {
         'blog_posts_seo',
         'blog_posts_tags',
         'blogs',
+        'blogs_seo',
         'collections',
         'collections_seo',
         'locations',
@@ -775,6 +789,34 @@ export class SqlStorefrontData implements StorefrontData {
       .then((rows) => rows.map(toArticle)) as unknown as readonly ArticleRow[];
   }
 
+  /** A blog's newest live posts with their tags, for its feed. */
+  async feedArticles(blogId: string, limit: number): Promise<readonly ArticleRow[]> {
+    const rows = await this.query
+      .table<Row>('blog_posts')
+      .where('blog_id', blogId)
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(limit)
+      .get();
+    if (rows.length === 0) return [];
+
+    const tagRows = await this.query
+      .table<Row>('blog_posts_tags')
+      .select('owner_id', 'tag')
+      .whereIn('owner_id', rows.map((row) => String(row.id)))
+      .orderBy('tag', 'ASC')
+      .get();
+    const byPost = new Map<string, string[]>();
+    for (const row of tagRows) {
+      const owner = String(row.owner_id);
+      byPost.set(owner, [...(byPost.get(owner) ?? []), String(row.tag)]);
+    }
+    return rows.map((row) => ({ ...toArticle(row), tags: byPost.get(String(row.id)) ?? [] }));
+  }
+
   articleCountOfBlog(blogId: string): number {
     /**
      * The same predicate as the list, including the date.
@@ -871,9 +913,10 @@ export class SqlStorefrontData implements StorefrontData {
     const at = rows.findIndex((row) => String(row.id) === articleId);
     if (at === -1) return { previous: null, next: null };
 
-    // The list is newest first, so the NEWER neighbour is the earlier index.
-    const next = at > 0 ? rows[at - 1] : undefined;
-    const previous = at + 1 < rows.length ? rows[at + 1] : undefined;
+    // Newest first, and `next` reads on down it: the next post is the OLDER
+    // one, as themes written for the reference product expect.
+    const previous = at > 0 ? rows[at - 1] : undefined;
+    const next = at + 1 < rows.length ? rows[at + 1] : undefined;
     return {
       previous: previous ? toArticle(previous) : null,
       next: next ? toArticle(next) : null,
@@ -2385,12 +2428,20 @@ export class SqlStorefrontData implements StorefrontData {
         return this.query.table<Row>('pages_seo').select(...columns).where('owner_id', ownerId).first();
       case 'blog_posts':
         return this.query.table<Row>('blog_posts_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'blogs':
+        return this.query.table<Row>('blogs_seo').select(...columns).where('owner_id', ownerId).first();
     }
   }
 
-  async sitemapEntries(kind: string): Promise<readonly SitemapEntry[]> {
+  async sitemapEntries(
+    kind: string,
+    page = 1,
+    /** The host this store canonically answers on, when it has its own. */
+    host?: string,
+  ): Promise<readonly SitemapEntry[]> {
     const shop = await this.shop();
-    const origin = `https://${shop.domain}`;
+    const origin = `https://${host ?? shop.domain}`;
+    const slice = sliceFor(page, shop.enabledLocales ?? []);
 
     /**
      * One query per kind rather than a union.
@@ -2412,11 +2463,11 @@ export class SqlStorefrontData implements StorefrontData {
          * distrust it. `shop.enabledLocales` is already folded, ordered and
          * free of blanks — the language switcher reads the same list.
          */
-        return this.productUrls(origin, shop.enabledLocales ?? []);
+        return this.productUrls(origin, shop.enabledLocales ?? [], slice);
       case 'collection':
-        return this.collectionUrls(origin, shop.enabledLocales ?? []);
+        return this.collectionUrls(origin, shop.enabledLocales ?? [], slice);
       case 'page':
-        return this.pageUrls(origin, shop.enabledLocales ?? []);
+        return this.pageUrls(origin, shop.enabledLocales ?? [], slice);
       case 'index':
         return [{ loc: `${origin}/`, priority: 1.0, changefreq: 'daily' }];
       /**
@@ -2429,12 +2480,145 @@ export class SqlStorefrontData implements StorefrontData {
        * post 404s, so listing one would be pointing a crawler at a 404.
        */
       case 'article':
-        return this.articleUrls(origin, shop.enabledLocales ?? []);
+        return this.articleUrls(origin, shop.enabledLocales ?? [], slice);
       case 'blog':
-        return this.blogUrls(origin, shop.enabledLocales ?? []);
+        return this.blogUrls(origin, shop.enabledLocales ?? [], slice);
       default:
         return [];
     }
+  }
+
+  /**
+   * How many files one kind needs, and when anything in it last changed.
+   *
+   * The same conditions as the lists, through the same builders: an index that
+   * counted differently would advertise a file that is empty, or leave the
+   * last records out of every file.
+   */
+  async sitemapSummary(kind: string): Promise<SitemapSummary> {
+    if (kind === 'index') return { pages: 1, lastmod: null };
+    const table = this.sitemapQuery(kind);
+    if (!table) return { pages: 0, lastmod: null };
+
+    const locales = (await this.shop()).enabledLocales ?? [];
+    const { query, updated } = table;
+    const row = await query.select(as(count(), 'total'), as(max(col(updated)), 'newest')).first();
+    const total = Number(row?.total ?? 0);
+    return {
+      pages: Math.ceil(total / recordsPerSitemap(locales.length)),
+      lastmod: (row?.newest as string | Date | null) ?? null,
+    };
+  }
+
+  /**
+   * What each kind lists, stated once for the files and for the index.
+   *
+   * A record its merchant hid from search engines is left out: listing it asks
+   * a crawler to fetch a page whose own head tells it to go away.
+   */
+  private sitemapQuery(kind: string) {
+    switch (kind) {
+      case 'product':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('products', { alias: 'p' })
+            .where('p.status', 'active')
+            .whereNull('p.deleted_at')
+            .whereCondition(this.listedInSearch('products')),
+        };
+      case 'collection':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('collections', { alias: 'p' })
+            .whereNull('p.deleted_at')
+            .whereCondition(this.listedInSearch('collections')),
+        };
+      case 'page':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('pages', { alias: 'p' })
+            .where('p.status', 'published')
+            .whereNull('p.deleted_at')
+            .whereCondition(this.listedInSearch('pages')),
+        };
+      case 'blog':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('blogs', { alias: 'p' })
+            .whereNull('p.deleted_at')
+            .whereCondition(this.listedInSearch('blogs')),
+        };
+      case 'article':
+        return {
+          updated: 'p.updated_at',
+          query: this.query
+            .table<Row>('blog_posts', { alias: 'p' })
+            .join('blogs', compare(col('b.id'), '=', col('p.blog_id')), 'b')
+            .where('p.status', 'published')
+            /**
+             * `published` is not the same as LIVE. A scheduled post is
+             * published with a future date and 404s until then; listing it
+             * would announce an embargoed post early.
+             */
+            .whereCondition(LIVE_ARTICLE('p'))
+            .whereNull('p.deleted_at')
+            .whereNull('b.deleted_at')
+            .whereCondition(this.listedInSearch('blog_posts')),
+        };
+      default:
+        return null;
+    }
+  }
+
+  /** No satellite row saying otherwise. The names are literals — see `seoRow`. */
+  private listedInSearch(owner: SeoOwnerTable): SqlCondition {
+    const satellite = () => {
+      switch (owner) {
+        case 'products':
+          return this.query.table('products_seo', { alias: 's' });
+        case 'collections':
+          return this.query.table('collections_seo', { alias: 's' });
+        case 'pages':
+          return this.query.table('pages_seo', { alias: 's' });
+        case 'blogs':
+          return this.query.table('blogs_seo', { alias: 's' });
+        case 'blog_posts':
+          return this.query.table('blog_posts_seo', { alias: 's' });
+      }
+    };
+    return exists(
+      satellite()
+        .select(col('s.owner_id'))
+        .whereCondition(compare(col('s.owner_id'), '=', col('p.id')))
+        .where('s.no_index', true),
+      true,
+    );
+  }
+
+  /** One kind's rows for one file, in an order that does not move between files. */
+  private async sitemapRows(kind: string, slice: SitemapSlice): Promise<readonly Row[]> {
+    const source = this.sitemapQuery(kind);
+    if (!source) return [];
+    return source.query
+      .select(
+        col('p.id'),
+        col('p.handle'),
+        col('p.updated_at'),
+        ...(kind === 'article' ? [col('p.blog_id'), as(col('b.handle'), 'blog_handle')] : []),
+      )
+      /**
+       * By id, not by date. Editing a post while a crawler is between file one
+       * and file two would otherwise move a row across the boundary, and the
+       * crawler would see one post twice and another not at all.
+       */
+      .orderBy('p.id', 'ASC')
+      .limit(slice.limit)
+      .offset(slice.offset)
+      .get();
   }
 
   /**
@@ -2449,34 +2633,9 @@ export class SqlStorefrontData implements StorefrontData {
   private async articleUrls(
     origin: string,
     locales: readonly string[],
+    slice: SitemapSlice,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.query
-      .table<Row>('blog_posts', { alias: 'p' })
-      .select(
-        col('p.id'),
-        col('p.handle'),
-        col('p.blog_id'),
-        as(col('b.handle'), 'blog_handle'),
-        col('p.updated_at'),
-      )
-      .join('blogs', compare(col('b.id'), '=', col('p.blog_id')), 'b')
-      .where('p.status', 'published')
-      /**
-       * `published` is not the same as LIVE, and a sitemap is the worst place
-       * to confuse them.
-       *
-       * A post can be published with a future `published_at` — scheduled — and
-       * the storefront 404s it until that moment. Listing one here would hand a
-       * crawler a URL that answers 404 today and announce an embargoed post
-       * early. `article-visibility.test.mjs` caught this the moment the query
-       * was written, which is what it exists for.
-       */
-      .whereCondition(LIVE_ARTICLE('p'))
-      .whereNull('p.deleted_at')
-      .whereNull('b.deleted_at')
-      .orderBy('p.updated_at', 'DESC')
-      .limit(50000)
-      .get();
+    const rows = await this.sitemapRows('article', slice);
 
     /**
      * BOTH segments now resolve per language (**B62-004**).
@@ -2518,14 +2677,9 @@ export class SqlStorefrontData implements StorefrontData {
   private async blogUrls(
     origin: string,
     locales: readonly string[],
+    slice: SitemapSlice,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.query
-      .table<Row>('blogs')
-      .select('id', 'handle', 'updated_at')
-      .whereNull('deleted_at')
-      .orderBy('updated_at', 'DESC')
-      .limit(50000)
-      .get();
+    const rows = await this.sitemapRows('blog', slice);
 
     const translated = await this.translatedHandlesOf('blogs_translations', rows, locales);
     return localisedSitemapEntries(rows, translated, origin, '/blogs/', locales, 0.5);
@@ -2555,15 +2709,9 @@ export class SqlStorefrontData implements StorefrontData {
   private async productUrls(
     origin: string,
     locales: readonly string[],
+    slice: SitemapSlice,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.query
-      .table<Row>('products')
-      .select('id', 'handle', 'updated_at')
-      .whereNull('deleted_at')
-      .where('status', 'active')
-      .orderBy('updated_at', 'DESC')
-      .limit(50000)
-      .get();
+    const rows = await this.sitemapRows('product', slice);
 
     /**
      * Every translated address in one query, not one per product.
@@ -2592,14 +2740,9 @@ export class SqlStorefrontData implements StorefrontData {
   private async collectionUrls(
     origin: string,
     locales: readonly string[],
+    slice: SitemapSlice,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.query
-      .table<Row>('collections')
-      .select('id', 'handle', 'updated_at')
-      .whereNull('deleted_at')
-      .orderBy('updated_at', 'DESC')
-      .limit(50000)
-      .get();
+    const rows = await this.sitemapRows('collection', slice);
 
     const translated = await this.translatedHandlesOf('collections_translations', rows, locales);
     return localisedSitemapEntries(rows, translated, origin, '/collections/', locales, 0.8);
@@ -2621,15 +2764,9 @@ export class SqlStorefrontData implements StorefrontData {
   private async pageUrls(
     origin: string,
     locales: readonly string[],
+    slice: SitemapSlice,
   ): Promise<readonly SitemapEntry[]> {
-    const rows = await this.query
-      .table<Row>('pages')
-      .select('id', 'handle', 'updated_at')
-      .whereNull('deleted_at')
-      .where('status', 'published')
-      .orderBy('updated_at', 'DESC')
-      .limit(50000)
-      .get();
+    const rows = await this.sitemapRows('page', slice);
 
     const translated = await this.translatedHandlesOf('pages_translations', rows, locales);
     return localisedSitemapEntries(rows, translated, origin, '/pages/', locales, 0.5);
@@ -2739,30 +2876,6 @@ export class SqlStorefrontData implements StorefrontData {
           .get();
     }
   }
-
-  private async urlsFrom(
-    table: string,
-    prefix: string,
-    origin: string,
-    published: readonly SqlCondition[],
-    priority: number,
-  ): Promise<readonly SitemapEntry[]> {
-    const query = this.query
-      .table<Row>(table)
-      .select('handle', 'updated_at')
-      .whereNull('deleted_at')
-      .orderBy('updated_at', 'DESC')
-      .limit(50000);
-
-    for (const condition of published) query.whereCondition(condition);
-    const rows = await query.get();
-
-    return rows.map((row) => ({
-      loc: `${origin}${prefix}${String(row.handle)}`,
-      lastmod: row.updated_at as string | null,
-      priority,
-    }));
-  }
 }
 
 /**
@@ -2862,6 +2975,7 @@ function toBlog(row: Row): BlogRow {
     handle: String(row.handle),
     title: String(row.title),
     commentPolicy: row.comment_policy as string | null,
+    updatedAt: row.updated_at as string | null,
   };
 }
 

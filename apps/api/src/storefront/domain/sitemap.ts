@@ -21,6 +21,26 @@
 /** The protocol's ceiling. Not a preference. */
 export const MAX_URLS_PER_SITEMAP = 50_000;
 
+/**
+ * How many URLs one file of ours carries.
+ *
+ * Far below the protocol's count on purpose, because the other limit is 50 MB
+ * and each URL repeats an alternate per language: a shop in twenty languages
+ * passes the size limit long before the count.
+ */
+export const URLS_PER_SITEMAP = 5_000;
+
+/** Records per file, when each record is listed once per language. */
+export function recordsPerSitemap(locales: number): number {
+  return Math.max(1, Math.floor(URLS_PER_SITEMAP / Math.max(1, locales)));
+}
+
+/** What the index needs to know about one kind without listing it. */
+export interface SitemapSummary {
+  readonly pages: number;
+  readonly lastmod: string | Date | null;
+}
+
 export interface SitemapEntry {
   /** Absolute URL. */
   readonly loc: string;

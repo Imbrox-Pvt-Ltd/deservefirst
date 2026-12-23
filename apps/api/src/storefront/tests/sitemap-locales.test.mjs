@@ -207,7 +207,7 @@ test('the product query is still scoped and still skips drafts', async () => {
   const { seen } = await run(['en', 'fr-CA']);
 
   assert.match(seen[1].sql, /`deleted_at` IS NULL/);
-  assert.deepEqual(seen[1].parameters, [STORE, 'active', 50000], 'and it is bounded');
+  assert.deepEqual(seen[1].parameters, [STORE, 'active', STORE, true, 2500, 0], 'bounded to one file, hidden records looked up in this store');
 });
 
 // --- collections, the same file one entity along (B59-004) -------------------
@@ -293,7 +293,7 @@ test('collections are not filtered by a status they do not have', async () => {
 
   assert.ok(!seen[1].sql.includes('status'), seen[1].sql);
   assert.match(seen[1].sql, /`deleted_at` IS NULL/);
-  assert.deepEqual(seen[1].parameters, [STORE, 50000]);
+  assert.deepEqual(seen[1].parameters, [STORE, STORE, true, 2500, 0]);
 });
 
 test('the translated collection handles come back in one query, published only', async () => {
@@ -401,7 +401,7 @@ test('an UNPUBLISHED page is listed in no language at all', async () => {
    */
   const { seen } = await runPages(['en', 'fr-CA']);
 
-  assert.deepEqual(seen[1].parameters, [STORE, 'published', 50000]);
+  assert.deepEqual(seen[1].parameters, [STORE, 'published', STORE, true, 2500, 0]);
   assert.match(seen[1].sql, /`deleted_at` IS NULL/);
 });
 
@@ -689,7 +689,7 @@ test('a blog is not filtered by a publication rule it does not have', async () =
 
   assert.ok(!seen[1].sql.includes('status'), seen[1].sql);
   assert.match(seen[1].sql, /`deleted_at` IS NULL/);
-  assert.deepEqual(seen[1].parameters, [STORE, 50000]);
+  assert.deepEqual(seen[1].parameters, [STORE, STORE, true, 2500, 0]);
 });
 
 test('the translated blog handles come back in one query, published only', async () => {

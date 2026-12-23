@@ -15,3 +15,4 @@ export * from './messages.controller';
 export * from './domains.controller';
 
 export * from './redirects.controller';
+export * from './preferences.controller';

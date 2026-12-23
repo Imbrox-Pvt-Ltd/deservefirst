@@ -8,6 +8,10 @@
 export const CONTENT_EVENTS = {
   pagePublished: 'content.page.published',
   pageUnpublished: 'content.page.unpublished',
+  /** `{ postId, handle, previousHandle, blogId, previousBlogId, createRedirect }` — moves leave a 301. */
+  blogPostUpdated: 'content.blog_post.updated',
+  /** `{ blogId, handle, previousHandle, createRedirect, createPostRedirects }`. */
+  blogUpdated: 'content.blog.updated',
   definitionCreated: 'content.definition.created',
 } as const;
 

@@ -34,6 +34,7 @@ export interface BlogRow {
   readonly handle: string;
   readonly title: string;
   readonly commentPolicy?: string | null;
+  readonly updatedAt?: string | Date | null;
   /**
    * The post currently being read, when this blog is in scope beside one.
    *

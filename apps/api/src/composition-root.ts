@@ -29,6 +29,9 @@ import {
   storefrontOriginFor,
 } from './storefront/domain';
 import { STOREFRONT_EVENTS } from './storefront/events';
+import type { StoreLanguages } from './storefront/domain';
+import type { RedirectTargetLookup } from './storefront/application';
+import type { StorefrontData } from './storefront/api/storefront-ports';
 import { CATALOG_EVENTS } from './modules/catalog/events';
 import { CONTENT_EVENTS } from './modules/content/events';
 import {
@@ -46,12 +49,16 @@ import {
   SqlStoreResolver,
   SqlThemeRepository,
   SqlUrlRedirects,
+  BlogAddressMoves,
+  SqlPreferences,
 } from './storefront/infrastructure';
 import {
   DomainService,
   EditorService,
   PublishService,
+  PreferencesService,
   RedirectService,
+  translatedData,
   ThemeInstallService,
   ThemeSchemas,
 } from './storefront/application';
@@ -60,6 +67,7 @@ import {
   domainsController,
   editorController,
   messagesController,
+  preferencesController,
   redirectsController,
   StorefrontHandler,
 } from './storefront/api';
@@ -1751,6 +1759,9 @@ export async function bootstrap(): Promise<Platform> {
     CATALOG_EVENTS.collectionUpdated,
     CONTENT_EVENTS.pagePublished,
     CONTENT_EVENTS.pageUnpublished,
+    CONTENT_EVENTS.blogPostUpdated,
+    CONTENT_EVENTS.blogUpdated,
+    STOREFRONT_EVENTS.preferencesUpdated,
   ] as const;
 
   for (const eventType of INVALIDATES_A_STOREFRONT) {
@@ -1787,6 +1798,62 @@ export async function bootstrap(): Promise<Platform> {
     });
     if (redirect) await urlRedirects.recordFor(envelope.storeId as string, redirect);
   });
+
+  /**
+   * The same promise for a post and for a blog (**B10-006**).
+   *
+   * A post's address needs its blog's handle, which no event carries and only a
+   * read can answer, so the working-out is a class rather than a pure function.
+   */
+  const blogAddressMoves = new BlogAddressMoves(executor, dialect, urlRedirects, async (storeId) =>
+    (await localesOf(storeId)).slice(1),
+  );
+  events.subscribe('storefront', CONTENT_EVENTS.blogPostUpdated, async (envelope) => {
+    await blogAddressMoves.postUpdated(envelope.storeId, envelope.payload);
+  });
+  events.subscribe('storefront', CONTENT_EVENTS.blogUpdated, async (envelope) => {
+    await blogAddressMoves.blogUpdated(envelope.storeId, envelope.payload);
+  });
+
+  /** How the redirects report asks what a visitor would find. */
+  const redirectTargets = (): RedirectTargetLookup => {
+    const data = new SqlStorefrontData(executor, storefrontHostSuffix, dialect);
+    let known: Promise<StoreLanguages> | null = null;
+    const languages = () =>
+      (known ??= data.shop().then((shop) => {
+        const locales = shop.enabledLocales ?? [];
+        return { locales, defaultLocale: locales[0] ?? 'en' };
+      }));
+    const lookup = (source: StorefrontData): RedirectTargetLookup => ({
+      productByHandle: (handle) => source.productByHandle(handle),
+      collectionByHandle: (handle) => source.collectionByHandle(handle),
+      pageByHandle: (handle) => source.pageByHandle(handle),
+      blogByHandle: (handle) => source.blogByHandle(handle),
+      articleByHandle: (blog, handle) => source.articleByHandle(blog, handle),
+    });
+    return {
+      ...lookup(data),
+      languages,
+      inLocale: (locale, defaultLocale) => lookup(translatedData(data, locale, defaultLocale)),
+    };
+  };
+
+  /** What a merchant set for the store as a whole, read by both sides. */
+  const preferencesFor = (storeId: string) =>
+    new PreferencesService({
+      read: () => new SqlPreferences(executor, dialect, storeId).read(),
+      write: (next) => new SqlPreferences(executor, dialect, storeId).write(next),
+      file: (id) =>
+        new FileService(
+          storeId as StoreId,
+          new SqlFileRepository(executor, storeId, dialect),
+          storageProvider,
+          (store, key) => storageUrlFor(store, key),
+        ).get(id),
+      changed: async () => {
+        await events.emit(STOREFRONT_EVENTS.preferencesUpdated, {});
+      },
+    });
 
   /**
    * What a store offers a customer at checkout.
@@ -1972,6 +2039,7 @@ export async function bootstrap(): Promise<Platform> {
         "'self'",
       ],
 
+      preferencesFor: (storeId) => preferencesFor(storeId).get(),
       pageCache,
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
@@ -2850,9 +2918,10 @@ export async function bootstrap(): Promise<Platform> {
              * merchant their link is fine when it is not. Scoped by the request
              * context like every other query here.
              */
-            new SqlStorefrontData(executor, storefrontHostSuffix, dialect),
+            redirectTargets(),
           ),
       }),
+      preferencesController({ preferencesFor }),
       editorController(editorServices as never),
       domainsController({ domains: domainServiceFor } as never),
       billingController({ billing: billingService }),

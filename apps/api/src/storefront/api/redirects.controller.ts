@@ -2,7 +2,7 @@
  * Storefront · api/redirects.controller.ts
  * Creating and removing URL redirects.
  *
- * Two endpoints, because reading is already served by the generic surface from
+ * Writes and reports only, because reading is already served by the generic surface from
  * the resource declaration — the same division as contact messages next door.
  * Writing is module-owned for a reason that is not ceremony: a rule that loops,
  * points at another host, or duplicates a source is refused by the domain, and
@@ -113,6 +113,41 @@ export function redirectsController(services: RedirectServices): ModuleControlle
       path: '/url-redirects/stale',
       permission: 'store.redirects.manage',
       handle: async () => services.redirects().stale(),
+    },
+    {
+      /** Every rule, as the file the import accepts. JSON-carried, like it. */
+      method: 'GET',
+      path: '/url-redirects/export',
+      permission: 'store.redirects.manage',
+      handle: async () => ({ csv: await services.redirects().exportCsv() }),
+    },
+    {
+      method: 'POST',
+      path: '/url-redirects/bulk-delete',
+      permission: 'store.redirects.manage',
+      handle: async (request: RouteRequest) => {
+        const ids = Array.isArray(request.body.ids) ? request.body.ids : [];
+        return services
+          .redirects()
+          .removeMany(ids.filter((id): id is string => typeof id === 'string').slice(0, 1000));
+      },
+    },
+    {
+      method: 'PUT',
+      path: '/url-redirects/:id',
+      permission: 'store.redirects.manage',
+      handle: async (request: RouteRequest) => {
+        try {
+          const seen = request.body.seen as { from?: unknown; to?: unknown } | undefined;
+          return await services.redirects().update(
+            request.params.id as string,
+            { from: String(request.body.from ?? ''), to: String(request.body.to ?? '') },
+            seen ? { from: String(seen.from ?? ''), to: String(seen.to ?? '') } : undefined,
+          );
+        } catch (error) {
+          asHttp(error);
+        }
+      },
     },
     {
       method: 'DELETE',

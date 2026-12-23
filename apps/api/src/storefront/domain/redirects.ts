@@ -48,6 +48,10 @@ export type RedirectRefusal =
   | 'redirect.rule.targetOffSite'
   | 'redirect.rule.fromNotPath'
   | 'redirect.rule.selfLoop'
+  | 'redirect.rule.circle'
+  | 'redirect.rule.tooLong'
+  | 'redirect.rule.reserved'
+  | 'redirect.rule.changed'
   | 'redirect.rule.homePage'
   | 'redirect.rule.sourceTaken'
   | 'redirect.rule.notFound'
@@ -106,6 +110,14 @@ export function refusalDetail(reason: RedirectRefusal, params: RedirectRefusalPa
       return 'the path being redirected must start with "/"';
     case 'redirect.rule.selfLoop':
       return 'a path cannot redirect to itself';
+    case 'redirect.rule.tooLong':
+      return 'a path is longer than the table can hold';
+    case 'redirect.rule.reserved':
+      return 'that path belongs to the platform and cannot be redirected';
+    case 'redirect.rule.changed':
+      return 'the rule was changed by somebody else since it was read';
+    case 'redirect.rule.circle':
+      return 'that rule and an existing one would send a visitor in a circle';
     case 'redirect.rule.homePage':
       return 'the home page cannot be redirected';
     case 'redirect.rule.sourceTaken':
@@ -152,7 +164,31 @@ export class RedirectError extends Error {
  * slipped past validation must not hang a request. Ten is far more than any
  * real chain and cheap to walk.
  */
-const MAX_CHAIN = 10;
+export const MAX_REDIRECT_CHAIN = 10;
+
+/** What the `path` and `target` columns hold. */
+export const MAX_REDIRECT_PATH = 255;
+
+/** Addresses the platform keeps, and everything under them. */
+const RESERVED_PREFIXES: readonly string[] = [
+  '/apps',
+  '/application',
+  '/cart',
+  '/carts',
+  '/orders',
+  '/services',
+  '/shop',
+];
+/** Kept themselves; what is under them may be redirected. */
+const RESERVED_PATHS: readonly string[] = ['/products', '/collections', '/collections/all'];
+
+export function isReservedPath(path: string): boolean {
+  const asked = path.toLowerCase();
+  return (
+    RESERVED_PATHS.includes(asked) ||
+    RESERVED_PREFIXES.some((prefix) => asked === prefix || asked.startsWith(`${prefix}/`))
+  );
+}
 
 /**
  * Normalises a path for comparison.
@@ -258,7 +294,7 @@ export function compileRedirects(rules: readonly RedirectRule[]): CompileResult 
 
     const seen = new Set<string>([normaliseRedirectPath(start)]);
 
-    for (let hop = 0; hop < MAX_CHAIN; hop++) {
+    for (let hop = 0; hop < MAX_REDIRECT_CHAIN; hop++) {
       const key = normaliseRedirectPath(current);
       if (seen.has(key)) {
         /**
