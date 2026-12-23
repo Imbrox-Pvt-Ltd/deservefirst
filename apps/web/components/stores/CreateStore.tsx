@@ -16,8 +16,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
-import { AuthShell, Banner, BlockStack, Button, InlineStack, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, InlineGrid, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
+import { LogOutNote } from '../auth/LogOutNote';
 import { createStore } from '../../app/actions/stores';
 import { generateStoreHandle } from '../../lib/store-handle';
 
@@ -78,8 +79,10 @@ export function CreateStore({
   return (
     <AuthShell
       brandName={BRAND}
-      title={t(starts.length > 0 ? 'auth.storeStart' : 'stores.none.title')}
-      subtitle={starts.length > 0 ? 'auth.storeStart.sub' : undefined}
+      showName
+      title={t('store.create.title')}
+      subtitle={t('store.create.private')}
+      pageNote={<LogOutNote />}
     >
       <form
         onSubmit={(event) => {
@@ -90,21 +93,6 @@ export function CreateStore({
         <BlockStack gap="500">
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
-          {starts.length > 0 ? (
-            <InlineStack gap="200">
-              {starts.map((start) => (
-                <Button
-                  key={start.id}
-                  size="slim"
-                  pressed={chosen === start.id}
-                  onClick={() => setChosen(start.id)}
-                >
-                  {t(`store.start.${start.id}`)}
-                </Button>
-              ))}
-            </InlineStack>
-          ) : null}
-
           <TextField
             label={t('store.create.name')}
             value={name}
@@ -112,6 +100,32 @@ export function CreateStore({
             placeholder={t('store.create.defaultName')}
             helpText={t('store.create.name.help')}
           />
+
+          {starts.length > 0 ? (
+            <BlockStack gap="200">
+              <BlockStack gap="50">
+                <Text as="h2" variant="headingSm">
+                  {t('auth.storeStart')}
+                </Text>
+                <Text as="p" variant="bodySm" tone="subdued">
+                  {t('auth.storeStart.sub')}
+                </Text>
+              </BlockStack>
+              <InlineGrid columns={{ xs: 1, sm: 2 }} gap="200">
+                {starts.map((start) => (
+                  <Button
+                    key={start.id}
+                    size="large"
+                    fullWidth
+                    pressed={chosen === start.id}
+                    onClick={() => setChosen(start.id)}
+                  >
+                    {t(`store.start.${start.id}`)}
+                  </Button>
+                ))}
+              </InlineGrid>
+            </BlockStack>
+          ) : null}
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             {t('store.create.submit')}
@@ -123,10 +137,6 @@ export function CreateStore({
               {t(skipping ? 'store.create.creating' : 'store.create.skip')}
             </Link>
           </div>
-
-          <Text as="p" variant="bodySm" tone="subdued" alignment="center">
-            {t('store.create.private')}
-          </Text>
         </BlockStack>
       </form>
     </AuthShell>

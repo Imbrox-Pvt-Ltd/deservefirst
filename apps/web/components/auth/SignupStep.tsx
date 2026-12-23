@@ -10,7 +10,7 @@
  *
  *   heading      "Start your free trial"   vs  "Create an account"
  *   subtitle     the trial terms           vs  "…will allow you to partner…"
- *   country      shown below the card      vs  absent
+ *   country      asked for                 vs  absent
  *
  * Both ask for a name, which the reference's store flow does not: it is what
  * readers see on a post, and an account without one had its address printed.
@@ -30,6 +30,7 @@ import { keepSignupLanguage } from '../../app/actions/account';
 import { createAccount } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
+import { HaveAccountNote } from './HaveAccountNote';
 import { PersonNameFields } from './PersonNameFields';
 import { useAuthForm } from './use-auth-form';
 
@@ -106,25 +107,7 @@ export function SignupStep({
       brandName={BRAND}
       title={t(variant.titleKey)}
       subtitle={t(variant.subtitleKey, { brand: BRAND })}
-      pageNote={t('auth.needHelp.store')}
-      below={
-        variant.country ? (
-          /**
-           * Below the card, as in the reference. It is not part of creating the
-           * account — it sets the store's market — so putting it inside the
-           * form would read as another thing to fill in before continuing.
-           */
-          <Box maxWidth="200px">
-            <Select
-              label={t('createOrg.country')}
-              labelHidden
-              options={[...countries]}
-              value={country}
-              onChange={setCountry}
-            />
-          </Box>
-        ) : null
-      }
+      pageNote={<HaveAccountNote />}
     >
       <form
         onSubmit={(event) => {
@@ -187,6 +170,15 @@ export function SignupStep({
                 twice in two places that could drift apart. */}
             <PasswordStrength value={password} minimum={MIN_PASSWORD} />
           </BlockStack>
+
+          {variant.country ? (
+            <Select
+              label={t('createOrg.country')}
+              options={[...countries]}
+              value={country}
+              onChange={setCountry}
+            />
+          ) : null}
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             {form.submitLabel('auth.createAccount')}

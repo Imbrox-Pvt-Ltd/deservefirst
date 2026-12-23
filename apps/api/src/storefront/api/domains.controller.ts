@@ -57,6 +57,7 @@ function asHttp(error: unknown): never {
      * loop that cannot succeed.
      */
     const { status, code } = {
+      not_set_up: { status: 409, code: 'conflict' },
       invalid: { status: 422, code: 'validation_failed' },
       taken: { status: 409, code: 'conflict' },
       not_found: { status: 404, code: 'not_found' },
@@ -84,8 +85,8 @@ export function domainsController(services: DomainServices): ModuleController {
       path: '/domains',
       permission: 'store.domains.manage',
       handle: async () => {
-        const entries = await services.domains().list();
-        return { domains: entries.map(present) };
+        const service = services.domains();
+        return { domains: (await service.list()).map(present), setUp: service.isSetUp };
       },
     },
     {

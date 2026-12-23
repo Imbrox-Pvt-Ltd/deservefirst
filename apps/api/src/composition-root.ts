@@ -2204,8 +2204,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * serve their own markup from the admin's origin.
    */
   const domainTarget = {
-    cname: process.env.DF_DOMAIN_CNAME ?? `shops.${branding.domains.marketing}`,
-    ipv4: process.env.DF_DOMAIN_IPV4 ?? '203.0.113.10',
+    // Nothing to stand in for these: a merchant would put it at their registrar.
+    cname: process.env.DF_DOMAIN_CNAME?.trim() || null,
+    ipv4: process.env.DF_DOMAIN_IPV4?.trim() || null,
   };
   const dnsProbe = new NodeDnsProbe({
     timeoutMs: Number(process.env.DF_DNS_TIMEOUT_MS ?? 5_000),

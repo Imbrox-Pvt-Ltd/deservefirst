@@ -20,6 +20,7 @@ import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import type { SignInMethod } from '../../lib/sign-in-methods';
 import { SignInAlternatives } from '../SignInAlternatives';
+import { HaveAccountNote } from './HaveAccountNote';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
@@ -30,6 +31,7 @@ export function EmailStep({
   methods,
   initialEmail,
   invitedOnly = false,
+  signingUp = false,
 }: {
   returnPath: string;
   intent: FlowIntent;
@@ -37,6 +39,8 @@ export function EmailStep({
   initialEmail: string;
   /** Said up front: an address with no account is then refused like a wrong password. */
   invitedOnly?: boolean;
+  /** They asked for an account, so the screen does not say "Log in". */
+  signingUp?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslate();
@@ -53,9 +57,9 @@ export function EmailStep({
   return (
     <AuthShell
       brandName={BRAND}
-      title={t('auth.login')}
-      subtitle={t('auth.continueTo', { brand: BRAND })}
-      pageNote={t('auth.needHelp.store')}
+      title={t(signingUp ? 'auth.signup.email.title' : 'auth.login')}
+      subtitle={t(signingUp ? 'auth.signup.email.sub' : 'auth.continueTo', { brand: BRAND })}
+      pageNote={signingUp ? <HaveAccountNote /> : t('auth.needHelp.store')}
       footer={<SignInAlternatives methods={methods} />}
     >
       <form
