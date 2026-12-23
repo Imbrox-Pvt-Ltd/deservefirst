@@ -13,6 +13,8 @@ import {
   CUSTOM_FIELD_TYPES,
   FIELD_IDENTIFIER,
   holdsEntries,
+  isListKind,
+  itemKind,
   type CustomFieldDefinition,
   type CustomFieldType,
   type FieldOwner,
@@ -34,24 +36,22 @@ export const ownerOf = (entity: string): FieldOwner | null =>
   null;
 
 /** What is stored beside every value, and what a theme reads as its `type`. */
-const VALUE_TYPES: Readonly<Record<CustomFieldType, string>> = {
+const VALUE_TYPES: Readonly<Record<string, string>> = {
   single_line_text: 'single_line_text_field',
   multi_line_text: 'multi_line_text_field',
   rich_text: 'rich_text_field',
   integer: 'number_integer',
   decimal: 'number_decimal',
-  boolean: 'boolean',
-  date: 'date',
-  url: 'url',
-  file_reference: 'file_reference',
-  metaobject_reference: 'metaobject_reference',
-  'list.metaobject_reference': 'list.metaobject_reference',
 };
 
-export const valueTypeOf = (type: CustomFieldType): string => VALUE_TYPES[type];
+/** Every other kind has the same name in both places; a list is named after its items. */
+export const valueTypeOf = (type: CustomFieldType): string => {
+  const kind = itemKind(type);
+  return `${isListKind(type) ? 'list.' : ''}${VALUE_TYPES[kind] ?? kind}`;
+};
 
 export const fieldTypeOf = (valueType: string): CustomFieldType | null =>
-  CUSTOM_FIELD_TYPES.find((type) => VALUE_TYPES[type] === valueType) ?? null;
+  CUSTOM_FIELD_TYPES.find((type) => valueTypeOf(type) === valueType) ?? null;
 
 /** Refuses a definition the platform should not store. The first problem found. */
 export function assertFieldDefinitionValid(

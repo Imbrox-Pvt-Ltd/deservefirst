@@ -33,10 +33,24 @@ export interface StoredFieldDefinition {
   readonly valueType: string;
   readonly validation: Readonly<Record<string, unknown>>;
   readonly onStorefront: boolean;
+  /** Where it stands among its owner's fields. Null for one nobody has moved. */
+  readonly position: number | null;
+  readonly pinned: boolean;
+  readonly filterable: boolean;
+  readonly uniqueValues: boolean;
   readonly version: number;
 }
 
 type Row = Record<string, unknown>;
+
+const UNMOVED = Number.MAX_SAFE_INTEGER;
+
+const switchesOf = (field: Pick<StoredFieldDefinition, 'position' | 'pinned' | 'filterable' | 'uniqueValues'>) => ({
+  position: field.position,
+  pinned: field.pinned,
+  filterable: field.filterable,
+  unique_values: field.uniqueValues,
+});
 
 /** Somebody added the same field a moment earlier. */
 export class FieldNameTakenError extends Error {
@@ -70,6 +84,10 @@ const toDefinition = (row: Row): StoredFieldDefinition => ({
   valueType: String(row.value_type),
   validation: objectFrom(row.validation),
   onStorefront: row.storefront_access === 'public_read',
+  position: row.position === null || row.position === undefined ? null : Number(row.position),
+  pinned: row.pinned === true || Number(row.pinned) === 1,
+  filterable: row.filterable === true || Number(row.filterable) === 1,
+  uniqueValues: row.unique_values === true || Number(row.unique_values) === 1,
   version: Number(row.version),
 });
 
@@ -85,7 +103,7 @@ export class SqlFieldDefinitionRepository {
     return this.query.table<Row>(TABLE);
   }
 
-  /** In the order they were added, which is the order a form shows them in. */
+  /** In the merchant's order; one nobody has moved comes after, in the order it was added. */
   async list(ownerEntities: readonly string[]): Promise<readonly StoredFieldDefinition[]> {
     const rows = await this.table()
       .whereIn('owner_entity', [...ownerEntities])
@@ -93,7 +111,15 @@ export class SqlFieldDefinitionRepository {
       .orderBy('created_at', 'ASC')
       .orderBy('id', 'ASC')
       .get();
-    return rows.map(toDefinition);
+    // Sorted here: where null stands in an order differs between databases. The sort keeps ties as they came.
+    return rows.map(toDefinition).sort((a, b) => (a.position ?? UNMOVED) - (b.position ?? UNMOVED));
+  }
+
+  /** Puts these in the order given. One that is not here, or is another owner's, moves nothing. */
+  async arrange(ownerEntity: string, ids: readonly string[]): Promise<void> {
+    for (const [position, id] of ids.entries()) {
+      await this.table().where('id', id).where('owner_entity', ownerEntity).whereNull('deleted_at').update({ position });
+    }
   }
 
   async find(id: string): Promise<StoredFieldDefinition | null> {
@@ -134,7 +160,7 @@ export class SqlFieldDefinitionRepository {
           admin_access: 'merchant_read_write',
           source: 'merchant',
           translatable: false,
-          pinned: true,
+          ...switchesOf(field),
           version: 1,
         },
       ]),
@@ -159,6 +185,8 @@ export class SqlFieldDefinitionRepository {
         name: field.name,
         description: field.description,
         storefront_access: field.onStorefront ? 'public_read' : 'none',
+        validation: JSON.stringify(field.validation),
+        ...switchesOf(field),
         version: expectedVersion + 1,
         updated_at: now(),
         ...(options.revive ? { handle: nameOf(field), deleted_at: null } : {}),

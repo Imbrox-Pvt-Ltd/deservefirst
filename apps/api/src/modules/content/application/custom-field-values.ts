@@ -12,19 +12,21 @@
  * Layer: application.
  */
 
-import type { CustomFieldDefinition, FieldOwner } from '@deservefirst/contracts';
+import { referencesIn, type CustomFieldDefinition, type FieldOwner, type FieldReference } from '@deservefirst/contracts';
 
 import type { StoredFieldValue } from '../../../core/entity-toolkit';
 import {
   ContentInvariantError,
   fieldNameOf,
   fieldTarget,
-  idsIn,
   readFieldValue,
   storedFieldValue,
+  valueCheck,
   valueRefusal,
+  type ValueCheck,
   valueTypeOf,
 } from '../domain';
+import { addedReferences, referenceProblem, type RecordKind, type RecordLabel } from './field-references';
 
 /** What a caller sends and reads, by `namespace.key`. Null clears a field. */
 export type FieldValues = Readonly<Record<string, unknown>>;
@@ -63,6 +65,8 @@ export interface FieldReferencePorts {
   /** This store's entries among these ids, in no order. */
   readonly entries: (ids: readonly string[]) => Promise<readonly EntryLabel[]>;
   readonly file: (id: string) => Promise<FileLabel | null>;
+  /** This store's pages, posts or blogs among these ids. */
+  readonly records?: (kind: RecordKind, ids: readonly string[]) => Promise<readonly RecordLabel[]>;
 }
 
 /** Whether this caller may look in the file library. Absent means yes. */
@@ -119,6 +123,7 @@ export class RecordFields {
     const held = ownerId ? await this.values.forOwner(ownerId) : new Map<string, string>();
     const put: StoredFieldValue[] = [];
     const clear: string[] = [];
+    const check = valueCheck();
 
     for (const name of names) {
       const field = byName.get(name);
@@ -126,17 +131,15 @@ export class RecordFields {
         throw new ContentInvariantError(`fields.${name}`, 'is not a field here', 'customField.error.unknown', { field: name });
       }
       const before = held.get(field.id) ?? null;
-      const stored = storedFieldValue(field, sent[name]);
+      const stored = storedFieldValue(field, sent[name], check);
       if (stored === before) continue;
       if (stored === null) {
         clear.push(field.id);
         continue;
       }
-      const already = new Set(idsIn(field.type, before));
-      const added = idsIn(field.type, stored).filter((id) => !already.has(id));
-      if ((await this.missing(field, added, reader)).size > 0) {
-        throw valueRefusal(fieldTarget(field), 'links to something this store does not have', 'metaobject.reference.unknown');
-      }
+      const added = addedReferences(pointedAt(field, before), pointedAt(field, stored));
+      const problem = await referenceProblem(field, added, this.references, reader.canSeeFiles !== false);
+      if (problem) throw valueRefusal(fieldTarget(field), problem.detail, problem.reason, problem.params);
       put.push(rowOf(field, stored));
     }
     return { put, clear, kept: [] };
@@ -187,6 +190,7 @@ export class RecordFields {
     const put: StoredFieldValue[] = [];
     const clear: string[] = [];
     const kept: string[] = [];
+    const check = valueCheck();
 
     for (const field of await this.definitions.list(this.owner)) {
       const was = snapshot[field.id];
@@ -194,11 +198,11 @@ export class RecordFields {
       if (was === undefined || was === now) continue;
       if (was === null) {
         // Taking a file off is a change to something this person cannot see.
-        if (field.type === 'file_reference' && reader.canSeeFiles === false) kept.push(field.name);
+        if (reader.canSeeFiles === false && pointedAt(field, now).some(({ kind }) => kind === 'file')) kept.push(field.name);
         else clear.push(field.id);
         continue;
       }
-      const stored = await this.stillValid(field, was, reader);
+      const stored = await this.stillValid(field, was, reader, check);
       if (stored === null) kept.push(field.name);
       else if (stored !== now) put.push(rowOf(field, stored));
     }
@@ -223,22 +227,13 @@ export class RecordFields {
   async labels(
     values: FieldValues,
     reader: FieldReader = {},
-  ): Promise<{ readonly entries: readonly EntryLabel[]; readonly files: readonly FileLabel[] }> {
+  ): Promise<ReferenceLabels> {
     const definitions = await this.definitions.list(this.owner);
-    const entryIds = new Set<string>();
-    const fileIds = new Set<string>();
-    for (const field of definitions) {
-      const value = values[fieldNameOf(field)];
-      if (value === undefined) continue;
-      const into = field.type === 'file_reference' ? fileIds : entryIds;
-      const stored = Array.isArray(value) ? JSON.stringify(value) : String(value);
-      for (const id of idsIn(field.type, stored)) into.add(id);
-    }
-    const files = reader.canSeeFiles === false ? [] : await Promise.all([...fileIds].map(this.references.file));
-    return {
-      entries: entryIds.size === 0 ? [] : await this.references.entries([...entryIds]),
-      files: files.filter((file): file is FileLabel => file !== null),
-    };
+    return referenceLabels(
+      definitions.flatMap((field) => referencesIn(field.type, values[fieldNameOf(field)])),
+      this.references,
+      reader,
+    );
   }
 
   /** An old value by today's rules, or null when it can no longer be held. */
@@ -246,33 +241,47 @@ export class RecordFields {
     field: CustomFieldDefinition,
     was: string,
     reader: FieldReader,
+    check: ValueCheck,
   ): Promise<string | null> {
     try {
-      const stored = storedFieldValue(field, readFieldValue(field.type, was));
+      const stored = storedFieldValue(field, readFieldValue(field.type, was), check);
       if (stored === null) return null;
-      const gone = await this.missing(field, idsIn(field.type, stored), reader);
-      return gone.size === 0 ? stored : null;
+      const problem = await referenceProblem(field, pointedAt(field, stored), this.references, reader.canSeeFiles !== false);
+      return problem === null ? stored : null;
     } catch (error) {
       if (error instanceof ContentInvariantError) return null;
       throw error;
     }
   }
+}
 
-  /** Which of these a field may not point at: not here, not its type, not visible. */
-  private async missing(
-    field: CustomFieldDefinition,
-    ids: readonly string[],
-    reader: FieldReader,
-  ): Promise<ReadonlySet<string>> {
-    if (ids.length === 0) return new Set();
-    if (field.type === 'file_reference') {
-      const file = reader.canSeeFiles === false ? null : await this.references.file(ids[0]!);
-      return new Set(file ? [] : ids);
-    }
-    const here = await this.references.entries(ids);
-    const fits = new Set(here.filter((entry) => entry.contentTypeId === field.contentTypeId).map(({ id }) => id));
-    return new Set(ids.filter((id) => !fits.has(id)));
-  }
+const pointedAt = (field: CustomFieldDefinition, stored: string | null): readonly FieldReference[] =>
+  stored === null ? [] : referencesIn(field.type, readFieldValue(field.type, stored));
+
+/** Names for what is pointed at. What is gone, or not this person's to see, is left out. */
+export interface ReferenceLabels {
+  readonly entries: readonly EntryLabel[];
+  readonly files: readonly FileLabel[];
+  readonly records: readonly RecordLabel[];
+}
+
+export async function referenceLabels(
+  references: readonly FieldReference[],
+  look: FieldReferencePorts,
+  reader: FieldReader = {},
+): Promise<ReferenceLabels> {
+  const ids = (kind: FieldReference['kind']) => [...new Set(references.filter((one) => one.kind === kind).map(({ id }) => id))];
+  const entryIds = ids('entry');
+  const records = async (kind: RecordKind) => {
+    const named = ids(kind);
+    return named.length === 0 ? [] : ((await look.records?.(kind, named)) ?? []);
+  };
+  const files = reader.canSeeFiles === false ? [] : await Promise.all(ids('file').map(look.file));
+  return {
+    entries: entryIds.length === 0 ? [] : await look.entries(entryIds),
+    files: files.filter((file): file is FileLabel => file !== null),
+    records: (await Promise.all((['page', 'article', 'blog'] as const).map(records))).flat(),
+  };
 }
 
 const rowOf = (field: CustomFieldDefinition, value: string): StoredFieldValue => ({
