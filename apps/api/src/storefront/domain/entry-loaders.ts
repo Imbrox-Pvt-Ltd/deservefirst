@@ -26,7 +26,12 @@ export interface EntryReader {
   referencedPages?: ByIds<PageRow>;
   referencedArticles?: ByIds<ArticleRow>;
   referencedBlogs?: ByIds<BlogRow>;
+  /** The ids of records by what a setting calls them. Whether they may be shown is asked when they are read. */
+  idsNamed?(kind: NamedKind, names: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
+
+/** What a setting can name: `about`, `news`, `news/first-post` and, for an entry, `recipe/apple-pie`. */
+export type NamedKind = 'page' | 'blog' | 'article' | 'entry';
 
 /** The kinds of record a field may point at, and the loader that follows each. */
 export const FOLLOWED_LOADERS = {

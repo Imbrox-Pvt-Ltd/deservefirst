@@ -25,7 +25,10 @@
  * Layer: domain (pure).
  */
 
-import { sanitiseRichText } from '@deservefirst/contracts';
+import {
+  CONNECTED_LIMITS, LIST_SETTING_LIMIT, canConnect, fixedKey, isConnected, isTextSetting, partsOfSetting,
+  sanitiseRichText, settingOfFixedKey, sourcesIn,
+} from '@deservefirst/contracts';
 
 import { documentKindOf, serialiseDocument } from './editor-documents';
 import {
@@ -122,7 +125,49 @@ export function applyEdit(
   }
 
   const sections = applyToSections(document, request.action, schemas, newId);
+  assertConnectionsAllowed(document, sections, schemas);
   return { ...document, sections, version: document.version + 1 };
+}
+
+/** How many fields the settings of these sections show, all together. */
+function connectionsIn(sections: readonly TemplateSection[], schemas: SchemaLookup): number {
+  const inSettings = (
+    settings: Readonly<Record<string, unknown>>,
+    schema: readonly SettingDefinition[] | undefined,
+  ): number =>
+    (schema ?? []).reduce(
+      (count, { id, type }) => count + (id && isConnected(type, settings[id]) ? sourcesIn(settings[id]).length : 0),
+      0,
+    );
+  return sections.reduce((count, section) => {
+    const schema = schemas.schemaFor(section.type);
+    return section.blocks.reduce(
+      (sum, block) =>
+        sum + inSettings(block.settings, schema?.blocks?.find(({ type }) => type === block.type)?.settings),
+      count + inSettings(section.settings, schema?.settings),
+    );
+  }, 0);
+}
+
+/** Only an edit that adds one is refused: a file that came with too many can still be edited. */
+function assertConnectionsAllowed(
+  document: TemplateDocument,
+  sections: readonly TemplateSection[],
+  schemas: SchemaLookup,
+): void {
+  const now = connectionsIn(sections, schemas);
+  if (now <= connectionsIn(document.sections, schemas)) return;
+  if (documentKindOf(document.templatePath) === 'settings') {
+    throw new EditorError('invalid', 'Theme settings cannot be connected to a field', 'themes.error.connectTheme');
+  }
+  if (now > CONNECTED_LIMITS.template) {
+    throw new EditorError(
+      'limit_reached',
+      `A template shows at most ${CONNECTED_LIMITS.template} fields in its settings`,
+      'themes.error.connectMax',
+      { max: CONNECTED_LIMITS.template },
+    );
+  }
 }
 
 function applyToSections(
@@ -355,12 +400,24 @@ function mergeValidated(
 
   const merged: Record<string, unknown> = { ...current };
   for (const [id, value] of Object.entries(incoming)) {
-    const setting = declared.get(id);
+    const kept = settingOfFixedKey(id);
+    const setting = declared.get(kept ?? id);
     if (!setting) continue;
+    if (kept !== null && (value === null || !canConnect(setting.type) || sourcesIn(value).length > 0)) {
+      delete merged[id];
+      continue;
+    }
     assertValueAllowed(setting, value, where);
     // The theme prints these without escaping, so they are cleaned going in.
     merged[id] =
       typeof value === 'string' && RICH_TEXT.has(setting.type) ? sanitiseRichText(value).html : value;
+  }
+  // The value from before is kept for as long as the setting shows a field.
+  for (const key of Object.keys(merged)) {
+    const kept = settingOfFixedKey(key);
+    if (kept === null) continue;
+    const type = declared.get(kept)?.type;
+    if (type === undefined || !isConnected(type, merged[kept])) delete merged[key];
   }
   return merged;
 }
@@ -381,6 +438,17 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
       setting: nameOf(setting),
       ...params,
     });
+
+  if (isConnected(setting.type, value)) {
+    const parts = partsOfSetting(value as string);
+    if (!isTextSetting(setting.type) && parts.length > 1) {
+      throw refuse('connectAlone', 'shows one field and nothing beside it');
+    }
+    if (parts.filter((part) => typeof part !== 'string').length > CONNECTED_LIMITS.setting) {
+      throw refuse('connectMax', `shows at most ${CONNECTED_LIMITS.setting} fields`, { max: CONNECTED_LIMITS.setting });
+    }
+    return;
+  }
 
   switch (setting.type) {
     case 'checkbox':
@@ -440,14 +508,18 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
 
     case 'product_list':
     case 'collection_list':
-    case 'metaobject_list':
-      if (!Array.isArray(value)) {
+    case 'article_list':
+    case 'metaobject_list': {
+      if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
         throw refuse('list', 'takes a list');
       }
-      if (setting.limit !== undefined && value.length > setting.limit) {
-        throw refuse('listMax', `takes at most ${setting.limit}`, { max: setting.limit });
+      const own = setting.type === 'article_list' || setting.type === 'metaobject_list' ? LIST_SETTING_LIMIT : Infinity;
+      const max = Math.min(typeof setting.limit === 'number' ? setting.limit : Infinity, own);
+      if (value.length > max) {
+        throw refuse('listMax', `takes at most ${max}`, { max });
       }
       return;
+    }
 
     default:
       // Text-like and reference types: the schema constrains what the editor

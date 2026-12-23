@@ -63,6 +63,8 @@ import {
 import type { SearchKind } from '../api/storefront-ports';
 import { changedSince } from './content-changes';
 import { entriesOf, entriesSaying, entryAt, entryTranslatedAs, savedEntry, typeAt, typeNamed } from './sql-content-types';
+import type { NamedKind } from '../domain/entry-loaders';
+import { idsNamed } from './sql-setting-names';
 import { libraryFiles, LIVE_ENTRY, onUnlessOff, PAGES_OF_TYPE, publishedEntries, type FileUrl } from './sql-custom-data';
 import {
   DEFAULT_SORT,
@@ -1716,6 +1718,10 @@ export class SqlStorefrontData implements StorefrontData {
     if (ids.length === 0) return [];
     const rows = await this.query.table<Row>('blogs').whereIn('id', [...ids]).whereNull('deleted_at').get();
     return rows.map(toBlog);
+  }
+
+  idsNamed(kind: NamedKind, names: readonly string[]) {
+    return idsNamed(this.query, this.storeId(), kind, names);
   }
 
   contentTypeAt(address: string) {

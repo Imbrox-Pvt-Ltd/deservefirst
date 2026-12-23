@@ -25,6 +25,7 @@ import {
 import {
   openPreview,
   signPreview,
+  entrySuffixesFor,
   suffixesFor,
   type AlternateTemplateType,
   type ThemeRecord,
@@ -123,6 +124,12 @@ export class ThemeWorkbench {
     const live = await this.repository().mainTheme();
     if (!live) return [];
     return suffixesFor(type, await this.options.sourceFor(live).manifest());
+  }
+
+  /** The same for the entries of one content type, or for their list. */
+  async entrySuffixes(kind: 'metaobject' | 'metaobject-list', type: string): Promise<readonly string[]> {
+    const live = await this.repository().mainTheme();
+    return live ? entrySuffixesFor(kind, type, await this.options.sourceFor(live).manifest()) : [];
   }
 
   /** Gives a store that has no theme the one new stores open with. */

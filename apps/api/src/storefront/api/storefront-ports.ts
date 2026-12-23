@@ -14,6 +14,7 @@
  * Layer: api.
  */
 
+import type { NamedKind } from '../domain/entry-loaders';
 import type { SqueezedPage } from './compression';
 import type {
   ArticleRow,
@@ -330,6 +331,8 @@ export interface StorefrontData {
   referencedPages(ids: readonly string[]): Promise<readonly PageRow[]>;
   referencedArticles(ids: readonly string[]): Promise<readonly ArticleRow[]>;
   referencedBlogs(ids: readonly string[]): Promise<readonly BlogRow[]>;
+  /** The ids of records by what a theme setting calls them, whoever may see them. */
+  idsNamed?(kind: NamedKind, names: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Those of these files that are in this store's library. */
   libraryFiles(ids: readonly string[]): Promise<readonly LibraryFileRow[]>;
 

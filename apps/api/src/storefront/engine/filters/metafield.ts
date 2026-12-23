@@ -18,7 +18,7 @@
 import { escapeHtml } from '../markup';
 import { stringify, type FilterGroup } from '../types';
 
-interface MetafieldValue {
+export interface MetafieldValue {
   readonly type?: string;
   readonly value?: unknown;
 }
@@ -101,7 +101,7 @@ function textOfOne(type: string, value: unknown): string {
 }
 
 /** The plain text of a metafield, whatever its type. */
-function textOf(field: MetafieldValue): string {
+export function textOf(field: MetafieldValue): string {
   const type = itemType(field.type);
   const values = listed(field.value);
   return values ? values.map((one) => textOfOne(type, one)).join(', ') : textOfOne(type, field.value);
@@ -146,7 +146,7 @@ function tagOfOne(type: string, value: unknown): string | Promise<string> {
   }
 }
 
-function tagOf(field: MetafieldValue): string | Promise<string> {
+export function tagOf(field: MetafieldValue): string | Promise<string> {
   const type = itemType(field.type);
   const values = listed(field.value);
   if (!values) return tagOfOne(type, field.value);

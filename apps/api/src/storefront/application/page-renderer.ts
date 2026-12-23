@@ -36,6 +36,7 @@ import {
   withDefaults,
   type SectionDefaults,
 } from '../domain/section-defaults';
+import { declaredSettings, SettingValues, withoutConnections, type DeclaredSetting } from './setting-values';
 import { applySectionWrapper, wrapperFor } from '../domain/section-schema';
 
 export interface PageRequest {
@@ -122,6 +123,23 @@ export interface PageRendererOptions {
   readonly foreignWrapper?: boolean;
 }
 
+/** What a section's own file says about its settings. */
+interface SectionMeta {
+  readonly defaults: SectionDefaults;
+  readonly schema: unknown;
+  readonly settings: readonly DeclaredSetting[];
+  readonly blocks: ReadonlyMap<string, readonly DeclaredSetting[]>;
+}
+
+function blockSettings(schema: unknown): SectionMeta['blocks'] {
+  const blocks = (schema as { blocks?: unknown } | null)?.blocks;
+  return new Map(
+    (Array.isArray(blocks) ? blocks : [])
+      .filter((block) => typeof block?.type === 'string')
+      .map((block) => [block.type as string, declaredSettings(block.settings)]),
+  );
+}
+
 export class PageRenderer {
   constructor(
     private readonly engine: ThemeEngine,
@@ -148,7 +166,7 @@ export class PageRenderer {
    * A whole-theme read at construction would parse seventy schemas to render
    * the four sections on a page.
    */
-  private readonly defaults = new Map<string, { defaults: SectionDefaults; schema: unknown }>();
+  private readonly defaults = new Map<string, SectionMeta>();
 
   /**
    * Whether this page has already been cut off by the render ceiling.
@@ -174,7 +192,7 @@ export class PageRenderer {
    */
   private exhausted = false;
 
-  private async defaultsFor(type: string): Promise<{ defaults: SectionDefaults; schema: unknown }> {
+  private async defaultsFor(type: string): Promise<SectionMeta> {
     const cached = this.defaults.get(type);
     if (cached) return cached;
 
@@ -183,6 +201,8 @@ export class PageRenderer {
     const resolved = {
       defaults: schema === null ? NO_DEFAULTS : defaultsOf(schema),
       schema,
+      settings: declaredSettings((schema as { settings?: unknown } | null)?.settings),
+      blocks: blockSettings(schema),
     };
     this.defaults.set(type, resolved);
     return resolved;
@@ -196,6 +216,33 @@ export class PageRenderer {
     return this.options.surface
       ? withoutUnavailableLinks(resolved, this.options.surface)
       : resolved;
+  }
+
+  /** Settings as a theme reads them: links and colours, then records and fields. */
+  private async settingsFor(
+    values: SettingValues,
+    declared: readonly DeclaredSetting[],
+    stored: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    return values.over(declared, stored, this.resolveSettings(withoutConnections(declared, stored)));
+  }
+
+  /** The settings of one section and its blocks, by block. */
+  private async readySettings(section: TemplateSection, values: SettingValues) {
+    const meta = await this.defaultsFor(section.type);
+    const [own, blocks] = await Promise.all([
+      this.settingsFor(values, meta.settings, withDefaults(meta.defaults.settings, section.settings)),
+      Promise.all(
+        section.blocks.map((block) =>
+          this.settingsFor(
+            values,
+            meta.blocks.get(block.type) ?? [],
+            withDefaults(meta.defaults.blocks[block.type] ?? {}, block.settings),
+          ),
+        ),
+      ),
+    ]);
+    return { own, blocks: new Map(section.blocks.map((block, at) => [block, blocks[at]!] as const)) };
   }
 
   async render(request: PageRequest): Promise<RenderedPage> {
@@ -372,6 +419,19 @@ export class PageRenderer {
     // Only the editor needs to know which markup is which block.
     const editing = (scope.request as { design_mode?: unknown } | undefined)?.design_mode === true;
 
+    // All of them first, so that what they name is read in one go.
+    const values = new SettingValues(scope, this.engine.escaped);
+    const ready = new Map(
+      sections
+        .filter((section) => !section.disabled)
+        .map((section) => {
+          const settings = this.readySettings(section, values);
+          // Awaited where the section is rendered, and so its failure alone.
+          settings.catch(() => undefined);
+          return [section, settings] as const;
+        }),
+    );
+
     for (const [index, section] of sections.entries()) {
       // A disabled section is one the merchant switched off in the editor. It
       // stays in the file so its settings survive being switched back on.
@@ -396,8 +456,9 @@ export class PageRenderer {
       const meta = await this.defaultsFor(section.type);
 
       const html = await this.renderOne(
-        () =>
-          this.engine.renderFile(`sections/${section.type}.liquid`, scope, {
+        async () => {
+          const settings = await ready.get(section)!;
+          return this.engine.renderFile(`sections/${section.type}.liquid`, scope, {
             /**
              * Ambient, not scope, so a snippet the section delegates to can see
              * it — `{% render %}` isolates the scope, and the reference theme's
@@ -423,19 +484,18 @@ export class PageRenderer {
                * A template writing `"settings": {}` means "use the defaults",
                * not "this section has no settings" — see `domain/section-defaults`.
                */
-              settings: this.resolveSettings(withDefaults(meta.defaults.settings, section.settings)),
+              settings: settings.own,
               ...(editing ? { editor_attributes: `data-section-id="${escapeAttribute(section.id)}"` } : {}),
               blocks: section.blocks.filter((block) => block.disabled !== true).map((block, position) => ({
                 ...block,
                 ...(editing ? { editor_attributes: `data-block-id="${escapeAttribute(block.id)}"` } : {}),
-                settings: this.resolveSettings(
-                  withDefaults(meta.defaults.blocks[block.type] ?? {}, block.settings),
-                ),
+                settings: settings.blocks.get(block),
                 index: position,
               })),
               index,
             },
-          }),
+          });
+        },
         section,
         failures,
       );

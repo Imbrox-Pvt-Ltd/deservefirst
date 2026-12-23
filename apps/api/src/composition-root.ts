@@ -59,7 +59,8 @@ import {
   NodeDnsProbe,
   SqlDomainRepository,
   SqlDraftStore,
-  sampleEntryPath,
+  sampleEntry,
+  SqlEditorContent,
   SqlEditorResources,
   SqlMenuTargets,
   SqlMessageStatus,
@@ -2121,7 +2122,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     resource?: string,
     designMode = true,
     themePaths: Iterable<string> = [],
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean; contentType?: string }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
@@ -2129,22 +2130,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     let path = target.path;
     let hidden = false;
     let contentToken: string | null = null;
+    let contentType: string | undefined;
     if (path === null && target.needs) {
       // One a visitor could open when there is one. A draft or a scheduled post
       // is shown through a signed link, as it would be from its own editor.
-      const entryPath =
+      const entry =
         target.needs === 'entry'
-          ? await sampleEntryPath(new Query(executor, dialect, { storeScopedTables: [] }), storeId, templatePath, themePaths)
+          ? await sampleEntry(new Query(executor, dialect, { storeScopedTables: [] }), storeId, templatePath, themePaths, resource)
           : null;
       const sample =
         target.needs === 'entry'
-          ? entryPath && { id: entryPath, handle: entryPath, published: true }
+          ? entry && { id: entry.id, handle: entry.path, published: entry.published }
           : await new SqlEditorResources(executor, dialect).sample(target.needs as never, resource);
+      contentType = entry?.type;
       const resolved = previewTargetFor(templatePath, sample ? sample.handle : null);
       path = resolved.path;
       if (sample && !sample.published) {
         hidden = true;
-        if (target.needs === 'page' || target.needs === 'article') {
+        if (target.needs === 'page' || target.needs === 'article' || target.needs === 'entry') {
           contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
         }
       }
@@ -2174,6 +2177,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       needs: null,
       previewable: true,
       hidden,
+      ...(contentType ? { contentType } : {}),
     };
   };
 
@@ -2292,6 +2296,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           themeChecks,
         ).install(archive, name);
       }),
+
+    pickContent: async (type: never, pick: never, asked: { words: string } | { names: readonly string[] }) => {
+      const picker = new SqlEditorContent(
+        new Query(executor, dialect, { storeScopedTables: [] }),
+        String(requireStoreContext('storefront.editor').storeId),
+      );
+      return 'names' in asked ? picker.resolve(type, pick, asked.names) : picker.search(type, pick, asked.words);
+    },
 
     resolveResources: async (type: never, handles: readonly string[]) =>
       withRequestContext(storefrontContext(requireStoreContext('storefront.editor').storeId), () =>
@@ -3774,6 +3786,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
+        entrySuffixes: (_storeId, kind, of) => themeWorkbench.entrySuffixes(kind, of),
         previewLink: async (storeId, themeId) => {
           // Refuses a theme this store does not have, rather than sign a link to nothing.
           await editorServices.sessionFor(storeId, themeId);

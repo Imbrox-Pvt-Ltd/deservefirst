@@ -187,6 +187,7 @@ import {
   type RenderContext,
   imageUrl,
 } from '../engine';
+import { SETTING_RECORDS, SettingRecords } from '../application/setting-records';
 import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
 
@@ -3320,6 +3321,7 @@ export class StorefrontHandler {
         drops,
       ),
       metaobjects: metaobjectsDrop(budget, drops),
+      [SETTING_RECORDS]: new SettingRecords(data, drops, activeLocale),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
         (store.closed

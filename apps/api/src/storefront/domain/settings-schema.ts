@@ -56,6 +56,12 @@ export const INPUT_SETTING_TYPES = [
   'video_url',
   'metaobject',
   'metaobject_list',
+  'article_list',
+  // Ours: they hold the text that names a content type or its fields, so a
+  // theme reads them as it reads `text`.
+  'content_type',
+  'content_field',
+  'content_field_list',
   'style.layout_panel',
   'style.size_panel',
   'style.spacing_panel',
@@ -103,6 +109,12 @@ export interface SettingDefinition {
   readonly step?: number;
   readonly unit?: string;
   readonly limit?: number;
+  /** The content type a `metaobject` or `metaobject_list` takes its entries from, by its key. */
+  readonly metaobject_type?: string;
+  /** Ours: the setting beside a `content_field` that names its content type. */
+  readonly content_type_setting?: string;
+  /** Ours: the kinds of field a `content_field` offers. */
+  readonly field_types?: readonly string[];
   readonly content?: string;
   /**
    * MIME types an `image_picker` will accept, in the reference product.
@@ -260,6 +272,7 @@ export function defaultValueFor(setting: SettingDefinition): unknown {
     case 'product_list':
     case 'collection_list':
     case 'metaobject_list':
+    case 'article_list':
       return [];
     case 'select':
     case 'radio':
