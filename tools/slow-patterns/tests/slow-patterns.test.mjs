@@ -107,8 +107,8 @@ test('text comes in only where it is counted', () => {
     'apps/api/src/modules/files/api/files.controller.ts': {
       'bodyLimit: COUNTED_ON_ARRIVAL': 2, 'bodyLimit: Math.ceil(MAX_FILE_BYTES * 1.4)': 1,
     },
-    // A theme archive.
-    'apps/api/src/storefront/api/editor.controller.ts': { 'bodyLimit: 70 * 1024 * 1024': 1 },
+    // A theme archive, counted as it arrives.
+    'apps/api/src/storefront/api/editor.controller.ts': { 'bodyLimit: Number.MAX_SAFE_INTEGER': 1 },
     'apps/api/src/storefront/api/redirects.controller.ts': { 'bodyLimit: 1024 * 1024': 1 },
     'apps/web/app/store/[handle]/save/route.ts': { 'request.body?.getReader': 1 },
   }, 'A new way in, or a larger one: count what arrives there, then add it here.');
