@@ -15,6 +15,8 @@ export interface StoreSummary {
   readonly id: string;
   readonly handle: string;
   readonly name: string;
+  /** `paused` is a store an operator suspended. */
+  readonly status?: string;
 }
 
 /**

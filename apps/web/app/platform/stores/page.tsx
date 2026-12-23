@@ -1,0 +1,42 @@
+/**
+ * Web · app/platform/stores/page.tsx
+ * The operator's list of stores.
+ * Layer: web.
+ */
+
+import { ErrorState } from '../../../components/ErrorState';
+import { PlatformStores } from '../../../components/platform/PlatformStores';
+import { apiFetch, refusal, withSearch } from '../../../lib/api';
+import { connectionOf, type PlatformStoreDto } from '../../../lib/platform-tenancy';
+import { currentSession, listQueryFrom } from '../../../lib/stores';
+import { withMerchantDates } from '../../format-merchant-date';
+
+export default async function PlatformStoresPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  try {
+    const [response, session] = await Promise.all([
+      apiFetch<PlatformStoreDto[]>(withSearch('/platform/stores', listQueryFrom(await searchParams))),
+      currentSession(),
+    ]);
+    const connection = connectionOf(response);
+    const nodes = connection.nodes.map((row) => ({ ...row }));
+    return (
+      <PlatformStores
+        connection={{ ...connection, nodes: withMerchantDates(nodes, 'createdAt', session?.locale ?? 'en') }}
+      />
+    );
+  } catch (error) {
+    return (
+      <ErrorState
+        pageTitle="platform.stores.title"
+        title="error.load"
+        resource="error.resource.stores"
+        {...refusal(error)}
+        hint="error.hint.temporary"
+      />
+    );
+  }
+}

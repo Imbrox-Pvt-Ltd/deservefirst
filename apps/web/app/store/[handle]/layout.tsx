@@ -16,6 +16,7 @@ import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
+import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
 import { apiFetch } from '../../../lib/api';
 import { currentSession } from '../../../lib/stores';
@@ -47,6 +48,12 @@ export default async function StoreLayout({
     // A store this person is not a member of is not "forbidden" here — it is
     // simply not one of theirs, and the sign-in screen is where they choose.
     redirect('/');
+  }
+
+  // The API refuses every call in a suspended store; this says so once, instead
+  // of a frame around a screenful of refusals.
+  if (store.status === 'paused') {
+    return <StoreSuspended name={store.name} hasOthers={session.stores.length > 1} />;
   }
 
   /**
