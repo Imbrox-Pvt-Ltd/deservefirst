@@ -96,6 +96,17 @@ describe('a store over HTTP, with commerce off and on', () => {
     assert.equal((await get('/pages/contact?posted=sent')).status, 200);
   });
 
+  test('a form of 400 KB is told it is too long, in the reader’s language', async (t) => {
+    if (!cookie) return t.skip();
+    const response = await fetch(`${ORIGIN}/contact`, {
+      method: 'POST',
+      headers: { 'accept-language': 'fr' },
+      body: new URLSearchParams({ form_type: 'contact', email: 'reader@example.test', body: 'x'.repeat(400_000) }),
+    });
+    assert.equal(response.status, 413);
+    assert.match(await response.text(), /plus long que/);
+  });
+
   test('on: the shop is back, and turning it off again beats the page cache', async (t) => {
     if (!cookie) return t.skip();
     await setModules(true);

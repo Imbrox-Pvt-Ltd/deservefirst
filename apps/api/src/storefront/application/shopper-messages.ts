@@ -109,6 +109,15 @@ const EN: Catalogue = {
   'checkout.error.giftCardsOff':
     'This store is not accepting gift cards. Remove the card to place this order.',
 
+  // --- a theme that used more than one page may -------------------------------
+  'store.limit.heading': 'This page can’t be shown right now',
+  'store.limit.body': 'Please try again in a moment.',
+  'store.limit.previewHeading': 'This theme can’t show this page',
+  'store.limit.time': '{template} took too long to render and was stopped.',
+  'store.limit.memory': '{template} used too much memory and was stopped.',
+  'store.limit.size': '{template} makes a page that is too large.',
+  'store.limit.crash': '{template} stopped the page from being rendered.',
+
   // --- the page on a host with no shop behind it ------------------------------
   'store.notFound.title': 'Store not available',
   'store.notFound.heading': 'There’s no store at this address',
@@ -267,6 +276,14 @@ const FR: Catalogue = {
   'checkout.error.giftCardsOff':
     'Cette boutique n’accepte pas les cartes-cadeaux. Retirez la carte pour passer la commande.',
 
+  // --- a theme that used more than one page may -------------------------------
+  'store.limit.heading': 'Cette page ne peut pas être affichée pour le moment',
+  'store.limit.body': 'Veuillez réessayer dans un instant.',
+  'store.limit.previewHeading': 'Ce thème ne peut pas afficher cette page',
+  'store.limit.time': 'Le rendu de {template} a pris trop de temps et a été interrompu.',
+  'store.limit.memory': '{template} a utilisé trop de mémoire et a été interrompu.',
+  'store.limit.size': '{template} produit une page trop volumineuse.',
+  'store.limit.crash': '{template} a empêché le rendu de la page.',
   'store.notFound.title': 'Boutique indisponible',
   'store.notFound.heading': 'Il n’y a aucune boutique à cette adresse',
   'store.notFound.host': 'Rien n’est publié à l’adresse {host}.',

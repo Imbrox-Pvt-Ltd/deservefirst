@@ -164,6 +164,8 @@ function headerOf(row: Record<string, string>, aliases: readonly string[], fallb
 export function parsePriceAmount(raw: string): { amount: string } | { error: string } {
   const text = raw.trim();
   if (text === '') return { error: 'is missing' };
+  // Before anything reads it: a cell of a megabyte took twelve seconds.
+  if (text.length > 64) return { error: 'is too long to be a price' };
 
   // Symbols and codes at either end: `$12.00`, `12.00 USD`, `€12.00`.
   const bare = text.replace(/^[^\d.,-]+/, '').replace(/[^\d.,-]+$/, '').trim();

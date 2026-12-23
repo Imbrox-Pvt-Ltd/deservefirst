@@ -427,7 +427,20 @@ export interface SchemaProblem {
   readonly suggestion: string;
 }
 
-const SCHEMA_BLOCK = /\{%-?\s*schema\s*-?%\}([\s\S]*?)\{%-?\s*endschema\s*-?%\}/;
+/**
+ * The text between `{% schema %}` and `{% endschema %}`, or null.
+ *
+ * Two searches rather than one pattern. If the first opening has no end, no
+ * later one has either, but a single pattern tries every one of them to the end
+ * of the file: 400 KB of openings took over seven seconds.
+ */
+export function schemaTextOf(liquid: string): string | null {
+  const opening = /\{%-?\s*schema\s*-?%\}/.exec(liquid);
+  if (!opening) return null;
+  const rest = liquid.slice(opening.index + opening[0].length);
+  const end = /\{%-?\s*endschema\s*-?%\}/.exec(rest);
+  return end ? rest.slice(0, end.index) : null;
+}
 
 /**
  * Every schema problem in a theme, collected rather than stopped at the first.
@@ -455,12 +468,12 @@ export function schemaProblemsInTheme(
     if (!inSections && !inBlocks) continue;
 
     const source = String(file.contents);
-    const block = SCHEMA_BLOCK.exec(source);
-    if (!block) continue;
+    const block = schemaTextOf(source);
+    if (block === null) continue;
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(block[1] as string);
+      parsed = JSON.parse(block);
     } catch (error) {
       problems.push({
         path: file.path,

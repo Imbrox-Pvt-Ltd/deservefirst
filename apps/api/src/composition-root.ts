@@ -37,6 +37,18 @@ import { STOREFRONT_EVENTS } from './storefront/events';
 import type { StoreLanguages } from './storefront/domain';
 import type { RedirectTargetLookup } from './storefront/application';
 import type { StorefrontData } from './storefront/api/storefront-ports';
+import { availableParallelism } from 'node:os';
+import { RenderIsolation, type RenderWatch, type ThemeCheckJob } from './storefront/api';
+import { ThemeInstallError } from './storefront/application';
+import type { PreflightResult } from './storefront/domain';
+import {
+  RenderPool,
+  newThemeId,
+  renderThreadsFrom,
+  packTheme,
+  threadedThemeChecks,
+  type InstallVerdict,
+} from './storefront/infrastructure';
 import { CATALOG_EVENTS } from './modules/catalog/events';
 import { CONTENT_EVENTS } from './modules/content/events';
 import {
@@ -523,6 +535,12 @@ export interface Platform {
   /** Each module's HTTP surface, registered by the transport in one loop. */
   readonly controllers: readonly ModuleController[];
   readonly routes: ReturnType<typeof buildRouteRegistry>;
+  /** The threads themes are rendered on. Started by the transport, like the jobs. */
+  readonly rendering: { start(): Promise<void>; stop(): Promise<void> };
+  /** What a render thread answers when it is asked to check a theme. */
+  checkTheme(job: ThemeCheckJob): Promise<InstallVerdict | PreflightResult>;
+  /** Reads a store again on a render thread, which hears of no change itself. */
+  forgetForRendering(storeId: string): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -534,6 +552,8 @@ export interface BootstrapOptions {
    * module requires refuses to boot.
    */
   readonly without?: readonly string[];
+  /** Set by a render thread, which must not start threads of its own. */
+  readonly renderWatch?: RenderWatch;
 }
 
 export async function bootstrap(options: BootstrapOptions = {}): Promise<Platform> {
@@ -1856,6 +1876,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ),
   );
 
+  /**
+   * Themes are rendered and checked on threads that can be stopped. The reason
+   * is in `render-isolation.ts`; a thread has none of its own.
+   */
+  const renderPool = new RenderPool({
+    file: join(__dirname, 'render-thread.js'),
+    threads: renderThreadsFrom(process.env, availableParallelism(), config.env === 'production'),
+    limitMs: 2_500,
+  });
+  const themeChecks = options.renderWatch ? undefined : threadedThemeChecks(renderPool);
+
   /** Previews, the theme library, and the theme a new store opens with. */
   const themeWorkbench = new ThemeWorkbench({
     executor,
@@ -1864,6 +1895,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     drafts,
     editor: editorService,
     sourceFor: themeSourceFor,
+    ...(themeChecks ? { checks: themeChecks } : {}),
     secret: sessionSecret,
     defaultTheme: {
       name: 'Folio',
@@ -2097,6 +2129,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           repository,
           compatMap,
           () => `thm_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          undefined,
+          themeChecks,
         ).install(archive, name);
       }),
 
@@ -2113,7 +2147,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
         const publisher = new PublishService(repository, themeVersions, drafts, async (event) => {
           await events.emit(event.type, event.payload);
-        });
+        }, themeChecks);
 
         /**
          * Publishing means two different things, and the merchant means both.
@@ -2217,7 +2251,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   for (const eventType of Object.values(CLEARED_BY_EVENT).flat()) {
     events.subscribe('storefront', eventType, async (envelope) => {
-      if (envelope.storeId) await pageCache.invalidateStore(envelope.storeId);
+      if (!envelope.storeId) return;
+      await pageCache.invalidateStore(envelope.storeId);
+      await isolation.forgetPages(envelope.storeId);
     });
   }
 
@@ -2430,6 +2466,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  /**
+   * The kept pages have a cache of their own: publishing a theme empties the
+   * other one, and a theme just published is exactly when one is needed.
+   */
+  const isolation = new RenderIsolation(
+    renderPool,
+    new MemoryPageCache({ maxBytes: 32 * 1024 * 1024 }),
+  );
+
   const storefront = new StorefrontHandler(
     new SqlStoreResolver(
       executor,
@@ -2472,6 +2517,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       dialect,
     ),
     {
+      ...(options.renderWatch ? { renderWatch: options.renderWatch } : { isolation }),
       isOpen: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'storefront'),
       previewFor: (storeId, query) => themeWorkbench.previewFor(storeId, query),
       sectionIdPrefix: compatMap.sectionWrapper?.idPrefix ?? '',
@@ -2552,6 +2598,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   );
   publicSite = storefront;
+
+  // Which theme is live is remembered for seconds. A render thread reads it
+  // again at once, and a problem must be put down to the theme that had it.
+  events.subscribe('storefront', STOREFRONT_EVENTS.themePublished, async (envelope) => {
+    if (envelope.storeId) await storefront.forgetStore(envelope.storeId);
+  });
 
   /**
    * Built at boot so the "SMTP is not configured" warning lands once, with
@@ -3522,6 +3574,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
+        // Only of a version a theme still has: a fixed one has nothing to report.
+        renderProblems: async (storeId) => {
+          const themes = await new SqlThemeRepository(executor, dialect, () => randomUUID()).all();
+          return isolation.problemsOf(storeId).flatMap(({ versionRef, template, where, reason, at }) => {
+            const theme = themes.find((entry) => entry.versionRef === versionRef);
+            return theme
+              ? [{ themeId: theme.id, template, where, reason, at: new Date(at).toISOString() }]
+              : [];
+          });
+        },
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
@@ -3574,7 +3636,39 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       }),
     ],
     routes,
+    rendering: renderPool,
+    checkTheme: (job) =>
+      withRequestContext(storefrontContext(job.storeId), async () => {
+        const watch = options.renderWatch;
+        const themes = new SqlThemeRepository(executor, dialect, () => randomUUID());
+        if (job.kind === 'publish-check') {
+          const source = themeSourceFor(job.theme);
+          return new PublishService(themes, themeVersions, drafts, async () => {}).preflight(
+            { themeId: job.theme.id, source },
+            job.files,
+            watch,
+          );
+        }
+        try {
+          return {
+            theme: packTheme(
+              new ThemeInstallService(themeVersions, themes, compatMap, newThemeId).read(
+                Buffer.from(job.archive.buffer, job.archive.byteOffset, job.archive.byteLength),
+                watch?.entering,
+              ),
+            ),
+          };
+        } catch (error) {
+          if (!(error instanceof ThemeInstallError)) throw error;
+          return { refused: { code: error.code, message: error.message, problems: error.problems } };
+        }
+      }),
+    forgetForRendering: async (storeId) => {
+      await moduleState.forget(storeId as StoreId);
+      await storefront.forgetStore(storeId);
+    },
     shutdown: async () => {
+      await renderPool.stop();
       await mailQueue?.stop();
       await pool.end();
     },

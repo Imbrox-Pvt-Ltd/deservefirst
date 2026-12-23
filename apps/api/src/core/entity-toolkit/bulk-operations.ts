@@ -80,6 +80,17 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   if (!headerLine) return { headers: [], rows: [] };
 
   const headers = parseCsvLine(headerLine).map((header) => header.trim());
+  /**
+   * A cell costs its row at least a comma, so a file never has more cells than
+   * characters. One that would is a wide header over rows with nothing in them,
+   * and filling those in took minutes for a megabyte.
+   */
+  if (headers.length * rest.length > Math.max(text.length * 2, 100_000)) {
+    throw Object.assign(
+      new Error('The first row of that file names far more columns than its rows have.'),
+      { status: 422, code: 'validation_failed', reason: 'error.csvColumns' },
+    );
+  }
   const rows = rest.map((line) => {
     const values = parseCsvLine(line);
     const row: Record<string, string> = {};

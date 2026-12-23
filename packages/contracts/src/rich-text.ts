@@ -230,6 +230,8 @@ export function sanitiseRichText(
   const staff = profile === 'staffContent';
   const removed = new Set<string>();
   const open: string[] = [];
+  /** How many of each are open, so a stray closer is known without looking. */
+  const depths = new Map<string, number>();
   let out = '';
   let index = 0;
 
@@ -322,26 +324,28 @@ export function sanitiseRichText(
     }
 
     if (closing) {
-      const at = open.lastIndexOf(tag);
-      if (at === -1) continue; // A stray closer closes nothing.
+      if (!depths.get(tag)) continue; // A stray closer closes nothing.
       // Close anything left open inside it, innermost first.
-      for (let depth = open.length - 1; depth >= at; depth -= 1) {
-        out += `</${open[depth]}>`;
+      for (let closed = ''; closed !== tag; ) {
+        closed = open.pop() as string;
+        depths.set(closed, (depths.get(closed) as number) - 1);
+        out += `</${closed}>`;
       }
-      open.length = at;
       continue;
     }
 
     const allowed = ALLOWED_ATTRIBUTES[tag] ?? new Set<string>();
     const kept: string[] = [];
     let target = false;
+    let styled = false;
 
     for (const attribute of parseAttributes(inside)) {
       if (staff && attribute.name === 'style' && (tag === 'img' || !VOID_TAGS.has(tag))) {
         const style = (tag === 'img' ? rebuildImageStyle : rebuildStaffStyle)(attribute.value);
         if (style.dropped) removed.add('style');
         // The first `style` wins, which is also how a browser reads a repeat.
-        if (style.css !== '' && !kept.some((entry) => entry.startsWith('style='))) {
+        if (style.css !== '' && !styled) {
+          styled = true;
           kept.push(`style="${style.css}"`);
         }
         continue;
@@ -380,7 +384,10 @@ export function sanitiseRichText(
     }
 
     out += `<${tag}${kept.length > 0 ? ` ${kept.join(' ')}` : ''}>`;
-    if (!VOID_TAGS.has(tag)) open.push(tag);
+    if (!VOID_TAGS.has(tag)) {
+      open.push(tag);
+      depths.set(tag, (depths.get(tag) ?? 0) + 1);
+    }
   }
 
   // Anything still open is closed, so a truncated paste cannot swallow the rest

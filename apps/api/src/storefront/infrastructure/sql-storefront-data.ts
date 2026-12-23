@@ -61,6 +61,7 @@ import {
   type Expression,
 } from '../../core/query';
 import type { SearchKind } from '../api/storefront-ports';
+import { changedSince } from './content-changes';
 import {
   DEFAULT_SORT,
   FILTER_PARAMS,
@@ -71,6 +72,7 @@ import {
   mentions,
   recordsPerSitemap,
   type SeoOwnerTable,
+  type StorefrontSurface,
   type SitemapSummary,
 } from '../domain';
 import type {
@@ -698,6 +700,10 @@ export class SqlStorefrontData implements StorefrontData {
       path: storefrontPaths.blogPost(blogHandle, String(row.handle)),
       row: toArticle(row),
     };
+  }
+
+  changedSince(since: Date, surface: StorefrontSurface): Promise<boolean> {
+    return changedSince(this.executor, this.dialect, since, surface);
   }
 
   /**

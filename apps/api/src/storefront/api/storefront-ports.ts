@@ -220,6 +220,12 @@ export interface StorefrontData {
    */
   savedContent?(kind: 'page' | 'article', id: string): Promise<SavedContent | null>;
 
+  /**
+   * Whether anything a page may show was changed or removed at or after this
+   * moment, by any process. A source that cannot tell leaves it out.
+   */
+  changedSince?(since: Date, surface: StorefrontSurface): Promise<boolean>;
+
   /** Relations, for the drop loaders. Synchronous: they run inside a render. */
   variantsOfProduct(productId: string): readonly VariantRow[];
 
@@ -481,6 +487,8 @@ export interface ResolvedStore {
   readonly passwordMessage?: string | null;
   /** Whether it has a password a visitor could type. Set with the message. */
   readonly passwordSet?: boolean;
+  /** A private store, answering somebody who typed its password. */
+  readonly visited?: boolean;
   /**
    * Stopped by an operator. Nothing of the store is served: not a page, not an
    * asset, not a checkout already open in somebody's tab.
@@ -505,6 +513,8 @@ export interface ResolvedStore {
   readonly themeVersion?: string | null;
   /** Set while an unpublished theme is being previewed, and never otherwise. */
   readonly preview?: { readonly suffix: string | null; readonly assetVersion: string };
+  /** Set while one unpublished record is being previewed by its signed link. */
+  readonly contentPreview?: boolean;
 }
 
 /**

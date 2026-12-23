@@ -1873,6 +1873,14 @@ export const FR: Catalogue = {
   'themes.onlyOne':
     'Tous les thèmes de cette boutique sont en ligne, ou il n’y en a pas d’autres pour l’instant.',
   'themes.loadFailed': 'Impossible de charger les thèmes',
+  'themes.stopped.title': 'Certaines pages ne peuvent pas être affichées',
+  'themes.stopped.body':
+    'Avec votre thème en ligne, les visiteurs voient la dernière copie valide de la page ou, à défaut, une erreur. Corrigez le fichier et la page reviendra d’elle-même.',
+  'themes.stopped.time': '{theme} : le rendu de {template} a pris trop de temps.',
+  'themes.stopped.memory': '{theme} : {template} a utilisé trop de mémoire.',
+  'themes.stopped.size': '{theme} : {template} produit une page trop volumineuse.',
+  'themes.stopped.crash': '{theme} : {template} a empêché le rendu de la page.',
+  'themes.stopped.where': 'Le rendu en était à {where}.',
   'themes.editor.openFailed': 'L’éditeur n’a pas pu s’ouvrir',
   'themes.editor.chooseSection': 'Choisissez une section à gauche pour la configurer.',
   'themes.editor.noSchema.lead': 'Ce thème n’a pas de schéma pour',
@@ -4078,6 +4086,8 @@ export const FR: Catalogue = {
   'themes.error.setting.color': '« {setting} » attend une couleur.',
   'themes.error.setting.list': '« {setting} » attend une liste.',
   'themes.error.setting.listMax': '« {setting} » accepte {max} éléments au maximum.',
+  'error.csvColumns': 'La première ligne de ce fichier annonce bien plus de colonnes que les autres lignes n’en contiennent.',
+  'themes.error.busy': 'Le thème n’a pas pu être vérifié pour l’instant. Réessayez dans un moment.',
   'themes.error.install.none': 'Choisissez le fichier ZIP d’un thème.',
   'themes.error.install.unreadable': 'Ce fichier ZIP n’a pas pu être ouvert. Téléchargez-le à nouveau, puis réessayez.',
   'themes.error.install.not-a-theme': 'Ce fichier n’est pas un thème utilisable ici (problèmes : {count}).',

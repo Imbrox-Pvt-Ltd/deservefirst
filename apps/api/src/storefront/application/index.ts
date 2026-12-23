@@ -27,5 +27,7 @@ export * from './theme-preview';
 export * from './theme-library';
 export * from './default-theme';
 export * from './linklists';
+export * from './render-limit-page';
+export * from './theme-checks';
 export * from './foreign-names';
 export * from './contact-notice';

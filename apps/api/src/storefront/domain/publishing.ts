@@ -205,36 +205,54 @@ export interface ThemeFile {
  * rollback trustworthy.
  */
 export function versionRefFor(files: readonly ThemeFile[]): string {
-  // Sorted, so the same files in a different order are the same version.
-  const manifest = [...files]
-    .sort((a, b) => a.path.localeCompare(b.path))
-    .map((file) =>
-      typeof file.contents === 'string'
-        ? `${file.path}\u0000${file.contents}`
-        : `${file.path}\u0000${file.contents.toString('base64')}`,
-    )
-    .join('\u0001');
+  const hash = new VersionHash();
+  for (const file of inVersionOrder(files)) hash.add(file);
+  return hash.ref();
+}
 
-  return `v_${fnv1a(manifest)}`;
+/** Sorted, so the same files in a different order are the same version. */
+export function inVersionOrder(files: readonly ThemeFile[]): readonly ThemeFile[] {
+  return [...files].sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /**
- * A short, stable hash.
+ * A short, stable hash of a theme, one file at a time.
  *
  * FNV-1a rather than a cryptographic digest: this identifies a version, it does
  * not authenticate one. A collision would mean two different themes sharing a
  * reference, so the 64-bit width matters, but resistance to a deliberate attack
  * does not — the input is the merchant's own files.
+ *
+ * The 64 bits are held as two integers. With one BigInt it was thirty-five
+ * times slower, and a large theme stopped the platform for five seconds.
  */
-function fnv1a(input: string): string {
-  let hash = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
-  const mask = 0xffffffffffffffffn;
+export class VersionHash {
+  private high = 0xcbf29ce4 | 0;
+  private low = 0x84222325 | 0;
+  private first = true;
 
-  for (let index = 0; index < input.length; index++) {
-    hash ^= BigInt(input.charCodeAt(index));
-    hash = (hash * prime) & mask;
+  add(file: ThemeFile): void {
+    this.text(`${this.first ? '' : '\u0001'}${file.path}\u0000`);
+    this.text(typeof file.contents === 'string' ? file.contents : file.contents.toString('base64'));
+    this.first = false;
   }
 
-  return hash.toString(16).padStart(16, '0');
+  ref(): string {
+    const hex = (half: number) => (half >>> 0).toString(16).padStart(8, '0');
+    return `v_${hex(this.high)}${hex(this.low)}`;
+  }
+
+  /** Multiplies by the 64-bit FNV prime, which is 2^40 + 0x1b3. */
+  private text(input: string): void {
+    let { high, low } = this;
+    for (let index = 0; index < input.length; index++) {
+      const mixed = low ^ input.charCodeAt(index);
+      const bottom = (mixed & 0xffff) * 0x1b3;
+      const carry = ((mixed >>> 16) * 0x1b3 + (bottom >>> 16)) >>> 16;
+      low = Math.imul(mixed, 0x1b3);
+      high = (Math.imul(high, 0x1b3) + carry + (mixed << 8)) | 0;
+    }
+    this.high = high;
+    this.low = low;
+  }
 }

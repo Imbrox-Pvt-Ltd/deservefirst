@@ -17,6 +17,8 @@
  * Layer: domain (pure).
  */
 
+import { schemaTextOf } from './section-schema';
+
 /** As much of a section schema as defaults need. Deliberately loose: this reads
  * files written by other people, and a schema with an unexpected shape must
  * yield no defaults rather than throw during a page render. */
@@ -78,10 +80,10 @@ export function defaultsOf(schema: unknown): SectionDefaults {
  * defaults, which is the behaviour it had before this existed.
  */
 export function schemaOf(liquid: string): unknown {
-  const block = /\{%-?\s*schema\s*-?%\}([\s\S]*?)\{%-?\s*endschema\s*-?%\}/.exec(liquid);
-  if (!block) return null;
+  const block = schemaTextOf(liquid);
+  if (block === null) return null;
   try {
-    return JSON.parse(block[1] as string);
+    return JSON.parse(block);
   } catch {
     return null;
   }

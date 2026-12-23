@@ -21,8 +21,11 @@
  * The dot is what separates a typo from an address: `ada@example.com` is a
  * person, `ada@example` is almost always a half-typed one. Internal hostnames
  * without a dot are real in theory and absent from any store's customer list.
+ *
+ * No longer than mail can be sent to, and that is looked at first: on a long
+ * run of dots the rest takes seconds, and anybody may type into these fields.
  */
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^(?!.{255})[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isValidEmail(candidate: string): boolean {
   return EMAIL_PATTERN.test(candidate.trim());

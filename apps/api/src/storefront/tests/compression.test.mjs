@@ -19,9 +19,9 @@ const randomWords = (seed) => Array.from({ length: 12 }, (_, i) => ((seed * 7 + 
 const html = (body, more = {}) => ({ status: 200, headers: { 'content-type': 'text/html; charset=utf-8', ...more }, body, cacheKey: null });
 const ask = { acceptEncoding: 'gzip, deflate, br, zstd', personal: false };
 
-test('a kept page is the same bytes with every nonce', () => {
+test('a kept page is the same bytes with every nonce', async () => {
   const marker = `df-nonce-${randomUUID()}`;
-  const kept = squeezePage(page(marker), marker, 32);
+  const kept = await squeezePage(page(marker), marker, 32);
   assert.equal(kept.parts.length, 42);
   for (let i = 0; i < 50; i += 1) {
     const nonce = nonceOf();
@@ -32,7 +32,7 @@ test('a kept page is the same bytes with every nonce', () => {
   assert.equal(joinPage(kept, 'short', page('short')), null, 'a nonce of another length is not forced in');
 });
 
-test('a page past one window, and one with nonces touching, still reads back', () => {
+test('a page past one window, and one with nonces touching, still reads back', async () => {
   for (const make of [
     (n) => `${n}${n}${randomBytes(40_000).toString('hex')}`.concat('x'.repeat(10)),
     (n) => `${'<i>'.repeat(30_000)}${n}${'<i>'.repeat(30_000)}${n}`,
@@ -41,7 +41,7 @@ test('a page past one window, and one with nonces touching, still reads back', (
     const body = make(marker);
     const nonce = nonceOf();
     const final = body.split(marker).join(nonce);
-    assert.equal(gunzipSync(joinPage(squeezePage(body, marker, 32), nonce, final)).toString(), final);
+    assert.equal(gunzipSync(joinPage(await squeezePage(body, marker, 32), nonce, final)).toString(), final);
   }
 });
 
@@ -84,14 +84,14 @@ test('a page that knows its visitor is never compressed', async () => {
   assert.equal(await sent(html(body, { 'cache-control': 'private, no-store' })), undefined);
   assert.equal(await sent(html(body, { 'cache-control': 'no-store' })), undefined);
   // The empty-basket page is kept for everybody, though it tells other caches otherwise.
-  const kept = { ...html(body, { 'cache-control': 'private, no-store' }), squeezed: squeezePage(body, null, 0) };
+  const kept = { ...html(body, { 'cache-control': 'private, no-store' }), squeezed: await squeezePage(body, null, 0) };
   assert.equal(await sent(kept), 'gzip');
   assert.equal(await sent(kept, { ...ask, personal: true }), undefined);
 });
 
 test('what is kept compressed counts towards the ceiling', async () => {
   const cache = new MemoryPageCache();
-  const squeezed = squeezePage(page('n'), null, 0);
+  const squeezed = await squeezePage(page('n'), null, 0);
   const entry = { status: 200, headers: {}, body: page('n'), squeezed, noncePlaceholder: null, expiresAt: Date.now() + 9e4 };
   await cache.set('k', entry);
   assert.equal(cache.stats().bytes, entry.body.length + squeezed.parts[0].length);
