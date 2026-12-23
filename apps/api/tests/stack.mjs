@@ -132,20 +132,24 @@ export async function worktreeDatabase(suffix = '') {
    * migrations name them all.
    */
   const pool = await createMysqlPool(target);
-  let missing;
+  // Suites run side by side, and two that both made the tables made one of
+  // them fail, which it reported as having no database and skipped itself.
+  const turn = await pool.getConnection();
   try {
-    const [rows] = await pool.query('SHOW TABLES');
+    await turn.query('SELECT GET_LOCK(?, 120)', [schema]);
+    const [rows] = await turn.query('SHOW TABLES');
     const present = new Set(rows.map((row) => String(Object.values(row)[0])));
-    missing = migratedTables().filter((table) => !present.has(table));
+    const missing = migratedTables().filter((table) => !present.has(table));
+    if (missing.length > 0) {
+      console.log(`      (provisioning ${schema}: ${missing.length} tables to make)`);
+      const { dbSync } = await import(join(ROOT, 'tools/platform-cli/src/db-sync.mjs'));
+      // Its stores are the suites' own, so there is nothing to upgrade by hand.
+      await dbSync(ROOT, { url: target, seededNext: true });
+    }
+    await turn.query('SELECT RELEASE_LOCK(?)', [schema]);
   } finally {
+    turn.release();
     await pool.end();
-  }
-
-  if (missing.length > 0) {
-    console.log(`      (provisioning ${schema}: ${missing.length} tables to make)`);
-    const { dbSync } = await import(join(ROOT, 'tools/platform-cli/src/db-sync.mjs'));
-    // Its stores are the suites' own, so there is nothing to upgrade by hand.
-    await dbSync(ROOT, { url: target, seededNext: true });
   }
 
   return target;
