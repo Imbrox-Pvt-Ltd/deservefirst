@@ -566,6 +566,9 @@ html.df-scheme-light .df-shell {
 }
 
 .df-main {
+  /* What is placed inside it (a label only a screen reader is told, say) scrolls
+     and is cut off with it. Without this the whole window grew instead. */
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
@@ -1385,6 +1388,7 @@ html.df-scheme-light .dfp-shell {
 }
 
 .dfp-main {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
