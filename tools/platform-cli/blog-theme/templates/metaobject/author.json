@@ -1,0 +1,60 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entry",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "role": {
+          "type": "field",
+          "settings": {
+            "field": "role",
+            "look": "lead",
+            "show_name": false
+          }
+        },
+        "image": {
+          "type": "image",
+          "settings": {
+            "field": "photo",
+            "shape": "portrait"
+          }
+        },
+        "bio": {
+          "type": "field",
+          "settings": {
+            "field": "bio",
+            "look": "plain",
+            "show_name": false
+          }
+        },
+        "link": {
+          "type": "field",
+          "settings": {
+            "field": "link",
+            "look": "button",
+            "show_name": false
+          }
+        },
+        "others": {
+          "type": "others",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "role",
+        "image",
+        "bio",
+        "link",
+        "others"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

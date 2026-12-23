@@ -22,6 +22,8 @@ export type MenuItemTarget =
   | 'blog'
   | 'article'
   | 'policy'
+  | 'content_type'
+  | 'entry'
   | 'search'
   | 'http';
 

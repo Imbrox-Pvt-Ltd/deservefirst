@@ -93,5 +93,11 @@ export type ContentKind = (typeof CONTENT_KINDS)[number];
  */
 export const entryFieldKey = (contentTypeId: string, key: string): string => `${contentTypeId}.${key}`;
 
+/**
+ * What one of an entry's fields is translated under. Not its bare key: a type
+ * may have a field called `handle`, and `handle` is the entry's address.
+ */
+export const entryTranslationKey = (key: string): string => `values.${key}`;
+
 export type ContentImportState =
   | 'preview' | 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'undoing' | 'undone';

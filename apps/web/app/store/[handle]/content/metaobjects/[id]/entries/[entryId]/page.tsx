@@ -28,6 +28,7 @@ export default async function EntryDetail({
         entry: MetaobjectEntryDto;
         entries: readonly EntryChoice[];
         files: readonly FileChoice[];
+        records: readonly EntryChoice[];
       }>(`/content/metaobjects/${entryId}/detail`),
       // Not knowing where it is used must not keep anybody from editing it.
       apiFetch<readonly FileUsageDto[]>(`/content/metaobjects/${entryId}/usage`).then(
@@ -44,7 +45,7 @@ export default async function EntryDetail({
         entry={response.data.entry}
         rights={rights}
         usedIn={usedIn}
-        entries={response.data.entries}
+        entries={[...response.data.records, ...response.data.entries]}
         files={response.data.files}
       />
     );

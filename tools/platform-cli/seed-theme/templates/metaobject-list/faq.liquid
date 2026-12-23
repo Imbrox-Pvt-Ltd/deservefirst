@@ -1,0 +1,22 @@
+{% comment %}
+  Starter theme · templates/metaobject-list/faq.liquid
+  Questions, each opening to its answer.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1 dir="auto">{{ content_type.title | escape }}</h1>
+{% paginate content_type.entries by 50 %}
+{%- if content_type.entries.size > 0 %}
+<div class="questions">
+  {%- for entry in content_type.entries %}
+  <details class="question" id="{{ entry.system.handle | escape }}">
+    <summary dir="auto">{{ entry.system.name | escape }}</summary>
+    {%- if entry.answer and entry.answer.empty == false %}{% render 'entry-value', field: entry.answer %}{% endif %}
+  </details>
+  {%- endfor %}
+</div>
+{%- else %}
+<p class="article-list-empty">{{ 'entries.empty' | t }}</p>
+{%- endif %}
+{% render 'pagination', paginate: paginate %}
+{% endpaginate %}

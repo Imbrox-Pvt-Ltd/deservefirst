@@ -1,0 +1,15 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entries",
+      "settings": {
+        "look": "questions",
+        "text_field": "answer",
+        "page_size": 50
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

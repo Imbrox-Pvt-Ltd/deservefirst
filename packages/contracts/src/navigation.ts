@@ -322,7 +322,7 @@ export function composeNavigation(
       if (entry.parentId && !target) continue;
 
       if (target) {
-        target.children = mergeById(target.children ?? [], entry.item);
+        target.children = mergeById(target.children ?? [], entry.item, entry.position);
       } else {
         const at = items.findIndex((item) => item.id === entry.item.id);
         if (at === -1) {
@@ -418,12 +418,15 @@ function canonicalNavPath(path: string): string {
 function mergeById(
   children: readonly Omit<NavItem, 'children'>[],
   item: NavItem,
+  position: number,
 ): Omit<NavItem, 'children'>[] {
   const next = children.map((child) => ({ ...child }));
   const at = next.findIndex((child) => child.id === item.id);
   const { children: _ignored, ...rest } = item;
   const flat = { ...rest, path: canonicalNavPath(rest.path) };
-  if (at === -1) next.push(flat);
+  // A position below nought asks for a place above the rows the parent has of its own.
+  if (at === -1 && position < 0) next.splice(next.filter((child) => (child.position ?? 0) < 0).length, 0, { ...flat, position });
+  else if (at === -1) next.push(flat);
   else next[at] = { ...next[at], ...defined(flat), unavailable: false };
   return next;
 }

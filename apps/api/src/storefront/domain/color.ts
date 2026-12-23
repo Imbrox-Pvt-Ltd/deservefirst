@@ -1,5 +1,5 @@
 /**
- * Storefront · engine/color.ts
+ * Storefront · domain/color.ts
  * Colour parsing and manipulation, with no Liquid in sight.
  *
  * Ten of the storefront filters are colour maths, and every one of them is the
@@ -11,7 +11,7 @@
  * The formulae are the standard ones — HSL for lighten/darken/saturate, WCAG
  * relative luminance for contrast, the w3c perceived-brightness weighting for
  * brightness. Named where used, because "why 0.2126" is a fair question.
- * Layer: engine (pure).
+ * Layer: domain (pure).
  */
 
 export interface Rgb {

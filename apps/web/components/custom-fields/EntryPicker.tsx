@@ -2,8 +2,10 @@
 
 /**
  * Web · components/custom-fields/EntryPicker.tsx
- * Choose an entry of one content type, or several.
+ * Choose an entry, a page, a post or a blog, or several of them.
  *
+ * A field that takes entries of any type asks for the type first, because names
+ * are only looked for within one.
  * Choosing one closes it. For a list it stays open, and what is already in the
  * list says so, because picking the next one is what somebody does next.
  * Layer: web.
@@ -13,18 +15,20 @@ import { useEffect, useRef, useState } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Button, InlineStack, Link, Modal, Spinner, Text, TextField, useTranslate,
+  Badge, Banner, BlockStack, Button, InlineStack, Link, Modal, Select, Spinner, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
-import { findEntries } from '../../app/actions/custom-fields';
+import { findContentTypes, findEntries, findRecords } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
-import type { EntryChoice } from '../../lib/custom-field-form';
+import type { EntryChoice, RecordChoiceKind } from '../../lib/custom-field-form';
 import { useRefusalText, type Refusal } from '../content/SaveFrame';
 
 export function EntryPicker({
   handle,
   title,
+  kind,
   contentTypeId,
+  contentTypeIds,
   chosen,
   several,
   onChoose,
@@ -32,7 +36,11 @@ export function EntryPicker({
 }: {
   readonly handle: string;
   readonly title: string;
-  readonly contentTypeId: string;
+  readonly kind: 'entry' | RecordChoiceKind;
+  /** The one content type an entry field names. */
+  readonly contentTypeId: string | null;
+  /** The types a mixed field is limited to. Absent means any. */
+  readonly contentTypeIds?: readonly string[];
   readonly chosen: readonly string[];
   readonly several: boolean;
   onChoose(entry: EntryChoice): void;
@@ -44,18 +52,33 @@ export function EntryPicker({
   const [found, setFound] = useState<readonly EntryChoice[] | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const turn = useRef(0);
+  const [type, setType] = useState(contentTypeId ?? '');
+  const [types, setTypes] = useState<readonly { readonly id: string; readonly name: string }[] | null>(null);
+  const asksType = kind === 'entry' && contentTypeId === null;
+
+  useEffect(() => {
+    if (!asksType) return;
+    void attempt(findContentTypes).then((result) => {
+      setRefusal(result.ok ? null : result);
+      const offered = (result.data ?? []).filter(({ id }) => !contentTypeIds?.length || contentTypeIds.includes(id));
+      if (!result.data) return;
+      setTypes(offered);
+      setType((current) => current || (offered[0]?.id ?? ''));
+    });
+  }, [asksType, contentTypeIds]);
 
   useEffect(() => {
     // Only the newest question may answer; a slow earlier one is out of date.
     const mine = ++turn.current;
+    if (kind === 'entry' && type === '') return;
     const timer = setTimeout(async () => {
-      const result = await attempt(() => findEntries(contentTypeId, search));
+      const result = await attempt(() => kind === 'entry' ? findEntries(type, search) : findRecords(kind, search));
       if (mine !== turn.current) return;
       setRefusal(result.ok ? null : result);
       if (result.data) setFound(result.data);
     }, search === '' ? 0 : 250);
     return () => clearTimeout(timer);
-  }, [contentTypeId, search]);
+  }, [kind, type, search]);
 
   return (
     <Modal
@@ -65,6 +88,17 @@ export function EntryPicker({
       secondaryAction={{ content: t(several ? 'customField.picker.done' : 'cms.cancel'), onAction: onClose }}
     >
       <BlockStack gap="300">
+        {asksType && types && types.length > 0 ? (
+          <Select
+            label={t('customField.contentType')}
+            value={type}
+            onChange={(next) => {
+              setFound(null);
+              setType(next);
+            }}
+            options={types.map(({ id, name }) => ({ value: id, label: name }))}
+          />
+        ) : null}
         <TextField
           label={t('customField.picker.search')}
           type="search"
@@ -77,13 +111,15 @@ export function EntryPicker({
             <Banner tone="critical" title={t('customField.picker.failed')}>
               <Text as="p">{text(refusal)}</Text>
             </Banner>
+          ) : asksType && types?.length === 0 ? (
+            <Text as="p">{t('customField.picker.noTypes')}</Text>
           ) : found === null ? (
             <Spinner />
           ) : found.length === 0 ? (
             <Text as="p">
-              {t(search === '' ? 'customField.picker.none' : 'customField.picker.noMatch')}{' '}
-              {search === '' ? (
-                <Link url={storePaths.metaobject(handle, contentTypeId)}>{t('customField.picker.add')}</Link>
+              {t(search === '' ? (kind === 'entry' ? 'customField.picker.none' : `customField.picker.none.${kind}`) : 'customField.picker.noMatch')}{' '}
+              {search === '' && kind === 'entry' ? (
+                <Link url={storePaths.metaobject(handle, type)}>{t('customField.picker.add')}</Link>
               ) : null}
             </Text>
           ) : null}

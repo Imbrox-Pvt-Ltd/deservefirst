@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entries",
+      "settings": {
+        "look": "rows",
+        "image_field": "photo",
+        "text_field": "description",
+        "detail_fields": "starts_at, location"
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

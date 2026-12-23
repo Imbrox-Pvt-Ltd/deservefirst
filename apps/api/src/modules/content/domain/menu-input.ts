@@ -12,7 +12,7 @@ import { ContentInvariantError } from './content';
 import { MAX_MENU_DEPTH, type MenuItem, type MenuItemTarget } from './menu';
 
 const TARGETS: readonly string[] = [
-  'home', 'collection', 'product', 'page', 'blog', 'article', 'policy', 'search', 'http',
+  'home', 'collection', 'product', 'page', 'blog', 'article', 'policy', 'content_type', 'entry', 'search', 'http',
 ] satisfies readonly MenuItemTarget[];
 
 function refuse(field: string, what: string): never {

@@ -63,6 +63,15 @@ import {
   contentLookup,
   lookupDrop,
   matchRoute,
+  placed,
+  resolveTemplate,
+  entryJsonLd,
+  entryPageDrop,
+  ENTRIES_PER_PAGE,
+  listTitleOf,
+  pagesFound,
+  type ContentTypeRow,
+  type EntryFacts,
   alternateLocaleLinks,
   localeUrlFor,
   localizationDrop,
@@ -134,6 +143,7 @@ import {
   type PageType,
   type RouteMatch,
   CONTENT_PREVIEW_PARAM,
+  type PreviewableContent,
   asksForPassword,
   isMachinePath,
   mayVisit,
@@ -153,6 +163,11 @@ import {
   type ReadingLanguage,
   isPathLive,
   translatedData,
+  entryBody,
+  entryImage,
+  entryListing,
+  entryPage,
+  listPage,
   dataForSurface,
   sealedFrom,
   renderPasswordPage,
@@ -172,8 +187,10 @@ import {
   type RenderContext,
   imageUrl,
 } from '../engine';
-import { followReferences, referenceBudget, resolveLinkSettings } from '../domain';
+import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
+
+import { contentTypePath } from '@deservefirst/contracts';
 
 import { EMPTY_SEO } from '../../core/entity-toolkit';
 import { platformContext, storefrontContext, withRequestContext } from '../../core/tenant-context';
@@ -383,7 +400,7 @@ export interface StorefrontOptions {
   readonly openContentPreview?: (
     storeId: string,
     token: string,
-  ) => { readonly kind: 'page' | 'article'; readonly id: string } | null;
+  ) => { readonly kind: PreviewableContent; readonly id: string } | null;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -1621,10 +1638,13 @@ export class StorefrontHandler {
     if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
-    // A blog's feed is a document rather than a page.
+    // A feed is a document rather than a page.
     const asked = matchRoute(path);
     if (asked?.pageType === 'blog' && asked.format === 'atom') {
       return this.feed(store, input, route, asked);
+    }
+    if (asked?.pageType === 'page' && !asked.parentHandle && asked.format === 'atom') {
+      return this.typeFeed(store, input, route, asked);
     }
 
     /**
@@ -2077,8 +2097,12 @@ export class StorefrontHandler {
     if (accessFor ? (await accessFor(storeId)).state === 'private' : now.closed) return false;
     if (await data.changedSince?.(since, surfaceOf(store))) return false;
 
-    const match = matchRoute(path);
+    const match = await placed(matchRoute(path), data);
     const handle = match.handle ?? '';
+    if (match.pageType === 'metaobject') {
+      const type = await data.contentTypeAt(match.parentHandle ?? '');
+      return type !== null && (await data.entryAt(type.id, handle)) !== null;
+    }
     if (match.pageType === 'article') {
       return (await data.articleByHandle(match.parentHandle ?? '', handle)) !== null;
     }
@@ -2156,7 +2180,9 @@ export class StorefrontHandler {
     if (elsewhere) return elsewhere;
 
     const surface = surfaceOf(store);
-    const asked = store.closed ? ({ pageType: 'password' } as RouteMatch) : matchRoute(path);
+    const asked = store.closed
+      ? ({ pageType: 'password' } as RouteMatch)
+      : await placed(matchRoute(path), store.data);
     // An area the store does not have is a page that does not exist, so it is
     // the theme's own 404 and not a message about modules.
     const match = servesRoute(asked, surface) ? asked : ({ pageType: '404' } as RouteMatch);
@@ -2223,6 +2249,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       // The THEME's own wording, in the same language as the shop's
@@ -2337,6 +2364,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: publicOrigin,
       /**
@@ -2352,7 +2380,7 @@ export class StorefrontHandler {
 
     // Built before the engine, because the drops become its globals.
     // The store with its catalogue already in this language — see above.
-    const { scope, found, suffix } = await this.scopeFor(
+    const { scope, found, suffix, contentType } = await this.scopeFor(
       { ...store, data }, match, drops, budget, shop, input, access, view, personal,
       { locale, prefix, languages },
     );
@@ -2486,6 +2514,7 @@ export class StorefrontHandler {
       // A preview names its own; otherwise the one a merchant chose for this
       // record. A 404 has no record.
       suffix: store.preview?.suffix ?? (found ? suffix : null),
+      type: contentType,
       scope: {
         ...scope,
         content_for_header: renderContentForHeader({
@@ -2868,6 +2897,22 @@ export class StorefrontHandler {
       };
     }
 
+    /** An entry: its type has one address, and it one handle per language. */
+    if (match.pageType === 'metaobject') {
+      const type = await store.data.contentTypeAt(match.parentHandle ?? '');
+      const row =
+        type &&
+        ((await store.data.entryAt(type.id, match.handle)) ??
+          (await store.data.entryByTranslatedHandle?.(type.id, match.handle, [locale])) ??
+          null);
+      if (!type || !row) return null;
+      return {
+        basePathIn: () => contentTypePath(match.parentHandle ?? ''),
+        sourceHandle: row.handle,
+        handles: row.translatable ? ((await store.data.handlesOfEntry?.(row.id, languages.locales)) ?? {}) : {},
+      };
+    }
+
     /**
      * A blog's own index page (**B62-004**).
      *
@@ -3013,6 +3058,12 @@ export class StorefrontHandler {
     } else if (match.pageType === 'blog' && seo.blog) {
       crumbs.push(seo.blog);
       structuredData.push(blogJsonLd({ title: seo.blog.name, url: seo.blog.url, description }));
+    } else if (match.pageType === 'metaobject' && seo.entry && seo.list) {
+      crumbs.push(seo.list, { name: seo.entry.name, url: canonicalUrl });
+      structuredData.push(entryJsonLd({ ...seo.entry, url: canonicalUrl, description, image: seo.image ?? null, locale }));
+    } else if (match.pageType === 'metaobject-list' && seo.list) {
+      crumbs.push(seo.list);
+      structuredData.push(webPageJsonLd({ title: seo.list.name, url: canonicalUrl, description }));
     } else if (match.pageType === 'page') {
       crumbs.push({ name: title, url: canonicalUrl });
       structuredData.push(webPageJsonLd({ title, url: canonicalUrl, description }));
@@ -3030,7 +3081,7 @@ export class StorefrontHandler {
       updatedAt: seo.article?.updatedAt ?? null,
       noIndex: scope.page_noindex === true,
       noFollow: scope.page_nofollow === true,
-      feed: seo.blog ? { title: seo.blog.name, href: `${seo.blog.url}.atom` } : null,
+      feed: feedOf(seo.blog ?? seo.list),
       structuredData,
     });
   }
@@ -3059,7 +3110,7 @@ export class StorefrontHandler {
       prefix: '',
       languages: null,
     },
-  ): Promise<{ scope: Record<string, unknown>; found: boolean; suffix?: string | null }> {
+  ): Promise<{ scope: Record<string, unknown>; found: boolean; suffix?: string | null; contentType?: string }> {
     const data = store.data;
     const activeLocale = localeState.locale === '' ? 'en' : localeState.locale;
 
@@ -3268,6 +3319,7 @@ export class StorefrontHandler {
         },
         drops,
       ),
+      metaobjects: metaobjectsDrop(budget, drops),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
         (store.closed
@@ -3331,6 +3383,11 @@ export class StorefrontHandler {
       url: `https://${shop.domain}${localeState.prefix}/blogs/${blog.handle}`,
     });
 
+    const listCrumb = (type: ContentTypeRow) => ({
+      name: listTitleOf(type),
+      url: `https://${shop.domain}${localeState.prefix}${contentTypePath(type.settings.address ?? '')}`,
+    });
+
     switch (match.pageType) {
       case 'product': {
         const row = await data.productByHandle(match.handle ?? '');
@@ -3369,7 +3426,7 @@ export class StorefrontHandler {
          */
         const found = [
           ...results.products.map((row) => productDrop(row, drops)),
-          ...results.pages.map((row) => pageDrop(row, drops)),
+          ...pagesFound(results).map((row) => pageDrop(row, drops)),
           ...results.articles.map((row) => articleDrop(row, drops)),
         ];
 
@@ -3520,6 +3577,79 @@ export class StorefrontHandler {
           found: true,
         };
       }
+      case 'metaobject': {
+        const type = await data.contentTypeAt(match.parentHandle ?? '');
+        const entry = type && (await data.entryAt(type.id, match.handle ?? ''));
+        if (!type || !entry) return { scope: base, found: false };
+
+        const [listing, image, asPage] = await Promise.all([
+          withSeo('metaobject_entries', entry.id, entryListing(type, entry)),
+          entryImage(type, entry, data),
+          this.drawnAsPage(store, match, type.type, entry.templateSuffix),
+        ]);
+        const facts = listing[SEO_FACTS] as SeoFacts;
+        return {
+          suffix: entry.templateSuffix,
+          contentType: type.type,
+          scope: {
+            ...base,
+            metaobject: entryPageDrop(entry, drops),
+            content_type: contentTypeDrop(type, drops),
+            ...(asPage ? { page: pageDrop(await entryPage(type, entry, data, { prefix: localeState.prefix, locale: activeLocale, timeZone: shop.timeZone ?? 'UTC' }), drops) } : {}),
+            ...listing,
+            [SEO_FACTS]: {
+              image: facts.chosenImage ?? absoluteUrl(image?.src, shop.domain) ?? facts.image,
+              list: listCrumb(type),
+              entry: {
+                type: type.type,
+                name: entry.name,
+                fields: entry.fields,
+                publishedAt: isoDate(entry.publishedAt),
+                updatedAt: isoDate(entry.updatedAt),
+                timeZone: shop.timeZone ?? 'UTC',
+              },
+            } satisfies SeoFacts,
+          },
+          found: true,
+        };
+      }
+      case 'metaobject-list': {
+        const type = await data.contentTypeAt(match.handle ?? '');
+        if (!type) return { scope: base, found: false };
+
+        const suffix = type.settings.listTemplateSuffix;
+        const asPage = await this.drawnAsPage(store, match, type.type, suffix);
+        const wanted = { order: type.settings.order, limit: ENTRIES_PER_PAGE, offset: (page - 1) * ENTRIES_PER_PAGE };
+        // Every page of a list answers, and the one after the last does not: an
+        // endless row of empty pages is what a crawler follows for ever.
+        const { entries, total } =
+          asPage || page > 1 ? await data.entriesOf(type.id, wanted) : { entries: [], total: 0 };
+        if (page > 1 && page > (asPage ? Math.ceil(total / ENTRIES_PER_PAGE) : total)) return { scope: base, found: false };
+
+        const seo = await withSeo('metaobject_definitions', type.id, { title: listTitleOf(type), description: '' });
+        return {
+          suffix,
+          contentType: type.type,
+          scope: {
+            ...base,
+            content_type: contentTypeDrop(type, drops),
+            ...(asPage
+              ? {
+                  page: pageDrop(
+                    listPage(type, { entries, page, pages: Math.ceil(total / ENTRIES_PER_PAGE) }, localeState.prefix, {
+                      previous: shopperMessage(activeLocale, 'storefront.list.previous'),
+                      next: shopperMessage(activeLocale, 'storefront.list.next'),
+                    }),
+                    drops,
+                  ),
+                }
+              : {}),
+            ...seo,
+            [SEO_FACTS]: { ...(seo[SEO_FACTS] as SeoFacts), list: listCrumb(type) },
+          },
+          found: true,
+        };
+      }
       case 'article': {
         const row = await data.articleByHandle(match.parentHandle ?? '', match.handle ?? '');
         if (!row) return { scope: base, found: false };
@@ -3573,6 +3703,20 @@ export class StorefrontHandler {
       default:
         return { scope: base, found: true };
     }
+  }
+
+  /** Whether this theme has no template for entries, and draws them as pages. */
+  private async drawnAsPage(
+    store: ResolvedStore,
+    match: RouteMatch,
+    type: string,
+    suffix: string | null,
+  ): Promise<boolean> {
+    const { path } = resolveTemplate(
+      { pageType: match.pageType, suffix: store.preview?.suffix ?? suffix, type },
+      await store.theme.manifest(),
+    );
+    return path?.startsWith('templates/page.') ?? false;
   }
 
   /**
@@ -3677,6 +3821,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: recommendationOrigin,
       // The cards link somewhere: without the prefix every recommendation on a
@@ -3687,6 +3832,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(recommendationOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
@@ -3767,6 +3913,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: originOf(input, shop.domain),
       rootPath: route?.prefix ?? '',
@@ -3775,6 +3922,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
@@ -3872,6 +4020,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: originOf(input, shop.domain),
       rootPath: route?.prefix ?? '',
@@ -3880,6 +4029,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
@@ -4504,26 +4654,9 @@ export class StorefrontHandler {
 
     const blog = await data.blogByHandle(match.handle ?? '');
     if (!blog) {
-      const page = route.path.replace(/\.atom\/?$/i, '');
-      const table = await this.redirectsOf(store, input);
-      const live = await this.livePages(store, route);
-      const localised =
-        route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
-      const moved = localised ?? (await redirectFor(table, page, '', live.own));
       // Only onto another blog. A rule sending an old blog to a page has no
       // feed at the other end.
-      if (moved === null || !/^(?:\/[a-z]{2,3}(?:-[a-z0-9]+)?)?\/blogs\/[^/?#]+$/i.test(moved)) {
-        return text(404, 'Not found');
-      }
-      return {
-        status: 301,
-        headers: {
-          ...SECURITY_HEADERS,
-          location: `${localised !== null ? '' : route.prefix}${moved}.atom`,
-        },
-        body: '',
-        cacheKey: null,
-      };
+      return this.movedFeed(store, input, route, 'blogs');
     }
 
     /**
@@ -4564,21 +4697,78 @@ export class StorefrontHandler {
       })),
     };
 
-    const body = renderAtomFeed(document);
-    const etag = entityTagOf(body);
-    const lastModified = feedUpdatedAt(document);
-    const headers = {
-      ...SECURITY_HEADERS,
-      'content-type': 'application/atom+xml; charset=utf-8',
-      // Revalidated every time by a reader, and shared for a minute: a
-      // scheduled post has no event to announce it.
-      'cache-control': 'public, max-age=0, s-maxage=60, must-revalidate',
-      etag,
-      'last-modified': lastModified.toUTCString(),
+    return feedAnswer(input, document);
+  }
+
+  /** `/pages/{type}.atom`: the newest live entries of a type, whole. */
+  private async typeFeed(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    route: LocaleRoute,
+    match: RouteMatch,
+  ): Promise<StorefrontResponse> {
+    const shop = await store.data.shop();
+    const languages = languagesOf(shop);
+    const locale = route.locale === '' ? languages.defaultLocale : route.locale;
+    const data = translatedData(store.data, locale, languages.defaultLocale);
+    const { pageType } = await placed(match, data);
+    const type = pageType === 'metaobject-list' ? await data.contentTypeAt(match.handle ?? '') : null;
+    if (!type) return this.movedFeed(store, input, route, 'pages');
+
+    const origin = `https://${store.primaryHost ?? shop.domain}`;
+    const pageUrl = `${origin}${route.prefix}${contentTypePath(type.settings.address ?? '')}`;
+    // Ids are the platform's own, for the reason a post's are.
+    const idOf = (rest: string) =>
+      `https://${shop.domain}/pages/${type.id}${rest}${route.prefix === '' ? '' : `?locale=${locale}`}`;
+    const { entries } = await data.entriesOf(type.id, { order: 'newest', limit: FEED_LIMIT, offset: 0 });
+    return feedAnswer(input, {
+      id: idOf(''),
+      title: listTitleOf(type),
+      locale,
+      selfUrl: `${pageUrl}.atom`,
+      pageUrl,
+      shopName: shop.name,
+      updatedAt: type.updatedAt,
+      entries: await Promise.all(
+        entries.map(async (entry) => ({
+          id: idOf(`/${entry.id}`),
+          url: `${pageUrl}/${entry.handle}`,
+          title: entry.name,
+          author: null,
+          summary: entryListing(type, entry).description || null,
+          content: await entryBody(type, entry, data, { prefix: `${origin}${route.prefix}`, locale, timeZone: shop.timeZone ?? 'UTC' }),
+          tags: [],
+          publishedAt: entry.publishedAt,
+          updatedAt: entry.updatedAt,
+        })),
+      ),
+    });
+  }
+
+  /** A feed whose blog or type moved, sent after it. Nowhere else has a feed. */
+  private async movedFeed(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    route: LocaleRoute,
+    under: 'blogs' | 'pages',
+  ): Promise<StorefrontResponse> {
+    const page = route.path.replace(/\.atom\/?$/i, '');
+    const table = await this.redirectsOf(store, input);
+    const live = await this.livePages(store, route);
+    const localised =
+      route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
+    const moved = localised ?? (await redirectFor(table, page, '', live.own));
+    const last = moved === null ? null : new RegExp(`^(?:/[a-z]{2,3}(?:-[a-z0-9]+)?)?/${under}/([^/?#]+)$`, 'i').exec(moved)?.[1];
+    if (!last || (under === 'pages' && !(await store.data.contentTypeAt(last)))) return text(404, 'Not found');
+    return {
+      status: 301,
+      headers: {
+        ...SECURITY_HEADERS,
+        location: `${localised !== null ? '' : route.prefix}${moved}.atom`,
+      },
+      body: '',
+      cacheKey: null,
     };
-    return isNotModified(input, { etag, lastModified })
-      ? { status: 304, headers, body: '', cacheKey: null }
-      : { status: 200, headers, body, cacheKey: null };
   }
 
   /**
@@ -4939,9 +5129,7 @@ function loadersFor(
     policies: (() => data.policies()) as never,
     metafieldsOf: ((ownerEntity: string, ownerId: string) =>
       data.metafieldsOf(ownerEntity, ownerId)) as never,
-    publishedEntries: followReferences((ids) => data.publishedEntries(ids), references) as never,
-    referencesCut: (() => { references.cut = true; }) as never,
-    libraryFiles: followReferences((ids) => data.libraryFiles(ids), references) as never,
+    ...entryLoaders(data, references),
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
     currentUrl: (() => view?.currentUrl ?? '/') as never,
@@ -4975,6 +5163,9 @@ function loadersFor(
  */
 const SEO_FACTS: unique symbol = Symbol('seo');
 
+const feedOf = (listed: { readonly name: string; readonly url: string } | null | undefined) =>
+  listed ? { title: listed.name, href: `${listed.url}.atom` } : null;
+
 interface SeoFacts {
   readonly image: string | null;
   /** The one picked for this record alone, when somebody picked one. */
@@ -4986,6 +5177,9 @@ interface SeoFacts {
     readonly updatedAt: string | null;
   };
   readonly blog?: { readonly name: string; readonly url: string } | null;
+  /** The list an entry belongs to, or this page when it is that list. */
+  readonly list?: { readonly name: string; readonly url: string };
+  readonly entry?: EntryFacts;
 }
 
 function isoDate(value: unknown): string | null {
@@ -5012,7 +5206,7 @@ function absoluteUrl(src: string | null | undefined, domain: string): string | n
  */
 function pageSuffixFor(match: RouteMatch, page: number): string {
   if (match.pageType === 'blog' && match.tags?.length) return '';
-  return page > 1 && (match.pageType === 'blog' || match.pageType === 'collection')
+  return page > 1 && ['blog', 'collection', 'metaobject-list'].includes(match.pageType)
     ? `?page=${page}`
     : '';
 }
@@ -5102,21 +5296,45 @@ function buildStructuredData(
   ];
 }
 
+function feedAnswer(input: StorefrontRequestInput, document: Parameters<typeof renderAtomFeed>[0]): StorefrontResponse {
+  const body = renderAtomFeed(document);
+  const etag = entityTagOf(body);
+  const lastModified = feedUpdatedAt(document);
+  const headers = {
+    ...SECURITY_HEADERS,
+    'content-type': 'application/atom+xml; charset=utf-8',
+    // Revalidated every time by a reader, and shared for a minute: a
+    // scheduled post has no event to announce it.
+    'cache-control': 'public, max-age=0, s-maxage=60, must-revalidate',
+    etag,
+    'last-modified': lastModified.toUTCString(),
+  };
+  return isNotModified(input, { etag, lastModified })
+    ? { status: 304, headers, body: '', cacheKey: null }
+    : { status: 200, headers, body, cacheKey: null };
+}
+
 /** One store's readers, answering with a record as saved instead of as published. */
 function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
   // Inherits every other reader, so the rest of the page is the public site.
-  return Object.assign(
-    Object.create(live) as StorefrontData,
-    saved.kind === 'page'
-      ? {
-          pageByHandle: async (handle: string) =>
-            handle === saved.row.handle ? saved.row : live.pageByHandle(handle),
-        }
-      : {
-          articleByHandle: async (blog: string, handle: string) =>
-            blog === saved.blogHandle && handle === saved.row.handle
-              ? saved.row
-              : live.articleByHandle(blog, handle),
-        },
-  );
+  return Object.assign(Object.create(live) as StorefrontData, readersOf(live, saved));
+}
+
+function readersOf(live: StorefrontData, saved: SavedContent): Partial<StorefrontData> {
+  switch (saved.kind) {
+    case 'page':
+      return {
+        pageByHandle: async (handle) => (handle === saved.row.handle ? saved.row : live.pageByHandle(handle)),
+      };
+    case 'article':
+      return {
+        articleByHandle: async (blog, handle) =>
+          blog === saved.blogHandle && handle === saved.row.handle ? saved.row : live.articleByHandle(blog, handle),
+      };
+    case 'entry':
+      return {
+        entryAt: async (typeId, handle) =>
+          typeId === saved.row.typeId && handle === saved.row.handle ? saved.row : live.entryAt(typeId, handle),
+      };
+  }
 }

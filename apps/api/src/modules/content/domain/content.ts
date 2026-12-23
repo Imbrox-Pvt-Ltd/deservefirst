@@ -7,7 +7,7 @@
  * Layer: domain (pure).
  */
 
-import { holdsEntries, wouldShowNothing, type ContentToShow, type ContentTypeSettings, type CustomFieldType } from '@deservefirst/contracts';
+import { isListKind, pointsAt, wouldShowNothing, type ContentToShow, type ContentTypeSettings, type CustomFieldType, type FieldRules } from '@deservefirst/contracts';
 
 export type PageStatus = 'draft' | 'published';
 
@@ -44,7 +44,10 @@ export type ContentRefusal =
   | 'blog.commentPolicy.unknown'
   | 'blog.move.sameBlog'
   | 'content.choice.invalid'
+  | 'content.error.entryHandle'
   | 'content.error.fieldContentType'
+  | 'content.error.noEntryPages'
+  | 'content.error.pageAddressTaken'
   | 'content.error.setting'
   | 'content.error.settingField'
   | 'content.error.typeAddress'
@@ -78,6 +81,7 @@ export type ContentRefusal =
   | 'menu.error.deleteProtected'
   | 'menu.error.handleTaken'
   | `customField.error.${string}`
+  | `fieldRule.${string}`
   | `content.error.${string}`;
 
 /** Values a catalogue interpolates into the message for a refusal. */
@@ -147,8 +151,10 @@ const RESERVED_PAGE_HANDLES = new Set([
   'cart', 'checkout', 'products', 'collections', 'account', 'search', 'blogs', 'pages',
 ]);
 
+export const isReservedPageHandle = (handle: string): boolean => RESERVED_PAGE_HANDLES.has(handle);
+
 export function assertPageHandleAvailable(handle: string): void {
-  if (RESERVED_PAGE_HANDLES.has(handle)) {
+  if (isReservedPageHandle(handle)) {
     throw new ContentInvariantError('handle', `"${handle}" is reserved by the storefront`, 'content.error.handleReserved', { handle });
   }
 }
@@ -167,7 +173,7 @@ export interface MetaobjectFieldDefinition {
   /** The content type an entry field takes its entries from. Absent on ones made before this was asked. */
   readonly contentTypeId?: string | null;
   /** Rules beyond the kind, by the rule's name. */
-  readonly rules?: Readonly<Record<string, unknown>>;
+  readonly rules?: FieldRules;
   readonly filterable?: boolean;
   readonly uniqueValues?: boolean;
 }
@@ -239,14 +245,18 @@ export function assertDefinitionValid(definition: MetaobjectDefinition): void {
   }
 }
 
+/** Kinds whose value is words or a number: what points elsewhere, a list or a value of parts names nothing. */
+export const canNameEntry = (type: string): boolean =>
+  pointsAt(type) === null && !isListKind(type) && type !== 'rating' && type !== 'link';
+
 /** Name for an entry in a list, falling back rather than showing blank. */
 export function entryDisplayName(
   definition: MetaobjectDefinition,
   entry: MetaobjectEntry,
 ): string {
   const named = definition.fields.find((field) => field.key === definition.displayNameKey);
-  // A file or another entry would give its id, which names nothing to anybody.
-  if (named && named.type !== 'file_reference' && !holdsEntries(named.type)) {
+  // What points somewhere would give an id, which names nothing to anybody.
+  if (named && canNameEntry(named.type)) {
     const value = entry.values[named.key];
     if (typeof value === 'string' && value.trim()) return value;
   }

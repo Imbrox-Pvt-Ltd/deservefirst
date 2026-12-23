@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entries",
+      "settings": {
+        "look": "quotes",
+        "image_field": "photo",
+        "text_field": "quote",
+        "detail_fields": "role, rating"
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

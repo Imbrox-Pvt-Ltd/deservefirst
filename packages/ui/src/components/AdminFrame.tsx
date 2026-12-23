@@ -219,6 +219,10 @@ export function AdminFrame({
   const isCurrent = (row: { path: string; alsoAt?: readonly string[] }) =>
     [row.path, ...(row.alsoAt ?? [])].some(isWithin);
 
+  /** Of several such rows, one inside another, only the nearest: a list, not the list of lists. */
+  const nearestOf = <Row extends { readonly path: string; readonly alsoAt?: readonly string[] }>(rows: readonly Row[]) =>
+    rows.filter(isCurrent).reduce<Row | null>((best, row) => (best && best.path.length >= row.path.length ? best : row), null);
+
   return (
     <div className="df-shell">
       <header className="df-topbar">
@@ -473,7 +477,8 @@ export function AdminFrame({
                   // `/content/…`). Parent "selected" only when its exact path
                   // matches and no child does — otherwise the parent would
                   // steal the selected state and collapse the open cue.
-                  const childActive = (item.children ?? []).some(isCurrent);
+                  const nearest = nearestOf(item.children ?? []);
+                  const childActive = nearest !== null;
                   const open = isWithin(item.path) || childActive;
                   const selected = isSelected(item.path) && !childActive;
 
@@ -505,7 +510,7 @@ export function AdminFrame({
                               key={child.id}
                               label={<Counted words={words(child)} count={counts[child.id] ?? 0} />}
                               child
-                              selected={isCurrent(child)}
+                              selected={child === nearest}
                               unavailable={child.unavailable}
                               href={child.path}
                               onClick={() => onNavigate(child.path)}

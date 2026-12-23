@@ -62,6 +62,9 @@ const LINK_TYPES: Readonly<Record<string, string>> = {
   blog: 'blog_link',
   article: 'article_link',
   policy: 'policy_link',
+  // Entries and their types are ours; `metaobject_link` is what themes know an entry's by.
+  entry: 'metaobject_link',
+  content_type: 'page_link',
   http: 'http_link',
 };
 

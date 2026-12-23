@@ -83,6 +83,21 @@ export const contentManifest: ModuleManifest = {
       maxAttempts: 3,
     },
     {
+      key: 'content.announce-scheduled-entries',
+      label: 'Announce scheduled entries',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
+    {
+      /** A renamed type may have thousands of entries, each with an old address to keep. */
+      key: 'content.move-addresses',
+      label: 'Redirect the pages of a renamed content type',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
+    {
       /** What lists know of the fields, for records from before a field was one to filter by. */
       key: 'content.index-build',
       label: 'Build content lists',
@@ -209,7 +224,7 @@ export const contentManifest: ModuleManifest = {
       ],
       /**
        * Not the whole list. An entry's fields are the merchant's, and each is
-       * translated under its own key in the same table.
+       * translated in the same table, under `entryTranslationKey`.
        */
       translatableFields: ['handle'],
     },

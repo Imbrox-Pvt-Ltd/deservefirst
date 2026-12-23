@@ -136,3 +136,10 @@ test('the frame invents no destination of its own but the one it is handed', () 
     'the rail maps the raw sections again, so an empty heading can come back',
   );
 });
+
+test('a row placed below nought stands above the parent’s own rows, in its order', () => {
+  const row = (id, position) => ({ section: 'primary', parentId: 'content', position, item: { id, label: id, path: `/store/${HANDLE}/content/metaobjects/${id}`, permission: 'content.read' } });
+  const composed = composeNavigation(HANDLE, [row('b', -9), row('last', 90), row('a', -10)], GRANTS);
+  const ids = composed[0].items.find(({ id }) => id === 'content').children.map(({ id }) => id);
+  assert.deepEqual([ids.slice(0, 3), ids.at(-1)], [['a', 'b', 'metaobjects'], 'last']);
+});

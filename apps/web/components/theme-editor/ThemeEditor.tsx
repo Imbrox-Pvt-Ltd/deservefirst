@@ -116,6 +116,7 @@ const NEW_RECORD: Readonly<Record<string, string>> = {
   article: 'content/articles/new',
   blog: 'content/blogs/new',
   page: 'pages/new',
+  entry: 'content/metaobjects',
 };
 
 function newRecordUrl(storeHandle: string, kind: string | null): string | null {

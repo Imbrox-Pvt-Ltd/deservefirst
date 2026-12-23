@@ -22,6 +22,7 @@ import { join, resolve, sep } from 'node:path';
 
 import {
   confinePath,
+  NESTED_THEME_DIRECTORIES,
   THEME_DIRECTORIES,
   ThemePathError,
   type ThemeSource,
@@ -47,6 +48,9 @@ export interface FilesystemThemeSourceOptions {
   /** For tests that need their own, isolated from the process-wide store. */
   readonly cache?: ThemeFileCache;
 }
+
+/** Every folder a theme file can be in. */
+const LISTED: readonly string[] = [...THEME_DIRECTORIES, ...NESTED_THEME_DIRECTORIES];
 
 export class FilesystemThemeSource implements ThemeSource {
   private readonly root: string;
@@ -174,7 +178,7 @@ export class FilesystemThemeSource implements ThemeSource {
   }
 
   async list(directory: string): Promise<readonly string[]> {
-    if (!(THEME_DIRECTORIES as readonly string[]).includes(directory)) return [];
+    if (!LISTED.includes(directory)) return [];
 
     const cached = this.cache.listing(this.root, this.immutable, directory);
     if (cached) return cached;
@@ -215,7 +219,7 @@ export class FilesystemThemeSource implements ThemeSource {
   /** Every theme-relative path this theme holds, for template resolution. */
   async manifest(): Promise<ReadonlySet<string>> {
     const paths = new Set<string>();
-    for (const directory of THEME_DIRECTORIES) {
+    for (const directory of LISTED) {
       for (const name of await this.list(directory)) {
         paths.add(`${directory}/${name}`);
       }

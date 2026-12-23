@@ -27,6 +27,12 @@ export const THEME_DIRECTORIES = [
   'templates',
 ] as const;
 
+/**
+ * The only folders inside a folder: a content type's templates carry its name,
+ * as `templates/metaobject/recipe.json`.
+ */
+export const NESTED_THEME_DIRECTORIES = ['templates/metaobject', 'templates/metaobject-list'] as const;
+
 export class ThemePathError extends Error {
   constructor(
     readonly attempted: string,
@@ -48,7 +54,7 @@ export class ThemePathError extends Error {
  * A legitimate one is `<known directory>/<name>` with an optional extension,
  * where the name is word characters, dots, and hyphens. `templates/product.json`
  * and `sections/main-product.liquid` pass; nothing with a slash in the name
- * does, because a theme has no nested directories.
+ * does, except a content type's templates.
  */
 export function confinePath(path: string): string {
   const raw = String(path ?? '').trim();
@@ -68,7 +74,8 @@ export function confinePath(path: string): string {
   if (decoded.includes('\\')) throw new ThemePathError(raw, 'contains a backslash');
   if (decoded.startsWith('/')) throw new ThemePathError(raw, 'must be relative to the theme');
 
-  const segments = decoded.split('/');
+  const nested = NESTED_THEME_DIRECTORIES.find((directory) => decoded.startsWith(`${directory}/`));
+  const segments = nested ? [nested, decoded.slice(nested.length + 1)] : decoded.split('/');
   if (segments.length !== 2) {
     throw new ThemePathError(
       raw,
@@ -78,7 +85,7 @@ export function confinePath(path: string): string {
 
   const [directory, name] = segments as [string, string];
 
-  if (!(THEME_DIRECTORIES as readonly string[]).includes(directory)) {
+  if (!nested && !(THEME_DIRECTORIES as readonly string[]).includes(directory)) {
     throw new ThemePathError(raw, `"${directory}" is not a theme directory`);
   }
 

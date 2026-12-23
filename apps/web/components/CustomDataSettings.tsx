@@ -17,17 +17,20 @@ import { Banner, BlockStack, InlineStack, Link, SettingsCard, Text, useTranslate
 import type { CustomDataView } from '../lib/custom-data-paths';
 import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
 import { FieldDefinitionList } from './custom-fields/FieldDefinitionList';
+import type { HiddenFieldDto } from './custom-fields/HiddenFields';
 
 export interface CustomData {
   readonly view: CustomDataView | null;
   /** Null when they could not be read, which is not the same as having none. */
   readonly fields: readonly CustomFieldDefinition[] | null;
   readonly contentTypes: readonly ContentTypeChoice[] | null;
+  /** Fields that were deleted and still hold values, for the list that is open. */
+  readonly hidden: readonly HiddenFieldDto[];
 }
 
 export function CustomDataSettings({ handle, data }: { readonly handle: string; readonly data: CustomData }) {
   const t = useTranslate();
-  const { view, fields, contentTypes } = data;
+  const { view, fields, contentTypes, hidden } = data;
 
   if (!fields || !contentTypes) {
     return (
@@ -39,7 +42,7 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
 
   if (view) {
     const own = fields.filter((field) => field.owner === view.owner);
-    if (view.field === null) return <FieldDefinitionList handle={handle} owner={view.owner} fields={own} />;
+    if (view.field === null) return <FieldDefinitionList handle={handle} owner={view.owner} fields={own} hidden={hidden} />;
     const field = own.find(({ id }) => id === view.field) ?? null;
     return (
       <FieldDefinitionForm

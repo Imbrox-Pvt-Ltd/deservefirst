@@ -1,5 +1,5 @@
 /**
- * Storefront · engine/color-value.ts
+ * Storefront · domain/color-value.ts
  * A colour setting, as the object a theme reads.
  *
  * The third instance of one pattern, and the pattern is worth naming: a theme
@@ -20,7 +20,7 @@
  * `background: {{ settings.menu_bg_color }}` far more often than they read a
  * component, so a value that stringified to `[object Object]` would replace a
  * missing heading with a broken stylesheet — a much worse trade.
- * Layer: engine.
+ * Layer: domain (pure).
  */
 
 import { formatColor, parseColor, rgbToHsl, type Rgb } from './color';
@@ -28,10 +28,10 @@ import { formatColor, parseColor, rgbToHsl, type Rgb } from './color';
 /**
  * A colour that behaves as its own CSS text and as an object.
  *
- * `toString`, `valueOf` and `toLiquid` all return the CSS string, because the
- * three are reached by different paths — interpolation, comparison, and the
- * engine's own value resolution — and a value that answered one of them
- * differently would print correctly in some places and not others.
+ * `toString` and `valueOf` both return the CSS string, because they are reached
+ * by different paths. There is no `toLiquid`: the engine swaps an object for
+ * what that returns before it reads a property, so `.red` of a colour was
+ * nothing. The parts are own properties, the only kind the engine reads.
  */
 export class ColorValue {
   readonly red: number;
@@ -41,6 +41,9 @@ export class ColorValue {
   readonly hue: number;
   readonly saturation: number;
   readonly lightness: number;
+  readonly rgb: string;
+  readonly rgba: string;
+  readonly hsl: string;
 
   private constructor(
     private readonly css: string,
@@ -55,6 +58,9 @@ export class ColorValue {
     this.hue = Math.round(hsl.h);
     this.saturation = Math.round(hsl.s);
     this.lightness = Math.round(hsl.l);
+    this.rgb = `${this.red}, ${this.green}, ${this.blue}`;
+    this.rgba = `rgba(${this.red}, ${this.green}, ${this.blue}, ${this.alpha})`;
+    this.hsl = `${this.hue}, ${this.saturation}%, ${this.lightness}%`;
   }
 
   /**
@@ -75,18 +81,6 @@ export class ColorValue {
     return new ColorValue(value.trim(), rgb);
   }
 
-  get rgb(): string {
-    return `${this.red}, ${this.green}, ${this.blue}`;
-  }
-
-  get rgba(): string {
-    return `rgba(${this.red}, ${this.green}, ${this.blue}, ${this.alpha})`;
-  }
-
-  get hsl(): string {
-    return `${this.hue}, ${this.saturation}%, ${this.lightness}%`;
-  }
-
   /** The hex form, for a theme that wants it regardless of what was written. */
   get hex(): string {
     return formatColor({ r: this.red, g: this.green, b: this.blue, a: this.alpha });
@@ -97,11 +91,6 @@ export class ColorValue {
   }
 
   valueOf(): string {
-    return this.css;
-  }
-
-  /** liquidjs asks for this before rendering a value it does not recognise. */
-  toLiquid(): string {
     return this.css;
   }
 

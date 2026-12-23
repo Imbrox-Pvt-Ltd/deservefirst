@@ -12,18 +12,26 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 
-import { buildEntityDdl } from '../dist/core/database/schema-builder.js';
+import { buildEntityDdl, buildToolkitDdl } from '../dist/core/database/schema-builder.js';
 import { postgresDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
 import { contentManifest } from '../dist/modules/content/content.manifest.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
+import { storefrontManifest } from '../dist/storefront/storefront.manifest.js';
+import { SqlEntryRepository, SqlPageAddresses } from '../dist/modules/content/infrastructure/index.js';
+import { EntryAddressMoves } from '../dist/storefront/infrastructure/entry-address-moves.js';
+import { SqlStorefrontData } from '../dist/storefront/infrastructure/index.js';
+import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
+import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
+import { syntheticResource } from '../../../tools/platform-cli/src/manifests.mjs';
 import { skipNote } from './stack.mjs';
 
 const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
 const skip = !database && skipNote('Postgres database', 'DF_TEST_PG_DATABASE');
 const SCHEMA = 'content_types_check';
-const TABLES = ['metaobject_definitions', 'metaobject_entries'];
+const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
+const entities = [contentManifest, storefrontManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
 
 const psql = (sql) =>
   execFileSync('psql', ['-d', database, '-v', 'ON_ERROR_STOP=1', '-qtA'], {
@@ -34,9 +42,14 @@ const literal = (value) =>
   typeof value === 'number' || typeof value === 'boolean'
     ? String(value)
     : `'${String(value instanceof Date ? value.toISOString() : value).replaceAll("'", "''")}'`;
+const filled = (sql, parameters) =>
+  sql.replace(/\$(\d+)/g, (_, n) => (parameters[n - 1] === null ? 'NULL' : literal(parameters[n - 1])));
 const executor = {
   query: async (sql, parameters) =>
-    JSON.parse(psql(`SELECT COALESCE(json_agg(q), '[]') FROM (${sql.replace(/\$(\d+)/g, (_, n) => literal(parameters[n - 1]))}) q;`)),
+    JSON.parse(psql(`SELECT COALESCE(json_agg(q), '[]') FROM (${filled(sql, parameters)}) q;`)),
+  execute: async (sql, parameters) => ({ affectedRows: Number(psql(`WITH done AS (${filled(sql, parameters)} RETURNING 1) SELECT count(*) FROM done;`)) }),
+  // Each statement is a session of its own here, so nothing is undone. MySQL's suite holds it to that.
+  begin: async () => ({ ...executor, commit: async () => {}, rollback: async () => {} }),
 };
 const query = new Query(executor, postgresDialect, { storeScopedTables: [] });
 
@@ -46,11 +59,14 @@ const insert = (table, row) =>
 before(() => {
   if (skip) return;
   psql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`);
-  const ddls = contentManifest.entities
-    .filter(({ tableName }) => TABLES.includes(tableName))
-    .map((entity) => buildEntityDdl(postgresDialect, entity, contentManifest.resources.find((resource) => resource.entity === entity.name)));
+  const ddls = entities
+    .filter(({ entity }) => TABLES.includes(entity.tableName))
+    .map(({ entity, manifest }) => buildEntityDdl(postgresDialect, entity, manifest.resources?.find((resource) => resource.entity === entity.name) ?? syntheticResource(entity)));
+  const satellites = entities
+    .flatMap(({ entity }) => buildToolkitDdl(postgresDialect, entity))
+    .filter(({ table }) => ['metaobject_entries_translations', 'pages_translations'].includes(table));
   assert.deepEqual(ddls.map(({ table }) => table).sort(), TABLES);
-  psql(ddls.flatMap((ddl) => [ddl.createTable, ...ddl.indexes.map((index) => index.sql)]).map((sql) => `${sql};`).join('\n'));
+  psql([...ddls, ...satellites].flatMap((ddl) => [ddl.createTable, ...ddl.indexes.map((index) => index.sql)]).map((sql) => `${sql};`).join('\n'));
 
   const fields = JSON.stringify([{ key: 'name', name: 'Name', type: 'single_line_text', required: true, description: null }]);
   const type = (id, more) =>
@@ -92,4 +108,68 @@ test('Postgres answers with what is published, due and open to themes', { skip }
 
   const all = ['a', 'b', 'planned', 'draft', 'gone', 'private', 'undated'];
   assert.deepEqual((await publishedEntries(query, 's1', all)).map(({ id }) => id).sort(), ['a', 'b', 'undated']);
+});
+
+const inStore = (work) => withRequestContext(jobContext('s1'), work);
+
+test('Postgres moves a type’s addresses in batches, and takes no address twice', { skip }, async () => {
+  const moves = new EntryAddressMoves(executor, postgresDialect, async () => ['fr-FR'], 1);
+  insert('metaobject_entries_translations', { id: 't1', store_id: 's1', owner_id: 'b', field: 'handle', locale: 'fr-FR', value: 'bé', status: 'published' });
+  const renamed = { definitionId: 'shown', address: 'dishes', previousAddress: 'recipes', hadPages: true, hasPages: true };
+  assert.equal(await moves.typeUpdated('s1', renamed), 2);
+  assert.equal(psql('SELECT done_rows FROM content_address_moves'), '1');
+  await moves.work('s1');
+  const rules = () => psql('SELECT path || $$>$$ || target FROM url_redirects WHERE deleted_at IS NULL').split('\n').sort();
+  assert.deepEqual(await rules(), [
+    '/fr-fr/pages/recipes/bé>/fr-fr/pages/dishes/bé',
+    '/pages/recipes/a>/pages/dishes/a', '/pages/recipes/b>/pages/dishes/b', '/pages/recipes>/pages/dishes',
+  ].sort());
+  assert.equal(psql('SELECT count(*) FROM content_address_moves WHERE finished_at IS NULL'), '0');
+  await moves.entryUpdated('s1', { entryId: 'a', definitionId: 'shown', handle: 'a', previousHandle: 'first', address: 'dishes', hasPages: true });
+  assert.ok((await rules()).includes('/pages/dishes/first>/pages/dishes/a'));
+});
+
+test('Postgres knows who has an address, whose day has come, and what a menu may name', { skip }, async () => {
+  insert('pages', { id: 'p1', store_id: 's1', handle: 'about', title: 'About', status: 'draft', body: '' });
+  insert('pages_translations', { id: 't2', store_id: 's1', owner_id: 'p1', field: 'handle', locale: 'fr-FR', value: 'a-propos', status: 'published' });
+  await inStore(async () => {
+    const addresses = new SqlPageAddresses(executor, postgresDialect);
+    assert.deepEqual([await addresses.takenBy('about'), await addresses.takenBy('a-propos'), await addresses.takenBy('free')], ['About', 'About', null]);
+    assert.equal(await addresses.typeAt('recipes'), 'shown');
+    assert.deepEqual([...(await addresses.typesStarting('rec'))], ['recipes']);
+    assert.deepEqual((await addresses.typesWithPages('s1', 10)).map(({ id }) => id), ['shown']);
+
+    const entries = new SqlEntryRepository(executor, postgresDialect);
+    assert.deepEqual((await entries.claimNewlyVisible(new Date())).map(({ id }) => id).sort(), ['a', 'b', 'private']);
+    assert.deepEqual(await entries.claimNewlyVisible(new Date()), []);
+
+    const targets = new SqlMenuTargets(executor, postgresDialect, async () => true);
+    assert.deepEqual((await targets.search('entry', '')).map(({ url, visible }) => [url, visible]).slice(0, 2), [['/pages/recipes/a', true], ['/pages/recipes/b', true]]);
+    assert.deepEqual((await targets.search('content_type', '')).map(({ url }) => url), ['/pages/recipes']);
+  });
+});
+
+test('Postgres gives a field the pages, posts and blogs of its own store that anybody may read', { skip }, async () => {
+  const ago = '2026-01-01';
+  const blog = (id, more = {}) => insert('blogs', { id, store_id: 's1', handle: id, title: id, ...more });
+  const post = (id, more = {}) =>
+    insert('blog_posts', { id, store_id: 's1', blog_id: 'news', handle: id, title: id, status: 'published', published_at: ago, ...more });
+  const page = (id, more = {}) => insert('pages', { id, store_id: 's1', handle: id, title: id, status: 'published', published_at: ago, ...more });
+  blog('news');
+  blog('news-gone', { deleted_at: ago });
+  blog('news-there', { store_id: 's2' });
+  for (const [make, name] of [[post, 'post'], [page, 'page']]) {
+    make(name);
+    make(`${name}-draft`, { status: 'draft' });
+    make(`${name}-gone`, { deleted_at: ago });
+    make(`${name}-there`, { store_id: 's2' });
+  }
+  post('post-planned', { published_at: '2099-01-01' });
+
+  const data = new SqlStorefrontData(executor, 'shop.test', postgresDialect);
+  const of = async (read, name) =>
+    (await inStore(() => data[read](['', '-draft', '-gone', '-there', '-planned'].map((end) => name + end)))).map(({ id }) => id);
+  assert.deepEqual(await of('referencedArticles', 'post'), ['post']);
+  assert.deepEqual(await of('referencedPages', 'page'), ['page']);
+  assert.deepEqual(await of('referencedBlogs', 'news'), ['news']);
 });

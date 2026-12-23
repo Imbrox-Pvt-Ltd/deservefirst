@@ -1,0 +1,35 @@
+{% comment %}
+  Starter theme · snippets/entry-card.liquid
+  One entry in a list. Parameters: entry, type.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- assign picture = type.thumbnail_key | default: '' -%}
+{%- assign text_key = '' -%}
+{%- assign date_key = '' -%}
+{%- for field in type.fields -%}
+  {%- if picture == blank and field.type == 'file_reference' -%}{%- assign picture = field.key -%}{%- endif -%}
+  {%- if text_key == blank -%}{%- if field.type == 'multi_line_text_field' or field.type == 'rich_text_field' -%}{%- assign text_key = field.key -%}{%- endif -%}{%- endif -%}
+  {%- if date_key == blank -%}{%- if field.type == 'date' or field.type == 'date_time' -%}{%- assign date_key = field.key -%}{%- endif -%}{%- endif -%}
+{%- endfor -%}
+{%- assign image = entry[picture].value -%}
+{%- assign text = entry[text_key] -%}
+{%- assign date = entry[date_key] -%}
+{%- assign address = entry.system.url -%}
+{%- if text.type == 'rich_text_field' -%}
+  {%- assign excerpt = text.value | replace: '</p>', ' </p>' | replace: '</li>', ' </li>' | replace: '<br', ' <br' | strip_html | strip -%}
+{%- else -%}
+  {%- assign excerpt = text.value | escape | strip -%}
+{%- endif -%}
+<li class="post-card">
+  {%- if image.src %}
+  <a class="post-card-image"{% if address != blank %} href="{{ address | escape }}"{% endif %} tabindex="-1" aria-hidden="true">
+    {{ image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 640px) 224px, 100vw', loading: 'lazy', width: image.width, height: image.height, alt: '' }}
+  </a>
+  {%- endif %}
+  <div class="post-card-text">
+    <h2 class="post-card-title" dir="auto">{% if address != blank %}<a href="{{ address | escape }}">{{ entry.system.name | escape }}</a>{% else %}{{ entry.system.name | escape }}{% endif %}</h2>
+    {%- if date and date.empty == false %}<p class="post-meta">{% render 'entry-value', field: date %}</p>{% endif %}
+    {%- if excerpt != blank %}<p class="post-card-summary" dir="auto">{{ excerpt | truncatewords: 30, '…' | escape_once }}</p>{% endif %}
+  </div>
+</li>

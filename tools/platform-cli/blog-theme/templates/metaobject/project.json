@@ -1,0 +1,71 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entry",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "summary": {
+          "type": "field",
+          "settings": {
+            "field": "summary",
+            "look": "lead",
+            "show_name": false
+          }
+        },
+        "image": {
+          "type": "image",
+          "settings": {
+            "field": "photo"
+          }
+        },
+        "facts": {
+          "type": "facts",
+          "settings": {
+            "fields": "client, completed_on"
+          }
+        },
+        "description": {
+          "type": "field",
+          "settings": {
+            "field": "description",
+            "look": "plain",
+            "show_name": false
+          }
+        },
+        "link": {
+          "type": "field",
+          "settings": {
+            "field": "link",
+            "look": "button",
+            "show_name": false
+          }
+        },
+        "others": {
+          "type": "others",
+          "settings": {}
+        },
+        "share": {
+          "type": "share",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "summary",
+        "image",
+        "facts",
+        "description",
+        "link",
+        "others",
+        "share"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

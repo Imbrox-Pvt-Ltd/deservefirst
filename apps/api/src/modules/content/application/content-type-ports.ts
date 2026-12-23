@@ -7,7 +7,7 @@
  * Layer: application.
  */
 
-import type { ContentKind } from '@deservefirst/contracts';
+import { publishesPages, type ContentKind } from '@deservefirst/contracts';
 
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 
@@ -48,10 +48,23 @@ export interface TypeAddresses {
   takenBy(address: string, exceptTypeId: string | null): Promise<string | null>;
 }
 
+/** The other side of the same question: the addresses content types hold. */
+export interface PageAddresses {
+  /** The name of the type whose list is at this address, or null. */
+  typeAt(address: string): Promise<string | null>;
+  typesStarting(prefix: string): Promise<ReadonlySet<string>>;
+}
+
+/** Other languages of an entry or a type, told that the words they translate have changed. */
+export interface OtherLanguages {
+  outdated(owner: 'entry' | 'type', id: string, fields: readonly string[]): Promise<void>;
+}
+
 export interface EntryExtras {
   readonly index: FieldIndex;
   readonly history: EntryHistory;
   readonly addresses: TypeAddresses;
+  readonly languages: OtherLanguages;
   readonly now: () => Date;
 }
 
@@ -61,6 +74,7 @@ export const NO_EXTRAS: EntryExtras = {
   index: NO_INDEX,
   history: { record: nothing },
   addresses: { takenBy: async () => null },
+  languages: { outdated: nothing },
   now: () => new Date(),
 };
 
@@ -71,5 +85,13 @@ export const entryIdentity = (definition: MetaobjectDefinition, entry: Metaobjec
   definitionId: definition.id,
   type: definition.type,
   address: definition.settings.address,
+  hasPages: publishesPages(definition.settings),
   status: entry.status,
+});
+
+/** What every `content.definition.*` event carries. */
+export const typeIdentity = (definition: MetaobjectDefinition) => ({
+  definitionId: definition.id,
+  type: definition.type,
+  address: definition.settings.address,
 });

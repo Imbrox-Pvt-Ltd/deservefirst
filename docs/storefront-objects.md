@@ -61,6 +61,18 @@ Also answers to, for themes written elsewhere:
 
 `id`, `author`, `content`, `status`, `created_at`, `updated_at`, `url`
 
+## `content_type`
+
+8 implemented, 0 pending.
+
+`type`, `name`, `title`, `url`, `fields`, `thumbnail_key`, `entries`, `entries_count`
+
+## `content_type_field`
+
+3 implemented, 0 pending.
+
+`key`, `name`, `type`
+
 ## `country`
 
 4 implemented, 0 pending.
@@ -90,6 +102,12 @@ Also answers to, for themes written elsewhere:
 5 implemented, 0 pending.
 
 `filters`, `sort_options`, `sort_by`, `filtered`, `url_to_clear`
+
+## `field_link`
+
+2 implemented, 0 pending.
+
+`text`, `url`
 
 ## `filter`
 
@@ -191,9 +209,9 @@ Also answers to, for themes written elsewhere:
 
 ## `metaobject_system`
 
-3 implemented, 0 pending.
+8 implemented, 0 pending.
 
-`id`, `handle`, `type`
+`id`, `handle`, `type`, `url`, `template_suffix`, `name`, `published_at`, `updated_at`
 
 ## `order`
 
@@ -240,6 +258,12 @@ Also answers to, for themes written elsewhere:
 | Pending | Why |
 | --- | --- |
 | `gift_card` | Gift cards are Phase 4 (§25). |
+
+## `rating`
+
+3 implemented, 0 pending.
+
+`rating`, `scale_min`, `scale_max`
 
 ## `recommendations`
 

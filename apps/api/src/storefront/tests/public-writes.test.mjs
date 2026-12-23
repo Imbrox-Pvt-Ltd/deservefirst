@@ -125,7 +125,7 @@ test('sending an email clears nobody\u2019s pages', () => {
 const READ_FOR_ONE_VISITOR = ['contact_messages', 'request_lines', 'requests', 'theme_drafts'];
 
 /** Kept beside the storefront's reads and used by the admin's own routes alone. */
-const ADMIN_ONLY = ['subscribers.ts'];
+const ADMIN_ONLY = ['subscribers.ts', 'entry-address-moves.ts'];
 
 test('no table a public page reads is exempt', () => {
   const files = readdirSync(`${src}storefront/infrastructure`)

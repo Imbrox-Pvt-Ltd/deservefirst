@@ -21,7 +21,7 @@ export type DocumentKind = 'template' | 'group' | 'settings';
 /** What kind of file a path names, or null for one the editor does not edit. */
 export function documentKindOf(path: string): DocumentKind | null {
   if (path === THEME_SETTINGS_PATH) return 'settings';
-  if (/^templates\/[a-z0-9][\w-]*(\.[a-z0-9][\w-]*)?\.json$/i.test(path)) return 'template';
+  if (/^templates\/(?:metaobject(?:-list)?\/)?[a-z0-9][\w-]*(\.[a-z0-9][\w-]*)?\.json$/i.test(path)) return 'template';
   if (/^sections\/[a-z0-9][\w-]*\.json$/i.test(path)) return 'group';
   return null;
 }
@@ -117,7 +117,7 @@ export function themeSettingsSchema(source: string | null): SectionSchema {
 /** The kinds of page, in the order a merchant is offered them. */
 const TEMPLATE_ORDER = [
   'index', 'product', 'collection', 'list-collections', 'gift_card', 'page', 'cart', 'blog',
-  'article', 'search', 'password', '404',
+  'article', 'metaobject-list', 'metaobject', 'search', 'password', '404',
 ];
 
 /** Kinds that only mean something while a module is on. The rest always do. */
@@ -127,6 +127,8 @@ export const TEMPLATE_MODULES: Readonly<Record<string, string>> = {
   'list-collections': 'catalog',
   cart: 'checkout',
   gift_card: 'gift-cards',
+  metaobject: 'content',
+  'metaobject-list': 'content',
 };
 
 /** A theme's page templates in that order, alternates after their default. */
@@ -134,7 +136,7 @@ export function templatesInOrder(
   paths: Iterable<string>,
   offered: (type: string) => boolean = () => true,
 ): readonly string[] {
-  const typeOf = (path: string) => /^templates\/(?:customers\/)?([\w-]+)\./.exec(path)?.[1] ?? '';
+  const typeOf = (path: string) => /^templates\/(?:customers\/)?([\w-]+)[./]/.exec(path)?.[1] ?? '';
   const rank = (path: string) => {
     const at = TEMPLATE_ORDER.indexOf(typeOf(path));
     return at === -1 ? TEMPLATE_ORDER.length : at;
@@ -184,7 +186,7 @@ export function suffixesFor(type: AlternateTemplateType, paths: Iterable<string>
 
 /** `templates/page.contact.json` → `contact`. */
 export function suffixOf(path: string): string | null {
-  return /^templates\/[\w-]+\.([\w-]+)\.(?:json|liquid)$/.exec(path)?.[1] ?? null;
+  return /^templates\/(?:metaobject(?:-list)?\/)?[\w-]+\.([\w-]+)\.(?:json|liquid)$/.exec(path)?.[1] ?? null;
 }
 
 // --- labels in the viewer's language ----------------------------------------
