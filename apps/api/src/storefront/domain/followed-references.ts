@@ -9,18 +9,17 @@
  * Layer: domain (pure).
  */
 
-export const FOLLOWED_REFERENCES = {
-  /** Different entries and files on one page, together. */
-  perPage: 256,
-  /** An entry, an entry it names, and so on. */
-  depth: 4,
-} as const;
+import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
+
+export { FOLLOWED_REFERENCES };
 
 export interface ReferenceBudget {
   left: number;
+  /** Something was left out, which the theme editor tells the merchant. */
+  cut: boolean;
 }
 
-export const referenceBudget = (): ReferenceBudget => ({ left: FOLLOWED_REFERENCES.perPage });
+export const referenceBudget = (): ReferenceBudget => ({ left: FOLLOWED_REFERENCES.perPage, cut: false });
 
 /** Loads by id, once each, in the order asked, for as long as the budget lasts. */
 export function followReferences<T extends { readonly id: string }>(
@@ -29,7 +28,9 @@ export function followReferences<T extends { readonly id: string }>(
 ): (ids: readonly string[]) => Promise<readonly T[]> {
   const known = new Map<string, Promise<T | null>>();
   return async (ids) => {
-    const fresh = [...new Set(ids)].filter((id) => !known.has(id)).slice(0, budget.left);
+    const wanted = [...new Set(ids)].filter((id) => !known.has(id));
+    const fresh = wanted.slice(0, budget.left);
+    if (fresh.length < wanted.length) budget.cut = true;
     if (fresh.length > 0) {
       budget.left -= fresh.length;
       const rows = load(fresh).then((found) => new Map(found.map((row) => [row.id, row])));

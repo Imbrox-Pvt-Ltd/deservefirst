@@ -132,12 +132,16 @@ test('entries that point at each other are followed only so far', async () => {
 
 test('a page loads so many references and no more, each of them once', async () => {
   const seen = [];
+  const budget = referenceBudget();
   const follow = followReferences(async (ids) => {
     seen.push(...ids);
     return ids.map((id) => ({ id }));
-  }, referenceBudget());
+  }, budget);
   const ids = Array.from({ length: FOLLOWED_REFERENCES.perPage + 50 }, (_, at) => `e${at}`);
+  await follow(ids.slice(0, FOLLOWED_REFERENCES.perPage));
+  assert.equal(budget.cut, false, 'exactly full leaves nothing out');
   assert.equal((await follow(ids)).length, FOLLOWED_REFERENCES.perPage);
+  assert.equal(budget.cut, true);
   assert.equal((await follow(['e0', 'e1', 'late'])).length, 2);
   assert.equal(seen.length, FOLLOWED_REFERENCES.perPage);
 });

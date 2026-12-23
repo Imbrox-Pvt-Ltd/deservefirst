@@ -1,0 +1,69 @@
+/**
+ * Content · domain/entry-values.ts
+ * What an entry may hold, by the rules a post's own fields follow.
+ *
+ * One set of rules for both: a kind of value is checked, cleaned and read in
+ * `custom-field-values.ts`, whoever holds it, so a new kind is added once.
+ * Layer: domain (pure).
+ */
+
+import { CUSTOM_FIELD_TYPES, holdsEntries } from '@deservefirst/contracts';
+
+import { ContentInvariantError, type MetaobjectDefinition, type MetaobjectFieldDefinition } from './content';
+import { checkedValue, readFieldValue, type ValueTarget } from './custom-field-values';
+
+export const entryTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
+  name: field.name,
+  type: field.type,
+  pointer: `values.${field.key}`,
+});
+
+/**
+ * An entry's values as they will be stored: known fields only, each of its own
+ * kind, nothing for one left empty.
+ *
+ * An unknown key is refused rather than ignored: silently dropping a value the
+ * merchant typed is worse than telling them the field does not exist.
+ */
+export function checkedEntryValues(
+  definition: Pick<MetaobjectDefinition, 'type' | 'fields'>,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  for (const key of Object.keys(values)) {
+    if (!definition.fields.some((field) => field.key === key)) {
+      throw new ContentInvariantError('values', `"${key}" is not a field on ${definition.type}`, 'content.field.unknown', { field: key });
+    }
+  }
+  const checked: Record<string, unknown> = {};
+  for (const field of definition.fields) {
+    const stored = checkedValue(entryTarget(field), values[field.key]);
+    if (stored !== null) checked[field.key] = readFieldValue(field.type, stored);
+    else if (field.required) {
+      throw new ContentInvariantError(`values.${field.key}`, `"${field.name}" is required`, 'content.error.valueRequired', { field: field.name });
+    }
+  }
+  return checked;
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** A content type's fields as they were sent: only what a field has, of known kinds. */
+export function entryFieldsFrom(sent: unknown): readonly MetaobjectFieldDefinition[] {
+  if (!Array.isArray(sent)) throw new ContentInvariantError('fields', 'must be a list', 'content.list.invalid');
+  return sent.map((entry: unknown) => {
+    const field = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+    const type = CUSTOM_FIELD_TYPES.find((known) => known === field.type);
+    if (!type) throw new ContentInvariantError('fields', 'is not a kind of field this platform has', 'customField.error.type');
+    return {
+      key: text(field.key),
+      name: text(field.name) || text(field.key),
+      type,
+      required: field.required === true,
+      description: text(field.description) || null,
+      ...(holdsEntries(type) ? { contentTypeId: text(field.contentTypeId) || null } : {}),
+    };
+  });
+}
+
+/** Kinds whose value says nothing to a reader, so it cannot name an entry. */
+export const canNameEntry = (type: string): boolean => type !== 'file_reference' && !holdsEntries(type);

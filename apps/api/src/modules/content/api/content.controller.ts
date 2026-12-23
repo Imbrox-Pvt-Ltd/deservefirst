@@ -18,7 +18,9 @@ import type {
   PageService,
   PolicyService,
   RecordFields,
+  FileLabel,
 } from '../application';
+import { entryReferences } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
 import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes } from './custom-field.routes';
@@ -29,6 +31,7 @@ import {
   publishMoment,
   isPolicyKind,
   entryDisplayName,
+  entryFieldsFrom,
   readMenuItems,
   type MetaobjectDefinition,
   type MetaobjectEntry,
@@ -52,6 +55,8 @@ export interface ContentServices extends BlogServices {
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
   /** Which posts, pages, blogs and entries point at this entry. */
   readonly entryUsage: (entryId: string) => Promise<readonly EntryUse[]>;
+  /** What a file is called and looks like. Null when this store has none such. */
+  readonly fileLabel: (id: string) => Promise<FileLabel | null>;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -101,7 +106,7 @@ const MENU_FIELDS = ['title', 'handle', 'items'];
 const expectedVersion = (request: RouteRequest): number => Number(request.body.version ?? -1);
 
 export function contentController(services: ContentServices): ModuleController {
-  const { pages, metaobjects, entryUsage } = services;
+  const { pages, metaobjects, entryUsage, fileLabel } = services;
   /** One page read by itself, with what it holds in the store's own fields. */
   const onePage = async (page: Page) => ({ ...toPageDto(page), fields: await pages.fieldsOf(page.id) });
 
@@ -508,7 +513,7 @@ export function contentController(services: ContentServices): ModuleController {
             type: String(body.type ?? ''),
             name: String(body.name ?? ''),
             description: (body.description ?? null) as string | null,
-            fields: (body.fields ?? []) as never,
+            fields: entryFieldsFrom(body.fields ?? []),
             displayNameKey: (body.displayNameKey ?? null) as string | null,
           }),
         );
@@ -524,7 +529,7 @@ export function contentController(services: ContentServices): ModuleController {
           await metaobjects.updateDefinition(request.params.id!, expectedVersion(request), {
             name: body.name === undefined ? undefined : String(body.name),
             description: body.description as string | null | undefined,
-            fields: body.fields as never,
+            fields: body.fields === undefined ? undefined : entryFieldsFrom(body.fields),
             displayNameKey: body.displayNameKey as string | null | undefined,
           }),
         );
@@ -555,7 +560,16 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.read',
       handle: async (request) => {
         const { definition, entry } = await metaobjects.getEntry(request.params.id!);
-        return { definition: toDefinitionDto(definition), entry: toEntryDto(definition, entry) };
+        const pointed = entryReferences(definition, entry.values);
+        const files = fieldReader(request).canSeeFiles
+          ? await Promise.all([...new Set(pointed.files)].map((id) => fileLabel(id)))
+          : [];
+        return {
+          definition: toDefinitionDto(definition),
+          entry: toEntryDto(definition, entry),
+          entries: await metaobjects.labels([...new Set(pointed.entries)]),
+          files: files.filter((file) => file !== null),
+        };
       },
     },
     {
@@ -569,7 +583,7 @@ export function contentController(services: ContentServices): ModuleController {
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: (body.values ?? {}) as Record<string, unknown>,
-        });
+        }, fieldReader(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
@@ -593,7 +607,7 @@ export function contentController(services: ContentServices): ModuleController {
           values: body.values as Record<string, unknown> | undefined,
           status:
             body.status === 'published' ? 'published' : body.status === 'draft' ? 'draft' : undefined,
-        });
+        }, fieldReader(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },

@@ -23,7 +23,10 @@ import { EntryPicker } from './EntryPicker';
 
 export interface FieldInputProps {
   readonly handle: string;
-  readonly field: CustomFieldDefinition;
+  /** A post's own field, or one of an entry's, which has no switch of its own. */
+  readonly field: Pick<CustomFieldDefinition, 'name' | 'type' | 'description' | 'contentTypeId'> & {
+    readonly onStorefront?: boolean;
+  };
   readonly value: unknown;
   readonly entries: ReadonlyMap<string, EntryChoice>;
   readonly files: ReadonlyMap<string, FileChoice>;
@@ -38,8 +41,11 @@ export function FieldInput(props: FieldInputProps) {
   const { field, value, disabled, error, onChange } = props;
   const t = useTranslate();
   const [picking, setPicking] = useState(false);
-  const seen = t(field.onStorefront ? 'customField.seen.public' : 'customField.seen.private');
-  const helpText = field.description ? `${field.description} ${seen}` : seen;
+  const seen =
+    field.onStorefront === undefined
+      ? null
+      : t(field.onStorefront ? 'customField.seen.public' : 'customField.seen.private');
+  const helpText = [field.description, seen].filter(Boolean).join(' ');
   const text = typeof value === 'string' ? value : '';
   const common = { label: field.name, value: text, disabled, error, helpText, autoComplete: 'off', onChange };
 
@@ -181,10 +187,11 @@ function Entries({
           );
         })}
         <div>
-          <Button size="slim" disabled={disabled || full} accessibilityLabel={`${field.name}: ${add}`} onClick={() => setChoosing(true)}>
+          <Button size="slim" disabled={disabled || full || !field.contentTypeId} accessibilityLabel={`${field.name}: ${add}`} onClick={() => setChoosing(true)}>
             {add}
           </Button>
         </div>
+        {field.contentTypeId ? null : <Text as="p">{t('customField.entry.noType')}</Text>}
         <Said helpText={full ? `${helpText} ${t('customField.error.listTooLong', { max: CUSTOM_FIELD_LIMITS.list })}` : helpText} error={error} />
         {choosing && field.contentTypeId ? (
           <EntryPicker

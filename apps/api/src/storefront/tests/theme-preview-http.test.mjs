@@ -15,6 +15,7 @@ const theme = (name) =>
     'layout/theme.liquid': `<html><body>${name} {{ settings.ink }} {{ content_for_layout }}</body></html>`,
     'config/settings_data.json': JSON.stringify({ current: { ink: `${name}-ink` } }),
     'templates/index.liquid': 'home {% if form.posted_successfully? %}SENT{% endif %} {{ blogs["news"].title }}',
+    'templates/page.fields.liquid': '{% for p in page.metafields.custom.people.value %}{{ p.system.handle }}{% endfor %}',
     'templates/404.liquid': 'missing',
     'templates/page.liquid': `plain {% form 'contact' %}{{ form.errors.messages.email }}{% endform %}`,
     'templates/page.wide.liquid': 'wide',
@@ -22,7 +23,7 @@ const theme = (name) =>
 
 const page = { id: 'p', handle: 'about', title: 'About', body: '', templateSuffix: null, publishedAt: null, updatedAt: null };
 
-function site({ closed = false, suffix = null, cache = new MemoryPageCache() } = {}) {
+function site({ closed = false, suffix = null, people = 0, cache = new MemoryPageCache() } = {}) {
   const sent = [];
   const store = {
     storeId: 'store_1',
@@ -35,6 +36,8 @@ function site({ closed = false, suffix = null, cache = new MemoryPageCache() } =
       pageByHandle: async (handle) => (handle === 'about' ? { ...page, templateSuffix: suffix } : null),
       blogByHandle: async (handle) => ({ id: 'b', handle, title: 'The News' }),
       redirects: async () => [],
+      metafieldsOf: async () => ({ custom: { people: { namespace: 'custom', key: 'people', type: 'list.metaobject_reference', value: Array.from({ length: people }, (_, at) => `e${at}`) } } }),
+      publishedEntries: async (ids) => ids.map((id) => ({ id, handle: id, type: 'person', name: id, fields: {} })),
     },
   };
   const handler = new StorefrontHandler(
@@ -104,4 +107,13 @@ test('nobody else is told their message was sent', async () => {
   assert.match((await get('/', 'posted=sent')).body, /SENT/);
   assert.doesNotMatch((await get('/')).body, /SENT/);
   assert.match((await get('/', 'posted=sent')).body, /SENT/, 'nor served the page from before');
+});
+
+test('the editor is told when a page asks for more than it may show, and visitors are not', async () => {
+  const asked = async (people, query) => String((await site({ suffix: 'fields', people }).get('/pages/about', query)).body);
+  const editor = 'preview_token=good&design_mode=1';
+  assert.match(await asked(257, editor), /"cut":true/);
+  assert.match(await asked(256, editor), /"cut":false/);
+  assert.match(await asked(257, 'preview_token=good'), /"cut":false/);
+  assert.doesNotMatch(await asked(257, ''), /"cut"/);
 });

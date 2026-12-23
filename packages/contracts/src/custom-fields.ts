@@ -48,6 +48,14 @@ export const CUSTOM_FIELD_LIMITS = {
   list: 128,
 } as const;
 
+/** How much of what fields point at one public page may load. */
+export const FOLLOWED_REFERENCES = {
+  /** Different entries and files on one page, together. */
+  perPage: 256,
+  /** An entry, an entry it names, and so on. */
+  depth: 4,
+} as const;
+
 export const DEFAULT_FIELD_NAMESPACE = 'custom';
 
 /** Lowercase letters, digits and underscores, starting with a letter. */

@@ -2210,6 +2210,8 @@ export const EN: Catalogue = {
   'themes.editor.needs.blog': 'Create a blog to see it here.',
   'themes.editor.needs.article': 'Create a blog post to see it here.',
   'themes.editor.needs.create': 'Create',
+  'themes.editor.referencesCut':
+    'This page asks for more entries and files than it can show. It shows the first {max}, and entries inside entries up to {depth} levels. Visitors see the same.',
   'themes.editor.hiddenSample': 'Only you can see this record. It is not published yet.',
   'themes.editor.imageUrl': 'Image URL',
   'themes.editor.videoUrl': 'Video URL',
@@ -4130,6 +4132,8 @@ export const EN: Catalogue = {
   'customField.error.contentTypeUnused': 'Only a field that holds entries has a content type.',
   'customField.error.taken': '“{field}” already exists. Choose another key.',
   'customField.error.tooMany': 'You can add up to {max} fields here. Delete one first.',
+  'content.error.fieldContentType':
+    'Choose which content type the entries in “{field}” come from.',
   'customField.error.missing': 'This field no longer exists. Somebody may have deleted it.',
   'customField.seen.public': 'Visitors can see this.',
   'customField.seen.private': 'Private: only people who work on this store can see this.',
@@ -4142,6 +4146,8 @@ export const EN: Catalogue = {
   'customField.file.unknown': 'A file that was deleted, or that you cannot see.',
   'customField.entry.choose': 'Choose an entry',
   'customField.entry.add': 'Add entries',
+  'customField.entry.noType':
+    'Choose this field’s content type first, on the content type’s own page.',
   'customField.entry.gone': 'A deleted entry or file',
   'customField.entry.up': 'Move {name} up',
   'customField.entry.down': 'Move {name} down',

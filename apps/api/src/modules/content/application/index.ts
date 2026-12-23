@@ -16,7 +16,7 @@ import {
   type RecordFields,
   type WithFields,
 } from './custom-field-values';
-import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
+import { holdsEntries, sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
 
 import { pageResource, policyResource } from '../contracts';
 
@@ -47,8 +47,11 @@ import {
   type Policy,
   type PolicyKind,
   assertDefinitionValid,
-  assertEntryValid,
-  cleanedEntryValues,
+  canNameEntry,
+  checkedEntryValues,
+  entryTarget,
+  idsIn,
+  valueRefusal,
   assertHasContentToShow,
   assertPageHandleAvailable,
   assertPageValid,
@@ -1089,11 +1092,12 @@ export class MetaobjectService {
       name: input.name,
       description: input.description ?? null,
       fields: input.fields,
-      displayNameKey: input.displayNameKey ?? input.fields[0]?.key ?? null,
+      displayNameKey: input.displayNameKey ?? input.fields.find(({ type }) => canNameEntry(type))?.key ?? null,
       version: 1,
     };
 
     assertDefinitionValid(definition);
+    await this.assertTargetsHere(definition.fields, []);
     return this.definitions.insert(definition);
   }
 
@@ -1134,7 +1138,25 @@ export class MetaobjectService {
     };
 
     assertDefinitionValid(next);
+    await this.assertTargetsHere(next.fields, current.fields);
     return this.definitions.update(next, expectedVersion);
+  }
+
+  /** An entry field says which type of entry, and only one this store has. */
+  private async assertTargetsHere(
+    fields: readonly MetaobjectFieldDefinition[],
+    before: readonly MetaobjectFieldDefinition[],
+  ): Promise<void> {
+    for (const field of fields) {
+      if (!holdsEntries(field.type)) continue;
+      const target = field.contentTypeId ?? null;
+      const was = before.find(({ key, type }) => key === field.key && type === field.type);
+      // Fields made before the question was asked stay editable without an answer.
+      if (was && (was.contentTypeId ?? null) === target) continue;
+      if (target === null || !(await this.definitions.findById(target))) {
+        throw new ContentInvariantError('fields', `"${field.name}" must name the content type its entries come from`, 'content.error.fieldContentType', { field: field.name });
+      }
+    }
   }
 
   // --- entries ---------------------------------------------------------------
@@ -1193,22 +1215,21 @@ export class MetaobjectService {
     definitionId: string;
     handle?: string;
     values: Record<string, unknown>;
-  }): Promise<MetaobjectEntry> {
+  }, reader: FieldReader = {}): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
 
     const draft: MetaobjectEntry = {
       id: this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: cleanedEntryValues(definition, input.values),
+      values: checkedEntryValues(definition, input.values),
       status: 'draft',
       version: 1,
     };
 
-    // Validated before a handle is derived: naming a record we are about to
-    // reject would consume a handle from the store's namespace for nothing.
-    assertEntryValid(definition, draft);
-    await this.assertReferencesHere(definition, draft.values, {});
+    // Before a handle is derived: naming a record we are about to reject would
+    // consume a handle from the store's namespace for nothing.
+    await this.assertReferencesHere(definition, draft.values, {}, reader);
 
     const base = this.toolkit.slugify(input.handle ?? entryDisplayName(definition, draft));
     const entry: MetaobjectEntry = {
@@ -1223,6 +1244,7 @@ export class MetaobjectService {
     id: string,
     expectedVersion: number,
     patch: { values?: Record<string, unknown>; status?: MetaobjectEntry['status'] },
+    reader: FieldReader = {},
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
 
@@ -1231,13 +1253,13 @@ export class MetaobjectService {
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
-      values: patch.values ? cleanedEntryValues(definition, patch.values) : entry.values,
+      values: patch.values ? checkedEntryValues(definition, patch.values) : entry.values,
       status: patch.status ?? entry.status,
       version: entry.version + 1,
     };
 
-    assertEntryValid(definition, next);
-    await this.assertReferencesHere(definition, next.values, entry.values);
+    // Taking an entry down must work whatever an earlier version let it hold.
+    if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, reader);
     return this.entries.update(next, expectedVersion);
   }
 
@@ -1252,24 +1274,22 @@ export class MetaobjectService {
     definition: MetaobjectDefinition,
     values: MetaobjectEntry['values'],
     held: MetaobjectEntry['values'],
+    reader: FieldReader,
   ): Promise<void> {
     for (const field of definition.fields) {
-      const value = values[field.key];
-      if (typeof value !== 'string' || value.trim() === '' || value === held[field.key]) continue;
+      const before = new Set(idsHeld(field, held));
+      const added = idsHeld(field, values).filter((id) => !before.has(id));
+      if (added.length === 0) continue;
 
-      const known =
-        field.type === 'file_reference'
-          ? await this.fileHere(value)
-          : field.type === 'metaobject_reference'
-            ? (await this.entries.findById(value)) !== null
-            : true;
-      if (!known) {
-        throw new ContentInvariantError(
-          'values',
-          `"${field.name}" links to something this store does not have`,
-          'metaobject.reference.unknown',
-          { field: field.name },
-        );
+      const here = holdsEntries(field.type)
+        ? (await this.entries.withIds(added))
+            .filter(({ definitionId }) => !field.contentTypeId || definitionId === field.contentTypeId)
+            .map(({ id }) => id)
+        : reader.canSeeFiles !== false && (await this.fileHere(added[0]!))
+          ? added
+          : [];
+      if (new Set(here).size < added.length) {
+        throw valueRefusal(entryTarget(field), 'links to something this store does not have', 'metaobject.reference.unknown');
       }
     }
   }
@@ -1279,6 +1299,19 @@ export class MetaobjectService {
     await this.entries.softDelete(id);
   }
 }
+
+/** The entries or the file one of an entry's fields points at. */
+const idsHeld = (field: MetaobjectFieldDefinition, values: MetaobjectEntry['values']): readonly string[] => {
+  const value = values[field.key];
+  if (value === undefined || value === null || value === '') return [];
+  return idsIn(field.type, Array.isArray(value) ? JSON.stringify(value) : String(value));
+};
+
+/** Everything an entry points at, for a form to name. */
+export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) => ({
+  entries: definition.fields.filter(({ type }) => holdsEntries(type)).flatMap((field) => idsHeld(field, values)),
+  files: definition.fields.filter(({ type }) => type === 'file_reference').flatMap((field) => idsHeld(field, values)),
+});
 
 /** Refuses definition edits that would invalidate entries already stored. */
 function assertFieldsCompatible(
@@ -1300,7 +1333,10 @@ function assertFieldsCompatible(
         { field: field.name, count: entryCount },
       );
     }
-    if (replacement.type !== field.type) {
+    if (
+      replacement.type !== field.type ||
+      (field.contentTypeId && replacement.contentTypeId !== field.contentTypeId)
+    ) {
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot change type while ${records} still use this type`,

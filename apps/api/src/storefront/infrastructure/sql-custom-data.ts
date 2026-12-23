@@ -13,7 +13,7 @@
 import { sanitiseRichText } from '@deservefirst/contracts';
 
 import { and, as, col, compare, isNull, type Query } from '../../core/query';
-import { valueTypeOf, type MetaobjectFieldDefinition } from '../../modules/content/contracts';
+import { canNameEntry, valueTypeOf, type MetaobjectFieldDefinition } from '../../modules/content/contracts';
 import { safeUrl, type EntryRow, type LibraryFileRow, type MetafieldRow } from '../domain';
 
 interface Row extends Record<string, unknown> {}
@@ -42,7 +42,8 @@ function toEntry(row: Row): EntryRow {
   const definitions = (parsed(row.entry_fields) ?? []) as readonly MetaobjectFieldDefinition[];
   const type = String(row.type);
   const handle = String(row.handle ?? '');
-  const named = values[String(row.display_name_key ?? '')];
+  const naming = definitions.find(({ key, type: kind }) => key === row.display_name_key && canNameEntry(kind));
+  const named = naming && values[naming.key];
   const fields: Record<string, MetafieldRow> = {};
   for (const field of definitions) {
     fields[field.key] = {

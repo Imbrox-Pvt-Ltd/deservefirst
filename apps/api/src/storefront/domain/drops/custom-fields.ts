@@ -85,10 +85,11 @@ function fieldDrop(field: MetafieldRow, context: DropContext, depth: number): Re
       if (!file) return null;
       return file.mimeType.startsWith('image/') ? imageDrop(file, context) : genericFileDrop(file, context);
     }
-    const entries =
-      depth < FOLLOWED_REFERENCES.depth
-        ? ((await (context.load.publishedEntries as Loader<EntryRow>)?.(ids)) ?? [])
-        : [];
+    const tooDeep = depth >= FOLLOWED_REFERENCES.depth;
+    if (tooDeep && ids.length > 0) context.load.referencesCut?.();
+    const entries = tooDeep
+      ? []
+      : ((await (context.load.publishedEntries as Loader<EntryRow>)?.(ids)) ?? []);
     if (isList) return entriesIn(entries, context, depth + 1);
     return entries[0] ? entryDrop(entries[0], context, depth + 1) : null;
   };

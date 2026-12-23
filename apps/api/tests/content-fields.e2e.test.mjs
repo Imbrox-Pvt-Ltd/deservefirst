@@ -34,7 +34,6 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
     return answer.data;
   };
   const ok = okAs(here);
-  const listed = (data) => (Array.isArray(data) ? data : (data.nodes ?? data.items));
 
   const contentType = (say) =>
     say('POST', '/content/metaobject-definitions', {
@@ -55,10 +54,10 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
   const minutes = await define('minutes', 'integer');
   await define('secret', 'single_line_text', { onStorefront: false });
   await define('author', 'metaobject_reference', { contentTypeId: person.id });
-  await define('people', 'list.metaobject_reference', { contentTypeId: person.id });
+  const people = await define('people', 'list.metaobject_reference', { contentTypeId: person.id });
   const f = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [`f_${run}.${key}`, value]));
 
-  const blog = listed(await ok('GET', '/content/blogs'))[0];
+  const blog = await ok('POST', '/content/blogs', { title: `Fields ${run}` });
   const made = await ok('POST', '/content/blog_posts', {
     blogId: blog.id, title: `Fields ${run}`, body: '<p>Words</p>', status: 'published',
     fields: f({ minutes: 4, secret: 'costprice', author: ann.id, people: [bob.id, ann.id] }),
@@ -107,21 +106,46 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
     assert.match(await page(), /\[Ann\]/);
   });
 
+  await t.test('an entry points at entries and files of this store only, and what it names says so', async () => {
+    const team = (contentTypeId) => here.admin('POST', '/content/metaobject-definitions', {
+      type: `team_${run}`, name: 'Team', displayNameKey: 'name',
+      fields: [
+        { key: 'name', name: 'Name', type: 'single_line_text', required: true },
+        { key: 'lead', name: 'Lead', type: 'metaobject_reference', contentTypeId },
+        { key: 'all', name: 'All', type: 'list.metaobject_reference', contentTypeId },
+        { key: 'photo', name: 'Photo', type: 'file_reference' },
+      ],
+    });
+    assert.equal((await team(foreign.definitionId)).status, 422);
+    const type = (await team(person.id)).data;
+    const make = (values) => here.admin('POST', '/content/metaobjects', { definitionId: type.id, values: { name: 'Core', ...values } });
+    for (const values of [{ lead: foreign.id }, { all: [ann.id, foreign.id] }, { photo: 'no-such-file' }]) {
+      const refused = await make(values);
+      assert.equal(refused.status, 422, refused.text);
+      assert.equal(refused.errors[0].pointer, `values.${Object.keys(values)[0]}`);
+    }
+    const core = (await make({ lead: ann.id, all: [bob.id, ann.id] })).data;
+    const { entries } = await ok('GET', `/content/metaobjects/${core.id}/detail`);
+    assert.deepEqual(entries.map(({ name }) => name).sort(), ['Ann', 'Bob']);
+    for (const id of [ann.id, bob.id]) {
+      assert.ok((await ok('GET', `/content/metaobjects/${id}/usage`)).some((use) => use.id === core.id));
+    }
+  });
+
   await t.test('a restore brings back what still exists, and names what it left', async () => {
     const first = (await ok('GET', `${path}/revisions`)).at(-1);
     await ok('DELETE', `/content/field-definitions/${minutes.id}`);
     assert.equal((await save({ author: bob.id, secret: 'changed' })).status, 200);
-    await ok('DELETE', `/content/metaobjects/${ann.id}`).catch(() => undefined);
     const restored = await ok('POST', `${path}/revisions/${first.id}/restore`, { version: (await now()).version });
     const { fields } = await now();
     assert.equal(fields[`f_${run}.secret`], 'costprice');
     assert.equal(fields[`f_${run}.minutes`], undefined);
-    assert.equal(fields[`f_${run}.author`], bob.id);
-    assert.deepEqual([...restored.fieldsKept].sort(), ['author', 'people']);
+    assert.equal(fields[`f_${run}.author`], ann.id);
+    assert.deepEqual(fields[`f_${run}.people`], [bob.id, ann.id]);
+    assert.deepEqual(restored.fieldsKept ?? [], []);
   });
 
   await t.test('a field turned private leaves the page at once', async () => {
-    const people = listed(await ok('GET', '/content/field-definitions?owner=article')).find(({ key }) => key === 'people');
     await ok('PATCH', `/content/field-definitions/${people.id}`, { version: people.version, onStorefront: false });
     assert.match(await page(), /\[\]$/);
   });

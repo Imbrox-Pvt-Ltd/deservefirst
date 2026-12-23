@@ -9,8 +9,9 @@
  * Layer: web.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
 import { EmptyState, RADIUS, Spinner, Text, color, useTranslate } from '@deservefirst/ui';
 
 import type { Selection } from './types';
@@ -46,6 +47,7 @@ export function PreviewPane({
 }) {
   const t = useTranslate();
   const frame = useRef<HTMLIFrameElement>(null);
+  const [cut, setCut] = useState(false);
   const chosen = useRef(selection);
   chosen.current = selection;
 
@@ -69,9 +71,13 @@ export function PreviewPane({
         type?: string;
         sectionId?: string;
         blockId?: string | null;
+        referencesCut?: boolean;
       } | null;
       if (data?.source !== 'theme-preview') return;
-      if (data.type === 'ready') point();
+      if (data.type === 'ready') {
+        point();
+        setCut(data.referencesCut === true);
+      }
       if (data.type === 'select' && data.sectionId) onPick(data.sectionId, data.blockId ?? null);
     };
     window.addEventListener('message', listen);
@@ -102,6 +108,15 @@ export function PreviewPane({
           </Text>
         </p>
       ) : null}
+      <div role="status">
+        {cut ? (
+          <p style={{ margin: 0, padding: '4px 4px 8px', textAlign: 'center' }}>
+            <Text as="span" variant="bodySm">
+              {t('themes.editor.referencesCut', { max: FOLLOWED_REFERENCES.perPage, depth: FOLLOWED_REFERENCES.depth })}
+            </Text>
+          </p>
+        ) : null}
+      </div>
       {busy ? (
         <div style={{ position: 'absolute', top: 12, insetInlineEnd: 12, zIndex: 2 }}>
           <Spinner accessibilityLabel={t('themes.editor.updatingPreview')} size="small" />
