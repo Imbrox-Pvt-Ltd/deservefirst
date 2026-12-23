@@ -142,7 +142,7 @@ test('fields of a type are ruled, moved, removed and put back with the one Save'
   await act(() => button('customField.entry.up {"name":"servings"}').onClick());
   await act(() => button('customField.entry.remove {"name":"name"}').onClick());
   assert.ok(all('Text').some(({ children }) => children === 'contentType.field.removed {"name":"name"}'));
-  await act(() => button('hiddenField.back: old').onClick());
+  await act(() => button('hiddenField.back.named {"name":"old"}').onClick());
   await saveType();
   assert.deepEqual(sent('PATCH')[0].body.fields, [{ ...field('servings', { type: 'integer' }), rules: { min: '1' } }, field('old')]);
 });

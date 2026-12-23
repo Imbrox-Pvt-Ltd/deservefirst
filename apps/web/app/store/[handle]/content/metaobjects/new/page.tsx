@@ -4,7 +4,7 @@
  * Layer: web.
  */
 
-import { BlockStack } from '@deservefirst/ui';
+import { Page } from '@deservefirst/ui';
 
 import { CreateForm } from '../../../../../../components/CreateForm';
 import { ReadyMadeTypes } from '../../../../../../components/content-types/ReadyMadeTypes';
@@ -18,9 +18,11 @@ export default async function NewPage({ params }: { params: Promise<{ handle: st
     () => [],
   );
   return (
-    <BlockStack gap="400">
+    <>
       <CreateForm kind="metaobject-definition" handle={handle} />
-      <ReadyMadeTypes handle={handle} taken={taken} />
-    </BlockStack>
+      <Page>
+        <ReadyMadeTypes handle={handle} taken={taken} />
+      </Page>
+    </>
   );
 }

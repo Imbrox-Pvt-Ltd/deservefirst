@@ -58,7 +58,7 @@ export function HiddenFields({
             </InlineStack>
             <InlineStack gap="200">
               {onBringBack ? (
-                <Button size="slim" disabled={disabled} accessibilityLabel={`${t('hiddenField.back')}: ${field.name}`} onClick={() => onBringBack(field.key)}>
+                <Button size="slim" disabled={disabled} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => onBringBack(field.key)}>
                   {t('hiddenField.back')}
                 </Button>
               ) : null}

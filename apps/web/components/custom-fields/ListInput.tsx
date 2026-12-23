@@ -12,7 +12,7 @@ import { CUSTOM_FIELD_LIMITS, itemKind } from '@deservefirst/contracts';
 import { BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import type { FieldInputProps } from './FieldInput';
-import { ItemButtons, Said } from './field-parts';
+import { GROWS, ItemButtons, Said } from './field-parts';
 import { ValueInput } from './ValueInput';
 
 export function ListInput({ field, value, disabled, error, helpText, onChange }: FieldInputProps & { readonly helpText: string }) {
@@ -32,21 +32,23 @@ export function ListInput({ field, value, disabled, error, helpText, onChange }:
     <div role="group" aria-label={field.name}>
       <BlockStack gap="200">
         <Text as="p">{field.name}</Text>
-        <div ref={rows}>
+        <div ref={rows} style={{ display: 'grid', gap: 8 }}>
           {items.map((item, at) => {
             const name = t('customField.list.item', { name: field.name, position: at + 1 });
             return (
               // A row is its place: two may hold the same value, and none has a name of its own.
               <InlineStack key={at} gap="200" blockAlign="center">
-                <ValueInput
-                  kind={itemKind(field.type)}
-                  label={name}
-                  labelHidden
-                  value={item}
-                  rules={field.rules}
-                  disabled={disabled}
-                  onChange={(next) => onChange(items.map((held, place) => (place === at ? (next ?? '') : held)))}
-                />
+                <div style={GROWS}>
+                  <ValueInput
+                    kind={itemKind(field.type)}
+                    label={name}
+                    labelHidden
+                    value={item}
+                    rules={field.rules}
+                    disabled={disabled}
+                    onChange={(next) => onChange(items.map((held, place) => (place === at ? (next ?? '') : held)))}
+                  />
+                </div>
                 <ItemButtons name={name} at={at} items={items} disabled={disabled} onChange={onChange} />
               </InlineStack>
             );
