@@ -70,6 +70,8 @@ export interface SqlDialect {
    * MySQL's silence rather than a concession to Postgres.
    */
   upsertClause(conflict: readonly string[], update: readonly string[]): string;
+  /** Keeps a row from changing while still letting others read and hold it. */
+  readonly shareLock: string;
 }
 
 export const postgresDialect: SqlDialect = {
@@ -81,6 +83,7 @@ export const postgresDialect: SqlDialect = {
   caseInsensitiveEquals: (column, placeholder) => `lower(${column}) = lower(${placeholder})`,
   countExpression: () => 'COUNT(*)::int',
   now: () => 'CURRENT_TIMESTAMP',
+  shareLock: 'FOR SHARE',
   supportsReturning: true,
   assignmentsSeeOldRow: true,
   booleanLiteral: (value) => (value ? 'TRUE' : 'FALSE'),
@@ -108,6 +111,8 @@ export const mysqlDialect: SqlDialect = {
    * the default would silently truncate every `updated_at` the adapter writes.
    */
   now: () => 'CURRENT_TIMESTAMP(3)',
+  // The one spelling MySQL and MariaDB both read.
+  shareLock: 'LOCK IN SHARE MODE',
   supportsReturning: false,
   assignmentsSeeOldRow: false,
   booleanLiteral: (value) => (value ? '1' : '0'),

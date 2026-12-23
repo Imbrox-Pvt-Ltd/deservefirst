@@ -1,0 +1,140 @@
+'use client';
+
+/**
+ * Web · components/content/EntryIndex.tsx
+ * The entries of one content type, as a list like posts and pages have.
+ * Layer: web.
+ */
+
+import { useMemo } from 'react';
+
+import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, type Connection, type SavedView } from '@deservefirst/contracts';
+import { Badge, BlockStack, Text, useTranslate } from '@deservefirst/ui';
+
+import type { ContentRights, StoreClock } from '../../lib/content-admin';
+import { chipFor, type FieldListData, type ListedField } from '../../lib/field-lists';
+import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../lib/types';
+import { EntityList, type DeclaredColumn } from '../EntityList';
+import { FieldTools } from './FieldTools';
+import { useBulkEdit } from './use-bulk-edit';
+import { EntryTransfer } from '../content-types/EntryTransfer';
+import { useFreshList } from './use-fresh-list';
+
+/** Beside the name and the visibility, so that a row still fits. */
+const FIELD_COLUMNS = 3;
+
+const FILTERS = [
+  {
+    field: 'status',
+    label: 'pages.filters.status',
+    options: [
+      { label: 'page.visibility.visible', value: 'published' },
+      { label: 'page.visibility.hidden', value: 'draft' },
+    ],
+  },
+];
+
+/** Only what reads as itself in a cell. A picked record would show its id. */
+const showsInCell = ({ type }: ListedField) => !itemKind(type).endsWith('_reference');
+
+export function EntryIndex({ handle, definition, connection, search, list, views, clock, now, rights }: {
+  readonly handle: string;
+  readonly definition: MetaobjectDefinitionDto;
+  readonly connection: Connection<MetaobjectEntryDto>;
+  /** What it was asked with. */
+  readonly search: string;
+  readonly list: FieldListData;
+  readonly views: readonly SavedView[];
+  readonly clock: StoreClock;
+  /** When the server drew this, so a row reads the same before and after hydration. */
+  readonly now: number;
+  readonly rights: ContentRights;
+}) {
+  const t = useTranslate();
+  useFreshList(now);
+  const bulk = useBulkEdit({
+    kind: 'entry',
+    handle,
+    rows: connection.nodes,
+    rights,
+    nameOf: (entry) => entry.displayName,
+    fields: definition.fields.map(({ key, name, type, description, contentTypeId }) => ({
+      name: key, label: name, type, description, contentTypeId: contentTypeId ?? null,
+    })),
+  });
+  const shown = useMemo(() => list.fields.filter(showsInCell).slice(0, FIELD_COLUMNS), [list]);
+
+  const columns: DeclaredColumn[] = [
+    { field: 'displayName', label: 'metaobjects.column.name', defaultVisible: true, sortable: true },
+    { field: 'status', label: 'pages.column.status', defaultVisible: true },
+    ...shown.map((field) => ({
+      field: field.token, label: field.name, defaultVisible: true, sortable: field.sortable && list.ready,
+    })),
+    { field: 'publishedAt', label: 'fieldList.column.published', defaultVisible: true, sortable: true },
+  ];
+
+  const cell = (field: ListedField, value: unknown): string => {
+    if (Array.isArray(value)) return value.map((item) => cell(field, item)).join(', ') || '—';
+    if (value === null || value === undefined || value === '') return '—';
+    if (typeof value === 'boolean') return t(value ? 'common.yes' : 'common.no');
+    if (typeof value === 'object') return 'value' in value ? String(value.value) : '—';
+    if (itemKind(field.type) === 'date_time') return formatStoreTime(String(value), { ...clock, withTime: true }) ?? '—';
+    return String(value);
+  };
+
+  const renderers = {
+    status: (entry: MetaobjectEntryDto) => {
+      const waits = entry.status === 'published' && entry.publishedAt !== null && Date.parse(entry.publishedAt) > now;
+      const visible = entry.status === 'published' && !waits;
+      return (
+        <BlockStack gap="50">
+          <div>
+            <Badge tone={visible ? 'success' : 'info'}>{t(`page.visibility.${visible ? 'visible' : 'hidden'}`)}</Badge>
+          </div>
+          {waits ? (
+            <Text as="span" tone="subdued" variant="bodySm">
+              {t('cms.schedule.until', { date: formatStoreTime(entry.publishedAt, { ...clock, withTime: true }) ?? '' })}
+            </Text>
+          ) : null}
+        </BlockStack>
+      );
+    },
+    publishedAt: (entry: MetaobjectEntryDto) => formatStoreTime(entry.publishedAt, { ...clock, withTime: false }) ?? '—',
+    ...Object.fromEntries(
+      shown.map((field) => [
+        field.token,
+        (entry: MetaobjectEntryDto) => cell(field, entry.values[field.token.slice(ENTRY_FIELD_PREFIX.length)]),
+      ]),
+    ),
+  };
+
+  return (
+    <>
+      {bulk.note}
+      <EntityList<MetaobjectEntryDto>
+        key={bulk.round}
+        title={definition.name}
+        handle={handle}
+        urlSegment={`content/metaobjects/${definition.id}/entries`}
+        resourceName={{ singular: 'fieldList.entry', plural: 'fieldList.entries' }}
+        columns={columns}
+        filters={FILTERS}
+        connection={connection}
+        views={views}
+        createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
+        secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
+        renderers={renderers}
+        rowsLink
+        tools={
+          <>
+            <EntryTransfer handle={handle} typeId={definition.id} typeKey={definition.type} search={search} mayImport={rights.manage} />
+            <FieldTools list={list} />
+          </>
+        }
+        filterLabel={(filter) => chipFor(list.fields, filter, t)}
+        bulkActions={[...bulk.publish, ...bulk.hide, ...bulk.setField, ...bulk.remove]}
+      />
+      {bulk.dialogs}
+    </>
+  );
+}

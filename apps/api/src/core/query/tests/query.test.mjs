@@ -12,6 +12,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { joinable } from '../../../../dist/core/database/index.js';
+import { exists } from '../../../../dist/core/query/index.js';
 import { mysqlDialect, postgresDialect } from '../../../../dist/core/list-engine/dialect.js';
 import { Query } from '../../../../dist/core/query/query.js';
 import { QueryAdapterError } from '../../../../dist/core/query/builder.js';
@@ -454,4 +456,85 @@ test('an unscoped table inserts exactly what it was given', () => {
     .table('stores', { scope: 'none' })
     .toInsert([{ id: 's1', handle: 'demo' }]);
   assert.ok(!statement.sql.includes('store_id'), statement.sql);
+});
+
+test('a subquery is confined to the store itself, whatever stands around it', () => {
+  withRequestContext(storefrontContext('store_7'), () => {
+    const query = adapter();
+    const inner = (alias) => query.table('gift_cards', alias ? { alias } : {}).select('id');
+    const around = (subquery) =>
+      query.table('orders', { alias: 'o' }).select('id').whereCondition(exists(subquery)).toSelect();
+    const { sql, parameters } = around(inner('g'));
+    assert.match(sql, /EXISTS \(SELECT `g`\.`id` FROM `gift_cards` `g` WHERE \(`g`\.`store_id` = \?\)\)/);
+    assert.match(sql, /`o`\.`store_id` = \?/);
+    assert.deepEqual(parameters, ['store_7', 'store_7']);
+    assert.match(around(inner()).sql, /FROM `gift_cards` WHERE \(`store_id` = \?\)/);
+  });
+});
+
+test('rows are held for a transaction in each engine’s own words', () => {
+  const held = (how, dialect) =>
+    adapter(recorder(), dialect).table('stores', { scope: 'none' })[how]().toSelect().sql.split('`stores`').at(-1).split('"stores"').at(-1).trim();
+  assert.deepEqual(
+    ['forUpdate', 'forShare'].flatMap((how) => [mysqlDialect, postgresDialect].map((dialect) => held(how, dialect))),
+    ['FOR UPDATE', 'FOR UPDATE', 'LOCK IN SHARE MODE', 'FOR SHARE'],
+  );
+});
+
+/** Says in which transaction each statement ran; 0 is none. */
+const sessions = () => {
+  const log = [];
+  let begun = 0;
+  const of = (session) => ({
+    query: async (sql) => (log.push([session, sql.split(' ')[0]]), []),
+    execute: async (sql) => (log.push([session, sql.split(' ')[0]]), { affectedRows: 1 }),
+  });
+  return {
+    log,
+    ...of(0),
+    begin: async () => {
+      begun += 1;
+      const session = begun;
+      return {
+        ...of(session),
+        commit: async () => void log.push([session, 'commit']),
+        rollback: async () => void log.push([session, 'rollback']),
+      };
+    },
+  };
+};
+
+test('what is written inside "together" is one transaction, whoever writes it', async () => {
+  const runner = sessions();
+  const shared = joinable(runner);
+  const [one, other] = [adapter(shared), adapter(shared)];
+  const save = (query) => query.table('stores', { scope: 'none' }).insert([{ id: 'a' }]);
+
+  await one.together(async () => {
+    await save(one);
+    await other.transaction((tx) => save(tx));
+    await one.together(() => save(other));
+  });
+  await save(other);
+  assert.deepEqual(runner.log, [[1, 'INSERT'], [1, 'INSERT'], [1, 'INSERT'], [1, 'commit'], [0, 'INSERT']]);
+
+  runner.log.length = 0;
+  await assert.rejects(one.together(async () => { await save(other); throw new Error('no'); }), /no/);
+  // Swallowing the failure of a part must not keep the rest of it.
+  await assert.rejects(one.together(async () => {
+    await other.transaction(async () => { throw new Error('part'); }).catch(() => {});
+    await save(one);
+  }), /undone/);
+  assert.deepEqual(runner.log.map(([, what]) => what), ['INSERT', 'rollback', 'INSERT', 'rollback']);
+});
+
+test('work still running after the transaction does not reach its connection', async () => {
+  const runner = sessions();
+  const query = adapter(joinable(runner));
+  let late;
+  await query.together(async () => {
+    late = new Promise((resolve) => setTimeout(resolve, 5)).then(() => query.table('stores', { scope: 'none' }).get());
+  });
+  await late;
+  assert.deepEqual(runner.log, [[1, 'commit'], [0, 'SELECT']]);
 });

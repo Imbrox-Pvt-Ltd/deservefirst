@@ -24,6 +24,7 @@ let ask;
 let pool;
 let owner;
 let author;
+const authorEmail = `importer-${run}@staff.test`;
 
 const asked = async (call, method, path, body) => {
   const answer = await call.admin(method, path, body);
@@ -42,7 +43,7 @@ const entriesOf = async (type) => (await ok('GET', `/content/metaobject-definiti
 const exportOf = async (type, query = '') => {
   let csv = '';
   for (let after = ''; after !== null;) {
-    const piece = await ok('GET', `/content/metaobject-definitions/${type.id}/entries/export?${query}${after ? `&cursor=${encodeURIComponent(after)}` : ''}`);
+    const piece = await ok('GET', `/content/metaobject-definitions/${type.id}/entries/export?${query}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
     csv += piece.csv;
     after = piece.after;
   }
@@ -73,7 +74,7 @@ before(async () => {
   owner = await merchantOf(ask, { storeId: HERE });
   await ok('PUT', '/storefront/access', { state: 'open' });
 
-  const email = `importer-${run}@staff.test`;
+  const email = authorEmail;
   const { roles } = await ok('GET', '/auth/organization/users');
   await ok('POST', '/auth/organization/invitations', { email, roleId: roles.find(({ preset }) => preset === 'blog-author').id, storeIds: [HERE] });
   const { messages } = await ok('GET', '/dev/mail?limit=100');
@@ -164,6 +165,27 @@ test('every mistake has its row; the rest is imported, and undone as a whole', {
   assert.doesNotMatch((await ask('acme-us.localhost', address)).body, /Fresh|Old again/);
 });
 
+test('a value that must differ is told in the preview: in another entry, and in an earlier row', { skip }, async () => {
+  const type = await typeOf({ name: 'single_line_text', code: { type: 'single_line_text', uniqueValues: true } });
+  await ok('POST', '/content/metaobjects', { definitionId: type.id, handle: 'pie', values: { name: 'Pie', code: 'A1' } });
+  const seen = await preview(type, 'handle,name,code\npie,Pies,A1\n,Stew,A1\n,Soup,B2\n,Cake,B2');
+  assert.deepEqual(counts(seen), [1, 1, 0, 2], JSON.stringify(seen.problems));
+  assert.deepEqual(seen.problems.map(({ row, column, reason, params }) => [row, column, reason, params.name ?? params.row]), [
+    [3, 'code', 'content.error.valueTaken', 'Pie'], [5, 'code', 'entryImport.error.valueTwice', 4],
+  ]);
+  const done = await confirm(seen);
+  assert.deepEqual(counts(done), [1, 1, 0, 2]);
+});
+
+test('an export is narrowed as its list is', { skip }, async () => {
+  const type = await typeOf({ name: { type: 'single_line_text', filterable: true } });
+  for (const [name, status] of [['Pie', 'published'], ['Stew', 'draft'], ['Soup', 'draft']]) await ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name }, status });
+  const names = async (query) => [...(await exportOf(type, query)).matchAll(/"(Pie|Stew|Soup)"/g)].map(([, name]) => name).sort();
+  assert.deepEqual(await names(''), ['Pie', 'Soup', 'Stew']);
+  assert.deepEqual(await names('query=status:draft'), ['Soup', 'Stew']);
+  assert.deepEqual(await names('query=values.name:Soup'), ['Soup']);
+});
+
 test('an import is not undone once one of its entries was changed', { skip }, async () => {
   const type = await typeOf({ name: 'single_line_text' });
   const done = await confirm(await preview(type, 'handle,name\none,One\ntwo,Two'));
@@ -222,6 +244,23 @@ test('an author changes drafts only: not what readers see, nor what will be seen
   await asked(author, 'DELETE', `/content/metaobjects/${draft.id}`);
 });
 
+test('a right taken away between the preview and the work is gone for the work', { skip }, async () => {
+  const type = await typeOf({ name: 'single_line_text' });
+  const seen = await preview(type, 'name\nPie', author);
+  const theirs = '(SELECT id FROM users WHERE email = ?)';
+  await pool.query(`UPDATE role_assignments SET user_id = CONCAT('x', SUBSTRING(user_id, 2)) WHERE user_id = ${theirs}`, [authorEmail]);
+  const [[{ id }]] = await pool.query('SELECT id FROM users WHERE email = ?', [authorEmail]);
+  try {
+    // As it stands in the queue when its process has just ended.
+    await pool.query("UPDATE content_imports SET state = 'queued', version = version + 1, updated_at = NOW(3) - INTERVAL 10 MINUTE WHERE id = ?", [seen.id]);
+    const ended = await settled(seen.id, owner, 100);
+    assert.deepEqual([ended.state, ended.problems[0].reason], ['failed', 'entryImport.error.notAllowed']);
+    assert.deepEqual(await entriesOf(type), []);
+  } finally {
+    await pool.query("UPDATE role_assignments SET user_id = ? WHERE user_id = CONCAT('x', SUBSTRING(?, 2))", [id, id]);
+  }
+});
+
 test('another store sees none of it, and none of its records can be named', { skip }, async () => {
   const type = await typeOf({ name: 'single_line_text', page: 'page_reference' });
   const seen = await preview(type, 'name\nOne');
@@ -241,16 +280,20 @@ test('another store sees none of it, and none of its records can be named', { sk
   assert.deepEqual(named.problems.map(({ reason }) => reason), ['entryImport.error.nameUnknown', 'metaobject.reference.unknown']);
 });
 
-test('a slow pattern in a file holds up nobody else', { skip }, async () => {
-  const type = await typeOf({ name: { type: 'single_line_text', rules: { pattern: '(x+x+)+y' } } });
-  const csv = `name\n${Array.from({ length: 60 }, () => 'x'.repeat(4000)).join('\n')}`;
-  const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'slow.csv' });
+test('reading a full file holds up nobody else', { skip }, async () => {
+  const type = await typeOf(Object.fromEntries(Array.from({ length: 12 }, (_, n) => [`f${n}`, 'rich_text'])));
+  const cells = Array.from({ length: 12 }, () => '<b>x</b>').join(',');
+  // A mistake in every row, so that reading is all there is.
+  const csv = `status,${Array.from({ length: 12 }, (_, n) => `f${n}`).join(',')}\n${`never,${cells}\n`.repeat(5000)}`;
+  const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'full.csv' });
   let slowest = 0;
   for (let done = false; !done;) {
     const answer = await owner.admin('GET', `/content/entry-imports/${id}/detail`);
     slowest = Math.max(slowest, answer.ms);
     done = !answer.data.busy;
+    if (done) assert.equal(answer.data.failedRows, 5000);
   }
+  console.log(`# an ordinary request waited ${Math.round(slowest)} ms at most`);
   assert.ok(slowest < 500, `an ordinary request waited ${Math.round(slowest)} ms`);
 });
 
@@ -293,6 +336,8 @@ test('one stopped halfway keeps what it did; one whose process ended goes on fro
   const done = await settled(second.id, owner, 150);
   assert.deepEqual([done.state, ...counts(done)], ['done', rows, 0, 0, 0]);
   assert.equal(await live(), rows, 'each row once');
+  const out = (await exportOf(type)).trimEnd().split('\r\n');
+  assert.deepEqual([out.length, new Set(out).size, out.filter((line) => line.startsWith('"handle"')).length], [rows + 1, rows + 1, 1], 'every page of it, and one first row');
   await ok('POST', `/content/entry-imports/${second.id}/undo`);
   await settled(second.id);
   assert.equal(await live(), 0, 'and all of them can still be undone');

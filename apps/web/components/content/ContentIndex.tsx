@@ -21,10 +21,13 @@ import { Badge, Banner, BlockStack, Modal, Text, useTranslate } from '@deservefi
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
 import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
 import { attempt } from '../../lib/content-attempt';
+import { chipFor, type FieldListData } from '../../lib/field-lists';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
+import { FieldTools } from './FieldTools';
 import { useRefusalText } from './SaveFrame';
 import { MenuItemsTo } from './MenuItemsTo';
 import { TagsField } from './TagsField';
+import { useBulkEdit, type EditableField } from './use-bulk-edit';
 import { useFreshList } from './use-fresh-list';
 
 export type ContentRow = { readonly id: string } & Readonly<Record<string, unknown>>;
@@ -43,6 +46,8 @@ export function ContentIndex({
   clock,
   now,
   rights,
+  list,
+  fields,
 }: {
   kind: 'post' | 'page';
   handle: string;
@@ -56,6 +61,8 @@ export function ContentIndex({
   /** When the server drew this, so a row reads the same before and after hydration. */
   now: number;
   rights: ContentRights;
+  list: FieldListData;
+  fields: readonly EditableField[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -68,6 +75,15 @@ export function ContentIndex({
   const [note, setNote] = useState<{ tone: 'success' | 'warning' | 'critical'; text: string; details: readonly string[] } | null>(null);
   /** Changing it starts the list again with nothing ticked. */
   const [round, setRound] = useState(0);
+
+  const bulk = useBulkEdit({
+    kind: kind === 'post' ? 'article' : 'page',
+    handle,
+    rows: connection.nodes.map((row) => ({ id: row.id, version: Number(row.version), title: String(row.title) })),
+    fields,
+    rights,
+    nameOf: (row) => row.title,
+  });
 
   const noun = kind === 'post' ? 'articles' : 'pages';
   const base = kind === 'post' ? `/store/${handle}/content/articles` : `/store/${handle}/pages`;
@@ -177,8 +193,9 @@ export function ContentIndex({
         ) : null}
       </div>
 
+      {bulk.note}
       <EntityList<ContentRow>
-        key={round}
+        key={`${round} ${bulk.round}`}
         title={`${noun}.title`}
         handle={handle}
         urlSegment={kind === 'post' ? 'content/articles' : 'pages'}
@@ -200,6 +217,8 @@ export function ContentIndex({
             : []
         }
         renderers={renderers}
+        tools={<FieldTools list={list} />}
+        filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[
           ...(rights.publish
             ? [
@@ -207,6 +226,7 @@ export function ContentIndex({
                 { id: 'unpublish', label: t('cms.bulk.hidden'), onAction: immediately('unpublish') },
               ]
             : []),
+          ...bulk.setField,
           ...(kind === 'post' && rights.manage
             ? [
                 { id: 'add_tags', label: t('cms.bulk.addTags'), onAction: ask('add_tags') },
@@ -218,6 +238,8 @@ export function ContentIndex({
             : []),
         ]}
       />
+
+      {bulk.dialogs}
 
       <Modal
         open={asking?.action === 'delete'}

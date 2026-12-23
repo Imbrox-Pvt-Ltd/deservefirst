@@ -10,7 +10,7 @@
 
 import { useState } from 'react';
 
-import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Box, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import { exportEntries } from '../../app/actions/entry-imports';
 import { attempt } from '../../lib/content-attempt';
@@ -22,7 +22,7 @@ export function EntryTransfer({ handle, typeId, typeKey, search, mayImport }: {
   readonly typeId: string;
   /** The type's own key: it names the file. */
   readonly typeKey: string;
-  /** The list's query string, as it stands in the address. */
+  /** What the list was asked with, its view already spelled out. */
   readonly search: string;
   readonly mayImport: boolean;
 }) {
@@ -54,18 +54,20 @@ export function EntryTransfer({ handle, typeId, typeKey, search, mayImport }: {
   };
 
   return (
-    <BlockStack gap="200">
-      <InlineStack gap="200">
-        <Button loading={pieces !== null} onClick={() => void run()}>{t('entryImport.export')}</Button>
-        {mayImport ? (
-          <Button url={`/store/${handle}/content/metaobjects/${typeId}/entries/import`}>{t('entryImport.import')}</Button>
+    <Box padding="300" borderBlockEndWidth="025" borderColor="border">
+      <BlockStack gap="200">
+        <InlineStack gap="200">
+          <Button size="slim" loading={pieces !== null} onClick={() => void run()}>{t('entryImport.export')}</Button>
+          {mayImport ? (
+            <Button size="slim" url={`/store/${handle}/content/metaobjects/${typeId}/entries/import`}>{t('entryImport.import')}</Button>
+          ) : null}
+        </InlineStack>
+        {refusal ? (
+          <Banner tone="critical" onDismiss={() => setRefusal(null)}>
+            <Text as="p">{words(refusal)}</Text>
+          </Banner>
         ) : null}
-      </InlineStack>
-      {refusal ? (
-        <Banner tone="critical" onDismiss={() => setRefusal(null)}>
-          <Text as="p">{words(refusal)}</Text>
-        </Banner>
-      ) : null}
-    </BlockStack>
+      </BlockStack>
+    </Box>
   );
 }

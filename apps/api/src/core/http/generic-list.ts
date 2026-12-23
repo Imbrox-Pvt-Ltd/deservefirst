@@ -20,7 +20,7 @@ import {
 
 import { requireStoreContext } from '../tenant-context/request-context.store';
 import { type SqlDialect } from '../list-engine/dialect';
-import { ListEngine, type QueryExecutor } from '../list-engine';
+import { ListEngine, type ListRefinement, type QueryExecutor } from '../list-engine';
 import { Query } from '../query';
 import { comparableColumnFor, physicalColumnsFor, snakeCase } from '../entity-toolkit/column-mapping';
 import type { ModuleRegistry } from '../module-registry/registry';
@@ -93,21 +93,27 @@ export function bindResources(registry: ModuleRegistry): Map<string, ResourceBin
  */
 const MAX_FACET_VALUES = 200;
 
+/** By `module:urlSegment`. */
+export type ListRefinements = Readonly<Record<string, (query: ListQuery) => Promise<ListRefinement>>>;
+
 export class GenericReader {
   private readonly listEngine: ListEngine;
 
   constructor(
     private readonly executor: QueryExecutor,
     private readonly dialect: SqlDialect,
+    /** Absent for a resource whose own fields say it all. */
+    private readonly refinements: ListRefinements = {},
   ) {
     this.listEngine = new ListEngine(executor);
   }
 
   async list(binding: ResourceBinding, query: ListQuery): Promise<Connection<Record<string, unknown>>> {
+    const refine = this.refinements[`${binding.moduleId}:${binding.resource.urlSegment}`];
     return this.listEngine.list({
       resource: binding.resource,
       tableName: binding.tableName,
-      query,
+      ...(refine ? await refine(query) : { query }),
       dialect: this.dialect,
     });
   }

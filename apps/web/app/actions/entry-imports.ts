@@ -6,7 +6,7 @@
  * Layer: web/actions.
  */
 
-import type { EntryExportDto, EntryImportDto } from '@deservefirst/contracts';
+import { LIST_QUERY_PARAMS, type EntryExportDto, type EntryImportDto } from '@deservefirst/contracts';
 
 import { refusedWrite } from '../../lib/action-refusal';
 import { apiFetch } from '../../lib/api';
@@ -27,8 +27,8 @@ const importPath = (id: string) => `/content/entry-imports/${encodeURIComponent(
 /** One piece, narrowed as the list it was asked from. Again with `after` until there is none. */
 export async function exportEntries(typeId: string, search: string, after: string | null): Promise<ContentResult<EntryExportDto>> {
   const query = new URLSearchParams(search);
-  for (const name of ['before', 'cursor', 'limit']) query.delete(name);
-  if (after !== null) query.set('cursor', after);
+  for (const name of [LIST_QUERY_PARAMS.before, LIST_QUERY_PARAMS.cursor, LIST_QUERY_PARAMS.limit]) query.delete(name);
+  if (after !== null) query.set(LIST_QUERY_PARAMS.cursor, after);
   return call(`${typePath(typeId)}/entries/export?${query.toString()}`);
 }
 

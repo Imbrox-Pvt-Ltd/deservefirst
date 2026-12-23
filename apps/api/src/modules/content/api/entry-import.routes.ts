@@ -14,18 +14,20 @@ import { acceptOnly, assertAppMay, fieldReader } from './accept';
 import { entryActorOf } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
-export function entryImportRoutes({ entryImports: imports, metaobjects }: ContentServices): readonly RouteDefinition[] {
+export function entryImportRoutes({ entryImports: imports, fieldLists, metaobjects }: ContentServices): readonly RouteDefinition[] {
   return [
     {
-      /** A piece at a time: again with `cursor` until there is none. The list's own search and filters narrow it. */
+      /** A piece at a time: again with `after` until there is none. The list's own search and filters narrow it. */
       method: 'GET',
       path: '/metaobject-definitions/:id/entries/export',
       permission: 'content.entries.read',
       handle: async (request) => {
         // The first row names the type's fields.
         assertAppMay(request, 'content.types.read');
-        const query = { ...parseListQuery(request.query), limit: MAX_PAGE_SIZE };
-        const page = await metaobjects.listEntries(request.params.id!, query);
+        const typeId = request.params.id!;
+        const asked = { ...parseListQuery(request.query), limit: MAX_PAGE_SIZE };
+        const { query, ...narrowed } = await fieldLists.refine({ kind: 'entry', typeId }, asked);
+        const page = await metaobjects.listEntries(typeId, query, narrowed);
         return imports.export(page, query.cursor === null, fieldReader(request));
       },
     },

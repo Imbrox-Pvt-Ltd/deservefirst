@@ -66,6 +66,8 @@ export type ContentRefusal =
   | 'entryImport.error.nameUnknown'
   | 'entryImport.error.nameTwice'
   | 'entryImport.error.handleTwice'
+  | 'entryImport.error.valueTwice'
+  | 'entryImport.error.notAllowed'
   | 'entryImport.error.busy'
   | 'entryImport.error.moved'
   | 'entryImport.error.nothingToUndo'

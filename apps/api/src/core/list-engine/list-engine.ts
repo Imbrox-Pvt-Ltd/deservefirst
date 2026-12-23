@@ -13,6 +13,7 @@ import { cursorFor } from './cursor';
 import type { Condition } from '../query';
 import { type SqlDialect, postgresDialect } from './dialect';
 import { compileCountQuery, compileListQuery } from './query-compiler';
+import { listEmptyLast, listThrough, type SortThrough } from './sort-through';
 
 export interface QueryExecutor {
   query<T = Record<string, unknown>>(sql: string, parameters: readonly unknown[]): Promise<T[]>;
@@ -33,7 +34,24 @@ export interface ListRequest {
    * the count, and never replace the tenant predicate.
    */
   readonly conditions?: readonly Condition[];
+  /** Sorted by a value kept in another table, in place of `query.sort`. */
+  readonly through?: SortThrough;
+  /** Among these records alone, for whoever has found the few that can match. */
+  readonly ids?: readonly string[];
+  /**
+   * More conditions, written twice. A page is read record by record until it is
+   * full, and asks each one; a count reads them all, and is quicker by sets.
+   */
+  readonly matching?: { readonly each: readonly Condition[]; readonly all: readonly Condition[] };
+  /** How many match in all, when that is known without counting. */
+  readonly total?: number;
 }
+
+/** What a repository's own list adds to the query and the conditions. */
+export type ListExtras = Pick<ListRequest, 'through' | 'ids' | 'matching' | 'total'>;
+
+/** A question a declaration cannot answer, turned into conditions by the module that can. */
+export type ListRefinement = Pick<ListRequest, 'query' | 'conditions'> & ListExtras;
 
 export class ListEngine {
   constructor(private readonly executor: QueryExecutor) {}
@@ -57,8 +75,23 @@ export class ListEngine {
       query: request.query,
       includeDeleted: request.includeDeleted ?? false,
       dialect: request.dialect ?? postgresDialect,
-      conditions: request.conditions ?? [],
+      conditions: [...(request.conditions ?? []), ...(request.matching?.each ?? [])],
+      ids: request.ids,
     };
+
+    const counted = { ...options, conditions: [...(request.conditions ?? []), ...(request.matching?.all ?? [])] };
+    const total = async () => ({ totalCount: request.total ?? (await this.count(counted)) });
+    const wantsTotal = request.withTotalCount || request.query.withTotalCount;
+    const sorted = request.query.sort?.field;
+    if (request.through || request.resource.fields.some((field) => field.name === sorted && field.sortable && field.emptyLast)) {
+      const [page, count] = await Promise.all([
+        request.through
+          ? listThrough<T>(this.executor, options, request.through)
+          : listEmptyLast<T>(this.executor, options),
+        wantsTotal ? total() : null,
+      ]);
+      return { ...page, ...count };
+    }
 
     const compiled = compileListQuery(options);
     const rows = await this.executor.query<T>(compiled.sql, compiled.parameters);
@@ -87,11 +120,7 @@ export class ListEngine {
     // The first page, when there is no other, has already been counted.
     const isWhole = compiled.paging === null && !hasExtra;
     const totalCount =
-      request.withTotalCount || request.query.withTotalCount
-        ? isWhole
-          ? nodes.length
-          : await this.count(options)
-        : undefined;
+      wantsTotal ? (isWhole ? nodes.length : (await total()).totalCount) : undefined;
 
     return {
       nodes,
@@ -108,7 +137,8 @@ export class ListEngine {
   }
 
   private async count(options: Parameters<typeof compileCountQuery>[0]): Promise<number> {
-    const counted = compileCountQuery(options);
+    // Of the whole list. A cursor would leave out what is before this page.
+    const counted = compileCountQuery({ ...options, query: { ...options.query, sort: null, cursor: null, before: null } });
     const rows = await this.executor.query<{ total: number }>(counted.sql, counted.parameters);
     // MySQL answers with a number, Postgres with the digits of one.
     return Number(rows[0]?.total ?? 0);

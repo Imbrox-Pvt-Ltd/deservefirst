@@ -63,7 +63,7 @@ before(() => {
     store, metaobjects,
     new SqlEntryFileNames(executor, postgresDialect, { find: async () => new Map(), addressesOf: async () => new Map() }),
     openEntryFile,
-    { now: () => new Date(), newId: randomUUID, slugify: slugifyHandle, timeZone: async () => 'UTC', clearOnce: (work) => work(), nameOf: async () => null },
+    { now: () => new Date(), newId: randomUUID, slugify: slugifyHandle, timeZone: async () => 'UTC', taken: async () => new Map(), mayNow: async () => ({ write: true, publish: true, files: true, content: true }), clearOnce: (work) => work(), nameOf: async () => null },
   );
 });
 after(() => drop());

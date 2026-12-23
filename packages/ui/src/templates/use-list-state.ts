@@ -32,7 +32,10 @@ export interface ListState {
   readonly query: ListQuery;
   setText(text: string): void;
   setFilter(token: FilterToken): void;
-  removeFilter(field: string): void;
+  /** Every condition on one field at once, such as a range. None takes the field off. */
+  setFilters(field: string, tokens: readonly FilterToken[]): void;
+  /** One condition on a field when its operator is named, or else all of them. */
+  removeFilter(field: string, operator?: FilterToken['operator']): void;
   clearFilters(): void;
   setSort(sort: SortSpec | null): void;
   setColumns(columns: readonly string[]): void;
@@ -75,10 +78,18 @@ export function useListState(router: ListRouter): ListState {
         filters: [...query.filters.filter((filter) => filter.field !== token.field), token],
       }),
 
-    removeFilter: (field) =>
+    setFilters: (field, tokens) =>
       applyFilterChange({
         ...query,
-        filters: query.filters.filter((filter) => filter.field !== field),
+        filters: [...query.filters.filter((filter) => filter.field !== field), ...tokens],
+      }),
+
+    removeFilter: (field, operator) =>
+      applyFilterChange({
+        ...query,
+        filters: query.filters.filter(
+          (filter) => filter.field !== field || (operator !== undefined && filter.operator !== operator),
+        ),
       }),
 
     clearFilters: () => applyFilterChange({ ...query, filters: [], text: '' }),

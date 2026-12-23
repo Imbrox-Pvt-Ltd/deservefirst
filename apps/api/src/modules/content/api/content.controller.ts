@@ -592,14 +592,15 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.entries.read',
       handle: async (request) => {
-        const { definition, entries, total } = await metaobjects.listEntries(
-          request.params.id!,
-          parseListQuery(request.query),
-        );
+        const typeId = request.params.id!;
+        const { query, ...narrowed } = await services.fieldLists.refine({ kind: 'entry', typeId }, parseListQuery(request.query));
+        const { definition, entries, total } = await metaobjects.listEntries(typeId, query, narrowed);
         return {
           definition: typeFor(request, definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
+          /** How many the list was narrowed to, when that was asked. */
+          ...(entries.totalCount === undefined ? {} : { matching: entries.totalCount }),
           /** Of the whole type, whatever the list was narrowed to. */
           total,
         };

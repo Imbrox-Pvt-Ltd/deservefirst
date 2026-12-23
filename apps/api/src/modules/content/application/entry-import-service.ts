@@ -54,9 +54,13 @@ export interface ImportEnvironment {
   readonly slugify: (text: string) => string;
   /** The clock a date without an offset is on. */
   readonly timeZone: () => Promise<string>;
+  /** Which of these a field of the type already holds, and in which entry. Empty for one that may repeat. */
+  readonly taken: (definitionId: string, key: string, values: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** Whatever is written meanwhile clears kept pages once, at the end. */
   readonly clearOnce: <T>(work: () => Promise<T>) => Promise<T>;
   readonly nameOf: (userId: string) => Promise<string | null>;
+  /** What somebody may do in the open store now. */
+  readonly mayNow: (userId: string) => Promise<ImportRights & { readonly write: boolean }>;
 }
 
 /** Somebody else has it now, or it was stopped. */
@@ -66,6 +70,9 @@ type Service = Pick<
   MetaobjectService,
   'getDefinition' | 'findEntries' | 'entriesAt' | 'listEntries' | 'createEntry' | 'updateEntry' | 'deleteEntry' | 'assertMayChange' | 'isLive'
 >;
+
+/** The row that first holds each value, by its field. */
+type SeenValues = Map<string, number>;
 
 interface Tally {
   counts: { -readonly [name in keyof ImportCounts]: number };
@@ -142,7 +149,6 @@ export class EntryImportService {
     const entry = await this.found(id);
     if (entry.state !== 'preview' || entry.total === null) throw changed();
     await this.assertNoneWorking();
-    const { publish, files, content } = rightsOf(actor);
     return this.moved(
       await this.store.change({ ...entry, version }, {
         ...NONE,
@@ -152,7 +158,7 @@ export class EntryImportService {
         tries: 0,
         confirmedAt: this.env.now(),
         // No more than the preview was made with: it said what would stay a draft.
-        rights: { publish: publish && entry.rights.publish, files: files && entry.rights.files, content: content && entry.rights.content },
+        rights: both(entry.rights, rightsOf(actor)),
         userId: actor.userId,
         userName: actor.userId ? await this.env.nameOf(actor.userId) : null,
       }),
@@ -195,7 +201,7 @@ export class EntryImportService {
       }
     }
     if (touched > 0) throw refusal('entryImport.error.changedSince', `${touched} of its entries were changed since`, { count: touched });
-    return this.moved(await this.store.change(entry, { state: 'undoing', finishedAt: null, tries: 0, problems: [], userId: actor.userId }));
+    return this.moved(await this.store.change(entry, { state: 'undoing', finishedAt: null, tries: 0, problems: [], userId: actor.userId, rights: rightsOf(actor) }));
   }
 
   async export(page: Awaited<ReturnType<Service['listEntries']>>, first: boolean, reader: FieldReader): Promise<EntryExportDto> {
@@ -236,7 +242,20 @@ export class EntryImportService {
       await this.store.change(waiting, { state: 'failed', source: null, finishedAt: this.env.now(), total: waiting.total ?? 0, problems: [problemOf(1, null, null)] });
       return;
     }
-    const entry = await this.store.change(waiting, { tries: waiting.tries + 1, ...(waiting.state === 'queued' ? { state: 'running' } : {}) });
+    // Asked again, because a right may have been taken away since the request.
+    const now = stopped || waiting.userId === null ? null : await this.env.mayNow(waiting.userId);
+    if (now?.write === false) {
+      await this.store.change(waiting, {
+        state: 'failed', source: null, finishedAt: this.env.now(), total: waiting.total ?? 0,
+        problems: [problemOf(1, null, refusal('entryImport.error.notAllowed', 'whoever started it may not write entries any more'))],
+      });
+      return;
+    }
+    const entry = await this.store.change(waiting, {
+      tries: waiting.tries + 1,
+      ...(now ? { rights: both(waiting.rights, now) } : {}),
+      ...(waiting.state === 'queued' ? { state: 'running' } : {}),
+    });
     if (!entry) return;
     try {
       if (stopped) await this.store.change(entry, { source: null, finishedAt: this.env.now() });
@@ -254,11 +273,14 @@ export class EntryImportService {
   private async preview(entry: EntryImport): Promise<void> {
     const definition = await this.entries.getDefinition(entry.definitionId);
     const tally: Tally = { counts: { ...NONE }, problems: [] };
+    const seen: SeenValues = new Map();
     let current = entry;
     try {
       await this.eachBatch(entry, definition, 0, async (rows, file) => {
-        for (const planned of await this.plan(definition, rows, entry.rights)) {
-          const outcome = planned.problems.length > 0 ? null : await this.tried(definition, planned, entry);
+        const plans = await this.plan(definition, rows, entry.rights);
+        const repeated = await this.repeated(definition, plans, seen);
+        for (const planned of plans) {
+          const outcome = planned.problems.length > 0 ? null : repeated.get(planned.from.row) ?? (await this.tried(definition, planned, entry));
           this.count(tally, planned, outcome);
         }
         // Said again each time, so that nobody takes it for one left behind.
@@ -322,7 +344,7 @@ export class EntryImportService {
     if (row.action === 'created') {
       if (!current) return true;
       if (current.version !== row.entryVersion) return false;
-      await this.entries.deleteEntry(current.id);
+      await this.entries.deleteEntry(current.id, actorFor(entry));
       return true;
     }
     const before = await this.store.before(entry.id, row.row);
@@ -330,7 +352,7 @@ export class EntryImportService {
     if (isDeepStrictEqual(entryBefore(current), { ...before, version: current.version })) return true;
     if (current.version !== row.entryVersion) return false;
     const { values, status, publishedAt, templateSuffix } = before;
-    await this.entries.updateEntry(current.id, current.version, { values, status, publishedAt, templateSuffix, restoring: true }, { userId: entry.userId });
+    await this.entries.updateEntry(current.id, current.version, { values, status, publishedAt, templateSuffix, restoring: true }, actorFor(entry));
     return true;
   }
 
@@ -390,6 +412,34 @@ export class EntryImportService {
         visibility: heldAsDraft ? { status: 'draft' } : { ...(from.status === null ? {} : { status: from.status }), ...publishedAt },
       };
     });
+  }
+
+  /**
+   * Values that may exist only once, and do already: in another entry, or in a row before.
+   *
+   * For the preview alone. The save asks again, and what it finds then decides.
+   */
+  private async repeated(definition: MetaobjectDefinition, plans: readonly PlannedRow[], seen: SeenValues): Promise<ReadonlyMap<number, ImportProblemDto>> {
+    const problems = new Map<number, ImportProblemDto>();
+    for (const { key, name } of definition.fields.filter(({ uniqueValues }) => uniqueValues === true)) {
+      const held = plans.flatMap((plan) => {
+        const text = String(plan.values[key] ?? '').normalize('NFC').trim();
+        return text === '' || plan.problems.length > 0 ? [] : [{ row: plan.from.row, entry: plan.entry, text }];
+      });
+      const taken = await this.env.taken(definition.id, key, held.map(({ text }) => text));
+      const holders = new Map((await this.entries.findEntries([...new Set(taken.values())])).map((one) => [one.id, one]));
+      for (const { row, entry, text } of held) {
+        const earlier = seen.get(`${key} ${text}`);
+        const holder = holders.get(taken.get(text) ?? '');
+        const say = (error: ContentInvariantError) => problems.set(row, problemOf(row, fieldColumn(key), error));
+        if (holder && holder.id !== entry?.id) {
+          say(refusal('content.error.valueTaken', 'another entry has this value', { field: name, name: holder.displayName ?? holder.handle }));
+        } else if (earlier !== undefined) {
+          say(refusal('entryImport.error.valueTwice', `row ${earlier} has the same value`, { row: earlier }));
+        } else seen.set(`${key} ${text}`, row);
+      }
+    }
+    return problems;
   }
 
   private async save(definition: MetaobjectDefinition, planned: PlannedRow, by: Actor, how: { id?: string; checkOnly?: true }): Promise<MetaobjectEntry> {
@@ -522,6 +572,9 @@ const rightsOf = (actor: Actor): ImportRights => ({
   publish: actor.canPublish !== false,
   files: actor.canSeeFiles !== false,
   content: actor.canSeeContent !== false,
+});
+const both = (a: ImportRights, b: ImportRights): ImportRights => ({
+  publish: a.publish && b.publish, files: a.files && b.files, content: a.content && b.content,
 });
 const readerFor = ({ files, content }: ImportRights): FieldReader => ({ canSeeFiles: files, canSeeContent: content });
 const actorFor = ({ userId, rights }: EntryImport): Actor => ({ userId, canPublish: rights.publish, ...readerFor(rights) });

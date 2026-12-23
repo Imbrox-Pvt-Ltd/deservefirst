@@ -147,6 +147,7 @@ import {
   DashboardService,
   composeApiRoutes,
   createMysqlPool,
+  joinable,
   EntitlementsService,
   EventBus,
   CORE_HOOK_KEYS,
@@ -272,6 +273,8 @@ import {
   SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
+  SqlFieldIndex,
+  SqlFieldLists,
   SqlMenuRepository,
   SqlPageHistoryRepository,
   SqlPageRepository,
@@ -301,6 +304,7 @@ import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
 import type { StorageProvider } from './core/adapters';
 import type { PartnerModuleController } from './core/http/controller';
+import type { ListRefinements } from './core/http/generic-list';
 import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { adsManifest } from './modules/ads/ads.manifest';
@@ -387,6 +391,7 @@ const JOB_WORK: Readonly<
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
       entryImports: EntryImportService;
+      fieldIndex: SqlFieldIndex;
     }) => StoreWork
   >
 > = {
@@ -464,10 +469,13 @@ const JOB_WORK: Readonly<
         .get(),
     run: () => blogPostService.announceDue(),
   }),
+  'content.index-build': ({ fieldIndex }) => ({ due: () => fieldIndex.due(), run: () => fieldIndex.build() }),
 };
 
 export interface Platform {
   readonly registry: ModuleRegistry;
+  /** Lists the generic reader cannot narrow by itself. */
+  readonly listRefinements: ListRefinements;
   /**
    * Object storage, already chosen. Exposed so the transport can serve a file's
    * bytes; nothing else should reach past it to a bucket.
@@ -681,7 +689,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   let publicSite: StorefrontHandler | null = null;
   const writes = tellOnce((write) => publicSite?.wrote(write, getRequestContext()?.storeId ?? null));
-  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), writes.told);
+  const executor = joinable(watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), writes.told));
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1363,7 +1371,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
   const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
-    emit: metaobjectToolkit.emit,
+    emit: async (type, payload) => {
+      await fieldIndex.fieldsChanged(payload.owner as FieldOwner);
+      await metaobjectToolkit.emit(type, payload);
+    },
     values: (owner) => heldFieldValues[owner],
   });
   const heldFieldValues = {
@@ -1371,6 +1382,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     page: new SqlHeldFieldValues(executor, dialect, 'pages_metafields', 'page_revisions'),
     blog: new SqlHeldFieldValues(executor, dialect, 'blogs_metafields', null),
   };
+  /** What lists, unique values and "used in" know of every record's fields. */
+  const fieldIndex: SqlFieldIndex = new SqlFieldIndex(query, {
+    definition: (id) => definitions.findById(id),
+    customFields: (owner) => customFieldService.list(owner),
+  });
+  const fieldLists = new SqlFieldLists(query, fieldIndex, async (storeId) =>
+    (await storeRow<{ time_zone: string | null }>(storeId, 'time_zone'))?.time_zone ?? 'UTC',
+  );
   /** What a form shows of a file somebody chose, for whoever may see files. */
   const fileLabel = async (id: string) => {
     const file = await libraryFile(id);
@@ -1495,6 +1514,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     recordSystemRedirect,
     recordFields.page,
     pageAddresses,
+    fieldIndex,
   );
 
   /**
@@ -1540,6 +1560,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       toolkit: blogPostToolkit,
       comments: commentService,
       fields: recordFields.article,
+      index: fieldIndex,
       staff: {
         nameOf: async (userId) => {
           const row = await staffHere().where('u.id', userId).first();
@@ -1578,6 +1599,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
   const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
     ...NO_EXTRAS,
+    index: fieldIndex,
     addresses: pageAddresses,
     languages: {
       outdated: async (owner, id, fields) => {
@@ -1625,7 +1647,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       newId: metaobjectToolkit.newId,
       slugify: metaobjectToolkit.slugify,
       timeZone: async () => storeTimeZone(requireStoreContext('content.import').storeId as string),
+      taken: (typeId, key, values) => fieldIndex.taken({ kind: 'entry', typeId }, key, values),
       clearOnce: writes.once,
+      mayNow: async (userId) => {
+        const storeId = requireStoreContext('content.import').storeId as StoreId;
+        const person = userId as never;
+        const [user, inStore, onPlatform] = await Promise.all([
+          identity.findUserById(person), identity.permissionsFor(person, storeId), identity.platformPermissionsFor(person),
+        ]);
+        const held = user?.status === 'active' ? registry.withImplied([...inStore, ...onPlatform]) : [];
+        return {
+          write: held.includes('content.entries.manage'),
+          publish: held.includes('content.publish') || held.includes('content.entries.publish'),
+          files: held.includes('files.read'),
+          content: held.includes('content.read'),
+        };
+      },
       nameOf: async (userId) => {
         const row = await staffHere().where('u.id', userId).first();
         return row ? personName(row) : null;
@@ -2998,7 +3035,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports }), {
+        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports, fieldIndex }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3017,6 +3054,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    listRefinements: {
+      'content:pages': (list) => fieldLists.refine({ kind: 'page' }, list),
+    },
     mailMessages,
     hooks,
     adCampaigns,
@@ -3656,6 +3696,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         recordLabels,
         // An entry is named by its id in a field, exactly as a file is.
         entryUsage: async (entryId) => {
+          // Until every record is in the index, what it lacks is searched for.
+          if (await fieldIndex.isWhole()) return fieldLists.usesOf({ kind: 'entry', id: entryId });
           const storeId = requireStoreContext('content.entry.usage').storeId as string;
           const found = await Promise.all(entryUsers.map((source) => source.find(storeId, [entryId])));
           return found.flat().map(({ kind, id, parentId, title }) => ({ kind, id, parentId, title }));
@@ -3709,9 +3751,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             remove: (id) => blogRecords.softDelete(id),
             posts: blogPostService,
             fields: recordFields.blog,
+            index: fieldIndex,
           },
         ),
         blogPosts: blogPostService,
+        fieldLists,
         timeZoneFor: storeTimeZone,
       }),
       commentController({

@@ -22,3 +22,4 @@ export * from './custom-field-values';
 export * from './entry-values';
 export * from './entry-csv';
 export * from './content-type';
+export * from './field-index';

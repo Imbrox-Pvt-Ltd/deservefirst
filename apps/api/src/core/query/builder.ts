@@ -91,6 +91,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
   private distinctRows = false;
+  private held: 'update' | 'share' | null = null;
   /** The tenant this query is confined to, if its table is scoped. */
   private scope: { readonly column: string; readonly value: string } | null = null;
 
@@ -263,6 +264,21 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return this;
   }
 
+  /**
+   * Keeps the rows from changing until the transaction ends, and reads them as
+   * they are now rather than as they were when it began.
+   */
+  forUpdate(): this {
+    this.held = 'update';
+    return this;
+  }
+
+  /** The same, for any number of transactions at once. */
+  forShare(): this {
+    this.held = 'share';
+    return this;
+  }
+
   // --- compiling ----------------------------------------------------------
 
   /**
@@ -285,8 +301,13 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
    * is positional — the outer and inner lists would interleave in the wrong
    * order. Sharing the context means there is one binder and one order, which
    * is the same guarantee the top-level statement already has.
+   *
+   * Only the binder is shared. A bare column is this statement's own: under the
+   * outer one's alias, the tenant predicate confined the outer table a second
+   * time and this one not at all.
    */
-  compileInto(context: CompileContext): string {
+  compileInto(outer: CompileContext): string {
+    const context: CompileContext = { ...outer, qualify: this.qualify };
 
     // Compiled in the order the finished statement reads. This ordering IS the
     // guarantee that bind order matches textual order.
@@ -355,6 +376,8 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      */
     if (this.limitTo !== null) sql += ` LIMIT ${context.bind.add(this.limitTo)}`;
     if (this.offsetBy !== null) sql += ` OFFSET ${context.bind.add(this.offsetBy)}`;
+    // Both engines want it last.
+    if (this.held) sql += ` ${this.held === 'update' ? 'FOR UPDATE' : this.dialect.shareLock}`;
 
     return sql;
   }
