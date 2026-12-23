@@ -1142,7 +1142,13 @@ export class StorefrontHandler {
      * looks in, so turning a module off stops serving it on the next request.
      */
     const missing = surfaceKey(surfaceOf(store));
-    const epoch = missing === '' ? themed : `${themed}!${missing}`;
+    /**
+     * And whether the site is private. A page rendered while it was open must
+     * never be found once it is not, in this process or in one that has only
+     * just learned of it.
+     */
+    const open = store.closed ? `${themed}!private` : themed;
+    const epoch = missing === '' ? open : `${open}!${missing}`;
 
     /**
      * Whether this visitor arrived with a basket (**B82-022**).

@@ -22,7 +22,7 @@ import {
   changesPublicPages,
   storesChangedBy,
 } from '../../../dist/storefront/domain/index.js';
-import { MemoryPageCache } from '../../../dist/storefront/infrastructure/index.js';
+import { MemoryPageCache, SqlStoreResolver } from '../../../dist/storefront/infrastructure/index.js';
 import { CONTENT_EVENTS } from '../../../dist/modules/content/events/index.js';
 
 const src = fileURLToPath(new URL('../../', import.meta.url));
@@ -158,4 +158,42 @@ test('a write reaches the resolver and the pages of the store it names', async (
   await handler.wrote({ table: 'platform_settings', inserts: false, parameters: [] }, null);
   assert.equal(cache.epochFor('b'), 1);
   assert.deepEqual(forgotten, ['a', 'all']);
+});
+
+test('a visitor arriving while a store is made private is answered as private', async () => {
+  const resolver = new SqlStoreResolver({}, { storefrontHost: 'test' });
+  let type = 'live';
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  let lookups = 0;
+  resolver.lookup = async () => {
+    lookups += 1;
+    const seen = { storeId: 's', closed: type === 'password_protected' };
+    if (lookups === 1) await held;
+    return seen;
+  };
+  const early = resolver.resolve('a.test');
+  type = 'password_protected';
+  resolver.forgetStore('s');
+  release();
+  assert.equal((await early).closed, true);
+});
+
+test('a page kept while a site was open is never found once it is private', async () => {
+  let closed = false;
+  const asked = [];
+  const cache = new MemoryPageCache();
+  const get = cache.get.bind(cache);
+  cache.get = async (key) => (asked.push(key), get(key));
+  const handler = new StorefrontHandler(
+    { resolve: async () => ({ storeId: 's', closed, theme: { reuseKey: async () => 'v1' }, data: {} }) },
+    { pageCache: cache },
+  );
+  const ask = () => handler.handle({ host: 'a', path: '/', query: '', method: 'GET' }).catch(() => null);
+  await ask();
+  // Another process made the change: nothing here was told to clear anything.
+  closed = true;
+  await ask();
+  assert.equal(asked.length, 2);
+  assert.notEqual(asked[0], asked[1]);
 });
