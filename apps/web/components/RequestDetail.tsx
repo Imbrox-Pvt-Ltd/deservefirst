@@ -147,15 +147,15 @@ export function RequestDetail({
           ))}
 
           {current.lines.length === 0 && (
-            <Text as="p" tone="subdued">No items on this request yet.</Text>
+            <Text as="p" tone="subdued">{t('request.lines.none')}</Text>
           )}
 
           <InlineStack align="end" gap="200" blockAlign="center">
-            <Text as="span" tone="subdued">Subtotal</Text>
+            <Text as="span" tone="subdued">{t('order.payment.subtotal')}</Text>
             <Text as="span" variant="headingLg">{formatMoney(current.subtotal)}</Text>
           </InlineStack>
           <Text as="p" tone="subdued" variant="bodySm">
-            Excludes tax and delivery — this platform does not price either yet.
+            {t('request.subtotal.excludes')}
           </Text>
         </BlockStack>
       ),
@@ -176,11 +176,11 @@ export function RequestDetail({
     placement: 'aside',
     content: (
       <BlockStack gap="200">
-        <Text as="p" variant="bodyMd">{current.contactName ?? 'No name'}</Text>
-        <Text as="p" tone="subdued" variant="bodySm">{current.contactEmail ?? 'No email'}</Text>
+        <Text as="p" variant="bodyMd">{current.contactName ?? t('request.buyer.noName')}</Text>
+        <Text as="p" tone="subdued" variant="bodySm">{current.contactEmail ?? t('request.buyer.noEmail')}</Text>
         {current.submittedAt && (
           <Text as="p" tone="subdued" variant="bodySm">
-            Submitted {String(current.submittedAt).slice(0, 10)}
+            {t('request.buyer.submitted', { date: String(current.submittedAt).slice(0, 10) })}
           </Text>
         )}
       </BlockStack>
@@ -210,15 +210,14 @@ export function RequestDetail({
 
         {current.quoteExpiresAt && current.status === 'quoted' && (
           <Text as="p" tone="subdued" variant="bodySm">
-            Quote valid until {String(current.quoteExpiresAt).slice(0, 10)}. After that the buyer
-            must ask for a new one.
+            {t('request.quote.validUntil', { date: String(current.quoteExpiresAt).slice(0, 10) })}
           </Text>
         )}
 
         {/* Offered only when the transition would actually be allowed. */}
         {current.status === 'draft' && (
-          <Button loading={pending} onClick={() => run(() => submitRequest(handle, current.id, current.version), 'Submitted.')}>
-            Submit
+          <Button loading={pending} onClick={() => run(() => submitRequest(handle, current.id, current.version), t('request.submitted'))}>
+            {t('request.action.submit')}
           </Button>
         )}
 
@@ -228,13 +227,13 @@ export function RequestDetail({
               variant="primary"
               disabled={!fullyQuoted || pending}
               loading={pending}
-              onClick={() => run(() => sendQuote(handle, current.id, current.version), 'Quote sent.')}
+              onClick={() => run(() => sendQuote(handle, current.id, current.version), t('request.quoteSent'))}
             >
-              Send quote
+              {t('request.action.sendQuote')}
             </Button>
             {!fullyQuoted && (
               <Text as="p" tone="subdued" variant="bodySm">
-                Price every line first.
+                {t('request.action.priceFirst')}
               </Text>
             )}
           </BlockStack>
@@ -245,24 +244,23 @@ export function RequestDetail({
             <Button
               variant="primary"
               loading={pending}
-              onClick={() => run(() => acceptRequest(handle, current.id, current.version), 'Accepted.')}
+              onClick={() => run(() => acceptRequest(handle, current.id, current.version), t('request.accepted'))}
             >
-              Record acceptance
+              {t('request.action.accept')}
             </Button>
             <Button
               tone="critical"
               loading={pending}
               onClick={() => run(() => declineRequest(handle, current.id, 'declined by merchant', current.version))}
             >
-              Decline
+              {t('request.action.decline')}
             </Button>
           </BlockStack>
         )}
 
         {current.status === 'accepted' && (
           <Text as="p" tone="subdued" variant="bodySm">
-            Accepted. Turning this into an order needs checkout and payment, which
-            are a later phase.
+            {t('request.accepted.later')}
           </Text>
         )}
       </BlockStack>
@@ -297,11 +295,11 @@ export function RequestDetail({
         aside: extensionUrl ? (
           <ExtensionHost
             scriptUrl={extensionUrl}
-            extensionName="Delivery estimate"
+            extensionName={t('request.extension.delivery')}
             context={{
               requestId: request.id,
               subtotal: request.subtotal?.amount ?? '0',
-              currency: request.subtotal?.currency ?? 'USD',
+              currency: request.subtotal?.currency ?? request.currency,
               lineCount: request.lines.length,
             }}
             // Only the ids the surface declared. Anything else is dropped
@@ -346,11 +344,14 @@ function LineRow({
           <BlockStack gap="50">
             <Text as="p" variant="bodyMd" fontWeight="semibold">{line.title}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {line.quantity} × {formatMoney(line.listPrice)} list
+              {t('request.line.list', {
+                quantity: line.quantity,
+                price: formatMoney(line.listPrice),
+              })}
               {line.sku ? ` · ${line.sku}` : ''}
             </Text>
           </BlockStack>
-          {discounted && <Badge tone="success">Discounted</Badge>}
+          {discounted && <Badge tone="success">{t('request.line.discounted')}</Badge>}
         </InlineStack>
 
         {editable && (
@@ -362,25 +363,25 @@ function LineRow({
               onChange={onDraftChange}
             />
             <Button disabled={busy || draft.trim() === ''} onClick={() => onQuote(draft.trim())}>
-              {line.quotedPrice ? 'Update' : 'Set price'}
+              {line.quotedPrice ? t('request.line.update') : t('request.line.setPrice')}
             </Button>
             <Button tone="critical" variant="tertiary" disabled={busy} onClick={onRemove}>
-              Remove
+              {t('variants.remove')}
             </Button>
           </InlineStack>
         )}
 
         {line.quotedPrice && (
           <Text as="p" variant="bodySm">
-            Quoted {formatMoney(line.quotedPrice)} each ·{' '}
-            <Text as="span" fontWeight="semibold">
-              {formatMoney({
+            {t('request.line.quoted', {
+              price: formatMoney(line.quotedPrice),
+              total: formatMoney({
                 // Line total from the exact decimal string, formatted for display
                 // only — the server holds the authoritative minor units.
                 amount: (Number(line.quotedPrice.amount) * line.quantity).toFixed(2),
                 currency,
-              })}
-            </Text>
+              }),
+            })}
           </Text>
         )}
       </BlockStack>

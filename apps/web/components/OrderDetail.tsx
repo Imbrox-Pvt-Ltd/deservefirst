@@ -37,24 +37,32 @@ const FULFILMENT_TONE: Record<string, 'success' | 'attention' | 'neutral'> = {
   cancelled: 'neutral',
 };
 
+/**
+ * Status labels are KEYS, the same ones the orders list already prints.
+ *
+ * The map still exists because the API's value (`partial`) and the merchant's
+ * word are different things — it just no longer decides what that word is in
+ * every language. Reusing `orders.payment.*` / `orders.fulfilment.*` is what
+ * stops the badge on this screen drifting from the badge on the list.
+ */
 const PAYMENT_LABEL: Record<string, string> = {
-  paid: 'Paid',
-  pending: 'Payment pending',
-  unpaid: 'Unpaid',
-  failed: 'Payment failed',
+  paid: 'orders.payment.paid',
+  pending: 'orders.payment.pending',
+  unpaid: 'orders.payment.unpaid',
+  failed: 'orders.payment.failed',
 };
 
 const FULFILMENT_LABEL: Record<string, string> = {
-  fulfilled: 'Fulfilled',
-  partial: 'Partially fulfilled',
-  unfulfilled: 'Unfulfilled',
-  cancelled: 'Cancelled',
+  fulfilled: 'orders.fulfilment.fulfilled',
+  partial: 'orders.fulfilment.partial',
+  unfulfilled: 'orders.fulfilment.unfulfilled',
+  cancelled: 'orders.fulfilment.cancelled',
 };
 
-function placedAt(value: string | null): string {
-  if (!value) return 'Not recorded';
+function placedAt(value: string | null, missing: string): string {
+  if (!value) return missing;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  if (Number.isNaN(date.getTime())) return missing;
   return date.toLocaleString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -103,15 +111,15 @@ export function OrderDetail({
   return (
     <Page
       title={order.reference}
-      subtitle={placedAt(order.placedAt)}
-      backAction={{ content: 'Orders', url: `/store/${handle}/orders` }}
+      subtitle={placedAt(order.placedAt, t('order.placed.notRecorded'))}
+      backAction={{ content: t('orders.title'), url: `/store/${handle}/orders` }}
       titleMetadata={
         <InlineStack gap="200">
           <Badge tone={PAYMENT_TONE[order.paymentStatus] ?? 'neutral'}>
-            {PAYMENT_LABEL[order.paymentStatus] ?? order.paymentStatus}
+            {t(PAYMENT_LABEL[order.paymentStatus] ?? order.paymentStatus)}
           </Badge>
           <Badge tone={FULFILMENT_TONE[order.fulfilmentStatus] ?? 'neutral'}>
-            {FULFILMENT_LABEL[order.fulfilmentStatus] ?? order.fulfilmentStatus}
+            {t(FULFILMENT_LABEL[order.fulfilmentStatus] ?? order.fulfilmentStatus)}
           </Badge>
         </InlineStack>
       }
@@ -173,7 +181,7 @@ export function OrderDetail({
                 {order.subtotal ? (
                   <InlineGrid columns="1fr auto" gap="200">
                     <Text as="span" variant="bodyMd" tone="subdued">
-                      Subtotal
+                      {t('order.payment.subtotal')}
                     </Text>
                     <Text as="span" variant="bodyMd">
                       {formatMoney(order.subtotal)}
@@ -194,7 +202,9 @@ export function OrderDetail({
                 {order.discountTotal && Number(order.discountTotal.amount) > 0 ? (
                   <InlineGrid columns="1fr auto" gap="200">
                     <Text as="span" variant="bodyMd" tone="subdued">
-                      {order.discountCode ? `Discount · ${order.discountCode}` : 'Discount'}
+                      {order.discountCode
+                        ? t('order.payment.discountCode', { code: order.discountCode })
+                        : t('order.payment.discount')}
                     </Text>
                     <Text as="span" variant="bodyMd">
                       {`\u2212${formatMoney(order.discountTotal)}`}
@@ -205,7 +215,7 @@ export function OrderDetail({
                 {order.shippingTotal ? (
                   <InlineGrid columns="1fr auto" gap="200">
                     <Text as="span" variant="bodyMd" tone="subdued">
-                      {order.shippingName ?? 'Delivery'}
+                      {order.shippingName ?? t('order.payment.delivery')}
                     </Text>
                     <Text as="span" variant="bodyMd">
                       {formatMoney(order.shippingTotal)}
@@ -227,26 +237,26 @@ export function OrderDetail({
                  */}
                 <InlineGrid columns="1fr auto" gap="200">
                   <Text as="span" variant="bodyMd" tone="subdued">
-                    Tax
+                    {t('order.payment.tax')}
                   </Text>
                   {!order.taxSource ? (
                     <Text as="span" variant="bodyMd" tone="subdued">
-                      Not calculated
+                      {t('order.tax.notCalculated')}
                     </Text>
                   ) : order.taxSource === 'not applicable' ? (
                     <Text as="span" variant="bodyMd" tone="subdued">
-                      Not applicable
+                      {t('order.tax.notApplicable')}
                     </Text>
                   ) : (
                     <Text as="span" variant="bodyMd">
-                      {order.taxTotal ? formatMoney(order.taxTotal) : 'Not calculated'}
+                      {order.taxTotal ? formatMoney(order.taxTotal) : t('order.tax.notCalculated')}
                     </Text>
                   )}
                 </InlineGrid>
 
                 <InlineGrid columns="1fr auto" gap="200">
                   <Text as="span" variant="bodyMd" tone="subdued">
-                    Total
+                    {t('orders.column.total')}
                   </Text>
                   <Text as="span" variant="bodyMd" fontWeight="semibold">
                     {formatMoney(order.total)}
@@ -266,12 +276,12 @@ export function OrderDetail({
                 </Text>
                 <BlockStack gap="100">
                   <Text as="p" variant="bodyMd" breakWord>
-                    {order.email || 'No email recorded'}
+                    {order.email || t('order.customer.noEmail')}
                   </Text>
                   {order.email ? (
                     <Box>
                       <Button size="slim" url={`mailto:${order.email}`}>
-                        Email customer
+                        {t('order.customer.email')}
                       </Button>
                     </Box>
                   ) : null}

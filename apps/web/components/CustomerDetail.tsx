@@ -8,7 +8,7 @@
  * Layer: web.
  */
 
-import { Badge, Banner, BlockStack, Button, Card, Checkbox, InlineStack, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, Checkbox, enumLabel, InlineStack, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -81,8 +81,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
       content: (
         <BlockStack gap="300">
           <Text as="p" tone="subdued" variant="bodySm">
-            Only an explicit subscription permits marketing. “Not asked” and “pending” are not
-            consent, and this is changed on its own rather than with the rest of the form.
+            {t('customer.marketing.help')}
           </Text>
 
           <ConsentControl
@@ -93,7 +92,13 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
             busy={pending}
             onChange={(to) =>
               startTransition(async () =>
-                apply(await changeConsent(handle, saved.id, 'email', to, saved.version), `Email consent set to ${to}.`),
+                apply(
+                  await changeConsent(handle, saved.id, 'email', to, saved.version),
+                  t('customer.consent.set', {
+                    channel: t('customer.field.email'),
+                    state: enumLabel(t, 'customers.consent', to),
+                  }),
+                ),
               )
             }
           />
@@ -106,7 +111,13 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
             busy={pending}
             onChange={(to) =>
               startTransition(async () =>
-                apply(await changeConsent(handle, saved.id, 'sms', to, saved.version), `SMS consent set to ${to}.`),
+                apply(
+                  await changeConsent(handle, saved.id, 'sms', to, saved.version),
+                  t('customer.consent.set', {
+                    channel: t('customer.consent.sms'),
+                    state: enumLabel(t, 'customers.consent', to),
+                  }),
+                ),
               )
             }
           />
@@ -120,15 +131,15 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
       content: (
         <BlockStack gap="200">
           <InlineStack align="space-between">
-            <Text as="span" tone="subdued">Requests</Text>
+            <Text as="span" tone="subdued">{t('nav.store.requests')}</Text>
             <Text as="span">{saved.ordersCount}</Text>
           </InlineStack>
           <InlineStack align="space-between">
-            <Text as="span" tone="subdued">Amount spent</Text>
+            <Text as="span" tone="subdued">{t('customers.column.spent')}</Text>
             <Text as="span">{formatMoney(saved.totalSpent)}</Text>
           </InlineStack>
           <InlineStack align="space-between">
-            <Text as="span" tone="subdued">Account</Text>
+            <Text as="span" tone="subdued">{t('customer.activity.account')}</Text>
             {/* `customers.status.*` already held all four of this union's
                 values in both catalogues and this badge printed the wire's
                 word anyway (**B82-019**). */}
@@ -158,7 +169,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
               phone: phone || null,
               taxExempt,
             }),
-            'Saved.',
+            t('state.saved'),
           ),
         )
       }
@@ -195,18 +206,23 @@ function ConsentControl({
   busy: boolean;
   onChange(to: string): void;
 }) {
+  const t = useTranslate();
   return (
     <Card>
       <BlockStack gap="200">
         <InlineStack align="space-between" blockAlign="center">
           <Text as="span" variant="bodyMd" fontWeight="semibold">{label}</Text>
-          <Badge tone={CONSENT_TONE[state]}>{state.replace(/-/g, ' ')}</Badge>
+          {/* The wire sends `not-subscribed`; `enumLabel` is what turns that
+              into the catalogue's `notSubscribed`, the same conversion the
+              list filter already uses (**B82-019**). */}
+          <Badge tone={CONSENT_TONE[state]}>{enumLabel(t, 'customers.consent', state)}</Badge>
         </InlineStack>
 
         {!reachable && (
           <Text as="p" tone="subdued" variant="bodySm">
-            No {channel === 'email' ? 'email address' : 'phone number'} on file — subscribing would
-            send nothing, so it is refused.
+            {channel === 'email'
+              ? t('customer.consent.unreachable.email')
+              : t('customer.consent.unreachable.sms')}
           </Text>
         )}
 
@@ -215,13 +231,13 @@ function ConsentControl({
             disabled={busy || !reachable || state === 'subscribed'}
             onClick={() => onChange('subscribed')}
           >
-            Subscribe
+            {t('customer.consent.subscribe')}
           </Button>
           <Button
             disabled={busy || state === 'not-subscribed'}
             onClick={() => onChange('not-subscribed')}
           >
-            Unsubscribe
+            {t('customer.consent.unsubscribe')}
           </Button>
         </InlineStack>
       </BlockStack>
