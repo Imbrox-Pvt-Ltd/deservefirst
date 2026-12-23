@@ -29,5 +29,10 @@
       "previous": "Commentaires précédents",
       "next": "Commentaires suivants"
     }
+  },
+  "password": {
+    "notice": "Cette boutique n’est pas encore ouverte.",
+    "label": "Mot de passe",
+    "submit": "Entrer"
   }
 }

@@ -30,6 +30,8 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { alreadyDone, beforeMigration } from './adopt-sync.mjs';
+
 const require = createRequire(import.meta.url);
 
 export const MIGRATIONS_DIR = 'migrations';
@@ -169,9 +171,14 @@ export async function migrate(root, { url, dryRun = false } = {}) {
 
       try {
         await connection.beginTransaction();
+        await beforeMigration(connection, entry.version);
         for (const [index, statement] of statements.entries()) {
           reached = index;
-          await connection.query(statement);
+          try {
+            await connection.query(statement);
+          } catch (error) {
+            if (!(await alreadyDone(connection, entry.version, statement, error))) throw error;
+          }
         }
         await connection.query(
           `INSERT INTO \`${LEDGER}\` (\`version\`, \`name\`, \`checksum\`) VALUES (?, ?, ?)`,

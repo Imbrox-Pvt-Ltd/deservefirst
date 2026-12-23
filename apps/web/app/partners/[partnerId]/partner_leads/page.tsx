@@ -10,6 +10,8 @@
  */
 
 import { PartnerLeads } from '../../../../components/PartnerLeads';
+import { SectionNotAvailable } from '../../../../components/SectionNotAvailable';
+import { moduleIsOff } from '../../../../lib/shell-modules';
 
 export default async function PartnerLeadsPage({
   params,
@@ -17,5 +19,6 @@ export default async function PartnerLeadsPage({
   params: Promise<{ partnerId: string }>;
 }) {
   const { partnerId } = await params;
+  if (await moduleIsOff(partnerId, 'distribution')) return <SectionNotAvailable titleKey="nav.partner.sales" />;
   return <PartnerLeads partnerId={partnerId} />;
 }

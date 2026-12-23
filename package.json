@@ -17,6 +17,7 @@
     "test": "node tools/platform-cli/bin/platform.mjs test",
     "ci": "node tools/platform-cli/bin/platform.mjs ci",
     "typecheck": "node tools/platform-cli/bin/platform.mjs typecheck",
+    "mail:test": "node --env-file-if-exists=.env tools/platform-cli/src/mail-test.mjs",
     "smoke:browser": "node tools/smoke/browser-sweep.mjs",
     "dialect:check": "node tools/platform-cli/bin/platform.mjs dialect:check",
     "parity:paste": "node tools/parity/paste.mjs",

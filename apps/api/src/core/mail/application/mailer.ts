@@ -2,7 +2,8 @@
  * Core · mail/application/mailer.ts
  * Sending email, and being honest when it is not really being sent.
  *
- * Two transports. `smtp` when one is configured; `memory` otherwise, which
+ * Two ways. With a mail server configured the message goes to the queue, which
+ * delivers it after the request has been answered. Otherwise `memory`, which
  * records the message and delivers it nowhere. The memory transport is not a
  * stub — it is the local development mode, and the whole point is that a
  * developer can read what would have been sent instead of wiring a mail server
@@ -15,6 +16,7 @@
  * Layer: application.
  */
 
+import { assertMailbox, headerText } from '../domain/address';
 import {
   assertSendable,
   MailDisabledError,
@@ -27,7 +29,7 @@ import {
 export interface MailTransport {
   readonly mode: MailTransportMode;
   /** Resolves to the provider's message id, when it gives one. */
-  send(input: SendMailInput, to: readonly string[]): Promise<string | null>;
+  send(input: SendMailInput, to: readonly string[], id: string): Promise<string | null>;
 }
 
 export interface MailerPorts {
@@ -75,9 +77,16 @@ export class Mailer {
     return this.transport.mode;
   }
 
-  async send(input: SendMailInput): Promise<MailDelivery> {
+  async send(given: SendMailInput): Promise<MailDelivery> {
+    const input: SendMailInput = {
+      ...given,
+      subject: headerText(given.subject),
+      ...(given.replyTo ? { replyTo: assertMailbox(given.replyTo) } : {}),
+    };
     assertSendable(input);
-    const to = normalizeRecipients(input.to);
+    // Every one of them, or nothing: `a,b@c.com` must not become mail to b@c.com.
+    const to = normalizeRecipients(input.to).map(assertMailbox);
+    const captured = this.transport.mode === 'memory';
 
     const base = {
       id: this.ports.newId(),
@@ -85,25 +94,26 @@ export class Mailer {
       to,
       subject: input.subject,
       createdAt: this.ports.now(),
-      html: input.html,
-      text: input.text,
+      // Only what the developer mailbox shows. Real mail holds live links.
+      html: captured ? input.html : '',
+      text: captured ? input.text : '',
       metadata: input.metadata ?? null,
     };
 
     try {
-      const providerMessageId = await this.transport.send(input, to);
+      const providerMessageId = await this.transport.send(input, to, base.id);
       const delivery: MailDelivery = {
         ...base,
-        status: 'sent',
+        status: captured ? 'sent' : 'queued',
         providerMessageId,
         error: null,
       };
       this.record(delivery);
 
       this.ports.info(
-        this.transport.mode === 'memory'
+        captured
           ? `Captured local email "${input.subject}" to ${to.join(', ')}`
-          : `Delivered email "${input.subject}" to ${to.join(', ')}`,
+          : `Queued ${input.metadata?.kind ?? 'email'} ${delivery.id}`,
       );
       return delivery;
     } catch (error) {
@@ -128,8 +138,8 @@ export class Mailer {
   /**
    * What has been sent, newest first.
    *
-   * Available for both transports. On smtp it is a short audit trail; on memory
-   * it is the developer's inbox.
+   * On memory it is the developer's inbox. For a mail server it is only what
+   * this process queued: `mail_messages` records what became of each one.
    */
   recent(limit = 50): readonly MailDelivery[] {
     return this.deliveries.slice(0, Math.max(0, limit));

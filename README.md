@@ -58,6 +58,19 @@ other. It has products that are hidden; `platform module:enable catalog
 A theme asks whether an area exists by testing its route:
 `{% if routes.cart_url %}`. The routes of a missing area are null.
 
+### Private and open stores
+
+A store somebody creates is **private**: every address answers its password page
+until it is opened in **Online Store > Preferences**. The seeded stores are open.
+Upgrading (migration `0011`) leaves every existing store as public as it was.
+Whether a store is open is one row in `storefront_access`, read on every request;
+a store with no row is private.
+
+A theme draws the page in `templates/password`, with
+`{% form 'storefront_password' %}` around `<input type="password" name="password">`
+and the merchant's message in `shop.password_message`. A theme with no such
+template, or no such field, gets a plain page from the platform instead.
+
 ### The theme
 
 `theme/` is **gitignored**, so a fresh checkout contains no theme files at all.

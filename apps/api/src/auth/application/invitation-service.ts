@@ -27,7 +27,7 @@
 
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
 
-import { invitationTemplate, type Mailer } from '../../core/mail';
+import { invitationTemplate, mailLanguage, type Mailer } from '../../core/mail';
 import {
   checkPasswordPolicy,
   generateToken,
@@ -105,6 +105,8 @@ export interface InvitationPorts {
   revokeSessions(userId: string): Promise<number>;
   setPassword(userId: string, passwordHash: string): Promise<void>;
   emailOf(userId: string): Promise<string | null>;
+  /** The language they chose, or null: somebody just invited has not chosen one. */
+  localeOf(userId: string): Promise<string | null>;
 }
 
 /** A refusal a merchant can act on, in the shape the transport already maps. */
@@ -204,47 +206,57 @@ export class InvitationService {
 
     const secret = generateToken(32);
     const now = this.ports.now();
+    const expiresAt = expiryFor('invitation', now);
     await this.ports.createToken({
       id: this.ports.newId(),
       userId: userId as UserId,
       purpose: 'invitation',
       tokenHash: hashToken(secret),
       status: 'pending',
-      expiresAt: expiryFor('invitation', now),
+      expiresAt,
       usedAt: null,
       createdAt: now,
     });
 
     const organizationName = await this.ports.organizationName(input.organizationId);
-    const invitedByName = input.invitedBy
-      ? ((await this.ports.displayName(input.invitedBy)) ?? 'A colleague')
-      : 'A colleague';
+    const inviter = input.invitedBy ? await this.ports.displayName(input.invitedBy) : null;
+    const invitedByName = inviter ?? 'A colleague';
 
     const template = invitationTemplate({
+      // Colleagues usually share a language, which beats guessing English.
+      language: mailLanguage(
+        await this.ports.localeOf(userId),
+        input.invitedBy ? await this.ports.localeOf(input.invitedBy) : null,
+      ),
       brand: this.ports.brandName(),
       url: verificationUrl({ baseUrl: this.ports.baseUrl(), purpose: 'invitation', token: secret }),
       organizationName,
-      invitedByName,
+      invitedByName: inviter,
       expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
     });
-
-    const sent = await this.mailer.send({
-      to: email,
-      subject: template.subject,
-      html: template.html,
-      text: template.text,
-      metadata: { kind: 'invitation', organizationId: input.organizationId },
-    }).then((delivery) => delivery.status === 'sent', () => false);
 
     /**
      * A failed send un-invites.
      *
-     * This is the R5 line. Leaving a Pending row behind after the email bounced
+     * This is the R5 line. Leaving a Pending row behind when no email went out
      * would tell the merchant their colleague was contacted when nobody was,
-     * and they would wait instead of trying another address.
+     * and they would wait instead of trying another address. A mail server's
+     * refusal comes later, and `emailFailed` does the same then.
      */
-    if (!sent) {
+    try {
+      await this.mailer.send({
+        to: email,
+        subject: template.subject,
+        html: template.html,
+        text: template.text,
+        expiresAt,
+        metadata: { kind: 'invitation', organizationId: input.organizationId, membershipId },
+      });
+    } catch (error) {
       await this.ports.setMembershipStatus(membershipId, 'revoked');
+      console.warn(
+        `WARN [Invitations] ${membershipId} was not emailed: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
       throw new InvitationError(
         'email',
         'The invitation could not be emailed, so nobody was invited. Check the address and try again.',
@@ -261,6 +273,14 @@ export class InvitationService {
       invitedByName,
       invitedAt: now.toISOString(),
     };
+  }
+
+  /** The mail server refused it for good, so nobody was invited. */
+  async emailFailed(organizationId: OrganizationId, membershipId: string): Promise<void> {
+    const invitations = await this.ports.listInvitations(organizationId);
+    // Withdrawn or accepted meanwhile: that decision stands.
+    if (!invitations.some((entry) => entry.membershipId === membershipId && entry.status === 'pending')) return;
+    await this.ports.setMembershipStatus(membershipId, 'revoked');
   }
 
   /** Withdraws an invitation. The link stops working because the membership does. */
