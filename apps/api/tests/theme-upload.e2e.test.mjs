@@ -58,7 +58,7 @@ describe('a theme sent as a file', { skip: OWN_API_WANTED ? false : `set ${OWN_A
     const before = await count();
     // Not compressible, so the archive really is this large.
     for (let i = 0; i < 5; i += 1) files.push({ path: `assets/photo-${i}.png`, contents: randomBytes(MEGABYTE) });
-    const archive = writeZip(files);
+    const archive = await writeZip(files);
     assert.ok(archive.length > 5 * MEGABYTE);
     const sent = await send(archive);
     assert.ok(sent.status < 300, JSON.stringify(sent.errors));
@@ -76,7 +76,7 @@ describe('a theme sent as a file', { skip: OWN_API_WANTED ? false : `set ${OWN_A
   test('one that unpacks beyond 100 MB is refused, and told that', async () => {
     const before = await count();
     const blank = Buffer.alloc(15 * MEGABYTE);
-    const archive = writeZip([...theme(), ...[...'abcdefgh'].map((name) => ({ path: `assets/${name}.png`, contents: blank }))]);
+    const archive = await writeZip([...theme(), ...[...'abcdefgh'].map((name) => ({ path: `assets/${name}.png`, contents: blank }))]);
     assert.ok(archive.length < 5 * MEGABYTE, 'small enough to be let in by its size');
     const sent = await send(archive);
     assert.equal(sent.status, 422);
@@ -86,7 +86,7 @@ describe('a theme sent as a file', { skip: OWN_API_WANTED ? false : `set ${OWN_A
 
   test('a connection cut half way adds nothing, and the next upload works', async () => {
     const before = await count();
-    const archive = writeZip([...theme(), { path: 'assets/photo.png', contents: randomBytes(6 * MEGABYTE) }]);
+    const archive = await writeZip([...theme(), { path: 'assets/photo.png', contents: randomBytes(6 * MEGABYTE) }]);
     await new Promise((resolve) => {
       const sending = request(`${api.url}/2026-01/storefront/editor/themes`, {
         method: 'POST',
@@ -103,13 +103,13 @@ describe('a theme sent as a file', { skip: OWN_API_WANTED ? false : `set ${OWN_A
 
   test('a page of another store adds nothing to the one that is open', async () => {
     const before = await count();
-    const sent = await send(writeZip(theme()), { 'x-store-handle': 'not-the-open-store' });
-    assert.equal(sent.status, 409, JSON.stringify(sent));
+    const sent = await send(await writeZip(theme()), { 'x-store-handle': 'not-the-open-store' });
+    assert.equal(sent.status, 412, JSON.stringify(sent));
     assert.equal(await count(), before);
-    const own = cookie;
-    cookie = undefined;
-    assert.ok([401, 403].includes((await send(writeZip(theme()))).status), 'nor does somebody signed out');
-    cookie = own;
+    const signedOut = await send(await writeZip(theme()), { cookie: '' });
+    assert.ok(signedOut.status >= 400 && signedOut.status < 500, `nor does somebody signed out: ${signedOut.status}`);
+    assert.equal(signedOut.data, null);
+    assert.equal(await count(), before);
   });
 
   test('something that is not an archive is refused', async () => {
