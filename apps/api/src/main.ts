@@ -703,6 +703,9 @@ async function start(): Promise<void> {
       // served over plain HTTP in development must not be sent a Secure cookie,
       // because the browser would drop it and nothing would ever persist.
       secure: request.protocol === 'https',
+      // Read by the blog feeds, which are polled far more often than they change.
+      ifNoneMatch: (request.headers['if-none-match'] as string | undefined) ?? null,
+      ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
 
     for (const [name, value] of Object.entries(response.headers)) reply.header(name, value);

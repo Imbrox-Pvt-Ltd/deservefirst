@@ -146,7 +146,7 @@ export const FR: Catalogue = {
    * traduisant l’anglais mot à mot.
    */
   'redirect.rule.targetOffSite':
-    'Une redirection ne peut mener que vers cette boutique : la cible doit commencer par « / ».',
+    'La cible doit être un chemin commençant par « / », ou une adresse complète commençant par https:// ou http://.',
   'redirect.rule.fromNotPath': 'Le chemin redirigé doit commencer par « / ».',
   'redirect.rule.selfLoop':
     'Ce chemin y mène déjà — une règle ne peut pas pointer vers elle-même.',
@@ -162,6 +162,54 @@ export const FR: Catalogue = {
   'redirect.import.tooManyRows':
     'Ce fichier contient {count} règles ; cet import en accepte {max} à la fois.',
   'redirect.failed': 'Cela n’a pas fonctionné.',
+
+  'redirect.rule.circle':
+    'Avec une règle existante, celle-ci ferait tourner les visiteurs en rond.',
+  'redirect.rule.tooLong': 'Limitez chaque chemin à {max} caractères.',
+  'redirect.rule.reserved': 'La plateforme utilise {from}, qui ne peut donc pas être redirigé.',
+  'redirect.rule.changed':
+    'Quelqu’un d’autre a modifié cette redirection pendant que vous l’aviez ouverte. Rechargez la page pour voir sa version.',
+  'redirect.stale.pathMissing': 'Aucune page ne répond à cette adresse.',
+  'redirect.export': 'Exporter',
+  'redirect.import.open': 'Importer',
+  'redirect.import.file': 'Choisir un fichier CSV',
+  'redirect.import.done': 'Fermer',
+  'redirect.cancel': 'Annuler',
+  'redirect.edit.heading': 'Modifier la redirection',
+  'redirect.edit.submit': 'Enregistrer la redirection',
+  'redirect.row.edit': 'Modifier',
+  'redirect.search.placeholder': 'Rechercher des redirections',
+  'redirect.search.none': 'Aucune redirection ne correspond à cette recherche.',
+  'redirect.delete.one': 'Supprimer cette redirection ?',
+  'redirect.delete.many': 'Supprimer {count} redirections ?',
+  'redirect.delete.body':
+    'Toute personne suivant un ancien lien verra votre page « introuvable ». Cette action est irréversible.',
+
+  // Boutique en ligne > Préférences.
+  'nav.store.onlineStorePreferences': 'Préférences',
+  'error.resource.preferences': 'les préférences de la boutique en ligne',
+  'preferences.page.title': 'Préférences',
+  'preferences.save': 'Enregistrer',
+  'preferences.cancel': 'Annuler',
+  'preferences.count': '{used} caractères utilisés sur {max}',
+  'preferences.home.heading': 'Page d’accueil dans les résultats de recherche',
+  'preferences.home.help':
+    'Ce qu’un moteur de recherche peut afficher pour votre page d’accueil. Laissez le titre vide pour utiliser le nom de la boutique.',
+  'preferences.home.title': 'Titre de la page d’accueil',
+  'preferences.home.description': 'Méta-description',
+  'preferences.image.heading': 'Image de partage social',
+  'preferences.image.help':
+    'Affichée lorsqu’on partage un lien vers votre boutique et que la page n’a pas sa propre image. Un format de 1200 × 628 pixels convient bien.',
+  'preferences.image.choose': 'Choisir une image',
+  'preferences.image.change': 'Changer l’image',
+  'preferences.image.remove': 'Retirer',
+  'preferences.image.none': 'Vos fichiers ne contiennent aucune image. Importez-en une d’abord.',
+  'preferences.error.titleTooLong': 'Limitez le titre de la page d’accueil à {max} caractères.',
+  'preferences.error.descriptionTooLong': 'Limitez la méta-description à {max} caractères.',
+  'preferences.error.changed':
+    'Quelqu’un d’autre a modifié ces préférences pendant que vous les aviez ouvertes. Rechargez la page pour voir sa version.',
+  'preferences.error.imageMissing': 'Cette image ne se trouve plus dans vos fichiers.',
+  'preferences.error.imageNotImage': 'Choisissez une image JPEG, PNG, GIF ou WebP.',
 
   /** Pourquoi une règle ne mène plus nulle part (**B41-003**). */
   'redirect.stale.productMissing': 'Aucun produit publié avec cet identifiant.',
@@ -194,7 +242,7 @@ export const FR: Catalogue = {
     'Les adresses qui n’existent plus, et où le visiteur est envoyé à la place',
   'redirect.form.heading': 'Ajouter une redirection',
   'redirect.form.help':
-    'Les deux sont des chemins de cette boutique, commençant par une barre oblique — une redirection ne peut envoyer quelqu’un qu’ailleurs sur votre propre vitrine.',
+    'Commencez les deux par une barre oblique. Pour envoyer les visiteurs vers un autre site, saisissez son adresse complète, commençant par https://.',
   'redirect.form.from': 'Rediriger depuis',
   'redirect.form.to': 'Rediriger vers',
   'redirect.form.submit': 'Ajouter la redirection',
@@ -203,7 +251,7 @@ export const FR: Catalogue = {
     'Vous migrez depuis une autre boutique ? Collez un CSV d’anciens et de nouveaux chemins — une règle par ligne, avec une colonne {from} et une colonne {to}. Les règles fautives sont refusées et nommées ; les autres sont enregistrées.',
   'redirect.import.label': 'Table de redirections',
   'redirect.import.submit': 'Importer la table',
-  'redirect.import.summary': '{created} enregistrées · {refused} refusées',
+  'redirect.import.summary': '{created} nouvelles · {updated} mises à jour · {refused} incorrectes',
   'redirect.import.row': 'Ligne {line} — {from} :',
   'redirect.import.blankPath': '(vide)',
   'redirect.empty.heading': 'Aucune redirection pour l’instant',
@@ -220,6 +268,7 @@ export const FR: Catalogue = {
   'redirect.table.to': 'Vers',
   'redirect.table.created': 'Créée le',
   'redirect.badge.targetMissing': 'Cible introuvable',
+  'redirect.badge.external': 'Quitte votre boutique',
   'redirect.badge.automatic': 'Automatique',
   'redirect.badge.manual': 'Ajoutée par vous',
   'redirect.row.delete': 'Supprimer',

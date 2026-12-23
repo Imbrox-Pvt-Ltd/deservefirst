@@ -18,16 +18,16 @@
  *   engines stop following after a handful. Resolved to the final target so a
  *   chain of any length is one hop.
  *
- *   **Open redirects.** A target pointing at another host turns the merchant's
- *   domain into a phishing relay: a link that genuinely starts at their store
- *   and lands somewhere else. Targets are confined to this store.
+ *   **Open redirects.** A destination a VISITOR can influence turns the
+ *   merchant's domain into a phishing relay. Staff may name another site, in
+ *   full; a request never adds to that address, not even its query string.
  * Layer: domain (pure).
  */
 
 export interface RedirectRule {
   /** The path that no longer exists, e.g. `/products/old-handle`. */
   readonly from: string;
-  /** Where it goes now. Relative to this store. */
+  /** Where it goes now: a path on this store, or a full address elsewhere. */
   readonly to: string;
 }
 
@@ -48,6 +48,10 @@ export type RedirectRefusal =
   | 'redirect.rule.targetOffSite'
   | 'redirect.rule.fromNotPath'
   | 'redirect.rule.selfLoop'
+  | 'redirect.rule.circle'
+  | 'redirect.rule.tooLong'
+  | 'redirect.rule.reserved'
+  | 'redirect.rule.changed'
   | 'redirect.rule.homePage'
   | 'redirect.rule.sourceTaken'
   | 'redirect.rule.notFound'
@@ -101,11 +105,19 @@ export interface RedirectRefusalParams {
 export function refusalDetail(reason: RedirectRefusal, params: RedirectRefusalParams): string {
   switch (reason) {
     case 'redirect.rule.targetOffSite':
-      return 'a redirect may only point at a path on this store, starting with "/"';
+      return 'a target must be a path starting with "/" or a full http(s) address';
     case 'redirect.rule.fromNotPath':
       return 'the path being redirected must start with "/"';
     case 'redirect.rule.selfLoop':
       return 'a path cannot redirect to itself';
+    case 'redirect.rule.tooLong':
+      return 'a path is longer than the table can hold';
+    case 'redirect.rule.reserved':
+      return 'that path belongs to the platform and cannot be redirected';
+    case 'redirect.rule.changed':
+      return 'the rule was changed by somebody else since it was read';
+    case 'redirect.rule.circle':
+      return 'that rule and an existing one would send a visitor in a circle';
     case 'redirect.rule.homePage':
       return 'the home page cannot be redirected';
     case 'redirect.rule.sourceTaken':
@@ -152,7 +164,31 @@ export class RedirectError extends Error {
  * slipped past validation must not hang a request. Ten is far more than any
  * real chain and cheap to walk.
  */
-const MAX_CHAIN = 10;
+export const MAX_REDIRECT_CHAIN = 10;
+
+/** What the `path` and `target` columns hold. */
+export const MAX_REDIRECT_PATH = 255;
+
+/** Addresses the platform keeps, and everything under them. */
+const RESERVED_PREFIXES: readonly string[] = [
+  '/apps',
+  '/application',
+  '/cart',
+  '/carts',
+  '/orders',
+  '/services',
+  '/shop',
+];
+/** Kept themselves; what is under them may be redirected. */
+const RESERVED_PATHS: readonly string[] = ['/products', '/collections', '/collections/all'];
+
+export function isReservedPath(path: string): boolean {
+  const asked = path.toLowerCase();
+  return (
+    RESERVED_PATHS.includes(asked) ||
+    RESERVED_PREFIXES.some((prefix) => asked === prefix || asked.startsWith(`${prefix}/`))
+  );
+}
 
 /**
  * Normalises a path for comparison.
@@ -169,25 +205,62 @@ export function normaliseRedirectPath(path: string): string {
 }
 
 /**
- * Whether a target is somewhere this store can send a visitor.
+ * A full web address, in its one normal spelling, or null.
  *
- * Relative paths only. A merchant genuinely wanting to send traffic elsewhere
- * should do it deliberately somewhere that says so, not through a table whose
- * whole purpose is repairing internal links — and an open redirect on a
- * shopping domain is a phishing tool that inherits the store's reputation.
+ * Read strictly, because the address a merchant sees in the list has to be the
+ * one a visitor reaches. Refused: every scheme but http and https; a host the
+ * parser had to guess (`https:evil.test`, `//evil.test`); backslashes and
+ * control characters, which browsers quietly rewrite; and a user name before
+ * the host, whose only use here is making `https://yourshop.com@evil.test` look
+ * like somewhere else.
+ */
+export function externalTargetOf(target: string): string | null {
+  const value = String(target ?? '').trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0020\u007f-\u009f\\]/.test(value)) return null;
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1];
+  if (!authority || authority.includes('@')) return null;
+  try {
+    const url = new URL(value);
+    return url.hostname === '' || url.username !== '' || url.password !== '' ? null : url.href;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A target as a rule should hold it: a path here, or a full address elsewhere.
+ *
+ * A full address naming one of this store's OWN hosts is a path in disguise.
+ * Left as it is, `/a` to `https://this-shop/a` is a loop no check would see.
+ */
+export function normaliseRedirectTarget(target: string, ownHosts: readonly string[] = []): string {
+  const value = String(target ?? '').trim();
+  const external = externalTargetOf(value);
+  if (external === null) return value;
+  const url = new URL(external);
+  return ownHosts.some((host) => host.toLowerCase() === url.hostname)
+    ? // A path may itself begin with two slashes, which would name a host.
+      `${url.pathname.replace(/^\/+/, '/')}${url.search}${url.hash}`
+    : external;
+}
+
+/**
+ * Whether a target is somewhere a rule may send a visitor.
+ *
+ * A path on this store, or a web address a member of staff wrote out in full.
+ * That is not an open redirect: the destination is the merchant's own choice,
+ * stored with the rule, and nothing in a request can change it.
  */
 export function isSafeRedirectTarget(target: string): boolean {
   const value = String(target ?? '').trim();
-  if (value === '') return false;
+  if (externalTargetOf(value) !== null) return true;
 
   // Protocol-relative `//evil.test` is an absolute URL wearing a disguise.
-  if (value.startsWith('//')) return false;
-  if (!value.startsWith('/')) return false;
+  if (!value.startsWith('/') || value.startsWith('//')) return false;
   // Control characters and backslashes are how a target smuggles a second URL
   // past a naive check; browsers normalise `\` to `/`.
-  if (/[\u0000-\u0020\\]/.test(value)) return false;
-
-  return true;
+  return !/[\u0000-\u0020\\]/.test(value);
 }
 
 export function assertRedirectValid(rule: RedirectRule): void {
@@ -229,7 +302,12 @@ export interface CompileResult {
  * know, and a redirect that vanished without explanation is indistinguishable
  * from one that was never saved.
  */
-export function compileRedirects(rules: readonly RedirectRule[]): CompileResult {
+export function compileRedirects(
+  stored: readonly RedirectRule[],
+  /** Every host this store answers on; see `normaliseRedirectTarget`. */
+  ownHosts: readonly string[] = [],
+): CompileResult {
+  const rules = stored.map((rule) => ({ ...rule, to: normaliseRedirectTarget(rule.to, ownHosts) }));
   const rejected: { rule: RedirectRule; reason: string }[] = [];
   const direct = new Map<string, string>();
 
@@ -258,7 +336,9 @@ export function compileRedirects(rules: readonly RedirectRule[]): CompileResult 
 
     const seen = new Set<string>([normaliseRedirectPath(start)]);
 
-    for (let hop = 0; hop < MAX_CHAIN; hop++) {
+    for (let hop = 0; hop < MAX_REDIRECT_CHAIN; hop++) {
+      // Another site is where this table stops having a say.
+      if (externalTargetOf(current) !== null) return current;
       const key = normaliseRedirectPath(current);
       if (seen.has(key)) {
         /**
@@ -305,16 +385,20 @@ export function compileRedirects(rules: readonly RedirectRule[]): CompileResult 
  * A campaign link carries `?utm_source`, and dropping it on redirect loses the
  * attribution the merchant is paying for. The target's own query wins where
  * both have the same key, since the merchant wrote it deliberately.
+ *
+ * Another site gets exactly the address that was written: nothing a visitor
+ * brings may add to it, and what they bring is not that site's to read.
  */
 export function redirectFor(table: RedirectTable, path: string, query = ''): string | null {
   const destination = table.resolve(path);
   if (destination === null) return null;
-  if (query === '') return destination;
+  if (query === '' || externalTargetOf(destination) !== null) return destination;
 
-  const [targetPath = '/', targetQuery = ''] = destination.split('?');
+  const [address = '/', fragment] = destination.split('#');
+  const [targetPath = '/', targetQuery = ''] = address.split('?');
   const merged = new URLSearchParams(query);
   for (const [key, value] of new URLSearchParams(targetQuery)) merged.set(key, value);
 
   const rendered = merged.toString();
-  return rendered === '' ? targetPath : `${targetPath}?${rendered}`;
+  return `${targetPath}${rendered === '' ? '' : `?${rendered}`}${fragment ? `#${fragment}` : ''}`;
 }

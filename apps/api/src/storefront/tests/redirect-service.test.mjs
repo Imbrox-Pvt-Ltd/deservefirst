@@ -83,9 +83,9 @@ test('the home page cannot be redirected', async () => {
   await assert.rejects(() => service.create({ from: '/', to: '/pages/hello' }), RedirectRefused);
 });
 
-test('a target on somebody else’s host is refused', async () => {
+test('a target that hides where it goes is refused', async () => {
   const { service } = serviceWith();
-  for (const to of ['https://evil.test/login', '//evil.test', 'javascript:alert(1)']) {
+  for (const to of ['https://shop.test@evil.test/login', '//evil.test', 'javascript:alert(1)']) {
     await assert.rejects(
       () => service.create({ from: '/pages/a', to }),
       (error) => error instanceof RedirectRefused && error.code === 'invalid',

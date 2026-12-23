@@ -21,19 +21,24 @@ import {
   Badge,
   Banner,
   BlockStack,
-  Box,
   Button,
   Card,
+  IndexFilters,
   IndexTable,
   InlineStack,
+  Modal,
   Page,
+  Pagination,
   Text,
   TextField,
+  useIndexResourceState,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
-import { createRedirect, deleteRedirect, importRedirects } from '../app/actions/redirects';
+import { deleteRedirects, exportRedirects, updateRedirect } from '../app/actions/redirect-editing';
+import { createRedirect, importRedirects } from '../app/actions/redirects';
 import type { RedirectImportReportDto } from '../lib/types';
 
 /**
@@ -92,10 +97,34 @@ export interface RedirectListProps {
    * is not a rule to delete, and only the merchant knows which case this is.
    */
   readonly stale?: readonly StaleRedirectDto[];
+  /** What the list is narrowed to. Lives in the URL, so a search is a link. */
+  readonly query?: string;
+  readonly pageInfo?: {
+    readonly hasNextPage: boolean;
+    readonly hasPreviousPage: boolean;
+    readonly startCursor: string | null;
+    readonly endCursor: string | null;
+  };
 }
 
-export function RedirectList({ handle, redirects, stale = [] }: RedirectListProps) {
+/** The rule in the dialog: a new one, or the one being changed. */
+interface Draft {
+  readonly id: string | null;
+  /** The rule as it was opened, so saving over somebody else's edit is refused. */
+  readonly seen?: { readonly from: string; readonly to: string };
+  readonly from: string;
+  readonly to: string;
+}
+
+export function RedirectList({
+  handle,
+  redirects,
+  stale = [],
+  query = '',
+  pageInfo,
+}: RedirectListProps) {
   const t = useTranslate();
+  const router = useRouter();
 
   /**
    * A refusal in the merchant's own language (§4.9.4 / §9.24, **B74-002**).
@@ -114,30 +143,72 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
   }) => (result.reason ? t(result.reason, result.params ?? {}) : (result.error ?? t('redirect.failed')));
 
   const brokenById = new Map(stale.map((entry) => [entry.id, entry.reason]));
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [removing, setRemoving] = useState<readonly string[] | null>(null);
+  const [search, setSearch] = useState(query);
   const [map, setMap] = useState('');
   const [mapReport, setMapReport] = useState<RedirectImportReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const file = useRef<HTMLInputElement>(null);
+  const selection = useIndexResourceState(redirects);
 
-  const create = () =>
+  const go = (next: Readonly<Record<string, string | null>>) => {
+    const params = new URLSearchParams();
+    if (query !== '') params.set('query', query);
+    for (const [key, value] of Object.entries(next)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    const text = params.toString();
+    router.push(`/store/${handle}/redirects${text === '' ? '' : `?${text}`}`);
+  };
+
+  // Settles before it asks: one navigation per pause, not one per letter.
+  useEffect(() => {
+    if (search.trim() === query) return;
+    const timer = setTimeout(() => go({ query: search.trim() }), 300);
+    return () => clearTimeout(timer);
+    // `go` reads only `query` and `handle`, which are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, query, handle]);
+
+  const saveDraft = () =>
     startTransition(async () => {
-      setError(null);
-      const result = await createRedirect(handle, { from, to });
-      if (!result.ok) {
+      if (!draft) return;
+      setDraftError(null);
+      const input = { from: draft.from, to: draft.to };
+      const result = draft.id
+        ? await updateRedirect(handle, draft.id, { ...input, seen: draft.seen ?? input })
+        : await createRedirect(handle, input);
+      if (result.ok) setDraft(null);
+      // In the dialog, beside the fields that have to change.
+      else setDraftError(explain(result));
+    });
+
+  const remove = () =>
+    startTransition(async () => {
+      const result = await deleteRedirects(handle, removing ?? []);
+      setRemoving(null);
+      if (result.ok) selection.clearSelection();
+      else setError(explain(result));
+    });
+
+  const download = () =>
+    startTransition(async () => {
+      const result = await exportRedirects();
+      if (!result.ok || result.csv === undefined) {
         setError(explain(result));
         return;
       }
-      setFrom('');
-      setTo('');
-    });
-
-  const remove = (id: string) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await deleteRedirect(handle, id);
-      if (!result.ok) setError(explain(result));
+      const url = URL.createObjectURL(new Blob([result.csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'redirects.csv';
+      link.click();
+      URL.revokeObjectURL(url);
     });
 
   /**
@@ -150,11 +221,11 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
    */
   const importMap = () =>
     startTransition(async () => {
-      setError(null);
+      setDraftError(null);
       setMapReport(null);
       const result = await importRedirects(handle, map);
       if (!result.ok || !result.data) {
-        setError(explain(result));
+        setDraftError(explain(result));
         return;
       }
       setMapReport(result.data);
@@ -166,7 +237,28 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
   const automatic = redirects.filter((redirect) => redirect.createdBySystem).length;
 
   return (
-    <Page title={t('redirect.page.title')} subtitle={t('redirect.page.subtitle')}>
+    <Page
+      title={t('redirect.page.title')}
+      subtitle={t('redirect.page.subtitle')}
+      primaryAction={{
+        content: t('redirect.form.submit'),
+        onAction: () => {
+          setDraftError(null);
+          setDraft({ id: null, from: '', to: '' });
+        },
+      }}
+      secondaryActions={[
+        { content: t('redirect.export'), onAction: download, disabled: pending },
+        {
+          content: t('redirect.import.open'),
+          onAction: () => {
+            setDraftError(null);
+            setMapReport(null);
+            setImporting(true);
+          },
+        },
+      ]}
+    >
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" onDismiss={() => setError(null)}>
@@ -174,134 +266,7 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
           </Banner>
         ) : null}
 
-        <Card>
-          <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingMd">
-                {t('redirect.form.heading')}
-              </Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('redirect.form.help')}
-              </Text>
-            </BlockStack>
-
-            <InlineStack gap="200" blockAlign="end">
-              <Box width="100%">
-                <TextField
-                  label={t('redirect.form.from')}
-                  autoComplete="off"
-                  /**
-                   * The example path stays English, and stays a path.
-                   *
-                   * It is a SAMPLE of the merchant's own address space, not
-                   * chrome — the same call as `Linen apron` in the catalog
-                   * screens (**B67-003**). Translating it would invent a French
-                   * URL this store does not have.
-                   */
-                  placeholder="/pages/summer-sale"
-                  value={from}
-                  disabled={pending}
-                  onChange={setFrom}
-                />
-              </Box>
-              <Box width="100%">
-                <TextField
-                  label={t('redirect.form.to')}
-                  autoComplete="off"
-                  placeholder="/collections/sale"
-                  value={to}
-                  disabled={pending}
-                  onChange={setTo}
-                />
-              </Box>
-              <Button
-                variant="primary"
-                loading={pending}
-                disabled={from.trim() === '' || to.trim() === ''}
-                onClick={create}
-              >
-                {t('redirect.form.submit')}
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-
-        <Card>
-          <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingMd">
-                {t('redirect.import.heading')}
-              </Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {/* The two column names keep their `<code>` styling inside a
-                    translated sentence — see `withCode`. */}
-                {withCode(t('redirect.import.help', { from: 'from', to: 'to' }), ['from', 'to'])}
-              </Text>
-            </BlockStack>
-
-            <TextField
-              label={t('redirect.import.label')}
-              autoComplete="off"
-              value={map}
-              disabled={pending}
-              onChange={setMap}
-              multiline={5}
-              /**
-               * The examples avoid `/blogs/…` on purpose.
-               *
-               * That is a real storefront path and a perfectly good example,
-               * and `canonical-content-urls` flags it anywhere in `apps/web`
-               * outside the storefront folder — because `blogs` is an ADMIN
-               * segment that moved to `content/articles`, and the rule cannot
-               * tell an illustration from a link. It is right not to try: a
-               * guard that parsed context to decide would be a guard nobody
-               * trusts. Changing the sample text is the cheap side of that
-               * trade, and this is the fourth time a rule has matched prose in
-               * this repository — every time, the text moved, not the rule.
-               */
-              placeholder={'from,to\n/old-summer-sale,/collections/sale\n/shop/2019/linen-care,/collections/linen'}
-            />
-
-            <InlineStack gap="200">
-              <Button loading={pending} disabled={map.trim() === ''} onClick={importMap}>
-                {t('redirect.import.submit')}
-              </Button>
-            </InlineStack>
-
-            {mapReport ? (
-              <Banner tone={mapReport.refused > 0 ? 'warning' : 'success'}>
-                <BlockStack gap="100">
-                  <Text as="p">
-                    {t('redirect.import.summary', {
-                      created: mapReport.created,
-                      refused: mapReport.refused,
-                    })}
-                  </Text>
-                  {mapReport.rows
-                    .filter((row) => row.status === 'refused')
-                    .map((row) => (
-                      <Text key={row.line} as="p" tone="subdued" variant="bodySm">
-                        {/**
-                          * The line's own words and the refusal's are TWO keys,
-                          * never one sentence interpolated into another: a
-                          * translated sentence travelling as a `{param}` is the
-                          * same hiding place as an English one (**B58-005**),
-                          * and it takes French's word order away from it.
-                          */}
-                        {t('redirect.import.row', {
-                          line: row.line,
-                          from: row.from || t('redirect.import.blankPath'),
-                        })}{' '}
-                        {row.reason ? t(row.reason, row.params ?? {}) : t('redirect.failed')}
-                      </Text>
-                    ))}
-                </BlockStack>
-              </Banner>
-            ) : null}
-          </BlockStack>
-        </Card>
-
-        {redirects.length === 0 ? (
+        {redirects.length === 0 && query === '' ? (
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
@@ -340,6 +305,13 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
             ) : null}
 
             <Card padding="0">
+              <IndexFilters
+                queryValue={search}
+                queryPlaceholder={t('redirect.search.placeholder')}
+                onQueryChange={setSearch}
+                onQueryClear={() => setSearch('')}
+                loading={pending}
+              />
               <IndexTable
                 /**
                  * The resource's own name, which a screen reader says on
@@ -351,6 +323,16 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                   plural: t('redirect.resource.plural'),
                 }}
                 itemCount={redirects.length}
+                selectedItemsCount={selection.selectedResources.length}
+                onSelectionChange={selection.handleSelectionChange}
+                promotedBulkActions={[
+                  {
+                    content: t('redirect.row.delete'),
+                    destructive: true,
+                    onAction: () => setRemoving(selection.selectedResources),
+                  },
+                ]}
+                emptyState={<Text as="p">{t('redirect.search.none')}</Text>}
                 headings={[
                   { title: t('redirect.table.from') },
                   { title: t('redirect.table.to') },
@@ -359,7 +341,13 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                 ]}
               >
                 {redirects.map((redirect, index) => (
-                  <IndexTable.Row id={redirect.id} key={redirect.id} position={index}>
+                  <IndexTable.Row
+                    id={redirect.id}
+                    key={redirect.id}
+                    position={index}
+                    selected={selection.selectedResources.includes(redirect.id)}
+                    accessibilityLabel={redirect.path}
+                  >
                     <IndexTable.Cell>
                       <Text as="span" fontWeight="medium">
                         {redirect.path}
@@ -378,6 +366,12 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                           * up — and a separate column would make an empty cell
                           * on every healthy row to carry a rare one.
                           */}
+                        {/^https?:/i.test(redirect.target) ? (
+                          // Said in words: a visitor leaves the store here.
+                          <InlineStack>
+                            <Badge tone="info">{t('redirect.badge.external')}</Badge>
+                          </InlineStack>
+                        ) : null}
                         {brokenById.has(redirect.id) ? (
                           <InlineStack gap="100" blockAlign="center">
                             <Badge tone="warning">{t('redirect.badge.targetMissing')}</Badge>
@@ -408,24 +402,192 @@ export function RedirectList({ handle, redirects, stale = [] }: RedirectListProp
                         * one thing you can do to a row. The word and the colour
                         * carry the meaning; the button gets out of the way.
                         */}
-                      <Button
-                        size="slim"
-                        variant="tertiary"
-                        disabled={pending}
-                        onClick={() => remove(redirect.id)}
-                      >
-                        <Text as="span" tone="critical" variant="bodySm">
-                          {t('redirect.row.delete')}
-                        </Text>
-                      </Button>
+                      <InlineStack gap="100">
+                        <Button
+                          size="slim"
+                          variant="tertiary"
+                          disabled={pending}
+                          onClick={() => {
+                            setDraftError(null);
+                            setDraft({
+                              id: redirect.id,
+                              seen: { from: redirect.path, to: redirect.target },
+                              from: redirect.path,
+                              to: redirect.target,
+                            });
+                          }}
+                        >
+                          {t('redirect.row.edit')}
+                        </Button>
+                        <Button
+                          size="slim"
+                          variant="tertiary"
+                          disabled={pending}
+                          onClick={() => setRemoving([redirect.id])}
+                        >
+                          <Text as="span" tone="critical" variant="bodySm">
+                            {t('redirect.row.delete')}
+                          </Text>
+                        </Button>
+                      </InlineStack>
                     </IndexTable.Cell>
                   </IndexTable.Row>
                 ))}
               </IndexTable>
             </Card>
+            {pageInfo?.hasNextPage || pageInfo?.hasPreviousPage ? (
+              <Pagination
+                hasPrevious={pageInfo.hasPreviousPage}
+                hasNext={pageInfo.hasNextPage}
+                onPrevious={() => go({ before: pageInfo.startCursor })}
+                onNext={() => go({ after: pageInfo.endCursor })}
+              />
+            ) : null}
           </BlockStack>
         )}
       </BlockStack>
+
+      <Modal
+        open={draft !== null}
+        title={t(draft?.id ? 'redirect.edit.heading' : 'redirect.form.heading')}
+        onClose={() => setDraft(null)}
+        secondaryAction={{ content: t('redirect.cancel'), onAction: () => setDraft(null) }}
+        primaryAction={{
+          content: t(draft?.id ? 'redirect.edit.submit' : 'redirect.form.submit'),
+          loading: pending,
+          disabled: pending || !draft?.from.trim() || !draft.to.trim(),
+          onAction: saveDraft,
+        }}
+      >
+        <BlockStack gap="300">
+          {draftError ? (
+            <Banner tone="critical">
+              <Text as="p">{draftError}</Text>
+            </Banner>
+          ) : null}
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('redirect.form.help')}
+          </Text>
+          {/* The examples stay paths in every language: they are samples of the
+              merchant's own address space, not words (**B67-003**). */}
+          <TextField
+            label={t('redirect.form.from')}
+            autoComplete="off"
+            placeholder="/pages/summer-sale"
+            value={draft?.from ?? ''}
+            onChange={(from) => setDraft((current) => (current ? { ...current, from } : current))}
+          />
+          <TextField
+            label={t('redirect.form.to')}
+            autoComplete="off"
+            placeholder="/collections/sale"
+            value={draft?.to ?? ''}
+            onChange={(to) => setDraft((current) => (current ? { ...current, to } : current))}
+          />
+        </BlockStack>
+      </Modal>
+
+      <Modal
+        open={importing}
+        title={t('redirect.import.heading')}
+        onClose={() => setImporting(false)}
+        secondaryAction={{ content: t('redirect.import.done'), onAction: () => setImporting(false) }}
+        primaryAction={{
+          content: t('redirect.import.submit'),
+          loading: pending,
+          disabled: pending || map.trim() === '',
+          onAction: importMap,
+        }}
+      >
+        <BlockStack gap="300">
+          {draftError ? (
+            <Banner tone="critical">
+              <Text as="p">{draftError}</Text>
+            </Banner>
+          ) : null}
+          <Text as="p" tone="subdued" variant="bodySm">
+            {/* The two column names keep their `<code>` styling inside a
+                translated sentence — see `withCode`. */}
+            {withCode(
+              t('redirect.import.help', { from: 'Redirect from', to: 'Redirect to' }),
+              ['Redirect from', 'Redirect to'],
+            )}
+          </Text>
+          <InlineStack>
+            <Button onClick={() => file.current?.click()}>{t('redirect.import.file')}</Button>
+            <input
+              ref={file}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={async (event) => {
+                const chosen = event.target.files?.[0];
+                // Cleared, so choosing the same corrected file again is a change.
+                event.target.value = '';
+                if (chosen) setMap(await chosen.text());
+              }}
+            />
+          </InlineStack>
+          <TextField
+            label={t('redirect.import.label')}
+            autoComplete="off"
+            value={map}
+            disabled={pending}
+            onChange={setMap}
+            multiline={5}
+            placeholder={'Redirect from,Redirect to\n/old-summer-sale,/collections/sale'}
+          />
+            {mapReport ? (
+              <Banner tone={mapReport.refused > 0 ? 'warning' : 'success'}>
+                <BlockStack gap="100">
+                  <Text as="p">
+                    {t('redirect.import.summary', {
+                      created: mapReport.created,
+                      updated: mapReport.updated,
+                      refused: mapReport.refused,
+                    })}
+                  </Text>
+                  {mapReport.rows
+                    .filter((row) => row.status === 'refused')
+                    .map((row) => (
+                      <Text key={row.line} as="p" tone="subdued" variant="bodySm">
+                        {/**
+                          * The line's own words and the refusal's are TWO keys,
+                          * never one sentence interpolated into another: a
+                          * translated sentence travelling as a `{param}` is the
+                          * same hiding place as an English one (**B58-005**),
+                          * and it takes French's word order away from it.
+                          */}
+                        {t('redirect.import.row', {
+                          line: row.line,
+                          from: row.from || t('redirect.import.blankPath'),
+                        })}{' '}
+                        {row.reason ? t(row.reason, row.params ?? {}) : t('redirect.failed')}
+                      </Text>
+                    ))}
+                </BlockStack>
+              </Banner>
+            ) : null}
+        </BlockStack>
+      </Modal>
+
+      <Modal
+        open={removing !== null}
+        destructive
+        title={t(removing?.length === 1 ? 'redirect.delete.one' : 'redirect.delete.many', {
+          count: removing?.length ?? 0,
+        })}
+        onClose={() => setRemoving(null)}
+        secondaryAction={{ content: t('redirect.cancel'), onAction: () => setRemoving(null) }}
+        primaryAction={{
+          content: t('redirect.row.delete'),
+          loading: pending,
+          disabled: pending,
+          onAction: remove,
+        }}
+      >
+        <Text as="p">{t('redirect.delete.body')}</Text>
+      </Modal>
     </Page>
   );
 }

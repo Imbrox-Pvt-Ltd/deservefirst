@@ -54,6 +54,7 @@ import {
   domainsController,
   editorController,
   messagesController,
+  preferencesController,
   redirectsController,
 } from './storefront/api';
 import { storefrontManifest } from './storefront/storefront.manifest';
@@ -141,6 +142,7 @@ export function describePlatform(): {
       messagesController(unused),
       editorController(unused),
       domainsController(unused),
+      preferencesController(unused),
       redirectsController(unused),
     ],
   };

@@ -16,8 +16,15 @@
 
 import { parseCsv } from '../../core/entity-toolkit';
 import type { RedirectRecord, SqlUrlRedirects } from '../infrastructure/sql-redirects';
+import { resolveLocalePath, type StoreLanguages } from '../domain/locale-path';
 import {
   assertRedirectValid,
+  compileRedirects,
+  externalTargetOf,
+  normaliseRedirectTarget,
+  MAX_REDIRECT_CHAIN,
+  MAX_REDIRECT_PATH,
+  isReservedPath,
   normaliseRedirectPath,
   refusalDetail,
   RedirectError,
@@ -99,8 +106,68 @@ export class RedirectService {
      */
     bySystem?: boolean;
   }): Promise<RedirectRecord> {
+    const { from, to } = await this.checked(input);
+    const created = await this.redirects.create(from, to, input.bySystem ?? false);
+    await this.emit?.('storefront.redirect.created', {
+      redirectId: created.id,
+      from: created.from,
+      to: created.to,
+    });
+    return created;
+  }
+
+  /** Changes a rule, refusing everything `create` refuses. */
+  async update(
+    id: string,
+    input: { from: string; to: string },
+    /** What the editor was shown, so a second tab cannot undo the first. */
+    seen?: { from: string; to: string },
+  ): Promise<RedirectRecord> {
+    // Asked first: "no such redirect" is truer than a complaint about its path.
+    const current = await this.redirects.findById(id);
+    if (!current) throw new RedirectRefused('not_found', 'redirect.rule.notFound');
+    if (seen && (seen.from !== current.from || seen.to !== current.to)) {
+      throw new RedirectRefused('taken', 'redirect.rule.changed');
+    }
+    const { from, to } = await this.checked(input, id);
+    const updated = await this.redirects.update(id, from, to);
+    if (!updated) throw new RedirectRefused('not_found', 'redirect.rule.notFound');
+    return updated;
+  }
+
+  async removeMany(ids: readonly string[]): Promise<{ removed: number }> {
+    return { removed: await this.redirects.removeMany([...new Set(ids)]) };
+  }
+
+  /**
+   * Every rule as a file the import reads back.
+   *
+   * Every field is quoted. A path always starts with `/`, which is what keeps a
+   * spreadsheet from reading one as a formula; a hand-written row that does not
+   * is prefixed so it cannot be.
+   */
+  async exportCsv(): Promise<string> {
+    const cell = (value: string) =>
+      `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+    const rows = (await this.redirects.list()).map((rule) => `${cell(rule.from)},${cell(rule.to)}`);
+    return `${['Redirect from,Redirect to', ...rows].join('\r\n')}\r\n`;
+  }
+
+  private hosts?: Promise<readonly string[]>;
+
+  /** Asked once per service, because an import checks every row. */
+  private ownHosts(): Promise<readonly string[]> {
+    return (this.hosts ??= this.storefront?.ownHosts?.() ?? Promise.resolve([]));
+  }
+
+  /** What `create` and `update` both insist on. */
+  private async checked(
+    input: { from: string; to: string },
+    /** The rule being edited, which may keep its own source. */
+    self?: string,
+  ): Promise<{ from: string; to: string }> {
     const from = normaliseRedirectPath(input.from ?? '');
-    const to = String(input.to ?? '').trim();
+    const to = normaliseRedirectTarget(input.to, await this.ownHosts());
 
     if (from === '/' || from === '') {
       /**
@@ -145,7 +212,7 @@ export class RedirectService {
      * never learn why the old link still goes to the old place.
      */
     const existing = await this.redirects.findByPath(from);
-    if (existing) {
+    if (existing && existing.id !== self) {
       throw new RedirectRefused(
         'taken',
         'redirect.rule.sourceTaken',
@@ -156,13 +223,35 @@ export class RedirectService {
       );
     }
 
-    const created = await this.redirects.create(from, to, input.bySystem ?? false);
-    await this.emit?.('storefront.redirect.created', {
-      redirectId: created.id,
-      from: created.from,
-      to: created.to,
-    });
-    return created;
+    if (isReservedPath(from)) {
+      throw new RedirectRefused('invalid', 'redirect.rule.reserved', { from }, 'from');
+    }
+    for (const [value, field] of [[from, 'from'], [to, 'to']] as const) {
+      if (value.length > MAX_REDIRECT_PATH) {
+        throw new RedirectRefused('invalid', 'redirect.rule.tooLong', { max: MAX_REDIRECT_PATH }, field);
+      }
+    }
+
+    /**
+     * The new rule may close a circle that two sound rules make together.
+     *
+     * `/a → /b` is fine and `/b → /a` is fine, and saving the second leaves
+     * both dead. The storefront drops a circle on every request, so without
+     * this the rule sits in the list looking saved and never fires. Walked one
+     * rule at a time rather than by loading the table: an import asks this for
+     * every row of its file.
+     */
+    let next: string | null = to;
+    for (let hop = 0; next !== null && hop < MAX_REDIRECT_CHAIN; hop += 1) {
+      // Another site is the end of the walk.
+      if (externalTargetOf(next) !== null) break;
+      const rule = await this.redirects.findByPath(normaliseRedirectPath(next));
+      next = rule && rule.id !== self ? rule.to : null;
+      if (next !== null && normaliseRedirectPath(next) === from) {
+        throw new RedirectRefused('invalid', 'redirect.rule.circle', { from, to }, 'to');
+      }
+    }
+    return { from, to };
   }
 
   /**
@@ -232,8 +321,12 @@ export class RedirectService {
       const to = column(row, ['to', 'newpath', 'newurl', 'target', 'redirectto']);
 
       try {
-        await this.create({ from, to });
-        results.push({ line, from, to, status: 'created' });
+        // A map is imported again after it is corrected, so a source that is
+        // already here takes the file's target.
+        const existing = await this.redirects.findByPath(normaliseRedirectPath(from));
+        if (existing) await this.update(existing.id, { from, to });
+        else await this.create({ from, to });
+        results.push({ line, from, to, status: existing ? 'updated' : 'created' });
       } catch (error) {
         /**
          * A refused ROW carries the same key a refused form does.
@@ -261,6 +354,7 @@ export class RedirectService {
 
     return {
       created: results.filter((result) => result.status === 'created').length,
+      updated: results.filter((result) => result.status === 'updated').length,
       refused: results.filter((result) => result.status === 'refused').length,
       rows: results,
     };
@@ -296,18 +390,31 @@ export class RedirectService {
     if (!this.storefront) return [];
 
     const results: StaleRedirect[] = [];
-    for (const rule of await this.redirects.list()) {
-      const target = redirectTargetOf(rule.to);
+    const rules = await this.redirects.list();
+    const { table } = compileRedirects(rules, await this.ownHosts());
+    const languages = await this.storefront.languages?.();
+    for (const rule of rules) {
+      // Where a visitor ends up, which is the end of the chain and not the
+      // next rule along.
+      const end = table.resolve(rule.from) ?? rule.to;
+      if (externalTargetOf(end) !== null) continue;
+      const path = end.split(/[?#]/)[0] ?? end;
+      const locale = languages ? resolveLocalePath(path, languages) : null;
+      const target = redirectTargetOf(locale?.path ?? end);
       if (target.kind === 'unverifiable') continue;
-      if (await this.resolves(target)) continue;
+      if (await this.resolves(target, locale?.locale ?? '', languages?.defaultLocale ?? '')) continue;
       results.push({ id: rule.id, from: rule.from, to: rule.to, reason: missingTargetReason(target) });
     }
     return results;
   }
 
   /** Whether the record a target names is there and visible to a visitor. */
-  private async resolves(target: RedirectTarget): Promise<boolean> {
-    const data = this.storefront;
+  private async resolves(
+    target: RedirectTarget,
+    locale: string,
+    defaultLocale: string,
+  ): Promise<boolean> {
+    const data = (locale !== '' && this.storefront?.inLocale?.(locale, defaultLocale)) || this.storefront;
     if (!data) return true;
 
     switch (target.kind) {
@@ -321,6 +428,8 @@ export class RedirectService {
         return (await data.blogByHandle(target.handle)) !== null;
       case 'article':
         return (await data.articleByHandle(target.blogHandle, target.handle)) !== null;
+      case 'nowhere':
+        return false;
       default:
         return true;
     }
@@ -342,7 +451,7 @@ export interface RedirectImportRow {
   readonly line: number;
   readonly from: string;
   readonly to: string;
-  readonly status: 'created' | 'refused';
+  readonly status: 'created' | 'updated' | 'refused';
   /** A catalogue KEY, never a sentence (§4.9.4 / **B74-002**). */
   readonly reason?: RedirectRefusal;
   readonly params?: RedirectRefusalParams;
@@ -350,6 +459,7 @@ export interface RedirectImportRow {
 
 export interface RedirectImportReport {
   readonly created: number;
+  readonly updated: number;
   readonly refused: number;
   readonly rows: readonly RedirectImportRow[];
 }
@@ -373,6 +483,12 @@ export interface StaleRedirect {
  * shape is what it is FOR.
  */
 export interface RedirectTargetLookup {
+  /** Every host this store answers on, so a full address to itself is a path. */
+  ownHosts?(): Promise<readonly string[]>;
+  /** The store's languages, so `/fr-ca/pages/x` is read as a page. */
+  languages?(): Promise<StoreLanguages>;
+  /** The same lookups, by the handles records have in that language. */
+  inLocale?(locale: string, defaultLocale: string): RedirectTargetLookup;
   productByHandle(handle: string): Promise<{ id: string } | null>;
   collectionByHandle(handle: string): Promise<{ id: string } | null>;
   pageByHandle(handle: string): Promise<{ id: string } | null>;

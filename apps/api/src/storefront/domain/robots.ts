@@ -45,10 +45,19 @@ export const DEFAULT_DISALLOW: readonly string[] = [
   '/*?*filter.',
   '/*?*sort_by=',
   '/*?*q=',
-  // Internal formats.
+  // Several tags at once. Each combination is a subset of pages listed already.
+  '/blogs/*+*',
+  '/blogs/*%2B*',
+  /**
+   * Internal formats. A blog's `.atom` feed is deliberately NOT here: every
+   * post advertises it, and blocking it hides new posts from the crawlers that
+   * read feeds to find them.
+   */
   '/*.json$',
-  '/*.atom$',
 ];
+
+/** The entries above that also exist under each language's prefix. */
+const LOCALISED_DISALLOW: readonly string[] = ['/cart', '/account', '/search'];
 
 /**
  * Strips anything that would let a value break the file's line structure.
@@ -78,6 +87,8 @@ export interface RobotsOptions {
    * results after launch.
    */
   readonly closed?: boolean;
+  /** `/fr-ca` and friends: robots rules match from the start of the path. */
+  readonly localePrefixes?: readonly string[];
 }
 
 export function renderRobots(options: RobotsOptions = {}): string {
@@ -103,7 +114,10 @@ export function renderRobots(options: RobotsOptions = {}): string {
     }
   } else {
     lines.push('User-agent: *');
-    for (const path of [...DEFAULT_DISALLOW, ...(options.additionalDisallow ?? [])]) {
+    const localised = (options.localePrefixes ?? []).flatMap((prefix) =>
+      LOCALISED_DISALLOW.map((path) => `${prefix}${path}`),
+    );
+    for (const path of [...DEFAULT_DISALLOW, ...localised, ...(options.additionalDisallow ?? [])]) {
       const clean = sanitiseValue(path);
       if (clean) lines.push(`Disallow: ${clean}`);
     }

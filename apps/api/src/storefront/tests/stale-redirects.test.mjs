@@ -52,20 +52,28 @@ test('a query string is not part of what a target resolves to', () => {
 
 test('paths that always answer are not checked', () => {
   /**
-   * The home page, search, the cart, and anything the router does not
-   * recognise — a theme-served `/tools`, say. None of these name a record, so
-   * "I cannot find it" would mean "I did not look", and reporting that as a
-   * broken link is how a column becomes noise.
+   * The home page, search, the cart, and what the platform answers itself.
+   * None of these name a record, so "I cannot find it" would mean "I did not
+   * look", and reporting that as a broken link is how a column becomes noise.
    */
-  for (const path of ['/', '/search?q=linen', '/cart', '/tools', '/account']) {
+  for (const path of ['/', '/search?q=linen', '/cart', '/account', '/sitemap.xml']) {
     assert.equal(redirectTargetOf(path).kind, 'unverifiable', path);
+  }
+});
+
+test('a path no page can answer is a broken target', () => {
+  /**
+   * `/tools` used to be "not checked", in case a theme served it. Fetched, it
+   * is a 404: a theme template has no address of its own here.
+   */
+  for (const path of ['/tools', '/tools/ruler']) {
+    assert.equal(redirectTargetOf(path).kind, 'nowhere', path);
   }
 });
 
 test('a target on another site is named as unverifiable, not as broken', () => {
   /**
-   * `assertRedirectValid` refuses these at creation, so one in the table
-   * predates that rule. It still is not this platform's to declare broken.
+   * It is not this platform's to declare broken.
    */
   assert.equal(redirectTargetOf('https://example.com/x').kind, 'unverifiable');
   assert.equal(redirectTargetOf('//example.com/x').kind, 'unverifiable');
@@ -147,11 +155,14 @@ function writable(existing = []) {
     rows,
     list: async () => rows,
     findByPath: async (path) => rows.find((row) => row.from === path) ?? null,
+    findById: async (id) => rows.find((row) => row.id === id) ?? null,
     create: async (from, to) => {
       const row = { id: `r${rows.length + 1}`, from, to };
       rows.push(row);
       return row;
     },
+    update: async (id, from, to) =>
+      Object.assign(rows.find((row) => row.id === id), { from, to }),
   };
 }
 
@@ -165,7 +176,8 @@ test('a redirect map imports rule by rule, and every refusal keeps its reason', 
    * `create` already makes, so a rule refused here would have been refused if
    * the merchant had typed it, and for the same stated reason.
    */
-  const service = new RedirectService(writable([{ id: 'r0', from: '/taken', to: '/a' }]));
+  const table = writable([{ id: 'r0', from: '/taken', to: '/a' }]);
+  const service = new RedirectService(table);
 
   const report = await service.importCsv(
     [
@@ -174,27 +186,22 @@ test('a redirect map imports rule by rule, and every refusal keeps its reason', 
       '/taken,/b',
       '/,/collections/all',
       '/loop,/loop',
-      '/offsite,https://example.com/x',
+      '/offsite,//example.com/x',
     ].join('\n'),
   );
 
   assert.equal(report.created, 1);
-  assert.equal(report.refused, 4);
+  assert.equal(report.updated, 1);
+  assert.equal(report.refused, 3);
 
   // Keys, in both languages by the time a merchant sees them (**B74-002**).
-  assert.equal(report.rows[1].reason, 'redirect.rule.sourceTaken');
+  // A source already here takes the file's target: a map is corrected and
+  // imported again, and the reference product updates it too.
+  assert.equal(report.rows[1].status, 'updated');
+  assert.equal(table.rows[0].to, '/b');
   assert.equal(report.rows[2].reason, 'redirect.rule.homePage');
   assert.equal(report.rows[3].reason, 'redirect.rule.selfLoop');
   assert.equal(report.rows[4].reason, 'redirect.rule.targetOffSite');
-
-  /**
-   * And the values a row carries are the merchant's own paths.
-   *
-   * `sourceTaken` is the one that needs them: "that path already redirects
-   * somewhere" is useless without saying where. Both are strings the merchant
-   * typed, never a platform phrase (**B58-005**).
-   */
-  assert.deepEqual(report.rows[1].params, { from: '/taken', to: '/a' });
 });
 
 test('a file that names no path to redirect is refused as a file', async () => {

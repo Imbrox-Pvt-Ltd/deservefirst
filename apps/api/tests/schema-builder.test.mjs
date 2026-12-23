@@ -29,7 +29,7 @@ const ddlFor = (dialect) =>
       ...buildToolkitDdl(dialect, entity),
     ]));
 
-test('an index a migration adds is one the manifests declare', () => {
+test('the migrations and the manifests have the same indexes', () => {
   const declared = new Set(ddlFor(mysqlDialect).flatMap((ddl) => ddl.indexes.map((index) => index.name)));
   const migrations = readdirSync(join(ROOT, 'migrations'))
     .filter((name) => name.endsWith('.sql'))
@@ -37,7 +37,8 @@ test('an index a migration adds is one the manifests declare', () => {
     .join('\n');
   const added = [...migrations.matchAll(/^\s*(?:CREATE (?:UNIQUE )?INDEX|(?:UNIQUE )?KEY)\s+`?(\w+)`?/gim)].map((m) => m[1]);
   assert.ok(added.length > 100, 'the migrations were read');
-  assert.deepEqual(added.filter((name) => !declared.has(name)), []);
+  assert.deepEqual(added.filter((name) => !declared.has(name)), [], 'only in a migration');
+  assert.deepEqual([...declared].filter((name) => !added.includes(name)), [], 'only in a manifest');
 });
 
 test('a declared index starts with the tenant and refuses a column that is not there', () => {

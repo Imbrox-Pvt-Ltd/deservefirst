@@ -16,7 +16,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title | default: shop.name }}</title>
+  <title>{{ page_title | default: shop.name | escape }}</title>
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
   {{ content_for_header }}
 </head>

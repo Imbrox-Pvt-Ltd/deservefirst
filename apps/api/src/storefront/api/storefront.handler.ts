@@ -51,6 +51,8 @@ import {
   formStateFor,
   collectionDrop,
   compileRedirects,
+  externalTargetOf,
+  type RedirectTable,
   createDropContext,
   createLookupBudget,
   MAX_LOOKUPS_PER_RENDER,
@@ -89,6 +91,18 @@ import {
   searchDrop,
   readableParams,
   redirectFor,
+  blogJsonLd,
+  articleJsonLd,
+  breadcrumbJsonLd,
+  webPageJsonLd,
+  entityTagOf,
+  FEED_LIMIT,
+  feedUpdatedAt,
+  isNotModified,
+  NO_PREFERENCES,
+  renderAtomFeed,
+  withHeadFallbacks,
+  type StorefrontPreferences,
   renderRobots,
   renderSitemap,
   renderSitemapIndex,
@@ -276,6 +290,9 @@ export interface StorefrontRequestInput {
   readonly secure?: boolean;
   readonly hasSession?: boolean;
   readonly tokenValid?: boolean;
+  /** What the caller already holds. Only a feed is asked about by validator. */
+  readonly ifNoneMatch?: string | null;
+  readonly ifModifiedSince?: string | null;
 }
 
 export interface StorefrontOptions {
@@ -289,6 +306,8 @@ export interface StorefrontOptions {
    * expire. Absent means everything is on.
    */
   readonly surfaceFor?: (storeId: string) => Promise<StorefrontSurface>;
+  /** The home page's search listing and the sharing image, per store. */
+  readonly preferencesFor?: (storeId: string) => Promise<StorefrontPreferences>;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -1080,18 +1099,32 @@ export class StorefrontHandler {
       return this.variantSection(store, input, variantMatch[1] as string, route);
     }
 
-    if (path === '/robots.txt') return this.robots(store, input.host);
-    if (path === '/sitemap.xml') return this.sitemapIndex(store, input.host);
+    if (path === '/robots.txt') return this.robots(store);
+    // A closed shop's pages answer with the password page, so a list of their
+    // addresses would be the one thing about it still public.
+    if (store.closed && /^\/sitemap[._]/.test(path)) return text(404, 'Not found');
+    if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
+    // A blog's feed is a document rather than a page.
+    const asked = store.closed ? null : matchRoute(path);
+    if (asked?.pageType === 'blog' && asked.format === 'atom') {
+      return this.feed(store, input, route, asked);
+    }
+
     /**
-     * Redirects run before routing.
+     * A redirect is for an address that stopped working, so it is asked for
+     * only once the address has.
      *
-     * After it, a renamed handle would 404 on the way past — the redirect
-     * exists precisely because the route no longer resolves.
+     * Run before the page, a rule hid whatever later took its old address: a
+     * new post published, listed in its blog, and unreachable. Asking the page
+     * itself, rather than guessing from the path, also covers an area the store
+     * does not have, which answers 404 like any other missing page.
      */
-    const rules = await store.data.redirects();
-    const { table } = compileRedirects(rules);
+    const page = await this.renderPage(store, input, path, undefined, route);
+    if (page.status !== 404) return page;
+
+    const table = await this.redirectsOf(store, input);
     /**
      * A rule written for THIS language first, then the shop's own (**B57-004**).
      *
@@ -1111,6 +1144,7 @@ export class StorefrontHandler {
      */
     const localised = route.prefix === '' ? null : redirectFor(table, `${route.prefix}${path}`, input.query);
     const destination = localised ?? redirectFor(table, path, input.query);
+
     if (destination !== null) {
       return {
         status: 301,
@@ -1126,7 +1160,16 @@ export class StorefrontHandler {
            * written for `/fr-ca/…` and points at `/fr-ca/…` (**B57-004**), so
            * prefixing it again would produce `/fr-ca/fr-ca/…`.
            */
-          location: localised !== null ? destination : `${route.prefix}${destination}`,
+          location:
+            localised !== null || externalTargetOf(destination) !== null
+              ? destination
+              : `${route.prefix}${destination}`,
+          /**
+           * Asked about again each time. A 301 with no lifetime is one a
+           * browser may keep for good, so a rule the merchant deleted would go
+           * on sending every past visitor away.
+           */
+          'cache-control': 'public, max-age=0, must-revalidate',
         },
         body: '',
         // A permanent redirect is cacheable; the destination decides its own.
@@ -1134,7 +1177,7 @@ export class StorefrontHandler {
       };
     }
 
-    return this.renderPage(store, input, path, undefined, route);
+    return page;
   }
 
   /**
@@ -1434,7 +1477,15 @@ export class StorefrontHandler {
     // An account path is served by the platform, not by a theme template.
     if (match.account) return text(404, 'Not found');
 
-    const shop = await store.data.shop();
+    /**
+     * The shop, at the host it canonically answers on.
+     *
+     * Every canonical, alternate and sharing address below is built from this
+     * domain. A store with a connected domain redirects its platform subdomain
+     * there, so naming the subdomain gave each page a canonical that redirects.
+     */
+    const ownShop = await store.data.shop();
+    const shop = store.primaryHost ? { ...ownShop, domain: store.primaryHost } : ownShop;
     const access = readableParams(input.query);
     const budget = createLookupBudget();
 
@@ -1699,7 +1750,10 @@ export class StorefrontHandler {
      * and drop the French from results the merchant translated it to win. The
      * ALTERNATES below are what tie the two together.
      */
-    const canonicalUrl = `https://${shop.domain}${prefix}${canonicalPath(match)}`;
+    const listPage = Number(scope.current_page ?? 1);
+    const pageSuffix = pageSuffixFor(match, listPage);
+    /** A merchant's own canonical wins: it is why the field exists. */
+    const canonicalUrl = String(scope.canonical_url);
     /**
      * The alternates name each language's OWN address (**B57-004**).
      *
@@ -1722,8 +1776,8 @@ export class StorefrontHandler {
        * a French address that 404s.
        */
       (alternate) => {
-        if (!addressed) return canonicalPath(match);
-        return `${addressed.basePathIn(alternate)}/${addressed.handles[alternate] ?? addressed.sourceHandle}`;
+        if (!addressed) return `${canonicalPath(match)}${pageSuffix}`;
+        return `${addressed.basePathIn(alternate)}/${addressed.handles[alternate] ?? addressed.sourceHandle}${pageSuffix}`;
       },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
@@ -1816,6 +1870,17 @@ export class StorefrontHandler {
          */
         ...(facetsAreActive(view.criteria) ? { 'x-robots-tag': 'noindex, follow' } : {}),
         /**
+         * Hidden by the merchant, said where no theme can forget it. The field
+         * reached themes as `page_noindex`, which only some of them read.
+         */
+        ...(scope.page_noindex === true || scope.page_nofollow === true
+          ? {
+              'x-robots-tag': `${scope.page_noindex === true ? 'noindex' : 'index'}, ${
+                scope.page_nofollow === true ? 'nofollow' : 'follow'
+              }`,
+            }
+          : {}),
+        /**
          * Still `private` the moment the cart was read at all, which is
          * deliberately stricter than what WE will store (**B82-022**).
          *
@@ -1862,7 +1927,10 @@ export class StorefrontHandler {
        * real theme does, so for them this changes nothing.
        */
       body: explainRefusedLookups(
-        withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+        this.withHead(
+          withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+          { found, match, scope, canonicalUrl, shop, prefix, locale },
+        ),
         budget.refused(),
         this.options.explainFailures ?? false,
       ),
@@ -2181,6 +2249,76 @@ export class StorefrontHandler {
     return loaded;
   }
 
+  /**
+   * The search and sharing tags this theme did not write itself.
+   *
+   * Only for pages meant to be found: a cart, a search result and a 404 are
+   * addresses nobody should index or share.
+   */
+  private withHead(
+    html: string,
+    page: {
+      readonly found: boolean;
+      readonly match: RouteMatch;
+      readonly scope: Record<string, unknown>;
+      readonly canonicalUrl: string;
+      readonly shop: { readonly name: string; readonly domain: string };
+      readonly prefix: string;
+      readonly locale: string;
+    },
+  ): string {
+    const { match, scope, canonicalUrl, shop, prefix, locale } = page;
+    if (!page.found || ['404', 'search', 'cart', 'password'].includes(match.pageType)) return html;
+
+    const seo = ((scope as Record<symbol, unknown>)[SEO_FACTS] ?? {}) as SeoFacts;
+    const title = String(scope.page_title ?? shop.name);
+    const description = String(scope.page_description ?? '');
+    const home = `https://${shop.domain}${prefix}/`;
+    const crumbs = [{ name: shop.name, url: home }];
+    const structuredData: Record<string, unknown>[] = [];
+
+    if (match.pageType === 'article' && seo.article) {
+      const article = seo.article;
+      if (seo.blog) crumbs.push(seo.blog);
+      crumbs.push({ name: article.title, url: canonicalUrl });
+      structuredData.push(
+        articleJsonLd({
+          title: article.title,
+          url: canonicalUrl,
+          excerpt: description,
+          author: article.author,
+          image: seo.image ?? null,
+          publishedAt: article.publishedAt,
+          updatedAt: article.updatedAt,
+          publisher: shop.name,
+          locale,
+        }),
+      );
+    } else if (match.pageType === 'blog' && seo.blog) {
+      crumbs.push(seo.blog);
+      structuredData.push(blogJsonLd({ title: seo.blog.name, url: seo.blog.url, description }));
+    } else if (match.pageType === 'page') {
+      crumbs.push({ name: title, url: canonicalUrl });
+      structuredData.push(webPageJsonLd({ title, url: canonicalUrl, description }));
+    }
+    if (crumbs.length > 1) structuredData.push(breadcrumbJsonLd(crumbs));
+
+    return withHeadFallbacks(html, {
+      title,
+      description,
+      canonical: canonicalUrl,
+      shopName: shop.name,
+      image: seo.image ?? null,
+      openGraphType: match.pageType === 'article' ? 'article' : 'website',
+      publishedAt: seo.article?.publishedAt ?? null,
+      updatedAt: seo.article?.updatedAt ?? null,
+      noIndex: scope.page_noindex === true,
+      noFollow: scope.page_nofollow === true,
+      feed: seo.blog ? { title: seo.blog.name, href: `${seo.blog.url}.atom` } : null,
+      structuredData,
+    });
+  }
+
   /** The drops a given page type needs, and whether its record exists. */
   private async scopeFor(
     store: ResolvedStore,
@@ -2225,7 +2363,7 @@ export class StorefrontHandler {
     const requested = Number(access.params.page ?? 1);
     const page = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 1;
 
-    const base: Record<string, unknown> = {
+    const base: Record<string | symbol, unknown> = {
       shop: shopDrop(shop, drops),
       /**
        * The merchant's theme configuration, from the theme's own file.
@@ -2280,7 +2418,7 @@ export class StorefrontHandler {
        * ENGLISH canonical: correct-looking code, one shape written and another
        * read, found by reading the rendered head rather than the diff.
        */
-      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}`,
+      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}${pageSuffixFor(match, page)}`,
       /**
        * Empty here and filled per page below, the same shape `page_title` has.
        *
@@ -2416,6 +2554,11 @@ export class StorefrontHandler {
      * that injected its own would be a second source of a tag the theme
      * already owns.
      */
+    const preferences =
+      (await this.options.preferencesFor?.(store.storeId)) ?? NO_PREFERENCES;
+    // A theme's own sharing snippet reads this, and falls back to nothing.
+    base[SEO_FACTS] = { image: preferences.socialImage?.url ?? null };
+
     const withSeo = async (
       table: SeoOwnerTable,
       ownerId: string,
@@ -2428,8 +2571,18 @@ export class StorefrontHandler {
         ...(seo.canonicalUrl ? { canonical_url: seo.canonicalUrl } : {}),
         page_noindex: seo.noIndex,
         page_nofollow: seo.noFollow,
+        [SEO_FACTS]: {
+          image: seo.ogImageUrl ?? preferences.socialImage?.url ?? null,
+          chosenImage: seo.ogImageUrl,
+        } satisfies SeoFacts,
       };
     };
+
+    /** The blog a page belongs to, as a breadcrumb and a feed name it. */
+    const blogCrumb = (blog: { title: string; handle: string }) => ({
+      name: blog.title,
+      url: `https://${shop.domain}${localeState.prefix}/blogs/${blog.handle}`,
+    });
 
     switch (match.pageType) {
       case 'product': {
@@ -2586,6 +2739,15 @@ export class StorefrontHandler {
           found: true,
         };
       }
+      case 'index':
+        return {
+          scope: {
+            ...base,
+            page_title: preferences.homeTitle ?? shop.name,
+            page_description: preferences.homeDescription ?? '',
+          },
+          found: true,
+        };
       case 'blog': {
         const row = await data.blogByHandle(match.handle ?? '');
         if (!row) return { scope: base, found: false };
@@ -2598,13 +2760,15 @@ export class StorefrontHandler {
         const tags = match.tags ? tagsNamed(match.tags, await data.tagsOfBlog(row.id)) : null;
         if (match.tags && !tags) return { scope: base, found: false };
 
+        const seo = await withSeo('blogs', row.id, { title: row.title, description: '' });
         return {
           suffix: row.templateSuffix ?? null,
           scope: {
             ...base,
             blog: blogDrop({ ...row, currentTags: tags }, drops),
             current_tags: tags,
-            ...(await withSeo('blogs', row.id, { title: row.title, description: '' })),
+            ...seo,
+            [SEO_FACTS]: { ...(seo[SEO_FACTS] as SeoFacts), blog: blogCrumb(row) },
           },
           found: true,
         };
@@ -2622,6 +2786,11 @@ export class StorefrontHandler {
          * is about; it has no other way to know.
          */
         const blog = await data.blogByHandle(match.parentHandle ?? '');
+        const seo = await withSeo('blog_posts', row.id, {
+          title: row.title,
+          description: metaDescriptionFrom(row.excerpt, row.body),
+        });
+        const facts = seo[SEO_FACTS] as SeoFacts;
 
         return {
           suffix: row.templateSuffix ?? null,
@@ -2635,10 +2804,19 @@ export class StorefrontHandler {
              * concatenating them produces neither. A merchant's own SEO
              * description wins over either.
              */
-            ...(await withSeo('blog_posts', row.id, {
-              title: row.title,
-              description: metaDescriptionFrom(row.excerpt, row.body),
-            })),
+            ...seo,
+            [SEO_FACTS]: {
+              // The post's own picture before the shop's general one, and
+              // whatever the merchant chose for this listing before either.
+              image: facts.chosenImage ?? absoluteUrl(row.image?.src, shop.domain) ?? facts.image,
+              article: {
+                title: row.title,
+                author: row.author ?? null,
+                publishedAt: isoDate(row.publishedAt),
+                updatedAt: isoDate(row.updatedAt ?? row.publishedAt),
+              },
+              blog: blog ? blogCrumb(blog) : null,
+            } satisfies SeoFacts,
           },
           found: true,
         };
@@ -3505,19 +3683,147 @@ export class StorefrontHandler {
     }
   }
 
-  private async robots(store: ResolvedStore, host: string): Promise<StorefrontResponse> {
+  /** This store's rules, knowing every host a full address could name it by. */
+  private async redirectsOf(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<RedirectTable> {
+    const [rules, shop] = await Promise.all([store.data.redirects(), store.data.shop()]);
+    const hosts = [normaliseHost(input.host), shop.domain, store.primaryHost ?? ''];
+    return compileRedirects(rules, hosts.filter((host) => host !== '')).table;
+  }
+
+  /**
+   * `/blogs/{blog}.atom`: the newest live posts, whole, with the excerpt as the
+   * summary.
+   *
+   * The address is the reference product's. How many posts, and full text rather
+   * than an extract, are our own choices: its documentation says neither.
+   */
+  private async feed(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    route: LocaleRoute,
+    match: RouteMatch,
+  ): Promise<StorefrontResponse> {
+    const shop = await store.data.shop();
+    const languages = languagesOf(shop);
+    const locale = route.locale === '' ? languages.defaultLocale : route.locale;
+    const data = translatedData(store.data, locale, languages.defaultLocale);
+
+    const blog = await data.blogByHandle(match.handle ?? '');
+    if (!blog) {
+      const page = route.path.replace(/\.atom\/?$/i, '');
+      const table = await this.redirectsOf(store, input);
+      const localised = route.prefix === '' ? null : table.resolve(`${route.prefix}${page}`);
+      const moved = localised ?? table.resolve(page);
+      // Only onto another blog. A rule sending an old blog to a page has no
+      // feed at the other end.
+      if (moved === null || !/^(?:\/[a-z]{2,3}(?:-[a-z0-9]+)?)?\/blogs\/[^/?#]+$/i.test(moved)) {
+        return text(404, 'Not found');
+      }
+      return {
+        status: 301,
+        headers: {
+          ...SECURITY_HEADERS,
+          location: `${localised !== null ? '' : route.prefix}${moved}.atom`,
+        },
+        body: '',
+        cacheKey: null,
+      };
+    }
+
+    /**
+     * The blog's one address in this language: the feed may have been asked for
+     * under the source handle, and what it says about itself must not vary.
+     */
+    const addressed = await this.addressedRecord(store, match, locale, languages);
+    const handle =
+      route.prefix === '' ? blog.handle : (addressed?.handles[locale] ?? addressed?.sourceHandle ?? blog.handle);
+    const origin = `https://${store.primaryHost ?? shop.domain}`;
+    const pagePath = `${route.prefix}${canonicalPath({ ...match, handle })}`;
+
+    const articles = (await data.feedArticles?.(blog.id, FEED_LIMIT)) ?? [];
+    const document = {
+      // The PLATFORM host in ids, never the connected domain: connecting one
+      // must not republish every post to every subscriber.
+      id: `https://${shop.domain}/blogs/${blog.id}${
+        route.prefix === '' ? '' : `?locale=${locale}`
+      }`,
+      title: blog.title,
+      locale,
+      selfUrl: `${origin}${pagePath}.atom`,
+      pageUrl: `${origin}${pagePath}`,
+      shopName: shop.name,
+      updatedAt: blog.updatedAt ?? null,
+      entries: articles.map((article) => ({
+        id: `https://${shop.domain}/blogs/${blog.id}/${article.id}${
+          route.prefix === '' ? '' : `?locale=${locale}`
+        }`,
+        url: `${origin}${route.prefix}/blogs/${handle}/${article.handle}`,
+        title: article.title,
+        author: article.author ?? null,
+        summary: article.excerpt ?? null,
+        content: article.body ?? '',
+        tags: article.tags ?? [],
+        publishedAt: article.publishedAt ?? null,
+        updatedAt: article.updatedAt ?? null,
+      })),
+    };
+
+    const body = renderAtomFeed(document);
+    const etag = entityTagOf(body);
+    const lastModified = feedUpdatedAt(document);
+    const headers = {
+      ...SECURITY_HEADERS,
+      'content-type': 'application/atom+xml; charset=utf-8',
+      // Revalidated every time by a reader, and shared for a minute: a
+      // scheduled post has no event to announce it.
+      'cache-control': 'public, max-age=0, s-maxage=60, must-revalidate',
+      etag,
+      'last-modified': lastModified.toUTCString(),
+    };
+    return isNotModified(input, { etag, lastModified })
+      ? { status: 304, headers, body: '', cacheKey: null }
+      : { status: 200, headers, body, cacheKey: null };
+  }
+
+  private async robots(store: ResolvedStore): Promise<StorefrontResponse> {
+    const shop = await store.data.shop();
+    const languages = languagesOf(shop);
     const body = renderRobots({
       closed: store.closed ?? false,
-      sitemaps: [`https://${normaliseHost(host)}/sitemap.xml`],
+      sitemaps: store.closed ? [] : [`https://${store.primaryHost ?? shop.domain}/sitemap.xml`],
+      localePrefixes: languages.locales
+        .filter((locale) => locale !== languages.defaultLocale)
+        .map((locale) => `/${locale.toLowerCase()}`),
     });
     return text(200, body, { 'content-type': 'text/plain; charset=utf-8' }, '/robots.txt');
   }
 
-  private async sitemapIndex(store: ResolvedStore, host: string): Promise<StorefrontResponse> {
-    const origin = `https://${normaliseHost(host)}`;
+  /**
+   * One entry per file that has something in it.
+   *
+   * A kind with no records is not listed: an empty `<urlset>` is not a valid
+   * sitemap, and a blog with no catalogue would otherwise advertise two.
+   */
+  private async sitemapIndex(store: ResolvedStore): Promise<StorefrontResponse> {
+    const shop = await store.data.shop();
+    const origin = `https://${store.primaryHost ?? shop.domain}`;
+    const kinds = await Promise.all(
+      SITEMAP_KINDS.filter((kind) => servesSitemapKind(kind, surfaceOf(store))).map(async (kind) => ({
+        kind,
+        ...((await store.data.sitemapSummary?.(kind)) ?? { pages: 1, lastmod: null }),
+      })),
+    );
 
     const body = renderSitemapIndex(
-      SITEMAP_KINDS.filter((kind) => servesSitemapKind(kind, surfaceOf(store))).map((kind) => ({ loc: `${origin}/sitemap_${kind}_1.xml` })),
+      kinds.flatMap(({ kind, pages, lastmod }) =>
+        Array.from({ length: pages }, (_, index) => ({
+          loc: `${origin}/sitemap_${kind}_${index + 1}.xml`,
+          lastmod,
+        })),
+      ),
     );
     return text(200, body, { 'content-type': 'application/xml; charset=utf-8' }, '/sitemap.xml');
   }
@@ -3546,22 +3852,19 @@ export class StorefrontHandler {
     }
 
     /**
-     * Page 1 is the only page, and every other number is a 404.
-     *
-     * `sitemap_product_99.xml` used to return page one's URLs — the number was
-     * captured by the regex and then dropped. That is duplicate content at
-     * every URL a crawler cares to invent, and it would become a real hole the
-     * day a store passed the 50,000-entry cap `urlsFrom` applies: the index
-     * would still advertise one page and the extra entries would be
-     * unreachable.
-     *
-     * Refusing the rest is honest today and visible tomorrow. Paginating
-     * properly is a real feature — the index has to know the count — and it is
-     * dated rather than half-built here.
+     * A page past the end is a 404. `sitemap_product_99.xml` once answered with
+     * page one's URLs, which is duplicate content at every number a crawler
+     * cares to invent. Page one always answers, so a store that has not
+     * written anything yet has a sitemap that is merely empty.
      */
-    if (page !== 1) return text(404, 'Not found');
+    const pages = (await store.data.sitemapSummary?.(kind))?.pages ?? 1;
+    if (page < 1 || page > Math.max(1, pages)) return text(404, 'Not found');
 
-    const entries = await store.data.sitemapEntries(kind);
+    const entries = await store.data.sitemapEntries(
+      kind,
+      page,
+      store.primaryHost ?? undefined,
+    );
     return text(
       200,
       renderSitemap(entries),
@@ -3827,6 +4130,55 @@ function loadersFor(
     adjacentArticles: ((blogId: string, articleId: string) =>
       data.adjacentArticles(blogId, articleId)) as never,
   };
+}
+
+/**
+ * What the head needs that no theme reads, carried on the page's scope.
+ *
+ * A symbol, so no template can name it and no theme can come to depend on it.
+ */
+const SEO_FACTS: unique symbol = Symbol('seo');
+
+interface SeoFacts {
+  readonly image: string | null;
+  /** The one picked for this record alone, when somebody picked one. */
+  readonly chosenImage?: string | null;
+  readonly article?: {
+    readonly title: string;
+    readonly author: string | null;
+    readonly publishedAt: string | null;
+    readonly updatedAt: string | null;
+  };
+  readonly blog?: { readonly name: string; readonly url: string } | null;
+}
+
+function isoDate(value: unknown): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function absoluteUrl(src: string | null | undefined, domain: string): string | null {
+  if (!src) return null;
+  try {
+    return new URL(src, `https://${domain}`).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Page two is its own page: naming page one as its canonical tells a search
+ * engine that everything only linked from page two does not exist.
+ *
+ * Except on a blog narrowed to a tag, which names the blog itself: it is a
+ * selection from a list already published, whichever page of it this is.
+ */
+function pageSuffixFor(match: RouteMatch, page: number): string {
+  if (match.pageType === 'blog' && match.tags?.length) return '';
+  return page > 1 && (match.pageType === 'blog' || match.pageType === 'collection')
+    ? `?page=${page}`
+    : '';
 }
 
 function text(

@@ -30,6 +30,7 @@ import type {
   SearchResults,
   ShopRow,
   SitemapEntry,
+  SitemapSummary,
   StoreAvailabilityRow,
   StorefrontSurface,
   ThemeSource,
@@ -385,7 +386,14 @@ export interface StorefrontData {
 
   redirects(): Promise<readonly RedirectRule[]>;
   /** URLs for the sitemap, by kind. */
-  sitemapEntries(kind: string): Promise<readonly SitemapEntry[]>;
+  sitemapEntries(kind: string, page?: number, host?: string): Promise<readonly SitemapEntry[]>;
+  /**
+   * How many files a kind fills, for the index and for refusing a page past the
+   * end. Optional like the other later reads: a source without it has one file.
+   */
+  sitemapSummary?(kind: string): Promise<SitemapSummary>;
+  /** A blog's newest live posts with their tags, for its feed. */
+  feedArticles?(blogId: string, limit: number): Promise<readonly ArticleRow[]>;
 }
 
 export interface ResolvedStore {

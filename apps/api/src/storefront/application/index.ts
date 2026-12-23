@@ -21,3 +21,4 @@ export * from './shopper-messages';
 export * from './redirect-service';
 export * from './translated-data';
 export * from './surface-data';
+export * from './preferences-service';

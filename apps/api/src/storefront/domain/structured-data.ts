@@ -1,6 +1,6 @@
 /**
  * Storefront · domain/structured-data.ts
- * JSON-LD: Product, Offer, BreadcrumbList, Organization, Article.
+ * JSON-LD: Product, Offer, BreadcrumbList, Organization, BlogPosting, Blog.
  *
  * This is what turns a search result into a rich one — the price, the stock
  * state and the rating that appear under a listing. The theme-facing half is
@@ -141,21 +141,57 @@ export interface ArticleSeoInput {
   readonly image?: string | null;
   readonly publishedAt?: string | null;
   readonly updatedAt?: string | null;
+  /** Who published it, as distinct from who wrote it. */
+  readonly publisher?: string | null;
+  readonly locale?: string | null;
 }
 
 export function articleJsonLd(article: ArticleSeoInput): Record<string, unknown> {
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org/',
-    '@type': 'Article',
+    '@type': 'BlogPosting',
     headline: article.title.slice(0, 110),
     url: article.url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': article.url },
   };
+  if (article.publisher) data.publisher = { '@type': 'Organization', name: article.publisher };
+  if (article.locale) data.inLanguage = article.locale;
   if (article.excerpt) data.description = plainText(article.excerpt);
   if (article.author) data.author = { '@type': 'Person', name: article.author };
   if (article.image) data.image = article.image;
   if (article.publishedAt) data.datePublished = article.publishedAt;
   if (article.updatedAt) data.dateModified = article.updatedAt;
   return data;
+}
+
+/** A blog's own page: what it is called and where it is. */
+export function blogJsonLd(blog: {
+  readonly title: string;
+  readonly url: string;
+  readonly description?: string | null;
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org/',
+    '@type': 'Blog',
+    name: blog.title,
+    url: blog.url,
+    ...(blog.description ? { description: blog.description } : {}),
+  };
+}
+
+/** An ordinary page. */
+export function webPageJsonLd(page: {
+  readonly title: string;
+  readonly url: string;
+  readonly description?: string | null;
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org/',
+    '@type': 'WebPage',
+    name: page.title,
+    url: page.url,
+    ...(page.description ? { description: page.description } : {}),
+  };
 }
 
 /**

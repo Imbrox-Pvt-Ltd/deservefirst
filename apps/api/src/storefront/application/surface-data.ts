@@ -61,6 +61,7 @@ const NO_CONTENT: Partial<StorefrontData> = {
   blogOfArticle: () => null,
   tagsOfBlog: () => [],
   tagsOfArticle: () => [],
+  feedArticles: async () => [],
   adjacentArticles: async () => ({ previous: null, next: null }),
   policies: async () => ({}),
   policyByHandle: none,
@@ -92,8 +93,17 @@ export function dataForSurface(data: StorefrontData, surface: StorefrontSurface)
         queries: found.queries,
       };
     },
-    sitemapEntries: async (kind) =>
-      servesSitemapKind(kind, surface) ? data.sitemapEntries(kind) : [],
+    sitemapEntries: async (kind, page, host) =>
+      servesSitemapKind(kind, surface) ? data.sitemapEntries(kind, page, host) : [],
+    // Absent stays absent: a source that cannot count is asked for page one.
+    ...(data.sitemapSummary
+      ? {
+          sitemapSummary: async (kind: string) =>
+            servesSitemapKind(kind, surface)
+              ? await data.sitemapSummary!(kind)
+              : { pages: 0, lastmod: null },
+        }
+      : {}),
   };
 
   /**

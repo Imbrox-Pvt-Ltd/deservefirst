@@ -503,6 +503,13 @@ export function translatedData(
       Promise.resolve(data.articlesOfBlog(blogId, tags)).then((rows) =>
         translateRows('blog_posts_translations', rows, [...ARTICLE_FIELDS]),
       ) as unknown as readonly ArticleRow[],
+
+    feedArticles: async (blogId, limit) =>
+      translateRows(
+        'blog_posts_translations',
+        (await data.feedArticles?.(blogId, limit)) ?? [],
+        [...ARTICLE_FIELDS],
+      ),
   };
 }
 

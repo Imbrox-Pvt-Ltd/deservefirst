@@ -107,6 +107,17 @@ export class SqlUrlRedirects {
       .update({ deleted_at: redirect.createdAt });
 
     /**
+     * The new address is in use, so nothing may lead away from it.
+     *
+     * Rename `a` to `b` and back again and the first rule would still send `a`
+     * to `b`, and repointing it below would send `a` to itself.
+     */
+    await table()
+      .where('path', redirect.toPath)
+      .whereNull('deleted_at')
+      .update({ deleted_at: redirect.createdAt });
+
+    /**
      * Anything that pointed AT the old path now points at the new one.
      *
      * Rename a page from `about` to `about-us` and then to `our-story`, and the
@@ -182,6 +193,39 @@ export class SqlUrlRedirects {
       .whereNull('deleted_at')
       .first();
     return row ? this.toRecord(row) : null;
+  }
+
+  async findById(id: string): Promise<RedirectRecord | null> {
+    const row = await this.redirects()
+      .select('id', 'path', 'target', 'created_by_system')
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    return row ? this.toRecord(row) : null;
+  }
+
+  /**
+   * Changes a rule in place.
+   *
+   * It becomes the merchant's: they have now decided where it leads, and the
+   * list should stop saying the platform did.
+   */
+  async update(id: string, from: string, to: string): Promise<RedirectRecord | null> {
+    const path = normaliseRedirectPath(from);
+    const changed = await this.redirects()
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ path, target: to.trim(), created_by_system: 0, updated_at: now() });
+    return changed > 0 ? { id, from: path, to: to.trim(), bySystem: false } : null;
+  }
+
+  /** Removes several. Returns how many were this store's to remove. */
+  async removeMany(ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    return this.redirects()
+      .whereIn('id', [...ids])
+      .whereNull('deleted_at')
+      .update({ deleted_at: now() });
   }
 
   /**

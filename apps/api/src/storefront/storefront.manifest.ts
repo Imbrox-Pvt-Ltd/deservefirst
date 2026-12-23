@@ -111,6 +111,21 @@ export const storefrontManifest: ModuleManifest = {
     },
     {
       /**
+       * What a merchant says about the store as a whole: the home page's search
+       * listing and the sharing image. One row per store, whose id is the
+       * store's, so a second can never exist.
+       */
+      name: 'StorefrontPreferences',
+      tableName: 'storefront_preferences',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, audit: true },
+      fields: [
+        { name: 'homeTitle', type: 'string' },
+        { name: 'homeDescription', type: 'text' },
+        { name: 'socialImageFileId', type: 'string' },
+      ],
+    },
+    {
+      /**
        * One published state of a theme, kept forever.
        *
        * The row is the history; the files live in the version store under a
@@ -254,6 +269,12 @@ export const storefrontManifest: ModuleManifest = {
       categories: ['store'],
     },
     {
+      key: 'store.preferences.manage',
+      label: 'Manage online store preferences',
+      description: 'Change the home page search listing and the social sharing image.',
+      categories: ['store'],
+    },
+    {
       key: 'store.redirects.manage',
       label: 'Manage URL redirects',
       description: 'Decide where old links lead.',
@@ -282,6 +303,13 @@ export const storefrontManifest: ModuleManifest = {
       version: 1,
       label: 'Theme published',
       description: 'A different theme became the one customers see.',
+      direction: 'emits',
+    },
+    {
+      type: 'storefront.preferences.updated',
+      version: 1,
+      label: 'Online store preferences updated',
+      description: 'The home page listing or the sharing image changed.',
       direction: 'emits',
     },
     {
@@ -336,12 +364,23 @@ export const storefrontManifest: ModuleManifest = {
       position: 20,
       permission: 'store.redirects.manage',
     },
+    {
+      id: 'online-store-preferences',
+      label: 'Preferences',
+      labelKey: 'nav.store.onlineStorePreferences',
+      path: '/store/:handle/preferences',
+      parentId: 'online-store',
+      section: 'sales-channels',
+      position: 30,
+      permission: 'store.preferences.manage',
+    },
   ],
 
   routes: [
     { path: '/store/:handle/themes', screen: 'ListScreen', entity: 'Theme', permission: 'store.themes.read' },
     { path: '/store/:handle/themes/:id', screen: 'DetailScreen', entity: 'Theme', permission: 'store.themes.read' },
     { path: '/store/:handle/redirects', screen: 'ListScreen', entity: 'UrlRedirect', permission: 'store.redirects.manage' },
+    { path: '/store/:handle/preferences', screen: 'SettingsScreen', permission: 'store.preferences.manage' },
     { path: '/store/:handle/messages', screen: 'ListScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
     /**
      * Under `/settings/` rather than beside themes, matching the reference

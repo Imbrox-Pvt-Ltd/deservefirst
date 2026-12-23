@@ -5,7 +5,7 @@
   Layer: theme (seed fixture).
 {% endcomment %}
 <article class="article">
-  <h1>{{ article.title }}</h1>
-  <p class="article-meta">{{ article.author }}</p>
+  <h1>{{ article.title | escape }}</h1>
+  <p class="article-meta">{{ article.author | escape }}</p>
   <div class="article-content">{{ article.content }}</div>
 </article>

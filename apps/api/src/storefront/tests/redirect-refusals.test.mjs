@@ -129,9 +129,9 @@ test('every refusal answers with a catalogue key, its values and a pointer', asy
     [{ from: '/', to: '/collections/all' }, 'redirect.rule.homePage', {}, 'from'],
     [{ from: '', to: '/collections/all' }, 'redirect.rule.homePage', {}, 'from'],
     [
-      { from: '/old', to: 'https://evil.test/x' },
+      { from: '/old', to: 'https://shop.test@evil.test/x' },
       'redirect.rule.targetOffSite',
-      { to: 'https://evil.test/x' },
+      { to: 'https://shop.test@evil.test/x' },
       'to',
     ],
     [
@@ -194,7 +194,7 @@ test('a reason is a key, and its shape is what tells a reviewer prose crept back
    * full-stopless string cannot be an English sentence by accident.
    */
   const service = new RedirectService(repository());
-  const error = await refusalOf(() => service.create({ from: '/a', to: 'https://evil.test' }));
+  const error = await refusalOf(() => service.create({ from: '/a', to: 'javascript:alert(1)' }));
 
   assert.match(error.reason, /^[a-z]+(\.[a-zA-Z]+)+$/, `${error.reason} looks like prose`);
   assert.ok(!error.reason.includes(' '));
