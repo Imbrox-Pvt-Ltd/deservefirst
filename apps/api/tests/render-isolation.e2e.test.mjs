@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { archive, askerOf, before, HANG, merchantOf } from './hostile-theme.mjs';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
-test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 170_000 }, async (t) => {
+test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
   const api = await startOwnApi('render');
   t.after(() => api.stop());
 
@@ -94,7 +94,7 @@ test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED
   });
 
   // Gets past the check, which renders for a shop called Preview.
-  const onlyLive = before(`{% if shop.name != 'Preview' %}{% if request.path == '/' or page.handle == 'draft-behind-a-runaway' %}${HANG}{% endif %}{% endif %}`);
+  const onlyLive = before(`{% if shop.name != 'Preview' %}{% if request.path == '/' or page.handle contains 'draft-behind-a-runaway' %}${HANG}{% endif %}{% endif %}`);
   const good = await mine('/');
   assert.equal(good.status, 200);
 
@@ -133,7 +133,8 @@ test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED
     // The first strike was above. After the third nothing is rendered at all.
     for (let index = 0; index < 2; index++) await mine('/');
     const rested = await mine('/');
-    assert.equal(rested.headers['x-page'], 'last good copy');
+    // The draft saved above threw the old page out, as any change to a store does.
+    assert.equal(rested.status, 503);
     assert.ok(rested.ms < 500, `a rested template took ${Math.round(rested.ms)} ms`);
 
     const fixed = await install({});

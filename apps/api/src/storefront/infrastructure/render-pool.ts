@@ -10,6 +10,10 @@
  * A thread that is stopped cannot be used again, and its replacement takes a
  * second or two to start. Until it has, it counts as held by the store that had
  * the last one stopped, or that store's next page would take the only thread left.
+ *
+ * Several costly stores at once are the same problem again, so they are counted
+ * together: all of them share what one alone would be given, and wait behind
+ * every store whose pages have been cheap.
  * Layer: infrastructure.
  */
 
@@ -36,12 +40,15 @@ export interface RenderPoolOptions {
   /** How long a page may wait for a thread. */
   readonly queueMs?: number;
   readonly queuedPerStore?: number;
+  /** Pages waiting in all, whoever's they are. */
+  readonly queued?: number;
   readonly memoryMb?: number;
 }
 
 interface Waiting {
   readonly job: ThreadJob;
   readonly limitMs: number;
+  readonly place: number;
   readonly settle: (outcome: RenderOutcome<unknown>) => void;
   readonly fail: (error: Error) => void;
   readonly timer: NodeJS.Timeout;
@@ -63,13 +70,26 @@ interface Thread {
   owedBy: string | null;
 }
 
+/** What a store's pages have cost lately. Halved every minute, so it is forgiven. */
+interface Cost {
+  worked: number;
+  pages: number;
+  since: number;
+}
+
 const START_AGAIN_MS = 30_000;
+const COST_HALVES_MS = 60_000;
+/** Pages under way may finish this long after the platform is told to stop. */
+const LAST_PAGES_MS = 3_000;
 
 export class RenderPool implements RenderThreads {
   private threads: Thread[] = [];
   private queue: Waiting[] = [];
   private started = false;
+  private stopping = false;
+  private asked = 0;
   private failedStarts = 0;
+  private readonly costs = new Map<string, Cost>();
   private onFirstReady: (() => void) | null = null;
   private readonly perStore: number;
 
@@ -96,13 +116,30 @@ export class RenderPool implements RenderThreads {
     await ready;
   }
 
+  /**
+   * Nothing new, nothing waiting, and a moment for the pages under way.
+   *
+   * For good: a page asked for afterwards is refused. Rendering it on the
+   * thread that asks is what this whole file exists to prevent.
+   */
   async stop(): Promise<void> {
-    this.started = false;
+    if (this.stopping) return;
+    this.stopping = true;
     for (const waiting of this.queue.splice(0)) {
       clearTimeout(waiting.timer);
       waiting.settle({ kind: 'busy' });
     }
-    await Promise.all(this.threads.splice(0).map((thread) => thread.worker.terminate()));
+    for (const until = Date.now() + LAST_PAGES_MS; Date.now() < until; ) {
+      if (this.threads.every((thread) => thread.running === null)) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const threads = this.threads.splice(0);
+    for (const thread of threads) {
+      const { running } = thread;
+      this.release(thread);
+      running?.settle({ kind: 'busy' });
+    }
+    await Promise.all(threads.map((thread) => thread.worker.terminate()));
   }
 
   render(job: RenderJob): Promise<RenderOutcome> | null {
@@ -110,14 +147,21 @@ export class RenderPool implements RenderThreads {
   }
 
   ask<T>(job: ThreadJob): Promise<RenderOutcome<T>> | null {
+    if (this.stopping) return Promise.resolve({ kind: 'busy' });
     if (!this.started) return null;
     const queued = this.queue.filter((waiting) => waiting.job.storeId === job.storeId).length;
-    if (queued >= (this.options.queuedPerStore ?? 20)) return Promise.resolve({ kind: 'busy' });
+    if (
+      queued >= (this.options.queuedPerStore ?? 20) ||
+      this.queue.length >= (this.options.queued ?? 200)
+    ) {
+      return Promise.resolve({ kind: 'busy' });
+    }
 
     return new Promise<RenderOutcome<T>>((settle, fail) => {
       const waiting: Waiting = {
         job,
         limitMs: 'limitMs' in job ? job.limitMs : this.options.limitMs,
+        place: this.asked++,
         settle: settle as Waiting['settle'],
         fail,
         timer: setTimeout(() => {
@@ -131,7 +175,7 @@ export class RenderPool implements RenderThreads {
   }
 
   private spawn(owedBy: string | null = null): void {
-    if (!this.started) return;
+    if (this.stopping) return;
     const worker = new Worker(this.options.file, {
       resourceLimits: { maxOldGenerationSizeMb: this.options.memoryMb ?? 384 },
     });
@@ -165,24 +209,67 @@ export class RenderPool implements RenderThreads {
       return;
     }
 
+    this.charge(
+      running.job.storeId,
+      thread.worker.performance.eventLoopUtilization(running.usage).active,
+    );
     this.release(thread);
     if (message.type === 'outcome') running.settle(message.outcome);
     else running.fail(Object.assign(new Error(message.message), { name: message.name }));
     this.next();
   }
 
-  /** Gives waiting pages to free threads, oldest first, one store never taking all. */
+  private charge(storeId: string, worked: number): void {
+    const now = Date.now();
+    const cost = this.costs.get(storeId) ?? { worked: 0, pages: 0, since: now };
+    const left = 0.5 ** ((now - cost.since) / COST_HALVES_MS);
+    this.costs.delete(storeId);
+    this.costs.set(storeId, {
+      worked: cost.worked * left + worked,
+      pages: cost.pages * left + 1,
+      since: now,
+    });
+    if (this.costs.size > 10_000) this.costs.delete(this.costs.keys().next().value as string);
+  }
+
+  /**
+   * 0 for a store whose pages are cheap, 1 for one nobody knows yet, 2 for a
+   * costly one: much work lately, and much of it for each page. A busy shop does
+   * the first without the second.
+   */
+  private rankOf(storeId: string): 0 | 1 | 2 {
+    const cost = this.costs.get(storeId);
+    if (!cost) return 1;
+    const { limitMs } = this.options;
+    const left = 0.5 ** ((Date.now() - cost.since) / COST_HALVES_MS);
+    return cost.worked * left > limitMs / 2 && cost.worked / cost.pages > limitMs / 10 ? 2 : 0;
+  }
+
+  /**
+   * Gives waiting pages to free threads: cheap stores first and then the oldest,
+   * one store never taking all, nor all the costly ones together.
+   */
   private next(): void {
+    if (this.queue.length > 1) {
+      const rank = new Map<string, number>();
+      for (const { job } of this.queue) {
+        if (!rank.has(job.storeId)) rank.set(job.storeId, this.rankOf(job.storeId));
+      }
+      const of = (waiting: Waiting) => rank.get(waiting.job.storeId) as number;
+      // Stable, so the oldest stays first among equals.
+      this.queue = [...this.queue].sort((a, b) => of(a) - of(b) || a.place - b.place);
+    }
     for (let index = 0; index < this.queue.length; ) {
       const free = this.threads.filter((thread) => thread.ready && thread.running === null);
       if (free.length === 0) return;
 
       const waiting = this.queue[index] as Waiting;
       const { storeId } = waiting.job;
-      const held = this.threads.filter(
-        (thread) =>
-          thread.running?.job.storeId === storeId || (!thread.ready && thread.owedBy === storeId),
-      ).length;
+      const costly = this.rankOf(storeId) === 2;
+      const held = this.threads.filter((thread) => {
+        const holder = thread.running?.job.storeId ?? (thread.ready ? null : thread.owedBy);
+        return holder === storeId || (costly && holder !== null && this.rankOf(holder) === 2);
+      }).length;
       if (held >= this.perStore) {
         index++;
         continue;
@@ -242,6 +329,7 @@ export class RenderPool implements RenderThreads {
     const { running } = thread;
     if (running) {
       this.release(thread);
+      this.charge(running.job.storeId, this.options.limitMs);
       running.settle({ kind: 'limited', reason, template: running.template, where: null });
     }
     this.end(thread, running);
@@ -261,7 +349,7 @@ export class RenderPool implements RenderThreads {
   private gone(thread: Thread): void {
     if (thread.running) this.cutOff(thread, 'crash');
     this.threads = this.threads.filter((other) => other !== thread);
-    if (!this.started) return;
+    if (this.stopping) return;
     if (thread.lastStore !== null) {
       this.spawn(thread.owedBy);
       return;

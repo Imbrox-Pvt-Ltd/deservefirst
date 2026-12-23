@@ -107,6 +107,55 @@ test('a store with too many pages waiting is told so at once', async (t) => {
   assert.deepEqual((await Promise.all(pages)).map((page) => page.kind), ['done', 'done', 'done', 'busy']);
 });
 
+test('costly stores share what one of them would be given, and the cheap wait for none', async (t) => {
+  const pool = await poolOf(t, { limitMs: 200, threads: 4 });
+  for (let index = 0; index < 3; index++) await pool.render(job('good', '/'));
+  // Four strangers at once take every thread there is, once.
+  const first = ['w', 'x', 'y', 'z'].map((store) => pool.render(job(store, '/hang')));
+  await Promise.all(first);
+  // From then on they are known, and half the threads are out of their reach.
+  const again = ['w', 'x', 'y', 'z', 'w', 'x', 'y', 'z'].map((store) => pool.render(job(store, '/hang')));
+  for (let index = 0; index < 10; index++) {
+    const started = performance.now();
+    assert.equal((await pool.render(job('good', '/'))).kind, 'done');
+    assert.ok(performance.now() - started < 150, `page ${index} waited ${Math.round(performance.now() - started)} ms`);
+    await new Promise((done) => setTimeout(done, 30));
+  }
+  for (const page of again) assert.notEqual((await page).kind, 'done');
+});
+
+test('however many wait, nobody waits longer than the limit', async (t) => {
+  const pool = await poolOf(t, { limitMs: 300, queueMs: 250, queued: 6 });
+  // Both threads up, or a place more is free or taken.
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  const started = performance.now();
+  const pages = Array.from({ length: 12 }, (_, index) =>
+    pool.render(job(`s${index}`, '/hang')).then((outcome) => [outcome.kind, performance.now() - started]));
+  const answers = await Promise.all(pages);
+  // Two threads, six places in the queue, and four told at once.
+  assert.equal(answers.filter(([kind, ms]) => kind === 'busy' && ms < 100).length, 4);
+  assert.ok(answers.every(([, ms]) => ms < 1_000), `${answers.map(([, ms]) => Math.round(ms))}`);
+});
+
+test('stopping lets the page under way finish, and renders nothing after', async (t) => {
+  const pool = await poolOf(t);
+  const [under, , waiting] = ['/wait150', '/wait150', '/'].map((path, index) => pool.render(job(`s${index}`, path)));
+  await pool.stop();
+  assert.equal((await under).kind, 'done');
+  assert.equal((await waiting).kind, 'busy');
+  // Not null, which would have the page rendered on the thread that asked.
+  assert.deepEqual(await pool.render(job('a', '/')), { kind: 'busy' });
+});
+
+test('stopping does not wait for a page that will not end', async (t) => {
+  const pool = await poolOf(t, { limitMs: 60_000 });
+  const hanging = pool.render(job('bad', '/hang'));
+  const started = performance.now();
+  await pool.stop();
+  assert.ok(performance.now() - started < 5_000);
+  assert.deepEqual(await hanging, { kind: 'busy' });
+});
+
 test('a free thread that knows the store is used again', async (t) => {
   const pool = await poolOf(t);
   const first = await pool.render(job('a', '/'));
