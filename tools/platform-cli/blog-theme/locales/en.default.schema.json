@@ -51,7 +51,7 @@
     "show_cart_info": "Appears only when the store has a cart.",
     "show_policies": "Show policy links",
     "heading": "Heading",
-    "heading_menu_info": "Shows the menu title when empty.",
+    "heading_menu_info": "Leave empty to show the links alone.",
     "heading_shop_info": "Shows the store name when empty.",
     "alignment": "Alignment",
     "level": "Heading level",
@@ -75,7 +75,10 @@
     "show_feed": "Show feed link",
     "page_size": "Posts per page",
     "comments_per_page": "Comments per page",
-    "results_per_page": "Results per page"
+    "results_per_page": "Results per page",
+    "masthead": "Large site name on the home page",
+    "tagline": "Tagline",
+    "tagline_info": "A line under the large name. Shows the store description when empty."
   },
   "options": {
     "left": "Left",
@@ -98,6 +101,9 @@
     "body_font": "Body font",
     "text_size": "Text size",
     "layout": "Layout",
-    "page_width": "Page width"
+    "page_width": "Page width",
+    "icon": "Browser icon",
+    "favicon": "Icon image",
+    "favicon_info": "Square, at least 96 pixels. Shown in the browser tab."
   }
 }

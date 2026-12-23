@@ -74,6 +74,8 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         ? { value, id: decoded.id }
         : null;
 
+    // Before the position narrows it: the total is of the list, not of what is left.
+    const totalCount = await statement.count();
     if (position) {
       const beyond = ascending ? '>' : '<';
       statement.whereCondition(
@@ -103,6 +105,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
 
     return {
       nodes,
+      totalCount,
       pageInfo: {
         hasNextPage: backwards ? position !== null : more,
         hasPreviousPage: backwards ? more : position !== null,
@@ -223,7 +226,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
     const row = await this.stores().where('s.id', id).first();
     if (!row) return null;
 
-    const [owner, domains, platformDecisions, storeDecisions] = await Promise.all([
+    const [owner, domains, storeDecisions] = await Promise.all([
       this.ownerOf(id),
       this.from('store_domains')
         .select('host', 'role', 'status')
@@ -232,7 +235,6 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         .orderBy('role', 'DESC')
         .orderBy('host')
         .get(),
-      this.from('platform_module_states').select('module_id').whereNull('deleted_at').get(),
       this.from('store_module_states')
         .select('module_id')
         .where('store_id', id)
@@ -250,10 +252,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         role: String(entry.role ?? 'alias'),
         status: String(entry.status ?? 'pending'),
       })),
-      moduleDecisions: {
-        platform: new Set(platformDecisions.map((entry) => String(entry.module_id))),
-        store: new Set(storeDecisions.map((entry) => String(entry.module_id))),
-      },
+      storeDecisions: new Set(storeDecisions.map((entry) => String(entry.module_id))),
     };
   }
 

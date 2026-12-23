@@ -34,6 +34,8 @@ export interface ShopRow {
   readonly enabledLocales?: readonly string[] | null;
   /** What a private store says to visitors. Set only while its password page is drawn. */
   readonly passwordMessage?: string | null;
+  /** Whether there is a password to type. Set with the message. */
+  readonly passwordSet?: boolean;
 }
 
 export interface RequestState {
@@ -128,6 +130,8 @@ export const shopDrop = defineDrop<ShopRow>('shop', {
    */
   password_message: (shop) =>
     escapeVisitorText(shop.passwordMessage ?? '').replace(/\n/g, '<br>'),
+  /** Ours, not SC's: without a password a form to type one could only refuse. */
+  password_set: (shop) => shop.passwordSet ?? false,
   /**
    * The public storefront address, not the admin one.
    *

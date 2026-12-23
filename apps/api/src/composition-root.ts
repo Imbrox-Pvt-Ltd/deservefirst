@@ -1073,10 +1073,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
     storeLocales: localesHere,
   });
-  // A new store starts with the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
-    await withRequestContext(jobContext(storeId), () => menuService.ensureDefaults());
+    await withRequestContext(jobContext(storeId), async () =>
+      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+    );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);
@@ -1878,23 +1880,29 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     templatePath: string,
     resource?: string,
     designMode = true,
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
 
     let path = target.path;
+    let hidden = false;
+    let contentToken: string | null = null;
     if (path === null && target.needs) {
-      // An empty term lists what there is; the first published record is as good
-      // a sample as any, and the merchant can navigate inside the frame.
-      const matches = await new SqlEditorResources(executor, dialect).search(
+      // One a visitor could open when there is one. A draft or a scheduled post
+      // is shown through a signed link, as it would be from its own editor.
+      const sample = await new SqlEditorResources(executor, dialect).sample(
         target.needs as never,
-        '',
+        resource,
       );
-      // One a visitor could open; a draft would preview as a missing page.
-      const sample = resource ?? matches.find((match) => match.published)?.handle ?? null;
-      const resolved = previewTargetFor(templatePath, sample);
+      const resolved = previewTargetFor(templatePath, sample?.handle ?? null);
       path = resolved.path;
+      if (sample && !sample.published) {
+        hidden = true;
+        if (target.needs === 'page' || target.needs === 'article') {
+          contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
+        }
+      }
       if (path === null) return { url: null, needs: target.needs, previewable: true };
     }
     if (path === null) return { url: null, needs: null, previewable: false };
@@ -1914,11 +1922,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         path,
         themeId,
         token: themeWorkbench.previewToken(storeId, themeId),
+        contentToken,
         suffix: suffixOf(templatePath),
         designMode,
       }),
       needs: null,
       previewable: true,
+      hidden,
     };
   };
 
@@ -2420,17 +2430,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
-       * A CSP, report-only until it has been measured.
+       * A CSP, on by default because a storefront renders untrusted third-party
+       * code on a merchant's domain.
        *
-       * On by default because a storefront renders untrusted third-party code
-       * on a merchant's domain — and report-only because a policy switched
-       * straight to enforcing takes existing storefronts down on the day it
-       * ships. `DF_CSP_ENFORCE` is how a store graduates.
+       * `DF_CSP_ENFORCE` makes browsers block rather than report. The settings
+       * a new install copies (`.env.example`) turn it on; an upgraded one keeps
+       * reporting until its operator does, because a theme with inline scripts
+       * of its own may need changing first.
        */
       csp: {
         enabled: process.env.DF_CSP !== 'off',
         enforce: process.env.DF_CSP_ENFORCE === 'true',
         reportUri: process.env.DF_CSP_REPORT_URI ?? null,
+        fileHosts: [new URL(storageConfig.publicBaseUrl).origin],
       },
 
       /**
@@ -2752,13 +2764,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           handle: entry.storeHandle ?? '',
           name: entry.storeName ?? '',
         })),
-      apps: async (partnerId) =>
-        (await appService.appsForPartner(partnerId)).map((entry) => ({
+      // A module that is off is not found: its hit would open a screen that refuses.
+      apps: async (partnerId) => {
+        for (const id of ['apps', 'developer']) {
+          if (!(await moduleState.isEnabledPlatformWide(id))) return [];
+        }
+        return (await appService.appsForPartner(partnerId)).map((entry) => ({
           id: entry.id,
           name: entry.name,
           handle: (entry as { handle?: string }).handle,
-        })),
+        }));
+      },
       catalogs: async (partnerId) => {
+        if (!(await moduleState.isEnabledPlatformWide('catalogs'))) return [];
         const page = await new CatalogService(
           new SqlCatalogRepository(executor, partnerId, dialect),
         ).list({});
@@ -2899,6 +2917,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       repository: tenancyRecords,
       modules: () =>
         registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleReleases: (storeId) => moduleState.releasesFor(storeId),
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: async (storeId) => {

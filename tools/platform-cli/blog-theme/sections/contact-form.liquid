@@ -8,7 +8,7 @@
   {%- form 'contact', class: 'form' %}
     {%- if form.type == 'contact' %}{%- assign success = 'forms.contact.success' | t %}{% render 'form-status', form: form, success: success, id: section.id %}{% endif %}
     <p class="field"><label for="{{ section.id }}-name">{{ 'forms.name' | t }} <span class="field__hint">{{ 'forms.optional' | t }}</span></label>
-      <input id="{{ section.id }}-name" type="text" name="name" autocomplete="name"></p>
+      <input id="{{ section.id }}-name" type="text" name="name" autocomplete="name" value="{% if form.type == 'contact' and form.errors %}{{ form.name | escape_once }}{% endif %}"></p>
     <p class="field"><label for="{{ section.id }}-email">{{ 'forms.email' | t }}</label>
       <input id="{{ section.id }}-email" type="email" name="email" autocomplete="email" required value="{% if form.type == 'contact' and form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
     <p class="field"><label for="{{ section.id }}-body">{{ 'forms.message' | t }}</label>

@@ -1,0 +1,19 @@
+{% comment %}
+  Starter theme · snippets/post-card.liquid
+  One post in a list. Parameters: article, heading (h2 or h3).
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<li class="post-card article-card">
+  {%- if article.image %}
+  <a class="post-card-image" href="{{ article.url | escape }}" tabindex="-1" aria-hidden="true">
+    {{ article.image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 640px) 224px, 100vw', loading: 'lazy', width: article.image.width, height: article.image.height, alt: '' }}
+  </a>
+  {%- endif %}
+  <div class="post-card-text">
+    <{{ heading | default: 'h3' }} class="post-card-title" dir="auto"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></{{ heading | default: 'h3' }}>
+    <p class="post-meta">{% render 'date', date: article.published_at %}{% if article.author != blank %} <span>{{ article.author | escape }}</span>{% endif %}</p>
+    {%- assign summary = article.summary | truncatewords: 30, '…' -%}
+    {%- if summary != blank %}<p class="post-card-summary" dir="auto">{{ summary | escape }}</p>{% endif %}
+  </div>
+</li>

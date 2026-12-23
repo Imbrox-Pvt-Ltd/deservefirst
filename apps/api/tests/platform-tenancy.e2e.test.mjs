@@ -162,6 +162,18 @@ describe('finding stores and people', () => {
     assert.equal(back.meta.pagination.hasNextPage, true);
   });
 
+  check('each list says how many there are, on every page of it', async () => {
+    const pagination = async (path) => (await operator.get(path)).body.meta.pagination;
+    for (const [path, one] of [['stores', store.id], ['users', ownerEmail]]) {
+      const all = await pagination(`/platform/${path}?limit=100`);
+      assert.ok(all.totalCount > 1);
+      const first = await pagination(`/platform/${path}?limit=1`);
+      const second = await pagination(`/platform/${path}?limit=1&after=${first.endCursor}`);
+      assert.deepEqual([first.totalCount, second.totalCount], [all.totalCount, all.totalCount]);
+      assert.equal((await pagination(`/platform/${path}?limit=1&query=${one}`)).totalCount, 1);
+    }
+  });
+
   check('a wildcard is a character, and an unknown filter is refused', async () => {
     assert.deepEqual((await operator.get('/platform/stores?query=%25')).body.data, []);
     const refused = await operator.get('/platform/stores?query=plan:gold');

@@ -6,7 +6,7 @@
 {%- assign posts = blog.articles -%}
 {%- assign tags = blog.all_tags -%}
 <div class="wrap blog">
-  <h1>{{ blog.title | escape }}</h1>
+  <h1 dir="auto">{{ blog.title | escape }}</h1>
   {%- if section.settings.show_tags and tags.size > 0 %}
   <nav class="tags" aria-label="{{ 'blog.filter' | t }}">
     <ul>

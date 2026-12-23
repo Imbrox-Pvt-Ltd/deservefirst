@@ -11,9 +11,10 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { apiFetch, refusal } from '../../lib/api';
+import { ApiError, apiFetch, isUnauthenticated, refusal } from '../../lib/api';
 import { saveRelease, type ReleaseEdit } from '../../lib/module-release';
 import type { PlatformStoreRef } from '../../lib/types';
+import { UnreachableError } from '../../lib/unreachable';
 
 /** A failure as the props a screen renders: a catalogue key, or the runtime's words. */
 export interface ReleaseFailure {
@@ -46,6 +47,7 @@ interface PlatformStoreRow {
   readonly id: string;
   readonly name: string;
   readonly handle: string;
+  readonly organizationName: string | null;
 }
 
 function search(query: string, after: string | null): string {
@@ -60,6 +62,20 @@ function nextPage(meta: Awaited<ReturnType<typeof apiFetch>>['meta']): string | 
   return meta.pagination?.hasNextPage ? meta.pagination.endCursor : null;
 }
 
+/** No answer, or none this session may have: drawing the page again would fail too. */
+const unanswered = (cause: unknown) =>
+  cause instanceof UnreachableError || isUnauthenticated(cause);
+
+/** In the words the editor uses, which say that nothing typed has been lost. */
+function saveRefusal(cause: unknown): ReleaseFailure {
+  if (isUnauthenticated(cause)) return { message: 'cms.save.signedOut' };
+  if (cause instanceof UnreachableError) return { message: 'cms.save.unreachable' };
+  if (cause instanceof ApiError && cause.status >= 500 && !cause.reason) {
+    return { message: 'cms.save.serverError' };
+  }
+  return refusal(cause);
+}
+
 export async function saveModuleRelease(
   moduleId: string,
   input: ReleaseEdit,
@@ -70,10 +86,14 @@ export async function saveModuleRelease(
     moduleId,
     input,
   );
-  revalidatePath('/platform', 'layout');
+  // Only what changed is read again. A page that cannot be read replaces the
+  // form with an error, and the edit on it would be gone.
+  if (outcome.ok || (outcome.storesSaved && !unanswered(outcome.cause))) {
+    revalidatePath('/platform', 'layout');
+  }
   if (outcome.ok) return outcome;
   const { cause, ...rest } = outcome;
-  return { ...rest, error: refusal(cause) };
+  return { ...rest, error: saveRefusal(cause) };
 }
 
 /** The stores already on this module's list. */
@@ -103,7 +123,12 @@ export async function findPlatformStores(
     );
     return {
       ok: true,
-      stores: data.map(({ id, name, handle }) => ({ storeId: id, name, handle })),
+      stores: data.map(({ id, name, handle, organizationName }) => ({
+        storeId: id,
+        name,
+        handle,
+        organizationName,
+      })),
       after: nextPage(meta),
     };
   } catch (error) {

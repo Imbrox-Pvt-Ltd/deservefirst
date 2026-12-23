@@ -182,6 +182,30 @@ describe('the media library over HTTP', { skip: !OWN_API_WANTED }, () => {
     }
   });
 
+  test('a file sent as the wrong kind of body is told so', async () => {
+    const send = (type, body) =>
+      fetch(`${BASE}/${V}/files/uploads?name=photo.png`, {
+        method: 'POST', headers: { cookie: a, ...(type ? { 'content-type': type } : {}) }, body,
+      });
+    const form = new FormData();
+    form.append('file', new Blob([png(4, 4)]), 'photo.png');
+    for (const [type, body] of [
+      ['image/png', png(4, 4)], [null, form], ['text/csv', 'a,b'], ['application/json', '{}'],
+      ['application/json', '{"name":"photo.png"}'], ['image/png', Buffer.alloc(5 * 1024 * 1024)],
+    ]) {
+      const refused = await send(type, body);
+      const { errors } = await refused.json();
+      assert.equal(refused.status, 415, `${type}: ${JSON.stringify(errors)}`);
+      assert.equal(errors[0].code, 'validation_failed');
+    }
+    // Not only here: every address reads a body the same way.
+    const elsewhere = await fetch(`${BASE}/${V}/auth/login`, {
+      method: 'POST', headers: { 'content-type': 'image/png' }, body: png(4, 4),
+    });
+    assert.equal(elsewhere.status, 415);
+    assert.equal((await call(a, 'GET', '/limits')).status, 200, 'the connection is still usable');
+  });
+
   test('an SVG is served without its script, under a policy that forbids one', async () => {
     const { data } = await upload('logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="x()"><script>x()</script><path d="M0 0"/></svg>'));
     const served = await fetch(data.url);

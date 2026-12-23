@@ -13,6 +13,8 @@
  * Layer: engine.
  */
 
+import { usableNonce } from '../../domain/csp';
+import { isOwnAsset } from '../../domain/own-scripts';
 import { strftime, toDate } from '../dates';
 import { attributes, escapeHtml, safeUrl, type AttributeValue } from '../markup';
 import { arg, numberArg, stringify, type FilterDefinition, type FilterGroup } from '../types';
@@ -114,9 +116,12 @@ export const htmlFilters: FilterGroup = {
     {
       name: 'script_tag',
       returnsHtml: true,
-      apply: (_context, value) => {
+      apply: (context, value) => {
         const src = safeUrl(stringify(value));
-        return src === '' ? '' : `<script src="${escapeHtml(src)}" defer="defer"></script>`;
+        if (src === '') return '';
+        // Only for the theme's own files: any other address may be typed in a setting.
+        const nonce = isOwnAsset(src, context.assetBaseUrl) ? usableNonce(context.nonce) : null;
+        return `<script src="${escapeHtml(src)}"${nonce ? ` nonce="${nonce}"` : ''} defer="defer"></script>`;
       },
     },
 

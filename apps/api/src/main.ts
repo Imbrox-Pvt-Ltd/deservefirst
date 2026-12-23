@@ -10,7 +10,7 @@
 import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
-import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf } from './core/http';
+import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -24,7 +24,9 @@ import {
   failure,
   GenericReader,
   PagedResult,
+  availabilityForStore,
   moduleAccessFor,
+  partnerModuleAccess,
   paginated,
   ModuleReleaseController,
   modulesBehind,
@@ -322,8 +324,10 @@ async function start(): Promise<void> {
     done(Object.assign(new Error('This address does not take a file.'), { status: 415, code: 'validation_failed' }));
   });
   // Whatever refused it, an upload not read to its end must not block the connection.
-  app.addHook('onSend', async (request) => {
-    if (request.headers['content-type'] === 'application/octet-stream') discardRest(request.raw);
+  app.addHook('onSend', async (request, reply) => {
+    if (request.headers['content-type'] === 'application/octet-stream' || reply.statusCode === 415) {
+      discardRest(request.raw);
+    }
   });
 
   /**
@@ -2533,6 +2537,19 @@ async function start(): Promise<void> {
     return success(members, { requestId: context.requestId });
   });
 
+  /** Which modules the partner area has. Any seat: it says what exists, not what they may do. */
+  app.get(`/${API_VERSION}/partners/:partnerId/module-access`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId } = request.params as { partnerId: string };
+    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    return success(
+      await partnerModuleAccess(platform.registry, (id) => platform.moduleState.isEnabledPlatformWide(id)),
+      { requestId: context.requestId },
+    );
+  });
+
   app.get(`/${API_VERSION}/partners/:partnerId/search`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;
@@ -2973,8 +2990,15 @@ async function start(): Promise<void> {
 
   app.get('/health', async () => ({ status: 'ok', version: API_VERSION }));
 
-  app.get(`/${API_VERSION}/platform/modules`, async (request) => {
-    const meta = { requestId: (await contextFor(request as never)).requestId };
+  /**
+   * Five addresses describe how this install is built: its modules, extension
+   * points, routes, settings and permissions. Nothing that runs before sign-in reads them,
+   * so they ask for a session. The published API description stays open.
+   */
+  app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const meta = { requestId: context.requestId };
     return success(
       platform.registry.all().map((entry) => ({
         id: entry.manifest.id,
@@ -2998,8 +3022,10 @@ async function start(): Promise<void> {
    * this sees that no key accepts partner-tier registration and that their path
    * is Functions, UI extensions, webhooks and metafields.
    */
-  app.get(`/${API_VERSION}/platform/hooks`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/hooks`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.hooks.declared().map((declaration) => ({
         key: declaration.key,
         kind: declaration.kind,
@@ -3007,14 +3033,15 @@ async function start(): Promise<void> {
         tiers: declaration.tiers ?? ['platform'],
         handlers: platform.hooks.handlersFor(declaration.key),
       })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   /** The queryable route registry (§24.2) — every route, and who owns it. */
-  app.get(`/${API_VERSION}/platform/routes`, async (request) =>
-    success(platform.routes, { requestId: (await contextFor(request as never)).requestId }),
-  );
+  app.get(`/${API_VERSION}/platform/routes`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    return context ? success(platform.routes, { requestId: context.requestId }) : reply;
+  });
 
   /** What a store has: released, switched on, and in its plan. */
   const moduleAccess = (storeId: StoreId) =>
@@ -3134,8 +3161,9 @@ async function start(): Promise<void> {
    * **B82-007** was exactly that, four times over, and it took a browser to see
    * it. One request now answers it.
    */
-  app.get(`/${API_VERSION}/platform/permissions`, async (request) => {
-    const context = await contextFor(request as never);
+  app.get(`/${API_VERSION}/platform/permissions`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
     const declared = platform.registry.permissions().map((entry) => ({
       moduleId: entry.moduleId,
       key: entry.item.key,
@@ -3195,12 +3223,14 @@ async function start(): Promise<void> {
     return generateOpenApi(API_VERSION, PUBLIC_API_URL);
   });
 
-  app.get(`/${API_VERSION}/platform/settings`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.registry.settings().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   // --- platform administration ----------------------------------------------
   // The first control: a platform admin turns a module off for every store at
@@ -3823,7 +3853,7 @@ async function start(): Promise<void> {
         platform.registry.all().map(async (entry) => ({
           moduleId: entry.manifest.id,
           label: entry.manifest.label,
-          ...(await platform.moduleState.availability(storeId, entry.manifest.id)),
+          ...availabilityForStore(await platform.moduleState.availability(storeId, entry.manifest.id)),
         })),
       );
       return success(states, { requestId: context.requestId });
@@ -3844,7 +3874,7 @@ async function start(): Promise<void> {
       const { moduleId } = request.params as { moduleId: string };
       const body = request.body as Record<string, unknown>;
       await platform.moduleState.setStoreState(storeId, moduleId, body.enabled === true);
-      return success(await platform.moduleState.availability(storeId, moduleId), {
+      return success(availabilityForStore(await platform.moduleState.availability(storeId, moduleId)), {
         requestId: context.requestId,
       });
     }),
@@ -4152,7 +4182,7 @@ async function start(): Promise<void> {
           const payload = await route.handle({
             params: (request.params ?? {}) as Record<string, string>,
             body: (route.streams ? {} : (request.body ?? {})) as Record<string, unknown>,
-            ...(route.streams ? { stream: (request.body ?? []) as AsyncIterable<Buffer> } : {}),
+            ...(route.streams ? { stream: streamedBody(request.body) } : {}),
             query: new URL(request.url, 'http://internal').searchParams,
             context,
             storeId: context.storeId as StoreId,

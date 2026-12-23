@@ -48,8 +48,9 @@ const SECTIONS: NavSection[] = [
   {
     id: 'primary',
     label: null,
-    items: OPERATOR_DESTINATIONS.map(({ id, labelKey, path, permission }) => ({
+    items: OPERATOR_DESTINATIONS.map(({ id, icon, labelKey, path, permission }) => ({
       id,
+      icon,
       label: labelKey,
       labelKey,
       path,
@@ -79,8 +80,6 @@ function OperatorFrame({ children }: { children: ReactNode }) {
       brandName={branding.platformName}
       release={branding.release}
       sections={SECTIONS}
-      settingsPath="/platform/modules"
-      settingsSelected={false}
       pathname={pathname}
       homePath="/platform"
       // The platform stands where a store would. It is the thing being

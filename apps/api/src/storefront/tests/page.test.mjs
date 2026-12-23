@@ -90,7 +90,7 @@ const product = productDrop(
 // ------------------------------------------------------------ a real page
 
 test('a JSON template renders its sections into the layout', async () => {
-  const renderer = new PageRenderer(engine, source);
+  const renderer = new PageRenderer(engine, source, { foreignWrapper: true });
   const page = await renderer.render({
     pageType: 'product',
     scope: { product, page_title: 'Linen Shirt' },
@@ -122,7 +122,7 @@ test('a section schema class lands on the wrapper, and tag null emits none', asy
       `<p>Hero</p>{% schema %}{"name":"Hero","class":"section-overlay-header"}{% endschema %}`,
     'sections/bare.liquid': `<p>Bare</p>{% schema %}{"name":"Bare","tag":null}{% endschema %}`,
   });
-  const page = await new PageRenderer(createThemeEngine(defaultContext(), { source: wrapped }), wrapped)
+  const page = await new PageRenderer(createThemeEngine(defaultContext(), { source: wrapped }), wrapped, { foreignWrapper: true })
     .render({ pageType: 'index', scope: {} });
 
   assert.match(
