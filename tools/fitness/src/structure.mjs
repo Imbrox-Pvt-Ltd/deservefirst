@@ -8,7 +8,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 import { violation } from './context.mjs';
 
@@ -173,6 +173,85 @@ export const runtimeIsPinned = {
       );
     }
 
+    return violations;
+  },
+};
+
+/**
+ * Directories the source walker already refuses to enter. A `.d.ts` under
+ * `dist/` is what `tsc` is supposed to emit; one under `node_modules/` is
+ * somebody else's package. Neither is a second copy of OUR source.
+ */
+const DECLARATION_WALK_SKIP = new Set([
+  'node_modules', 'dist', '.next', '.git', 'coverage',
+  'out', 'recording', 'REQUIREMENT', 'PLAN', '.claude',
+]);
+
+const SOURCE_SIBLINGS = ['.ts', '.tsx', '.mts', '.cts'];
+
+/**
+ * A `.d.ts` sitting beside the `.ts` it describes is a second copy of a type.
+ *
+ * **B82-012.** Eleven declaration files were committed next to
+ * `packages/contracts/src/*.ts` in Phase 0 and never updated. `tsc` compiles
+ * the `.ts`, so the build stayed green while `module-manifest.d.ts` was
+ * missing `labelKey`, `surface` and `parentId` and carried a narrower
+ * `section` union than the live source. Harmless only for as long as nothing
+ * resolved the `.d.ts` first — and a live trap the moment something did,
+ * which is exactly what moving navigation into this package (B82-013) made
+ * more likely.
+ *
+ * The files themselves were deleted with B82-008. Deleting them once is not
+ * a law: the next `tsc --declaration` run from the wrong directory, or a
+ * well-meaning "I'll just commit the types", puts the stale copy back. This
+ * rule is the law. Ambient declarations with no sibling source — Next's
+ * `next-env.d.ts` is the one in this tree — are left alone, because they
+ * are not a second copy of a file we wrote.
+ */
+export const noDeclarationBesideSource = {
+  name: 'no-declaration-beside-source',
+  description: 'A .d.ts does not sit beside the .ts it describes (B82-012)',
+  run(_sources, rootDir) {
+    const violations = [];
+    if (!rootDir || !existsSync(rootDir)) return violations;
+
+    const visit = (dir) => {
+      let entries;
+      try {
+        entries = readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+
+      const names = new Set(entries.map((entry) => entry.name));
+
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          if (DECLARATION_WALK_SKIP.has(entry.name)) continue;
+          visit(join(dir, entry.name));
+          continue;
+        }
+        if (!entry.isFile() || !entry.name.endsWith('.d.ts')) continue;
+
+        const stem = entry.name.slice(0, -'.d.ts'.length);
+        const sibling = SOURCE_SIBLINGS.map((ext) => `${stem}${ext}`).find((name) => names.has(name));
+        if (!sibling) continue;
+
+        const file = relative(rootDir, join(dir, entry.name)).split(sep).join('/');
+        violations.push(
+          violation(
+            file,
+            1,
+            'no-declaration-beside-source',
+            `sits beside ${sibling} — a declaration file next to the source it describes ` +
+              'is a second copy of the type, and the copy is the one that goes stale (B82-012). ' +
+              'Delete the .d.ts; tsc emits declarations into dist/.',
+          ),
+        );
+      }
+    };
+
+    visit(rootDir);
     return violations;
   },
 };
