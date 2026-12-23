@@ -59,6 +59,8 @@ const TYPE_KEYS: Readonly<Record<string, string>> = {
   cart: 'cart',
   blog: 'blog',
   article: 'article',
+  metaobject: 'entry',
+  'metaobject-list': 'entryList',
   search: 'search',
   password: 'password',
   '404': 'notFound',
@@ -70,7 +72,8 @@ export function readTemplatePath(path: string): {
   readonly suffix: string | null;
   readonly code: boolean;
 } {
-  const file = path.replace(/^templates\//, '');
+  // A content type's own template is an alternate of the one for every type.
+  const file = path.replace(/^templates\//, '').replace(/^(metaobject(?:-list)?)\//, '$1.');
   const [type = '', ...rest] = file.replace(/\.(json|liquid)$/, '').split('.');
   return { type, suffix: rest.length ? rest.join('.') : null, code: file.endsWith('.liquid') };
 }
@@ -91,7 +94,7 @@ export function templateLabel(t: Translator, path: string, all: readonly string[
     return read.type === type && read.suffix !== null;
   });
   const name = suffix
-    ? t('themes.editor.template.alternate', { type: kind, name: suffix.replace(/-/g, ' ') })
+    ? t('themes.editor.template.alternate', { type: kind, name: suffix.replace(/[-_.]/g, ' ') })
     : alternates
       ? t('themes.editor.template.default', { type: kind })
       : kind;

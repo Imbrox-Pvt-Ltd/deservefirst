@@ -24,6 +24,8 @@ import {
   planPublish,
   planRollback,
   PublishError,
+  suffixOf,
+  templateNameOf,
   type PreflightResult,
   type RoleChange,
   type ThemeFile,
@@ -114,10 +116,10 @@ export class PublishService {
 
     for (const file of files) {
       if (!file.path.startsWith('templates/')) continue;
-      const { pageType, suffix } = pageOf(file.path);
+      const { pageType, suffix, type } = pageOf(file.path);
 
       try {
-        const page = await renderer.render({ pageType, suffix, scope: previewScope() });
+        const page = await renderer.render({ pageType, suffix, type, scope: previewScope() });
         results.push({
           template: file.path,
           error: page.templatePath ? null : 'the theme has no template for this page',
@@ -388,9 +390,9 @@ export class PublishService {
 }
 
 /** `templates/product.wholesale.json` → `product`, `wholesale`. */
-function pageOf(path: string): { pageType: never; suffix: string | null } {
-  const [pageType, suffix] = path.replace(/^templates\//, '').replace(/\.(json|liquid)$/, '').split('.');
-  return { pageType: (pageType ?? 'index') as never, suffix: suffix ?? null };
+function pageOf(path: string): { pageType: never; suffix: string | null; type: string | null } {
+  const type = /^templates\/metaobject(?:-list)?\/([^./]+)/.exec(path)?.[1] ?? null;
+  return { pageType: (templateNameOf(path) || 'index') as never, suffix: suffixOf(path), type };
 }
 
 /** Everything that is markup or data. The rest is bytes, and stays bytes. */
