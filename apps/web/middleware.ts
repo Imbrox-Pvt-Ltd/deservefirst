@@ -26,6 +26,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { SESSION_COOKIE, signInUrl } from './lib/auth-entry';
 import { canonicalFor } from './lib/legacy-paths';
+import { verdictOn } from './lib/own-requests';
 
 /**
  * Prefixes that require somebody signed in.
@@ -93,6 +94,10 @@ function origin(request: NextRequest): string {
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  const verdict = verdictOn({ method: request.method, pathname, headers: request.headers });
+  if (verdict === 'refused') return new NextResponse(null, { status: 403 });
+  if (verdict === 'home') return NextResponse.redirect(new URL('/', origin(request)));
 
   /**
    * A moved admin path is canonicalised BEFORE the auth gate, deliberately.

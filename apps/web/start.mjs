@@ -79,6 +79,9 @@ const child = spawn(
     env: {
       ...process.env,
       API_URL: apiUrl,
+      // Whose pages may send a write here. See lib/own-requests.ts.
+      WEB_PUBLIC_URL: process.env.WEB_PUBLIC_URL ?? file.WEB_PUBLIC_URL ?? `http://localhost:${port}`,
+      DF_ADMIN_ORIGIN: process.env.DF_ADMIN_ORIGIN ?? file.DF_ADMIN_ORIGIN ?? '',
       PORT: String(port),
       ...(loopback
         ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --dns-result-order=ipv4first`.trim() }

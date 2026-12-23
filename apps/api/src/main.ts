@@ -7,7 +7,7 @@
  * Layer: transport.
  */
 
-import { listenHost, platformEnv } from '@deservefirst/config';
+import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 
 import { discardRest } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
@@ -730,6 +730,37 @@ async function start(): Promise<void> {
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
     await reply.status(response.status).send(response.body);
+  });
+
+  /**
+   * A web page may write here only if it is one of ours.
+   *
+   * `SameSite=Lax` does not cover this: a store under the same parent domain is
+   * the same site, so its theme could post a form here with the session cookie.
+   *
+   * An app's token is exempt. A browser never adds one by itself.
+   */
+  const ownOrigins = adminOrigins(process.env);
+  app.addHook('onRequest', async (request, reply) => {
+    if (isStorefrontHost(String(request.headers.host ?? ''))) return;
+    if (/^Bearer\s/i.test(request.headers.authorization ?? '')) return;
+
+    const { origin, cookie, 'sec-fetch-site': fetchSite, 'content-type': type } = request.headers;
+    if (!isOwnWrite({ method: request.method, origin, fetchSite: fetchSite as string | undefined }, ownOrigins)) {
+      return reply.status(403).send(
+        failure([apiError('forbidden', 'Not allowed', 'A page on another website sent this request.')], {
+          requestId: request.id,
+        }),
+      );
+    }
+    // The types an HTML form can send are the ones a browser sends without asking first.
+    if (cookieFrom(cookie ?? null) && type && !/^application\/(json|octet-stream)\s*(;|$)/i.test(type)) {
+      return reply.status(415).send(
+        failure([apiError('validation_failed', 'Unsupported type', 'Send this request as application/json.')], {
+          requestId: request.id,
+        }),
+      );
+    }
   });
 
   /**
