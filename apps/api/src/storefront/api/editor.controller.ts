@@ -18,6 +18,7 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
+import { leftOpen } from '../../core/http/streamed-body';
 import {
   isSearchableType,
   THEME_SETTINGS_PATH,
@@ -265,33 +266,23 @@ export function editorController(services: EditorServices): ModuleController {
        * permission — `store.themes.manage` already means "decide what this
        * store's storefront is made of", and installing is the first step of it.
        *
-       * The archive arrives base64-encoded in JSON, matching how a function's
-       * wasm is deployed. Multipart would be leaner on the wire and would mean
-       * a second body parser for one endpoint; a theme is a few megabytes, and
-       * the third of it that base64 adds is not what makes this slow.
+       * The archive is the request body and its name travels in the address, as
+       * an upload to the file library does. It was base64 inside JSON, which
+       * needed a third more on the wire and three copies of it in memory.
        */
       method: 'POST',
       path: '/editor/themes',
       permission: 'store.themes.manage',
-      /**
-       * The one route on the platform that receives a file.
-       *
-       * 70 MB of JSON carries a 50 MB archive once base64 is accounted for, with
-       * room for the refusal to be ours: a body the transport turns away never
-       * reaches the message that names the limit. The archive is bounded
-       * twice on purpose: this stops a body arriving, and the reader stops one
-       * that declares more than it sent.
-       */
-      bodyLimit: 70 * 1024 * 1024,
-      handle: async (request: RouteRequest) => {
-        const encoded = request.body.archiveBase64;
-        return installThemeArchive(
+      streams: true,
+      // Counted as it arrives, so the refusal is ours and names the limit.
+      bodyLimit: Number.MAX_SAFE_INTEGER,
+      handle: async (request: RouteRequest) =>
+        installThemeArchive(
           services,
           request.storeId,
-          Buffer.from(typeof encoded === 'string' ? encoded : '', 'base64'),
-          request.body.name ? String(request.body.name) : undefined,
-        );
-      },
+          leftOpen(request.stream),
+          request.query.get('name') ?? undefined,
+        ),
     },
 
     {

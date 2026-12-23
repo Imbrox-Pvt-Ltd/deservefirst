@@ -74,7 +74,7 @@ test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED
   });
 
   await t.test('when an archive unpacks to a hundred megabytes', async () => {
-    const send = (files) => admin('POST', '/storefront/editor/themes', { archiveBase64: files, name: 'Big' });
+    const send = (files) => admin('POST', '/storefront/editor/themes?name=Big', files);
     // Every byte is decoded, searched and hashed. An eighth of that in the archive.
     const line = Array.from({ length: 200_000 }, () => (Math.random() < 0.5 ? 'a' : 'b')).join('');
     const heavy = archive(Object.fromEntries(

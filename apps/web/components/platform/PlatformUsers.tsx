@@ -15,6 +15,8 @@ import type { Connection } from '@deservefirst/contracts';
 import { Badge, BlockStack, Button, InlineStack, Link, ListScreen, Text, enumLabel } from '@deservefirst/ui';
 
 import type { PlatformUserDto, PlatformUserStatus } from '../../lib/platform-tenancy';
+import type { SignupPolicy } from '../../lib/sign-in-methods';
+import { SignupPolicyDialog } from './SignupPolicyDialog';
 import { SuspensionDialog, type SuspensionTarget } from './SuspensionDialog';
 import { useOperatorList } from './use-operator-list';
 
@@ -27,17 +29,20 @@ const TONE: Record<PlatformUserStatus, 'success' | 'critical' | undefined> = {
 export function PlatformUsers({
   connection,
   canManage,
+  signupPolicy,
 }: {
   connection: Connection<PlatformUserDto>;
   canManage: boolean;
+  signupPolicy: SignupPolicy;
 }) {
   const { t, state, filterChoices } = useOperatorList('platform.userStatus', [
     'active', 'suspended', 'closed',
   ]);
   const [target, setTarget] = useState<SuspensionTarget | null>(null);
+  const [choosing, setChoosing] = useState(false);
 
   const actionFor = (row: PlatformUserDto) => {
-    if (row.isYou) return <Text as="span" tone="subdued">{t('platform.users.you')}</Text>;
+    if (row.isYou) return <Link url="/account">{t('platform.users.you')}</Link>;
     if (!canManage || row.status === 'closed') return null;
     const suspend = row.status === 'active';
     return (
@@ -65,6 +70,12 @@ export function PlatformUsers({
         views={[]}
         state={state}
         filterChoices={filterChoices}
+        // The button is also where the present answer is read.
+        secondaryActions={
+          canManage
+            ? [{ label: t(`platform.signup.now.${signupPolicy}`), onAction: () => setChoosing(true) }]
+            : []
+        }
         columns={[
           {
             id: 'email',
@@ -120,6 +131,7 @@ export function PlatformUsers({
           { id: 'action', title: t('platform.column.action'), render: actionFor },
         ]}
       />
+      {choosing ? <SignupPolicyDialog current={signupPolicy} onClose={() => setChoosing(false)} /> : null}
       {target ? <SuspensionDialog target={target} onClose={() => setTarget(null)} /> : null}
     </>
   );

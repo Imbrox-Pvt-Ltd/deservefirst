@@ -8,13 +8,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ROOT } from '../../../apps/api/tests/stack.mjs';
-import { checkSettings, inspectDeployment, runDeploymentDoctor, sameSite } from '../src/deployment-doctor.mjs';
+import { checkFolder, checkSettings, inspectDeployment, runDeploymentDoctor, sameSite } from '../src/deployment-doctor.mjs';
 import { migrate } from '../src/migrate.mjs';
 
 const require = createRequire(import.meta.url);
@@ -137,6 +139,21 @@ test('a mail server that starts in the clear is not spoken to in TLS', async (t)
   assert.equal(found.find((entry) => entry.subject === 'Mail server').level, 'ok');
 });
 
+test('the folder uploads wait in must be writable and hold the largest video', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'doctor-spool-'));
+  t.after(async () => { await chmod(folder, 0o700); await rm(folder, { recursive: true }); });
+  const look = async (needs) => (await checkFolder('Waiting', folder, { root: ROOT, inside: 'STORAGE_SPOOL_DIR', needs }))[0];
+  assert.equal((await look(1)).level, 'ok');
+  const full = await look(Number.MAX_SAFE_INTEGER);
+  assert.equal(full.level, 'warning');
+  assert.match(full.detail, /MB free on that disk, and one file may be/);
+
+  await chmod(folder, 0o500);
+  assert.equal((await look(1)).level, 'problem');
+  const said = (await inspectDeployment(ROOT, { ...nowhere, STORAGE_SPOOL_DIR: folder })).find((entry) => entry.subject === 'Arriving videos');
+  assert.equal(said.level, 'problem', 'and the whole check asks about it');
+});
+
 test('the database is read and left as it was', { skip: process.env.DATABASE_URL ? false : 'set DATABASE_URL' }, async (t) => {
   const { createMysqlPool } = require(join(ROOT, 'apps/api/dist/core/database/mysql-executor.js'));
   const address = new URL(process.env.DATABASE_URL);
@@ -165,6 +182,9 @@ test('the database is read and left as it was', { skip: process.env.DATABASE_URL
   await migrate(ROOT, { url });
   assert.match(await says('Migrations'), /^ok All/);
   assert.match(await says('Operators'), /^warning None yet/);
+  assert.match(await says('New accounts'), /^warning Anyone /);
+  await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', ['set_1', 'auth.signup', 'auth.signup', '{"v":"invited"}']);
+  assert.match(await says('New accounts'), /^ok Invited people only/);
   assert.equal(await says('Accounts'), '');
   await pool.query("INSERT INTO `users` (`id`, `email`) VALUES ('u1', 'dev@acme.test')");
   assert.match(await says('Accounts'), /^problem /);

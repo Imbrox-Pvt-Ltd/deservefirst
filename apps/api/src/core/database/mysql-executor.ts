@@ -8,6 +8,7 @@
  */
 
 import type { GuardableExecutor } from '../tenant-context/query-guard';
+import { reached } from './database-unavailable';
 
 /** One connection, checked out of the pool for the length of a transaction. */
 export interface MysqlConnection {
@@ -69,15 +70,20 @@ export class MysqlExecutor implements GuardableExecutor {
    * failing.
    */
   async begin(): Promise<TransactionalExecutor> {
-    const connection = await this.options.pool.getConnection();
-    await connection.beginTransaction();
+    const connection = await reached(this.options.pool.getConnection());
+    try {
+      await reached(connection.beginTransaction());
+    } catch (error) {
+      connection.release();
+      throw error;
+    }
 
     let settled = false;
     const finish = async (how: 'commit' | 'rollback'): Promise<void> => {
       if (settled) return;
       settled = true;
       try {
-        await connection[how]();
+        await reached(connection[how]());
       } finally {
         connection.release();
       }
@@ -88,11 +94,11 @@ export class MysqlExecutor implements GuardableExecutor {
         sql: string,
         parameters: readonly unknown[] = [],
       ): Promise<T[]> => {
-        const [rows] = await connection.query(sql, parameters);
+        const [rows] = await reached(connection.query(sql, parameters));
         return Array.isArray(rows) ? (rows as T[]) : [];
       },
       execute: async (sql: string, parameters: readonly unknown[] = []): Promise<WriteResult> => {
-        const [result] = await connection.query(sql, parameters);
+        const [result] = await reached(connection.query(sql, parameters));
         const header = result as { affectedRows?: number } | undefined;
         return { affectedRows: Number(header?.affectedRows ?? 0) };
       },
@@ -108,7 +114,7 @@ export class MysqlExecutor implements GuardableExecutor {
    * the loser expected to see.
    */
   async execute(sql: string, parameters: readonly unknown[] = []): Promise<WriteResult> {
-    const [result] = await this.options.pool.query(sql, parameters);
+    const [result] = await reached(this.options.pool.query(sql, parameters));
     const header = result as { affectedRows?: number } | undefined;
     return { affectedRows: Number(header?.affectedRows ?? 0) };
   }
@@ -118,7 +124,7 @@ export class MysqlExecutor implements GuardableExecutor {
     parameters: readonly unknown[] = [],
   ): Promise<T[]> {
     const startedAt = Date.now();
-    const [rows] = await this.options.pool.query(sql, parameters);
+    const [rows] = await reached(this.options.pool.query(sql, parameters));
     const result = Array.isArray(rows) ? (rows as T[]) : [];
 
     this.options.onQuery?.({
@@ -150,7 +156,9 @@ export async function createMysqlPool(url: string): Promise<MysqlPool> {
     password: decodeURIComponent(parsed.password),
     database: parsed.pathname.replace(/^\//, ''),
     waitForConnections: true,
-    connectionLimit: 10,
+    // Smaller for a test run only: many suites start an API of their own, and
+    // together they would ask one server for more than it has.
+    connectionLimit: Number(process.env.DF_TEST_DB_CONNECTIONS) || 10,
     // Money is stored as an exact integer string; letting the driver coerce
     // BIGINT to a JS number would silently lose precision above 2^53.
     supportBigNumbers: true,

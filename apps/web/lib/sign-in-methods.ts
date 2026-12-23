@@ -20,6 +20,8 @@ const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
 export type SignInSurface = 'login' | 'signup';
 export type FlowIntent = 'store' | 'partner';
+/** Who may create an account. An operator decides; see `/platform/users`. */
+export type SignupPolicy = 'anyone' | 'invited';
 
 export interface SignInMethod {
   readonly id: string;
@@ -44,20 +46,25 @@ export interface SignInMethod {
   readonly startUrl?: string;
 }
 
-export async function signInMethods(
-  surface: SignInSurface,
-  intent: FlowIntent,
-): Promise<readonly SignInMethod[]> {
+export interface SignInOffer {
+  readonly methods: readonly SignInMethod[];
+  /** Only what the screens say. The API refuses a sign-up whatever this was. */
+  readonly accounts: SignupPolicy;
+}
+
+const NOTHING: SignInOffer = { methods: [], accounts: 'anyone' };
+
+export async function signInOffer(surface: SignInSurface, intent: FlowIntent): Promise<SignInOffer> {
   try {
     const response = await fetch(
       `${BASE_URL}/${API_VERSION}/auth/methods?surface=${surface}&intent=${intent}`,
       { cache: 'no-store', headers: await visitorHeaders() },
     );
-    if (!response.ok) return [];
+    if (!response.ok) return NOTHING;
 
     const body = await response.json();
-    return (body?.data?.methods ?? []) as readonly SignInMethod[];
+    return { methods: body?.data?.methods ?? [], accounts: body?.data?.accounts === 'invited' ? 'invited' : 'anyone' };
   } catch {
-    return [];
+    return NOTHING;
   }
 }

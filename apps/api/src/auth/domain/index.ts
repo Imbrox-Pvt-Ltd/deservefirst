@@ -19,4 +19,5 @@ export * from './store-profile';
 export * from './platform-tenancy';
 export * from './refusal';
 export * from './account';
+export * from './signup-policy';
 export * from './store-access';

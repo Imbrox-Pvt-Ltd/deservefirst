@@ -17,6 +17,8 @@
 
 import { BlockStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
+import { ContentTypesNote } from './ContentTypesNote';
+
 export function CustomDataSettings({
   handle,
   definitionCount,
@@ -29,6 +31,7 @@ export function CustomDataSettings({
   return (
     <SettingsCard title={t('page.customData')}>
       <BlockStack gap="300">
+        <ContentTypesNote />
         <Text as="p" tone="subdued" variant="bodySm">
           {t('settings.customData.lead')}
         </Text>
