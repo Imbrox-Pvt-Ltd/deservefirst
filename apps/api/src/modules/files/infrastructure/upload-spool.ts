@@ -8,7 +8,9 @@
  * this size is a second gigabyte.
  *
  * Stops while the disk still has room for the rest of the platform. Whatever a
- * crash left behind is swept by the next upload. Layer: infrastructure.
+ * crash left behind is swept by the next upload.
+ * Scope: platform; an upload belongs to no store until it is accepted.
+ * Layer: infrastructure.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
