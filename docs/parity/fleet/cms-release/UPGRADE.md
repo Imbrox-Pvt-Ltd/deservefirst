@@ -61,8 +61,9 @@ about since is public again, and one an operator switched off stays off.
   words and gains the missing ones.
 
   Until it is run, an older starter copy shows an empty Cart link even where
-  selling is off. An unedited Folio home page loses its newsletter form, because
-  nothing sends posts by email; a merchant can add the section back.
+  selling is off. An unedited Folio home page loses its email sign-up, because
+  nothing sends posts by email. A merchant can add the section back, and its
+  words now say what it does: the address joins the contact messages.
 
   **Comments become visible.** The older copies had no comment form. After the
   update, every blog whose comments are open or moderated shows one. The report
