@@ -19,7 +19,27 @@ export interface Blog {
   readonly handle: string;
   /** Merchants moderate comments elsewhere; this records the policy only. */
   readonly commentPolicy: 'closed' | 'moderated' | 'open';
+  /** Which alternative `blog.{suffix}` template renders it. Null for the default. */
+  readonly templateSuffix?: string | null;
+  readonly createdAt?: Date | null;
+  readonly updatedAt?: Date | null;
   readonly version: number;
+}
+
+/**
+ * A post's image: a file from the store's library, plus how THIS post
+ * describes it.
+ *
+ * The address is copied onto the post when the image is chosen, as a product's
+ * image is, so a page of posts renders without asking the files module for
+ * each one.
+ */
+export interface PostImage {
+  readonly fileId: string;
+  readonly url: string;
+  readonly alt: string;
+  readonly width: number | null;
+  readonly height: number | null;
 }
 
 export interface BlogPost {
@@ -29,7 +49,16 @@ export interface BlogPost {
   readonly handle: string;
   readonly body: string;
   readonly excerpt: string | null;
+  /** The byline as readers see it. Text, so it survives the person leaving. */
   readonly author: string | null;
+  /** The staff account behind the byline, when there is one. */
+  readonly authorUserId?: string | null;
+  readonly image?: PostImage | null;
+  readonly templateSuffix?: string | null;
+  /** When readers were told it is public; null while it still has to be. */
+  readonly announcedAt?: Date | null;
+  readonly createdAt?: Date | null;
+  readonly updatedAt?: Date | null;
   readonly status: PostStatus;
   /**
    * When it goes live. May be in the future, which is what scheduling IS —
@@ -47,8 +76,21 @@ export function assertBlogValid(blog: Blog): void {
   }
 }
 
+/** What a title and a byline may hold, which is what their columns hold. */
+export const POST_TEXT_MAX = 255;
+
 export function assertPostValid(post: BlogPost): void {
   if (post.title.trim().length === 0) throw new ContentInvariantError('title', 'is required');
+  for (const field of ['title', 'author'] as const) {
+    if ((post[field] ?? '').length > POST_TEXT_MAX) {
+      throw new ContentInvariantError(
+        field,
+        `must be ${POST_TEXT_MAX} characters or fewer`,
+        field === 'title' ? 'blog.title.tooLong' : undefined,
+        { max: POST_TEXT_MAX },
+      );
+    }
+  }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(post.handle)) {
     throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens');
   }

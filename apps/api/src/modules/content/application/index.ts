@@ -48,6 +48,8 @@ import {
   type Page,
 } from '../domain';
 
+import { CONTENT_EVENTS } from '../events';
+
 export interface PageRepository {
   findById(id: string): Promise<Page | null>;
   takenHandles(prefix: string): Promise<ReadonlySet<string>>;
@@ -140,8 +142,8 @@ export interface PageRevisionPort {
 export class PageRevisionNotFoundError extends Error {
   readonly status = 404;
   readonly code = 'not_found';
-  constructor(revisionId: string) {
-    super(`No saved version "${revisionId}" for this page.`);
+  constructor(revisionId: string, what: 'page' | 'post' = 'page') {
+    super(`No saved version "${revisionId}" for this ${what}.`);
     this.name = 'PageRevisionNotFoundError';
   }
 }
@@ -502,6 +504,7 @@ export class PageService {
         changes,
       });
     }
+    await this.announceEdit(saved);
     return { ...saved, removedFromBody };
   }
 
@@ -576,7 +579,13 @@ export class PageService {
       message: `page "${saved.title}" restored to version ${revision.pageVersion}`,
       changes: [{ field: 'body', from: page.body, to: saved.body }],
     });
+    await this.announceEdit(saved);
     return saved;
+  }
+
+  /** A cached copy of a published page is wrong the moment it is edited. */
+  private async announceEdit(page: Page): Promise<void> {
+    await this.toolkit.emit(CONTENT_EVENTS.pageUpdated, { pageId: page.id, handle: page.handle });
   }
 
   /**
@@ -710,8 +719,12 @@ export class PageService {
   }
 
   async delete(id: string): Promise<void> {
-    await this.get(id);
+    const page = await this.get(id);
     await this.repository.softDelete(id);
+    // Unpublishing is what a reader sees happen, so that is what is announced.
+    if (page.status === 'published') {
+      await this.toolkit.emit(CONTENT_EVENTS.pageUnpublished, { pageId: id, handle: page.handle });
+    }
   }
 }
 
@@ -1127,3 +1140,4 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './menu-blog-service';
+export * from './blog-post-service';

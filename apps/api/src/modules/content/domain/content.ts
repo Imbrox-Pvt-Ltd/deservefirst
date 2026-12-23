@@ -38,7 +38,19 @@ export interface Page {
 export type ContentRefusal =
   | 'blog.title.required'
   | 'blog.title.tooLong'
-  | 'blog.handle.taken';
+  | 'blog.handle.taken'
+  | 'blog.commentPolicy.unknown'
+  | 'blog.move.sameBlog'
+  | 'content.templateSuffix.invalid'
+  | 'content.publishDate.invalid'
+  | 'blogPost.blog.missing'
+  | 'blogPost.author.unknown'
+  | 'blogPost.image.unknown'
+  | 'blogPost.tag.tooLong'
+  | 'blogPost.tags.tooMany'
+  | 'blogPost.bulk.action'
+  | 'blogPost.bulk.size'
+  | 'blogPost.visibility.unknown';
 
 /** Values a catalogue interpolates into the message for a refusal. */
 export type ContentRefusalParams = Readonly<Record<string, string | number>>;

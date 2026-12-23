@@ -264,10 +264,18 @@ export const blogResource: ResourceDefinition = {
     { name: 'title', type: 'string', required: true, filterable: true, sortable: true, searchable: true, translatable: true },
     { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true, translatable: true },
     { name: 'commentPolicy', type: 'enum', values: ['closed', 'moderated', 'open'], filterable: true },
+    { name: 'templateSuffix', type: 'string', filterable: true },
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
-  api: { graphql: true, rest: true, visibility: 'public' },
+  /**
+   * No generic REST list: this module's own controller serves these paths.
+   *
+   * The generic reader returns a row, and a row is not the whole record — tags,
+   * the search listing and the image live beside it, and filtering by a tag is
+   * a question about another table. Same decision, same reason, as files.
+   */
+  api: { graphql: true, rest: false, visibility: 'public' },
   /**
    * No screens of its own.
    *
@@ -275,7 +283,8 @@ export const blogResource: ResourceDefinition = {
    * and the blog they sit in is a field on the post. Declaring list/detail here
    * would put a screen in the admin that the reference product does not have,
    * which is the drift that turns "matches the reference" into "similar to it".
-   * It keeps its REST surface, because an app importing posts needs it.
+   * Its REST surface is this module's controller, because an app importing
+   * posts needs one.
    */
   screens: [],
   columns: [
@@ -298,7 +307,16 @@ export const blogPostResource: ResourceDefinition = {
     { name: 'handle', type: 'handle', indexed: true, filterable: true, translatable: true },
     { name: 'body', type: 'richtext', searchable: true, translatable: true },
     { name: 'excerpt', type: 'text', translatable: true },
-    { name: 'author', type: 'string', filterable: true },
+    { name: 'author', type: 'string', filterable: true, sortable: true },
+    /** The staff account behind the byline. The name is kept as text beside it. */
+    { name: 'authorUserId', type: 'string', filterable: true },
+    /** The library file, and what a page needs to draw it without a second read. */
+    { name: 'imageFileId', type: 'string' },
+    { name: 'imageUrl', type: 'text' },
+    { name: 'imageAlt', type: 'text' },
+    { name: 'imageWidth', type: 'integer' },
+    { name: 'imageHeight', type: 'integer' },
+    { name: 'templateSuffix', type: 'string', filterable: true },
     { name: 'status', type: 'enum', values: ['draft', 'published'], filterable: true, sortable: true },
     // Sortable and filterable because "scheduled" is a view over this, not a
     // separate status — see `isVisible`.
@@ -313,15 +331,62 @@ export const blogPostResource: ResourceDefinition = {
      * behaviour is how they come to disagree, so this one is the one that
      * stays.
      */
+    /**
+     * When the platform noticed this post had become public.
+     *
+     * NOT a second schedule. `publishedAt` alone decides what a reader sees;
+     * this records that the event was sent, so a scheduled post announces
+     * itself — and clears the cached blog page — exactly once.
+     */
+    { name: 'announcedAt', type: 'datetime', visibility: 'internal' },
     { name: 'createdAt', type: 'datetime', sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
-  api: { graphql: true, rest: true, visibility: 'public' },
+  /**
+   * No generic REST list: this module's own controller serves these paths.
+   *
+   * The generic reader returns a row, and a row is not the whole record — tags,
+   * the search listing and the image live beside it, and filtering by a tag is
+   * a question about another table. Same decision, same reason, as files.
+   */
+  api: { graphql: true, rest: false, visibility: 'public' },
   screens: ['list', 'detail', 'create'],
   columns: [
     { field: 'title', label: 'Title', defaultVisible: true, position: 0 },
     { field: 'status', label: 'Visibility', defaultVisible: true, position: 1 },
     { field: 'publishedAt', label: 'Published', defaultVisible: true, position: 2 },
   ],
+  permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
+};
+
+/**
+ * A saved version of a post's content — the page's design, one entity along.
+ *
+ * It carries the excerpt as well, because a post's excerpt is wording a
+ * merchant writes and would want back. It does not carry the handle, the blog
+ * or the visibility, so restoring old words can neither move a URL nor publish
+ * a post that has been taken down.
+ */
+export const blogPostRevisionResource: ResourceDefinition = {
+  name: 'BlogPostRevision',
+  entity: 'BlogPostRevision',
+  pluralName: 'BlogPostRevisions',
+  urlSegment: 'blog-post-revisions',
+  aggregateRoot: 'BlogPostRevision',
+  fields: [
+    { name: 'id', type: 'id' },
+    { name: 'postId', type: 'string', required: true, indexed: true, filterable: true },
+    { name: 'postVersion', type: 'integer', required: true, sortable: true },
+    { name: 'title', type: 'string', required: true },
+    { name: 'body', type: 'richtext' },
+    { name: 'excerpt', type: 'text' },
+    { name: 'authorName', type: 'string' },
+    { name: 'reason', type: 'enum', values: ['saved', 'restored'], required: true, filterable: true },
+    { name: 'restoredFromVersion', type: 'integer' },
+    { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
+  ],
+  api: { graphql: false, rest: false, visibility: 'internal' },
+  screens: [],
   permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
 };

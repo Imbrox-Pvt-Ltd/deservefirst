@@ -204,7 +204,7 @@ test('a page whose versions cannot be written still saves', async () => {
       list: async () => ({ nodes: [], pageInfo: {} }),
       dueForPublish: async () => [],
     },
-    { newId: () => 'x', slugify: (v) => v, disambiguate: (v) => v, recordTimeline: async () => {} },
+    { newId: () => 'x', slugify: (v) => v, disambiguate: (v) => v, recordTimeline: async () => {}, emit: async () => {} },
     undefined,
     undefined,
     () => new Date('2026-08-09T00:00:00Z'),

@@ -8,4 +8,6 @@
 export * from './content';
 export * from './menu';
 export * from './blog';
+export * from './blog-post-input';
+export * from './publish-moment';
 export * from './policy';

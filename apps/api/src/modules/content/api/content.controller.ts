@@ -12,15 +12,15 @@ import { controller, type ModuleController, type RouteRequest } from '../../../c
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
-  BlogPostService,
-  BlogService,
   MenuService,
   MetaobjectService,
   PageService,
   PolicyService,
 } from '../application';
+import { blogRoutes, type BlogServices } from './blog.routes';
 import {
-  ContentInvariantError,
+  cleanTemplateSuffix,
+  publishMoment,
   isPolicyKind,
   entryDisplayName,
   type MetaobjectDefinition,
@@ -29,30 +29,11 @@ import {
 } from '../domain';
 import { parseListQuery } from '@deservefirst/contracts';
 
-export interface ContentServices {
+export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
-  readonly blogPosts: BlogPostService;
-  /**
-   * Blogs, as a merchant manages them (**B55-005**).
-   *
-   * The resource has always had a read surface and no writer, so a blog could
-   * be created implicitly by writing the first post and never renamed or
-   * translated afterwards.
-   */
-  readonly blogs: BlogService;
-  /**
-   * The public address of a storefront path, when the platform knows one.
-   *
-   * A port rather than a value the module builds, because the host a storefront
-   * answers on is decided by configuration and by the store's connected domain
-   * — neither of which the content module has any business knowing. Optional
-   * so every existing construction of these services kept working, and so a
-   * test does not need a store host to edit a page.
-   */
-  readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -204,11 +185,12 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
-        const raw = body.scheduledAt;
-        const at = raw === null || raw === undefined || raw === '' ? null : new Date(String(raw));
-        if (at !== null && Number.isNaN(at.getTime())) {
-          throw new ContentInvariantError('scheduledAt', 'is not a date this platform can read');
-        }
+        // A date with no offset is the shop's own clock, as it is for a post.
+        const at = publishMoment(
+          body.scheduledAt ?? null,
+          (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
+          'scheduledAt',
+        );
         return toPageDto(await pages.schedule(request.params.id!, expectedVersion(request), at));
       },
     },
@@ -300,15 +282,6 @@ export function contentController(services: ContentServices): ModuleController {
       handle: async (request) => services.menus.get(request.params.id!),
     },
     {
-      method: 'GET',
-      path: '/blog_posts/:id/detail',
-      permission: 'content.read',
-      handle: async (request) => {
-        const post = await services.blogPosts.get(request.params.id!);
-        return { ...post, publishedAt: post.publishedAt?.toISOString() ?? null };
-      },
-    },
-    {
       method: 'POST',
       path: '/menus',
       permission: 'content.manage',
@@ -335,113 +308,7 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
 
-    // --- blog posts ----------------------------------------------------------
-    /**
-     * The post's search listing (**B42-003**).
-     *
-     * An article is the entity a merchant is most likely to write a meta
-     * description for on purpose — it is the one whose title is a headline
-     * rather than a name — and `blog_posts_seo` has been provisioned and read by
-     * the storefront with nothing able to write it since Batch 41.
-     *
-     * The fallback description is the post's EXCERPT before its body, because
-     * an excerpt is already a summary written by a person and a body's first
-     * 160 characters are usually a first sentence with the end cut off.
-     */
-    ...seoRoutes({
-      path: '/blog_posts/:id/seo',
-      readPermission: 'content.read',
-      writePermission: 'content.manage',
-      load: async (_request, id) => {
-        const post = await services.blogPosts.get(id);
-        return {
-          title: post.title,
-          description: post.excerpt ?? post.body,
-          url: await services.blogPosts.storefrontPath(post),
-        };
-      },
-      read: (_request, id) => services.blogPosts.seoFor(id),
-      write: (_request, id, fields) => services.blogPosts.saveSeo(id, fields),
-    }),
-    /** This post in the store's other languages (**B53-005**). */
-    ...translationRoutes({
-      path: '/blog_posts/:id/translations',
-      readPermission: 'content.read',
-      writePermission: 'content.manage',
-      read: (_request, id, locale) => services.blogPosts.translationsFor(id, locale),
-      write: (_request, id, locale, values) =>
-        services.blogPosts.saveTranslations(id, locale, values),
-    }),
-    {
-      /**
-       * Renaming a blog (**B55-005**).
-       *
-       * The blog resource has had a read surface since it was written and no
-       * writer at all, so the only blog most stores have is the "News" the
-       * platform creates when the first post is saved — with no way to call it
-       * anything else. The TITLE only: a handle is the blog's URL, and moving
-       * it is the §37.6 decision this batch deliberately does not take.
-       */
-      method: 'PATCH',
-      path: '/blogs/:id',
-      permission: 'content.manage',
-      handle: async (request) =>
-        services.blogs.rename(
-          request.params.id!,
-          Number(request.body.version ?? -1),
-          String(request.body.title ?? ''),
-        ),
-    },
-    /**
-     * This blog in the store's other languages (**B55-005**).
-     *
-     * The last translatable entity with no route to it. Landed WITH its screen
-     * rather than alone, because B55-001 is the batch that established what
-     * shipping the endpoint by itself amounts to.
-     */
-    ...translationRoutes({
-      path: '/blogs/:id/translations',
-      readPermission: 'content.read',
-      writePermission: 'content.manage',
-      read: (_request, id, locale) => services.blogs.translationsFor(id, locale),
-      write: (_request, id, locale, values) => services.blogs.saveTranslations(id, locale, values),
-    }),
-    {
-      method: 'POST',
-      path: '/blog_posts',
-      permission: 'content.manage',
-      status: 201,
-      handle: async (request) => {
-        const { body } = request;
-        return services.blogPosts.create({
-          // Optional: with no blog named, the service puts it in the store's
-          // default one and creates that if it does not exist yet.
-          blogId: body.blogId === undefined ? undefined : String(body.blogId),
-          title: String(body.title ?? ''),
-          body: body.body === undefined ? undefined : String(body.body),
-          handle: body.handle === undefined ? undefined : String(body.handle),
-        });
-      },
-    },
-    {
-      method: 'PATCH',
-      path: '/blog_posts/:id',
-      permission: 'content.manage',
-      handle: async (request) => {
-        const { body } = request;
-        return services.blogPosts.save(request.params.id!, Number(body.version ?? 0), {
-          title: body.title === undefined ? undefined : String(body.title),
-          body: body.body === undefined ? undefined : String(body.body),
-          status: body.status as 'draft' | 'published' | undefined,
-          publishedAt:
-            body.publishedAt === undefined
-              ? undefined
-              : body.publishedAt === null
-                ? null
-                : new Date(String(body.publishedAt)),
-        });
-      },
-    },
+    ...blogRoutes(services),
 
     {
       method: 'POST',
@@ -475,7 +342,10 @@ export function contentController(services: ContentServices): ModuleController {
             title: body.title === undefined ? undefined : String(body.title),
             body: body.body === undefined ? undefined : String(body.body),
             handle: body.handle === undefined ? undefined : String(body.handle),
-            templateSuffix: body.templateSuffix as string | null | undefined,
+            templateSuffix:
+              body.templateSuffix === undefined
+                ? undefined
+                : cleanTemplateSuffix(body.templateSuffix),
           },
           request.context.userId,
         );
@@ -488,6 +358,15 @@ export function contentController(services: ContentServices): ModuleController {
          * their embed is gone, not to have the edit refused.
          */
         return { ...toPageDto(saved), removedFromBody: saved.removedFromBody ?? [] };
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/pages/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await pages.delete(request.params.id!);
+        return { deleted: true };
       },
     },
     {

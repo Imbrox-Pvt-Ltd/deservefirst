@@ -8,7 +8,35 @@
 export const CONTENT_EVENTS = {
   pagePublished: 'content.page.published',
   pageUnpublished: 'content.page.unpublished',
+  pageUpdated: 'content.page.updated',
+  blogCreated: 'content.blog.created',
+  blogUpdated: 'content.blog.updated',
+  blogDeleted: 'content.blog.deleted',
+  blogPostCreated: 'content.blog_post.created',
+  blogPostUpdated: 'content.blog_post.updated',
+  blogPostPublished: 'content.blog_post.published',
+  blogPostUnpublished: 'content.blog_post.unpublished',
+  blogPostDeleted: 'content.blog_post.deleted',
   definitionCreated: 'content.definition.created',
 } as const;
+
+/**
+ * What `content.blog_post.updated` carries.
+ *
+ * Both halves of the address, before and after, on EVERY update — equal when
+ * nothing moved. A post lives at `/blogs/{blog}/{post}`, so moving it to
+ * another blog changes its URL exactly as a rename does, and a subscriber that
+ * records redirects has to be able to tell either happened.
+ */
+export interface BlogPostUpdatedPayload extends Record<string, unknown> {
+  readonly postId: string;
+  readonly handle: string;
+  readonly previousHandle: string;
+  readonly blogId: string;
+  readonly previousBlogId: string;
+  readonly status: 'draft' | 'published';
+  /** Whether the old address was being served, so a link to it can exist. */
+  readonly wasVisible: boolean;
+}
 
 export type ContentEventType = (typeof CONTENT_EVENTS)[keyof typeof CONTENT_EVENTS];

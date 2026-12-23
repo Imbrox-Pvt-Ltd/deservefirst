@@ -1,0 +1,435 @@
+/**
+ * Content · api/blog.routes.ts
+ * The blog and blog post endpoints.
+ *
+ * Kept apart from the pages controller because this module owns the whole
+ * surface here, lists included: a post on the wire is its row plus its tags,
+ * its image and its listing, which the generic reader cannot assemble.
+ *
+ * One permission is checked in the service rather than declared on a route. A
+ * save may or may not change what readers see, and only when it does is it
+ * `content.publish` — so the caller's right to do that travels with the call.
+ * Layer: api.
+ */
+
+import { parseListQuery } from '@deservefirst/contracts';
+
+import {
+  pagedResult,
+  type RouteDefinition,
+  type RouteRequest,
+} from '../../../core/http/controller';
+import { seoRoutes } from '../../../core/http/seo-routes';
+import { translationRoutes } from '../../../core/http/translation-routes';
+import {
+  BULK_ACTIONS,
+  type Actor,
+  type BlogInput,
+  type BlogPostInput,
+  type BlogPostRecord,
+  type BlogPostService,
+  type BlogService,
+  type BulkAction,
+} from '../application';
+import {
+  commentPolicyFrom,
+  ContentInvariantError,
+  publishMoment,
+  type Blog,
+} from '../domain';
+
+export interface BlogServices {
+  readonly blogPosts: BlogPostService;
+  readonly blogs: BlogService;
+  readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
+  /** The store's own zone, which a date sent without an offset is read in. */
+  readonly timeZoneFor?: (storeId: string) => Promise<string>;
+}
+
+const iso = (date: Date | null | undefined): string | null => date?.toISOString() ?? null;
+
+const toPostDto = (post: BlogPostRecord) => ({
+  id: post.id,
+  title: post.title,
+  handle: post.handle,
+  body: post.body,
+  excerpt: post.excerpt,
+  blogId: post.blogId,
+  authorName: post.author,
+  authorUserId: post.authorUserId ?? null,
+  /** The older name for `authorName`; the current list screen reads it. */
+  author: post.author,
+  tags: post.tags,
+  image: post.image
+    ? { fileId: post.image.fileId, url: post.image.url, alt: post.image.alt }
+    : null,
+  status: post.status,
+  publishedAt: iso(post.publishedAt),
+  templateSuffix: post.templateSuffix ?? null,
+  seo: { title: post.seo.title, description: post.seo.description },
+  version: post.version,
+  createdAt: iso(post.createdAt),
+  updatedAt: iso(post.updatedAt),
+});
+
+const toBlogDto = (blog: Blog, seo: { title: string | null; description: string | null }) => ({
+  id: blog.id,
+  title: blog.title,
+  handle: blog.handle,
+  // Stored as `closed`; the word a merchant and the API use is `disabled`.
+  commentPolicy: blog.commentPolicy === 'closed' ? 'disabled' : blog.commentPolicy,
+  templateSuffix: blog.templateSuffix ?? null,
+  seo: { title: seo.title, description: seo.description },
+  version: blog.version,
+  createdAt: iso(blog.createdAt),
+  updatedAt: iso(blog.updatedAt),
+});
+
+const actorOf = (request: RouteRequest): Actor => ({
+  userId: request.context.userId,
+  canPublish: request.context.permissions.includes('content.publish'),
+});
+
+/** Undefined stays undefined (leave alone); null stays null (clear). */
+const textOr = (value: unknown): string | null | undefined =>
+  value === undefined ? undefined : value === null ? null : String(value);
+const text = (value: unknown): string | undefined =>
+  value === undefined || value === null ? undefined : String(value);
+
+function listingFrom(value: unknown): BlogInput['seo'] {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const seo = value as Record<string, unknown>;
+  return { title: textOr(seo.title), description: textOr(seo.description) };
+}
+
+/** No version is version -1: a save that did not say what it read is refused. */
+const versionOf = (request: RouteRequest): number => {
+  const version = Number(request.body.version ?? -1);
+  return Number.isInteger(version) ? version : -1;
+};
+
+const invalid = (field: string, detail: string) => new ContentInvariantError(field, detail);
+
+export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
+  const { blogPosts, blogs } = services;
+
+  const postInput = async (request: RouteRequest): Promise<BlogPostInput> => {
+    const { body } = request;
+    if (body.status !== undefined && body.status !== 'draft' && body.status !== 'published') {
+      throw invalid('status', 'must be draft or published');
+    }
+    if (body.tags !== undefined && !Array.isArray(body.tags)) {
+      throw invalid('tags', 'must be a list');
+    }
+    const image = body.image as { fileId?: unknown; alt?: unknown } | null | undefined;
+    if (image !== undefined && image !== null && typeof image !== 'object') {
+      throw invalid('image', 'must be an image from the library, or null');
+    }
+
+    return {
+      blogId: text(body.blogId),
+      title: text(body.title),
+      handle: text(body.handle),
+      body: text(body.body),
+      excerpt: textOr(body.excerpt),
+      author: textOr(body.authorName === undefined ? body.author : body.authorName),
+      authorUserId: textOr(body.authorUserId),
+      tags: body.tags as readonly unknown[] | undefined,
+      image: image ? { fileId: String(image.fileId ?? ''), alt: textOr(image.alt) } : image,
+      status: body.status as BlogPostInput['status'],
+      publishedAt:
+        body.publishedAt === undefined
+          ? undefined
+          : publishMoment(
+              body.publishedAt,
+              (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
+            ),
+      templateSuffix: textOr(body.templateSuffix),
+      seo: listingFrom(body.seo),
+    };
+  };
+
+  const blogInput = (request: RouteRequest): BlogInput => ({
+    title: text(request.body.title),
+    handle: text(request.body.handle),
+    commentPolicy:
+      request.body.commentPolicy === undefined
+        ? undefined
+        : commentPolicyFrom(request.body.commentPolicy),
+    templateSuffix: textOr(request.body.templateSuffix),
+    seo: listingFrom(request.body.seo),
+  });
+
+  const blogDto = async (blog: Blog) => toBlogDto(blog, await blogs.seoFor(blog.id));
+
+  /** A post's screen also needs somewhere to look at it, when there is one. */
+  const postDetail = async (request: RouteRequest) => {
+    const post = await blogPosts.record(request.params.id!);
+    const previewUrl =
+      blogPosts.isLive(post) && services.storefrontUrlFor
+        ? await services.storefrontUrlFor(
+            request.storeId as string,
+            await blogPosts.storefrontPath(post),
+          )
+        : null;
+    return { ...toPostDto(post), previewUrl };
+  };
+
+  return [
+    // --- posts: reading ------------------------------------------------------
+    {
+      /**
+       * Filters: `blogId`, `author`, `tag`, `status`, and `visibility` as
+       * visible, hidden or scheduled. Bare words search the title and body.
+       */
+      method: 'GET',
+      path: '/blog_posts',
+      permission: 'content.read',
+      handle: async (request) => {
+        const page = await blogPosts.listRecords(parseListQuery(request.query));
+        return pagedResult({ ...page, nodes: page.nodes.map(toPostDto) });
+      },
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/facets',
+      permission: 'content.read',
+      handle: async () => ({
+        status: ['draft', 'published'],
+        visibility: ['visible', 'hidden', 'scheduled'],
+        author: (await blogPosts.authors()).map((author) => author.authorName),
+        tag: await blogPosts.tagsInUse(),
+      }),
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/authors',
+      permission: 'content.read',
+      handle: async () => blogPosts.authors(),
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/tags',
+      permission: 'content.read',
+      handle: async (request) =>
+        blogPosts.tagsInUse({
+          blogId: request.query.get('blogId') ?? undefined,
+          search: request.query.get('query') ?? undefined,
+        }),
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/:id',
+      permission: 'content.read',
+      handle: postDetail,
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/:id/detail',
+      permission: 'content.read',
+      handle: postDetail,
+    },
+
+    // --- posts: writing ------------------------------------------------------
+    {
+      method: 'POST',
+      path: '/blog_posts',
+      permission: 'content.manage',
+      status: 201,
+      handle: async (request) => {
+        const input = await postInput(request);
+        return toPostDto(
+          await blogPosts.create({ ...input, title: input.title ?? '' }, actorOf(request)),
+        );
+      },
+    },
+    {
+      method: 'POST',
+      path: '/blog_posts/bulk',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const { action, ids, tags } = request.body;
+        if (!BULK_ACTIONS.includes(action as BulkAction)) {
+          throw new ContentInvariantError(
+            'action',
+            `must be one of ${BULK_ACTIONS.join(', ')}`,
+            'blogPost.bulk.action',
+          );
+        }
+        return blogPosts.bulk(
+          action as BulkAction,
+          Array.isArray(ids) ? ids.map(String) : [],
+          Array.isArray(tags) ? tags : [],
+          actorOf(request),
+        );
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/blog_posts/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const saved = await blogPosts.save(
+          request.params.id!,
+          versionOf(request),
+          await postInput(request),
+          actorOf(request),
+        );
+        return { ...toPostDto(saved), removedFromBody: saved.removedFromBody };
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/blog_posts/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await blogPosts.delete(request.params.id!);
+        return { deleted: true };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/blog_posts/:id/duplicate',
+      permission: 'content.manage',
+      status: 201,
+      handle: async (request) =>
+        toPostDto(
+          await blogPosts.duplicate(
+            request.params.id!,
+            text(request.body.title),
+            actorOf(request),
+          ),
+        ),
+    },
+    {
+      method: 'GET',
+      path: '/blog_posts/:id/revisions',
+      permission: 'content.read',
+      handle: async (request) => blogPosts.revisionsFor(request.params.id!),
+    },
+    {
+      method: 'POST',
+      path: '/blog_posts/:id/revisions/:revisionId/restore',
+      permission: 'content.manage',
+      handle: async (request) =>
+        toPostDto(
+          await blogPosts.restoreRevision(
+            request.params.id!,
+            request.params.revisionId!,
+            actorOf(request),
+          ),
+        ),
+    },
+    /**
+     * The whole search listing (**B42-003**). The fallback description is the
+     * EXCERPT before the body: it is already a summary somebody wrote.
+     */
+    ...seoRoutes({
+      path: '/blog_posts/:id/seo',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      load: async (_request, id) => {
+        const post = await blogPosts.get(id);
+        return {
+          title: post.title,
+          description: post.excerpt ?? post.body,
+          url: await blogPosts.storefrontPath(post),
+        };
+      },
+      read: (_request, id) => blogPosts.seoFor(id),
+      write: (_request, id, fields) => blogPosts.saveSeo(id, fields),
+    }),
+    /** This post in the store's other languages (**B53-005**). */
+    ...translationRoutes({
+      path: '/blog_posts/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => blogPosts.translationsFor(id, locale),
+      write: (_request, id, locale, values) => blogPosts.saveTranslations(id, locale, values),
+    }),
+
+    // --- blogs ---------------------------------------------------------------
+    {
+      method: 'GET',
+      path: '/blogs',
+      permission: 'content.read',
+      handle: async (request) => {
+        const page = await blogs.list({ ...parseListQuery(request.query), columns: [] });
+        return pagedResult({ ...page, nodes: await Promise.all(page.nodes.map(blogDto)) });
+      },
+    },
+    {
+      method: 'GET',
+      path: '/blogs/facets',
+      permission: 'content.read',
+      handle: async () => ({ commentPolicy: ['disabled', 'moderated', 'open'] }),
+    },
+    {
+      method: 'GET',
+      path: '/blogs/:id',
+      permission: 'content.read',
+      handle: async (request) => blogDto(await blogs.get(request.params.id!)),
+    },
+    {
+      method: 'POST',
+      path: '/blogs',
+      permission: 'content.manage',
+      status: 201,
+      handle: async (request) => {
+        const input = blogInput(request);
+        return blogDto(await blogs.create({ ...input, title: input.title ?? '' }));
+      },
+    },
+    {
+      /** A moved handle answers with how many old addresses still lead here. */
+      method: 'PATCH',
+      path: '/blogs/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const saved = await blogs.update(
+          request.params.id!,
+          versionOf(request),
+          blogInput(request),
+        );
+        return {
+          ...(await blogDto(saved)),
+          ...(saved.addressFanOut ? { addressFanOut: saved.addressFanOut } : {}),
+        };
+      },
+    },
+    {
+      /**
+       * A blog with posts is refused with their count. `?moveTo={blogId}` files
+       * them under another blog first.
+       */
+      method: 'DELETE',
+      path: '/blogs/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await blogs.delete(request.params.id!, {
+          moveTo: request.query.get('moveTo')?.trim() || undefined,
+        });
+        return { deleted: true };
+      },
+    },
+    ...seoRoutes({
+      path: '/blogs/:id/seo',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      load: async (_request, id) => {
+        const blog = await blogs.get(id);
+        return { title: blog.title, description: '', url: `/blogs/${blog.handle}` };
+      },
+      read: (_request, id) => blogs.seoFor(id),
+      write: (_request, id, fields) => blogs.saveSeo(id, fields),
+    }),
+    /** This blog in the store's other languages (**B55-005**). */
+    ...translationRoutes({
+      path: '/blogs/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => blogs.translationsFor(id, locale),
+      write: (_request, id, locale, values) => blogs.saveTranslations(id, locale, values),
+    }),
+  ];
+}
