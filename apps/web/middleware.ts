@@ -22,10 +22,12 @@
  * Layer: web.
  */
 
+import { adminOrigins } from '@deservefirst/config';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { SESSION_COOKIE, signInUrl } from './lib/auth-entry';
 import { canonicalFor } from './lib/legacy-paths';
+import { verdictOn } from './lib/own-requests';
 
 /**
  * Prefixes that require somebody signed in.
@@ -86,13 +88,20 @@ function withPath(request: NextRequest) {
 function origin(request: NextRequest): string {
   const host = request.headers.get('host');
   if (!host) return request.url;
-  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  // Known without a proxy's word, when the host is an address we were given.
+  const ours = [...adminOrigins(process.env)].find((address) => new URL(address).host === host);
+  if (ours) return ours;
+  const forwarded = request.headers.get('x-forwarded-proto');
   const secure = forwarded ? forwarded === 'https' : request.nextUrl.protocol === 'https:';
   return `${secure ? 'https' : 'http'}://${host}`;
 }
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  const verdict = verdictOn({ method: request.method, pathname, headers: request.headers });
+  if (verdict === 'refused') return new NextResponse(null, { status: 403 });
+  if (verdict === 'home') return NextResponse.redirect(new URL('/', origin(request)));
 
   /**
    * A moved admin path is canonicalised BEFORE the auth gate, deliberately.
@@ -111,7 +120,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(`${canonical}${search}`, origin(request)), 308);
   }
 
-  if (!isProtected(pathname)) return NextResponse.next();
+  if (!isProtected(pathname)) return NextResponse.next(withPath(request));
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next(withPath(request));
 
   /**

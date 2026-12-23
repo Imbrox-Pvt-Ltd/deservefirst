@@ -7,10 +7,11 @@
  * Layer: transport.
  */
 
-import { listenHost, platformEnv } from '@deservefirst/config';
+import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
+import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
-import { discardRest, errorStatusOf, streamedBody } from './core/http';
-import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
+import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
+import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -257,7 +258,14 @@ function firstOf(lists: Record<string, string[]>): Record<string, string> {
 
 async function start(): Promise<void> {
   const platform = await bootstrap();
-  const app = Fastify({ logger: false });
+  const trusts = trustedProxies(process.env);
+  if (platformEnv(process.env.NODE_ENV) === 'production' && !process.env.TRUSTED_PROXIES?.trim()) {
+    console.warn(
+      'WARN [api] TRUSTED_PROXIES is not set, so everybody who comes through a proxy or the admin shares one ' +
+        'sign-in limit. Set it to the addresses of both.',
+    );
+  }
+  const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
 
   /**
    * A DELETE with no body is normal, and clients routinely send a default
@@ -478,6 +486,12 @@ async function start(): Promise<void> {
     const identity = await platform.resolveSession(sessionId);
     if (!identity) return anonymous;
 
+    // Refused here because everything that acts for a session comes through here.
+    const opened = header(OPENED_STORE_HEADER);
+    if (opened && identity.storeId && opened !== (await platform.tenancy.storeHandle(identity.storeId))) {
+      throw new OtherStoreError(opened);
+    }
+
     return {
       ...base,
       userId: identity.userId,
@@ -640,11 +654,8 @@ async function start(): Promise<void> {
      * `MemoryTokenBucketStore` never evicts, so a varying Host mints unbounded
      * keys in a map that only grows.
      *
-     * `request.ip` is Fastify's own resolution of the socket, not a header we
-     * read: `trustProxy` is off, so `x-forwarded-for` cannot be used to reset
-     * somebody else's budget or to spend somebody else's. Behind a real proxy
-     * that has to be revisited, and is noted here so it is revisited rather
-     * than discovered.
+     * `request.ip` is the visitor by TRUSTED_PROXIES, so a caller who writes
+     * `x-forwarded-for` can neither reset a budget nor spend somebody else's.
      *
      * CHARGED BEFORE THE BODY IS READ. `storefrontFormBody` drains the raw
      * stream and the render below is the expensive thing; a limit that fires
@@ -697,9 +708,9 @@ async function start(): Promise<void> {
       /**
        * The scheme the page's own assets are requested on.
        *
-       * Fastify's `protocol` honours `x-forwarded-proto` behind a proxy, which
-       * is where every production storefront sits — without it a TLS-terminated
-       * request would be told its own stylesheets live on `http`.
+       * `protocol` honours `x-forwarded-proto` from a trusted proxy — without
+       * it a TLS-terminated request would be told its own stylesheets live on
+       * `http`.
        */
       scheme: request.protocol === 'https' ? 'https' : 'http',
       /**
@@ -740,6 +751,37 @@ async function start(): Promise<void> {
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
     await reply.status(response.status).send(sent.body);
+  });
+
+  /**
+   * A web page may write here only if it is one of ours.
+   *
+   * `SameSite=Lax` does not cover this: a store under the same parent domain is
+   * the same site, so its theme could post a form here with the session cookie.
+   *
+   * An app's token is exempt. A browser never adds one by itself.
+   */
+  const ownOrigins = adminOrigins(process.env);
+  app.addHook('onRequest', async (request, reply) => {
+    if (isStorefrontHost(String(request.headers.host ?? ''))) return;
+    if (/^Bearer\s/i.test(request.headers.authorization ?? '')) return;
+
+    const { origin, cookie, 'sec-fetch-site': fetchSite, 'content-type': type } = request.headers;
+    if (!isOwnWrite({ method: request.method, origin, fetchSite: fetchSite as string | undefined }, ownOrigins)) {
+      return reply.status(403).send(
+        failure([apiError('forbidden', 'Not allowed', 'A page on another website sent this request.')], {
+          requestId: request.id,
+        }),
+      );
+    }
+    // The types an HTML form can send are the ones a browser sends without asking first.
+    if (cookieFrom(cookie ?? null) && type && !/^application\/(json|octet-stream)\s*(;|$)/i.test(type)) {
+      return reply.status(415).send(
+        failure([apiError('validation_failed', 'Unsupported type', 'Send this request as application/json.')], {
+          requestId: request.id,
+        }),
+      );
+    }
   });
 
   /**
@@ -1201,6 +1243,9 @@ async function start(): Promise<void> {
           ),
         );
       }
+
+      const origin = localOrigin(request.headers.origin);
+      if (origin) void reply.header('access-control-allow-origin', origin).header('vary', 'origin');
 
       const query = (request.query ?? {}) as Record<string, string | undefined>;
       const limit = Math.min(Number(query.limit ?? 25) || 25, 100);

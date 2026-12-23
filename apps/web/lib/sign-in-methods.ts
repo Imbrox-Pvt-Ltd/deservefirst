@@ -13,6 +13,8 @@
  * Layer: web.
  */
 
+import { visitorHeaders } from './request-facts';
+
 const API_VERSION = '2026-01';
 const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
@@ -49,7 +51,7 @@ export async function signInMethods(
   try {
     const response = await fetch(
       `${BASE_URL}/${API_VERSION}/auth/methods?surface=${surface}&intent=${intent}`,
-      { cache: 'no-store' },
+      { cache: 'no-store', headers: await visitorHeaders() },
     );
     if (!response.ok) return [];
 

@@ -4,9 +4,9 @@
  * Web · app/actions/comments.ts
  * Server actions for moderating blog comments.
  *
- * Failures are answered with a catalogue key, never the API's sentence: the
- * only refusals a moderator can meet are "somebody got there first" and "it
- * did not save", and both have to read correctly on a French seat.
+ * Failures are answered with a catalogue key, never the API's own sentence,
+ * because they have to read correctly on a French seat. The one exception is
+ * "another store is open", which `lib/api.ts` has already put in their language.
  * Layer: web/actions.
  */
 
@@ -31,6 +31,11 @@ interface Decided {
 
 const refresh = (handle: string) => revalidatePath(`/store/${handle}/content/comments`, 'layout');
 
+function failure(error: unknown): string {
+  if (error instanceof ApiError && error.reason === 'error.otherStore') return error.message;
+  return error instanceof ApiError && error.code === 'conflict' ? 'comments.conflict' : 'comments.failed';
+}
+
 export async function moderateComment(
   handle: string,
   id: string,
@@ -49,8 +54,7 @@ export async function moderateComment(
     refresh(handle);
     return { ok: true, status: data.status, version: data.version ?? version };
   } catch (error) {
-    const stale = error instanceof ApiError && error.code === 'conflict';
-    return { ok: false, error: stale ? 'comments.conflict' : 'comments.failed' };
+    return { ok: false, error: failure(error) };
   }
 }
 
@@ -66,7 +70,7 @@ export async function moderateComments(
     });
     refresh(handle);
     return { ok: true, failed: data.failed.length };
-  } catch {
-    return { ok: false, error: 'comments.failed' };
+  } catch (error) {
+    return { ok: false, error: failure(error) };
   }
 }

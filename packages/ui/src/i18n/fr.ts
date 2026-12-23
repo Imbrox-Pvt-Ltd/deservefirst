@@ -3661,5 +3661,7 @@ export const FR: Catalogue = {
   'cms.save.otherStore':
     'Vous êtes maintenant connecté à une autre boutique : rien n’a été créé. Rouvrez cette boutique, puis réessayez. Tout ce que vous avez saisi est encore là.',
   'cms.save.serverError': 'Une erreur s’est produite sur le serveur. Tout ce que vous avez saisi est encore là.',
+  'error.otherStore':
+    'Cette page est ouverte sur {store}, mais une autre boutique est maintenant ouverte dans ce navigateur. Rien n’a été fait. Copiez ce que vous avez saisi, puis rechargez la page pour revenir à {store}.',
   'error.rateLimited': 'Trop de requêtes en peu de temps. Patientez {seconds} s, puis réessayez.',
 };
