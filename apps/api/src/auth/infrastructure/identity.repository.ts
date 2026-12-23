@@ -15,7 +15,7 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
-import { Query, as, col, compare, isNull, or, star } from '../../core/query';
+import { Query, and, as, col, compare, isNull, or, star } from '../../core/query';
 import type { IdentityRepository } from '../application';
 import type {
   BusinessEntity,
@@ -57,6 +57,15 @@ interface StoreRow extends Record<string, unknown> {
   feature_previews: unknown;
   created_at: Date;
 }
+
+/** The person holds an active seat in this store. Joined to `role_assignments ra`. */
+const seatIn = (storeId: StoreId) =>
+  and(
+    compare(col('m.user_id'), '=', col('ra.user_id')),
+    compare(col('m.store_id'), '=', storeId),
+    compare(col('m.status'), '=', 'active'),
+    isNull(col('m.deleted_at')),
+  );
 
 export class SqlIdentityRepository implements IdentityRepository {
   constructor(
@@ -121,6 +130,21 @@ export class SqlIdentityRepository implements IdentityRepository {
     await this.table('users').where('id', userId).update({ password_hash: passwordHash });
   }
 
+  /** A key that is absent is left alone. */
+  async updateProfile(
+    userId: UserId,
+    changes: { firstName?: string | null; lastName?: string | null; locale?: string },
+  ): Promise<void> {
+    await this.table('users')
+      .where('id', userId)
+      .update({
+        ...(changes.firstName === undefined ? {} : { first_name: changes.firstName }),
+        ...(changes.lastName === undefined ? {} : { last_name: changes.lastName }),
+        ...(changes.locale === undefined ? {} : { locale: changes.locale }),
+        updated_at: new Date(),
+      });
+  }
+
   /**
    * Records that an address has been confirmed.
    *
@@ -171,12 +195,16 @@ export class SqlIdentityRepository implements IdentityRepository {
    * Effective permissions: the union across every role assigned to this user for
    * this store, plus any org-wide assignment (store_id NULL). Computed, never
    * stored — a cached permission set is a stale permission set.
+   *
+   * And none of it without an active seat in the store: a role left behind by a
+   * withdrawn invitation, or written ahead of an answer, grants nothing.
    */
   async permissionsFor(userId: UserId, storeId: StoreId): Promise<readonly string[]> {
     const rows = await this.table<{ permissions: unknown }>('role_assignments', 'ra')
       .select(as(col('r.permissions'), 'permissions'))
       .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
       .join('stores', compare(col('s.organization_id'), '=', col('ra.organization_id')), 's')
+      .join('memberships', seatIn(storeId), 'm')
       .where('s.id', storeId)
       .where('ra.user_id', userId)
       /**
@@ -232,13 +260,14 @@ export class SqlIdentityRepository implements IdentityRepository {
       .select(as(col('r.name'), 'name'))
       .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
       .join('stores', compare(col('s.organization_id'), '=', col('ra.organization_id')), 's')
+      .join('memberships', seatIn(storeId), 'm')
       .where('s.id', storeId)
       .where('ra.user_id', userId)
       // Org-wide assignments count here too — same rule as `permissionsFor`.
       .whereCondition(or(compare(col('ra.store_id'), '=', storeId), isNull(col('ra.store_id'))))
       .whereNull('r.deleted_at')
       .get();
-    return rows.map((row) => row.name);
+    return [...new Set(rows.map((row) => row.name))];
   }
 
   /** The stored hash, for the places that must re-check a current password. */

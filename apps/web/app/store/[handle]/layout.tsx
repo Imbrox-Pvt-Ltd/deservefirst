@@ -8,6 +8,7 @@
  * Layer: web.
  */
 
+import { usableTimeZone } from '@deservefirst/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -16,6 +17,7 @@ import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
+import { StoreTime } from '../../../components/StoreTime';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
@@ -143,7 +145,7 @@ export default async function StoreLayout({
           <VerifyEmailNotice email={unverifiedEmail} />
         </div>
       ) : null}
-      {children}
+      <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>{children}</StoreTime>
     </AdminShell>
   );
 }

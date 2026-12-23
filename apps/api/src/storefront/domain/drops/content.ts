@@ -14,7 +14,9 @@
  * Layer: domain (pure).
  */
 
-import { defineDrop, dropList , type DropContext } from './define';
+import { publicName } from '@deservefirst/contracts';
+
+import { defineDrop, dropList, type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
 import { openingOf, plainText } from '../plain-text';
@@ -97,7 +99,7 @@ export const pageDrop = defineDrop<PageRow>('page', {
   handle: (page) => page.handle,
   title: (page) => page.title,
   content: (page) => page.body ?? '',
-  author: (page) => page.author ?? '',
+  author: (page, context) => publicName(page.author) ?? context.shopName ?? '',
   url: (page, context) => `${context.rootPath ?? ''}/pages/${page.handle}`,
   template_suffix: (page) => page.templateSuffix ?? null,
   published_at: (page) => isoOrNull(page.publishedAt),
@@ -108,7 +110,8 @@ export const pageDrop = defineDrop<PageRow>('page', {
 export const commentDrop = defineDrop<CommentRow>('comment', {
   id: (comment) => comment.id,
   // Both written by a stranger and printed bare by themes, so both leave here safe.
-  author: (comment) => escapeVisitorText(comment.author),
+  // A visitor who typed an address as their name did not mean to publish it.
+  author: (comment) => escapeVisitorText(publicName(comment.author) ?? ''),
   content: (comment) => visitorTextToHtml(comment.content),
   /**
    * No email address, ever.
@@ -140,6 +143,14 @@ async function commentPolicyOf(article: ArticleRow, context: DropContext): Promi
   return (await load?.(article.blogId)) ?? null;
 }
 
+/**
+ * Never an address, whatever the row holds: the second line of defence behind
+ * the service that refuses to store one. The shop speaks for the unnamed.
+ */
+function bylineOf(article: ArticleRow, context: DropContext): string {
+  return publicName(article.author) ?? context.shopName ?? '';
+}
+
 export const articleDrop = defineDrop<ArticleRow>('article', {
   object_type: () => 'article',
 
@@ -150,11 +161,11 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
    * nothing and the byline disappears. `author` stays a string beside it,
    * because themes read that too.
    */
-  user: (article) => ({
-    name: article.author ?? '',
-    first_name: (article.author ?? '').split(' ')[0] ?? '',
-    last_name: (article.author ?? '').split(' ').slice(1).join(' '),
-  }),
+  user: (article, context) => {
+    const name = bylineOf(article, context);
+    const [first = '', ...rest] = publicName(article.author) === null ? [name] : name.split(' ');
+    return { name, first_name: first, last_name: rest.join(' ') };
+  },
   id: (article) => article.id,
   handle: (article) => article.handle,
   title: (article) => article.title,
@@ -168,7 +179,7 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
   excerpt: (article) => article.excerpt ?? '',
   excerpt_or_content: (article) =>
     article.excerpt && article.excerpt.trim() !== '' ? article.excerpt : (article.body ?? ''),
-  author: (article) => article.author ?? '',
+  author: bylineOf,
   /**
    * Read when a theme asks. A blog page that prints no tags should not pay a
    * query per post to find them.

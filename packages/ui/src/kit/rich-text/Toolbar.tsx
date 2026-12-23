@@ -65,7 +65,8 @@ export function Toolbar(props: ToolbarProps) {
   /** The one tab stop. Falls back when the remembered control is not drawn. */
   const available = source
     ? 'source'
-    : (current.startsWith('table:') && !state.inTable) || (/^(color|background-color):/.test(current) && !colors)
+    : (current.startsWith('table:') && !state.inTable) ||
+        (current.startsWith('image:') && !state.onImage) || (/^(color|background-color):/.test(current) && !colors)
       ? 'block'
       : current;
 
@@ -208,6 +209,22 @@ export function Toolbar(props: ToolbarProps) {
         </>
       )}
       {command('source', { pressed: source })}
+
+      {state.onImage && !source ? (
+        <div role="group" aria-label={t('richtext.group.image')} className="df-rte__panel">
+          <button
+            type="button"
+            className="df-rte__text-tool"
+            aria-disabled={disabled || undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (disabled ? undefined : onCommand('image'))}
+            {...stop('image:details')}
+          >
+            {t('richtext.image.edit')}
+          </button>
+          <span className="df-rte__note">{t('richtext.image.hint')}</span>
+        </div>
+      ) : null}
 
       {state.inTable && !source ? (
         <div role="group" aria-label={t('richtext.group.table')} className="df-rte__panel">

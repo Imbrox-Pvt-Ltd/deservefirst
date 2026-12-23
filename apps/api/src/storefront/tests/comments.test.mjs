@@ -89,6 +89,15 @@ test('a stranger’s name and words are inert on the page', async () => {
   assert.match(body, /id="\/blogs\/news\/linen#c1"/);
 });
 
+test('an address given as a name is neither taken nor shown', async () => {
+  const { post, submitted } = shop();
+  assert.equal((await post({ 'comment[author]': 'ann@example.test' })).status, 422);
+  assert.equal(submitted.length, 0);
+  // One stored before that was refused.
+  const { get } = shop({ published: [comment('c1', { author: 'ann@example.test' })] });
+  assert.doesNotMatch(String((await get()).body), /ann@|example\.test/);
+});
+
 test('comments paginate, count, and report their policy', async () => {
   const { get } = shop({ published: [comment('1'), comment('2'), comment('3')] });
   const first = String((await get()).body);

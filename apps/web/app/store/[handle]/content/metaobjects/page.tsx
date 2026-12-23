@@ -12,7 +12,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
+import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 /**
@@ -43,11 +43,12 @@ export default async function MetaobjectsPage({
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/content/metaobject-definitions', query),
+      withSearch('/content/metaobject-definitions', withTotal(query)),
     );
 
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

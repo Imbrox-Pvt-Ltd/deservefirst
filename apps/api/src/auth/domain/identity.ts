@@ -218,10 +218,3 @@ export function assertStoreTypeTransition(from: StoreType, to: StoreType): void 
     throw new IdentityRuleError('type', `a store cannot move from ${from} to ${to}`);
   }
 }
-
-/** Display name, falling back to the email local part rather than showing blank. */
-export function displayName(user: Pick<User, 'firstName' | 'lastName' | 'email'>): string {
-  const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-  if (full) return full;
-  return user.email.split('@')[0] ?? user.email;
-}

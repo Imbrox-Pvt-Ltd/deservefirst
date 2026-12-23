@@ -171,6 +171,16 @@ export class SqlSessionRepository implements SessionRepository {
     return statement.update({ revoked_at: at });
   }
 
+  /** Ends the sessions that are in one of these stores now; the others go on. */
+  async revokeForStores(userId: UserId, storeIds: readonly string[], at: Date): Promise<number> {
+    if (storeIds.length === 0) return 0;
+    return this.sessions()
+      .where('user_id', userId)
+      .whereIn('store_id', [...storeIds])
+      .whereNull('revoked_at')
+      .update({ revoked_at: at });
+  }
+
   async touch(sessionId: string, at: Date): Promise<void> {
     await this.sessions().where('id', sessionId).update({ last_seen_at: at });
   }

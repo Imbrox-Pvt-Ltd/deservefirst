@@ -19,8 +19,8 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { SubscribersNote } from '../../../../components/SubscribersNote';
-import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { storeClock } from '../../../../lib/content-admin-read';
+import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
+import { storeClock } from '../../../../lib/store-clock';
 import { messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -131,7 +131,7 @@ export default async function MessagesPage({
 
   try {
     const [response, clock, exported] = await Promise.all([
-      apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', query)),
+      apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', withTotal(query))),
       storeClock(),
       subscribers ? lastExport() : null,
     ]);
@@ -149,6 +149,7 @@ export default async function MessagesPage({
         body: messageStart(message.body),
         createdAt: messageTime(message.createdAt, clock),
       })),
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

@@ -6,7 +6,7 @@
  * Layer: application.
  */
 
-import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
+import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
 
 import { pageResource, policyResource } from '../contracts';
 
@@ -38,6 +38,7 @@ import {
   type PolicyKind,
   assertDefinitionValid,
   assertEntryValid,
+  assertHasContentToShow,
   assertPageHandleAvailable,
   assertPageValid,
   ContentInvariantError,
@@ -53,6 +54,12 @@ import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
+
+const shown = (page: Page): ContentToShow => ({
+  body: page.body,
+  hasImage: false,
+  visibility: page.status === 'published' ? 'visible' : page.scheduledAt ? 'scheduled' : 'hidden',
+});
 
 export const PAGE_BULK_ACTIONS = ['publish', 'unpublish', 'delete'] as const;
 export type PageBulkAction = (typeof PAGE_BULK_ACTIONS)[number];
@@ -461,6 +468,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     /**
@@ -591,6 +599,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(page));
     const saved = await this.repository.update(next, page.version);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
@@ -636,6 +645,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     await this.toolkit.recordTimeline({
@@ -682,6 +692,7 @@ export class PageService {
 
     const next: Page = { ...current, scheduledAt: at, version: current.version + 1 };
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     await this.toolkit.recordTimeline({

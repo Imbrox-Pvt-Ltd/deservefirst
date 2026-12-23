@@ -29,6 +29,8 @@ export function Tag({ onRemove, children }: TagProps) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: SPACE['100'],
+        maxWidth: '100%',
+        overflowWrap: 'anywhere',
         background: color('surfaceSelected'),
         color: color('text'),
         borderRadius: RADIUS['200'],

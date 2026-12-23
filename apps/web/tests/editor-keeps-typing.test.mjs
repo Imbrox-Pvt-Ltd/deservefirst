@@ -164,3 +164,12 @@ test('every sentence used here exists in both languages', async () => {
     for (const key of used) assert.ok(words.includes(`'${key}':`), `${language} ${key}`);
   }
 });
+
+test('a post links to its own comments, and a post that is not saved yet does not', async () => {
+  const manage = () => one('Page').secondaryActions.filter((action) => action.content === 'comments.manage');
+  leave = await mount(screens.post());
+  assert.deepEqual(manage().map((action) => action.url), ['/store/shop/content/comments?query=postId%3Ar1']);
+  await leave();
+  leave = await mount(element(screens.post().type, { ...screens.post().props, post: null }));
+  assert.deepEqual(manage(), []);
+});

@@ -9,8 +9,9 @@ import { storePaths } from '@deservefirst/contracts';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import {
-  allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
+  allBlogs, alternateTemplates, contentRights, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../../lib/store-clock';
 import { currentSession } from '../../../../../../lib/stores';
 
 export default async function NewPostPage({ params }: { params: Promise<{ handle: string }> }) {

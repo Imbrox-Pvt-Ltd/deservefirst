@@ -28,8 +28,7 @@ export default async function CommentDetailPage({
       <CommentDetail
         handle={handle}
         comment={data}
-        locale={session?.locale ?? 'en'}
-        canManage={session?.permissions.includes('content.manage') ?? false}
+        canManage={session?.permissions.includes('content.publish') ?? false}
       />
     );
   } catch (error) {

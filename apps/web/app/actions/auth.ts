@@ -10,10 +10,11 @@
  * Layer: web/actions.
  */
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 import { askAuth, type AuthRefusal } from '../../lib/auth-call';
 import { FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
+import { browserLocale } from '../../lib/unreachable';
 
 const COOKIE = {
   httpOnly: true,
@@ -189,11 +190,31 @@ export async function previewInvitation(token: string): Promise<
   return answer.ok ? { ok: true, ...answer.data } : answer;
 }
 
-export async function acceptInvitation(
-  token: string,
-  password?: string,
-): Promise<{ ok: true } | AuthRefusal> {
-  const answer = await askAuth('/auth/invitations/accept', { body: { token, password } });
+export interface InvitationOffer {
+  readonly storeNames: readonly string[];
+  readonly role: { readonly name: string; readonly preset: string | null } | null;
+  readonly wholeOrganization: boolean;
+}
+
+/** What the link would open. Null when that cannot be said, which stops nobody joining. */
+export async function invitationOffer(token: string): Promise<InvitationOffer | null> {
+  const answer = await askAuth<InvitationOffer>(
+    `/auth/invitations/preview?token=${encodeURIComponent(token)}`,
+    { method: 'GET' },
+  );
+  return answer.ok ? answer.data : null;
+}
+
+/** Unauthenticated: the link is the credential, and the person has no seat yet. */
+export async function joinByInvitation(input: {
+  token: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+}): Promise<{ ok: true } | AuthRefusal> {
+  // The language they just read the page in is the one their admin opens in.
+  const locale = browserLocale((await headers()).get('accept-language'));
+  const answer = await askAuth('/auth/invitations/accept', { body: { ...input, locale } });
   return answer.ok ? { ok: true } : answer;
 }
 

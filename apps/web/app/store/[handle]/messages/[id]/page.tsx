@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { MessageDetail } from '../../../../../components/MessageDetail';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
-import { storeClock } from '../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../lib/store-clock';
 import { messageTime, type MessageDto } from '../../../../../lib/messages';
 
 export default async function MessagePage({

@@ -17,6 +17,8 @@ export interface StoreSummary {
   readonly name: string;
   /** `paused` is a store an operator suspended. */
   readonly status?: string;
+  /** The store's own clock. Every member is told it. */
+  readonly timeZone?: string;
 }
 
 /**

@@ -9,14 +9,13 @@ import { notFound, redirect } from 'next/navigation';
 import { signInUrl } from '../../../../../lib/auth-entry';
 import {
   OrganizationDetails,
-  type InvitationDto,
-  type OrganizationMemberDto,
   type RoleDto,
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import type { StaffOverviewDto } from '../../../../../lib/staff-access';
 import { readSession } from '../../../../../lib/stores';
 
 export default async function OrganizationDetailsPage({
@@ -78,34 +77,9 @@ export default async function OrganizationDetailsPage({
     .catch(() => []);
 
   const canSeeUsers = session.permissions.includes('organization.users.read');
-  let members: OrganizationMemberDto[] = [];
-  if (canSeeUsers) {
-    try {
-      members = (await apiFetch<OrganizationMemberDto[]>('/auth/organization/users')).data;
-    } catch {
-      members = [];
-    }
-  }
-
-  /**
-   * Invitations and the roles that may be offered, read together because the
-   * chooser is useless without the list it chooses from.
-   */
-  let invitations: InvitationDto[] = [];
-  let roles: { id: string; name: string }[] = [];
-  if (canSeeUsers) {
-    try {
-      const response = await apiFetch<{
-        invitations: InvitationDto[];
-        roles: { id: string; name: string }[];
-      }>('/auth/organization/invitations');
-      invitations = response.data.invitations;
-      roles = response.data.roles;
-    } catch {
-      invitations = [];
-      roles = [];
-    }
-  }
+  const staff = await apiFetch<StaffOverviewDto>('/auth/organization/users')
+    .then(({ data }) => data)
+    .catch(() => null);
 
   /**
    * Roles, what may go in one, and what this viewer holds — read together
@@ -134,14 +108,12 @@ export default async function OrganizationDetailsPage({
       orgRoles={orgRoles}
       grantable={grantable}
       holding={holding}
-      invitations={invitations}
-      roles={roles}
       canManageUsers={session.permissions.includes('organization.users.manage')}
       currentUserId={session.userId}
+      locale={session.locale ?? 'en'}
       profile={profile}
-      members={members}
+      staff={staff}
       canManage={session.permissions.includes('organization.manage')}
-      canSeeUsers={canSeeUsers}
       canManageEntities={session.permissions.includes('organization.entities.manage')}
       countries={countries}
     />

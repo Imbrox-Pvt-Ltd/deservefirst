@@ -90,7 +90,7 @@ export function IndexFilters({
         }}
       >
         {tabs.length > 0 ? (
-          <div role="tablist" aria-label={t('kit.views')} style={{ display: 'flex', gap: SPACE['100'] }}>
+          <div role="tablist" aria-label={t('kit.views')} style={{ display: 'flex', flexWrap: 'wrap', gap: SPACE['100'] }}>
             {tabs.map((tab, index) => (
               <button
                 key={tab.id}
@@ -159,6 +159,7 @@ export function IndexFilters({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: SPACE['100'],
+                  maxWidth: '100%',
                   fontSize: 13,
                   color: color('textSecondary'),
                 }}
@@ -176,6 +177,9 @@ export function IndexFilters({
                   style={{
                     font: 'inherit',
                     fontSize: 13,
+                    // As wide as its longest option otherwise, and a blog may be called anything.
+                    minWidth: 0,
+                    maxWidth: 240,
                     padding: `${SPACE['100']} ${SPACE['200']}`,
                     borderRadius: RADIUS['200'],
                     border: `1px solid ${color('border')}`,

@@ -1,0 +1,30 @@
+/**
+ * Web · app/account/page.tsx
+ * The person's own account: their name, and the language of the admin.
+ *
+ * Read fresh, because both are exactly what this screen changes.
+ * Layer: web.
+ */
+
+import { redirect } from 'next/navigation';
+
+import { AccountScreen, type AccountDto } from '../../components/account/AccountScreen';
+import { ErrorState } from '../../components/ErrorState';
+import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { apiFetch, refusal } from '../../lib/api';
+import { signInUrl } from '../../lib/auth-entry';
+import { readSession } from '../../lib/stores';
+
+export default async function AccountPage() {
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl('/account'));
+
+  let account: AccountDto;
+  try {
+    account = (await apiFetch<AccountDto>('/auth/me')).data;
+  } catch (error) {
+    return <ErrorState pageTitle="account.title" title="error.load" resource="account.title" {...refusal(error)} />;
+  }
+  return <AccountScreen account={account} />;
+}

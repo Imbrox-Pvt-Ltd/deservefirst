@@ -13,7 +13,7 @@
  * Layer: infrastructure.
  */
 
-import { and, as, col, compare, isNull, or, type Query } from '../../core/query';
+import { and, as, col, compare, inList, isNull, or, type Query } from '../../core/query';
 
 interface Row extends Record<string, unknown> {}
 
@@ -83,6 +83,8 @@ export class SqlStaffRepository {
       )
       .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
       .where('m.store_id', storeId)
+      // Somebody waiting to answer is shown as invited; somebody who left is not here.
+      .whereCondition(inList(col('m.status'), ['active', 'pending']))
       .whereNull('m.deleted_at')
       .orderBy('u.email', 'ASC')
       .get();

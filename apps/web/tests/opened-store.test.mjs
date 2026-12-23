@@ -69,6 +69,24 @@ test('an action given a store sends the store its page was opened for', async ()
   }
 });
 
+test('staff and account actions send the store of a store’s page, and none from elsewhere', async () => {
+  const staff = source('app/actions/staff.ts');
+  const account = source('app/actions/account.ts');
+  const calls = [...Object.values(staff), ...Object.values(account)].filter((value) => typeof value === 'function');
+  assert.ok(calls.length >= 6, `${calls.length} actions found`);
+  for (const [page, store] of [[PAGE, 'shop'], ['/account', null], ['/organization/o/settings/organization-details', null]]) {
+    request({ 'x-df-path': page });
+    for (const call of calls) {
+      const headers = listen(answers);
+      await call('x', 'x').catch(() => {});
+      assert.ok(headers.length > 0, `${call.name} asked the API nothing`);
+      // One's own name belongs to no store, wherever it is changed.
+      const expected = call.name === 'saveAccount' ? null : store;
+      for (const header of headers) assert.equal(header.get('x-store-handle'), expected, `${call.name} from ${page}`);
+    }
+  }
+});
+
 test('no action reaches the API by a way that leaves the store out', () => {
   for (const file of files.filter((name) => !SIGNING_IN.has(name))) {
     const text = readFileSync(new URL(file, ACTIONS), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

@@ -6,12 +6,14 @@
  *
  * ONE screen for both flows, rendered differently by intent. The captured
  * reference makes this explicit: NORMAL-FLOW/03 and PARTNER-FLOW/04 are the
- * same URL and the same layout, and they differ in four places —
+ * same URL and the same layout, and they differ in three places —
  *
  *   heading      "Start your free trial"   vs  "Create an account"
  *   subtitle     the trial terms           vs  "…will allow you to partner…"
- *   name fields  absent                    vs  first + last
  *   country      shown below the card      vs  absent
+ *
+ * Both ask for a name, which the reference's store flow does not: it is what
+ * readers see on a post, and an account without one had its address printed.
  *
  * Two components would drift; one component with a table of differences cannot.
  * The intent comes off the FLOW, not off the URL, so it cannot be switched
@@ -27,6 +29,7 @@ import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength,
 import { createAccount } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
+import { PersonNameFields } from './PersonNameFields';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
@@ -34,21 +37,19 @@ const BRAND = themeMeta.platformName;
 /** Mirrors the API's policy, stated up front rather than only on rejection. */
 const MIN_PASSWORD = 8;
 
-/** The four differences, in one place, so neither variant can drift. */
+/** The three differences, in one place, so neither variant can drift. */
 const BY_INTENT: Record<
   FlowIntent,
-  { titleKey: string; subtitleKey: string; names: boolean; country: boolean }
+  { titleKey: string; subtitleKey: string; country: boolean }
 > = {
   store: {
     titleKey: 'auth.signup.store.title',
     subtitleKey: 'auth.signup.store.sub',
-    names: false,
     country: true,
   },
   partner: {
     titleKey: 'auth.signup.partner.title',
     subtitleKey: 'auth.signup.partner.sub',
-    names: true,
     country: false,
   },
 };
@@ -126,6 +127,10 @@ export function SignupStep({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (firstName.trim() === '') {
+            form.refuse('account.error.firstName');
+            return;
+          }
           if (password.length < MIN_PASSWORD) {
             form.refuse('state.password.tooShort', { min: MIN_PASSWORD });
             return;
@@ -160,22 +165,12 @@ export function SignupStep({
             </InlineGrid>
           </Box>
 
-          {variant.names ? (
-            <InlineGrid columns={2} gap="300">
-              <TextField
-                label={t('auth.field.firstName')}
-                value={firstName}
-                autoComplete="given-name"
-                onChange={setFirstName}
-              />
-              <TextField
-                label={t('auth.field.lastName')}
-                value={lastName}
-                autoComplete="family-name"
-                onChange={setLastName}
-              />
-            </InlineGrid>
-          ) : null}
+          <PersonNameFields
+            firstName={firstName}
+            lastName={lastName}
+            onFirstName={setFirstName}
+            onLastName={setLastName}
+          />
 
           <BlockStack gap="200">
             <TextField

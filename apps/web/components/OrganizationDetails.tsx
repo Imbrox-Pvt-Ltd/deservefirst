@@ -36,15 +36,14 @@ import { useState, useTransition } from 'react';
 
 import {
   addBusinessEntity,
-  inviteUser,
   renameOrganization,
   createRole,
   deleteRole,
   updateRole,
-  removeMember,
-  revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
+import type { StaffOverviewDto } from '../lib/staff-access';
+import { StaffAccess } from './staff/StaffAccess';
 
 /** A role this organisation can hand out. */
 export interface RoleDto {
@@ -54,17 +53,6 @@ export interface RoleDto {
   readonly permissions: readonly string[];
   readonly system: boolean;
   readonly memberCount: number;
-}
-
-/** An invitation, as the organisation screen reads it. */
-export interface InvitationDto {
-  readonly membershipId: string;
-  readonly email: string;
-  readonly name: string | null;
-  readonly status: 'active' | 'pending' | 'revoked';
-  readonly roleName: string | null;
-  readonly invitedByName: string | null;
-  readonly invitedAt: string;
 }
 
 export interface OrganizationEntityDto {
@@ -85,15 +73,6 @@ export interface OrganizationStoreDto {
   readonly businessEntityId: string | null;
 }
 
-export interface OrganizationMemberDto {
-  readonly userId: string;
-  readonly email: string;
-  readonly name: string | null;
-  readonly status: string;
-  readonly roles: readonly string[];
-  readonly storeCount: number;
-}
-
 export interface OrganizationProfileDto {
   readonly id: string;
   readonly name: string;
@@ -105,33 +84,28 @@ export interface OrganizationProfileDto {
 
 export function OrganizationDetails({
   profile,
-  members,
+  staff,
   canManage,
-  canSeeUsers,
   canManageEntities,
   countries,
-  invitations = [],
-  roles = [],
   canManageUsers = false,
-  currentUserId = null,
+  currentUserId,
+  locale,
   orgRoles = [],
   grantable = [],
   holding = [],
 }: {
   readonly profile: OrganizationProfileDto;
-  readonly members: readonly OrganizationMemberDto[];
+  /** Null for somebody who may not see who works here. */
+  readonly staff: StaffOverviewDto | null;
   readonly canManage: boolean;
-  readonly canSeeUsers: boolean;
   /** Its own permission — inventing the company that invoices is a bigger act. */
   readonly canManageEntities: boolean;
   readonly countries: readonly { value: string; label: string }[];
-  /** Invitations sent and not yet accepted, plus the ones withdrawn. */
-  readonly invitations?: readonly InvitationDto[];
-  /** What this organisation can offer an invitee — its own roles only. */
-  readonly roles?: readonly { id: string; name: string }[];
   readonly canManageUsers?: boolean;
-  /** Whose session this is — the one row that never offers a Remove button. */
-  readonly currentUserId?: string | null;
+  /** Whose session this is: nobody changes their own access. */
+  readonly currentUserId: string;
+  readonly locale: string;
   readonly orgRoles?: readonly RoleDto[];
   /** What a role in this organisation may carry — already filtered by the API. */
   readonly grantable?: readonly { key: string; label: string; description: string }[];
@@ -148,10 +122,6 @@ export function OrganizationDetails({
   const [entityTax, setEntityTax] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState(roles[0]?.id ?? '');
-  const [invited, setInvited] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<string | null>(null);
   const [roleName, setRoleName] = useState('');
   const [rolePermissions, setRolePermissions] = useState<readonly string[]>([]);
 
@@ -189,48 +159,6 @@ export function OrganizationDetails({
       const result = await deleteRole(profile.id, roleId);
       if (!result.ok) {
         setError(result.error ?? t('organization.roles.failed'));
-        return;
-      }
-      router.refresh();
-    });
-
-  const invite = () =>
-    startTransition(async () => {
-      setError(null);
-      setInvited(null);
-      const result = await inviteUser(profile.id, { email: inviteEmail, roleId: inviteRole });
-      if (!result.ok) {
-        setError(result.error ?? t('organization.invitations.failed'));
-        return;
-      }
-      // Naming the address is the confirmation that matters: it is the one
-      // thing a merchant can mistype and would otherwise wait on for days.
-      setInvited(inviteEmail);
-      setInviteEmail('');
-      router.refresh();
-    });
-
-  const remove = (member: OrganizationMemberDto) =>
-    startTransition(async () => {
-      setError(null);
-      setRemoved(null);
-      const result = await removeMember(profile.id, member.userId);
-      if (!result.ok) {
-        setError(result.error ?? t('organization.users.remove.failed'));
-        return;
-      }
-      // Named, because "removed" without a name is the one confirmation a
-      // merchant cannot check against what they meant to do.
-      setRemoved(member.name ?? member.email);
-      router.refresh();
-    });
-
-  const withdraw = (membershipId: string) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await revokeInvitation(profile.id, membershipId);
-      if (!result.ok) {
-        setError(result.error ?? t('organization.invitations.withdraw.failed'));
         return;
       }
       router.refresh();
@@ -471,171 +399,18 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
-          <BlockStack gap="300">
+        {staff ? (
+          <StaffAccess overview={staff} viewerId={currentUserId} locale={locale} />
+        ) : (
+          <Card>
             <BlockStack gap="100">
               <Text as="h2" variant="headingSm">{t('organization.users.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.users.description')}
-              </Text>
-            </BlockStack>
-
-            {removed ? (
-              <Banner
-                tone="success"
-                title={t('organization.users.removed.title')}
-                onDismiss={() => setRemoved(null)}
-              >
-                <Text as="p">{t('organization.users.removed.body', { name: removed })}</Text>
-              </Banner>
-            ) : null}
-
-            {!canSeeUsers ? (
               <Text as="p" tone="subdued">
                 {t('organization.users.hidden')}
               </Text>
-            ) : members.length === 0 ? (
-              <Text as="p" tone="subdued">
-                {t('organization.users.empty')}
-              </Text>
-            ) : (
-              <BlockStack gap="200">
-                {members.map((member) => (
-                  <InlineStack key={member.userId} gap="200" blockAlign="center">
-                    <Text as="span" fontWeight="medium">
-                      {member.name ?? member.email}
-                    </Text>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {member.email}
-                    </Text>
-                    {member.status === 'active' ? null : (
-                      <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>
-                    )}
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {member.roles.length > 0 ? member.roles.join(' · ') : t('organization.users.noRole')} ·{' '}
-                      {member.storeCount === 1
-                        ? t('organization.users.stores.one')
-                        : t('organization.users.stores.many', { count: member.storeCount })}
-                    </Text>
-                    {canManageUsers && member.userId !== currentUserId ? (
-                      /*
-                       * Absent on your own row rather than shown and refused.
-                       * The server refuses it too — this is a screen not
-                       * offering an act nobody should take, not the check.
-                       */
-                      <Button size="slim" loading={pending} onClick={() => remove(member)}>
-                        {t('organization.users.remove')}
-                      </Button>
-                    ) : null}
-                  </InlineStack>
-                ))}
-              </BlockStack>
-            )}
-          </BlockStack>
-        </Card>
-
-        <Card>
-          <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.invitations.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.invitations.description')}
-              </Text>
             </BlockStack>
-
-            {invited ? (
-              <Banner tone="success" title={t('organization.invitations.sent.title')} onDismiss={() => setInvited(null)}>
-                <Text as="p">{`We emailed ${invited}. They will appear as a colleague once they accept.`}</Text>
-              </Banner>
-            ) : null}
-
-            {canManageUsers && roles.length > 0 ? (
-              <InlineStack gap="200" blockAlign="end">
-                <TextField
-                  label={t('organization.invitations.email')}
-                  type="email"
-                  value={inviteEmail}
-                  autoComplete="email"
-                  disabled={pending}
-                  onChange={setInviteEmail}
-                />
-                <Select
-                  label={t('organization.invitations.role')}
-                  options={roles.map((role) => ({ label: role.name, value: role.id }))}
-                  value={inviteRole}
-                  disabled={pending}
-                  onChange={setInviteRole}
-                />
-                <Button
-                  loading={pending}
-                  disabled={inviteEmail.trim() === '' || inviteRole === ''}
-                  onClick={invite}
-                >
-                  {t('organization.invitations.send')}
-                </Button>
-              </InlineStack>
-            ) : canManageUsers ? (
-              <Text as="p" tone="subdued">
-                {/*
-                  * No roles means nothing to invite somebody TO. A Send button
-                  * over an empty chooser would refuse every press.
-                  */}
-                {t('organization.invitations.noRoles')}
-              </Text>
-            ) : (
-              <Text as="p" tone="subdued">
-                {t('organization.invitations.cannot')}
-              </Text>
-            )}
-
-            {canManageUsers && roles.length === 1 ? (
-              <Text as="p" tone="subdued" variant="bodySm">
-                {/*
-                  * Said out loud because it is a surprise with consequences.
-                  * This install ships one organisation role and it is the owner
-                  * role, so "invite a colleague" and "hand somebody the keys"
-                  * are currently the same act. Custom roles are not built; a
-                  * chooser with one option that quietly grants everything is the
-                  * kind of thing people discover afterwards.
-                  */}
-                {t('organization.invitations.oneRole')}
-              </Text>
-            ) : null}
-
-            {invitations.length === 0 ? (
-              <Text as="p" tone="subdued">
-                {t('organization.invitations.empty')}
-              </Text>
-            ) : (
-              <BlockStack gap="200">
-                {invitations.map((invitation) => (
-                  <InlineStack key={invitation.membershipId} gap="200" blockAlign="center">
-                    <Text as="span" fontWeight="medium">
-                      {invitation.name ?? invitation.email}
-                    </Text>
-                    <Badge tone={invitation.status === 'pending' ? 'attention' : undefined}>
-                      {invitation.status === 'pending'
-                        ? t('organization.invitations.invited')
-                        : t('organization.invitations.withdrawn')}
-                    </Badge>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {invitation.roleName ?? t('organization.users.noRole')}
-                      {invitation.invitedByName
-                        ? ` · ${t('organization.invitations.invitedBy', { name: invitation.invitedByName })}`
-                        : ''}
-                      {` · ${new Date(invitation.invitedAt).toLocaleDateString()}`}
-                    </Text>
-                    {canManageUsers && invitation.status === 'pending' ? (
-                      <Button size="slim" loading={pending} onClick={() => withdraw(invitation.membershipId)}>
-                        {t('organization.invitations.withdraw')}
-                      </Button>
-                    ) : null}
-                  </InlineStack>
-                ))}
-              </BlockStack>
-            )}
-          </BlockStack>
-        </Card>
+          </Card>
+        )}
 
         <Card>
           <BlockStack gap="300">

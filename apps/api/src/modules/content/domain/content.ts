@@ -7,6 +7,8 @@
  * Layer: domain (pure).
  */
 
+import { wouldShowNothing, type ContentToShow } from '@deservefirst/contracts';
+
 export type PageStatus = 'draft' | 'published';
 
 export interface Page {
@@ -48,7 +50,9 @@ export type ContentRefusal =
   | 'content.pageStatus.invalid'
   | 'content.templateSuffix.invalid'
   | 'content.publishDate.invalid'
+  | 'cms.body.required'
   | 'blogPost.blog.missing'
+  | 'blogPost.author.email'
   | 'blogPost.author.unknown'
   | 'blogPost.image.unknown'
   | 'blogPost.tag.tooLong'
@@ -92,6 +96,12 @@ export class ContentInvariantError extends Error {
   }
 }
 
+/** The shared rule, as a refusal. The editor asks the same question first. */
+export function assertHasContentToShow(next: ContentToShow, before: ContentToShow | null): void {
+  if (!wouldShowNothing(next, before)) return;
+  throw new ContentInvariantError('body', 'add some content before making this visible', 'cms.body.required');
+}
+
 export const PAGE_TITLE_MAX = 255;
 
 export function assertPageValid(page: Page): void {
@@ -103,11 +113,6 @@ export function assertPageValid(page: Page): void {
   }
   if (page.handle.trim().length === 0) {
     throw new ContentInvariantError('handle', 'is required');
-  }
-  // A published page with no body is a live blank page — almost always a mistake
-  // rather than an intent.
-  if (page.status === 'published' && page.body.trim().length === 0) {
-    throw new ContentInvariantError('body', 'a published page needs content');
   }
   if (page.status === 'published' && page.publishedAt === null) {
     throw new ContentInvariantError('publishedAt', 'a published page needs a publication date');

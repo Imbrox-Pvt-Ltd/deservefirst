@@ -79,6 +79,6 @@ describe('migrate after an early db:sync', { skip: process.env.DATABASE_URL ? fa
   });
 
   test('a later migration still stops on a column that is already there', async () => {
-    assert.equal(await alreadyDone(pool, '0013', 'ALTER TABLE `files` ADD COLUMN `alt` TEXT', { errno: 1060 }), false);
+    assert.equal(await alreadyDone(pool, '0015', 'ALTER TABLE `files` ADD COLUMN `alt` TEXT', { errno: 1060 }), false);
   });
 });

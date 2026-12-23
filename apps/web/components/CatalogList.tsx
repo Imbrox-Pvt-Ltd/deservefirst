@@ -18,6 +18,7 @@ import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 
 import type { CatalogDto } from '../lib/types';
+import { useStoreTime } from './StoreTime';
 
 export interface CatalogListProps {
   readonly orgId: string;
@@ -42,6 +43,7 @@ const TONE: Record<CatalogDto['status'], 'success' | 'info' | undefined> = {
 
 export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListProps) {
   const t = useTranslate();
+  const when = useStoreTime();
   const router = useRouter();
   const selected = Math.max(0, TABS.findIndex((tab) => tab.id === status));
 
@@ -120,7 +122,7 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
                   </IndexTable.Cell>
                   <IndexTable.Cell>
                     <Text as="span" tone="subdued">
-                      {new Date(catalog.updatedAt).toLocaleDateString()}
+                      {when(catalog.updatedAt)}
                     </Text>
                   </IndexTable.Cell>
                 </IndexTable.Row>

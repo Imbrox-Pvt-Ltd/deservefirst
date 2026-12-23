@@ -151,7 +151,13 @@ const standIns = {
 };
 
 const load = Module._load;
-Module._load = (request, ...rest) => standIns[request] ?? load(request, ...rest);
+/** Set while a part of the kit is loaded by itself, with stand-ins for its neighbours. */
+let alone = false;
+const besideKit = (request, parent) =>
+  alone && parent?.filename?.includes('/packages/ui/src/') && /^\.\.?\/(?!.*system\/)/.test(request);
+Module._load = (request, parent, ...rest) =>
+  standIns[request] ??
+  (besideKit(request, parent) ? standIns['@deservefirst/ui'] : load(request, parent, ...rest));
 for (const extension of ['.ts', '.tsx']) {
   Module._extensions[extension] = (module, filename) => {
     const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
@@ -168,7 +174,14 @@ for (const extension of ['.ts', '.tsx']) {
 }
 
 /** A shipped module, by its path under apps/web. */
-export const source = (path) => require(`../${path}`);
+export const source = (path, options = {}) => {
+  alone = options.alone === true;
+  try {
+    return require(`../${path}`);
+  } finally {
+    alone = false;
+  }
+};
 
 // --- the API ---------------------------------------------------------------------
 
