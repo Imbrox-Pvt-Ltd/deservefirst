@@ -60,5 +60,33 @@ export function openingOf(text: string, max: number): string {
   const words = fit('word');
   // One very long word would leave next to nothing.
   const cut = words.length > max / 2 ? words : fit('grapheme');
-  return `${cut.trimEnd()}…`;
+  // The mark says the text goes on, so what ended a sentence there goes.
+  return `${cut.replace(/[\s.,;:…。、]+$/u, '')}…`;
+}
+
+/** Scripts written without spaces, where a word's beginning is not marked. */
+const UNSPACED =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+const folded = (text: string): string =>
+  text.normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase();
+
+/**
+ * Whether rich text says this, at the beginning of a word.
+ *
+ * "mill" finds "Mills" and not "family of windmills": long text holds most
+ * short runs of letters somewhere, so matching inside words finds everything.
+ * Its markup is not read, or "strong" would find every post with bold in it.
+ */
+export function mentions(html: string, terms: string): boolean {
+  const wanted = folded(terms.replace(/\s+/g, ' ').trim());
+  if (wanted === '') return false;
+  const text = folded(plainText(html));
+  const anywhere = UNSPACED.test(wanted);
+  for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
+    // By character: the one before may be two units long.
+    const before = [...text.slice(Math.max(0, at - 2), at)].pop() ?? '';
+    if (anywhere || !/[\p{L}\p{N}]/u.test(before)) return true;
+  }
+  return false;
 }

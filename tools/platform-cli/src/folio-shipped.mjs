@@ -27,6 +27,7 @@ export const FOLIO_SHIPPED = {
   'locales/en.default.json': [
     '3ffb1e9e653338e2c4f75c4c4721b08a659a0e8e',
     '738fe6ce881c0fac822e08cc4966a6b047661796',
+    'd999a142d4957706bc6d9ab61a4aeb718cb460d6',
   ],
   'locales/en.default.schema.json': [
     'e114a299cd29d49abdf37ae51efb2cbc7d5de479',
@@ -34,6 +35,7 @@ export const FOLIO_SHIPPED = {
   'locales/fr.json': [
     '6c9497e355f59f515bacf569a2d083ee1a9b7739',
     'b0a82c9559ceff5e1815a32ba390a283fbd6220b',
+    'dca10d8154dd6f3e41ea2c22552ece18af4d032a',
   ],
   'locales/fr.schema.json': [
     '3579dea3eaf6ad82c7e9e96103a9eb00f11d4b7a',
@@ -99,6 +101,7 @@ export const FOLIO_SHIPPED = {
   ],
   'sections/newsletter.liquid': [
     '4f4dfdb94402aa300fc9edaefff255742049783b',
+    '473068126c394e85f476f074f8611952b56a2e14',
   ],
   'sections/rich-text.liquid': [
     'a7cd63eab251b9c37a3dbc1b4711ef75fe45ddec',
@@ -108,6 +111,7 @@ export const FOLIO_SHIPPED = {
   ],
   'snippets/form-status.liquid': [
     '870088fb65a11119acaaf6d24008f09464e52aa8',
+    '94ef9a045e541bce6b2e7130584c8b81d94fdf4b',
   ],
   'snippets/menu-links.liquid': [
     '7c0ef0c8d8632e51da725060804e8aa63ba00694',
@@ -118,11 +122,13 @@ export const FOLIO_SHIPPED = {
   'snippets/post-row.liquid': [
     '32644ee83ffab6d5dce64527fdcdfb2e97f68d9a',
     '51578b6c6bfa12123580e36f6111d2054211c16d',
+    '4644d9c45850f89a987bad059b45f49c9b6cce04',
   ],
   'snippets/site-menu.liquid': [
     'aaca486e1f36d98528b3577bd79397422d5df7dd',
   ],
   'templates/index.json': [
     'f4119cf678b06ef2728c2d5edbc3049328e7ccb3',
+    '2dd03737299540e3cfbe49fff9befb4325d2641d',
   ],
 };
