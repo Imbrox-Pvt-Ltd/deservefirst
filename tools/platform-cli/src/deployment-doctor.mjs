@@ -283,6 +283,14 @@ async function checkDatabase(root, env) {
         ? ok('Operators', String(operators))
         : warning('Operators', 'None yet. Run: platform operator:create you@example.com'),
     );
+    const [signup] = await rows("SELECT `value` FROM `platform_settings` WHERE `handle` = 'auth.signup'");
+    const { signupPolicyFrom } = require(join(root, 'apps/api/dist/auth/domain/signup-policy.js'));
+    const stored = typeof signup?.value === 'string' ? JSON.parse(signup.value) : signup?.value;
+    found.push(
+      signupPolicyFrom(signup ? (stored?.v ?? '') : null) === 'invited'
+        ? ok('New accounts', 'Invited people only')
+        : warning('New accounts', 'Anyone who can open the admin can make an account and a store. To change it: /platform/users'),
+    );
     const states = await listModuleStates(root, { url: env.DATABASE_URL.trim() });
     const named = (state) => states.filter((entry) => entry.releaseState === state).map((entry) => entry.moduleId).join(', ') || 'none';
     found.push(info('Public modules', named('public')));
@@ -366,6 +374,14 @@ async function checkStorage(root, env) {
   }
 
   const provider = env.STORAGE_PROVIDER ?? 'local';
+  if (['local', 's3'].includes(provider)) {
+    const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
+    try {
+      found.push(...(await checkFolder('Uploads on their way', storageConfigFromEnv(env).spoolDir, { root, inside: 'STORAGE_SPOOL_DIR' })));
+    } catch (error) {
+      found.push(problem('Upload settings', error.message));
+    }
+  }
   if (provider === 'local') {
     return [...(await checkFolder('Uploaded files', resolveFromInstall(env.STORAGE_ROOT ?? '.data/files'), { root, inside: 'STORAGE_ROOT' })), ...found];
   }

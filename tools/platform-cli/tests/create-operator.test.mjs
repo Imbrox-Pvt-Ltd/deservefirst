@@ -41,6 +41,22 @@ describe('operator:create', { skip: process.env.DATABASE_URL ? false : 'set DATA
   });
   after(() => pool?.end());
 
+  test('the name is stored as readers will see it, and an address is not a name', async () => {
+    const result = await make(OWNER, { name: async () => '  Olive van  Dyke ' });
+    assert.equal(result.named, true);
+    const [user] = await rows('SELECT * FROM users');
+    assert.deepEqual([user.first_name, user.last_name], ['Olive', 'van Dyke']);
+    // Run again for a new link: a name already there is neither asked for nor replaced.
+    await make(OWNER, { name: () => assert.fail('asked again') });
+
+    assert.equal((await make('second@example.test', { add: true })).named, false);
+    await assert.rejects(make('third@example.test', { add: true, name: async () => 'third@example.test' }), /email address/);
+    assert.equal((await rows("SELECT * FROM users WHERE email = 'third@example.test'")).length, 0);
+    // Without one so far, a second run may add it.
+    await make('second@example.test', { add: true, name: async () => 'Sam' });
+    assert.equal((await rows("SELECT * FROM users WHERE email = 'second@example.test'"))[0].first_name, 'Sam');
+  });
+
   test('an empty platform gets an operator, a one-time link and an audit entry', async () => {
     const result = await make('Owner@Example.test');
     assert.equal(result.email, OWNER);

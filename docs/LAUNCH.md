@@ -60,7 +60,7 @@ sudo certbot certonly --dns-<provider> -d example-shops.com -d '*.example-shops.
 
 ```
 sudo adduser --system --group --home /srv/blog blog
-sudo mkdir -p /srv/blog/releases /etc/blog /var/lib/blog/files /var/lib/blog/themes /var/backups/blog
+sudo mkdir -p /srv/blog/releases /etc/blog /var/lib/blog/files /var/lib/blog/themes /var/lib/blog/spool /var/backups/blog
 sudo chown -R blog:blog /srv/blog /var/lib/blog
 sudo chmod 700 /var/backups/blog
 sudo corepack enable
@@ -144,6 +144,8 @@ DF_DOMAIN_IPV4=203.0.113.20
 
 # Where uploads and installed themes are kept. Outside the code's folder.
 STORAGE_ROOT=/var/lib/blog/files
+# A video waits here until it has all arrived.
+STORAGE_SPOOL_DIR=/var/lib/blog/spool
 DF_THEME_ROOT=/var/lib/blog/themes
 
 # Browsers refuse scripts a theme does not own.
@@ -238,6 +240,7 @@ WorkingDirectory=/srv/blog/current/apps/web
 ExecStart=/usr/bin/env node --env-file=/etc/blog/platform.env start.mjs
 Restart=always
 RestartSec=3
+TimeoutStopSec=30
 
 [Install]
 WantedBy=multi-user.target
@@ -254,9 +257,9 @@ sudo systemctl enable --now blog-api blog-admin
 After changing a setting: `sudo systemctl restart blog-api blog-admin`. Visitors
 get an error for the few seconds that takes.
 
-If you use something other than systemd, make it stop the whole process group of
-the admin. `start.mjs` starts a second process, which holds port 5200 and stays
-when only the first is stopped.
+The admin is two processes. They stop together, and if one fails the other ends
+too, so any supervisor that restarts `start.mjs` is enough. Give it 30 seconds to
+stop: an upload in progress is given 20 to finish.
 
 ## 8. nginx
 
@@ -282,12 +285,14 @@ server {
     ssl_certificate     /etc/letsencrypt/live/admin.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
 
-    # A picture or file may be 20 MB. nginx allows 1 MB unless told.
-    client_max_body_size 25m;
-    # A slow phone sending 20 MB.
+    # A picture may be 20 MB, a theme 50 MB and a video 1 GB. nginx allows 1 MB
+    # unless told. Lower it, with STORAGE_MAX_VIDEO_BYTES, if you want no videos.
+    client_max_body_size 1100m;
+    # How long a phone may go silent while sending, and how long storing a large
+    # file may take once it has arrived.
     client_body_timeout 120s;
-    proxy_read_timeout  120s;
     proxy_send_timeout  120s;
+    proxy_read_timeout  600s;
 
     location / {
         proxy_pass http://127.0.0.1:5200;
@@ -325,9 +330,9 @@ server {
 If you add a `proxy_set_header` inside a `server` or `location`, nginx forgets
 the ones at the top for that place: repeat them there.
 
-**Anybody who can open the admin can make an account and a blog.** If this
-launch is only for you, let only your addresses in, inside the admin's
-`location /`:
+Until you close it in step 9, **anybody who can open the admin can make an
+account and a blog**. To let only your own addresses reach the admin at all, put
+this inside its `location /`:
 
 ```nginx
         allow 198.51.100.7;
@@ -343,26 +348,24 @@ Then `sudo nginx -t && sudo systemctl reload nginx`. In the firewall, open ports
 
 ```
 P mail:test you@example.com
-P operator:create you@example.com
+P operator:create you@example.com --name="Your Name"
 ```
 
 1. The test email arrives. If it does not, the command says which setting to check.
 2. The second command prints a link that works once, for 30 minutes. Open it and
-   choose a password. For a new link, run the command again.
+   choose a password. For a new link, run the command again. The name is what
+   readers see on your posts; you can change it at `/account`.
+   Then decide who may create an account: at `/platform/users`, the button
+   **New accounts: anyone** closes sign-up to everybody without an invitation.
+   Invitations and `operator:create` keep working.
 3. Sign in at `https://admin.example.com`, open `/create-store` and make the
    blog. Its address will be `https://<handle>.example-shops.com`.
 4. **Content, Blog posts, Add blog post.** Write something, add a picture, set it
-   to Visible and save. Under **Author**, an operator made in step 2 has no name
-   yet, so the post would show **their sign-in email to every reader**. Choose
-   "No author", or write as somebody who made an account with a name.
+   to Visible and save.
 5. A new blog is private. **Online Store, Preferences, Open store** lets everybody in.
 
 *See:* open the blog's address in a private window, where you are not signed in.
 The post is there with its picture, and the address bar shows a lock.
-
-**Themes over about 1 MB cannot be uploaded in this release**, although the page
-says 50 MB. It answers "The server did not answer". Folio, the theme every blog
-starts with, is not affected.
 
 Turn on two-step sign-in for the operator at `/account/security`.
 
@@ -393,7 +396,7 @@ to=/var/backups/blog/$(date -u +%Y-%m-%dT%H%M%SZ)
 mkdir -p "$to.partial"
 mysqldump --defaults-extra-file=/etc/blog/backup.cnf --single-transaction --quick \
   --no-tablespaces --default-character-set=utf8mb4 blog | gzip > "$to.partial/database.sql.gz"
-tar -czf "$to.partial/files.tar.gz" -C /var/lib/blog .
+tar -czf "$to.partial/files.tar.gz" --exclude=./spool -C /var/lib/blog .
 cp /etc/blog/platform.env "$to.partial/platform.env"
 # Only a finished backup gets the plain name.
 mv "$to.partial" "$to"
@@ -503,6 +506,7 @@ this code" if you forget the database.
 | Is it up? | Have a monitoring service open a blog's home page every minute. It needs nginx, the API and the database. `/health` on port 4000 says only that the API runs. |
 | Is everything set up right? | `P doctor`. It ends with an error code when something needs fixing, so a script can run it. |
 | What went wrong? | `sudo journalctl -u blog-api -u blog-admin --since "1 hour ago"` |
+| Who may sign up? | `P doctor`, on the line "New accounts" |
 | Who visited? | `/var/log/nginx/access.log` |
 | Does email work? | `P mail:test you@example.com` |
 | Is the disk filling? | `df -h`. Uploads, backups and old releases grow. |
@@ -515,6 +519,7 @@ names the setting that is wrong. `Refused a POST` in the admin's log means
 
 - [ ] `P doctor` has nothing to fix, and you have read each warning.
 - [ ] A post with a picture opens in a private window, on a phone too.
+- [ ] `/signup` on the admin says what you chose: a form, or "by invitation".
 - [ ] `http://` leads to `https://`.
 - [ ] "Forgot password" sends an email that arrives, and its link works.
 - [ ] A comment appears, or waits for you, as the blog's settings say.
