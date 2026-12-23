@@ -27,7 +27,7 @@ import {
   asText,
   assertImageAllowed,
   assertUploadAllowed,
-  cleanSvg,
+  cleanSvgInTurns,
   detectType,
   imageSizeOf,
   isHeic,
@@ -191,18 +191,19 @@ export class FileService {
    * Everything about the contents comes from the contents. The sender's type
    * and extension are how a page called `photo.png` gets served as a page.
    */
-  private read(name: string, received: Buffer): Contents {
+  private async read(name: string, received: Buffer): Promise<Contents> {
     const mimeType = detectType(received, name);
     assertUploadAllowed({ name, mimeType, bytes: received.byteLength, unreadablePhoto: isHeic(received) });
     const type = mimeType!;
 
     let body = received;
+    let size: { width: number; height: number } | null;
     if (type === 'image/svg+xml') {
-      const clean = cleanSvg(asText(received) ?? '');
+      const clean = await cleanSvgInTurns(asText(received) ?? '');
       if (!clean) throw new FileRuleError('That SVG could not be read.', 'files.error.svg');
       body = clean.body;
-    }
-    const size = imageSizeOf(type, body);
+      size = clean.width && clean.height ? { width: clean.width, height: clean.height } : null;
+    } else size = imageSizeOf(type, body);
     assertImageAllowed(size);
     return { body, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body) };
   }
@@ -222,7 +223,7 @@ export class FileService {
   async upload(command: UploadCommand): Promise<FileView> {
     // Before a byte is written anywhere: an upload that was going to be refused
     // should be refused while nothing has happened yet.
-    const contents = this.read(command.name, command.body);
+    const contents = await this.read(command.name, command.body);
     await this.assertRoomFor(contents.body.byteLength);
 
     const id = this.files.nextId();
@@ -273,7 +274,7 @@ export class FileService {
         'Choose a file of the same type as the one it replaces.', 'files.error.sameType',
       );
     }
-    const contents = this.read(file.name, received);
+    const contents = await this.read(file.name, received);
     await this.assertRoomFor(contents.body.byteLength, file.sizeBytes);
 
     const previous = await this.storage.get(this.storeId, file.storageKey);

@@ -18,6 +18,7 @@ export * from './roles';
 export * from './urls';
 export * from './ui-extension';
 export * from './email';
+export * from './markup';
 
 export * from './navigation';
 export * from './navigation-access';

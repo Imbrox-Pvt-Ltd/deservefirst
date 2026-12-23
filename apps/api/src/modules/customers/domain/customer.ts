@@ -6,7 +6,7 @@
  * Layer: domain (pure).
  */
 
-import type { Money } from '@deservefirst/contracts';
+import { EMAIL_PATTERN, type Money } from '@deservefirst/contracts';
 
 export type CustomerState = 'disabled' | 'invited' | 'active' | 'declined';
 
@@ -56,8 +56,6 @@ export class CustomerInvariantError extends Error {
     this.name = 'CustomerInvariantError';
   }
 }
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function assertCustomerValid(customer: Customer): void {
   // A customer with neither an email nor a phone cannot be contacted, notified

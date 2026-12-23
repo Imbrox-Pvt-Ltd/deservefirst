@@ -8,6 +8,7 @@
  */
 
 export * from './base-entity';
+export * from './bounded-pattern';
 export * from './metafields';
 export * from './timeline';
 export * from './translations';
