@@ -346,6 +346,7 @@ export const FR: Catalogue = {
   'redirect.stale.pageMissing': 'Aucune page publiée avec cet identifiant.',
   'redirect.stale.blogMissing': 'Aucun blogue avec cet identifiant.',
   'redirect.stale.articleMissing': 'Aucun article publié avec cet identifiant dans ce blogue.',
+  'redirect.stale.entryMissing': 'Aucune entrée publiée avec cet identifiant dans ce type de contenu.',
   'redirect.stale.otherSite': 'La cible se trouve sur un autre site.',
   'redirect.stale.noProductHandle': 'La cible n’indique aucun identifiant de produit.',
   'redirect.stale.noCollectionHandle': 'La cible n’indique aucun identifiant de collection.',

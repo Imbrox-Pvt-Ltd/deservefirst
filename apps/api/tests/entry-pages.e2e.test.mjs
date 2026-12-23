@@ -1,0 +1,196 @@
+/**
+ * apps/api · tests/entry-pages.e2e.test.mjs
+ * The public pages of content types: an entry, the list of a type, its feed,
+ * the sitemap, search, and what each says to search engines.
+ *
+ * Asked as a visitor asks, of the API as it is deployed, so a page kept from
+ * before a change would show here.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+
+import { askerOf, merchantOf } from './hostile-theme.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+
+const HERE = 'seed-store-us';
+const THERE = 'seed-store-in';
+const run = Date.now().toString(36);
+const skip = !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`;
+
+let api;
+let ask;
+let owner;
+const here = 'acme-us.localhost';
+const there = 'acme-in.localhost';
+
+const ok = async (method, path, body, call = owner) => {
+  const answer = await call.admin(method, path, body);
+  assert.ok(answer.status < 300, `${method} ${path}: ${answer.text.slice(0, 600)}`);
+  return answer.data;
+};
+const visit = (path, options) => ask(here, path, options);
+const typeOf = (key, name, fields, settings = {}) =>
+  ok('POST', '/content/metaobject-definitions', {
+    type: key, name,
+    fields: Object.entries(fields).map(([field, type]) => ({ key: field, name: field, type })),
+    settings: { hasPages: true, address: `${key.replaceAll('_', '-')}`, ...settings },
+  });
+const entryOf = (type, values, more = {}) =>
+  ok('POST', '/content/metaobjects', { definitionId: type.id, values, status: 'published', ...more });
+const patchEntry = async (id, change) => {
+  const { entry } = await ok('GET', `/content/metaobjects/${id}/detail`);
+  return ok('PATCH', `/content/metaobjects/${id}`, { version: entry.version, ...change });
+};
+const jsonLd = (html) =>
+  [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(([, json]) => JSON.parse(json));
+const said = (html, type) => jsonLd(html).find((one) => one['@type'] === type);
+
+
+before(async () => {
+  if (skip) return;
+  api = await startOwnApi('_epages', { MAIL_TRANSPORT: 'memory' });
+  ask = askerOf(api);
+  owner = await merchantOf(ask, { storeId: HERE });
+  for (const storeId of [THERE, HERE]) {
+    await ok('POST', '/auth/switch-store', { storeId });
+    await ok('PUT', '/storefront/access', { state: 'open' });
+    await ok('PATCH', '/auth/store-profile', { locales: ['en-US', 'fr-FR'], timeZone: 'America/New_York' });
+  }
+});
+after(async () => { await api?.stop(); });
+
+const RECIPE = {
+  name: 'single_line_text', summary: 'multi_line_text', prep_minutes: 'integer', servings: 'integer', steps: 'rich_text',
+};
+
+test('an entry and the list of its type each have a page, in this store only', { skip }, async () => {
+  const type = await typeOf(`dish_${run}`, 'Dish', RECIPE, { listTitle: 'All our dishes', seoDescriptionKey: 'summary' });
+  const { address } = type.settings;
+  const pie = await entryOf(type, { name: 'Apple <b>pie</b>', summary: 'Warm & sweet.', steps: '<p>Bake it.</p>' });
+  await entryOf(type, { name: 'Hidden stew' }, { status: 'draft' });
+  await entryOf(type, { name: 'Coming cake' }, { publishedAt: '2099-01-01T00:00:00Z' });
+
+  const list = await visit(`/pages/${address}`);
+  assert.equal(list.status, 200);
+  assert.match(list.body, /All our dishes/);
+  assert.ok(list.body.includes(`/pages/${address}/${pie.handle}`));
+  assert.doesNotMatch(list.body, /Hidden stew|Coming cake|@acme\.test/);
+
+  const page = await visit(`/pages/${address}/${pie.handle}`);
+  assert.equal(page.status, 200);
+  assert.match(page.body, /Apple &lt;b&gt;pie&lt;\/b&gt;/);
+  assert.match(page.body, /Bake it\./);
+  assert.match(page.body, /<meta name="description" content="Warm &amp; sweet\./);
+  assert.match(page.body, new RegExp(`<link rel="canonical" href="[^"]*/pages/${address}/${pie.handle}"`));
+  assert.match(page.body, /hreflang="fr/);
+  assert.doesNotMatch(page.body, /@acme\.test/);
+
+  for (const path of ['hidden-stew', 'coming-cake', 'nothing', `${pie.handle}/more`]) {
+    assert.equal((await visit(`/pages/${address}/${path}`)).status, 404, path);
+  }
+  assert.equal((await visit('/pages/not-a-type/pie')).status, 404);
+  assert.equal((await ask(there, `/pages/${address}`)).status, 404);
+  assert.equal((await ask(there, `/pages/${address}/${pie.handle}`)).status, 404);
+});
+
+test('a page is right on the very next visit after a change', { skip }, async () => {
+  const type = await typeOf(`fresh_${run}`, 'Fresh', RECIPE);
+  const { address } = type.settings;
+  const one = await entryOf(type, { name: 'First words' });
+  const path = `/pages/${address}/${one.handle}`;
+  const texts = async () => (await Promise.all([visit(path), visit(`/pages/${address}`), visit(`/pages/${address}.atom`), visit('/sitemap.xml')]));
+  assert.deepEqual((await texts()).map(({ status }) => status), [200, 200, 200, 200]);
+  await patchEntry(one.id, { values: { name: 'Second words' } });
+  const [page, list, feed] = await texts();
+  for (const { body } of [page, list, feed]) {
+    assert.match(body, /Second words/);
+    assert.doesNotMatch(body, /First words/);
+  }
+  await patchEntry(one.id, { status: 'draft' });
+  const after = await texts();
+  assert.equal(after[0].status, 404);
+  for (const { body } of after) assert.doesNotMatch(body, /Second words/);
+  await patchEntry(one.id, { status: 'published' });
+  assert.equal((await visit(path)).status, 200);
+  const { version } = await ok('GET', `/content/metaobject-definitions/${type.id}/detail`);
+  await ok('PATCH', `/content/metaobject-definitions/${type.id}`, { version, settings: { hasPages: false } });
+  assert.deepEqual((await texts()).slice(0, 3).map(({ status }) => status), [404, 404, 404]);
+});
+
+test('a long list is read a page at a time, and a page past the end is missing', { skip }, async () => {
+  const type = await typeOf(`many_${run}`, 'Many', { name: 'single_line_text' }, { order: 'name' });
+  const { address } = type.settings;
+  for (let n = 10; n < 24; n += 1) await entryOf(type, { name: `Number ${n}` });
+  const first = await visit(`/pages/${address}`);
+  assert.match(first.body, /Number 21/);
+  assert.doesNotMatch(first.body, /Number 22/);
+  const second = await visit(`/pages/${address}?page=2`);
+  assert.match(second.body, /Number 23/);
+  assert.doesNotMatch(second.body, /Number 21/);
+  assert.equal((await visit(`/pages/${address}?page=3`)).status, 404);
+});
+
+test('search and the sitemap name live entries, and a type without pages is in neither', { skip }, async () => {
+  const word = `zq${run}`;
+  const type = await typeOf(`find_${run}`, 'Find', RECIPE);
+  const bare = await typeOf(`bare_${run}`, 'Bare', RECIPE, { hasPages: false, address: null });
+  const live = await entryOf(type, { name: `Live ${word}` });
+  await entryOf(type, { name: `Draft ${word}` }, { status: 'draft' });
+  await entryOf(bare, { name: `Bare ${word}` });
+  const { body } = await visit(`/search?q=${word}&type=page`);
+  assert.match(body, new RegExp(`Live ${word}`));
+  assert.doesNotMatch(body, new RegExp(`(Draft|Bare) ${word}`));
+  assert.doesNotMatch((await ask(there, `/search?q=${word}&type=page`)).body, new RegExp(`Live ${word}`));
+
+  const index = (await visit('/sitemap.xml')).body;
+  const maps = [...index.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, loc]) => new URL(loc.replaceAll('&amp;', '&')));
+  const found = [];
+  for (const url of maps) found.push((await visit(url.pathname + url.search)).body);
+  const all = [index, ...found].join('\n');
+  assert.ok(all.includes(`/pages/${type.settings.address}/${live.handle}<`));
+  assert.ok(all.includes(`/pages/${type.settings.address}<`));
+  assert.doesNotMatch(all, new RegExp(`draft-${word}|bare-${word}`));
+});
+
+test('a type says what it is to search engines only while its fields fit', { skip }, async () => {
+  const recipe = await typeOf(`recipe_${7000 + Math.floor(Math.random() * 1000)}`, 'Recipe', { ...RECIPE, ingredients: 'multi_line_text' });
+  const soup = await entryOf(recipe, { name: 'Soup', steps: '<p>Boil it.</p>', prep_minutes: 20, servings: 4 });
+  const told = said((await visit(`/pages/${recipe.settings.address}/${soup.handle}`)).body, 'Recipe');
+  assert.deepEqual([told.name, told.prepTime, told.recipeYield, told.recipeInstructions], ['Soup', 'PT20M', 4, 'Boil it.']);
+  assert.equal('cookTime' in told || 'recipeIngredient' in told, false);
+
+  const faq = await typeOf(`faq_${7000 + Math.floor(Math.random() * 1000)}`, 'Question', { question: 'single_line_text', answer: 'rich_text' });
+  const why = await entryOf(faq, { question: 'Why?', answer: '<p>Because.</p>' });
+  const unanswered = await entryOf(faq, { question: 'When?' });
+  const asked = said((await visit(`/pages/${faq.settings.address}/${why.handle}`)).body, 'FAQPage');
+  assert.equal(asked.mainEntity[0].acceptedAnswer.text, 'Because.');
+  assert.equal(said((await visit(`/pages/${faq.settings.address}/${unanswered.handle}`)).body, 'FAQPage'), undefined);
+});
+
+test('a feed holds the newest live entries, whole, with nobody’s address', { skip }, async () => {
+  const type = await typeOf(`news_${run}`, 'News', RECIPE);
+  await entryOf(type, { name: 'Out now', steps: '<p>All of it.</p>' });
+  await entryOf(type, { name: 'Not yet' }, { publishedAt: '2099-01-01T00:00:00Z' });
+  const feed = await visit(`/pages/${type.settings.address}.atom`);
+  assert.equal(feed.status, 200);
+  assert.match(feed.headers['content-type'], /atom\+xml/);
+  assert.match(feed.body, /Out now[\s\S]*All of it\./);
+  assert.doesNotMatch(feed.body, /Not yet|@acme\.test/);
+  assert.match((await visit(`/pages/${type.settings.address}`)).body, /application\/atom\+xml[^>]*\/pages\/news-/);
+  assert.equal((await visit('/pages/nothing-here.atom')).status, 404);
+});
+
+test('a private store shows none of it', { skip }, async () => {
+  const type = await typeOf(`shut_${run}`, 'Shut', RECIPE);
+  const one = await entryOf(type, { name: 'Between us' });
+  const paths = [`/pages/${type.settings.address}`, `/pages/${type.settings.address}/${one.handle}`, `/pages/${type.settings.address}.atom`, '/search?q=between'];
+  await ok('PUT', '/storefront/access', { state: 'private' });
+  try {
+    for (const path of paths) assert.doesNotMatch((await visit(path)).body, /Between us/, path);
+  } finally {
+    await ok('PUT', '/storefront/access', { state: 'open' });
+  }
+  assert.match((await visit(paths[1])).body, /Between us/);
+});

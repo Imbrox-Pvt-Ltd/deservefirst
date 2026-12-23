@@ -470,6 +470,7 @@ export const EN: Catalogue = {
   'redirect.stale.pageMissing': 'No published page with this handle.',
   'redirect.stale.blogMissing': 'No blog with this handle.',
   'redirect.stale.articleMissing': 'No published post with this handle in that blog.',
+  'redirect.stale.entryMissing': 'No published entry with this handle in that content type.',
   'redirect.stale.otherSite': 'The target is on another site.',
   'redirect.stale.noProductHandle': 'The target has no product handle.',
   'redirect.stale.noCollectionHandle': 'The target has no collection handle.',
