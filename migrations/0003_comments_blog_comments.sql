@@ -1,4 +1,4 @@
--- 0002 · comments blog comments
+-- 0003 · comments blog comments
 --
 -- Applied once, in order, and never edited afterwards: the runner stores this
 -- file's checksum and refuses to continue if it changes.
