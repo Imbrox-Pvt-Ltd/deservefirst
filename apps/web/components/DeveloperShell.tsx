@@ -29,7 +29,7 @@ import { branding } from '@deservefirst/config';
 import { PartnerFrame, composeDeveloperNavigation, type ContributedNavItem } from '@deservefirst/ui';
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
-import { signOut } from '../app/actions/auth';
+import { leaveAccount } from '../lib/leave-account';
 import type { NavigationDto } from '../lib/types';
 
 export interface DeveloperShellProps {
@@ -105,7 +105,7 @@ export function DeveloperShell({
         );
       }}
       onSwitchOrganisation={(id) => router.push(developerPaths.stores(id))}
-      onSignOut={() => void signOut()}
+      onSignOut={() => void leaveAccount()}
     >
       {children}
     </PartnerFrame>

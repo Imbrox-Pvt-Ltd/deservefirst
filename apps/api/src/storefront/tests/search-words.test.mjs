@@ -70,3 +70,33 @@ test('a cut text ends in one mark', () => {
   assert.equal(openingOf(text, 28), 'The spelling was put right\u2026');
   assert.equal(openingOf('Short.', 27), 'Short.');
 });
+
+test('a reader of French finds what only the French says, and nothing a translator is still writing', async () => {
+  const french = [
+    { id: 't1', owner_id: 'loom', locale: 'fr', field: 'body', value: '<p>Le métier à tisser</p>', status: 'published' },
+    { id: 't2', owner_id: 'early', locale: 'fr', field: 'body', value: '<p>métier</p>', status: 'draft' },
+  ];
+  // The names, then the text, then what the translations of those rows say.
+  const answers = [[], [row('loom', '<p>The loom</p>'), row('early', '<p>Too early</p>')], french];
+  const { executor } = guardedRecorder((call) => answers[call]);
+  const found = await withRequestContext(storefrontContext('store_1'), () =>
+    new SqlStorefrontData(executor, 'x.test', mysqlDialect).search('metier', 10, ['articles'], ['fr', 'en']),
+  );
+  assert.deepEqual(found.articles.map((post) => post.id), ['loom']);
+});
+
+test('a translation is looked for in this store, published, and in the languages shown', async () => {
+  const { executor, seen } = guardedRecorder(() => []);
+  await withRequestContext(storefrontContext('store_1'), () =>
+    new SqlStorefrontData(executor, 'x.test', mysqlDialect).search('metier', 10, ['articles', 'pages'], ['fr-CA', 'fr']),
+  );
+  const asking = seen.filter(({ sql }) => /_translations/.test(sql));
+  assert.ok(asking.length >= 4, 'names and text, of posts and of pages');
+  for (const { sql, parameters } of asking) {
+    const inner = sql.slice(sql.lastIndexOf('EXISTS'));
+    assert.match(inner, /store_id/);
+    assert.match(inner, /status/);
+    assert.ok(parameters.includes('fr-CA') && parameters.includes('fr'));
+    assert.match(sql, /deleted_at/, 'and the post itself has to be visible');
+  }
+});

@@ -145,6 +145,10 @@ DF_PLATFORM_HOSTS=localhost,127.0.0.1,static.example-shops.com
 # What somebody is told when they connect a domain of their own (step 11).
 DF_DOMAIN_CNAME=example-shops.com
 DF_DOMAIN_IPV4=203.0.113.20
+# Your own site, and who a stranger or a suspended blog may write to. Shown on the
+# page of an address with no blog. Without them that page has no links.
+DF_PUBLIC_SITE_URL=https://example.com
+DF_SUPPORT_EMAIL=help@example.com
 
 # Where uploads and installed themes are kept. Outside the code's folder.
 STORAGE_ROOT=/var/lib/blog/files
@@ -458,7 +462,9 @@ chown -R blog:blog "$R" && chmod 600 "$R/platform.env"
 ```
 
 Email is off in the copy on purpose: it would send again whatever was waiting.
-Start it, and read a post from it by name:
+Start it, and read a post from it by name. Put your blog's own name in place of
+`my-blog`: it is the first part of its address, and may end in a few letters that
+were added to make it unique.
 
 ```
 cd /srv/blog/current
@@ -467,7 +473,13 @@ curl -H 'Host: my-blog.example-shops.com' http://127.0.0.1:4100/
 ```
 
 *See:* the page of your blog, from the backup. Then stop the copy with `kill %1`
-and remove `/srv/blog/restore-test`.
+and remove both halves of it. The database is a full copy of everything, email
+addresses included:
+
+```
+rm -rf /srv/blog/restore-test
+mysql --defaults-extra-file=/etc/blog/backup.cnf -e 'DROP DATABASE blog_restore'
+```
 
 **When it is real**, on a new server: do steps 1 to 5, using the
 `platform.env` from the backup. Load `database.sql.gz` into the empty `blog`

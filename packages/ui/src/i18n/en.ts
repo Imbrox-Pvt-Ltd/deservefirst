@@ -3451,6 +3451,7 @@ export const EN: Catalogue = {
   'access.denied.storeSuspended': 'This store is suspended. Contact support to find out more.',
   'store.suspended.title': '{name} is suspended',
   'store.suspended.body': 'Its admin and its online store are unavailable, and nothing in it has been deleted. To find out why, or to have it reactivated, write to us.',
+  'store.suspended.bodyNoAddress': 'Its admin and its online store are unavailable, and nothing in it has been deleted. Whoever runs this platform can tell you why, and reactivate it.',
   'store.suspended.others': 'Open another store',
   'platform.stores.title': 'Stores',
   'platform.stores.singular': 'store',
@@ -3734,6 +3735,13 @@ export const EN: Catalogue = {
   'platform.leave.body': 'Your changes to this page have not been saved.',
   'platform.leave.stay': 'Keep editing',
   'platform.leave.confirm': 'Leave without saving',
+  'unsaved.device.title': 'Unsaved text from {when}',
+  'unsaved.device.body': 'It was kept on this device when this form was closed without saving. Put it back to go on from there. Nothing is saved until you save.',
+  'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
+  'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
+  'unsaved.device.restore': 'Put it back',
+  'unsaved.device.copy': 'Copy the text',
+  'unsaved.device.delete': 'Delete it',
   // What an operator calls each module. English repeats the manifest; a test holds them equal.
   'platform.moduleName.platform': 'Platform',
   'platform.moduleAbout.platform':

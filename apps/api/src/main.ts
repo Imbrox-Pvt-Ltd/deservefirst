@@ -11,7 +11,7 @@ import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { isDatabaseUnavailable } from './core/database';
-import { OPENED_STORE_HEADER, OtherStoreError, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
+import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
@@ -279,7 +279,33 @@ async function start(): Promise<void> {
         'sign-in limit. Set it to the addresses of both.',
     );
   }
-  const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
+  /** What a browser is shown before any store or theme is known. */
+  const brokenPage = (status: number, acceptLanguage: string | null): string => {
+    const locale = preferredLocale(acceptLanguage);
+    const key = { 400: 'storefront.address.broken', 414: 'storefront.address.tooLong' }[status] ?? 'storefront.request.broken';
+    return plainPage(locale, shopperMessage(locale, key), shopperMessage(locale, 'storefront.home'));
+  };
+  const app = Fastify({
+    logger: false,
+    trustProxy: (address: string) => trusts(address),
+    clientErrorHandler: answerBrokenRequest({
+      // Not known to be the address: anything in the request may be what could not be read.
+      page: (_status, acceptLanguage) => brokenPage(0, acceptLanguage),
+    }),
+    // An address that cannot be decoded, which no route or hook is ever given.
+    frameworkErrors: (_error, request, reply: FastifyReply) => {
+      if (isStorefrontHost(String(request.headers.host ?? ''))) {
+        return void reply
+          .status(400)
+          .headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+          .type('text/html; charset=utf-8')
+          .send(brokenPage(400, request.headers['accept-language'] ?? null));
+      }
+      return void reply.status(400).send(
+        failure([apiError('validation_failed', 'Bad address', 'That address could not be read.')], { requestId: request.id }),
+      );
+    },
+  });
   const openRequests = new OpenRequests();
   openRequests.watch(app.server);
   // Before the first route, so that every one of them is followed.
@@ -360,8 +386,8 @@ async function start(): Promise<void> {
       return reply
         .status(414)
         .header('cache-control', 'no-store')
-        .type('text/plain; charset=utf-8')
-        .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.address.tooLong')}\n`);
+        .type('text/html; charset=utf-8')
+        .send(brokenPage(414, request.headers['accept-language'] ?? null));
     }
     throw Object.assign(new Error('That address is longer than any of ours.'), {
       status: 414, code: 'validation_failed', reason: 'error.requestTooLarge',

@@ -12,7 +12,8 @@
 
 import { useRouter } from 'next/navigation';
 
-import { storePickerUrl } from '../../lib/auth-entry';
+import { afterSignInUrl } from '../../lib/auth-entry';
+import { urlForStep } from '../../lib/auth-steps';
 import { useState } from 'react';
 
 import { AuthShell, BlockStack, Button, Link, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
@@ -46,25 +47,18 @@ export function PasswordStep({
      * password has been checked.
      */
     if (result.step === 'mfa') {
-      router.push(`/lookup?rid=${encodeURIComponent(rid)}`);
+      router.replace(urlForStep({ rid, step: 'mfa' }, returnPath));
       router.refresh();
       return;
     }
 
-    if (result.step === 'store-select') {
-      /**
-       * The picker, TOLD where this person was going.
-       *
-       * It used to push a bare `/` and drop `returnPath` on the floor, so a
-       * multi-store account could never deep-link past the picker even when the
-       * path named a store they own (gap B01-002). The picker decides what to
-       * do with it — it is the only place that knows the memberships.
-       */
-      router.push(returnPath && returnPath !== '/' ? storePickerUrl(returnPath) : '/');
-      router.refresh();
-      return;
-    }
-    router.push(returnPath);
+    /**
+     * REPLACED, so Back does not return to a password already accepted, and to
+     * the address the page behind this form gives too: accepting the password
+     * makes the browser draw that page again, and it answers with a redirect
+     * that can arrive before or after this line.
+     */
+    router.replace(afterSignInUrl(returnPath));
     router.refresh();
   });
 

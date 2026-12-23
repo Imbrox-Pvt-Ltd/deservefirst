@@ -6,7 +6,7 @@
  * Layer: web.
  */
 
-import { branding } from '@deservefirst/config';
+import { storeAddress } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
 import {
@@ -305,8 +305,8 @@ export default async function SettingsPage({
       countries={profile?.choices.countries ?? []}
       definitionCount={definitionCount}
       domains={domains}
-      platformHost={`${handle}.${branding.domains.storefront}`}
-      storeDomain={`${handle}.${branding.domains.storefront}`}
+      platformHost={storeAddress(handle, process.env)}
+      storeDomain={storeAddress(handle, process.env) ?? undefined}
       profile={profile}
       canManageSettings={session.permissions.includes('store.settings.manage')}
       canPublishContent={['content.manage', 'content.publish'].every((key) => session.permissions.includes(key))}

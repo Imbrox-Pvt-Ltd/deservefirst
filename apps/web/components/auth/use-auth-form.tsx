@@ -10,6 +10,7 @@
  * Layer: web.
  */
 
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Banner, useTranslate } from '@deservefirst/ui';
@@ -20,6 +21,7 @@ type Refused = Omit<AuthRefusal, 'ok'>;
 
 export function useAuthForm(onRetryable?: () => void) {
   const t = useTranslate();
+  const router = useRouter();
   const [refused, setRefused] = useState<Refused | null>(null);
 
   return {
@@ -42,6 +44,9 @@ export function useAuthForm(onRetryable?: () => void) {
       setRefused(no);
       // A password is not left lying in a form nobody may come back to.
       if (no.retry) onRetryable?.();
+      // Finished in another tab, expired, or tried too often: this form can do
+      // nothing more, and its page knows where to go instead.
+      if (no.error === 'auth.error.startAgain') router.refresh();
       return null;
     },
     /** Something this screen can see is wrong before asking anybody. */
