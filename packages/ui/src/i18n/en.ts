@@ -2828,7 +2828,9 @@ export const EN: Catalogue = {
   'platform.search.allStores': 'See every matching store',
   'platform.modules.state.neverReleased': 'Off, never released',
   'platform.module.neverReleased': 'Nobody has released this module yet. No reason is needed.',
-  'platform.module.stale':
-    'Somebody else changed this module’s release first. The badge now shows the stored state; check your change and save again.',
+  'platform.module.conflict.title': 'Somebody else changed this module',
+  'platform.module.conflict.body':
+    'Your changes were not saved and are still on this page. Load the current state to see theirs; your changes will be dropped.',
+  'platform.module.conflict.load': 'Load the current state',
   'platform.stores.missing': 'Add at least one store, or choose Off.',
 };

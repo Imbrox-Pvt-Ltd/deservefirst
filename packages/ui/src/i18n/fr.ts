@@ -2627,7 +2627,9 @@ export const FR: Catalogue = {
   'platform.modules.state.neverReleased': 'Désactivé, jamais diffusé',
   'platform.module.neverReleased':
     'Personne n’a encore diffusé ce module. Aucun motif n’est nécessaire.',
-  'platform.module.stale':
-    'Quelqu’un d’autre a modifié la diffusion de ce module avant vous. Le badge indique maintenant l’état enregistré ; vérifiez votre modification et enregistrez de nouveau.',
+  'platform.module.conflict.title': 'Quelqu’un d’autre a modifié ce module',
+  'platform.module.conflict.body':
+    'Vos modifications n’ont pas été enregistrées et sont toujours sur cette page. Chargez l’état actuel pour voir les siennes ; vos modifications seront abandonnées.',
+  'platform.module.conflict.load': 'Charger l’état actuel',
   'platform.stores.missing': 'Ajoutez au moins une boutique, ou choisissez Désactivé.',
 };

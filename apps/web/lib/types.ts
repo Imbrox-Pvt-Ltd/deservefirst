@@ -804,6 +804,8 @@ export interface PlatformModuleStateDto {
   readonly switchable: boolean;
   /** False when nobody has ever set a release and the state is the default. */
   readonly decided: boolean;
+  /** Moves with every change to the state or the list; sent back to detect a clash. */
+  readonly version: number;
   readonly dependsOn: readonly string[];
   readonly requiredBy: readonly string[];
 }

@@ -9,9 +9,9 @@
  * from public to selected the other way round would take the module away from
  * stores that are about to be named, for as long as the second call takes.
  *
- * The state is compared with what the operator was looking at first. The endpoint
- * takes no version, so this narrows the gap between two operators rather than
- * closing it: a write landing between the read and the save is still overwritten.
+ * Both writes carry the version the operator was looking at, and the first one
+ * moves it, so the second sends the version the first came back with. Sending the
+ * original twice would make this screen lose a race against itself.
  *
  * A failure between the two is reported as what it is. `storesSaved` lets the
  * screen say the list was kept and the release state was not, instead of "that
@@ -21,8 +21,8 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { apiFetch, refusal } from '../../lib/api';
-import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
+import { ApiError, apiFetch, refusal } from '../../lib/api';
+import type { ModuleReleaseState, PlatformStoreRef } from '../../lib/types';
 
 /** A failure as the props a screen renders: a catalogue key, or the runtime's words. */
 export interface ReleaseFailure {
@@ -31,8 +31,15 @@ export interface ReleaseFailure {
 }
 
 export type SaveReleaseResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: ReleaseFailure; readonly storesSaved: boolean };
+  | { readonly ok: true; readonly version: number | undefined }
+  | {
+      readonly ok: false;
+      readonly error: ReleaseFailure;
+      readonly storesSaved: boolean;
+      /** Somebody else's change landed first, and this one was not applied. */
+      readonly conflict: boolean;
+      readonly version: number | undefined;
+    };
 
 export interface StorePage {
   readonly stores: readonly PlatformStoreRef[];
@@ -62,39 +69,53 @@ function nextPage(meta: Awaited<ReturnType<typeof apiFetch>>['meta']): string | 
   return meta.pagination?.hasNextPage ? meta.pagination.endCursor : null;
 }
 
+/**
+ * The module's version after a write. The state endpoint has answered with the
+ * whole overview, the list endpoint with the one module; either is read here.
+ */
+function versionIn(data: unknown, moduleId: string): number | undefined {
+  const rows = (Array.isArray(data) ? data : [data]) as readonly {
+    readonly moduleId?: string;
+    readonly version?: number;
+  }[];
+  return rows.find((row) => row?.moduleId === moduleId)?.version;
+}
+
 export async function saveModuleRelease(
   moduleId: string,
   input: {
     /** Absent when only the list changed. */
     readonly state?: { readonly releaseState: ModuleReleaseState; readonly reason?: string };
-    /** The state on the operator's screen when they began. */
-    readonly expected: ModuleReleaseState;
+    /** The version on the operator's screen when they began. */
+    readonly expectedVersion: number | undefined;
     readonly add: readonly string[];
     readonly remove: readonly string[];
   },
 ): Promise<SaveReleaseResult> {
   const path = `/platform/module-states/${encodeURIComponent(moduleId)}`;
   let storesSaved = false;
+  let version = input.expectedVersion;
 
   try {
-    const { data } = await apiFetch<PlatformModuleStateDto[]>('/platform/module-states');
-    const current = data.find((module) => module.moduleId === moduleId);
-    if (current && current.releaseState !== input.expected) {
-      return { ok: false, error: { message: 'platform.module.stale' }, storesSaved: false };
-    }
     if (input.add.length > 0 || input.remove.length > 0) {
-      await apiFetch(`${path}/stores`, {
+      const { data } = await apiFetch<unknown>(`${path}/stores`, {
         method: 'PUT',
-        body: JSON.stringify({ add: input.add, remove: input.remove }),
+        body: JSON.stringify({ add: input.add, remove: input.remove, expectedVersion: version }),
       });
       storesSaved = true;
+      version = versionIn(data, moduleId);
     }
     if (input.state) {
-      await apiFetch(path, { method: 'PUT', body: JSON.stringify(input.state) });
+      const { data } = await apiFetch<unknown>(path, {
+        method: 'PUT',
+        body: JSON.stringify({ ...input.state, expectedVersion: version }),
+      });
+      version = versionIn(data, moduleId);
     }
-    return { ok: true };
+    return { ok: true, version };
   } catch (error) {
-    return { ok: false, error: refusal(error), storesSaved };
+    const conflict = error instanceof ApiError && error.status === 409;
+    return { ok: false, error: refusal(error), storesSaved, conflict, version };
   } finally {
     revalidatePath('/platform', 'layout');
   }

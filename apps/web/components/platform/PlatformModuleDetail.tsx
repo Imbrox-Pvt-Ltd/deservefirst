@@ -52,7 +52,8 @@ import { useUnsavedChanges } from './UnsavedGuard';
 
 type Notice =
   | { readonly tone: 'success' }
-  | { readonly tone: 'critical'; readonly error: ReleaseFailure; readonly storesSaved: boolean };
+  | { readonly tone: 'critical'; readonly error: ReleaseFailure; readonly storesSaved: boolean }
+  | { readonly tone: 'conflict'; readonly storesSaved: boolean };
 
 const CONFIRM_KEYS: Record<ModuleReleaseState, { readonly title: string; readonly action: string }> = {
   off: { title: 'platform.confirm.off', action: 'platform.confirm.off.action' },
@@ -63,10 +64,25 @@ const CONFIRM_KEYS: Record<ModuleReleaseState, { readonly title: string; readonl
 const without = (stores: readonly PlatformStoreRef[], id: string) =>
   stores.filter((store) => store.storeId !== id);
 
-function storedRelease(module: PlatformModuleStateDto) {
-  const { releaseState: state, decided, storeCount } = module;
+interface StoredRelease {
+  readonly state: ModuleReleaseState;
+  readonly decided: boolean;
+  readonly storeCount: number;
+  /** Unknown after a write whose answer did not carry one; the refresh fills it. */
+  readonly version: number | undefined;
+  readonly reason: string;
+}
+
+function storedRelease(module: PlatformModuleStateDto): StoredRelease {
+  const { releaseState: state, decided, storeCount, version } = module;
   // Only a reason somebody gave for turning it OFF belongs in the field asking for one.
-  return { state, decided, storeCount, reason: state === 'off' && decided ? (module.reason ?? '') : '' };
+  return {
+    state,
+    decided,
+    storeCount,
+    version,
+    reason: state === 'off' && decided ? (module.reason ?? '') : '',
+  };
 }
 
 export function PlatformModuleDetail({
@@ -93,7 +109,8 @@ export function PlatformModuleDetail({
   /** What the server holds, moved forward by our own save before the refresh lands. */
   const server = storedRelease(module);
   const [base, setBase] = useState(server);
-  const [seen, setSeen] = useState(server);
+  /** The last server state this form has considered. Null makes it look again. */
+  const [seen, setSeen] = useState<StoredRelease | null>(server);
   const [state, setState] = useState(base.state);
   const [reason, setReason] = useState(base.reason);
   const [added, setAdded] = useState<readonly PlatformStoreRef[]>([]);
@@ -112,19 +129,24 @@ export function PlatformModuleDetail({
   const dirty = listEdited || stateEdited;
   useUnsavedChanges(dirty);
 
-  // The refresh after a save — refused ones too — brings what is really stored.
-  // An untouched form follows it; an edited one keeps the edit, over a new base.
+  // A refresh brings what is really stored, and an untouched form follows it. An
+  // edited one follows only its own version: quietly adopting somebody else's
+  // would let the next save overwrite a change this operator never saw.
   if (
+    seen === null ||
     server.state !== seen.state ||
     server.reason !== seen.reason ||
     server.decided !== seen.decided ||
-    server.storeCount !== seen.storeCount
+    server.storeCount !== seen.storeCount ||
+    server.version !== seen.version
   ) {
     setSeen(server);
-    setBase(server);
-    if (!stateEdited) {
-      setState(server.state);
-      setReason(server.reason);
+    if (!dirty || server.version === base.version) {
+      setBase(server);
+      if (!stateEdited) {
+        setState(server.state);
+        setReason(server.reason);
+      }
     }
   }
 
@@ -154,6 +176,14 @@ export function PlatformModuleDetail({
     setReasonMissing(false);
     setStoresMissing(false);
     setNotice(null);
+    // What this form was built on is out of date, so going back means going to
+    // what is stored now.
+    // It may already have arrived, and been held back while the form was edited.
+    if (notice?.tone === 'conflict') {
+      setSeen(null);
+      saved.reload();
+      router.refresh();
+    }
   };
 
   const { pending, run: commit } = useAction(async () => {
@@ -165,7 +195,7 @@ export function PlatformModuleDetail({
         ...(stateEdited
           ? { state: { releaseState: state, ...(nextReason ? { reason: nextReason } : {}) } }
           : {}),
-        expected: base.state,
+        expectedVersion: base.version,
         add: listEdited ? added.map((store) => store.storeId) : [],
         remove: listEdited ? removed.map((store) => store.storeId) : [],
       });
@@ -173,7 +203,7 @@ export function PlatformModuleDetail({
       // The request never came back, so whether it was applied is unknown. The
       // edits stay on the page and the refresh below shows what the server has.
       const message = failure instanceof Error ? failure.message : 'error.unknown';
-      result = { ok: false, error: { message }, storesSaved: false };
+      result = { ok: false, error: { message }, storesSaved: false, conflict: false, version: base.version };
     }
     setConfirming(false);
 
@@ -186,6 +216,7 @@ export function PlatformModuleDetail({
       }
       saved.reload();
     }
+    setBase((held) => ({ ...held, version: result.version }));
     if (result.ok) {
       setBase((held) => ({
         ...held,
@@ -195,6 +226,10 @@ export function PlatformModuleDetail({
       }));
       setReason(nextReason);
       setNotice({ tone: 'success' });
+    } else if (result.conflict) {
+      // Not refreshed: the edits stay as they are until the operator chooses.
+      setNotice({ tone: 'conflict', storesSaved: result.storesSaved });
+      return;
     } else {
       setNotice({ tone: 'critical', error: result.error, storesSaved: result.storesSaved });
     }
@@ -251,6 +286,15 @@ export function PlatformModuleDetail({
               {notice.tone === 'success' ? (
                 <Banner tone="success">
                   <Text as="p">{t('state.saved')}</Text>
+                </Banner>
+              ) : notice.tone === 'conflict' ? (
+                <Banner
+                  tone="critical"
+                  title={t('platform.module.conflict.title')}
+                  action={{ content: t('platform.module.conflict.load'), onAction: discard }}
+                >
+                  <Text as="p">{t('platform.module.conflict.body')}</Text>
+                  {notice.storesSaved ? <Text as="p">{t('platform.module.listSavedOnly')}</Text> : null}
                 </Banner>
               ) : (
                 <Banner tone="critical" title={t('state.saveFailed')}>
