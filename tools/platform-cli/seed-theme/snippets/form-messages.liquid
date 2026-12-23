@@ -9,7 +9,7 @@
 {%- elsif form.errors %}
 <ul class="form-errors" role="alert">
   {%- for field in form.errors %}
-  <li>{% case field %}{% when 'email' %}{{ 'contact.errors.email' | t }}{% when 'body' %}{% if form.body == blank %}{{ 'contact.errors.body' | t }}{% else %}{{ 'contact.message' | t }}: {{ form.errors.messages[field] | escape }}{% endif %}{% when 'name' %}{{ 'contact.name' | t }}: {{ form.errors.messages[field] | escape }}{% else %}{{ form.errors.messages[field] | escape }}{% endcase %}</li>
+  <li>{{ form.errors.messages[field] | escape }}</li>
   {%- endfor %}
 </ul>
 {%- endif %}

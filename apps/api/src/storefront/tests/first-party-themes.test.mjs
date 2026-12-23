@@ -211,16 +211,16 @@ test('an excerpt cut at the end of a sentence ends in one mark', async () => {
 });
 
 test('a message that is too long is told so, and an empty one asks for words', async () => {
-  for (const theme of ['seed-theme']) {
+  for (const theme of ['blog-theme', 'seed-theme']) {
     const { post } = siteOn(theme);
     const send = async (body, prefix = '') =>
       (await post(`${prefix}/contact`, { form_type: 'contact', email: 'a@b.test', body, return_to: `${prefix}/pages/contact` })).html;
     const long = await send('x'.repeat(10_001));
-    assert.match(long, /Message: That is longer than this form accepts\./, theme);
-    assert.doesNotMatch(long, /Write a message\./, theme);
-    assert.match(await send('x'.repeat(10_001), '/fr'), /Message.{0,3}: Ce texte est plus long que ce que le formulaire accepte\./, theme);
+    assert.match(long, /That is longer than this form accepts\./, theme);
+    assert.doesNotMatch(long, /Add a message so/, theme);
+    assert.match(await send('x'.repeat(10_001), '/fr'), /Ce texte est plus long que ce que le formulaire accepte\./, theme);
     const empty = await send('  ');
-    assert.match(empty, /Write a message\./, theme);
+    assert.match(empty, /Add a message so/, theme);
     assert.doesNotMatch(empty, /longer than/, theme);
   }
 });

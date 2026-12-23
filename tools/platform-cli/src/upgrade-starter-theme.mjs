@@ -56,8 +56,12 @@ export const SHIPPED = {
   'locales/en.default.json': [
     'dee134e0abc332f84d971fec4064725596a2d365',
     'c7d17e3ec5636980561131c141c42bccc098dbcc',
+    'b400bce510d5c25eeaff44cf1840c4372f3969fc',
   ],
-  'locales/fr.json': ['674776f5b9733fc18790a363dc6eddbe57a92c29'],
+  'locales/fr.json': [
+    '674776f5b9733fc18790a363dc6eddbe57a92c29',
+    '303c73ffff9aa676db2586a797bb00455326ebe7',
+  ],
   'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
   'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
