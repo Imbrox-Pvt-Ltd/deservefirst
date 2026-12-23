@@ -33,25 +33,25 @@ export interface DeveloperStoresProps {
 const TABS: readonly {
   readonly id: DevStoreTab;
   readonly labelKey: string;
-  /** Said on the empty state, so an empty tab still explains itself. */
+  /** A catalogue key, said on the empty state so an empty tab still explains itself. */
   readonly whenEmpty: string;
 }[] = [
   {
     id: 'dev',
     labelKey: 'developer.stores.tab.dev',
-    whenEmpty: 'Stores you created to build and test in. Create one below.',
+    whenEmpty: 'developer.stores.empty.dev',
   },
   {
     id: 'client_transfer',
     labelKey: 'stores.type.clientTransfer',
     whenEmpty:
-      'A store you built appears here once it is ready to hand to its owner. Nothing is waiting to be transferred.',
+      'developer.stores.empty.transfer',
   },
   {
     id: 'collaborations',
     labelKey: 'developer.stores.tab.collaborations',
     whenEmpty:
-      'Stores a merchant has let you into, and the ones you have asked about. Ask for access below.',
+      'developer.stores.empty.collaborations',
   },
 ];
 
@@ -105,11 +105,9 @@ export function DeveloperStores({ orgId, tab, stores, canRequest }: DeveloperSto
           <Card>
             <Box padding="400">
               <BlockStack gap="200">
-                <Text as="h2" variant="headingMd">
-                  Nothing here yet
-                </Text>
+                <Text as="h2" variant="headingMd"> {t('developer.stores.empty')} </Text>
                 <Text as="p" tone="subdued">
-                  {active.whenEmpty}
+                  {t(active.whenEmpty)}
                 </Text>
               </BlockStack>
             </Box>

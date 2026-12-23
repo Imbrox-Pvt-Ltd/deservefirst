@@ -214,6 +214,36 @@ describe('email, reset and the developer mailbox', () => {
     assert.ok(sent.links[0]?.startsWith('http'), 'the confirmation must carry an absolute link');
   });
 
+  test('sign-up and reset refuse the same passwords, and say why', async (t) => {
+    if (!reachable) return t.skip();
+    const refused = [['elevenchars', 'tooShort'], ['password1234', 'common']];
+
+    const email = fresh();
+    const { data: flow } = await (await post('/auth/login', { email })).json();
+    for (const [password, why] of refused) {
+      const { errors } = await (await post('/auth/login', { rid: flow.rid, newPassword: password })).json();
+      assert.equal(errors[0]?.reason, `password.error.${why}`, `sign-up with ${password}`);
+    }
+    const created = await (
+      await post('/auth/login', { rid: flow.rid, newPassword: 'a-perfectly-fine-passphrase' })
+    ).json();
+    assert.deepEqual(created.errors, [], 'the same sign-up can still be finished');
+
+    await post('/auth/forgot-password', { email });
+    const mail = await (await get('/dev/mail?limit=5')).json();
+    if (mail.errors?.length) return t.skip('mailbox unavailable');
+    const link = mail.data.messages.find(
+      (message) => message.to.includes(email) && message.metadata.kind === 'password-reset',
+    ).links[0];
+    const token = new URL(link).searchParams.get('token');
+    for (const [password, why] of refused) {
+      const { errors } = await (await post('/auth/reset-password', { token, password })).json();
+      assert.equal(errors[0]?.reason, `password.error.${why}`, `reset with ${password}`);
+    }
+    const reset = await (await post('/auth/reset-password', { token, password: 'a-second-fine-passphrase' })).json();
+    assert.deepEqual(reset.errors, [], 'a refused password does not spend the link');
+  });
+
   test('a reset link works once and then does not', async (t) => {
     if (!reachable) return t.skip();
 
@@ -413,7 +443,8 @@ describe("a new owner's permissions", () => {
      * rendered empty and every list refused. Then the deeper one — the owner
      * role was built from CORE permissions only, so `catalog.read`, declared by
      * the catalog module, reached no role at all. Reading a module-owned
-     * collection is the assertion that covers both.
+     * collection is the assertion that covers both: pages, which the content
+     * module owns and every install has, and products wherever they are on.
      */
     const account = await newAccountSession();
     const handle = `owner-${Math.random().toString(36).slice(2, 8)}`;
@@ -428,9 +459,18 @@ describe("a new owner's permissions", () => {
     ).json();
     assert.deepEqual(scoped.errors, [], JSON.stringify(scoped.errors));
 
-    const products = await get('/catalog/products?limit=1', account.cookie);
-    const body = await products.json();
-    assert.equal(products.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.errors ?? [], [], 'the owner must be able to read products');
+    const read = async (path) => {
+      const answer = await get(path, account.cookie);
+      return { status: answer.status, errors: (await answer.json()).errors ?? [] };
+    };
+    assert.deepEqual(await read('/content/pages?limit=1'), { status: 200, errors: [] }, 'the owner must be able to read pages');
+
+    const products = await read('/catalog/products?limit=1');
+    if (products.errors[0]?.reason === 'access.denied.moduleDisabledPlatform') {
+      // The operator's switch, not the owner's role: the first release has no products.
+      t.diagnostic('products were not read: the catalog module is switched off on this install');
+      return;
+    }
+    assert.deepEqual(products, { status: 200, errors: [] }, 'the owner must be able to read products');
   });
 });

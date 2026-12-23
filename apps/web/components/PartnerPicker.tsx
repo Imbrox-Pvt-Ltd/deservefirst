@@ -51,7 +51,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
             {/* Children, not a `renderItem` callback. A render prop cannot
                 cross the extension sandbox's message boundary (see the kit's
                 README), so the list takes its items the ordinary way. */}
-            <ResourceList resourceName={{ singular: 'partner', plural: 'partners' }}>
+            <ResourceList resourceName={{ singular: t('partner.list.partner'), plural: t('partner.list.partner.plural') }}>
               {partners.map((partner) => (
                 <ResourceItem
                   key={partner.id}
@@ -67,9 +67,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
                       {partner.name}
                     </Text>
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {partner.role === 'owner'
-                        ? 'You own this account'
-                        : `You are ${partner.role === 'admin' ? 'an admin' : 'a member'}`}
+                      {t(`partner.picker.role.${partner.role}`)}
                     </Text>
                   </BlockStack>
                 </ResourceItem>
@@ -80,20 +78,19 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                You do not work at a partner yet
+                {t('partner.picker.none')}
               </Text>
               <Text as="p" tone="subdued">
-                A partner account is for building or running stores that belong to somebody else.
-                You do not need one to run your own store.
+                {t('partner.picker.none.body')}
               </Text>
             </BlockStack>
           </Card>
         )}
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
-              Create a partner account
+              {t('partner.picker.create')}
             </Text>
             <TextField
               label={t('partner.agencyName')}
@@ -103,9 +100,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
               helpText={t('partner.agencyName.help')}
             />
             <InlineStack>
-              <Button variant="primary" disabled={pending || !name.trim()} onClick={create}>
-                Create
-              </Button>
+              <Button submit variant="primary" disabled={pending || !name.trim()} onClick={create}> {t('partner.picker.create.action')} </Button>
             </InlineStack>
           </BlockStack>
         </Card>

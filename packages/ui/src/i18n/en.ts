@@ -567,7 +567,7 @@ export const EN: Catalogue = {
   'error.requestTooLarge': 'That is more than can be sent at once. Shorten it and try again.',
   'error.tooLongToStore': 'One of those texts is too long to save. Shorten it and try again.',
   'error.unreachable': 'The server did not answer. Try again in a moment.',
-  'stores.none.title': 'Create your first store',
+  'stores.none.title': 'You have no store to open yet',
   'stores.none.body': 'Write posts, build pages and choose a design. A new store is private until you open it.',
   'stores.none.create': 'Create store',
   'stores.none.operator': 'Open the operator screens',
@@ -734,7 +734,6 @@ export const EN: Catalogue = {
   'state.import.drafts.many': 'Imported {count} products as drafts.',
   'state.email.invalid': 'Enter a valid email address.',
   'state.password.required': 'Enter your password.',
-  'state.password.tooShort': 'Your password must be at least {min} characters.',
   'state.password.mismatch': 'Those two passwords are not the same.',
   'state.code.sixDigits': 'Enter the six-digit code.',
   'state.code.recovery': 'Enter a recovery code.',
@@ -2500,8 +2499,6 @@ export const EN: Catalogue = {
     'That invitation is no longer waiting for an answer. Reload the page.',
   'organization.roles.error.heldInStores':
     'People hold this role in particular stores, so it cannot reach the whole organization. Create another role for that.',
-  'invitation.error.passwordWeak':
-    'That password is too easy to guess. Use at least 12 characters, and avoid common words and your email address.',
   'invitation.opens.stores':
     'You will be able to enter {stores} as: {role}.',
   'invitation.opens.organization':
@@ -3624,7 +3621,7 @@ export const EN: Catalogue = {
   'auth.field.password.confirm': 'Confirm password',
   'auth.field.password.new': 'New password',
   'auth.field.password.create': 'Create a password',
-  'auth.field.password.help': 'At least 12 characters, and not your email address.',
+  'auth.field.password.help': 'At least {min} characters, and not your email address.',
   'auth.field.firstName': 'First name',
   'auth.field.lastName': 'Last name',
   'auth.field.recovery': 'Recovery code',
@@ -3634,7 +3631,7 @@ export const EN: Catalogue = {
   'auth.haveAccount': 'Already have an account?',
   'auth.login.do': 'Log in',
   'store.create.title': 'Create your store',
-  'auth.signup.store.title': 'Start your free trial',
+  'auth.signup.store.title': 'Create your account',
   'auth.signup.store.sub': 'Set up your store on {brand}. No card required.',
   'auth.signup.partner.title': 'Create an account',
   'auth.signup.partner.sub': 'Your account will allow you to partner with {brand}.',
@@ -4336,7 +4333,7 @@ export const EN: Catalogue = {
   'store.error.country': 'Choose the country this address is in.',
   'identity.error.email': 'Enter a valid email address.',
   'identity.error.emailTaken': 'That email already has an account. Log in instead.',
-  'identity.error.password': 'Use at least 12 characters, without a common password or your email address.',
+  'identity.error.password': 'Use at least {min} characters, without a common password or your email address.',
   'identity.error.handle': 'A store address holds 3 to 63 lowercase letters, digits and hyphens, and does not start or end with a hyphen.',
   'identity.error.handleTaken': 'That store address is not available. Try another.',
   'identity.error.noSuchStore': 'No store found at that address. Check it with the merchant and try again.',
@@ -4391,4 +4388,88 @@ export const EN: Catalogue = {
   'domains.disconnect.verified': 'Visitors who use this address will no longer reach your store. Its other addresses keep working.',
   'domains.disconnect.pending': 'This address does not lead to your store yet, so nothing changes for visitors.',
   'domains.disconnect.again': 'To connect it again, you will have to add a new DNS record.',
+
+  // --- why a password is refused ---
+  'password.error.tooShort': 'Your password must be at least {min} characters.',
+  'password.error.tooLong': 'Your password can be {max} characters at most.',
+  'password.error.common':
+    'That is one of the most used passwords, so it is the first one tried. Choose another: a few words together work well.',
+  'password.error.email': 'Your password cannot contain your email address.',
+
+  // --- partner screens ---
+  'partner.list.person': 'person',
+  'partner.list.person.plural': 'people',
+  'partner.list.partner': 'partner',
+  'partner.list.partner.plural': 'partners',
+  'partner.list.store': 'store',
+  'partner.list.store.plural': 'stores',
+  'partner.settings.organization': 'Organization',
+  'partner.settings.seat': 'Your role here: {role}',
+  'partner.settings.people': 'People',
+  'partner.settings.team': 'See who works here and what they can open',
+  'partner.settings.ownerOnly': 'Only an owner can change who works here.',
+  'partner.settings.api': 'API access',
+  'partner.settings.api.body':
+    'API access for partners is not available yet. It will appear here when it is.',
+  'partner.picker.none': 'You do not work at a partner yet',
+  'partner.picker.none.body':
+    'A partner account is for building or running stores that belong to somebody else. You do not need one to run your own store.',
+  'partner.picker.create': 'Create a partner account',
+  'partner.picker.create.action': 'Create',
+  'partner.picker.role.owner': 'You own this account',
+  'partner.picker.role.admin': 'You are an administrator',
+  'partner.picker.role.member': 'You are a member',
+  'partner.overview.next': 'Where to go next',
+  'partner.overview.asked.full': '{store}: you asked for full access',
+  'partner.overview.asked.limited': '{store}: you asked for limited access',
+  'partnerStores.gone': 'This store no longer exists',
+  'partnerStores.requestSent.body':
+    'The store’s owner decides whether to accept, and what to give you. The answer will appear here.',
+  'partnerStores.hand.warning.body':
+    'The store stops being yours. You can keep working in it only if the new owner gives you access.',
+  'partnerStores.ask.body':
+    'The owner decides whether to accept, and what to give you. Ask only for what you need.',
+  'partnerStores.status.pending': 'Waiting for the owner',
+  'partnerStores.status.active': 'Active',
+  'partnerStores.status.revoked': 'Removed',
+  'partnerStores.reach.none': 'Nothing yet',
+  'partnerStores.reach.removed': 'Access removed',
+  'partnerStores.reach.full': 'Everything in the store',
+  'partnerStores.reach.one': '1 permission',
+  'partnerStores.reach.many': '{count} permissions',
+  'developer.stores.empty': 'Nothing here yet',
+  'developer.stores.empty.dev':
+    'Stores you create to build and test in appear here. Create one below.',
+  'developer.stores.empty.transfer':
+    'A store you built appears here when it is ready to hand to its owner.',
+  'developer.stores.empty.collaborations':
+    'Stores a merchant has let you into, and the ones you have asked about. Ask for access below.',
+  'partner.search.help':
+    'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',
+  'partner.search.none': 'Nothing matches “{term}”',
+  'partner.search.none.body':
+    'This searches the names and addresses of your stores, apps and catalogs, not what is in them.',
+  'partner.search.kind.store': 'Store',
+  'partner.search.kind.app': 'App',
+  'partner.search.kind.catalog': 'Catalog',
+  'partner.search.start': 'Type to search',
+  'partner.search.more': 'Keep typing',
+  'partnerApps.secret.body':
+    'This is the only time it is shown. If you lose it, register the app again.',
+  'partnerApps.asks': 'Asks for: {scopes}',
+  'partnerApps.asksNothing': 'Asks for nothing',
+  'partner.leads.empty': 'No leads yet',
+  'partner.leads.empty.body':
+    'A lead is a merchant you have introduced to the platform. None has been recorded for this organization.',
+  'partner.leads.empty.detail': 'Leads cannot be submitted here yet.',
+  'partner.leads.kinds': 'Kinds of lead that count',
+  'partner.leads.kinds.body': 'Each kind is paid differently.',
+  'partner.leads.kind.plus': 'Enterprise plan',
+  'partner.leads.kind.pos': 'Point of sale',
+  'partner.leads.kind.b2b': 'B2B / wholesale',
+  'themes.partner.empty.detail':
+    'This page is for the themes you sell. A merchant’s own theme is managed in that store, under Online store.',
+
+  // What a button in a list of people says to somebody who cannot see its row.
+  'staff.actionFor': '{action}: {name}',
 };

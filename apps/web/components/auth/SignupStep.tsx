@@ -8,8 +8,8 @@
  * reference makes this explicit: NORMAL-FLOW/03 and PARTNER-FLOW/04 are the
  * same URL and the same layout, and they differ in three places —
  *
- *   heading      "Start your free trial"   vs  "Create an account"
- *   subtitle     the trial terms           vs  "…will allow you to partner…"
+ *   heading      "Create your account"     vs  "Create an account"
+ *   subtitle     setting up a store        vs  "…will allow you to partner…"
  *   country      asked for                 vs  absent
  *
  * Both ask for a name, which the reference's store flow does not: it is what
@@ -24,6 +24,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
 import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { keepSignupLanguage } from '../../app/actions/account';
@@ -36,9 +37,6 @@ import { PersonNameFields } from './PersonNameFields';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
-
-/** Mirrors the API's policy, stated up front rather than only on rejection. */
-const MIN_PASSWORD = 8;
 
 /** The three differences, in one place, so neither variant can drift. */
 const BY_INTENT: Record<
@@ -88,7 +86,7 @@ export function SignupStep({
     await keepSignupLanguage().catch(() => undefined);
     /**
      * Where they were going, if they said: somebody who started at
-     * `/partners/signup` is not shown "Create your first store". Replaced, so
+     * `/partners/signup` is not shown the list of stores. Replaced, so
      * Back does not return to an account already made.
      */
     router.replace(afterSignInUrl(returnPath));
@@ -109,8 +107,9 @@ export function SignupStep({
             form.refuse('account.error.firstName');
             return;
           }
-          if (password.length < MIN_PASSWORD) {
-            form.refuse('state.password.tooShort', { min: MIN_PASSWORD });
+          const problem = passwordProblem(password, { email });
+          if (problem) {
+            form.refuse(`password.error.${problem}`, PASSWORD_LIMITS);
             return;
           }
           form.clear();
@@ -161,7 +160,7 @@ export function SignupStep({
             />
             {/* The meter carries the requirement, so the rule is not stated
                 twice in two places that could drift apart. */}
-            <PasswordStrength value={password} minimum={MIN_PASSWORD} />
+            <PasswordStrength value={password} />
           </BlockStack>
 
           {variant.country ? (

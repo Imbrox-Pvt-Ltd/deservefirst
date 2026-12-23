@@ -246,7 +246,7 @@ export function StoreProfileSettings({
       {part === 'languages' ? languagesCard : (
         <>
       <SettingsCard title={t('settings.general.details')}>
-        <BlockStack gap="300">
+        <BlockStack form gap="300">
           <TextField
             label={t('settings.general.name')}
             value={value('name')}
@@ -273,6 +273,7 @@ export function StoreProfileSettings({
           {canManage ? (
             <InlineStack gap="200" blockAlign="center">
               <Button
+                submit
                 variant="primary"
                 loading={pending}
                 disabled={!dirty(DETAILS)}
@@ -352,7 +353,7 @@ export function StoreProfileSettings({
         * navigation difference rather than dressed up as one.
         */}
       <SettingsCard title={t('settings.general.address')}>
-        <BlockStack gap="300">
+        <BlockStack form gap="300">
           <Text as="p" tone="subdued" variant="bodySm">
             {t('settings.general.address.help')}
           </Text>
@@ -410,6 +411,7 @@ export function StoreProfileSettings({
           {canManage ? (
             <InlineStack gap="200" blockAlign="center">
               <Button
+                submit
                 variant="primary"
                 loading={pending}
                 disabled={!addressDirty}

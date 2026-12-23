@@ -177,7 +177,7 @@ export function LocationSettings({
                 </InlineStack>
 
                 {editing === location.id ? (
-                  <BlockStack gap="300">
+                  <BlockStack form gap="300">
                     <TextField
                       label={t('locations.field.name')}
                       value={edit.name}
@@ -208,6 +208,7 @@ export function LocationSettings({
                     />
                     <InlineStack gap="200">
                       <Button
+                        submit
                         variant="primary"
                         loading={pending}
                         onClick={() =>
@@ -241,7 +242,7 @@ export function LocationSettings({
 
         {canManage ? (
           adding ? (
-            <BlockStack gap="300">
+            <BlockStack form gap="300">
               <Text as="h3" variant="headingSm">
                 {t('locations.add.title')}
               </Text>
@@ -274,6 +275,7 @@ export function LocationSettings({
               />
               <InlineStack gap="200">
                 <Button
+                  submit
                   variant="primary"
                   loading={pending}
                   disabled={draft.name.trim() === ''}

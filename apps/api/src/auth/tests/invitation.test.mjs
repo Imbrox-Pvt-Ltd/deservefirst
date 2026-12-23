@@ -256,7 +256,7 @@ test('nothing a person can correct spends the link: no password, a weak one, an 
   await invite();
   const token = emailedToken(state);
   await assert.rejects(service.accept({ token }), refusedWith('invitation.error.password'));
-  await assert.rejects(service.accept({ token, password: 'short' }), refusedWith('invitation.error.passwordWeak'));
+  await assert.rejects(service.accept({ token, password: 'short' }), refusedWith('password.error.tooShort'));
   await assert.rejects(
     service.accept({ token, password: PASSWORD, firstName: 'new@acme.test' }),
     refusedWith('account.error.nameIsEmail'),

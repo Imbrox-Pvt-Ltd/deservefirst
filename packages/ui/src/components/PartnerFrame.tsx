@@ -148,7 +148,7 @@ export function PartnerFrame({
               {brandName.slice(0, 1).toUpperCase()}
             </span>
             <span className="dfp-brand__name">{brandName}</span>
-            <span className="dfp-brand__suffix">partners</span>
+            <span className="dfp-brand__suffix">{t('partner.list.partner.plural')}</span>
           </button>
         </div>
 

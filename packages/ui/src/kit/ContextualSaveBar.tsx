@@ -85,7 +85,7 @@ export function ContextualSaveBar({
         {label}
       </Text>
 
-      <InlineStack gap="200" wrap={false}>
+      <InlineStack gap="200">
         {discardAction ? (
           <Button size="slim" onClick={() => setAsking(true)}>
             {t('kit.discard')}

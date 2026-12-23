@@ -97,8 +97,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
       {sent ? (
         <Banner tone="info" title={t('partnerStores.requestSent')}>
           <Text as="p">
-            The store&rsquo;s owner decides whether to accept it, and what to give you. You will see
-            it here as soon as they answer.
+            {t('partnerStores.requestSent.body')}
           </Text>
         </Banner>
       ) : null}
@@ -115,7 +114,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
           </BlockStack>
         ) : (
           <IndexTable
-            resourceName={{ singular: 'store', plural: 'stores' }}
+            resourceName={{ singular: t('partner.list.store'), plural: t('partner.list.store.plural') }}
             itemCount={stores.length}
             selectable={false}
             headings={[
@@ -130,7 +129,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                 <IndexTable.Cell>
                   <BlockStack gap="100">
                     <Text as="span" fontWeight="medium">
-                      {entry.storeName ?? 'This store no longer exists'}
+                      {entry.storeName ?? t('partnerStores.gone')}
                     </Text>
                     {entry.createdByPartner ? (
                       <Text as="span" tone="subdued" variant="bodySm">
@@ -141,18 +140,18 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                 </IndexTable.Cell>
                 <IndexTable.Cell>
                   <Badge tone={TONE[entry.status]}>
-                    {entry.status === 'pending' ? 'Waiting on the owner' : entry.status}
+                    {t(`partnerStores.status.${entry.status}`)}
                   </Badge>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
                   <Text as="span" tone={entry.status === 'active' ? undefined : 'subdued'}>
                     {entry.status === 'pending'
-                      ? 'Nothing yet'
+                      ? t('partnerStores.reach.none')
                       : entry.status === 'revoked'
-                        ? (entry.revokedReason ?? 'Access removed')
+                        ? (entry.revokedReason ?? t('partnerStores.reach.removed'))
                         : entry.accessLevel === 'full'
-                          ? 'Everything in the store'
-                          : `${entry.permissions.length} permission${entry.permissions.length === 1 ? '' : 's'}`}
+                          ? t('partnerStores.reach.full')
+                          : t(entry.permissions.length === 1 ? 'partnerStores.reach.one' : 'partnerStores.reach.many', { count: entry.permissions.length, })}
                   </Text>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
@@ -191,8 +190,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               */}
             <Banner tone="warning" title={t('partnerStores.hand.warning')}>
               <Text as="p">
-                The store stops being yours. You keep working in it only if the new owner grants
-                you access, exactly as they would for any agency they had not worked with.
+                {t('partnerStores.hand.warning.body')}
               </Text>
             </Banner>
             <InlineStack gap="200">
@@ -224,7 +222,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
 
       {canRequest ? (
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerStores.dev.title')}
             </Text>
@@ -241,6 +239,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
             />
             <InlineStack>
               <Button
+                submit
                 disabled={pending || !devName.trim() || !devHandle.trim()}
                 onClick={() =>
                   startTransition(async () => {
@@ -268,13 +267,12 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
 
       {canRequest ? (
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerStores.ask.title')}
             </Text>
             <Text as="p" tone="subdued">
-              They decide whether to accept, and what to give you. Asking for less makes it an
-              easier yes.
+              {t('partnerStores.ask.body')}
             </Text>
             <TextField
               label={t('partnerStores.ask.address')}
@@ -294,7 +292,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               ]}
             />
             <InlineStack>
-              <Button variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
+              <Button submit variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
                 {t('partnerStores.ask.action')}
               </Button>
             </InlineStack>

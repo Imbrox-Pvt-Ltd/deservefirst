@@ -483,21 +483,29 @@ function SettingField({
   }
 
   return (
-    <BlockStack gap="150">
-      <TextField
-        label={words.label}
-        helpText={words.help}
-        autoComplete="off"
-        type={field.kind === 'number' ? 'number' : 'text'}
-        value={String(value)}
-        disabled={pending || !managed}
-        onChange={onChange}
-        // Committed on blur rather than per keystroke: one write per edit, not
-        // one per character.
-        onBlur={() => managed && onCommit(value)}
-      />
-      {origin}
-    </BlockStack>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      }}
+    >
+      <BlockStack gap="150">
+        <TextField
+          label={words.label}
+          helpText={words.help}
+          autoComplete="off"
+          type={field.kind === 'number' ? 'number' : 'text'}
+          value={String(value)}
+          disabled={pending || !managed}
+          onChange={onChange}
+          // Committed on blur rather than per keystroke: one write per edit, not
+          // one per character. Enter leaves the field, so it is the same write.
+          onBlur={() => managed && onCommit(value)}
+        />
+        {origin}
+      </BlockStack>
+    </form>
   );
 }
 

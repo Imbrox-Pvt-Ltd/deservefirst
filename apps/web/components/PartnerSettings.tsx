@@ -52,12 +52,10 @@ export function PartnerSettings({
         <Card>
           <Box padding="600">
             <BlockStack gap="200" inlineAlign="start">
-              <Text as="h2" variant="headingMd">
-                Organisation
-              </Text>
+              <Text as="h2" variant="headingMd"> {t('partner.settings.organization')} </Text>
               <Text as="p">{name}</Text>
               <Text as="p" tone="subdued">
-                Your seat here: {role}.
+                {t('partner.settings.seat', { role: t(`team.role.${role}`) })}
               </Text>
             </BlockStack>
           </Box>
@@ -66,17 +64,14 @@ export function PartnerSettings({
         <Card>
           <Box padding="600">
             <BlockStack gap="200" inlineAlign="start">
-              <Text as="h3" variant="headingSm">
-                People
-              </Text>
+              <Text as="h3" variant="headingSm"> {t('partner.settings.people')} </Text>
               {mayManageStaff ? (
                 <Text as="p">
-                  <Link url={partnerPaths.team(partnerId)}>Team</Link> — who works here
-                  and what they can open.
+                  <Link url={partnerPaths.team(partnerId)}>{t('partner.settings.team')}</Link>
                 </Text>
               ) : (
                 <Text as="p" tone="subdued">
-                  Only an owner can change who works here.
+                  {t('partner.settings.ownerOnly')}
                 </Text>
               )}
             </BlockStack>
@@ -86,12 +81,9 @@ export function PartnerSettings({
         <Card>
           <Box padding="600">
             <BlockStack gap="200" inlineAlign="start">
-              <Text as="h3" variant="headingSm">
-                API access
-              </Text>
+              <Text as="h3" variant="headingSm"> {t('partner.settings.api')} </Text>
               <Text as="p" tone="subdued">
-                Partner API clients are not served in this install yet. When they are,
-                they appear here — this page does not link to them until then.
+                {t('partner.settings.api.body')}
               </Text>
             </BlockStack>
           </Box>

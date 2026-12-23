@@ -19,7 +19,7 @@ export interface ButtonGroupProps {
 
 export function ButtonGroup({ gap = 'tight', children }: ButtonGroupProps) {
   return (
-    <InlineStack gap={gap === 'tight' ? '200' : '400'} wrap={false}>
+    <InlineStack gap={gap === 'tight' ? '200' : '400'}>
       {children}
     </InlineStack>
   );
