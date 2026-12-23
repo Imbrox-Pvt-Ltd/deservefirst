@@ -1,6 +1,6 @@
 /**
  * Core · platform-state/module-access.ts
- * Which modules the current store has, and the admin screens each one owns.
+ * Which modules the current store or partner has, and the screens each one owns.
  *
  * The admin builds its rail from this and explains a direct URL with it. The
  * screens come from the manifests, so a new module is covered the day it is
@@ -9,7 +9,7 @@
  * Layer: core.
  */
 
-import type { StoreId } from '@deservefirst/contracts';
+import type { PartnerModuleAccess, StoreId } from '@deservefirst/contracts';
 
 import type { ModuleRegistry } from '../module-registry/registry';
 
@@ -34,5 +34,35 @@ export async function moduleAccessFor(
         .map((route) => route.path)
         .filter((path) => path.startsWith('/store/:handle')),
     })),
+  );
+}
+
+const PARTNER_SCREENS = ['/partners/:partnerId/', '/dashboard/:orgId/'];
+
+/**
+ * The same for the partner area, which belongs to no store.
+ *
+ * Some of its screens ask the API for nothing, so no request exists to refuse.
+ * This is what they ask instead, and the reason is the one a refused request
+ * carries, so both kinds of screen say the same thing.
+ */
+export async function partnerModuleAccess(
+  registry: ModuleRegistry,
+  has: (moduleId: string) => Promise<boolean>,
+): Promise<readonly PartnerModuleAccess[]> {
+  return Promise.all(
+    registry.all().map(async ({ manifest, enabled }) => {
+      const available = enabled && (await has(manifest.id));
+      return {
+        id: manifest.id,
+        available,
+        routes: (manifest.routes ?? [])
+          .map((route) => route.path)
+          .filter((path) => PARTNER_SCREENS.some((prefix) => path.startsWith(prefix))),
+        reason: available
+          ? null
+          : { key: 'access.denied.moduleDisabledPlatform', params: { module: manifest.id } },
+      };
+    }),
   );
 }

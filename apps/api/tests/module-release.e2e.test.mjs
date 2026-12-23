@@ -322,6 +322,44 @@ suite('a module release over HTTP', () => {
     ok(await release('apps', 'public'));
   });
 
+  test('the partner area: every switch closes its screens, and says which module it was', async () => {
+    const partnerId = ok(await us.get('/partners'))[0]?.id
+      ?? ok(await us.send('POST', '/partners', { name: 'Release Partner', payoutCurrency: 'USD' }), 201).id;
+    const at = (path) => us.get(`/partners/${partnerId}${path}`);
+    const handle = `area${Date.now().toString(36)}`;
+    ok(await us.send('POST', `/partners/${partnerId}/apps`, {
+      name: handle, handle, appUrl: `https://${handle}.example`, redirectUris: [`https://${handle}.example/c`],
+      requestedScopes: ['read_products'], distribution: 'public',
+    }), 201);
+    const found = async () => ok(await at(`/search?q=${handle}`)).hits.length;
+    const access = async () => Object.fromEntries(ok(await at('/module-access')).map((entry) => [entry.id, entry]));
+
+    assert.equal(await found(), 1);
+    const open = await access();
+    assert.deepEqual(open.distribution.routes, ['partner_leads', 'themes', 'payouts'].map((s) => `/partners/:partnerId/${s}`));
+    assert.ok(open.developer.routes.includes('/dashboard/:orgId/apps'));
+    assert.ok(Object.values(open).every((entry) => entry.available && entry.reason === null));
+
+    for (const id of ['developer', 'distribution']) ok(await release(id, 'off', 'Private words'));
+    const refused = await at('/apps');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.errors[0].reason, 'access.denied.moduleDisabledPlatform');
+    assert.deepEqual(refused.body.errors[0].params, { module: 'developer' });
+    assert.equal(await found(), 0, 'no hit for a screen that refuses');
+
+    const closed = await access();
+    for (const id of ['developer', 'distribution']) {
+      assert.deepEqual(
+        [closed[id].available, closed[id].reason],
+        [false, { key: 'access.denied.moduleDisabledPlatform', params: { module: id } }],
+      );
+    }
+    assert.equal(closed.apps.available, true);
+    assert.ok(!JSON.stringify(closed).includes('Private words'));
+    assert.equal((await at('/staff')).status, 200, 'the organisation itself still opens');
+    assert.equal((await operator.get(`/partners/${partnerId}/module-access`)).status, 403, 'members only');
+  });
+
   test('the public site answers 503 where the online store is off, and only there', async (t) => {
     const site = (handle) => fetch(`http://${handle}.localhost:${new URL(BASE).port}/`, {
       headers: { 'accept-language': 'fr' },

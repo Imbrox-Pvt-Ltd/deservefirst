@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, test } from 'node:test';
 
 import {
@@ -279,11 +280,52 @@ test('each change is recorded: who, old, new and why', async () => {
 });
 
 test('hand-registered routes name their module, and operator routes name none', () => {
-  assert.deepEqual(modulesBehind('/partners/p1/apps/a1/functions'), ['apps', 'functions']);
-  assert.deepEqual(modulesBehind('/partners/p1/versions/v1/release'), ['apps']);
+  assert.deepEqual(modulesBehind('/partners/p1/apps/a1/functions'), ['apps', 'developer', 'functions']);
+  assert.deepEqual(modulesBehind('/partners/p1/versions/v1/release'), ['apps', 'developer']);
   assert.deepEqual(modulesBehind('/oauth/token'), ['apps']);
   assert.deepEqual(modulesBehind('/billing/charges'), ['billing', 'apps']);
   assert.deepEqual(modulesBehind('/platform/module-states/apps'), []);
   assert.deepEqual(modulesBehind('/platform/apps'), []);
   assert.deepEqual(modulesBehind('/partners/p1/staff'), []);
+});
+
+/** Every partner and app route registered by hand, and the modules it answers for. */
+const OWNERS = {
+  'partners': [],
+  'partners/:partnerId': [],
+  'partners/:partnerId/module-access': [],
+  'partners/:partnerId/search': [],
+  'partners/:partnerId/staff': [],
+  'partners/:partnerId/staff/:staffId': [],
+  'partners/:partnerId/stores': [],
+  'partners/:partnerId/stores/:storeId/transfer': [],
+  'partners/:partnerId/apps': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId/automation-tokens': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId/automation-tokens/:id': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId/health': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId/versions': ['apps', 'developer'],
+  'partners/:partnerId/versions/:versionId': ['apps', 'developer'],
+  'partners/:partnerId/versions/:versionId/release': ['apps', 'developer'],
+  'partners/:partnerId/apps/:appId/functions': ['apps', 'developer', 'functions'],
+  'partners/:partnerId/apps/:appId/functions/:id/disable': ['apps', 'developer', 'functions'],
+  'functions/points': ['functions'],
+  'oauth/authorize': ['apps'],
+  'oauth/token': ['apps'],
+  'oauth/scopes': ['apps'],
+  'apps/installations/self': ['apps'],
+  'billing/charges': ['billing', 'apps'],
+  'billing/charges/:id/usage': ['billing', 'apps'],
+};
+
+test('every partner and app route in main.ts has a decided owner', () => {
+  const source = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const routes = new Set(
+    [...source.matchAll(/app\.\w+\(\s*`\/\$\{API_VERSION\}\/((?:partners|oauth|apps|functions|billing)[^`$]*)`/g)]
+      .map((match) => match[1]),
+  );
+  assert.deepEqual([...routes].sort(), Object.keys(OWNERS).sort(), 'a new route needs a module here');
+  for (const [route, owners] of Object.entries(OWNERS)) {
+    assert.deepEqual(modulesBehind(`/${route}`), owners, route);
+  }
 });

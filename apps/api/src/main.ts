@@ -24,6 +24,7 @@ import {
   GenericReader,
   PagedResult,
   moduleAccessFor,
+  partnerModuleAccess,
   paginated,
   ModuleReleaseController,
   modulesBehind,
@@ -2486,6 +2487,19 @@ async function start(): Promise<void> {
 
     const members = await platform.organizations.members(context.organizationId);
     return success(members, { requestId: context.requestId });
+  });
+
+  /** Which modules the partner area has. Any seat: it says what exists, not what they may do. */
+  app.get(`/${API_VERSION}/partners/:partnerId/module-access`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId } = request.params as { partnerId: string };
+    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    return success(
+      await partnerModuleAccess(platform.registry, (id) => platform.moduleState.isEnabledPlatformWide(id)),
+      { requestId: context.requestId },
+    );
   });
 
   app.get(`/${API_VERSION}/partners/:partnerId/search`, async (request, reply) => {
