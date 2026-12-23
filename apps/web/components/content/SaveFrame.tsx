@@ -36,6 +36,16 @@ export function useRefusalText(): (refusal: Refusal) => string {
     refusal.reason ? t(refusal.reason, refusal.params) : (refusal.error ?? t('state.saveFailed'));
 }
 
+/** Said once, above a form somebody may look at and not change. */
+export function ReadOnlyNote() {
+  const t = useTranslate();
+  return (
+    <Banner tone="info" title={t('cms.readOnly.title')}>
+      <Text as="p">{t('cms.readOnly.body')}</Text>
+    </Banner>
+  );
+}
+
 export function SaveFrame({
   dirty,
   saving,
@@ -125,11 +135,7 @@ export function SaveFrame({
       </div>
       </div>
 
-      {readOnly ? (
-        <Banner tone="info" title={t('cms.readOnly.title')}>
-          <Text as="p">{t('cms.readOnly.body')}</Text>
-        </Banner>
-      ) : null}
+      {readOnly ? <ReadOnlyNote /> : null}
 
       {removed.length > 0 ? (
         <Banner tone="warning" title={t('page.sanitised.title')}>
