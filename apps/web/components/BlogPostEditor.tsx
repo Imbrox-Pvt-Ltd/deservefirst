@@ -19,7 +19,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { isRichTextBlank, storefrontPaths, storePaths } from '@deservefirst/contracts';
+import { isRichTextBlank, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
   Badge, BlockStack, Box, Button, Card, InlineStack, Layout, Modal, Page, RichTextEditor, Select,
   Text, TextField, useTranslate,
@@ -30,7 +30,7 @@ import {
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
@@ -167,8 +167,7 @@ export function BlogPostEditor({
     if (form.title.trim() === '') {
       return setRefusal({ field: 'title', reason: 'cms.title.required' });
     }
-    const goesLive = form.visibility.state === 'visible' || form.visibility.at !== '';
-    if (goesLive && isRichTextBlank(form.body)) {
+    if (wouldShowNothing(contentToShow(form, form.image), record && contentToShow(base, base.image))) {
       return setRefusal({ field: 'body', reason: 'cms.body.required' });
     }
 

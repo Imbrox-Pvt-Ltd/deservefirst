@@ -18,7 +18,7 @@ import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 import { randomUUID } from 'node:crypto';
 
-import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
+import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
 
 import {
   assertSeoValid,
@@ -187,9 +187,6 @@ export class BlogPostConflictError extends Error {
     this.params = { expected, current };
   }
 }
-
-/** Published covers scheduled too: the date alone will show it. */
-const shown = (post: BlogPost) => ({ body: post.body, shown: post.status === 'published' });
 
 export const BULK_ACTIONS = ['publish', 'unpublish', 'delete', 'add_tags', 'remove_tags'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
@@ -504,7 +501,7 @@ export class BlogPostService {
     const listing = input.seo ? await this.listing(null, input.seo) : null;
     this.assertMayPublish(draft, post, actor);
     assertPostValid(post);
-    assertHasContentToShow(shown(post), null);
+    assertHasContentToShow(this.shown(post), null);
 
     const saved = await this.posts.insert(post);
     if (tags.length > 0) await this.extras.tags!.replace(saved.id, tags);
@@ -571,7 +568,7 @@ export class BlogPostService {
     const listing = patch.seo ? await this.listing(id, patch.seo) : null;
     this.assertMayPublish(current, next, actor);
     assertPostValid(next);
-    assertHasContentToShow(shown(next), shown(current));
+    assertHasContentToShow(this.shown(next), this.shown(current));
 
     const saved = await this.write(next, version);
     if (tags) await this.extras.tags!.replace(id, tags);
@@ -729,7 +726,7 @@ export class BlogPostService {
       version: current.version + 1,
     };
     assertPostValid(next);
-    assertHasContentToShow(shown(next), shown(current));
+    assertHasContentToShow(this.shown(next), this.shown(current));
     const saved = await this.write(next, current.version);
     await this.afterSave(current, saved, 'restored', revision.postVersion, actor);
     return this.record(id);
@@ -756,6 +753,14 @@ export class BlogPostService {
 
   private now(): Date {
     return this.extras.now?.() ?? new Date();
+  }
+
+  private shown(post: BlogPost): ContentToShow {
+    return {
+      body: post.body,
+      hasImage: Boolean(post.image),
+      visibility: this.isLive(post) ? 'visible' : post.status === 'published' ? 'scheduled' : 'hidden',
+    };
   }
 
   /**

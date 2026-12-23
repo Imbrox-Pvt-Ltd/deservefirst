@@ -7,7 +7,7 @@
  * Layer: domain (pure).
  */
 
-import { isRichTextBlank } from '@deservefirst/contracts';
+import { wouldShowNothing, type ContentToShow } from '@deservefirst/contracts';
 
 export type PageStatus = 'draft' | 'published';
 
@@ -95,19 +95,9 @@ export class ContentInvariantError extends Error {
   }
 }
 
-/**
- * A page or a post is not made visible, now or later, with nothing in it.
- *
- * Asked wherever it could happen: the editor, the API and the bulk actions. A
- * record that was already out there empty can still be renamed or hidden; it
- * cannot be emptied, or shown again, without content.
- */
-export function assertHasContentToShow(
-  next: { readonly body: string; readonly shown: boolean },
-  before: { readonly body: string; readonly shown: boolean } | null,
-): void {
-  if (!next.shown || !isRichTextBlank(next.body)) return;
-  if (before?.shown && before.body === next.body) return;
+/** The shared rule, as a refusal. The editor asks the same question first. */
+export function assertHasContentToShow(next: ContentToShow, before: ContentToShow | null): void {
+  if (!wouldShowNothing(next, before)) return;
   throw new ContentInvariantError('body', 'add some content before making this visible', 'cms.body.required');
 }
 
@@ -122,11 +112,6 @@ export function assertPageValid(page: Page): void {
   }
   if (page.handle.trim().length === 0) {
     throw new ContentInvariantError('handle', 'is required');
-  }
-  // A published page with no body is a live blank page — almost always a mistake
-  // rather than an intent. `assertHasContentToShow` asks the rest of it.
-  if (page.status === 'published' && page.body.trim().length === 0) {
-    throw new ContentInvariantError('body', 'a published page needs content', 'cms.body.required');
   }
   if (page.status === 'published' && page.publishedAt === null) {
     throw new ContentInvariantError('publishedAt', 'a published page needs a publication date');

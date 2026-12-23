@@ -6,7 +6,7 @@
  * Layer: application.
  */
 
-import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
+import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
 
 import { pageResource, policyResource } from '../contracts';
 
@@ -55,10 +55,10 @@ import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
 
-/** Readers see it, or will without anybody deciding again. */
-const shown = (page: Page) => ({
+const shown = (page: Page): ContentToShow => ({
   body: page.body,
-  shown: page.status === 'published' || page.scheduledAt !== null,
+  hasImage: false,
+  visibility: page.status === 'published' ? 'visible' : page.scheduledAt ? 'scheduled' : 'hidden',
 });
 
 export const PAGE_BULK_ACTIONS = ['publish', 'unpublish', 'delete'] as const;

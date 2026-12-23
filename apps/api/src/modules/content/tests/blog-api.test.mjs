@@ -292,11 +292,12 @@ test('an excerpt keeps what the editor offers it, and still nothing that runs', 
 const empty = (error) => error.field === 'body' && error.status === 422 && error.reason === 'cms.body.required';
 
 test('a post with nothing in it is not made visible: create, save, schedule, bulk or restore', async () => {
-  const { service } = build([
+  const { service, posts, versions } = build([
     row({ body: '<p><br></p>' }),
     row({ id: 'p2', handle: 'two', body: '<p><img src="/a.png" alt=""></p>' }),
     row({ id: 'p3', handle: 'three', body: '', status: 'published', publishedAt: NOW }),
     row({ id: 'p4', handle: 'four', status: 'published', publishedAt: NOW }),
+    row({ id: 'p5', handle: 'five', body: '', image: { fileId: 'f1', url: '/a.png', alt: '' } }),
   ]);
   await assert.rejects(service.create({ title: 'New', body: '<p>&nbsp;</p>', status: 'published' }), empty);
   await assert.rejects(service.save('p1', 1, { status: 'published' }), empty);
@@ -306,13 +307,20 @@ test('a post with nothing in it is not made visible: create, save, schedule, bul
   );
   await assert.rejects(service.save('p4', 1, { body: '' }), empty);
 
-  const { succeeded, failed } = await service.bulk('publish', ['p1', 'p2']);
-  assert.deepEqual(succeeded, ['p2'], 'a picture is something to see');
+  const { succeeded, failed } = await service.bulk('publish', ['p1', 'p2', 'p5']);
+  assert.deepEqual(succeeded, ['p2', 'p5'], 'a picture is something to see, in the text or above it');
+  await assert.rejects(service.save('p5', 2, { image: null }), empty);
   assert.deepEqual(failed.map(({ id, reason }) => [id, reason]), [['p1', 'cms.body.required']]);
 
   // One that was already out there empty can still be renamed, and hidden.
   await service.save('p3', 1, { title: 'Renamed' });
+  assert.equal(posts.held.get('p3').status, 'published');
   await service.save('p3', 2, { status: 'draft' });
+  await assert.rejects(service.save('p3', 3, { status: 'published' }), empty);
+
+  // An empty version cannot be put back in front of readers either.
+  versions.push({ id: 'old', title: 'Old', body: '', excerpt: null, postVersion: 1 });
+  await assert.rejects(service.restoreRevision('p4', 'old'), empty);
 });
 
 test('a page follows the same rule', async () => {
