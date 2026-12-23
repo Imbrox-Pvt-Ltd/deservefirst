@@ -2871,6 +2871,7 @@ export const FR: Catalogue = {
   'metaobjects.column.type': 'Type',
   'metaobjects.column.description': 'Description',
   'metaobjects.views.all': 'Tous',
+  'metaobjects.notShown': 'Les entrées créées ici sont enregistrées, mais vos articles, vos pages et votre thème ne peuvent pas encore les afficher.',
 
   // « menu » — masculin.
   'menus.singular': 'menu',
