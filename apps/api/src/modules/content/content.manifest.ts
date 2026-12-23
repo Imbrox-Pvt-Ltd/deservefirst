@@ -35,6 +35,8 @@ export const contentManifest: ModuleManifest = {
   dependsOn: [
     { module: 'core', type: 'required' },
     { module: 'auth', type: 'required' },
+    // A post's image and the picker that chooses it are both the file library.
+    { module: 'files', type: 'required' },
   ],
 
   /**

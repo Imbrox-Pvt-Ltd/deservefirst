@@ -172,8 +172,8 @@ suite('a module release over HTTP', () => {
 
   test('module controllers and generic reads: the listed store, and no other', async () => {
     await releaseTo('gift-cards', US);
-    await releaseTo('files', US);
-    for (const path of ['/files/files?limit=1', '/gift-cards/gift_cards?limit=1']) {
+    await releaseTo('discounts', US);
+    for (const path of ['/discounts/discounts?limit=1', '/gift-cards/gift_cards?limit=1']) {
       const allowed = await us.get(path);
       const refused = await india.get(path);
       assert.notEqual(allowed.status, 403, `${path}: ${JSON.stringify(allowed.body)}`);
@@ -183,25 +183,25 @@ suite('a module release over HTTP', () => {
   });
 
   test('off beats a store that turned it on, and the store cannot undo it', async () => {
-    ok(await us.send('PUT', '/platform/store-modules/files', { enabled: true }));
-    await releaseTo('files', US);
-    ok(await release('files', 'off', 'Incident 12'));
+    ok(await us.send('PUT', '/platform/store-modules/discounts', { enabled: true }));
+    await releaseTo('discounts', US);
+    ok(await release('discounts', 'off', 'Incident 12'));
 
-    const refused = await us.get('/files/files?limit=1');
+    const refused = await us.get('/discounts/discounts?limit=1');
     assert.equal(refused.status, 403);
     assert.equal(refused.body.errors[0].reason, 'access.denied.moduleDisabledPlatform');
-    const toggled = await us.send('PUT', '/platform/store-modules/files', { enabled: true });
+    const toggled = await us.send('PUT', '/platform/store-modules/discounts', { enabled: true });
     assert.equal(toggled.status, 422);
     assert.equal(toggled.body.errors[0].reason, 'module.release.offEverywhere');
   });
 
   test('an allow-list change is seen by the very next request, under load', async () => {
-    await releaseTo('files', US);
+    await releaseTo('discounts', US);
     const statuses = async (seat) =>
-      new Set((await Promise.all(Array.from({ length: 8 }, () => seat.get('/files/files?limit=1')))).map((r) => r.status));
+      new Set((await Promise.all(Array.from({ length: 8 }, () => seat.get('/discounts/discounts?limit=1')))).map((r) => r.status));
     assert.deepEqual([...(await statuses(us))], [200]);
     assert.deepEqual([...(await statuses(india))], [403]);
-    ok(await edit('files', [IN], [US]));
+    ok(await edit('discounts', [IN], [US]));
     assert.deepEqual([...(await statuses(us))], [403]);
     assert.deepEqual([...(await statuses(india))], [200]);
   });
@@ -219,8 +219,8 @@ suite('a module release over HTTP', () => {
   });
 
   test('the allow-list is searched and paged by cursor', async () => {
-    ok(await edit('files', [US, IN]));
-    const path = '/platform/module-states/files/stores';
+    ok(await edit('discounts', [US, IN]));
+    const path = '/platform/module-states/discounts/stores';
     const first = await operator.get(`${path}?limit=1`);
     assert.equal(first.body.meta.pagination.hasNextPage, true);
     assert.deepEqual(Object.keys(first.body.data[0]).sort(), ['handle', 'name', 'storeId']);
@@ -239,24 +239,85 @@ suite('a module release over HTTP', () => {
       assert.equal(response.status, 422, JSON.stringify(response.body));
       return response.body.errors[0].reason;
     };
-    assert.equal(await reason(release('files', 'off')), 'module.release.reasonRequired');
-    assert.equal(await reason(release('files', 'sideways')), 'module.release.stateInvalid');
+    assert.equal(await reason(release('discounts', 'off')), 'module.release.reasonRequired');
+    assert.equal(await reason(release('discounts', 'sideways')), 'module.release.stateInvalid');
     assert.equal(await reason(release('auth', 'off', 'x')), 'module.release.notSwitchable');
     assert.equal(await reason(release('customers', 'off', 'x')), 'module.release.requiredBy');
-    assert.equal(await reason(edit('files', ['no-such-store'])), 'module.release.unknownStores');
+    assert.equal(await reason(edit('discounts', ['no-such-store'])), 'module.release.unknownStores');
 
-    const legacy = (body) => operator.send('PUT', '/platform/module-states/files', body);
-    const row = (rows) => rows.find((entry) => entry.moduleId === 'files');
+    const legacy = (body) => operator.send('PUT', '/platform/module-states/discounts', body);
+    const row = (rows) => rows.find((entry) => entry.moduleId === 'discounts');
     const off = row(ok(await legacy({ enabled: false, reason: 'Old screen' })));
     assert.deepEqual([off.releaseState, off.enabled, off.disabledReason], ['off', false, 'Old screen']);
     assert.equal(row(ok(await legacy({ enabled: true }))).releaseState, 'public');
   });
 
+  test('the file library cannot be taken from under content, at either level', async () => {
+    const refused = async (promise, reason, params) => {
+      const { status, body } = await promise;
+      assert.equal(status, 422, JSON.stringify(body));
+      assert.equal(body.errors[0].reason, reason);
+      for (const [key, value] of Object.entries(params)) assert.equal(body.errors[0].params[key], value);
+    };
+    const toggle = (moduleId, enabled) => us.send('PUT', `/platform/store-modules/${moduleId}`, { enabled });
+    await refused(release('files', 'off', 'x'), 'module.release.requiredBy', { dependents: 'content' });
+    await refused(toggle('files', false), 'module.release.storeRequiredBy', { dependents: 'content' });
+
+    try {
+      for (const id of ['storefront', 'content', 'files']) ok(await toggle(id, false));
+      await refused(toggle('content', true), 'module.release.storeRequires', { dependencies: 'files' });
+      assert.equal((await india.get('/files/files?limit=1')).status, 200, 'the other store still has it');
+    } finally {
+      for (const id of ['files', 'content', 'storefront']) ok(await toggle(id, true));
+    }
+  });
+
+  test('the terminal keeps the same rules, and a closed library gives up no image', async () => {
+    const { setModuleState } = await import(join(ROOT, 'tools/platform-cli/src/module-state.mjs'));
+    const files = { moduleId: 'files', enabled: false, url: DATABASE };
+    await assert.rejects(setModuleState(ROOT, { ...files, reason: 'x' }), /required by content/);
+    await assert.rejects(setModuleState(ROOT, { ...files, storeHandle: 'acme-us' }), /needed by content/);
+
+    const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const pool = await createMysqlPool(DATABASE);
+    const post = () => us.send('POST', '/content/blog_posts', { title: 'Pictured', image: { fileId: 'release-image' } });
+    // Any switch makes the API read this store's rows again.
+    const refresh = async () => ok(await us.send('PUT', '/platform/store-modules/discounts', { enabled: true }));
+    const clean = async () => {
+      await pool.query("DELETE FROM files WHERE id = 'release-image'");
+      await pool.query("DELETE FROM store_module_states WHERE store_id = ? AND handle = 'files'", [US]);
+    };
+    try {
+      await clean();
+      await pool.query(
+        `INSERT INTO files (id, store_id, name, mime_type, size_bytes, storage_key, status)
+         VALUES ('release-image', ?, 'a.png', 'image/png', 1, 'a.png', 'ready')`,
+        [US],
+      );
+      await refresh();
+      assert.ok(ok(await post(), 201).image.url);
+      // The state no switch can reach, written past all of them.
+      await pool.query(
+        `INSERT INTO store_module_states (id, store_id, handle, module_id, enabled, version)
+         VALUES ('release-files-off', ?, 'files', 'files', 0, 1)`,
+        [US],
+      );
+      await refresh();
+      const refused = await post();
+      assert.equal(refused.status, 422);
+      assert.equal(refused.body.errors[0].reason, 'blogPost.image.unknown');
+    } finally {
+      await clean();
+      await refresh();
+      await pool.end();
+    }
+  });
+
   test('a merchant may not read or change a release', async () => {
     assert.equal((await us.get('/platform/module-states')).status, 403);
-    assert.equal((await us.get('/platform/module-states/files/stores')).status, 403);
+    assert.equal((await us.get('/platform/module-states/discounts/stores')).status, 403);
     const add = { add: [US] };
-    assert.equal((await us.send('PUT', '/platform/module-states/files/stores', add)).status, 403);
+    assert.equal((await us.send('PUT', '/platform/module-states/discounts/stores', add)).status, 403);
   });
 
   test('apps: a token, billing and the developer dashboard all stop', async () => {
@@ -387,9 +448,9 @@ suite('a module release over HTTP', () => {
   });
 
   test('history: newest first, by name, in pages', async () => {
-    ok(await edit('files', [US, IN]));
-    ok(await release('files', 'off', 'Incident 31'));
-    const path = '/platform/module-states/files/history?limit=1';
+    ok(await edit('discounts', [US, IN]));
+    ok(await release('discounts', 'off', 'Incident 31'));
+    const path = '/platform/module-states/discounts/history?limit=1';
     const first = await operator.get(path);
     const { id, at, ...off } = first.body.data[0];
     assert.ok(id && Math.abs(Date.now() - Date.parse(at)) < 60_000, at);

@@ -20,8 +20,8 @@ import {
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { makeExecutor } from './memory-executor.mjs';
 
-const REQUIRES = { orders: ['catalog', 'auth', 'core'], storefront: ['catalog', 'content'] };
-const KNOWN = ['platform', 'auth', 'catalog', 'content', 'orders', 'storefront', 'ads', 'gift-cards'];
+const REQUIRES = { orders: ['catalog', 'auth', 'core'], storefront: ['catalog', 'content'], late: ['library'] };
+const KNOWN = ['platform', 'auth', 'catalog', 'content', 'orders', 'storefront', 'ads', 'gift-cards', 'library', 'late'];
 
 let executor;
 let modules;
@@ -144,6 +144,33 @@ describe('what may not be changed', () => {
       await assert.rejects(modules.setStoreState('s1', id, false), refusal('module.release.notSwitchable'));
       await modules.setReleaseState(id, 'public');
     }
+  });
+
+  test('a store cannot leave a module on without what it needs', async () => {
+    await assert.rejects(
+      modules.setStoreState('s1', 'catalog', false),
+      refusal('module.release.storeRequiredBy', { dependents: 'orders, storefront' }),
+    );
+    for (const id of ['orders', 'storefront', 'catalog']) await modules.setStoreState('s1', id, false);
+    await assert.rejects(
+      modules.setStoreState('s1', 'orders', true),
+      refusal('module.release.storeRequires', { dependencies: 'catalog' }),
+    );
+    assert.equal(await modules.isEnabledForStore('s1', 'orders'), false);
+    assert.equal(await modules.isEnabledForStore('s2', 'catalog'), true);
+    for (const id of ['catalog', 'orders']) await modules.setStoreState('s1', id, true);
+    assert.equal(await modules.isEnabledForStore('s1', 'orders'), true);
+  });
+
+  test('a store cannot turn off what a module still waiting for release needs', async () => {
+    await modules.setReleaseState('library', 'public');
+    await assert.rejects(
+      modules.setStoreState('s1', 'library', false),
+      refusal('module.release.storeRequiredBy', { dependents: 'late' }),
+    );
+    await modules.setReleaseState('late', 'public');
+    assert.equal(await modules.isEnabledForStore('s1', 'late'), true);
+    assert.equal(await modules.isEnabledForStore('s1', 'library'), true);
   });
 
   test('a module something still needs cannot be taken away', async () => {

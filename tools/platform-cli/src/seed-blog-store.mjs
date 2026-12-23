@@ -28,12 +28,17 @@ import { installSeedTheme, SEED } from './seed.mjs';
 
 const require = createRequire(import.meta.url);
 
-/** Every module that sells something. What is left is a website. */
+/**
+ * Every module that sells something. What is left is a website.
+ *
+ * In the order they are turned off: orders needs the catalogue and customers,
+ * and nothing may stay on without what it needs. Turning them on is the reverse.
+ */
 export const COMMERCE_MODULES = [
+  'orders',
   'catalog',
   'catalogs',
   'inventory',
-  'orders',
   'checkout',
   'payments',
   'delivery',

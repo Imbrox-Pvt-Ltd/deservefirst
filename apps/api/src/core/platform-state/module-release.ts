@@ -67,6 +67,8 @@ export type ModuleRefusal =
   | 'module.release.unknownModule'
   | 'module.release.requiredBy'
   | 'module.release.requires'
+  | 'module.release.storeRequiredBy'
+  | 'module.release.storeRequires'
   | 'module.release.unknownStores'
   | 'module.release.storeListInvalid'
   | 'module.release.offEverywhere'

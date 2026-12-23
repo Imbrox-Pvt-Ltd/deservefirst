@@ -10,7 +10,6 @@
  */
 
 import { createRequire } from 'node:module';
-import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -45,35 +44,37 @@ export async function setModuleState(root, { moduleId, enabled, reason, storeHan
   const databaseUrl = url ?? process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('Set DATABASE_URL (or pass --url=).');
 
-  const { createMysqlPool } = require(join(distCore, 'database/mysql-executor.js'));
+  const { createMysqlPool, MysqlExecutor } = require(join(distCore, 'database/mysql-executor.js'));
+  const { mysqlDialect } = require(join(distCore, 'list-engine/dialect.js'));
+  const { CacheService, MemoryCacheStore, ModuleStateService } = require(join(distCore, 'index.js'));
+  const manifests = new Map(manifestsOf(root).map((manifest) => [manifest.id, manifest]));
   const pool = await createMysqlPool(databaseUrl);
+
+  // The rules the API applies, applied here: what a module needs cannot be
+  // turned off under it, from either side. A terminal that skipped them was a
+  // way to publish posts whose images are gone.
+  const modules = new ModuleStateService({
+    executor: new MysqlExecutor({ pool }),
+    dialect: mysqlDialect,
+    cache: new CacheService(new MemoryCacheStore()),
+    known: () => known,
+    initial: (id) => manifests.get(id)?.initialRelease,
+    requires: (id) =>
+      (manifests.get(id)?.dependsOn ?? [])
+        .filter((dependency) => dependency.type === 'required')
+        .map((dependency) => dependency.module),
+  });
 
   try {
     if (storeHandle) {
       const [stores] = await pool.query('SELECT `id` FROM `stores` WHERE `handle` = ? LIMIT 1', [
         storeHandle,
       ]);
-      const storeId = stores[0]?.id ?? storeHandle;
-
-      await pool.query(
-        'DELETE FROM `store_module_states` WHERE `store_id` = ? AND `handle` = ?',
-        [storeId, moduleId],
-      );
-      await pool.query(
-        'INSERT INTO `store_module_states` (`id`,`store_id`,`handle`,`module_id`,`enabled`,`version`) VALUES (?,?,?,?,?,1)',
-        [randomUUID(), storeId, moduleId, moduleId, enabled ? 1 : 0],
-      );
+      await modules.setStoreState(stores[0]?.id ?? storeHandle, moduleId, enabled);
       return { scope: `store ${storeHandle}`, moduleId, enabled };
     }
 
-    // One statement, and the version moves on: starting it again at 1 would let
-    // a screen that loaded version 1 last week overwrite this unchallenged.
-    await pool.query(
-      'INSERT INTO `platform_module_states` (`id`,`handle`,`module_id`,`enabled`,`reason`,`version`) VALUES (?,?,?,?,?,1) ' +
-        'ON DUPLICATE KEY UPDATE `enabled` = VALUES(`enabled`), `reason` = VALUES(`reason`), ' +
-        '`release_state` = NULL, `deleted_at` = NULL, `version` = `version` + 1',
-      [randomUUID(), moduleId, moduleId, enabled ? 1 : 0, reason ?? null],
-    );
+    await modules.setPlatformState(moduleId, enabled, reason);
     return { scope: 'every store', moduleId, enabled, reason };
   } finally {
     await pool.end();

@@ -1202,6 +1202,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       /** An image in this store's own library, and only an image. */
       imageOf: async (fileId) => {
         const storeId = requireStoreContext('content.images').storeId as string;
+        // Content cannot be on without it, by any switch there is. A row written
+        // some other way must still not open a library that is closed.
+        if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return null;
         const file = await new SqlFileRepository(executor, storeId, dialect).get(fileId);
         if (!file || !file.mimeType.startsWith('image/')) return null;
         return {

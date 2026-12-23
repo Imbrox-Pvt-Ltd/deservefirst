@@ -542,6 +542,8 @@ export const EN: Catalogue = {
     '{module} is required by {dependents} in stores that would lose it. Turn those off, or release them to the same stores, first.',
   'module.release.requires':
     '{module} needs {dependencies}, which some of those stores don’t have. Release that to them first.',
+  'module.release.storeRequiredBy': '{dependents} can’t work without {module}. Turn off {dependents} for this store first.',
+  'module.release.storeRequires': '{module} needs {dependencies}, which this store has turned off. Turn that on first.',
   'module.release.unknownStores': 'These stores don’t exist: {stores}.',
   'module.release.storeListInvalid':
     'Choose each store once, to add or to remove, and no more than {limit} at a time.',

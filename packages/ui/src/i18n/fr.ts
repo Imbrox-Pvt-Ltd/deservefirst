@@ -344,6 +344,10 @@ export const FR: Catalogue = {
     '{module} est requis par {dependents} dans des boutiques qui le perdraient. Désactivez d’abord ces modules, ou limitez-les aux mêmes boutiques.',
   'module.release.requires':
     '{module} a besoin de {dependencies}, dont certaines de ces boutiques ne disposent pas. Activez-le d’abord pour elles.',
+  'module.release.storeRequiredBy':
+    '{dependents} ne peut pas fonctionner sans {module}. Désactivez d’abord {dependents} pour cette boutique.',
+  'module.release.storeRequires':
+    '{module} a besoin de {dependencies}, que cette boutique a désactivé. Réactivez-le d’abord.',
   'module.release.unknownStores': 'Ces boutiques n’existent pas : {stores}.',
   'module.release.storeListInvalid':
     'Choisissez chaque boutique une seule fois, à ajouter ou à retirer, et pas plus de {limit} à la fois.',

@@ -619,7 +619,14 @@ export class ModuleStateService {
     });
   }
 
-  /** A store's own toggle. It can only narrow what the platform permits. */
+  /**
+   * A store's own toggle. It can only narrow what the platform permits.
+   *
+   * It keeps what the platform keeps: nothing stays on without what it needs.
+   * That is judged by the store's own toggles alone, whether or not a module
+   * is released here yet. Otherwise a store could turn off something a waiting
+   * module needs, and the release would hand it over already broken.
+   */
   async setStoreState(storeId: StoreId, moduleId: string, enabled: boolean): Promise<void> {
     this.assertKnown(moduleId);
 
@@ -643,22 +650,38 @@ export class ModuleStateService {
       this.assertSwitchable(moduleId);
     }
 
-    await this.query()
-      .forStore(storeId)
-      .table(STORE_TABLE)
-      .upsert(
-        [
-          {
-            id: randomUUID(),
-            handle: moduleId,
-            module_id: moduleId,
-            enabled,
-            version: 1,
-            deleted_at: null,
-          },
-        ],
-        { conflict: ['store_id', 'handle'], update: ['enabled', 'deleted_at'] },
-      );
+    await this.query().transaction(async (tx) => {
+      // The store's row is the lock. Two people turning off a module and what
+      // it needs would each see the other's still as it was.
+      await tx.table('stores', { scope: 'none' }).where('id', storeId).update({ id: storeId });
+      const rows = await tx
+        .forStore(storeId)
+        .table<{ handle: string }>(STORE_TABLE)
+        .select('handle')
+        .where('enabled', false)
+        .whereNull('deleted_at')
+        .get();
+      const off = new Set(rows.map((row) => row.handle));
+      if (enabled) this.assertStoreSupports(moduleId, off);
+      else this.assertStoreCanSpare(moduleId, off);
+
+      await tx
+        .forStore(storeId)
+        .table(STORE_TABLE)
+        .upsert(
+          [
+            {
+              id: randomUUID(),
+              handle: moduleId,
+              module_id: moduleId,
+              enabled,
+              version: 1,
+              deleted_at: null,
+            },
+          ],
+          { conflict: ['store_id', 'handle'], update: ['enabled', 'deleted_at'] },
+        );
+    });
     await this.options.cache.invalidateTags([storeCacheTag(storeId)]);
   }
 
@@ -718,6 +741,26 @@ export class ModuleStateService {
       `"${moduleId}" needs ${missing.join(', ')}, which some of those stores do not have. ` +
         'Release that to them first.',
       'module.release.requires',
+      { module: moduleId, dependencies: missing.join(', ') },
+    );
+  }
+
+  private assertStoreCanSpare(moduleId: string, off: ReadonlySet<string>): void {
+    const needing = this.requiredBy(moduleId).filter((id) => !off.has(id));
+    if (needing.length === 0) return;
+    throw new ModuleStateError(
+      `"${moduleId}" is needed by ${needing.join(', ')} in this store. Turn those off here first.`,
+      'module.release.storeRequiredBy',
+      { module: moduleId, dependents: needing.join(', ') },
+    );
+  }
+
+  private assertStoreSupports(moduleId: string, off: ReadonlySet<string>): void {
+    const missing = this.requires(moduleId).filter((id) => off.has(id));
+    if (missing.length === 0) return;
+    throw new ModuleStateError(
+      `"${moduleId}" needs ${missing.join(', ')}, which this store has turned off. Turn that on first.`,
+      'module.release.storeRequires',
       { module: moduleId, dependencies: missing.join(', ') },
     );
   }

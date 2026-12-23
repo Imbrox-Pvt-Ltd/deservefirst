@@ -29,8 +29,8 @@ const api = (method, path, body) =>
     body: JSON.stringify(body),
   });
 
-const setModules = async (enabled, modules = COMMERCE_MODULES) => {
-  for (const moduleId of modules) {
+const setModules = async (enabled) => {
+  for (const moduleId of enabled ? [...COMMERCE_MODULES].reverse() : COMMERCE_MODULES) {
     const response = await api('PUT', `/platform/store-modules/${moduleId}`, { enabled });
     assert.equal(response.status, 200, `${moduleId}: ${await response.text()}`);
   }
@@ -102,7 +102,7 @@ describe('a store over HTTP, with commerce off and on', () => {
 
     await get('/products/linen-shirt');
     assert.equal((await get('/products/linen-shirt')).headers.get('x-cache'), 'hit');
-    await setModules(false, ['catalog']);
+    await setModules(false);
     assert.equal((await get('/products/linen-shirt')).status, 404);
   });
 });
