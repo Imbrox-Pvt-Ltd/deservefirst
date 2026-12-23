@@ -612,7 +612,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     production,
     dialect,
     storeScopedTables: registry.storeScopedTables(),
-    onViolation: isolationLog(production ? { keep: isolationFindings(new MysqlExecutor({ pool }), dialect) } : {}),
+    onViolation: isolationLog(production ? { keep: isolationFindings(pool, dialect) } : {}),
   });
   /**
    * Every write is also told to the public site, which forgets what it kept of

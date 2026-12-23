@@ -9,16 +9,16 @@
 
 import { createHash } from 'node:crypto';
 
-import type { QueryExecutor } from '../list-engine';
+import { MysqlExecutor } from '../database/mysql-executor';
 import type { SqlDialect } from '../list-engine/dialect';
 import { now, Query } from '../query';
 import type { IsolationFinding } from '../tenant-context';
 
 export const ISOLATION_FINDINGS = 'isolation.';
 
-/** `executor` is the plain one: this may not be part of the caller's transaction. */
-export function isolationFindings(executor: QueryExecutor, dialect: SqlDialect): (finding: IsolationFinding) => Promise<void> {
-  const query = new Query(executor, dialect, { storeScopedTables: [] });
+/** Takes the pool, so that a finding is kept when the caller's own transaction is not. */
+export function isolationFindings(pool: ConstructorParameters<typeof MysqlExecutor>[0]['pool'], dialect: SqlDialect): (finding: IsolationFinding) => Promise<void> {
+  const query = new Query(new MysqlExecutor({ pool }), dialect, { storeScopedTables: [] });
   return async (finding) => {
     const id = createHash('sha256').update(JSON.stringify(finding)).digest('hex').slice(0, 32);
     const handle = `${ISOLATION_FINDINGS}${id}`;
