@@ -43,10 +43,13 @@ export interface PlatformPageOptions {
    * "View store" — and telling them there is no store at their own address is
    * both wrong and alarming.
    *
+   * `suspended` says the store is unavailable and no more: why is between the
+   * platform and the merchant.
+   *
    * Never says which stores exist: `no-theme` is only ever reached for a host
    * that resolved, so it discloses nothing a visitor could not already infer.
    */
-  readonly reason?: 'unknown' | 'no-theme';
+  readonly reason?: 'unknown' | 'no-theme' | 'suspended';
   /**
    * The language to speak, when anything is known about it (**B67-004**).
    *
@@ -133,7 +136,10 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
 <body>
 <main>
   ${
-    options.reason === 'no-theme'
+    options.reason === 'suspended'
+      ? `<h1>${t('store.suspended.heading')}</h1>
+  <p>${t('store.suspended.body')}</p>`
+      : options.reason === 'no-theme'
       ? `<h1>${t('store.noTheme.heading')}</h1>
   ${host ? `<p>${tWithHost('store.noTheme.host')}</p>` : ''}
   <p>${t('store.noTheme.body')}</p>

@@ -549,6 +549,17 @@ export class StorefrontHandler {
     private readonly options: StorefrontOptions = {},
   ) {}
 
+  /**
+   * Forgets one store: which status it had, and every page rendered for it.
+   *
+   * Immediate in this process. Another one keeps its own resolution for up to
+   * five seconds, the window the resolver already accepts for a publish.
+   */
+  async forgetStore(storeId: string): Promise<void> {
+    this.resolver.forgetStore?.(storeId);
+    await this.options.pageCache?.invalidateStore(storeId);
+  }
+
   async handle(input: StorefrontRequestInput): Promise<StorefrontResponse> {
     if (!['GET', 'HEAD', 'POST'].includes(input.method)) {
       return text(405, 'Method not allowed', { allow: 'GET, HEAD, POST' });
@@ -618,6 +629,31 @@ export class StorefrontHandler {
            * every other surface has a store or a path prefix to take the
            * answer from, both of which are decisions rather than preferences.
            */
+          locale: preferredLocale(input.acceptLanguage),
+        }),
+        cacheKey: null,
+      };
+    }
+
+    /**
+     * Before the canonical redirect, the cache and the POST branch, so every
+     * hostname, path and method of a suspended store gets this one answer.
+     *
+     * 503 rather than 404: the store exists and may return, and a search engine
+     * told "not found" would drop every page it had.
+     */
+    if (store.suspended) {
+      return {
+        status: 503,
+        headers: {
+          ...SECURITY_HEADERS,
+          'content-type': 'text/html; charset=utf-8',
+          'x-robots-tag': 'noindex, nofollow',
+          'cache-control': 'no-store',
+          'retry-after': '3600',
+        },
+        body: renderStoreNotFoundPage({
+          reason: 'suspended',
           locale: preferredLocale(input.acceptLanguage),
         }),
         cacheKey: null,

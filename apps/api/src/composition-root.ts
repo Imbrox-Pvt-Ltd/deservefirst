@@ -71,10 +71,11 @@ import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
 import { Mailer, createMailTransport } from './core/mail';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService, MfaService, VerificationService } from './auth/application';
+import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
+  SqlPlatformTenancyRepository,
   SqlSessionRepository,
   SqlVerificationTokenRepository,
   createAuthPorts,
@@ -372,6 +373,8 @@ export interface Platform {
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
+  /** Every store and person, and an operator's power to suspend either. */
+  readonly tenancy: PlatformTenancyService;
   /** Partners, their staff, and their grants into client stores. */
   readonly partners: PartnerService;
   /** Third-party apps: registry, install lifecycle and token resolution. */
@@ -411,7 +414,9 @@ export interface Platform {
    * sealed them — see `resolveSessionSecret`.
    */
   readonly sessionSecret: string;
-  storesFor(userId: string): Promise<readonly { id: string; handle: string; name: string }[]>;
+  storesFor(
+    userId: string,
+  ): Promise<readonly { id: string; handle: string; name: string; status: string }[]>;
   readonly products: ProductRepositoryImpl;
   /** Built per request: the service is scoped to whichever store is active. */
   productServiceFor(storeId: string): ProductService;
@@ -653,7 +658,10 @@ export async function bootstrap(): Promise<Platform> {
    * the cached lookup, and the evaluator's own ordering keeps it ahead of any
    * store setting.
    */
+  const tenancyRecords = new SqlPlatformTenancyRepository(query);
+
   const access = new AccessEvaluator({
+    isStoreSuspended: async (storeId) => (await tenancyRecords.storeStatus(storeId)) === 'paused',
     isModuleEnabledGlobally: async (moduleId) =>
       // Two different questions, both platform-wide: did it load, and does the
       // operator permit it. Asking only the first made an incident kill switch
@@ -809,16 +817,12 @@ export async function bootstrap(): Promise<Platform> {
    * is one value and no way for a second reader to disagree with it again.
    */
   const sessionSecret = resolveSessionSecret(config.env);
-  const auth = new AuthService(
-    identity,
-    sessions,
-    loginFlows,
-    createAuthPorts({
-      secret: sessionSecret,
-      events,
-      entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
-    }),
-  );
+  const authPorts = createAuthPorts({
+    secret: sessionSecret,
+    events,
+    entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
+  });
+  const auth = new AuthService(identity, sessions, loginFlows, authPorts);
   const products = new ProductRepositoryImpl(executor, dialect);
   /**
    * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
@@ -2354,6 +2358,16 @@ export async function bootstrap(): Promise<Platform> {
         await events.emit(event.type, event.payload);
       },
     }),
+    tenancy: new PlatformTenancyService({
+      repository: tenancyRecords,
+      modules: () =>
+        registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
+      isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
+      forgetStorefront: (storeId) => storefront.forgetStore(storeId),
+      audit: (event) => authPorts.audit(event),
+      now: () => new Date(),
+    }),
     partners: partnerService,
     apps: appService,
     appRegistry: appRecords,
@@ -2397,6 +2411,10 @@ export async function bootstrap(): Promise<Platform> {
       // Expired or revoked is not a reduced session; it is no session.
       if (session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) return null;
 
+      // Suspending somebody revokes their sessions; this is for the one being
+      // created at that same moment, which the revocation could not see.
+      if ((await identity.findUserById(session.userId))?.status !== 'active') return null;
+
       const [storePermissions, roleKeys] = session.storeId
         ? await Promise.all([
             identity.permissionsFor(session.userId, session.storeId),
@@ -2438,6 +2456,8 @@ export async function bootstrap(): Promise<Platform> {
           id: membership.store.id,
           handle: membership.store.handle,
           name: membership.store.name,
+          // So the admin can say a store is suspended instead of rendering one.
+          status: membership.store.status,
         }));
     },
 

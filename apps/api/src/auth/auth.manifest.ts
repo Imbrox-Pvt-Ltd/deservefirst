@@ -323,6 +323,28 @@ export const authManifest: ModuleManifest = {
         { name: 'revokedReason', type: 'text' },
       ],
     },
+
+    /**
+     * What an operator did to a store or a person, and why. Append-only.
+     *
+     * One table rather than each record's timeline: a timeline row needs a
+     * store, a person has none, and "what has this operator done" spans both.
+     */
+    {
+      name: 'OperatorAction',
+      tableName: 'operator_actions',
+      scope: 'platform',
+      toolkit: { ...IDENTITY_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'actorId', type: 'reference', references: 'User', required: true, indexed: true, filterable: true },
+        { name: 'action', type: 'string', required: true, filterable: true },
+        { name: 'subjectType', type: 'enum', values: ['store', 'user'], required: true, filterable: true },
+        { name: 'subjectId', type: 'string', required: true, indexed: true, filterable: true },
+        { name: 'reason', type: 'text', required: true },
+        { name: 'fromStatus', type: 'string' },
+        { name: 'toStatus', type: 'string' },
+      ],
+    },
   ],
 
   resources: [userResource, storeResource, businessEntityResource, partnerResource],
@@ -363,6 +385,13 @@ export const authManifest: ModuleManifest = {
     { key: 'stores.close', label: 'Pause and close stores', description: 'Pause a store so it stops selling, or close it for good. Customers can no longer reach a closed store.', categories: ['organization'] },
     { key: 'stores.transfer', label: 'Transfer stores', description: 'Hand a store to a client or to another organization. The store, its records and its billing all move with it, and the organization handing it over loses access.', categories: ['organization'] },
     { key: 'store.staff.manage', label: 'Manage staff on this store', description: 'Invite somebody to work on this store, change what they are allowed to do, and remove them when they leave.', categories: ['store', 'organization'] },
+
+    // Operators only: `platform` is not a tenant category, so no merchant role
+    // can be granted one of these.
+    { key: 'platform.stores.read', label: 'View every store', description: 'Find any store on the platform and see who owns it, its domains and which modules it can use.', categories: ['platform'] },
+    { key: 'platform.stores.manage', label: 'Suspend and reactivate stores', description: 'Take a store offline, admin and storefront together, or bring it back. Every change needs a reason and is recorded.', categories: ['platform'] },
+    { key: 'platform.users.read', label: 'View every user', description: 'Find any account on the platform and see which stores it belongs to.', categories: ['platform'] },
+    { key: 'platform.users.manage', label: 'Suspend and reactivate users', description: 'Stop somebody signing in and end every session they have open, or let them back in. Every change needs a reason and is recorded.', categories: ['platform'] },
 
     // Held by partner staff, inside the partner — never by store staff.
     { key: 'partner.read', label: 'View partner', description: 'See the partner account and its client stores.', categories: ['partner'] },

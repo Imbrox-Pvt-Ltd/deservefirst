@@ -14,6 +14,7 @@ import { AccessDeniedError, AccessEvaluator } from '../../../dist/auth/applicati
 const ports = (overrides = {}) => ({
   isModuleEnabledGlobally: async () => true,
   isModuleEnabledForStore: async () => true,
+  isStoreSuspended: async () => false,
   isEntitled: async () => true,
   permissionRequiresApproval: () => false,
   supportSessionValid: async () => true,
@@ -315,4 +316,16 @@ test('the transport forwards the key, and the screen renders it', () => {
 
   const state = source('../../../../web/components/ErrorState.tsx');
   assert.match(state, /t\(message, messageValues\)/, 'the screen must interpolate a keyed refusal');
+});
+
+test('a suspended store refuses everybody, before their role is looked at', async () => {
+  const evaluator = new AccessEvaluator(ports({ isStoreSuspended: async () => true }));
+  for (const permissions of [['catalog.read'], []]) {
+    const decision = await evaluator.evaluate({
+      context: context({ permissions }),
+      permission: 'catalog.read',
+    });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.key, 'access.denied.storeSuspended');
+  }
 });
