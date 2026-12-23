@@ -67,10 +67,8 @@ export const EN: Catalogue = {
 
   // Organization — people
   'organization.users.remove': 'Remove',
-  'organization.users.removed.title': 'Removed',
   'organization.users.removed.body':
     '{name} no longer has access, and any session they had open has ended.',
-  'organization.users.remove.failed': 'Could not remove that person.',
 
   // Products — the whole screen
   'products.title': 'Products',
@@ -1403,8 +1401,6 @@ export const EN: Catalogue = {
   'organization.entities.description':
     'The legal companies this organisation trades as. A store belongs to one of them, which is what decides who invoices a customer and where tax is owed.',
   'organization.entities.failed': 'Could not add that company.',
-  'organization.invitations.failed': 'Could not send that invitation.',
-  'organization.invitations.withdraw.failed': 'Could not withdraw that invitation.',
   'organization.failed': 'That did not work.',
 
   'organization.entities.title': 'Business entities',
@@ -1426,14 +1422,9 @@ export const EN: Catalogue = {
 
   'organization.stores.title': 'Stores',
   'organization.users.title': 'Users',
-  'organization.users.description':
-    'Everyone with a seat in this organisation. Somebody with access to three stores is one person here, not three rows.',
-  'organization.users.empty': 'Nobody holds a seat in this organisation yet.',
   'organization.users.hidden': 'Your seat cannot see who else has access.',
   'organization.users.noRole': 'No role',
   'organization.entities.none': 'No entity',
-  'organization.users.stores.one': '1 store',
-  'organization.users.stores.many': '{count} stores',
 
   'organization.invitations.title': 'Invitations',
   'organization.invitations.description':
@@ -1442,14 +1433,9 @@ export const EN: Catalogue = {
   'organization.invitations.email': 'Email address',
   'organization.invitations.role': 'Can act as',
   'organization.invitations.send': 'Send invitation',
-  'organization.invitations.sent.title': 'Invitation sent',
   'organization.invitations.sent.body':
     'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the invitation is withdrawn.',
   'organization.invitations.cannot': 'Your seat cannot invite people.',
-  'organization.invitations.noRoles':
-    'This organisation has no roles to give, so there is nothing to invite somebody to yet.',
-  'organization.invitations.oneRole':
-    'This organisation has one role, and it can manage the organisation. Until narrower roles exist, anyone you invite can do everything you can.',
   'organization.invitations.invited': 'Invited',
   'organization.invitations.withdrawn': 'Withdrawn',
   'organization.invitations.withdraw': 'Withdraw',
@@ -2351,6 +2337,140 @@ export const EN: Catalogue = {
   'staff.subtitle':
     'People with a login for this store. What each can do comes from their roles.',
   'staff.empty': 'Nobody has been given access to this store yet.',
+  'staff.noStore':
+    'No store access yet',
+  'staff.noStore.help':
+    'They have an account here but cannot enter any store. Give them access, or remove them.',
+  'staff.wholeOrganization':
+    'Whole organization',
+  'staff.inStore':
+    '{store}: {role}',
+  'staff.give':
+    'Give access',
+  'staff.change':
+    'Change access',
+  'staff.removeStore':
+    'Remove from store',
+  'staff.removeStore.label':
+    'Remove {name} from {store}',
+  'staff.removeStore.title':
+    'Remove {name} from {store}?',
+  'staff.removeStore.body':
+    'They lose access to this store at once, and are signed out of it. Their other stores are not affected.',
+  'staff.removeStore.done':
+    '{name} can no longer enter {store}.',
+  'staff.remove.title':
+    'Remove {name}?',
+  'staff.remove.body':
+    'They lose access to every store of this organization at once, and are signed out everywhere. What they wrote stays.',
+  'staff.withdrawn':
+    'The invitation to {email} was withdrawn. Its link no longer works.',
+  'staff.access.title':
+    'Access for {name}',
+  'staff.access.save':
+    'Save access',
+  'staff.access.saved':
+    'Access for {name} was saved.',
+  'staff.access.replaces':
+    'The role replaces the one they have in the stores you choose. Other stores keep theirs.',
+  'staff.access.replacesOrganization':
+    'This person can work in the whole organization today. What you choose here replaces that: they lose every store you leave out.',
+  'staff.access.chooseRole':
+    'Choose a role',
+  'staff.access.organizationRole':
+    '{role} (whole organization)',
+  'staff.access.organization.title':
+    'This role covers the whole organization',
+  'staff.access.organization.body':
+    'It works in every store, including stores opened later, and reaches the organization\'s own settings.',
+  'staff.access.organization.confirm':
+    'Give access to the whole organization',
+  'staff.access.stores':
+    'Stores they can enter',
+  'staff.access.stores.help':
+    'They can enter only the stores you tick. A store opened later is not included.',
+  'staff.access.allStores':
+    'Select every store',
+  'staff.role.blog-author':
+    'Blog author',
+  'staff.role.blog-author.help':
+    'Writes and edits pages and posts, and adds images. Cannot publish, or decide on comments.',
+  'staff.role.content-editor':
+    'Content editor',
+  'staff.role.content-editor.help':
+    'Everything a blog author can do, and publishes and moderates comments.',
+  'staff.error.notManager':
+    'You do not manage the staff here.',
+  'staff.error.role':
+    'Choose what this person will be able to do.',
+  'staff.error.reachesOrganization':
+    'The role {role} reaches the whole organization. Confirm that, or choose another role.',
+  'staff.error.stores':
+    'Choose at least one store.',
+  'staff.error.organizationNotYours':
+    'Only somebody who manages the whole organization can give that access.',
+  'staff.error.storeNotYours':
+    'You can only change access to stores whose staff you manage.',
+  'staff.error.roleAboveYou':
+    'The role {role} can do more than you can, so you cannot give it.',
+  'staff.error.personAboveYou':
+    'That person can do more than you can, so you cannot change their access.',
+  'staff.error.self':
+    'You cannot change your own access. Ask another administrator to do it.',
+  'staff.error.notHere':
+    'That person does not work here any more. Reload the page.',
+  'staff.error.holdsOrganization':
+    'That person\'s role covers the whole organization. Use Change access to choose their stores.',
+  'staff.error.email':
+    'Enter the email address to invite.',
+  'staff.error.alreadyHere':
+    'That person already works here. Change their access in the list instead.',
+  'staff.error.alreadyInvited':
+    'That person has already been invited. Withdraw the invitation first to send a new one.',
+  'staff.error.notSent':
+    'The invitation could not be emailed, so nobody was invited. Check the address and try again.',
+  'staff.error.notWaiting':
+    'That invitation is no longer waiting for an answer. Reload the page.',
+  'organization.roles.error.heldInStores':
+    'People hold this role in particular stores, so it cannot reach the whole organization. Create another role for that.',
+  'invitation.error.passwordWeak':
+    'That password is too easy to guess. Use at least 12 characters, and avoid common words and your email address.',
+  'invitation.opens.stores':
+    'You will be able to enter {stores} as: {role}.',
+  'invitation.opens.organization':
+    'You will be able to enter every store of this organization as: {role}.',
+  'account.title':
+    'Your account',
+  'account.name.title':
+    'Your name',
+  'account.name.help':
+    'Shown to readers as the author of what you publish. Your email address is never shown.',
+  'account.name.save':
+    'Save name',
+  'account.name.saved':
+    'Your name was saved.',
+  'account.language':
+    'Language',
+  'account.language.help':
+    'The language of the admin, for you only. It applies at once.',
+  'account.language.saved':
+    'Your language was saved.',
+  'account.error.firstName':
+    'Enter your first name.',
+  'account.error.nameTooLong':
+    'Use {max} characters or fewer.',
+  'account.error.nameIsEmail':
+    'Readers see this name, so it cannot be an email address.',
+  'account.error.locale':
+    'Choose one of the languages in the list.',
+  'blogPost.author.email':
+    'Readers see the author, so it cannot be an email address.',
+  'cms.author.addYourName':
+    'Add your name',
+  'cms.author.addYourName.why':
+    'Add your name. Until then, readers see the store\'s name as the author.',
+  'cms.author.unnamed':
+    'Colleague without a name',
 
   // Store settings shell
   'storeSettings.notifications': 'Notifications',

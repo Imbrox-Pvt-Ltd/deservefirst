@@ -1,13 +1,10 @@
 /**
  * Auth · infrastructure/invitation.repository.ts
- * The reads and writes behind inviting a colleague.
+ * An organisation's roles, and the few facts an invitation link is read with.
  *
  * Every statement here is constrained by the organisation the caller belongs
- * to, with one deliberate exception that is named where it happens: finding a
- * user by email crosses organisations, because the answer to "does this person
- * already have an account" has to. That query returns an id and a name and
- * never says which organisations the person is in, so it cannot be used to
- * enumerate somebody else's staff.
+ * to. Seats, and who holds which role where, are in
+ * `staff-access.repository.ts`.
  * Layer: infrastructure.
  */
 
@@ -32,7 +29,6 @@ import {
   now,
   scalar,
 } from '../../core/query';
-import type { InvitationMember } from '../application/invitation-service';
 import type { RoleSummary } from '../application/role-service';
 import type { VerificationToken } from '../domain/verification';
 
@@ -71,243 +67,6 @@ export class SqlInvitationRepository {
     return trimmed === '' ? null : trimmed;
   }
 
-  async findUserByEmail(email: string): Promise<{ id: string; name: string | null } | null> {
-    const row = await this.table('users')
-      .select('id', 'first_name', 'last_name')
-      // Case-insensitive, because an address is the same address in any case.
-      .whereCondition(ciEquals('email', email))
-      .whereNull('deleted_at')
-      .first();
-    if (!row) return null;
-    const name = [row.first_name, row.last_name]
-      .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
-      .filter(Boolean)
-      .join(' ');
-    return { id: String(row.id), name: name === '' ? null : name };
-  }
-
-  /**
-   * An account with nothing but an address.
-   *
-   * No password and no name: those belong to the person, and this is the
-   * platform holding a place for somebody who has not arrived yet. `status`
-   * says so, so nothing mistakes the row for somebody who can sign in.
-   */
-  async createUser(email: string): Promise<{ id: string }> {
-    const id = this.newId();
-    await this.table('users').insert([{ id, email, status: 'invited' }]);
-    return { id };
-  }
-
-  async findMembership(
-    organizationId: OrganizationId,
-    userId: string,
-  ): Promise<{ id: string; status: string } | null> {
-    const row = await this.table('memberships')
-      .select('id', 'status')
-      .where('organization_id', organizationId)
-      .where('user_id', userId)
-      .whereNull('deleted_at')
-      .first();
-    return row ? { id: String(row.id), status: String(row.status ?? '') } : null;
-  }
-
-  async findMembershipByUser(
-    userId: string,
-  ): Promise<{ id: string; organizationId: OrganizationId; status: string } | null> {
-    /**
-     * The token, not a request parameter, decides which membership this is.
-     * Ordered so the invitation still open wins over any older revoked row for
-     * the same person.
-     */
-    const row = await this.table('memberships')
-      .select('id', 'organization_id', 'status')
-      .where('user_id', userId)
-      .whereNull('deleted_at')
-      .orderByExpression(
-        caseWhen([{ when: compare(col('status'), '=', 'pending'), then: 0 }], 1),
-        'ASC',
-      )
-      .orderBy('created_at', 'DESC')
-      .first();
-    return row
-      ? {
-          id: String(row.id),
-          organizationId: String(row.organization_id) as OrganizationId,
-          status: String(row.status ?? ''),
-        }
-      : null;
-  }
-
-  async createMembership(input: {
-    id: string;
-    organizationId: OrganizationId;
-    userId: string;
-    invitedBy: UserId | null;
-    status: 'pending';
-  }): Promise<void> {
-    await this.table('memberships').insert([
-      {
-        id: input.id,
-        organization_id: input.organizationId,
-        user_id: input.userId,
-        status: input.status,
-        invited_by: input.invitedBy,
-      },
-    ]);
-  }
-
-  async setMembershipStatus(membershipId: string, status: 'active' | 'revoked'): Promise<void> {
-    await this.table('memberships')
-      .where('id', membershipId)
-      .update({ status, updated_at: now(), version: add(col('version'), 1) });
-  }
-
-  async assignRole(input: {
-    organizationId: OrganizationId;
-    userId: string;
-    roleId: string;
-  }): Promise<void> {
-    await this.table('role_assignments').insert([
-      {
-        id: this.newId(),
-        organization_id: input.organizationId,
-        user_id: input.userId,
-        role_id: input.roleId,
-      },
-    ]);
-  }
-
-  /**
-   * What this organisation may hand out.
-   *
-   * Two filters, and the second is the important one.
-   *
-   * Its own roles only, because a role id belonging to somebody else's
-   * organisation must not be assignable here — filtering at the source is
-   * stronger than checking it afterwards.
-   *
-   * And ORGANISATION-category roles only. The seed data carries a
-   * `Platform operator` role, scoped to the organisation row like everything
-   * else, holding `platform.modules.manage` and `platform.apps.suspend` —
-   * powers over the whole install. Listing every role this organisation happens
-   * to own put that in the invite chooser, which would have let an organisation
-   * owner mint a platform operator by picking the second item in a dropdown.
-   * Categories exist precisely to say which roles belong to which scope, so the
-   * query asks.
-   */
-  async assignableRoles(
-    organizationId: OrganizationId,
-  ): Promise<readonly { id: string; name: string }[]> {
-    const rows = await this.table('roles')
-      .select('id', 'name', 'category')
-      .where('organization_id', organizationId)
-      .whereNull('deleted_at')
-      // Organisation-wide roles only — a store-scoped row is not a seat.
-      .whereNull('store_id')
-      // B17-006: the category filter. Without it a `platform` role seeded into
-      // this organisation appears in the invite chooser.
-      .where('category', 'organization')
-      .orderBy('name', 'ASC')
-      .get();
-
-    /**
-     * Deduplicated by name. A store-per-role seeding left many rows with the
-     * same name, and a chooser listing "Store administrator" nine times is a
-     * chooser nobody can use.
-     */
-    const seen = new Set<string>();
-    const roles: { id: string; name: string }[] = [];
-    for (const row of rows) {
-      const name = String(row.name ?? '');
-      if (name === '' || seen.has(name)) continue;
-      seen.add(name);
-      roles.push({ id: String(row.id), name });
-    }
-    return roles;
-  }
-
-  async listInvitations(organizationId: OrganizationId): Promise<readonly InvitationMember[]> {
-    const rows = await this.table('memberships', 'm')
-      .select(
-        as(col('m.id'), 'membership_id'),
-        as(col('m.user_id'), 'user_id'),
-        as(col('m.status'), 'status'),
-        as(col('m.created_at'), 'created_at'),
-        as(col('u.email'), 'email'),
-        as(col('u.first_name'), 'first_name'),
-        as(col('u.last_name'), 'last_name'),
-        as(col('r.name'), 'role_name'),
-        as(col('i.first_name'), 'invited_first_name'),
-        as(col('i.last_name'), 'invited_last_name'),
-        as(col('i.email'), 'invited_email'),
-      )
-      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
-      // LEFT: the person who sent the invitation may since have been deleted,
-      // and an invitation with no inviter is still an invitation.
-      .leftJoin('users', compare(col('i.id'), '=', col('m.invited_by')), 'i')
-      /**
-       * The organisation is part of the JOIN rather than the WHERE. On a LEFT
-       * JOIN the two are not the same: in the WHERE it would discard the whole
-       * membership row when the person holds no role here, turning a colleague
-       * with no role yet into a colleague who does not appear.
-       */
-      .leftJoin(
-        'role_assignments',
-        and(
-          compare(col('ra.user_id'), '=', col('m.user_id')),
-          compare(col('ra.organization_id'), '=', organizationId),
-        ),
-        'ra',
-      )
-      .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
-      .where('m.organization_id', organizationId)
-      .whereCondition(inList(col('m.status'), ['pending', 'revoked']))
-      .whereNull('m.deleted_at')
-      .orderBy('m.created_at', 'DESC')
-      .get();
-
-    const byMembership = new Map<string, InvitationMember>();
-    for (const row of rows) {
-      const membershipId = String(row.membership_id);
-      if (byMembership.has(membershipId)) continue;
-
-      const name = [row.first_name, row.last_name]
-        .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
-        .filter(Boolean)
-        .join(' ');
-      const invitedBy = [row.invited_first_name, row.invited_last_name]
-        .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
-        .filter(Boolean)
-        .join(' ');
-
-      byMembership.set(membershipId, {
-        membershipId,
-        userId: String(row.user_id),
-        email: String(row.email ?? ''),
-        name: name === '' ? null : name,
-        status: (String(row.status ?? 'pending') as InvitationMember['status']) ?? 'pending',
-        roleName: this.text(row.role_name),
-        invitedByName: invitedBy === '' ? this.text(row.invited_email) : invitedBy,
-        invitedAt: new Date(String(row.created_at)).toISOString(),
-      });
-    }
-    return [...byMembership.values()];
-  }
-
-  async createToken(token: VerificationToken): Promise<void> {
-    await this.table('verification_tokens').insert([
-      {
-        id: token.id,
-        user_id: token.userId,
-        purpose: token.purpose,
-        token_hash: token.tokenHash,
-        status: token.status,
-        expires_at: token.expiresAt,
-      },
-    ]);
-  }
-
   async findToken(tokenHash: string): Promise<VerificationToken | null> {
     // Looked up by HASH. The plaintext token exists once, in the email.
     const row = await this.table('verification_tokens').where('token_hash', tokenHash).first();
@@ -323,24 +82,6 @@ export class SqlInvitationRepository {
       usedAt: row.used_at ? new Date(String(row.used_at)) : null,
       createdAt: new Date(String(row.created_at)),
     };
-  }
-
-  async markTokenUsed(id: string, at: Date): Promise<void> {
-    /**
-     * The status is part of the WHERE, not just the SET.
-     *
-     * Two clicks arriving together would both read a pending token; only one
-     * can win this update, and the loser's `affectedRows` is 0.
-     */
-    const affectedRows = await this.table('verification_tokens')
-      .where('id', id)
-      .where('status', 'pending')
-      .update({ status: 'used', used_at: at });
-    if (affectedRows === 0) {
-      const error = new Error('That invitation has already been used.');
-      error.name = 'InvitationError';
-      throw error;
-    }
   }
 
   async displayName(userId: UserId): Promise<string | null> {
@@ -370,15 +111,6 @@ export class SqlInvitationRepository {
     return typeof hash === 'string' && hash.trim() !== '';
   }
 
-  async setPassword(userId: string, passwordHash: string): Promise<void> {
-    await this.table('users').where('id', userId).update({
-      password_hash: passwordHash,
-      status: 'active',
-      updated_at: now(),
-      version: add(col('version'), 1),
-    });
-  }
-
   async localeOf(userId: string): Promise<string | null> {
     const row = await this.table('users').select('locale').where('id', userId).first();
     return row?.locale ? String(row.locale) : null;
@@ -387,82 +119,6 @@ export class SqlInvitationRepository {
   async emailOf(userId: string): Promise<string | null> {
     const row = await this.table('users').select('email').where('id', userId).first();
     return row?.email ? String(row.email) : null;
-  }
-
-  /** Everyone holding a seat right now, with the roles they hold it under. */
-  async activeMembers(
-    organizationId: OrganizationId,
-  ): Promise<readonly { membershipId: string; userId: string; email: string; roleIds: readonly string[] }[]> {
-    const rows = await this.table('memberships', 'm')
-      .select(
-        as(col('m.id'), 'membership_id'),
-        as(col('m.user_id'), 'user_id'),
-        as(col('u.email'), 'email'),
-        as(col('ra.role_id'), 'role_id'),
-      )
-      .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
-      // The organisation belongs in the JOIN, not the WHERE — see listInvitations.
-      .leftJoin(
-        'role_assignments',
-        and(
-          compare(col('ra.user_id'), '=', col('m.user_id')),
-          compare(col('ra.organization_id'), '=', organizationId),
-        ),
-        'ra',
-      )
-      .where('m.organization_id', organizationId)
-      .where('m.status', 'active')
-      .whereNull('m.deleted_at')
-      .get();
-
-    // One row per role; folded so a person with three roles is one colleague.
-    const byMembership = new Map<
-      string,
-      { membershipId: string; userId: string; email: string; roleIds: string[] }
-    >();
-    for (const row of rows) {
-      const membershipId = String(row.membership_id);
-      const entry = byMembership.get(membershipId) ?? {
-        membershipId,
-        userId: String(row.user_id),
-        email: String(row.email ?? ''),
-        roleIds: [],
-      };
-      if (row.role_id) entry.roleIds.push(String(row.role_id));
-      byMembership.set(membershipId, entry);
-    }
-    return [...byMembership.values()];
-  }
-
-  /**
-   * Which of this organisation's roles can administer its people.
-   *
-   * Read from the role's own permission list rather than from its name: a role
-   * called "Staff" that was given `organization.users.manage` is an
-   * administrator whatever it is called, and counting by name would let the
-   * last administrator be removed by renaming somebody.
-   */
-  async rolesThatManageUsers(organizationId: OrganizationId): Promise<readonly string[]> {
-    const rows = await this.table('roles')
-      .select('id', 'permissions')
-      .where('organization_id', organizationId)
-      .whereNull('deleted_at')
-      .get();
-
-    return rows
-      .filter((row) => {
-        const raw = row.permissions;
-        const list = typeof raw === 'string' ? (JSON.parse(raw || '[]') as unknown) : raw;
-        return Array.isArray(list) && list.includes('organization.users.manage');
-      })
-      .map((row) => String(row.id));
-  }
-
-  async removeRoleAssignments(organizationId: OrganizationId, userId: string): Promise<void> {
-    await this.table('role_assignments')
-      .where('organization_id', organizationId)
-      .where('user_id', userId)
-      .delete();
   }
 
   /** Every role this organisation has, with how many people hold it. */
@@ -492,7 +148,7 @@ export class SqlInvitationRepository {
       )
       .where('r.organization_id', organizationId)
       .whereNull('r.deleted_at')
-      // Same two filters as `assignableRoles`, and for the same reason (B17-006).
+      // The same two filters as the roles one may give, and for the same reason (B17-006).
       .whereNull('r.store_id')
       .where('r.category', 'organization')
       .orderBy('r.system', 'DESC')
@@ -520,6 +176,16 @@ export class SqlInvitationRepository {
       });
     }
     return roles;
+  }
+
+  async heldInStores(organizationId: OrganizationId, roleId: string): Promise<boolean> {
+    return (
+      (await this.table('role_assignments')
+        .where('organization_id', organizationId)
+        .where('role_id', roleId)
+        .whereNotNull('store_id')
+        .count()) > 0
+    );
   }
 
   async insertRole(role: {

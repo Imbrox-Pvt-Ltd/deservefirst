@@ -2160,6 +2160,7 @@ export class StorefrontHandler {
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
+      shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale,
@@ -3494,6 +3495,7 @@ export class StorefrontHandler {
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
+      shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale,
@@ -3579,6 +3581,7 @@ export class StorefrontHandler {
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
+      shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale,
@@ -3679,6 +3682,7 @@ export class StorefrontHandler {
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
+      shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
       locale,

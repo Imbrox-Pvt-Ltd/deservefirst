@@ -13,7 +13,7 @@ import { SETTINGS_NAV, availableModuleIds } from '@deservefirst/contracts';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
 
-import { apiFetch } from '../../../../../lib/api';
+import { ApiError, apiFetch } from '../../../../../lib/api';
 import { moduleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
@@ -27,6 +27,7 @@ import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
 import type { StaffMemberDto } from '../../../../../components/StaffSettings';
+import type { StaffOverviewDto } from '../../../../../lib/staff-access';
 import type {
   ResolvedSettingDto,
   SettingDto,
@@ -121,7 +122,17 @@ export default async function SettingsPage({
   let partnerAccess: PartnerAccessDto[] = [];
   let grantable: { key: string; label: string }[] = [];
   let staff: StaffMemberDto[] = [];
+  let staffOverview: StaffOverviewDto | null = null;
   if (active === 'organization-account') {
+    // A 403 is an answer: this person may read names and change nothing.
+    staffOverview = await apiFetch<StaffOverviewDto>('/auth/organization/users')
+      .then(({ data }) => data)
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 403) return null;
+        throw error;
+      });
+  }
+  if (active === 'organization-account' && !staffOverview) {
     try {
       staff = (await apiFetch<StaffMemberDto[]>('/auth/staff')).data;
     } catch {
@@ -261,6 +272,10 @@ export default async function SettingsPage({
       canApproveCharges={session.permissions.includes('store.billing.approve')}
       policies={policies}
       staff={staff}
+      staffOverview={staffOverview}
+      viewerId={session.userId}
+      locale={session.locale ?? 'en'}
+      storeId={store.id}
       locations={locations}
       countries={profile?.choices.countries ?? []}
       definitionCount={definitionCount}

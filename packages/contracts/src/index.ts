@@ -25,3 +25,4 @@ export * from './reference';
 export * from './rich-text';
 export * from './rich-text-staff';
 export * from './store-time';
+export * from './public-name';

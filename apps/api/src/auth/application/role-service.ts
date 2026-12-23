@@ -41,6 +41,7 @@ export class RoleRuleError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    readonly reason?: string,
   ) {
     super(detail);
     this.name = 'RoleRuleError';
@@ -81,6 +82,10 @@ export interface RolePorts {
     changes: { name: string; description: string | null; permissions: readonly string[] },
   ): Promise<void>;
   remove(organizationId: OrganizationId, roleId: string): Promise<void>;
+  /** Whether anybody holds this role in particular stores only. */
+  heldInStores(organizationId: OrganizationId, roleId: string): Promise<boolean>;
+  /** Whether a permission reaches past one store, into the organisation. */
+  isOrganizationOnly(permission: string): boolean;
   /** Every permission any enabled module declares, with its category. */
   grantable(): readonly GrantablePermission[];
 }
@@ -184,6 +189,21 @@ export class RoleService {
     }
 
     const permissions = this.assertGrantable(input.permissions, input.actingPermissions);
+    /**
+     * A role given for one store stays a store role. Adding "Manage users" to it
+     * here would hand the whole organisation to people who were let into one
+     * shop, without anybody having chosen that.
+     */
+    if (
+      permissions.some((key) => this.ports.isOrganizationOnly(key)) &&
+      (await this.ports.heldInStores(input.organizationId, input.roleId))
+    ) {
+      throw new RoleRuleError(
+        'permissions',
+        'People hold this role in particular stores, so it cannot reach the whole organisation. Create another role for that.',
+        'organization.roles.error.heldInStores',
+      );
+    }
     await this.ports.update(input.organizationId, input.roleId, {
       name,
       description: input.description?.trim() || null,

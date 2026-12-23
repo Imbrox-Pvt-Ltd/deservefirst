@@ -5337,7 +5337,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.publish"
             ]
           }
         ],
@@ -15496,7 +15496,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.publish"
             ]
           }
         ],
@@ -15564,7 +15564,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.publish"
             ]
           }
         ],
@@ -15632,7 +15632,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.publish"
             ]
           }
         ],
@@ -15700,7 +15700,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.publish"
             ]
           }
         ],

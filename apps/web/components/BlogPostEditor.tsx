@@ -21,7 +21,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { storefrontPaths, storePaths } from '@deservefirst/contracts';
 import {
-  Badge, BlockStack, Box, Button, Card, InlineStack, Layout, Modal, Page, RichTextEditor, Select,
+  Badge, BlockStack, Box, Button, Card, InlineStack, Link, Layout, Modal, Page, RichTextEditor, Select,
   Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
@@ -278,6 +278,13 @@ export function BlogPostEditor({
       setNewBlog(null);
     });
 
+  const authorLabel = (author: PostAuthor) =>
+    author.authorName ||
+    t(author.authorUserId === viewerId ? 'cms.author.addYourName' : 'cms.author.unnamed');
+  const unnamedMe =
+    form.authorUserId === viewerId &&
+    authors.some((author) => author.authorUserId === viewerId && author.authorName === '');
+
   // A byline that is not a current member of staff stays offered until it is changed.
   const former =
     record?.authorName && !authors.some((author) => author.authorUserId === (record.authorUserId ?? ''))
@@ -286,7 +293,7 @@ export function BlogPostEditor({
   const authorOptions = [
     ...(former.some((option) => option.value === '') ? [] : [{ value: '', label: t('cms.author.none') }]),
     ...former,
-    ...authors.map((author) => ({ value: author.authorUserId!, label: author.authorName })),
+    ...authors.map((author) => ({ value: author.authorUserId!, label: authorLabel(author) })),
   ];
 
   const picker = ({ onSelect, onClose }: { onSelect(image: { url: string; alt: string }): void; onClose(): void }) => (
@@ -490,6 +497,7 @@ export function BlogPostEditor({
                     onChange={(authorUserId) => set({ authorUserId })}
                     error={errorFor('authorUserId')}
                   />
+                  {unnamedMe ? <Link url="/account">{t('cms.author.addYourName.why')}</Link> : null}
                   <Select
                     label={t('cms.blog.label')}
                     value={form.blogId}

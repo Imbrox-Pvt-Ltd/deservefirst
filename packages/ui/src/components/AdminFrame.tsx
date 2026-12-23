@@ -381,6 +381,18 @@ export function AdminFrame({
                       ) : null}
                     </button>
                   ))}
+                  <div className="df-storemenu__divider" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="df-storemenu__item"
+                    onClick={() => {
+                      setStoreMenuOpen(false);
+                      onNavigate('/account');
+                    }}
+                  >
+                    {t('account.title')}
+                  </button>
                   <button
                     type="button"
                     role="menuitem"

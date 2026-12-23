@@ -1,0 +1,176 @@
+/**
+ * Auth · tests/staff-access.test.mjs
+ * Who may give whom which store, and what is left when it is taken away.
+ *
+ * An invited colleague once got a membership that named no store. The screen
+ * called them a member, their role said what they could do, and they could
+ * enter nothing. So the first thing held here is that access is always both
+ * halves, in the stores that were named and in no others.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { StaffAccessService } from '../../../dist/auth/application/staff-access-service.js';
+import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
+
+const build = (over) => {
+  const memory = staffMemory(over);
+  const service = new StaffAccessService({
+    ...memory.storage,
+    isOrganizationOnly,
+    endSessions: async (userId) => {
+      memory.state.ended.push([userId, 'everywhere']);
+      return 1;
+    },
+    endStoreSessions: async (userId, storeIds) => {
+      memory.state.ended.push([userId, ...storeIds]);
+      return storeIds.length;
+    },
+  });
+  const set = (actorId, userId, choice) =>
+    service.setAccess({
+      organizationId: 'org',
+      actorId,
+      userId,
+      choice: { storeIds: [], wholeOrganization: false, ...choice },
+    });
+  return { ...memory, service, set };
+};
+
+const refusedWith = (reason) => (error) => {
+  assert.equal(error.reason, reason, error.message);
+  return true;
+};
+
+test('somebody let in nowhere is given exactly the stores that are chosen', async () => {
+  const { state, set, seatsOf, rolesOf } = build();
+  // As the old invitations left it: accepted, a role, and no store.
+  state.memberships.find((m) => m.userId === 'gil').storeId = null;
+  state.assignments.find((a) => a.userId === 'gil').storeId = null;
+
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  assert.deepEqual(seatsOf('gil'), ['in']);
+  assert.deepEqual(rolesOf('gil'), ['author@in']);
+});
+
+test('a new role replaces the old one there, and other stores keep theirs', async () => {
+  const { set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['us'] });
+  assert.deepEqual(seatsOf('gil'), ['in', 'us']);
+  assert.deepEqual(rolesOf('gil'), ['author@in', 'editor@us']);
+});
+
+test('a role that reaches the organisation is given only by saying so', async () => {
+  const { set, seatsOf, rolesOf } = build();
+  await assert.rejects(
+    set('ada', 'gil', { roleId: 'owner', storeIds: ['us'] }),
+    refusedWith('staff.error.reachesOrganization'),
+  );
+  // And saying so with a role that works inside stores is no way to skip choosing.
+  await assert.rejects(
+    set('ada', 'gil', { roleId: 'author', wholeOrganization: true }),
+    refusedWith('staff.error.stores'),
+  );
+  assert.deepEqual(rolesOf('gil'), ['author@us']);
+
+  await set('ada', 'gil', { roleId: 'owner', wholeOrganization: true });
+  assert.deepEqual(seatsOf('gil'), ['in', 'us']);
+  assert.deepEqual(rolesOf('gil'), ['owner@everywhere']);
+});
+
+test('from the whole organisation to one store, the others close at once', async () => {
+  const { state, set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'owner', wholeOrganization: true });
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['us'] });
+  assert.deepEqual(seatsOf('gil'), ['us']);
+  assert.deepEqual(rolesOf('gil'), ['author@us']);
+  assert.deepEqual(state.ended, [['gil', 'in']]);
+});
+
+test('nobody gives a store they do not manage, or a role above their own', async () => {
+  const { set, rolesOf } = build();
+  await assert.rejects(
+    set('sam', 'gil', { roleId: 'author', storeIds: ['us', 'in'] }),
+    refusedWith('staff.error.storeNotYours'),
+  );
+  await assert.rejects(
+    set('ada', 'gil', { roleId: 'author', storeIds: ['another-company'] }),
+    refusedWith('staff.error.storeNotYours'),
+  );
+  await assert.rejects(
+    set('sam', 'gil', { roleId: 'owner', wholeOrganization: true }),
+    refusedWith('staff.error.organizationNotYours'),
+  );
+  await assert.rejects(set('ada', 'gil', { roleId: 'nope', storeIds: ['us'] }), refusedWith('staff.error.role'));
+  await assert.rejects(set('ada', 'gil', { roleId: 'author' }), refusedWith('staff.error.stores'));
+  assert.deepEqual(rolesOf('gil'), ['author@us']);
+});
+
+test('a manager may not give what they do not hold in that very store', async () => {
+  const { state, set } = build();
+  state.roles.push({
+    id: 'staffer', name: 'Staffer', preset: null, permissions: ['store.read', 'store.staff.manage'],
+  });
+  state.assignments.find((a) => a.userId === 'sam').roleId = 'staffer';
+  // Publishing in India does not let Sam hand out publishing in the US.
+  state.memberships.push({ id: 'm9', userId: 'sam', storeId: 'in', status: 'active', link: null });
+  state.assignments.push({ userId: 'sam', roleId: 'manager', storeId: 'in' });
+  state.assignments.find((a) => a.userId === 'gil').roleId = 'staffer';
+  await assert.rejects(
+    set('sam', 'gil', { roleId: 'editor', storeIds: ['us'] }),
+    refusedWith('staff.error.roleAboveYou'),
+  );
+});
+
+test('nobody changes their own access, or that of somebody above them', async () => {
+  const { service, set } = build();
+  const at = { organizationId: 'org' };
+  await assert.rejects(set('ada', 'ada', { roleId: 'author', storeIds: ['us'] }), refusedWith('staff.error.self'));
+  await assert.rejects(service.remove({ ...at, actorId: 'ada', userId: 'ada' }), refusedWith('staff.error.self'));
+  const from = (storeId) => service.removeFromStore({ ...at, actorId: 'sam', userId: 'ada', storeId });
+  await assert.rejects(from('us'), refusedWith('staff.error.personAboveYou'));
+  // Ada works in every store, and Sam manages one: either change would reach the others.
+  await assert.rejects(from('in'), refusedWith('staff.error.storeNotYours'));
+  await assert.rejects(set('sam', 'ada', { roleId: 'author', storeIds: ['us'] }), refusedWith('staff.error.storeNotYours'));
+  await assert.rejects(service.remove({ ...at, actorId: 'sam', userId: 'ada' }), refusedWith('staff.error.storeNotYours'));
+});
+
+test('somebody who manages no staff changes nobody', async () => {
+  const { set, service } = build();
+  await assert.rejects(set('gil', 'sam', { roleId: 'author', storeIds: ['us'] }), refusedWith('staff.error.notHere'));
+  assert.deepEqual((await service.overview('org', 'gil')).people, []);
+});
+
+test('taking one store away ends the sessions in it and leaves the rest', async () => {
+  const { state, service, set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['in'] });
+  await service.removeFromStore({ organizationId: 'org', actorId: 'ada', userId: 'gil', storeId: 'us' });
+  assert.deepEqual(seatsOf('gil'), ['in']);
+  assert.deepEqual(rolesOf('gil'), ['editor@in']);
+  assert.deepEqual(state.ended, [['gil', 'us']]);
+});
+
+test('removing somebody leaves no seat, no role and no session', async () => {
+  const { state, service, set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['in'] });
+  await service.remove({ organizationId: 'org', actorId: 'ada', userId: 'gil' });
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [[], []]);
+  assert.deepEqual(state.ended, [['gil', 'everywhere']]);
+});
+
+test('a store manager sees the people of that store, and offers only what they may give', async () => {
+  const { service, set } = build();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  const seen = await service.overview('org', 'sam');
+  assert.deepEqual(seen.stores.map((store) => store.id), ['us']);
+  assert.deepEqual(seen.roles.map((role) => role.id), ['manager', 'editor', 'author']);
+  // Gil works in India too, and that is not Sam's to know.
+  assert.deepEqual(seen.people.find((person) => person.userId === 'gil').stores.map((s) => s.id), ['us']);
+
+  const all = await service.overview('org', 'ada');
+  assert.equal(all.roles.find((role) => role.id === 'owner').wholeOrganization, true);
+  assert.equal(all.people.length, 3);
+});

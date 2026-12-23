@@ -18,7 +18,13 @@ import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 import { randomUUID } from 'node:crypto';
 
-import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
+import {
+  containsEmail,
+  publicName,
+  sanitiseRichText,
+  type Connection,
+  type ListQuery,
+} from '@deservefirst/contracts';
 
 import {
   assertSeoValid,
@@ -91,6 +97,7 @@ export interface PostAuthor {
 
 /** People who work on this store. Injected: accounts are the auth module's. */
 export interface StaffPort {
+  /** Null when they do not work here; an empty string when they have no name yet. */
   nameOf(userId: string): Promise<string | null>;
   list(): Promise<readonly PostAuthor[]>;
 }
@@ -446,7 +453,7 @@ export class BlogPostService {
       ...staff,
       ...used.filter((author) => {
         const key = tagKey(author.authorName);
-        if (key === '' || seen.has(key)) return false;
+        if (publicName(author.authorName) === null || seen.has(key)) return false;
         seen.add(key);
         return true;
       }),
@@ -816,17 +823,24 @@ export class BlogPostService {
     actor: Actor,
   ): Promise<{ author: string | null; authorUserId: string | null }> {
     const typed = input.author?.trim() || null;
+    if (typed && containsEmail(typed)) {
+      throw new ContentInvariantError(
+        'author',
+        'is printed on the storefront, so it cannot be an email address',
+        'blogPost.author.email',
+      );
+    }
 
     if (input.authorUserId) {
       const name = await this.extras.staff?.nameOf(input.authorUserId);
-      if (!name) {
+      if (name === null || name === undefined) {
         throw new ContentInvariantError(
           'authorUserId',
           'that person does not work on this store',
           'blogPost.author.unknown',
         );
       }
-      return { author: typed ?? name, authorUserId: input.authorUserId };
+      return { author: typed ?? publicName(name), authorUserId: input.authorUserId };
     }
     if (typed || input.author !== undefined || input.authorUserId !== undefined) {
       return { author: typed, authorUserId: null };
@@ -834,7 +848,9 @@ export class BlogPostService {
 
     // Nobody named: a new post is by whoever is writing it.
     const name = actor.userId ? await this.extras.staff?.nameOf(actor.userId) : null;
-    return name ? { author: name, authorUserId: actor.userId } : { author: null, authorUserId: null };
+    return name === null || name === undefined
+      ? { author: null, authorUserId: null }
+      : { author: publicName(name), authorUserId: actor.userId };
   }
 
   private async libraryImage(
@@ -948,7 +964,7 @@ export class BlogPostService {
         title: post.title,
         body: post.body,
         excerpt: post.excerpt,
-        authorName: actor.userId ? ((await this.extras.staff?.nameOf(actor.userId)) ?? null) : null,
+        authorName: actor.userId ? publicName(await this.extras.staff?.nameOf(actor.userId)) : null,
         reason,
         restoredFromVersion,
       });
