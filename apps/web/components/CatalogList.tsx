@@ -28,10 +28,10 @@ export interface CatalogListProps {
 }
 
 const TABS = [
-  { id: 'all', label: 'All' },
-  { id: 'draft', label: 'Drafts' },
-  { id: 'published', label: 'Published' },
-  { id: 'archived', label: 'Archived' },
+  { id: 'all', labelKey: 'catalogs.views.all' },
+  { id: 'draft', labelKey: 'catalogs.views.draft' },
+  { id: 'published', labelKey: 'catalogs.views.published' },
+  { id: 'archived', labelKey: 'catalogs.views.archived' },
 ] as const;
 
 const TONE: Record<CatalogDto['status'], 'success' | 'info' | undefined> = {
@@ -62,7 +62,7 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
          * announces "2 of 4".
          */}
         <IndexFilters
-          tabs={TABS.map((tab) => ({ id: tab.id, content: tab.label }))}
+          tabs={TABS.map((tab) => ({ id: tab.id, content: t(tab.labelKey) }))}
           selected={selected}
           onSelect={(index: number) => {
             const next = TABS[index]!.id;

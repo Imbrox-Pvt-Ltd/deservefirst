@@ -36,30 +36,47 @@ import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { SeoEditorPanel } from './SeoEditorPanel';
 import type { CollectionDto, CollectionSeoDto, ConditionDto, ProductTranslationsDto } from '../lib/types';
 
+/**
+ * The vocabularies this builder offers, as KEYS rather than as words
+ * (**B82-038**).
+ *
+ * A condition row is three selects, and every option in them was an English
+ * literal declared in this file — so a French merchant read `Vendor`,
+ * `does not contain` and `all conditions` on a screen whose title, badge and
+ * refusals were already French. The values are wire tokens and stay exactly as
+ * they are; only the words a person reads became keys.
+ *
+ * Two reuses rather than two new keys, on the rule the list pack set: the same
+ * word for the same reason resolves the same key. `Vendor` and `Price` are
+ * asking for the words `products.*` already holds for the product list's own
+ * filter and column, and writing `collection.condition.field.vendor` beside
+ * `products.filters.vendor` would be two keys for one word — and the second one
+ * drifts.
+ */
 const FIELDS = [
-  { label: 'Product title', value: 'title' },
-  { label: 'Product type', value: 'type' },
-  { label: 'Vendor', value: 'vendor' },
-  { label: 'Tag', value: 'tag' },
-  { label: 'Price', value: 'price' },
-  { label: 'Compare-at price', value: 'compareAtPrice' },
-  { label: 'Inventory quantity', value: 'inventoryQuantity' },
+  { labelKey: 'collection.condition.field.title', value: 'title' },
+  { labelKey: 'collection.condition.field.type', value: 'type' },
+  { labelKey: 'products.filters.vendor', value: 'vendor' },
+  { labelKey: 'collection.condition.field.tag', value: 'tag' },
+  { labelKey: 'products.column.price', value: 'price' },
+  { labelKey: 'collection.condition.field.compareAtPrice', value: 'compareAtPrice' },
+  { labelKey: 'collection.condition.field.inventoryQuantity', value: 'inventoryQuantity' },
 ];
 
 const TEXT_OPERATORS = [
-  { label: 'is equal to', value: 'equals' },
-  { label: 'is not equal to', value: 'notEquals' },
-  { label: 'contains', value: 'contains' },
-  { label: 'does not contain', value: 'notContains' },
-  { label: 'starts with', value: 'startsWith' },
-  { label: 'ends with', value: 'endsWith' },
+  { labelKey: 'collection.operator.equals', value: 'equals' },
+  { labelKey: 'collection.operator.notEquals', value: 'notEquals' },
+  { labelKey: 'collection.operator.contains', value: 'contains' },
+  { labelKey: 'collection.operator.notContains', value: 'notContains' },
+  { labelKey: 'collection.operator.startsWith', value: 'startsWith' },
+  { labelKey: 'collection.operator.endsWith', value: 'endsWith' },
 ];
 
 const NUMERIC_OPERATORS = [
-  { label: 'is equal to', value: 'equals' },
-  { label: 'is not equal to', value: 'notEquals' },
-  { label: 'is greater than', value: 'greaterThan' },
-  { label: 'is less than', value: 'lessThan' },
+  { labelKey: 'collection.operator.equals', value: 'equals' },
+  { labelKey: 'collection.operator.notEquals', value: 'notEquals' },
+  { labelKey: 'collection.operator.greaterThan', value: 'greaterThan' },
+  { labelKey: 'collection.operator.lessThan', value: 'lessThan' },
 ];
 
 const NUMERIC_FIELDS = new Set(['price', 'compareAtPrice', 'inventoryQuantity']);
@@ -163,7 +180,7 @@ export function CollectionDetail({
           conditions: conditions.filter((condition) => condition.value.trim() !== ''),
           exclusions: exclusions.filter((condition) => condition.value.trim() !== ''),
         });
-        return apply(result, 'Saved.');
+        return apply(result, t('state.saved'));
       }
 
       setBanner({ tone: 'success', message: t('state.saved') });
@@ -174,9 +191,14 @@ export function CollectionDetail({
       id: 'basics',
       content: (
         <BlockStack gap="300">
-          <TextField label="Title" autoComplete="off" value={title} onChange={setTitle} />
           <TextField
-            label="Description"
+            label={t('collection.field.title')}
+            autoComplete="off"
+            value={title}
+            onChange={setTitle}
+          />
+          <TextField
+            label={t('collection.field.description')}
             autoComplete="off"
             multiline={4}
             value={description}
@@ -187,15 +209,15 @@ export function CollectionDetail({
     },
     {
       id: 'conditions',
-      title: 'Products must match',
+      title: t('collection.section.conditions'),
       content: (
         <BlockStack gap="300">
           <Select
             label=""
             labelHidden
             options={[
-              { label: 'all conditions', value: 'all' },
-              { label: 'any condition', value: 'any' },
+              { label: t('collection.match.all'), value: 'all' },
+              { label: t('collection.match.any'), value: 'any' },
             ]}
             value={match}
             onChange={(value) => setMatch(value as 'all' | 'any')}
@@ -214,13 +236,13 @@ export function CollectionDetail({
 
           <InlineStack>
             <Button onClick={() => setConditions((all) => [...all, { ...blank }])}>
-              Add condition
+              {t('collection.condition.add')}
             </Button>
           </InlineStack>
 
           {conditions.length === 0 && (
             <Text as="p" tone="subdued" variant="bodySm">
-              With no conditions this stays a manual collection — you choose its products directly.
+              {t('collection.condition.none')}
             </Text>
           )}
         </BlockStack>
@@ -231,12 +253,11 @@ export function CollectionDetail({
   if (conditions.length > 0) {
     sections.push({
       id: 'exclusions',
-      title: 'But exclude products matching',
+      title: t('collection.section.exclusions'),
       content: (
         <BlockStack gap="300">
           <Text as="p" tone="subdued" variant="bodySm">
-            An exclusion always wins. A product matching an exclusion is out, however many
-            conditions above it matched.
+            {t('collection.exclusion.precedence')}
           </Text>
 
           {exclusions.map((condition, index) => (
@@ -252,7 +273,7 @@ export function CollectionDetail({
 
           <InlineStack>
             <Button onClick={() => setExclusions((all) => [...all, { ...blank }])}>
-              Add exclusion
+              {t('collection.exclusion.add')}
             </Button>
           </InlineStack>
         </BlockStack>
@@ -269,11 +290,11 @@ export function CollectionDetail({
      */
     sections.push({
       id: 'seo',
-      title: 'Search engine listing',
+      title: t('panel.seo'),
       content: (
         <SeoEditorPanel
           seo={seo}
-          untitled="Untitled collection"
+          untitled={t('collection.untitled')}
           titleLabelKey="collection.seo.fieldTitle"
           save={(fields) => saveCollectionSeo(handle, saved.id, fields)}
         />
@@ -291,7 +312,7 @@ export function CollectionDetail({
      */
     sections.push({
       id: 'translations',
-      title: 'Translations',
+      title: t('panel.translations'),
       content: (
         <TranslationsEditorPanel
           translations={translations}
@@ -308,7 +329,7 @@ export function CollectionDetail({
 
   sections.push({
     id: 'type',
-    title: 'Collection type',
+    title: t('collections.filters.type'),
     placement: 'aside',
     content: (
       <BlockStack gap="200">
@@ -318,9 +339,7 @@ export function CollectionDetail({
           </Badge>
         </InlineStack>
         <Text as="p" tone="subdued" variant="bodySm">
-          {saved.type === 'automated'
-            ? 'Members come from the conditions. Adding a product directly is refused — membership would have two sources of truth.'
-            : 'You choose the members. Adding a condition makes this collection automated.'}
+          {t(`collection.type.${saved.type}.note`)}
         </Text>
       </BlockStack>
     ),
@@ -363,15 +382,27 @@ function ConditionRow({
   onChange(next: ConditionDto): void;
   onRemove(): void;
 }) {
+  const t = useTranslate();
   const operators = operatorsFor(condition.field);
   const numeric = NUMERIC_FIELDS.has(condition.field);
+
+  /**
+   * The declared keys resolved, here rather than in the table.
+   *
+   * `Select` takes `{ label, value }` and has no translator of its own — the
+   * table above declares `labelKey` and this is the render edge that reads it,
+   * which is the same shape the rail uses and the same reason it exists: the
+   * words have to resolve where a hook is in scope, and a table is not.
+   */
+  const options = (entries: { labelKey: string; value: string }[]) =>
+    entries.map((entry) => ({ label: t(entry.labelKey), value: entry.value }));
 
   return (
     <Card>
       <InlineStack gap="200" blockAlign="end" wrap>
         <Select
-          label="Field"
-          options={FIELDS}
+          label={t('collection.condition.field')}
+          options={options(FIELDS)}
           value={condition.field}
           onChange={(field) => {
             // Switching field can invalidate the operator — "greater than" does
@@ -385,21 +416,21 @@ function ConditionRow({
           }}
         />
         <Select
-          label="Condition"
-          options={operators}
+          label={t('collection.condition.operator')}
+          options={options(operators)}
           value={condition.operator}
           onChange={(operator) => onChange({ ...condition, operator })}
         />
         <TextField
-          label="Value"
+          label={t('collection.condition.value')}
           autoComplete="off"
           type={numeric ? 'number' : 'text'}
-          helpText={numeric ? 'In minor units — 1000 means 10.00' : undefined}
+          helpText={numeric ? t('collection.condition.minorUnits') : undefined}
           value={condition.value}
           onChange={(value) => onChange({ ...condition, value })}
         />
         <Button tone="critical" variant="tertiary" onClick={onRemove}>
-          Remove
+          {t('collection.condition.remove')}
         </Button>
       </InlineStack>
     </Card>

@@ -32,24 +32,24 @@ export interface DeveloperStoresProps {
 
 const TABS: readonly {
   readonly id: DevStoreTab;
-  readonly label: string;
+  readonly labelKey: string;
   /** Said on the empty state, so an empty tab still explains itself. */
   readonly whenEmpty: string;
 }[] = [
   {
     id: 'dev',
-    label: 'Dev',
+    labelKey: 'developer.stores.tab.dev',
     whenEmpty: 'Stores you created to build and test in. Create one below.',
   },
   {
     id: 'client_transfer',
-    label: 'Client transfer',
+    labelKey: 'stores.type.clientTransfer',
     whenEmpty:
       'A store you built appears here once it is ready to hand to its owner. Nothing is waiting to be transferred.',
   },
   {
     id: 'collaborations',
-    label: 'Collaborations',
+    labelKey: 'developer.stores.tab.collaborations',
     whenEmpty:
       'Stores a merchant has let you into, and the ones you have asked about. Ask for access below.',
   },
@@ -91,7 +91,7 @@ export function DeveloperStores({ orgId, tab, stores, canRequest }: DeveloperSto
           * none of that.
           */}
         <IndexFilters
-          tabs={TABS.map((entry) => ({ id: entry.id, content: entry.label }))}
+          tabs={TABS.map((entry) => ({ id: entry.id, content: t(entry.labelKey) }))}
           selected={selected}
           // Navigating rather than setting state: the tab is in the URL, so it
           // survives a reload and can be linked to.

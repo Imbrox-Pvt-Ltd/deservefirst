@@ -20,17 +20,17 @@ import { saveCompanyContacts, saveCompanyLocations, setCompanyStatus } from '../
 import type { CompanyContactDto, CompanyDto, CompanyLocationDto, CustomerDto } from '../lib/types';
 
 const TERMS = [
-  { label: 'Due on receipt', value: 'due-on-receipt' },
-  { label: 'Net 15', value: 'net-15' },
-  { label: 'Net 30', value: 'net-30' },
-  { label: 'Net 60', value: 'net-60' },
-  { label: 'Prepaid', value: 'prepaid' },
+  { labelKey: 'company.terms.dueOnReceipt', value: 'due-on-receipt' },
+  { labelKey: 'company.terms.net15', value: 'net-15' },
+  { labelKey: 'company.terms.net30', value: 'net-30' },
+  { labelKey: 'company.terms.net60', value: 'net-60' },
+  { labelKey: 'company.terms.prepaid', value: 'prepaid' },
 ];
 
 const ROLES = [
-  { label: 'Can order', value: 'ordering' },
-  { label: 'Can view only', value: 'viewing' },
-  { label: 'Administrator', value: 'admin' },
+  { labelKey: 'company.role.ordering', value: 'ordering' },
+  { labelKey: 'company.role.viewing', value: 'viewing' },
+  { labelKey: 'company.role.admin', value: 'admin' },
 ];
 
 const STATUS_TONE = { active: 'success', 'on-hold': 'attention', closed: undefined } as const;
@@ -200,7 +200,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   <Box minWidth="180px">
                     <Select
                       label="Payment terms"
-                      options={TERMS}
+                      options={TERMS.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
                       value={location.paymentTerms}
                       disabled={pending}
                       onChange={(value) =>
@@ -305,7 +305,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   <Box minWidth="180px">
                     <Select
                       label="Role"
-                      options={ROLES}
+                      options={ROLES.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
                       value={contact.role}
                       disabled={pending}
                       onChange={(value) =>

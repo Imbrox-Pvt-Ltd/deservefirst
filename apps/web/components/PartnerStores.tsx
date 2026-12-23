@@ -289,8 +289,8 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               value={level}
               onChange={(value) => setLevel(value as 'full' | 'limited')}
               options={[
-                { value: 'limited', label: 'Limited — the merchant picks what you can reach' },
-                { value: 'full', label: 'Full — everything in the store' },
+                { value: 'limited', label: t('partnerStores.access.limited') },
+                { value: 'full', label: t('partnerStores.access.full') },
               ]}
             />
             <InlineStack>
