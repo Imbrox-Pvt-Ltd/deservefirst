@@ -1,19 +1,24 @@
 /**
  * Content · application/entry-live.ts
- * Who may change an entry, by how it reaches readers now.
- * Layer: application (pure).
+ * The store-wide rule for changing what readers see, asked of an entry.
+ *
+ * Asked of the entry as it is stored, before the change, by everything that
+ * writes one: the editor, bulk edits and imports. A type without pages counts
+ * too, because a theme can show its entries anywhere.
+ * Layer: application.
  */
 
 import { assertMayChangeLive, type PublishRight, type Reach } from '../../../core/entity-toolkit';
 import { isEntryLive, type MetaobjectEntry } from '../domain';
+import type { Actor } from './blog-post-service';
 
-type Visible = Pick<MetaobjectEntry, 'status' | 'publishedAt'>;
+/** Who writes an entry. Whether they may publish is always stated, never assumed. */
+export type EntryActor = Omit<Actor, 'canPublish'> & PublishRight;
 
-/** Scheduled: readers will see it by its date, without anybody deciding again. */
-export const entryReach = (entry: Visible, now: Date): Reach =>
-  entry.status !== 'published' ? 'draft' : isEntryLive(entry, now) ? 'live' : 'scheduled';
+type Shown = Pick<MetaobjectEntry, 'status' | 'publishedAt'>;
 
-/** Asked of the entry as it is stored, before the change. */
-export function assertMayChangeEntry(actor: PublishRight, entry: Visible, now: Date): void {
-  assertMayChangeLive(actor, entryReach(entry, now));
-}
+export const entryReach = (entry: Shown, now: Date): Exclude<Reach, 'always'> =>
+  isEntryLive(entry, now) ? 'live' : entry.status === 'published' ? 'scheduled' : 'draft';
+
+export const assertMayChangeEntry = (right: PublishRight, entry: Shown, now: Date): void =>
+  assertMayChangeLive(right, entryReach(entry, now));

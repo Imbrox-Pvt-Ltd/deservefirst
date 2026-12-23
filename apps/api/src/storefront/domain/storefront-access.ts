@@ -110,6 +110,7 @@ export function isMachinePath(path: string): boolean {
 /** Whether a rendered password page gives a visitor anywhere to type it. */
 export function asksForPassword(html: string): boolean {
   // Tag by tag, and only as far as one ends: a theme wrote this page.
+  // slow-pattern: there is no text after the last `>`.
   const tags = html.slice(0, html.lastIndexOf('>') + 1).matchAll(/<input\b[^>]*>/gi);
   for (const [tag] of tags) {
     if (/\bname\s*=\s*["']?password["'\s/>]/i.test(tag)) return true;

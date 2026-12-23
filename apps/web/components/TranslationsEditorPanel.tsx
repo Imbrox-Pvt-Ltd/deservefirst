@@ -25,7 +25,9 @@ import {
   Card,
   InlineStack,
   Link,
+  RichTextEditor,
   Text,
+  TextField,
   TranslationsPanel,
   useTranslate,
 } from '@deservefirst/ui';
@@ -33,6 +35,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
+import { plainText } from '../lib/content-admin';
+import { ImageChooser } from './content/ImageChooser';
 import { useLanguageName } from './LanguageNames';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -69,6 +73,8 @@ export interface TranslationsEditorPanelProps {
   readonly changedOnly?: boolean;
   /** Changes when the record was saved, and its texts have to be asked for again. */
   readonly revision?: number;
+  /** Fields one line cannot hold. The rest are drawn as one line. */
+  readonly kindOf?: (field: string) => 'line' | 'lines' | 'rich';
   /** Said under the fields. */
   readonly children?: ReactNode;
 }
@@ -86,6 +92,7 @@ export function TranslationsEditorPanel({
   languagesUrl,
   changedOnly = false,
   revision,
+  kindOf,
   children,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
@@ -242,6 +249,29 @@ export function TranslationsEditorPanel({
     );
   }
 
+  const type = (field: string, value: string) => setValues((current) => ({ ...current, [field]: value }));
+
+  const inputFor = (field: string): ReactNode => {
+    const kind = kindOf?.(field) ?? 'line';
+    if (kind === 'line') return undefined;
+    const shared = {
+      label: labelFor(field),
+      value: values[field] ?? '',
+      disabled: readOnly,
+      onChange: (value: string) => type(field, value),
+    };
+    return kind === 'lines' ? (
+      <TextField {...shared} labelHidden multiline={4} autoComplete="off" />
+    ) : (
+      // One editor a language, so Undo cannot bring back another language's words.
+      <RichTextEditor
+        key={languages.locale}
+        {...shared}
+        renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
+      />
+    );
+  };
+
   return (
     <BlockStack gap="300">
       <TranslationsPanel
@@ -250,13 +280,14 @@ export function TranslationsEditorPanel({
         entries={languages.entries.map((entry) => ({
           field: entry.field,
           label: labelFor(entry.field),
-          source: entry.source,
+          source: kindOf?.(entry.field) === 'rich' ? plainText(entry.source) : entry.source,
+          input: inputFor(entry.field),
           value: values[entry.field] ?? '',
           outdated: entry.outdated,
         }))}
         disabled={readOnly}
         onLocaleChange={switchLocale}
-        onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
+        onChange={type}
       >
         {children}
       </TranslationsPanel>

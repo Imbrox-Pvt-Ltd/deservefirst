@@ -29,9 +29,12 @@ export const contentRights = async (): Promise<ContentRights> =>
   contentRightsFrom((await screenSession())?.permissions);
 
 /** The live theme's other templates for one kind of record. */
-export async function alternateTemplates(kind: 'article' | 'blog' | 'page'): Promise<readonly string[]> {
+export async function alternateTemplates(
+  kind: 'article' | 'blog' | 'page' | 'metaobject',
+  contentType?: string,
+): Promise<readonly string[]> {
   const asked = await orElse<{ suffixes?: readonly string[] } | null>(
-    `/storefront/editor/templates?type=${kind}`,
+    `/storefront/editor/templates?${new URLSearchParams({ type: kind, ...(contentType ? { contentType } : {}) }).toString()}`,
     null,
   );
   return [...(asked?.suffixes ?? [])].sort();
@@ -54,7 +57,7 @@ export const allBlogs = () =>
   orElse<readonly BlogRecord[]>('/content/blogs?limit=250&order=createdAt+asc', []);
 
 /** A fresh signed link to one record as it was last saved. Throws the refusal. */
-export async function previewUrl(kind: 'pages' | 'blog_posts', id: string): Promise<string> {
+export async function previewUrl(kind: 'pages' | 'blog_posts' | 'metaobjects', id: string): Promise<string> {
   const { data } = await apiFetch<{ url: string }>(`/content/${kind}/${id}/preview-link`, {
     method: 'POST',
     body: '{}',

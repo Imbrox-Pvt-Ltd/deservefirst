@@ -146,8 +146,10 @@ import {
   cacheTags,
   DashboardService,
   composeApiRoutes,
+  API_CONNECTIONS,
   createMysqlPool,
   joinable,
+  RENDER_THREAD_CONNECTIONS,
   EntitlementsService,
   EventBus,
   CORE_HOOK_KEYS,
@@ -189,7 +191,7 @@ import { StaffAccessService } from './auth/application/staff-access-service';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
-import { StoreProvisioningService } from './auth/application/store-provisioning';
+import { StoreProvisioningService, makeOwner } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
@@ -263,8 +265,9 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
-  SqlPageAddresses,
+  SqlEntryRevisions,
   SqlHeldFieldValues,
+  SqlPageAddresses,
   SqlRecordLabels,
   type FilesByName,
   openEntryFile,
@@ -669,7 +672,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   //    configuration change (ADR 0002).
   const dialectName = config.database.url.startsWith('postgres') ? 'postgres' : 'mysql';
   const dialect = dialectFor(dialectName);
-  const pool = await createMysqlPool(config.database.url);
+  const pool = await createMysqlPool(
+    config.database.url,
+    options.renderWatch ? RENDER_THREAD_CONNECTIONS : API_CONNECTIONS,
+  );
 
   // 3. Every statement passes the guard. Applied at the executor so no
   //    repository can bypass it; enforcing only where the database cannot.
@@ -1064,6 +1070,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const ownerPermissions = () =>
+    registry
+      .permissions()
+      .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
+      .map((entry) => entry.item.key);
   const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,
@@ -1080,6 +1091,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .permissions()
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
+    foundOrganization: async (tx, { name, ownerUserId }) => {
+      const id = randomUUID() as OrganizationId;
+      const records = new SqlIdentityRepository(executor, dialect, tx);
+      await records.createOrganization({ id, name, requireSecureSignIn: false, createdAt: new Date() });
+      await makeOwner({ identity: records, ownerPermissions }, id, ownerUserId);
+      return id;
+    },
+    leaveOrganization: async (input) => {
+      await staffAccess.remove(input).catch((error: { reason?: string }) => {
+        // Never given a store there, or gone from it already.
+        if (error.reason !== 'staff.error.notHere') throw error;
+      });
+    },
   });
   const sessions = new SqlSessionRepository(query);
   const loginFlows = new SqlLoginFlowRepository(query);
@@ -1547,6 +1571,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       .whereNull('m.deleted_at')
       .whereNull('u.deleted_at');
 
+  const staffName = async (userId: string): Promise<string | null> => {
+    const row = await staffHere().where('u.id', userId).first();
+    return row ? personName(row) : null;
+  };
+
   const blogPostService = new BlogPostService(
     blogPostRecords,
     blogRecords,
@@ -1563,10 +1592,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       fields: recordFields.article,
       index: fieldIndex,
       staff: {
-        nameOf: async (userId) => {
-          const row = await staffHere().where('u.id', userId).first();
-          return row ? personName(row) : null;
-        },
+        nameOf: staffName,
         list: async () =>
           (await staffHere().orderBy('u.first_name', 'ASC').limit(250).get()).map((row) => ({
             authorName: personName(row),
@@ -1601,6 +1627,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
     ...NO_EXTRAS,
     index: fieldIndex,
+    history: new SqlEntryRevisions(executor, dialect),
+    nameOf: staffName,
+    seo: entryParts.seo,
     addresses: pageAddresses,
     languages: {
       outdated: async (owner, id, fields) => {
@@ -1664,10 +1693,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           content: held.includes('content.read'),
         };
       },
-      nameOf: async (userId) => {
-        const row = await staffHere().where('u.id', userId).first();
-        return row ? personName(row) : null;
-      },
+      nameOf: staffName,
     },
   );
   const entryPageService = new EntryPageService(
@@ -1678,7 +1704,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     metaobjectToolkit.emit,
     metaobjectToolkit.slugify,
   );
-
 
   /**
    * What a store trades in.
@@ -2067,6 +2092,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           },
           send: (mail) => mailer.send(mail),
           brandName: () => branding.platformName,
+          // slow-pattern: our own configuration, never a request.
           adminUrl: () => (process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200').replace(/\/+$/, ''),
           warn: (line) => console.warn(`WARN [Contact] ${line}`),
         }),
@@ -3052,6 +3078,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
     return declared.length > 0 && !declared.some((entry) => isStoreGrantable(entry.item));
   };
+  const staffAccess = new StaffAccessService({
+    records: (id) => staffRecords.records(id),
+    exclusively: (id, body) => staffRecords.exclusively(id, body),
+    invitationOf: (link) => staffRecords.invitationOf(link),
+    isOrganizationOnly,
+    // The same revocation a password reset uses: one way to end a session.
+    endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+    endStoreSessions: (userId, storeIds) =>
+      sessions.revokeForStores(userId as never, storeIds, new Date()),
+  });
 
   return {
     jobs,
@@ -3162,16 +3198,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       );
       return invitationService;
     })(),
-    staffAccess: new StaffAccessService({
-      records: (id) => staffRecords.records(id),
-      exclusively: (id, body) => staffRecords.exclusively(id, body),
-      invitationOf: (link) => staffRecords.invitationOf(link),
-      isOrganizationOnly,
-      // The same revocation a password reset uses: one way to end a session.
-      endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
-      endStoreSessions: (userId, storeIds) =>
-        sessions.revokeForStores(userId as never, storeIds, new Date()),
-    }),
+    staffAccess,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
@@ -3323,11 +3350,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .permissions()
           .filter((entry) => isStoreGrantable(entry.item))
           .map((entry) => entry.item.key),
-      ownerPermissions: () =>
-        registry
-          .permissions()
-          .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
-          .map((entry) => entry.item.key),
+      ownerPermissions,
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
       },
@@ -3891,7 +3914,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         },
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
-        suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
+        suffixes: (_storeId, type, contentType) => themeWorkbench.suffixes(type, contentType),
         previewLink: async (storeId, themeId) => {
           // Refuses a theme this store does not have, rather than sign a link to nothing.
           await editorServices.sessionFor(storeId, themeId);

@@ -24,7 +24,7 @@ import type {
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
 import { acceptOnly, assertAppMay, fieldReader, fieldValuesFrom, listOf, mayAlso, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, entryActorOf, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { actorOf, blogRoutes, entryActorOf, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -46,7 +46,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { entryPath, type FieldOwner, parseListQuery, publishesPages, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 export interface EntryUse {
   readonly kind: string;
@@ -619,9 +619,15 @@ export function contentController(services: ContentServices): ModuleController {
           file: fileLabel,
           records: (kind, ids) => services.recordLabels.named(kind, ids),
         }, fieldReader(request));
+        const { settings } = definition;
         return {
           definition: typeFor(request, definition),
           entry: toEntryDto(definition, entry),
+          /** Where readers see it now, or null when they do not. */
+          previewUrl:
+            publishesPages(settings) && metaobjects.isLive(entry) && services.storefrontUrlFor
+              ? await services.storefrontUrlFor(request.storeId as string, entryPath(settings.address, entry.handle))
+              : null,
           ...named,
         };
       },
@@ -638,6 +644,7 @@ export function contentController(services: ContentServices): ModuleController {
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: fieldValuesFrom(body.values, 'values') ?? {},
+          seo: listingFrom(body.seo),
           ...(await visibilityOf(request)),
         }, entryActorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -663,6 +670,7 @@ export function contentController(services: ContentServices): ModuleController {
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
           values: fieldValuesFrom(body.values, 'values'),
           handle: body.handle === undefined ? undefined : String(body.handle),
+          seo: listingFrom(body.seo),
           createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
         }, entryActorOf(request));
@@ -679,7 +687,7 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
     ...entryIndexRoutes(services),
-    ...entryHistoryRoutes(services),
+    ...entryHistoryRoutes(services, toEntryDto, async (request) => (await visibilityOf(request)).templateSuffix),
     ...entryImportRoutes(services),
     ...entryPageRoutes(services),
   ]);

@@ -121,14 +121,14 @@ const toBlogDto = (blog: Blog, seo: { title: string | null; description: string 
   updatedAt: iso(blog.updatedAt),
 });
 
-export const actorOf = (request: RouteRequest): Actor => ({
+export const actorOf = (request: RouteRequest): Actor & { readonly canPublish: boolean } => ({
   userId: request.context.userId,
   canPublish: request.context.permissions.includes('content.publish'),
   ...fieldReader(request),
 });
 
 /** The same for an entry, which an app may be allowed to publish without the rest of the content. */
-export const entryActorOf = (request: RouteRequest): Actor => {
+export const entryActorOf = (request: RouteRequest): Actor & { readonly canPublish: boolean } => {
   const actor = actorOf(request);
   return { ...actor, canPublish: actor.canPublish || request.context.permissions.includes('content.entries.publish') };
 };
@@ -145,7 +145,7 @@ const POST_FIELDS = [
 ];
 const BLOG_FIELDS = ['title', 'handle', 'commentPolicy', 'templateSuffix', 'seo', 'fields'];
 
-function listingFrom(value: unknown): BlogInput['seo'] {
+export function listingFrom(value: unknown): BlogInput['seo'] {
   if (value === undefined) return undefined;
   if (typeof value !== 'object' || value === null) {
     throw new ContentInvariantError('seo', 'must hold a title and a description', 'content.field.unknown', { field: 'seo' });

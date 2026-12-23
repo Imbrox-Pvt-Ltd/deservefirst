@@ -1,0 +1,159 @@
+/**
+ * Web · tests/entry-editor.test.mjs
+ * What an entry's editor sends, and what stays when something is refused.
+ * Layer: web/tests.
+ */
+
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+
+import { definition, entry, props } from './entry-form.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source } from './mount.mjs';
+
+const { MetaobjectEntryForm } = source('components/MetaobjectEntryForm.tsx');
+
+let leave = async () => {};
+afterEach(() => leave());
+
+const open = async (more = {}) => {
+  leave = await mount(element(MetaobjectEntryForm, { ...props, ...more }));
+};
+const name = () => one('TextField', ({ label }) => /Name/.test(label));
+const bio = () => one('RichTextEditor', ({ label }) => label === 'Bio');
+const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
+const press = (words) => act(() => all('Button', ({ children }) => children === words)[0].onClick());
+const writes = () => asked.filter(({ method }) => method !== 'GET');
+const saves = ({ method, body }) => (method === 'GET' ? [] : { ...entry, ...body, version: 4 });
+const bar = () => all('ContextualSaveBar').length;
+
+test('only what changed is sent, and an untouched visibility is not', async () => {
+  api(saves);
+  await open();
+  await act(() => name().onChange('Anna'));
+  await save();
+  assert.deepEqual(writes(), [
+    { method: 'PATCH', path: '/content/metaobjects/e', body: { version: 3, values: { bio: '<p>Bakes &amp; writes</p>', name: 'Anna' } } },
+  ]);
+  assert.equal(bar(), 0);
+});
+
+test('a date is read on the clock of the store', async () => {
+  api(saves);
+  await open();
+  await press('cms.schedule.set');
+  await act(() => one('TextField', ({ label }) => label === 'cms.schedule.field').onChange('2099-07-01T09:00'));
+  await act(() => one('Modal', ({ title }) => title === 'cms.schedule.set').primaryAction.onAction());
+  await save();
+  assert.deepEqual(writes()[0].body, { version: 3, status: 'published', publishedAt: '2099-07-01T13:00:00.000Z' });
+});
+
+test('a new entry says which type it is of and opens at its own address', async () => {
+  api(({ path }) => (path === '/auth/session' ? null : { ...entry, id: 'new' }));
+  await open({ entry: undefined });
+  assert.deepEqual(one('Page').secondaryActions, []);
+  await act(() => name().onChange('Ann'));
+  await save();
+  assert.deepEqual(writes()[0].body, { definitionId: 'd', values: { name: 'Ann' } });
+  assert.deepEqual(navigations, ['replace /store/shop/content/metaobjects/d/entries/new']);
+});
+
+test('a refused value is said beside its field, and every other keeps its words', async () => {
+  api(() => { throw refuse(422, { code: 'validation_failed', reason: 'content.error.valueRequired', params: { field: 'Bio' }, source: { pointer: 'values.bio' }, pointer: 'values.bio' }); });
+  await open();
+  await act(() => name().onChange('Anna'));
+  await save();
+  assert.equal(bio().error, 'content.error.valueRequired {"field":"Bio"}');
+  assert.equal(name().error, undefined);
+  assert.equal(name().value, 'Anna');
+  assert.equal(bar(), 1);
+});
+
+test('somebody else saved first: it says so, offers Reload and keeps the words', async () => {
+  api(() => { throw refuse(409, { code: 'conflict', reason: 'state.staleWrite' }); });
+  await open();
+  await act(() => name().onChange('Anna'));
+  await save();
+  assert.ok(all('Banner', ({ title }) => title === 'cms.conflict.title').length === 1);
+  assert.equal(name().value, 'Anna');
+  assert.ok(all('Button', ({ children }) => children === 'page.reload').length === 1);
+});
+
+test('the address of a live entry is moved with a choice about the redirect', async () => {
+  api(saves);
+  await open({ entry: { ...entry, status: 'published', publishedAt: '2020-01-01T00:00:00.000Z' }, previewUrl: 'https://shop.test/pages/people/ann' });
+  assert.equal(one('Page').secondaryActions[0].url, 'https://shop.test/pages/people/ann');
+  await press('cms.listing.edit');
+  await act(() => one('TextField', ({ label }) => label === 'page.field.handle').onChange('anna'));
+  await act(() => one('Checkbox', ({ label }) => /cms.redirect.one/.test(label)).onChange(false));
+  await save();
+  assert.deepEqual(writes()[0].body, { version: 3, handle: 'anna', createRedirect: false });
+});
+
+test('the search preview reads from the fields the type names', async () => {
+  await open();
+  const said = all('Text').map(({ children }) => children);
+  for (const words of ['/pages/people/ann', 'Ann', 'Bakes & writes']) assert.ok(said.includes(words), words);
+});
+
+test('a type without pages has a handle, and no listing, template or preview', async () => {
+  api(saves);
+  await open({ definition: { ...definition, settings: { ...definition.settings, hasPages: false } } });
+  assert.ok(!all('Text').some(({ children }) => children === 'page.seo.title'));
+  assert.equal(all('Select').length, 0);
+  assert.deepEqual(one('Page').secondaryActions.map(({ content }) => content), ['page.duplicate', 'metaobject.entry.delete']);
+  await act(() => one('TextField', ({ label }) => label === 'article.field.handle').onChange('new name'));
+  await save();
+  assert.deepEqual(writes()[0].body, { version: 3, handle: 'new-name' });
+});
+
+test('a restore shows what came back, and names the fields that did not', async () => {
+  const version = { id: 'v1', entryId: 'e', entryVersion: 1, displayName: 'Old', values: { name: 'Old', bio: null }, authorName: 'Ann', reason: 'saved', restoredFromVersion: null, createdAt: '2027-01-01T00:00:00.000Z' };
+  const { entryVersion } = source('lib/entry-versions.ts');
+  api(({ path, method }) => {
+    if (method === 'POST') return { ...entry, values: { name: 'Old' }, version: 4, fieldsKept: ['Bio'] };
+    return /revisions$/.test(path) ? [version] : { entries: [], files: [] };
+  });
+  await open({ revisions: [entryVersion(version)] });
+  await press('page.versions.restore');
+  assert.equal(writes()[0].path, '/content/metaobjects/e/revisions/v1/restore');
+  assert.equal(name().value, 'Old');
+  assert.ok(all('Text').some(({ children }) => children === 'customField.kept.body {"fields":"Bio"}'));
+  assert.ok(all('Badge').some(({ children }) => children === 'page.versions.current'));
+  assert.equal(bar(), 0);
+});
+
+test('a copy is named in the language of whoever asks for it', async () => {
+  api(() => ({ ...entry, id: 'e2' }));
+  await open();
+  await act(() => one('Page').secondaryActions.find(({ content }) => content === 'page.duplicate').onAction());
+  assert.deepEqual(writes()[0].body, { name: 'entryEditor.copy {"name":"Ann"}' });
+  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/d/entries/e2']);
+});
+
+test('each field is translated as what it is, and only what was typed is sent', async () => {
+  const words = {
+    locale: 'fr', locales: ['en', 'fr'], translatable: ['fr'],
+    entries: [
+      { field: 'handle', source: 'ann', value: '', outdated: false },
+      { field: 'values.name', source: 'Ann', value: 'Anne', outdated: true },
+      { field: 'values.bio', source: '<p>Bakes &amp; writes</p>', value: '', outdated: false },
+    ],
+  };
+  api(() => words);
+  await open({ translations: words });
+  const shown = one('TranslationsPanel').entries;
+  assert.deepEqual(shown.map(({ label }) => label), ['article.field.handle', 'Name', 'Bio']);
+  assert.deepEqual(shown.map(({ input }) => Boolean(input)), [false, false, true]);
+  assert.equal(shown[2].source, 'Bakes & writes');
+  await act(() => shown[2].input.props.onChange('<p>Pain</p>'));
+  await press('product.translations.save');
+  assert.deepEqual(writes().map(({ path, body }) => [path, body]), [
+    ['/content/metaobjects/e/translations', { locale: 'fr', values: { 'values.bio': '<p>Pain</p>' } }],
+  ]);
+});
+
+test('versions are matched whatever order a database keeps the parts of a value in', () => {
+  const { sameValues } = source('lib/custom-field-form.ts');
+  assert.ok(sameValues({ r: { value: 4, scale_max: 5 }, l: ['b', 'a'] }, { l: ['b', 'a'], r: { scale_max: 5, value: 4 } }));
+  assert.ok(!sameValues({ l: ['a', 'b'] }, { l: ['b', 'a'] }));
+});

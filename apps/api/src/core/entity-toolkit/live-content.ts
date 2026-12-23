@@ -15,10 +15,28 @@
 
 export const PUBLISH = 'content.publish';
 
-/** Who is asking. Absent means trusted: a job, a seed, the platform itself. */
+const PLATFORM = Symbol('platform');
+
+/**
+ * Who is asking. Always stated: a caller that leaves it out does not compile,
+ * and one that gets past the compiler is refused.
+ *
+ * Work somebody started carries that person's right, read again when it runs,
+ * because it may have been taken away meanwhile. An app's token carries the
+ * permissions the app was given.
+ */
 export interface PublishRight {
-  readonly canPublish?: boolean;
+  readonly canPublish: boolean | typeof PLATFORM;
 }
+
+/**
+ * What the platform does by itself: a scheduler, a migration, a seed. Never for
+ * anything a person or an app asked for. A symbol, so no request can spell it.
+ */
+export const BY_PLATFORM: PublishRight = { canPublish: PLATFORM };
+
+export const mayPublish = (right: PublishRight): boolean =>
+  right?.canPublish === true || right?.canPublish === PLATFORM;
 
 export const publishRight = (context: { readonly permissions: readonly string[] }): PublishRight => ({
   canPublish: context.permissions.includes(PUBLISH),
@@ -47,7 +65,7 @@ export class LiveContentError extends Error {
 }
 
 /** Asked of the record BEFORE the change, and after it when the change can publish. */
-export function assertMayChangeLive(actor: PublishRight, reach: Reach): void {
-  if (actor.canPublish !== false || reach === 'draft') return;
+export function assertMayChangeLive(right: PublishRight, reach: Reach): void {
+  if (reach === 'draft' || mayPublish(right)) return;
   throw new LiveContentError(SENTENCES[reach], `content.live.${reach}`);
 }

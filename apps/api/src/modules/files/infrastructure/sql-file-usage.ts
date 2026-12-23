@@ -51,7 +51,8 @@ interface Place {
 export interface UsageSpec {
   readonly kind: UsageKind;
   readonly table: string;
-  readonly title: string;
+  /** The columns a record is named by: the first that is not empty is shown. */
+  readonly titles: readonly string[];
   readonly parent: string | null;
   readonly places: readonly Place[];
 }
@@ -62,7 +63,7 @@ const snake = (name: string): string => name.replace(/[A-Z]/g, (letter) => `_${l
 export const PREFERENCES_USAGE: UsageSpec = {
   kind: 'preferences',
   table: 'storefront_preferences',
-  title: 'home_title',
+  titles: ['home_title'],
   parent: null,
   places: [
     {
@@ -117,7 +118,7 @@ export function usageSpecsFrom(
     specs.push({
       kind: kind ?? 'other',
       table: entity.tableName,
-      title: ['title', 'name', 'handle'].find(has) ?? 'id',
+      titles: ['title', 'name', 'displayName', 'handle'].filter(has).map(snake),
       parent: has('blogId') ? 'blog_id' : entity.name === 'MetaobjectEntry' ? 'definition_id' : null,
       places,
     });
@@ -205,7 +206,7 @@ export class SqlFileUsageSource implements UsageSource {
       const query = this.query
         .forStore(storeId)
         .table<Record<string, unknown>>(this.spec.table)
-        .select(...new Set(['id', this.spec.title, ...(this.spec.parent ? [this.spec.parent] : [])]))
+        .select(...new Set(['id', ...this.spec.titles, ...(this.spec.parent ? [this.spec.parent] : [])]))
         .whereIn('id', ids.slice(from, from + BATCH))
         .whereNull('deleted_at');
       for (const row of await query.get()) {
@@ -214,7 +215,7 @@ export class SqlFileUsageSource implements UsageSource {
             kind: this.kind,
             id: String(row.id),
             parentId: this.spec.parent ? String(row[this.spec.parent] ?? '') || null : null,
-            title: String(row[this.spec.title] ?? ''),
+            title: String(this.spec.titles.map((column) => row[column]).find(Boolean) ?? ''),
             file,
           });
         }

@@ -7,8 +7,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
+import { entry, props as entryProps } from './entry-form.mjs';
 import { act, all, api, asked, element, mount, navigations, one, refuse, source, tooMany } from './mount.mjs';
 
+const entryWords = { ...entry, values: { name: 'Before' } };
 const clock = { timeZone: 'Asia/Kolkata', locale: 'en' };
 const rights = { manage: true, publish: true };
 const seo = { title: null, description: null, canonicalUrl: null, noIndex: false, noFollow: false };
@@ -34,9 +36,14 @@ const screens = {
   blog: () => element(source('components/BlogDetail.tsx').BlogDetail, {
     handle: 'shop', blog: record, seo, templates: [], rights, ...words,
   }),
+  entry: () => element(source('components/MetaobjectEntryForm.tsx').MetaobjectEntryForm, {
+    ...entryProps, entry: entryWords, seo, clock, rights, ...words,
+  }),
 };
+/** What was sent as the record's title: an entry has it among its fields. */
+const titleOf = ({ body }) => body.title ?? body.values?.name;
 
-const title = () => one('TextField', (props) => props.label.endsWith('field.title'));
+const title = () => one('TextField', (props) => props.label.endsWith('field.title') || /^field\.required.*Name/.test(props.label));
 const type = (value) => act(() => title().onChange(value));
 const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const tryAgain = () => act(() => one('Button', (props) => props.children === 'cms.tryAgain').onClick());
@@ -74,7 +81,7 @@ for (const [kind, screen] of Object.entries(screens)) {
       await type('Typed more');
       api(saves);
       await tryAgain();
-      assert.deepEqual(writes().map((call) => call.body.title), ['Typed more']);
+      assert.deepEqual(writes().map(titleOf), ['Typed more']);
       assert.equal(title().value, 'Typed more');
       assert.equal(all('ContextualSaveBar').length, 0);
       assert.equal(all('Banner').length, 0);
@@ -84,7 +91,7 @@ for (const [kind, screen] of Object.entries(screens)) {
   test(`${kind}: a browser that cannot reach the server keeps the typing`, async (t) => {
     api(saves);
     const actions = source('app/actions/content-admin.ts');
-    for (const name of ['savePost', 'savePageRecord', 'saveBlog', 'saveTranslations']) {
+    for (const name of ['savePost', 'savePageRecord', 'saveBlog', 'saveEntry', 'saveTranslations']) {
       const real = actions[name];
       actions[name] = async () => { throw new TypeError('Failed to fetch'); };
       t.after(() => { actions[name] = real; });
@@ -108,11 +115,11 @@ for (const [kind, screen] of Object.entries(screens)) {
     await type('Typed');
     await save();
     assert.deepEqual(navigations, []);
-    assert.equal(asked.length, { post: 2, page: 3, blog: 1 }[kind], JSON.stringify(asked));
+    assert.equal(asked.length, { post: 2, page: 3, blog: 1, entry: 3 }[kind], JSON.stringify(asked));
   });
 }
 
-for (const kind of ['post', 'page']) {
+for (const kind of ['post', 'page', 'entry']) {
   test(`${kind}: saved, then a failed refresh keeps what was typed since`, async () => {
     api((call) => {
       if (call.method === 'GET') throw tooMany();
@@ -126,7 +133,7 @@ for (const kind of ['post', 'page']) {
     assert.equal(title().value, 'Typed since');
 
     // Trying again reads; it does not save, and does not touch the form.
-    api((call) => (call.path.endsWith('/revisions') ? [{ id: 'v2', title: 'Saved' }] : []));
+    api((call) => (call.path.endsWith('/revisions') ? [{ id: 'v2', title: 'Saved', values: {} }] : []));
     await tryAgain();
     assert.deepEqual(writes(), []);
     assert.equal(title().value, 'Typed since');

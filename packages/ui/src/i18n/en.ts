@@ -739,6 +739,8 @@ export const EN: Catalogue = {
   'state.code.recovery': 'Enter a recovery code.',
   'state.code.rejected': 'That code was not accepted.',
   'state.name.required': 'Enter the name merchants will see.',
+  'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
+  'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.notFoundInStore': 'not found in this store',
   'state.extension.loadFailed': 'This extension could not be loaded.',
@@ -2204,7 +2206,9 @@ export const EN: Catalogue = {
   'themes.editor.removeBlockLong': 'Remove block',
   'themes.editor.noSettings': 'There is nothing to configure here.',
   'themes.editor.select': 'Select a section or block to change it. You can also click it in the preview.',
-  'themes.editor.conflictBody': 'Your last change was not applied. Reload to see the latest version, then make it again.',
+  'themes.editor.conflictBody': 'Your last change was not applied, and is still in its field. Copy it, reload to see the latest version, then make it again.',
+  'themes.editor.held': 'Some settings are not saved. What you typed is still in them, with the reason below each one.',
+  'themes.editor.heldShow': 'Show the first one',
   'themes.editor.reload': 'Reload the editor',
   'themes.editor.unreadableBody': 'These cannot be configured because their schema is not valid: {names}. The rest of the theme works.',
   'themes.editor.noPreview': 'This template cannot be previewed',
@@ -4043,6 +4047,15 @@ export const EN: Catalogue = {
   // Content — preview, post versions, looking without changing
   'cms.preview': 'Preview',
   'cms.preview.saved': 'Preview saved version',
+  // What somebody without the right to publish is told about something public.
+  'content.live.live':
+    'This is live on your site, so only somebody who may publish can change or delete it. You can duplicate it and edit the copy.',
+  'content.live.scheduled':
+    'This will go live by itself, so only somebody who may publish can change or delete it.',
+  'content.live.always':
+    'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
+  'content.live.file':
+    'This file is shown on your site, so only somebody who may publish can change or delete it.',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':
@@ -4742,4 +4755,14 @@ export const EN: Catalogue = {
   'bulkEdit.set.title': 'Change a field on the selected items ({count})',
   'bulkEdit.set.clear': 'Empty this field',
   'bulkEdit.set.help': 'Every selected item gets this value. With no value, the field is emptied.',
+  // Entries of content types: their editor.
+  'entryEditor.handle.help': 'Themes find this entry by its handle.',
+  'entryEditor.copy': 'Copy of {name}',
+  'entryEditor.versions.note':
+    'Restoring brings back the fields only. The entry keeps its web address, its visibility, its date and its template. The version you leave is kept, so you can go back again.',
+  'entryEditor.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this entry.',
+  'entryEditor.keepAsDraft': 'Save my text as a new draft',
+  'entryEditor.hide.title': 'Hide this entry?',
+  'entryEditor.hide.action': 'Hide and save',
 };

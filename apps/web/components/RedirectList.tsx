@@ -58,6 +58,7 @@ import { useFormWork } from './platform/use-form-work';
  * merchant's file must literally contain.
  */
 function withCode(sentence: string, values: readonly string[]): ReactNode[] {
+  // pattern-from: column names written in this file, escaped.
   const pattern = new RegExp(`(${values.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
 
   return sentence.split(pattern).map((part, index) =>

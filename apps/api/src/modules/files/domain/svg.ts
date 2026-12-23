@@ -118,6 +118,7 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
   let style: string | null = null;
 
   // Its own copy: it remembers where it is, and two drawings may take turns.
+  // pattern-from: TOKEN, above.
   const token = new RegExp(TOKEN);
   const text = source.replace(/^\uFEFF/, '').trim();
   while (token.lastIndex < text.length) {
@@ -134,7 +135,7 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
       const kept = live && ELEMENTS.has(name);
       if (kept) {
         const attributes: Record<string, string> = {};
-        // Quick only on what TOKEN let through: every name here has its `="value"`.
+        // slow-pattern: what TOKEN let through, where every name has its `="value"`.
         for (const [, key, double, single] of rawAttributes.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
           const value = decode(double ?? single ?? '');
           if (safeAttribute(name, key!, value)) attributes[key!] = value;

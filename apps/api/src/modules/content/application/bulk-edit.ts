@@ -32,7 +32,7 @@ export interface BulkEditServices {
   readonly now?: () => Date;
 }
 
-export async function bulkEdit(services: BulkEditServices, edit: BulkEdit, actor: Actor): Promise<BulkResult> {
+export async function bulkEdit(services: BulkEditServices, edit: BulkEdit, actor: Actor & { readonly canPublish: boolean }): Promise<BulkResult> {
   const versions = new Map(edit.items.map(({ id, version }) => [id, version]));
   const field = edit.field?.trim() ?? '';
   if (edit.action === 'set' && field === '') {
@@ -49,7 +49,7 @@ function assertSeen(name: string, id: string, seen: number, now: number): void {
   if (seen !== now) throw new StaleWriteError(name, id, seen, now);
 }
 
-const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkEdit, field: string, actor: Actor) => Act> = {
+const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkEdit, field: string, actor: Actor & { readonly canPublish: boolean }) => Act> = {
   entry: ({ metaobjects, now }, { action, value }, field, actor) => async (id, version) => {
     const { definition, entry } = await metaobjects.getEntry(id);
     assertSeen('MetaobjectEntry', id, version, entry.version);

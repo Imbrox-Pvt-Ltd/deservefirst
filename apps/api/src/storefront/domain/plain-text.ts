@@ -16,6 +16,7 @@
 import { replaceTags, stripTags } from '@deservefirst/contracts';
 
 /** Elements that end a line. Without a space there, two sentences run together. */
+// slow-pattern: `replaceTags` gives it no text after the last `>`.
 const BOUNDARY =
   /<\/?(?:address|article|aside|blockquote|br|caption|dd|details|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
 
@@ -61,6 +62,7 @@ export function openingOf(text: string, max: number): string {
   // One very long word would leave next to nothing.
   const cut = words.length > max / 2 ? words : fit('grapheme');
   // The mark says the text goes on, so what ended a sentence there goes.
+  // slow-pattern: cut to `max` above, and nobody asks for more than 320.
   return `${cut.replace(/[\s.,;:…。、]+$/u, '')}…`;
 }
 

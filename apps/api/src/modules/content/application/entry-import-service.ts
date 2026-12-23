@@ -20,16 +20,17 @@ import {
   ENTRY_IMPORT_LIMITS, bytesIn, fieldColumn, referencesIn, type ContentImportState, type EntryExportDto, type EntryImportDto, type ImportProblemDto,
 } from '@deservefirst/contracts';
 
-import { LiveContentError } from '../../../core/entity-toolkit';
+import { LiveContentError, mayPublish } from '../../../core/entity-toolkit';
 import {
   ContentInvariantError, csvHeader, csvRow, movesVisibility, namesIn, problemOf, shownValues, withIds,
   type ContentRefusal, type CsvRow, type EntryVisibility, type MetaobjectDefinition, type MetaobjectEntry,
 } from '../domain';
-import { publishNotAllowed, type Actor } from './blog-post-service';
+import { publishNotAllowed } from './blog-post-service';
 import type { FieldReader } from './custom-field-values';
 import type {
   EntryBefore, EntryFileNames, EntryImport, ImportCounts, ImportedRow, ImportRights, ImportStore, OpenEntryFile,
 } from './entry-import-ports';
+import type { EntryActor } from './entry-live';
 import type { MetaobjectService } from './index';
 
 const WORKING: readonly ContentImportState[] = ['queued', 'running', 'undoing'];
@@ -104,7 +105,7 @@ export class EntryImportService {
 
   // --- asked for ---------------------------------------------------------------
 
-  async start(definitionId: string, input: { csv: string; fileName: string }, actor: Actor): Promise<EntryImportDto> {
+  async start(definitionId: string, input: { csv: string; fileName: string }, actor: EntryActor): Promise<EntryImportDto> {
     await this.entries.getDefinition(definitionId);
     if (input.csv.trim() === '') throw refusal('entryImport.error.empty', 'the file is empty');
     if (bytesIn(input.csv) > ENTRY_IMPORT_LIMITS.bytes) {
@@ -145,7 +146,7 @@ export class EntryImportService {
     return (await this.store.recent(definitionId)).map(importDto);
   }
 
-  async confirm(id: string, version: number, actor: Actor): Promise<EntryImportDto> {
+  async confirm(id: string, version: number, actor: EntryActor): Promise<EntryImportDto> {
     const entry = await this.found(id);
     if (entry.state !== 'preview' || entry.total === null) throw changed();
     await this.assertNoneWorking();
@@ -179,7 +180,7 @@ export class EntryImportService {
   }
 
   /** All of it or none: refused while any of its entries has been changed since. */
-  async undo(id: string, actor: Actor): Promise<EntryImportDto> {
+  async undo(id: string, actor: EntryActor): Promise<EntryImportDto> {
     const entry = await this.found(id);
     if (!UNDOABLE.includes(entry.state) || entry.finishedAt === null) throw changed();
     await this.assertNoneWorking();
@@ -194,7 +195,7 @@ export class EntryImportService {
         const current = now.get(row.entryId);
         if (!current || current.version !== row.entryVersion) touched += 1;
         else this.entries.assertMayChange(current, actor);
-        if (current && actor.canPublish === false && row.action === 'updated') {
+        if (current && !mayPublish(actor) && row.action === 'updated') {
           const before = await this.store.before(id, row.row);
           if (before && movesVisibility(current, { ...current, ...before })) throw publishNotAllowed();
         }
@@ -442,7 +443,7 @@ export class EntryImportService {
     return problems;
   }
 
-  private async save(definition: MetaobjectDefinition, planned: PlannedRow, by: Actor, how: { id?: string; checkOnly?: true }): Promise<MetaobjectEntry> {
+  private async save(definition: MetaobjectDefinition, planned: PlannedRow, by: EntryActor, how: { id?: string; checkOnly?: true }): Promise<MetaobjectEntry> {
     const { entry, values, visibility, from: { template } } = planned;
     const what = { values, checked: true as const, ...visibility, ...(template === undefined ? {} : { templateSuffix: template }), ...how };
     return entry
@@ -568,8 +569,8 @@ export class EntryImportService {
 
 type Outcome = 'created' | 'updated' | 'unchanged' | ImportProblemDto;
 
-const rightsOf = (actor: Actor): ImportRights => ({
-  publish: actor.canPublish !== false,
+const rightsOf = (actor: EntryActor): ImportRights => ({
+  publish: mayPublish(actor),
   files: actor.canSeeFiles !== false,
   content: actor.canSeeContent !== false,
 });
@@ -577,7 +578,7 @@ const both = (a: ImportRights, b: ImportRights): ImportRights => ({
   publish: a.publish && b.publish, files: a.files && b.files, content: a.content && b.content,
 });
 const readerFor = ({ files, content }: ImportRights): FieldReader => ({ canSeeFiles: files, canSeeContent: content });
-const actorFor = ({ userId, rights }: EntryImport): Actor => ({ userId, canPublish: rights.publish, ...readerFor(rights) });
+const actorFor = ({ userId, rights }: EntryImport): EntryActor => ({ userId, canPublish: rights.publish, ...readerFor(rights) });
 
 const changed = () => refusal('entryImport.error.moved', 'it is not at that step any more');
 

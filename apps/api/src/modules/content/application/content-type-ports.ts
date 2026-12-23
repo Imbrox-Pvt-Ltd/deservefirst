@@ -9,6 +9,8 @@
 
 import { publishesPages, type ContentKind } from '@deservefirst/contracts';
 
+import type { SeoPort } from '../../../core/entity-toolkit';
+
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 
 /** Whose index: a content type's entries, or all posts, pages or blogs of the store. */
@@ -36,10 +38,25 @@ export const NO_INDEX: FieldIndex = {
   removing: (_scope, _ownerId, write) => write(),
   typeChanged: (_definitionId, write) => write(),
 };
+/** An entry as it stood at one save, by field key. Empty fields are null. */
+export interface EntryRevision {
+  readonly id: string;
+  readonly entryId: string;
+  readonly entryVersion: number;
+  readonly displayName: string | null;
+  readonly values: MetaobjectEntry['values'];
+  /** Who saved it, by the name readers may see. */
+  readonly authorName: string | null;
+  readonly reason: 'saved' | 'restored';
+  readonly restoredFromVersion: number | null;
+  readonly createdAt: string;
+}
 
 /** `metaobject_entry_revisions`: an entry as it stood at each save. */
 export interface EntryHistory {
-  record(entry: MetaobjectEntry, reason: 'saved' | 'restored', authorName: string | null): Promise<void>;
+  record(revision: Omit<EntryRevision, 'id' | 'createdAt'>): Promise<void>;
+  list(entryId: string, limit?: number): Promise<readonly EntryRevision[]>;
+  find(entryId: string, revisionId: string): Promise<EntryRevision | null>;
 }
 
 /** What else in the store answers at `/pages/{address}`: a page, or a translation of one. */
@@ -66,13 +83,17 @@ export interface EntryExtras {
   readonly addresses: TypeAddresses;
   readonly languages: OtherLanguages;
   readonly now: () => Date;
+  /** An entry's own search listing. */
+  readonly seo?: SeoPort;
+  /** What readers may call this member of staff. */
+  readonly nameOf?: (userId: string) => Promise<string | null>;
 }
 
 const nothing = async (): Promise<void> => {};
 
 export const NO_EXTRAS: EntryExtras = {
   index: NO_INDEX,
-  history: { record: nothing },
+  history: { record: nothing, list: async () => [], find: async () => null },
   addresses: { takenBy: async () => null },
   languages: { outdated: nothing },
   now: () => new Date(),

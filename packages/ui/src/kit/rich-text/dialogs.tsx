@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from 'react';
 
 import {
-  IMAGE_SPACING_MAX, sanitiseRichText, videoEmbedFrom, type ImageLayout,
+  EMAIL_MAX, IMAGE_SPACING_MAX, sanitiseRichText, videoEmbedFrom, type ImageLayout,
 } from '@deservefirst/contracts';
 
 import { useTranslate } from '../../i18n/provider';
@@ -38,7 +38,8 @@ export const markup = (tag: string, attributes: Readonly<Record<string, string>>
 export function linkAddress(input: string): string | null {
   const typed = input.trim();
   if (typed === '') return null;
-  const isEmail = /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(typed);
+  // slow-pattern: EMAIL_MAX, checked in the same line.
+  const isEmail = typed.length <= EMAIL_MAX && /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(typed);
   const isAddressed = /^(?:[a-z][a-z0-9+.-]*:(?!\d)|[/#?])/i.test(typed);
   const address = isEmail ? `mailto:${typed}` : isAddressed ? typed : `https://${typed}`;
   const kept = sanitiseRichText(`<a href="${escapeAttribute(address)}">x</a>`, 'staffContent').html;

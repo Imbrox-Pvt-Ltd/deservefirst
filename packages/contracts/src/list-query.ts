@@ -84,6 +84,7 @@ export const EMPTY_LIST_QUERY: ListQuery = {
 };
 
 /** Begins only where a word does: from every letter of one, a long word is read once each. */
+// slow-pattern: an address is refused above ADDRESS_MAX characters.
 const TOKEN_PATTERN = /(?<!\w)(\w[\w.]*)(:>=|:<=|:>|:<|:!|:)("([^"]*)"|\S*)/g;
 
 /**

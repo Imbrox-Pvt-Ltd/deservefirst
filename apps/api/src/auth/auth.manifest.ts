@@ -295,6 +295,8 @@ export const authManifest: ModuleManifest = {
         { name: 'status', type: 'enum', values: ['active', 'suspended', 'closed'], filterable: true, sortable: true },
         { name: 'payoutCurrency', type: 'string', filterable: true },
         { name: 'websiteUrl', type: 'string' },
+        // Owns the stores this partner builds. Null until the first of them.
+        { name: 'organizationId', type: 'reference', references: 'Organization' },
       ],
     },
     {

@@ -310,6 +310,7 @@ export function sanitiseRichText(
          * text — harmless on its own, and reassembled by the next thing that
          * concatenates it.
          */
+        // pattern-from: a tag name on our own list of what to drop.
         const close = new RegExp(`<\\s*/\\s*${tag}\\s*>`, 'i').exec(input.slice(index));
         index = close ? index + close.index + close[0].length : input.length;
       }

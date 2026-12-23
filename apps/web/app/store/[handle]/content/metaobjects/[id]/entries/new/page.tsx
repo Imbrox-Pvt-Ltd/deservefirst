@@ -11,10 +11,13 @@
 
 import { notFound } from 'next/navigation';
 
+import { publishesPages } from '@deservefirst/contracts';
+
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
-import { contentRights } from '../../../../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../../../../lib/store-clock';
 import type { MetaobjectDefinitionDto } from '../../../../../../../../lib/types';
 
 export default async function NewEntryPage({
@@ -25,10 +28,17 @@ export default async function NewEntryPage({
   const { handle, id } = await params;
 
   try {
-    const definition = await apiFetch<MetaobjectDefinitionDto>(
+    const { data: definition } = await apiFetch<MetaobjectDefinitionDto>(
       `/content/metaobject-definitions/${id}/detail`,
     );
-    return <MetaobjectEntryForm handle={handle} definition={definition.data} rights={await contentRights()} />;
+    const [templates, clock, rights] = await Promise.all([
+      publishesPages(definition.settings) ? alternateTemplates('metaobject', definition.type) : [],
+      storeClock(),
+      contentRights(),
+    ]);
+    return (
+      <MetaobjectEntryForm handle={handle} definition={definition} templates={templates} clock={clock} rights={rights} />
+    );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

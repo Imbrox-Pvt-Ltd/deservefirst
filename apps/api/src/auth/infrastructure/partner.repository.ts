@@ -9,7 +9,7 @@
  * Layer: infrastructure.
  */
 
-import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
+import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import type {
@@ -98,7 +98,16 @@ function toLink(row: LinkRow): PartnerStoreLink {
   };
 }
 
-import { add, as, col, compare, star, type Query } from '../../core/query';
+import { add, as, col, compare, now, star, type Query } from '../../core/query';
+
+async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
+  const row = await query
+    .table<{ organization_id: string | null }>('partners', { scope: 'none' })
+    .select('organization_id')
+    .where('id', id)
+    .first();
+  return (row?.organization_id ?? null) as OrganizationId | null;
+}
 
 export class SqlPartnerRepository {
   /**
@@ -158,6 +167,33 @@ export class SqlPartnerRepository {
         version: add(col('version'), 1),
       });
     return affected > 0;
+  }
+
+  /** The organisation that owns this partner's stores, or null before the first. */
+  async organizationOf(id: PartnerId): Promise<OrganizationId | null> {
+    return organizationOn(this.query, id);
+  }
+
+  /**
+   * The same, made with `found` when there is none yet.
+   *
+   * The partner's row is written first and read second: that write is the lock.
+   * Two first requests are answered in turn, and the second finds what the
+   * first one made.
+   */
+  async ensureOrganization(
+    id: PartnerId,
+    found: (tx: Query) => Promise<OrganizationId>,
+  ): Promise<OrganizationId> {
+    return this.query.transaction(async (tx) => {
+      const partner = () => tx.table('partners', { scope: 'none' }).where('id', id);
+      await partner().update({ updated_at: now() });
+      const existing = await organizationOn(tx, id);
+      if (existing) return existing;
+      const organizationId = await found(tx);
+      await partner().update({ organization_id: organizationId });
+      return organizationId;
+    });
   }
 
   // --- staff -----------------------------------------------------------------
