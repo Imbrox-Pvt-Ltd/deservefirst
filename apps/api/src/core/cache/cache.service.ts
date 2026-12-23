@@ -69,6 +69,38 @@ export interface CacheOptions {
   readonly tags: readonly string[];
 }
 
+/**
+ * Marker for a Date that survived JSON. A bare ISO string is left alone: a
+ * product handle or an already-serialised timestamp must not become a Date
+ * just because it looks like one.
+ */
+const CACHED_DATE = '$dfDate';
+
+function encodeCacheValue(value: unknown): string {
+  return JSON.stringify(value, function encode(_key, nested) {
+    const original = (this as Record<string, unknown>)[_key];
+    if (original instanceof Date) {
+      // JSON.stringify turns an Invalid Date into null; keep that, because
+      // toISOString() would throw and a wrap miss would fail after compute.
+      return Number.isNaN(original.getTime()) ? null : { [CACHED_DATE]: original.toISOString() };
+    }
+    return nested;
+  });
+}
+
+function decodeCacheValue<T>(raw: string): T {
+  return JSON.parse(raw, (_key, nested) => {
+    if (nested !== null && typeof nested === 'object' && !Array.isArray(nested)) {
+      const tagged = nested as Record<string, unknown>;
+      const iso = tagged[CACHED_DATE];
+      if (Object.keys(tagged).length === 1 && typeof iso === 'string') {
+        return new Date(iso);
+      }
+    }
+    return nested;
+  }) as T;
+}
+
 export class CacheService {
   /**
    * In-flight fills, keyed so a stampede of misses shares one compute.
@@ -100,6 +132,10 @@ export class CacheService {
    * after its tags were invalidated returns the computed value to its waiters
    * and does not write it back — otherwise the next request would be served
    * the data the write just busted.
+   *
+   * Dates are tagged on the way in and revived on the way out. JSON.stringify
+   * would otherwise turn them into strings, and a cache hit would hand the
+   * caller a value whose `.getTime()` throws.
    */
   async wrap<T>(key: string, options: CacheOptions, compute: () => Promise<T>): Promise<T> {
     if (options.tags.length === 0) {
@@ -110,7 +146,7 @@ export class CacheService {
 
     const cached = await this.store.get(key);
     if (cached !== undefined) {
-      return JSON.parse(cached) as T;
+      return decodeCacheValue<T>(cached);
     }
 
     const generation = this.generationOf(key);
@@ -168,7 +204,7 @@ export class CacheService {
     const value = await compute();
     await this.withLock(key, async () => {
       if (this.generationOf(key) !== generation) return;
-      await this.store.set(key, JSON.stringify(value), options.ttlSeconds);
+      await this.store.set(key, encodeCacheValue(value), options.ttlSeconds);
       for (const tag of options.tags) {
         await this.store.addToTag(tag, key);
       }
