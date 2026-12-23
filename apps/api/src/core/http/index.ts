@@ -17,3 +17,4 @@ export * from './translation-routes';
 export * from './store-header';
 export * from './discard-rest';
 export * from './error-status';
+export * from './streamed-body';

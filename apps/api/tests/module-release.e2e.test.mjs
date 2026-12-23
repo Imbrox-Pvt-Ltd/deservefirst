@@ -19,6 +19,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -40,14 +41,23 @@ const read = async (response) => {
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 };
+/** One operator asks for all of this in a minute, so it waits when told to. */
+async function ask(path, init) {
+  for (;;) {
+    const response = await fetch(`${BASE}/${V}${path}`, init);
+    if (response.status !== 429) return read(response);
+    await response.text();
+    await new Promise((done) => setTimeout(done, 1000 * Number(response.headers.get('retry-after') ?? 1)));
+  }
+}
 const as = (headers) => ({
-  get: (path) => fetch(`${BASE}/${V}${path}`, { headers }).then(read),
+  get: (path) => ask(path, { headers }),
   send: (method, path, body) =>
-    fetch(`${BASE}/${V}${path}`, {
+    ask(path, {
       method,
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body ?? {}),
-    }).then(read),
+    }),
 });
 
 async function signIn(email, storeId) {
@@ -227,6 +237,57 @@ suite('a module release over HTTP', () => {
     }
   });
 
+  test('a store given only Apps can turn Apps off, and on again', async () => {
+    for (const id of ['ads', 'billing', 'functions']) ok(await release(id, 'off', 'Not in this release'));
+    await releaseTo('apps', US);
+    const toggle = (enabled) => us.send('PUT', '/platform/store-modules/apps', { enabled });
+    assert.equal(ok(await toggle(false)).available, false);
+    assert.equal(ok(await toggle(true)).available, true);
+    // The other way round: what it does have still refuses.
+    for (const id of ['apps', 'functions']) ok(await release(id, 'public'));
+    const refused = await toggle(false);
+    assert.equal(refused.status, 422);
+    assert.deepEqual(refused.body.errors[0].params, { module: 'apps', dependents: 'functions' });
+  });
+
+  test('the terminal list says when a module is for selected stores only', async () => {
+    const line = () => {
+      const out = execFileSync(process.execPath, [join(ROOT, 'tools/platform-cli/bin/platform.mjs'), 'module:states', `--url=${DATABASE}`], { encoding: 'utf8' });
+      const lines = out.split('\n');
+      return lines.slice(lines.findIndex((text) => / ads\b/.test(text))).slice(0, 2).join(' ');
+    };
+    assert.doesNotMatch(line(), /selected/);
+    await releaseTo('ads', US);
+    assert.match(line(), /For 1 selected store only; off for every other\./);
+    ok(await edit('ads', [], [US]));
+    assert.match(line(), /none is selected/);
+  });
+
+  test('how the install is built is for people who have signed in', async () => {
+    for (const path of ['modules', 'hooks', 'routes', 'settings', 'permissions']) {
+      assert.equal((await as({}).get(`/platform/${path}`)).status, 401, path);
+      assert.ok(ok(await us.get(`/platform/${path}`)).length > 0, path);
+    }
+    // Read before sign-in, and by whoever builds against the API.
+    for (const path of ['/auth/methods', '/platform/openapi.json']) {
+      assert.equal((await as({}).get(path)).status, 200, path);
+    }
+  });
+
+  test('a store never reads why the operator turned a module off', async () => {
+    const note = 'Customer X is suing us over this';
+    ok(await release('ads', 'off', note));
+    const answer = await us.get('/platform/store-modules');
+    const ads = ok(answer).find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual([ads.available, ads.blockedBy], [false, 'platform']);
+    assert.ok(!JSON.stringify(answer.body).includes(note));
+    for (const path of ['/platform/module-access', '/platform/navigation?shell=store']) {
+      assert.ok(!JSON.stringify((await us.get(path)).body).includes(note), path);
+    }
+    const onStorePage = ok(await operator.get(`/platform/stores/${US}`)).modules.find((entry) => entry.moduleId === 'ads');
+    assert.equal(onStorePage.reason, note, 'the operator still does');
+  });
+
   test('the terminal keeps the same rules, and a closed library gives up no image', async () => {
     const { setModuleState } = await import(join(ROOT, 'tools/platform-cli/src/module-state.mjs'));
     const files = { moduleId: 'files', enabled: false, url: DATABASE };
@@ -322,6 +383,87 @@ suite('a module release over HTTP', () => {
     ok(await release('apps', 'public'));
   });
 
+  test('a list prepared for a module nobody decided is not a decision', async () => {
+    const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const pool = await createMysqlPool(DATABASE);
+    try {
+      await pool.query("DELETE FROM platform_module_states WHERE handle = 'ads'");
+    } finally {
+      await pool.end();
+    }
+    ok(await edit('ads', [US]));
+    const onModuleScreen = (await states()).find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual([onModuleScreen.decided, onModuleScreen.storeCount], [false, 1]);
+    const onStorePage = ok(await operator.get(`/platform/stores/${US}`)).modules.find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual(
+      [onStorePage.available, onStorePage.decidedBy, onStorePage.reason],
+      [false, 'undecided', null],
+    );
+  });
+
+  test('a store page carries what adding or removing that store needs', async () => {
+    const onPage = async (storeId, moduleId) =>
+      ok(await operator.get(`/platform/stores/${storeId}`)).modules.find((entry) => entry.moduleId === moduleId);
+    const facts = ({ releaseState, decided, version, switchable, listed, available }) =>
+      ({ releaseState, decided, version, switchable, listed, available });
+    const put = (body) => operator.send('PUT', '/platform/module-states/ads/stores', body);
+
+    await releaseTo('ads', US);
+    const before = await onPage(IN, 'ads');
+    const { version } = before;
+    assert.deepEqual(facts(before), {
+      releaseState: 'selected', decided: true, version, switchable: true, listed: false, available: false,
+    });
+    assert.equal((await states()).find((entry) => entry.moduleId === 'ads').version, version);
+
+    ok(await put({ add: [IN], expectedVersion: version }));
+    const added = await onPage(IN, 'ads');
+    assert.deepEqual([added.listed, added.available, added.version], [true, true, version + 1]);
+    assert.equal((await put({ remove: [IN], expectedVersion: version })).status, 409, 'a page left open is refused');
+    ok(await put({ remove: [IN], expectedVersion: added.version }));
+    assert.equal((await onPage(IN, 'ads')).listed, false);
+    assert.equal((await onPage(US, 'ads')).listed, true, 'the other store kept its place');
+    assert.equal((await onPage(IN, 'auth')).switchable, false);
+  });
+
+  test('the partner area: every switch closes its screens, and says which module it was', async () => {
+    const partnerId = ok(await us.get('/partners'))[0]?.id
+      ?? ok(await us.send('POST', '/partners', { name: 'Release Partner', payoutCurrency: 'USD' }), 201).id;
+    const at = (path) => us.get(`/partners/${partnerId}${path}`);
+    const handle = `area${Date.now().toString(36)}`;
+    ok(await us.send('POST', `/partners/${partnerId}/apps`, {
+      name: handle, handle, appUrl: `https://${handle}.example`, redirectUris: [`https://${handle}.example/c`],
+      requestedScopes: ['read_products'], distribution: 'public',
+    }), 201);
+    const found = async () => ok(await at(`/search?q=${handle}`)).hits.length;
+    const access = async () => Object.fromEntries(ok(await at('/module-access')).map((entry) => [entry.id, entry]));
+
+    assert.equal(await found(), 1);
+    const open = await access();
+    assert.deepEqual(open.distribution.routes, ['partner_leads', 'themes', 'payouts'].map((s) => `/partners/:partnerId/${s}`));
+    assert.ok(open.developer.routes.includes('/dashboard/:orgId/apps'));
+    assert.ok(Object.values(open).every((entry) => entry.available && entry.reason === null));
+
+    for (const id of ['developer', 'distribution']) ok(await release(id, 'off', 'Private words'));
+    const refused = await at('/apps');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.errors[0].reason, 'access.denied.moduleDisabledPlatform');
+    assert.deepEqual(refused.body.errors[0].params, { module: 'developer' });
+    assert.equal(await found(), 0, 'no hit for a screen that refuses');
+
+    const closed = await access();
+    for (const id of ['developer', 'distribution']) {
+      assert.deepEqual(
+        [closed[id].available, closed[id].reason],
+        [false, { key: 'access.denied.moduleDisabledPlatform', params: { module: id } }],
+      );
+    }
+    assert.equal(closed.apps.available, true);
+    assert.ok(!JSON.stringify(closed).includes('Private words'));
+    assert.equal((await at('/staff')).status, 200, 'the organisation itself still opens');
+    assert.equal((await operator.get(`/partners/${partnerId}/module-access`)).status, 403, 'members only');
+  });
+
   test('the public site answers 503 where the online store is off, and only there', async (t) => {
     const site = (handle) => fetch(`http://${handle}.localhost:${new URL(BASE).port}/`, {
       headers: { 'accept-language': 'fr' },
@@ -399,6 +541,21 @@ suite('a module release over HTTP', () => {
       }
     } finally {
       await pool.end();
+    }
+  });
+
+  test('two changes at once never leave a module on without what it needs', async () => {
+    // Content needs Files. One operator turns Files off as another turns Content
+    // on: each is allowed alone, and only one of them may land.
+    ok(await release('storefront', 'off', 'Race'));
+    for (let round = 0; round < 12; round += 1) {
+      ok(await release('content', 'off', 'Race'));
+      ok(await release('files', 'public'));
+      const answers = await Promise.all([release('files', 'off', 'Race'), release('content', 'public')]);
+      assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 422], `round ${round}`);
+      const now = Object.fromEntries((await states()).map((entry) => [entry.moduleId, entry.releaseState]));
+      assert.ok(now.content === 'off' || now.files === 'public', `round ${round}: content without files`);
+      await new Promise((done) => setTimeout(done, 200));
     }
   });
 

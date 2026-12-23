@@ -18,6 +18,22 @@ export interface StoreModuleAccess {
   readonly routes: readonly string[];
 }
 
+/** `GET /partners/:partnerId/module-access`: the same, for the partner area. */
+export interface PartnerModuleAccess {
+  readonly id: string;
+  readonly available: boolean;
+  /**
+   * Screens the module owns, as templates: `/partners/:partnerId/payouts`,
+   * `/dashboard/:orgId/apps`. Each stands for the addresses below it too.
+   */
+  readonly routes: readonly string[];
+  /** Why not, as the API's refusals say it. Null when it is available. */
+  readonly reason: {
+    readonly key: string;
+    readonly params: Readonly<Record<string, string>>;
+  } | null;
+}
+
 export interface UnavailableScreen {
   /** The rail's own words for it; null when no row stands for this address. */
   readonly label: string | null;
