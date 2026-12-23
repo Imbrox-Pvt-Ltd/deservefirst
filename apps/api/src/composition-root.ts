@@ -608,6 +608,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const guard = new QueryGuard({
     storeScopedTables: registry.storeScopedTables(),
     enforce: !dialect.enforcesRowLevelSecurity,
+    everyTable: config.env === 'production' ? 'report' : 'refuse',
     onViolation: (error) => {
       // eslint-disable-next-line no-console
       console.error('[isolation]', error.message);

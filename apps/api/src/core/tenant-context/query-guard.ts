@@ -17,6 +17,7 @@
  */
 
 import { getRequestContext } from './request-context.store';
+import { tableReferences } from './table-references';
 
 export class UnscopedQueryError extends Error {
   readonly status = 500;
@@ -38,6 +39,9 @@ const PLATFORM_STATEMENT = /^\s*(SET|SHOW|BEGIN|COMMIT|ROLLBACK|EXPLAIN|SELECT\s
 
 const TABLE_REFERENCE = /\b(?:FROM|JOIN|UPDATE|INTO)\s+([a-z_][a-z0-9_]*)/gi;
 
+/** Distinct statements whose judgement is kept. */
+const JUDGED = 2_000;
+
 export interface QueryGuardOptions {
   /** Tables that carry `store_id`, collected from the module registry. */
   readonly storeScopedTables: readonly string[];
@@ -47,6 +51,15 @@ export interface QueryGuardOptions {
    * positive there would block correct code for no safety gain.
    */
   readonly enforce: boolean;
+  /**
+   * Whether EVERY store-scoped table of a statement must be confined, and not
+   * just one: `refuse` throws, `report` runs it and says so.
+   *
+   * Refusing is the default, so that tests and development are held to it. A
+   * running installation reports, because a statement this reads wrongly would
+   * take a page away from every store.
+   */
+  readonly everyTable?: 'refuse' | 'report';
   readonly onViolation?: (error: UnscopedQueryError) => void;
 }
 
@@ -67,16 +80,44 @@ export class QueryGuard {
     const touched = this.storeScopedTablesIn(sql);
     if (touched.length === 0) return;
 
-    if (this.hasStorePredicate(sql)) return;
-
     // A platform-scoped context (no store) may legitimately run cross-store
     // maintenance, but only when it says so explicitly rather than by omission.
     const context = getRequestContext();
     if (context && context.storeId === null && context.accessType === 'platform') return;
 
+    if (this.hasStorePredicate(sql)) {
+      this.assertEveryTable(sql);
+      return;
+    }
+
     const error = new UnscopedQueryError(touched[0] ?? 'unknown', sql);
     this.options.onViolation?.(error);
     if (this.options.enforce) throw error;
+  }
+
+  /** Each statement once: a page asks the same ones all day. */
+  private readonly judged = new Map<string, string | null>();
+
+  /**
+   * Refuses a statement in which one table is confined to a store and another
+   * one is not.
+   *
+   * A subquery's condition was once written with the outer table's name. The
+   * statement had its `store_id`, twice, and the inner table had none.
+   */
+  private assertEveryTable(sql: string): void {
+    if (/^\s*INSERT\b/i.test(sql)) return;
+    let loose = this.judged.get(sql);
+    const known = loose !== undefined;
+    if (loose === undefined) {
+      loose = tableReferences(sql).find(({ table, confined }) => !confined && this.scoped.has(table))?.table ?? null;
+      if (this.judged.size >= JUDGED) this.judged.clear();
+      this.judged.set(sql, loose);
+    }
+    if (loose === null) return;
+    const error = new UnscopedQueryError(loose, sql);
+    if (!known) this.options.onViolation?.(error);
+    if (this.options.enforce && this.options.everyTable !== 'report') throw error;
   }
 
   private storeScopedTablesIn(sql: string): string[] {

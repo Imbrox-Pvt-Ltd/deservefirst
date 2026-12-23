@@ -235,3 +235,11 @@ test('a store without a catalogue still pages its sitemap and serves its feed', 
   const drafts = { ...source, savedContent: async () => ({ kind: 'page' }) };
   assert.equal(await dataForSurface(drafts, { ...on, content: false }).savedContent('page', 'g1'), null);
 });
+
+test('a blog’s tags are the store’s own, on the tag rows as well as on the posts', async () => {
+  const { executor, seen } = guardedRecorder([{ tag: 'summer' }]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  assert.deepEqual(await withRequestContext(storefrontContext('store_1'), () => data.tagsOfBlog('b')), ['summer']);
+  assert.match(seen[0].sql, /`t`\.`store_id` = \?/);
+  assert.match(seen[0].sql, /`a`\.`store_id` = \?/);
+});
