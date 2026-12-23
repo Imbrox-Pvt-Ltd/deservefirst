@@ -85,3 +85,4 @@ button, .button { display: inline-flex; align-items: center; min-height: 2.75rem
 .search-result, .product-card, .collection-card, .cart-item { padding-block: 0.8rem; border-block-start: 1px solid var(--rule); }
 .product-card, .cart-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .product-price, .cart-total { font-size: 1.2rem; }
+.password-form { max-width: 22rem; }
