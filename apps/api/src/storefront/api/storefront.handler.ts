@@ -92,6 +92,9 @@ import {
   articleDrop,
   blogDrop,
   handleize,
+  type PublicWrite,
+  storesChangedBy,
+  tagNamed,
   searchDrop,
   readableParams,
   redirectFor,
@@ -136,6 +139,7 @@ import {
   type ThemePreview,
   PageRenderer,
   linklistsScope,
+  isPathLive,
   translatedData,
   dataForSurface,
   renderContentForHeader,
@@ -166,6 +170,7 @@ import type {
   StoreResolver,
 } from './storefront-ports';
 import { postComment } from './comment-post';
+import { squeezePage, type SqueezedPage } from './compression';
 
 export interface StorefrontResponse {
   readonly status: number;
@@ -195,6 +200,8 @@ export interface StorefrontResponse {
    * Transport metadata like `cacheKey`, not something a caller sends onward.
    */
   readonly nonce?: string | null;
+  /** The page already compressed around its nonce, when it is a kept one. */
+  readonly squeezed?: SqueezedPage | null;
 }
 
 /**
@@ -499,27 +506,12 @@ function watchPersonalData(): PersonalData {
   };
 }
 
-/**
- * The tags a `/tagged/{a}+{b}` address names, as the merchant spells them.
- *
- * A URL carries `summer-care` for "Summer care", so both sides are reduced to a
- * handle before comparing. A tag with no Latin letters reduces to nothing and
- * is compared as it is. Null when any one of them is not in use.
- */
+/** The tags a `/tagged/{a}+{b}` address names, or null when one is not in use. */
 function tagsNamed(
   asked: readonly string[],
   inUse: readonly string[],
 ): readonly string[] | null {
-  const keyOf = (tag: string) => handleize(tag) || tag.trim().toLowerCase();
-  const found = asked.map((segment) => {
-    let word = segment;
-    try {
-      word = decodeURIComponent(segment);
-    } catch {
-      // A stray `%` is part of somebody's typing, not an encoding.
-    }
-    return inUse.find((tag) => keyOf(tag) === keyOf(word));
-  });
+  const found = asked.map((segment) => tagNamed(segment, inUse));
   return found.every((tag): tag is string => tag !== undefined) ? [...new Set(found)] : null;
 }
 
@@ -663,6 +655,8 @@ export class StorefrontHandler {
   private readonly translations = new Map<string, Record<string, string>>();
   /** Theme settings, by version, for the same reason. */
   private readonly settings = new Map<string, Record<string, unknown>>();
+  /** Every store this process has answered for, so a write can be matched to one. */
+  private readonly served = new Set<string>();
 
   constructor(
     private readonly resolver: StoreResolver,
@@ -673,11 +667,23 @@ export class StorefrontHandler {
    * Forgets one store: which status it had, and every page rendered for it.
    *
    * Immediate in this process. Another one keeps its own resolution for up to
-   * five seconds, the window the resolver already accepts for a publish.
+   * five seconds (the theme, the status, whether the site is private) and its
+   * own pages for as long as `pageCacheTtlSeconds`.
    */
   async forgetStore(storeId: string): Promise<void> {
     this.resolver.forgetStore?.(storeId);
     await this.options.pageCache?.invalidateStore(storeId);
+  }
+
+  /** Something was written: whoever's pages it may have changed are cleared. */
+  async wrote(write: PublicWrite, current: string | null): Promise<void> {
+    const changed = storesChangedBy(write, current, (storeId) => this.served.has(storeId));
+    if (changed === 'all') {
+      this.resolver.forgetAll?.();
+      await this.options.pageCache?.invalidateAll();
+      return;
+    }
+    for (const storeId of changed) await this.forgetStore(storeId);
   }
 
   async handle(input: StorefrontRequestInput): Promise<StorefrontResponse> {
@@ -754,6 +760,8 @@ export class StorefrontHandler {
         cacheKey: null,
       };
     }
+
+    this.served.add(store.storeId);
 
     /**
      * Before the canonical redirect, the cache and the POST branch, so every
@@ -1124,7 +1132,13 @@ export class StorefrontHandler {
      * looks in, so turning a module off stops serving it on the next request.
      */
     const missing = surfaceKey(surfaceOf(store));
-    const epoch = missing === '' ? themed : `${themed}!${missing}`;
+    /**
+     * And whether the site is private. A page rendered while it was open must
+     * never be found once it is not, in this process or in one that has only
+     * just learned of it.
+     */
+    const open = store.closed ? `${themed}!private` : themed;
+    const epoch = missing === '' ? open : `${open}!${missing}`;
 
     /**
      * Whether this visitor arrived with a basket (**B82-022**).
@@ -1181,8 +1195,8 @@ export class StorefrontHandler {
       return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
     }
 
-    await this.keep(cache, store.storeId, epoch, path, response);
-    return withHeader(response, 'x-cache', 'miss');
+    const squeezed = await this.keep(cache, store.storeId, epoch, path, response);
+    return { ...withHeader(response, 'x-cache', 'miss'), squeezed };
   }
 
   /** Stores a rendered page, with its nonce swapped out. */
@@ -1193,7 +1207,7 @@ export class StorefrontHandler {
     epoch: number | string,
     path: string,
     response: StorefrontResponse,
-  ): Promise<void> {
+  ): Promise<SqueezedPage | null> {
     /**
      * A fresh marker per entry, from `randomUUID`.
      *
@@ -1215,10 +1229,13 @@ export class StorefrontHandler {
      * future caller that starts caching assets fails loudly instead of storing
      * a body the nonce substitution would corrupt.
      */
-    if (typeof response.body !== 'string') return;
+    if (typeof response.body !== 'string') return null;
 
     const ttl = (this.options.pageCacheTtlSeconds ?? DEFAULT_TTL_SECONDS) * 1000;
     const expiresAt = Date.now() + ttl;
+
+    const body = swap(response.body);
+    const squeezed = squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
     await cache.set(fullCacheKey(storeId, epoch, response.cacheKey as string), {
       status: response.status,
@@ -1227,7 +1244,8 @@ export class StorefrontHandler {
       headers: Object.fromEntries(
         Object.entries(response.headers).map(([name, value]) => [name, swap(value)]),
       ),
-      body: swap(response.body),
+      body,
+      squeezed,
       noncePlaceholder: placeholder,
       expiresAt,
     });
@@ -1240,6 +1258,7 @@ export class StorefrontHandler {
       noncePlaceholder: null,
       expiresAt,
     });
+    return squeezed;
   }
 
   private async serve(
@@ -1360,7 +1379,12 @@ export class StorefrontHandler {
      * itself, rather than guessing from the path, also covers an area the store
      * does not have, which answers 404 like any other missing page.
      */
-    const page = await this.renderPage(store, input, path, undefined, route);
+    const page = asked?.format
+      ? // `.json`, `.rss` or `.xml` after an address asks for a document nobody
+        // writes here. It used to be answered with the page, as HTML. A
+        // merchant may still redirect it, to a feed that exists for one.
+        text(404, 'Not found')
+      : await this.renderPage(store, input, path, undefined, route);
     if (page.status !== 404) return page;
 
     const table = await this.redirectsOf(store, input);
@@ -1381,8 +1405,12 @@ export class StorefrontHandler {
      * on the URL it was written for, which is the shape this whole run of
      * batches has been about.
      */
-    const localised = route.prefix === '' ? null : redirectFor(table, `${route.prefix}${path}`, input.query);
-    const destination = localised ?? redirectFor(table, path, input.query);
+    const { translated, own } = await this.livePages(store, route);
+    const localised =
+      route.prefix === ''
+        ? null
+        : await redirectFor(table, `${route.prefix}${path}`, input.query, translated);
+    const destination = localised ?? (await redirectFor(table, path, input.query, own));
 
     if (destination !== null) {
       return {
@@ -2536,7 +2564,7 @@ export class StorefrontHandler {
         articleJsonLd({
           title: article.title,
           url: canonicalUrl,
-          excerpt: description,
+          description,
           author: article.author,
           image: seo.image ?? null,
           publishedAt: article.publishedAt,
@@ -3970,6 +3998,23 @@ export class StorefrontHandler {
   }
 
   /**
+   * How a redirect asks whether an address on its way is a page already.
+   *
+   * `translated` reads a path that names its language; `own` one written for
+   * the shop as a whole, which this visitor would read in theirs.
+   */
+  private async livePages(store: ResolvedStore, route: LocaleRoute) {
+    const languages = await this.languagesOf(store);
+    const asking = (fallback: string) => async (path: string) =>
+      (
+        await isPathLive(path, languages, (locale) =>
+          translatedData(store.data, locale || fallback || languages.defaultLocale, languages.defaultLocale),
+        )
+      ).live;
+    return { translated: asking(''), own: asking(route.locale) };
+  }
+
+  /**
    * `/blogs/{blog}.atom`: the newest live posts, whole, with the excerpt as the
    * summary.
    *
@@ -3991,8 +4036,10 @@ export class StorefrontHandler {
     if (!blog) {
       const page = route.path.replace(/\.atom\/?$/i, '');
       const table = await this.redirectsOf(store, input);
-      const localised = route.prefix === '' ? null : table.resolve(`${route.prefix}${page}`);
-      const moved = localised ?? table.resolve(page);
+      const live = await this.livePages(store, route);
+      const localised =
+        route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
+      const moved = localised ?? (await redirectFor(table, page, '', live.own));
       // Only onto another blog. A rule sending an old blog to a page has no
       // feed at the other end.
       if (moved === null || !/^(?:\/[a-z]{2,3}(?:-[a-z0-9]+)?)?\/blogs\/[^/?#]+$/i.test(moved)) {
@@ -4174,6 +4221,7 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     // Already stored; re-storing what we just read would only reset its expiry.
     cacheKey: null,
     nonce,
+    squeezed: entry.squeezed ?? null,
   };
 }
 
