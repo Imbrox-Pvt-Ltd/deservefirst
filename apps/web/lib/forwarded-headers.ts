@@ -11,6 +11,9 @@ import { Server, type IncomingMessage } from 'node:http';
 
 import { trustedProxies, visitorOf, type Trusts } from '@deservefirst/config/dist/trusted-proxies';
 
+/** Browsers send a few hundred characters. */
+const USER_AGENT_MAX = 1_000;
+
 export function settle(request: Pick<IncomingMessage, 'headers' | 'socket'>, trusts: Trusts): void {
   const { headers, socket } = request;
   const peer = socket.remoteAddress;
@@ -23,6 +26,10 @@ export function settle(request: Pick<IncomingMessage, 'headers' | 'socket'>, tru
     delete headers['x-forwarded-host'];
     delete headers['x-forwarded-port'];
   }
+  // The framework looks for crawlers in it, several times for one page, with a
+  // pattern whose time grows with the square of the length.
+  const agent = headers['user-agent'];
+  if (agent && agent.length > USER_AGENT_MAX) headers['user-agent'] = agent.slice(0, USER_AGENT_MAX);
 }
 
 /** On every server in this process, because the framework owns the one it made. */
