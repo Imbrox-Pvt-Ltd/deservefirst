@@ -11,7 +11,7 @@
   <div class="post-row__body">
     <{{ heading | default: 'h3' }} class="post-row__title" dir="auto"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></{{ heading | default: 'h3' }}>
     {%- if show_excerpt -%}
-      {%- assign summary = article.summary | truncatewords: 34, '…' -%}
+      {%- assign summary = article.summary | truncatewords: 34, '…' | replace: '...…', '…' | replace: '.…', '…' | replace: ',…', '…' -%}
       {%- if summary != blank %}<p class="post-row__excerpt" dir="auto">{{ summary | escape }}</p>{% endif -%}
     {%- endif -%}
   </div>

@@ -99,6 +99,7 @@ export const FOLIO_SHIPPED = {
   ],
   'sections/newsletter.liquid': [
     '4f4dfdb94402aa300fc9edaefff255742049783b',
+    '473068126c394e85f476f074f8611952b56a2e14',
   ],
   'sections/rich-text.liquid': [
     'a7cd63eab251b9c37a3dbc1b4711ef75fe45ddec',
@@ -118,11 +119,13 @@ export const FOLIO_SHIPPED = {
   'snippets/post-row.liquid': [
     '32644ee83ffab6d5dce64527fdcdfb2e97f68d9a',
     '51578b6c6bfa12123580e36f6111d2054211c16d',
+    '4644d9c45850f89a987bad059b45f49c9b6cce04',
   ],
   'snippets/site-menu.liquid': [
     'aaca486e1f36d98528b3577bd79397422d5df7dd',
   ],
   'templates/index.json': [
     'f4119cf678b06ef2728c2d5edbc3049328e7ccb3',
+    '2dd03737299540e3cfbe49fff9befb4325d2641d',
   ],
 };

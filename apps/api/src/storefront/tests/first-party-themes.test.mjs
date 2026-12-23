@@ -198,3 +198,63 @@ test('every tag has its own address, whatever script or signs it is written in',
     }
   }
 });
+
+test('an excerpt cut at the end of a sentence ends in one mark', async () => {
+  for (const [theme, words] of [['blog-theme', 34], ['seed-theme', 30]]) {
+    for (const end of ['.', ',', '...']) {
+      const text = `${'word '.repeat(words - 1)}right${end} And more after it.`;
+      const posts = POSTS.map((post) => ({ ...post, excerpt: null, body: `<p>${text}</p>` }));
+      const { html } = await siteOn(theme, { posts }).get('/blogs/news');
+      assert.match(html, /word right\u2026</, `${theme} ${end}`);
+    }
+  }
+});
+
+test('a message that is too long is told so, and an empty one asks for words', async () => {
+  for (const theme of ['seed-theme']) {
+    const { post } = siteOn(theme);
+    const send = async (body, prefix = '') =>
+      (await post(`${prefix}/contact`, { form_type: 'contact', email: 'a@b.test', body, return_to: `${prefix}/pages/contact` })).html;
+    const long = await send('x'.repeat(10_001));
+    assert.match(long, /Message: That is longer than this form accepts\./, theme);
+    assert.doesNotMatch(long, /Write a message\./, theme);
+    assert.match(await send('x'.repeat(10_001), '/fr'), /Message.{0,3}: Ce texte est plus long que ce que le formulaire accepte\./, theme);
+    const empty = await send('  ');
+    assert.match(empty, /Write a message\./, theme);
+    assert.doesNotMatch(empty, /longer than/, theme);
+  }
+});
+
+test('the starter contact page has its form without being given a template', async () => {
+  const page = (handle, templateSuffix = null) => ({ id: handle, handle, title: 'T', body: '<p>W</p>', templateSuffix });
+  const forms = async (own) =>
+    ((await siteOn('seed-theme', { data: { pageByHandle: async () => own } }).get(`/pages/${own.handle}`)).html
+      .match(/<form[^>]*contact-form/g) ?? []).length;
+  assert.equal(await forms(page('contact')), 1);
+  assert.equal(await forms(page('write-to-us', 'contact')), 1);
+  assert.equal(await forms(page('contact', 'contact')), 1);
+  assert.equal(await forms(page('about')), 0);
+});
+
+test('Folio asks for no address until a merchant adds the form', async () => {
+  const { html } = await siteOn('blog-theme').get('/');
+  assert.doesNotMatch(html, /newsletter/);
+  const { presets } = JSON.parse(
+    /{% schema %}([\s\S]*?){% endschema %}/.exec(await themeSource('blog-theme').read('sections/newsletter.liquid'))[1],
+  );
+  assert.equal(presets.length, 1, 'and it is there to add');
+});
+
+test('with commerce off, neither theme names a cart, a product or a collection on any page', async () => {
+  const off = await surfaceFrom(async (id) => !['catalog', 'orders', 'checkout', 'customers'].includes(id));
+  const paths = ['/', '/blogs/news', '/blogs/news/december-15', '/pages/about', '/pages/contact', '/search', '/nowhere'];
+  for (const theme of ['blog-theme', 'seed-theme']) {
+    const site = siteOn(theme, { options: { surfaceFor: async () => off } });
+    for (const prefix of ['', '/fr']) {
+      for (const path of paths) {
+        const { html } = await site.get(`${prefix}${path === '/' && prefix ? '' : path}`, path === '/search' ? 'q=december' : '');
+        assert.doesNotMatch(html, /\bcart\b|panier|\/products|\/collections|checkout/i, `${theme} ${prefix}${path}`);
+      }
+    }
+  }
+});
