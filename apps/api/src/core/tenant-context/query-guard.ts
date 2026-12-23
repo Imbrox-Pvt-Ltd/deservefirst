@@ -17,6 +17,7 @@
  */
 
 import { getRequestContext } from './request-context.store';
+import { tableReferences } from './table-references';
 
 export class UnscopedQueryError extends Error {
   readonly status = 500;
@@ -30,6 +31,11 @@ export class UnscopedQueryError extends Error {
         `Statement: ${sql.slice(0, 200)}`,
     );
     this.name = 'UnscopedQueryError';
+    // Deep enough to reach whoever asked, below the layers of the query itself.
+    const usual = Error.stackTraceLimit;
+    Error.stackTraceLimit = 40;
+    Error.captureStackTrace(this);
+    Error.stackTraceLimit = usual;
   }
 }
 
@@ -37,6 +43,9 @@ export class UnscopedQueryError extends Error {
 const PLATFORM_STATEMENT = /^\s*(SET|SHOW|BEGIN|COMMIT|ROLLBACK|EXPLAIN|SELECT\s+1\b|SELECT\s+VERSION|SELECT\s+DATABASE)/i;
 
 const TABLE_REFERENCE = /\b(?:FROM|JOIN|UPDATE|INTO)\s+([a-z_][a-z0-9_]*)/gi;
+
+/** Distinct statements whose judgement is kept. */
+const JUDGED = 2_000;
 
 export interface QueryGuardOptions {
   /** Tables that carry `store_id`, collected from the module registry. */
@@ -47,7 +56,38 @@ export interface QueryGuardOptions {
    * positive there would block correct code for no safety gain.
    */
   readonly enforce: boolean;
-  readonly onViolation?: (error: UnscopedQueryError) => void;
+  /**
+   * Whether EVERY store-scoped table of a statement must be confined, and not
+   * just one: `refuse` throws, `report` runs it and says so.
+   *
+   * Refusing is the default, so that tests and development are held to it. A
+   * running installation reports, because a statement this reads wrongly would
+   * take a page away from every store.
+   */
+  readonly everyTable?: 'refuse' | 'report';
+  /** `refused` is false for a statement that ran all the same. */
+  readonly onViolation?: (error: UnscopedQueryError, refused: boolean) => void;
+}
+
+/**
+ * The guard an installation runs with.
+ *
+ * A statement that names no store is refused everywhere. One that names a store
+ * and forgets a table is refused on a developer's machine, and in production
+ * runs and is reported.
+ */
+export function guardFor(options: {
+  readonly production: boolean;
+  readonly dialect: { readonly enforcesRowLevelSecurity: boolean };
+  readonly storeScopedTables: readonly string[];
+  readonly onViolation?: QueryGuardOptions['onViolation'];
+}): QueryGuard {
+  return new QueryGuard({
+    storeScopedTables: options.storeScopedTables,
+    enforce: !options.dialect.enforcesRowLevelSecurity,
+    everyTable: options.production ? 'report' : 'refuse',
+    onViolation: options.onViolation,
+  });
 }
 
 export class QueryGuard {
@@ -67,16 +107,45 @@ export class QueryGuard {
     const touched = this.storeScopedTablesIn(sql);
     if (touched.length === 0) return;
 
-    if (this.hasStorePredicate(sql)) return;
-
     // A platform-scoped context (no store) may legitimately run cross-store
     // maintenance, but only when it says so explicitly rather than by omission.
     const context = getRequestContext();
     if (context && context.storeId === null && context.accessType === 'platform') return;
 
+    if (this.hasStorePredicate(sql)) {
+      this.assertEveryTable(sql);
+      return;
+    }
+
     const error = new UnscopedQueryError(touched[0] ?? 'unknown', sql);
-    this.options.onViolation?.(error);
+    this.options.onViolation?.(error, this.options.enforce);
     if (this.options.enforce) throw error;
+  }
+
+  /** Each statement once: a page asks the same ones all day. */
+  private readonly judged = new Map<string, string | null>();
+
+  /**
+   * Refuses a statement in which one table is confined to a store and another
+   * one is not.
+   *
+   * A subquery's condition was once written with the outer table's name. The
+   * statement had its `store_id`, twice, and the inner table had none.
+   */
+  private assertEveryTable(sql: string): void {
+    if (/^\s*INSERT\b/i.test(sql)) return;
+    let loose = this.judged.get(sql);
+    const known = loose !== undefined;
+    if (loose === undefined) {
+      loose = tableReferences(sql).find(({ table, confined }) => !confined && this.scoped.has(table))?.table ?? null;
+      if (this.judged.size >= JUDGED) this.judged.clear();
+      this.judged.set(sql, loose);
+    }
+    if (loose === null) return;
+    const error = new UnscopedQueryError(loose, sql);
+    const refused = this.options.enforce && this.options.everyTable !== 'report';
+    if (!known) this.options.onViolation?.(error, refused);
+    if (refused) throw error;
   }
 
   private storeScopedTablesIn(sql: string): string[] {

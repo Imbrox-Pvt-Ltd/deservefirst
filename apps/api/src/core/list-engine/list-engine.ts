@@ -108,7 +108,8 @@ export class ListEngine {
   }
 
   private async count(options: Parameters<typeof compileCountQuery>[0]): Promise<number> {
-    const counted = compileCountQuery(options);
+    // Of the whole list. With the cursor it counted what is after this page.
+    const counted = compileCountQuery({ ...options, query: { ...options.query, cursor: null, before: null } });
     const rows = await this.executor.query<{ total: number }>(counted.sql, counted.parameters);
     // MySQL answers with a number, Postgres with the digits of one.
     return Number(rows[0]?.total ?? 0);

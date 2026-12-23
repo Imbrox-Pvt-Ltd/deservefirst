@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { controller, type ModuleController } from '../http/controller';
 import type { ModuleRegistry } from '../module-registry/registry';
 import type { ModuleStateService } from '../platform-state/module-state.service';
-import { assertSubscriptionValid, type WebhookSubscription } from './webhook';
+import { assertSubscriptionValid, DeliveryNotFoundError, type WebhookSubscription } from './webhook';
 import type { WebhookDeliveryService } from './delivery.service';
 
 export interface WebhookControllerDeps {
@@ -170,9 +170,10 @@ export function webhooksController(deps: WebhookControllerDeps): ModuleControlle
       method: 'POST',
       path: '/webhook-deliveries/:id/replay',
       permission: 'store.webhooks.manage',
-      async handle({ params }) {
-        const replayed = await deps.webhooks.replay(params.id as string);
-        return replayed === null ? null : { id: replayed.id, status: replayed.status };
+      async handle({ params, storeId }) {
+        const replayed = await deps.webhooks.replay(storeId, params.id as string);
+        if (replayed === null) throw new DeliveryNotFoundError();
+        return { id: replayed.id, status: replayed.status };
       },
     },
 

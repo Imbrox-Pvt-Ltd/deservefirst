@@ -160,7 +160,8 @@ import {
   ModuleStateService,
   MysqlExecutor,
   watchWrites,
-  QueryGuard,
+  guardFor,
+  isolationLog,
   RateLimiter,
   rateLimitBuckets,
   SettingsService,
@@ -214,6 +215,7 @@ import { appMonitoringController, appsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
+import { isolationFindings } from './core/platform/isolation-findings';
 import { setupSteps } from './core/platform/setup-guide';
 import { customersMetrics } from './modules/customers/api/customers.metrics';
 import { inventoryMetrics } from './modules/inventory/api/inventory.metrics';
@@ -619,13 +621,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   // 3. Every statement passes the guard. Applied at the executor so no
   //    repository can bypass it; enforcing only where the database cannot.
-  const guard = new QueryGuard({
+  const production = config.env === 'production';
+  const guard = guardFor({
+    production,
+    dialect,
     storeScopedTables: registry.storeScopedTables(),
-    enforce: !dialect.enforcesRowLevelSecurity,
-    onViolation: (error) => {
-      // eslint-disable-next-line no-console
-      console.error('[isolation]', error.message);
-    },
+    onViolation: isolationLog(production ? { keep: isolationFindings(pool, dialect) } : {}),
   });
   /**
    * Every write is also told to the public site, which forgets what it kept of

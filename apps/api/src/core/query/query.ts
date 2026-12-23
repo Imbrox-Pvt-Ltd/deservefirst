@@ -153,14 +153,8 @@ export class Query {
 
     const name = table.toLowerCase();
 
-    if (this.storeScoped.has(name)) {
-      query.scopedBy('store_id', this.requireScope('storeId', table));
-      return query;
-    }
-    if (this.organizationScoped.has(name)) {
-      query.scopedBy('organization_id', this.requireScope('organizationId', table));
-      return query;
-    }
+    const scope = this.scopeOf(name);
+    if (scope) return query.scopedBy(scope.column, scope.value).joinsScopedBy((joined) => this.scopeOfJoined(joined.toLowerCase()));
 
     /**
      * Named, with both fixes, because the failure is at construction time and
@@ -173,6 +167,27 @@ export class Query {
         '`scope: "none"` if the table is genuinely platform-wide and say why. Leaving it ' +
         'undeclared used to mean "no tenant predicate", which is how B31-002 shipped.',
     );
+  }
+
+  /** What confines a table to its tenant. Null for one that was never declared to have any. */
+  private scopeOf(table: string): { readonly column: string; readonly value: string } | null {
+    if (this.storeScoped.has(table)) return { column: 'store_id', value: this.requireScope('storeId', table) };
+    if (this.organizationScoped.has(table)) {
+      return { column: 'organization_id', value: this.requireScope('organizationId', table) };
+    }
+    return null;
+  }
+
+  /**
+   * The same for a table joined to another, which may belong to a different
+   * boundary: a store's rows, listed for an organisation. With no store to name
+   * there, the statement has to name its own, and the QueryGuard sees that it does.
+   */
+  private scopeOfJoined(table: string): { readonly column: string; readonly value: string } | null {
+    const known = this.storeScoped.has(table)
+      ? this.storeId ?? getRequestContext()?.storeId
+      : this.organizationId ?? getRequestContext()?.organizationId;
+    return known ? this.scopeOf(table) : null;
   }
 
   /**
