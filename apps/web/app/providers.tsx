@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react';
 import {
   ColorSchemeProvider,
+  EarlyInput,
   PendingProvider,
   StreamedContent,
   TopProgress,
@@ -37,6 +38,8 @@ function ThemedRoot({ children }: { children: ReactNode }) {
 
   return (
     <div style={cssVarsFor(resolved)}>
+      {/* First, so it hears a field before anything else on the page can. */}
+      <EarlyInput />
       {/* Above every screen, so one indicator serves the whole app. */}
       <TopProgress />
       <StreamedContent>{children}</StreamedContent>
