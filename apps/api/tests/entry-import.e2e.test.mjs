@@ -196,6 +196,33 @@ test('an import is not undone once one of its entries was changed', { skip }, as
   assert.equal((await entriesOf(type)).length, 2, 'and nothing was undone');
 });
 
+test('an import and its undo are versions like any other, and restoring one counts as a change', { skip }, async () => {
+  const type = await typeOf({ name: 'single_line_text' });
+  const entry = await ok('POST', '/content/metaobjects', { definitionId: type.id, handle: 'pie', values: { name: 'Pie' } });
+  const versions = () => ok('GET', `/content/metaobjects/${entry.id}/revisions`);
+  const nameNow = async () => (await entriesOf(type))[0].values.name;
+  const imported = async (name) => confirm(await preview(type, `handle,name\npie,${name}`));
+
+  const first = await imported('Tart');
+  assert.equal((await versions()).length, 2, 'the import left a version');
+  await ok('POST', `/content/entry-imports/${first.id}/undo`);
+  assert.equal((await settled(first.id)).state, 'undone');
+  assert.equal(await nameNow(), 'Pie');
+  const kept = await versions();
+  assert.equal(kept.length, 3, 'the undo left one too, and took none away');
+  // What the import wrote can still be had back from the history.
+  await ok('POST', `/content/metaobjects/${entry.id}/revisions/${kept[1].id}/restore`, {});
+  assert.equal(await nameNow(), 'Tart');
+
+  const second = await imported('Cake');
+  const [, before] = await versions();
+  await ok('POST', `/content/metaobjects/${entry.id}/revisions/${before.id}/restore`, {});
+  assert.equal(await nameNow(), 'Tart');
+  const refused = await owner.admin('POST', `/content/entry-imports/${second.id}/undo`);
+  assert.equal(refused.status, 422, 'restored by hand since: the import is not undone over it');
+  assert.equal(await nameNow(), 'Tart');
+});
+
 test('an author’s new entries are drafts, and theirs is not the right to show or hide one', { skip }, async () => {
   const type = await typeOf({ name: 'single_line_text' });
   await ok('POST', '/content/metaobjects', { definitionId: type.id, status: 'published', handle: 'live', values: { name: 'Live' } });
@@ -281,10 +308,10 @@ test('another store sees none of it, and none of its records can be named', { sk
 });
 
 test('reading a full file holds up nobody else', { skip }, async () => {
-  const type = await typeOf(Object.fromEntries(Array.from({ length: 12 }, (_, n) => [`f${n}`, 'rich_text'])));
-  const cells = Array.from({ length: 12 }, () => '<b>x</b>').join(',');
+  const type = await typeOf(Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`f${n}`, 'rich_text'])));
+  const cells = Array.from({ length: 11 }, () => '<b>x</b><p>z</p>').join(',');
   // A mistake in every row, so that reading is all there is.
-  const csv = `status,${Array.from({ length: 12 }, (_, n) => `f${n}`).join(',')}\n${`never,${cells}\n`.repeat(5000)}`;
+  const csv = `status,${Array.from({ length: 11 }, (_, n) => `f${n}`).join(',')}\n${`never,${cells}\n`.repeat(5000)}`;
   const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'full.csv' });
   let slowest = 0;
   for (let done = false; !done;) {
@@ -296,7 +323,7 @@ test('reading a full file holds up nobody else', { skip }, async () => {
     await new Promise((resolve) => setTimeout(resolve, 40));
   }
   console.log(`# an ordinary request waited ${Math.round(slowest)} ms at most`);
-  assert.ok(slowest < 500, `an ordinary request waited ${Math.round(slowest)} ms`);
+  assert.ok(slowest < 350, `an ordinary request waited ${Math.round(slowest)} ms`);
 });
 
 test('one stopped halfway keeps what it did; one whose process ended goes on from there', { skip }, async () => {
