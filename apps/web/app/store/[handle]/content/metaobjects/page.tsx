@@ -10,6 +10,7 @@
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
+import { ContentTypesNote } from '../../../../../components/ContentTypesNote';
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
@@ -59,16 +60,19 @@ export default async function MetaobjectsPage({
     } satisfies Connection<{ id: string } & Record<string, unknown>>;
 
     return (
-      <EntityList
-        title="nav.store.metaobjects"
-        handle={handle}
-        urlSegment="content/metaobjects"
-        resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
-        columns={COLUMNS}
-        connection={connection}
-        views={VIEWS}
-        createLabel={permissions.includes('content.definitions.manage') ? 'metaobjects.add' : undefined}
-      />
+      <>
+        <ContentTypesNote abovePage />
+        <EntityList
+          title="nav.store.metaobjects"
+          handle={handle}
+          urlSegment="content/metaobjects"
+          resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
+          columns={COLUMNS}
+          connection={connection}
+          views={VIEWS}
+          createLabel={permissions.includes('content.definitions.manage') ? 'metaobjects.add' : undefined}
+        />
+      </>
     );
   } catch (error) {
     return (
