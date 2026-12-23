@@ -784,6 +784,7 @@ export const EN: Catalogue = {
   'metaobject.field.required': 'Required',
   'metaobject.entries': 'Entries',
   'metaobject.entries.none': 'No entries of this type yet.',
+  'metaobject.reference.unknown': '“{field}” links to something this store does not have. Choose another one.',
   'metaobject.entry.add': 'Add entry',
   'metaobject.fieldType.single_line_text': 'Text (single line)',
   'metaobject.fieldType.multi_line_text': 'Text (multi line)',

@@ -983,6 +983,8 @@ export class MetaobjectService {
     private readonly definitions: DefinitionRepository,
     private readonly entries: EntryRepository,
     private readonly toolkit: ToolkitPorts,
+    /** Whether this store's own library holds that file. */
+    private readonly fileHere: (fileId: string) => Promise<boolean>,
   ) {}
 
   // --- definitions -----------------------------------------------------------
@@ -1097,6 +1099,7 @@ export class MetaobjectService {
     // Validated before a handle is derived: naming a record we are about to
     // reject would consume a handle from the store's namespace for nothing.
     assertEntryValid(definition, draft);
+    await this.assertReferencesHere(definition, draft.values, {});
 
     const base = this.toolkit.slugify(input.handle ?? entryDisplayName(definition, draft));
     const entry: MetaobjectEntry = {
@@ -1125,7 +1128,41 @@ export class MetaobjectService {
     };
 
     assertEntryValid(definition, next);
+    await this.assertReferencesHere(definition, next.values, entry.values);
     return this.entries.update(next, expectedVersion);
+  }
+
+  /**
+   * A field that names a file or another entry may only name this store's own.
+   *
+   * A reference the entry already holds is left alone, because its target may
+   * have been deleted since and the rest of the entry must stay editable. The
+   * answer for another store's id is the one a mistyped id gets.
+   */
+  private async assertReferencesHere(
+    definition: MetaobjectDefinition,
+    values: MetaobjectEntry['values'],
+    held: MetaobjectEntry['values'],
+  ): Promise<void> {
+    for (const field of definition.fields) {
+      const value = values[field.key];
+      if (typeof value !== 'string' || value.trim() === '' || value === held[field.key]) continue;
+
+      const known =
+        field.type === 'file_reference'
+          ? await this.fileHere(value)
+          : field.type === 'metaobject_reference'
+            ? (await this.entries.findById(value)) !== null
+            : true;
+      if (!known) {
+        throw new ContentInvariantError(
+          'values',
+          `"${field.name}" links to something this store does not have`,
+          'metaobject.reference.unknown',
+          { field: field.name },
+        );
+      }
+    }
   }
 
   async deleteEntry(id: string): Promise<void> {

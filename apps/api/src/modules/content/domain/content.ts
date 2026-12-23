@@ -56,6 +56,7 @@ export type ContentRefusal =
   | 'blogPost.bulk.action'
   | 'blogPost.bulk.size'
   | 'blogPost.visibility.unknown'
+  | 'metaobject.reference.unknown'
   | 'menu.error.targetMissing'
   | 'menu.error.titleRequired'
   | 'menu.error.handleInvalid'

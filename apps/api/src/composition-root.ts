@@ -1327,6 +1327,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   );
 
+  /** Same two questions `imageOf` asks: is the library open, and is it in there. */
+  const fileHere = async (fileId: string): Promise<boolean> => {
+    const storeId = requireStoreContext('content.files').storeId as string;
+    if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return false;
+    return (await new SqlFileRepository(executor, storeId, dialect).get(fileId)) !== null;
+  };
   const metaobjectToolkit = createToolkitPorts({
     executor,
     events,
@@ -2957,7 +2963,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ),
     inventory,
     pages: pageService,
-    metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
+    metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere),
     purchaseOrders: new PurchaseOrderService(purchaseOrders, locations, inventory, purchaseOrderToolkit),
     transfers: new TransferService(transfers, locations, inventory, transferToolkit),
     // Built here because a controller needs its module's services, and this is
@@ -3172,7 +3178,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             expiresAt: expiresAt.toISOString(),
           };
         },
-        metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
+        metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere),
         /**
          * The legal pages. The table, the resource and the storefront's reader
          * have existed since this module was written and nothing ever wrote a

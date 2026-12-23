@@ -102,8 +102,10 @@ export class QueryGuard {
     const unquoted = sql.replace(/[`"\[\]]/g, '');
 
     if (/^\s*INSERT\b/i.test(unquoted)) {
-      const valuesAt = unquoted.search(/\bVALUES\b/i);
-      return /\bstore_id\b/i.test(valuesAt === -1 ? unquoted : unquoted.slice(0, valuesAt));
+      // The keyword, not a column of that name. Unquoting first made the two the
+      // same, so no metaobject entry could be created: its column is `values`.
+      const valuesAt = sql.search(/(?<![`"[])\bVALUES\b/i);
+      return /\bstore_id\b/i.test(valuesAt === -1 ? unquoted : sql.slice(0, valuesAt));
     }
 
     const whereIndex = unquoted.search(/\bWHERE\b/i);

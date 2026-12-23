@@ -623,6 +623,7 @@ export const FR: Catalogue = {
   'metaobject.field.required': 'Obligatoire',
   'metaobject.entries': 'Entrées',
   'metaobject.entries.none': 'Pas encore d’entrée de ce type.',
+  'metaobject.reference.unknown': '« {field} » pointe vers un élément que cette boutique ne possède pas. Choisissez-en un autre.',
   'metaobject.entry.add': 'Ajouter une entrée',
   'metaobject.fieldType.single_line_text': 'Texte (une ligne)',
   'metaobject.fieldType.multi_line_text': 'Texte (plusieurs lignes)',
