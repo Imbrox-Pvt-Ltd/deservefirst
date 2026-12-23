@@ -38,8 +38,13 @@ async function start(): Promise<void> {
   port.on('message', (job: ThreadJob) => {
     void (async () => {
       entered = job.path;
-      if ('files' in job) {
-        say({ type: 'outcome', outcome: { kind: 'done', response: await platform.checkTheme(job) } });
+      if (job.kind === 'install-check' || job.kind === 'publish-check') {
+        const response = await platform.checkTheme(job);
+        port.postMessage(
+          { type: 'outcome', outcome: { kind: 'done', response } } satisfies RenderThreadMessage,
+          // Handed over rather than copied: a theme can be a hundred megabytes.
+          'theme' in response ? [response.theme.bytes] : [],
+        );
         return;
       }
       const state = `${job.epoch}|${job.themeVersion}|${surfaceKey(job.surface)}`;

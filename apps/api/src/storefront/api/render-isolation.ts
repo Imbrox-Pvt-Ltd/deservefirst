@@ -52,15 +52,19 @@ export interface RenderJob {
 }
 
 /** A check of a whole theme, before it is stored or before visitors see it. */
-export interface ThemeCheckJob {
-  readonly kind: 'install-check' | 'publish-check';
+export type ThemeCheckJob = {
   readonly storeId: string;
   /** What to name if it is stopped before any file was reached. */
   readonly path: string;
   readonly limitMs: number;
-  readonly files: readonly { readonly path: string; readonly contents: string }[];
-  readonly theme?: { readonly id: string; readonly versionRef: string };
-}
+} & (
+  | { readonly kind: 'install-check'; readonly archive: Uint8Array }
+  | {
+      readonly kind: 'publish-check';
+      readonly files: readonly { readonly path: string; readonly contents: string }[];
+      readonly theme: { readonly id: string; readonly versionRef: string };
+    }
+);
 
 /** Anything that runs a stranger's theme, and so runs on a thread. */
 export type ThreadJob = RenderJob | ThemeCheckJob;

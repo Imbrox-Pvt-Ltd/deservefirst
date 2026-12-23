@@ -49,6 +49,15 @@ export interface InstalledTheme {
   readonly warnings: readonly TemplateFinding[];
 }
 
+/** An archive that may be installed, and everything needed to do it. */
+export interface ReadTheme {
+  readonly files: readonly PackagedFile[];
+  /** What the archive calls the theme. */
+  readonly name: string;
+  readonly versionRef: string;
+  readonly warnings: readonly TemplateFinding[];
+}
+
 export class ThemeInstallError extends Error {
   constructor(
     readonly code: 'unreadable' | 'not-a-theme' | 'will-not-run',
@@ -77,23 +86,13 @@ export class ThemeInstallService {
     private readonly compat: CompatMap,
     private readonly newId: () => string,
     private readonly limits?: ZipLimits,
-    /** Where the check runs, when it must not run here. */
+    /** Where an archive is read, when it must not be read here. */
     private readonly checks?: ThemeChecks,
   ) {}
 
   async install(archive: Buffer, name?: string): Promise<InstalledTheme> {
-    const { files, strippedRoot } = this.shape(this.unpack(archive));
-    const warnings = await (this.checks?.install(files) ?? this.check(files));
-
-    /**
-     * The reference is the content, so installing the same archive twice
-     * produces the same version.
-     *
-     * The same function a publish uses, deliberately: an install and a publish
-     * of identical files must not produce two references to one theme, or a
-     * rollback would land on whichever happened to be written second.
-     */
-    const versionRef = versionRefFor(files);
+    const read = await (this.checks?.install(archive) ?? this.read(archive));
+    const { files, versionRef, warnings } = read;
     const themeId = this.newId();
 
     await this.versions.write(themeId, versionRef, files);
@@ -106,10 +105,36 @@ export class ThemeInstallService {
      * publishing — a merchant installing a theme to look at it must not find
      * they have replaced the storefront their customers are on.
      */
-    const themeName = name?.trim() || themeNameFrom(strippedRoot);
+    const themeName = name?.trim() || read.name;
     await this.themes.create({ id: themeId, name: themeName, versionRef });
 
     return { themeId, name: themeName, versionRef, fileCount: files.length, warnings };
+  }
+
+  /**
+   * Everything about an archive that is work and stores nothing.
+   *
+   * Apart from the rest so it can happen on a thread that can be stopped: a
+   * file of twenty kilobytes may unpack to a hundred megabytes, and every byte
+   * of those is then decoded, searched and hashed.
+   */
+  read(archive: Buffer, entering?: (path: string) => void): ReadTheme {
+    const { files, strippedRoot } = this.shape(this.unpack(archive));
+    const warnings = this.check(files, entering);
+    return {
+      files,
+      name: themeNameFrom(strippedRoot),
+      warnings,
+      /**
+       * The reference is the content, so installing the same archive twice
+       * produces the same version.
+       *
+       * The same reference a publish works out, deliberately: an install and a
+       * publish of identical files must not produce two references to one theme,
+       * or a rollback would land on whichever happened to be written second.
+       */
+      versionRef: versionRefFor(files),
+    };
   }
 
   private unpack(archive: Buffer): readonly PackagedFile[] {

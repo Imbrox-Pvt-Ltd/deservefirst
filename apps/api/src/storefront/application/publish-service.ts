@@ -24,7 +24,6 @@ import {
   planPublish,
   planRollback,
   PublishError,
-  versionRefFor,
   type PreflightResult,
   type RoleChange,
   type ThemeFile,
@@ -35,6 +34,7 @@ import { createThemeEngine, defaultContext } from '../engine';
 import { STOREFRONT_EVENTS } from '../events';
 import { PageRenderer, type PageWatch } from './page-renderer';
 import type { ThemeChecks } from './theme-checks';
+import { versionRefInTurns } from './version-ref';
 import { withDrafts, type DraftStore, type EditorSession } from './editor-service';
 
 /**
@@ -172,7 +172,7 @@ export class PublishService {
     // The full file set, not only what changed: a version must be complete or
     // it cannot be served on its own.
     const files = await this.completeFileSet(session, pending);
-    const versionRef = versionRefFor(files);
+    const versionRef = await versionRefInTurns(files);
 
     /**
      * Content-addressed, so republishing identical content writes nothing.
@@ -330,7 +330,7 @@ export class PublishService {
     }
 
     const files = await this.completeFileSet(session, pending);
-    const versionRef = versionRefFor(files);
+    const versionRef = await versionRefInTurns(files);
     const changed = !(await this.versions.has(theme.id, versionRef));
     if (changed) await this.versions.write(theme.id, versionRef, files);
     if (!(await this.themes.pointTo(theme.id, versionRef))) {

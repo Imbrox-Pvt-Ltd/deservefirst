@@ -44,6 +44,7 @@ import {
   RenderPool,
   newThemeId,
   renderThreadsFrom,
+  packTheme,
   threadedThemeChecks,
   type InstallVerdict,
 } from './storefront/infrastructure';
@@ -3515,7 +3516,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       withRequestContext(storefrontContext(job.storeId), async () => {
         const watch = options.renderWatch;
         const themes = new SqlThemeRepository(executor, dialect, () => randomUUID());
-        if (job.kind === 'publish-check' && job.theme) {
+        if (job.kind === 'publish-check') {
           const source = themeSourceFor(job.theme);
           return new PublishService(themes, themeVersions, drafts, async () => {}).preflight(
             { themeId: job.theme.id, source },
@@ -3525,9 +3526,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         }
         try {
           return {
-            findings: new ThemeInstallService(themeVersions, themes, compatMap, newThemeId).check(
-              job.files,
-              watch?.entering,
+            theme: packTheme(
+              new ThemeInstallService(themeVersions, themes, compatMap, newThemeId).read(
+                Buffer.from(job.archive.buffer, job.archive.byteOffset, job.archive.byteLength),
+                watch?.entering,
+              ),
             ),
           };
         } catch (error) {
