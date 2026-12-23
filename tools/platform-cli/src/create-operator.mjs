@@ -38,9 +38,10 @@ const ROLE = 'platform-operator-role';
  * Creates an operator, or makes an existing person one.
  *
  * `password` is a function, called only when a new password is really needed,
- * so nobody is asked for one that would then be thrown away.
+ * so nobody is asked for one that would then be thrown away. `name` is one too:
+ * it is what readers see on this person's posts, and an existing one is kept.
  */
-export async function createOperator(root, { email: rawEmail, add = false, password, webUrl, url } = {}) {
+export async function createOperator(root, { email: rawEmail, name, add = false, password, webUrl, url } = {}) {
   const dist = join(root, 'apps/api/dist');
   if (!existsSync(dist)) throw new Error('Build first — `pnpm -r run build`.');
   const databaseUrl = url ?? process.env.DATABASE_URL;
@@ -60,6 +61,13 @@ export async function createOperator(root, { email: rawEmail, add = false, passw
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('Name the person by email address: platform operator:create name@example.com');
   }
+  const readName = async () => {
+    const [, first, last] = /^(\S+)\s*(.*)$/.exec(((await name?.()) ?? '').trim()) ?? [null, '', ''];
+    return {
+      firstName: domain.cleanPersonName('firstName', first),
+      lastName: domain.cleanPersonName('lastName', last),
+    };
+  };
 
   const pool = await createMysqlPool(databaseUrl);
   let tx = null;
@@ -69,6 +77,7 @@ export async function createOperator(root, { email: rawEmail, add = false, passw
 
     // Asked before the transaction opens: a person may take a minute to type.
     const before = await new SqlIdentityRepository(new MysqlExecutor({ pool }), mysqlDialect).findUserByEmail(email);
+    const named = before?.firstName || before?.lastName ? null : await readName();
     const passwordHash =
       password && !before?.passwordHash ? await chosenHash(domain, await password(), email) : null;
 
@@ -118,13 +127,18 @@ export async function createOperator(root, { email: rawEmail, add = false, passw
     if (!existing) {
       await identity.createUser(
         {
-          id: userId, email, emailVerifiedAt: now, secondaryEmail: null, firstName: '', lastName: '',
+          id: userId, email, emailVerifiedAt: now, secondaryEmail: null,
+          firstName: named?.firstName ?? '', lastName: named?.lastName ?? '',
           status: 'active', mfaEnabled: false, providerRef: null, locale: 'en-US', timeZone: 'UTC', createdAt: now,
         },
         passwordHash,
       );
     } else if (passwordHash) {
       await identity.updatePasswordHash(userId, passwordHash);
+    }
+
+    if (existing && named?.firstName) {
+      await table('users').where('id', userId).update({ first_name: named.firstName, last_name: named.lastName });
     }
 
     if (!already) {
@@ -175,7 +189,9 @@ export async function createOperator(root, { email: rawEmail, add = false, passw
     ]);
 
     await tx.commit();
-    return { email, created: !existing, renewed: already, link, expiresInMinutes: domain.TOKEN_TTL_SECONDS['password-reset'] / 60 };
+    return {
+      email, named: named === null || Boolean(named.firstName), created: !existing, renewed: already, link, expiresInMinutes: domain.TOKEN_TTL_SECONDS['password-reset'] / 60,
+    };
   } catch (error) {
     await tx?.rollback();
     if (error?.code === 'ER_DUP_ENTRY') {
@@ -191,6 +207,20 @@ async function chosenHash(domain, password, email) {
   const policy = domain.checkPasswordPolicy(password, { email });
   if (!policy.ok) throw new Error(`That password ${policy.problems.join('; ')}.`);
   return domain.hashPassword(password);
+}
+
+/** Asks for the name in a terminal. Anywhere else nobody can answer, so nothing is asked. */
+export async function promptName() {
+  if (!process.stdin.isTTY) return '';
+  const reader = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await new Promise((resolve) => {
+      reader.once('close', () => resolve(''));
+      reader.question('Their name, as readers will see it on posts (Enter to leave it out): ', resolve);
+    });
+  } finally {
+    reader.close();
+  }
 }
 
 /** Asks twice on the terminal, echoing nothing. */

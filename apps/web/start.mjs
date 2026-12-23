@@ -19,10 +19,11 @@
  * Layer: web.
  */
 
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { runChild } from './run-child.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rootEnv = join(here, '..', '..', '.env');
@@ -70,12 +71,11 @@ const loopback = host === '127.0.0.1';
 
 const mode = process.argv[2] === 'dev' ? 'dev' : 'start';
 
-const child = spawn(
+runChild(
   process.execPath,
   [join(here, 'node_modules', 'next', 'dist', 'bin', 'next'), mode, '--port', String(port), '--hostname', loopback ? 'localhost' : host],
   {
     cwd: here,
-    stdio: 'inherit',
     env: {
       ...process.env,
       API_URL: apiUrl,
@@ -95,5 +95,3 @@ const child = spawn(
     },
   },
 );
-
-child.on('exit', (code) => process.exit(code ?? 0));

@@ -130,6 +130,7 @@ import {
   SqlLoginFlowRepository,
   SqlPlatformTenancyRepository,
   SqlSessionRepository,
+  SqlSignupPolicyRepository,
   SqlVerificationTokenRepository,
   createAuthPorts,
   sealSessionId,
@@ -472,6 +473,8 @@ export interface Platform {
   readonly storeProvisioning: StoreProvisioningService;
   /** Every store and person, and an operator's power to suspend either. */
   readonly tenancy: PlatformTenancyService;
+  /** Who may create an account: anyone, or invited people. */
+  readonly signupPolicy: SqlSignupPolicyRepository;
   /** Partners, their staff, and their grants into client stores. */
   readonly partners: PartnerService;
   /** Third-party apps: registry, install lifecycle and token resolution. */
@@ -1027,7 +1030,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     events,
     entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
   });
-  const auth = new AuthService(identity, sessions, loginFlows, authPorts);
+  const signupPolicy = new SqlSignupPolicyRepository(query);
+  const auth = new AuthService(identity, sessions, loginFlows, authPorts, () => signupPolicy.read());
   const products = new ProductRepositoryImpl(executor, dialect);
   /**
    * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
@@ -3053,6 +3057,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         await events.emit(event.type, event.payload);
       },
     }),
+    signupPolicy,
     tenancy: new PlatformTenancyService({
       repository: tenancyRecords,
       modules: () =>

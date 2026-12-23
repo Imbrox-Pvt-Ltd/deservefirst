@@ -343,7 +343,7 @@ export const authManifest: ModuleManifest = {
       fields: [
         { name: 'actorId', type: 'reference', references: 'User', required: true, indexed: true, filterable: true },
         { name: 'action', type: 'string', required: true, filterable: true },
-        { name: 'subjectType', type: 'enum', values: ['store', 'user'], required: true, filterable: true },
+        { name: 'subjectType', type: 'enum', values: ['store', 'user', 'platform'], required: true, filterable: true },
         { name: 'subjectId', type: 'string', required: true, indexed: true, filterable: true },
         { name: 'reason', type: 'text', required: true },
         { name: 'fromStatus', type: 'string' },

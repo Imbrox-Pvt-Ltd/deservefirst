@@ -18,10 +18,11 @@ import { redirect } from 'next/navigation';
 
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
+import { InvitedOnly } from '../../components/auth/InvitedOnly';
 import { SignupStep } from '../../components/auth/SignupStep';
 import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
 import { countryOptions } from '../../lib/countries';
-import { signInMethods } from '../../lib/sign-in-methods';
+import { signInOffer } from '../../lib/sign-in-methods';
 import { browserLocale } from '../../lib/unreachable';
 
 export default async function SignupPage({
@@ -60,7 +61,8 @@ export default async function SignupPage({
     }
   }
 
-  const methods = await signInMethods('signup', intent);
+  const { methods, accounts } = await signInOffer('signup', intent);
+  if (accounts === 'invited') return <InvitedOnly />;
 
   return (
     <EmailStep returnPath={returnPath} intent={intent} methods={methods} initialEmail="" />

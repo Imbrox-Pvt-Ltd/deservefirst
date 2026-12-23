@@ -26,10 +26,23 @@ const KEYS: Readonly<Record<string, string>> = {
   forbidden: 'themes.error.forbidden',
 };
 
+export interface ThemeRefusal {
+  readonly code?: string;
+  readonly error?: string;
+  /** A catalogue key, with what fills it in. */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
+
 export function themeMessage(
   t: Translator,
-  result: { readonly code?: string; readonly error?: string },
+  result: ThemeRefusal,
 ): string {
+  // More exact than the code, when the answer came with one.
+  if (result.reason) {
+    const text = t(result.reason, result.params);
+    if (text !== result.reason) return text;
+  }
   const key = result.code ? KEYS[result.code] : undefined;
   return key ? t(key) : (result.error ?? t('themes.error.generic'));
 }

@@ -38,6 +38,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { deleteRedirects, exportRedirects, updateRedirect } from '../app/actions/redirect-editing';
+import { fitsInAction } from '../lib/action-limit';
 import { createRedirect, importRedirects } from '../app/actions/redirects';
 import type { RedirectImportReportDto } from '../lib/types';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
@@ -239,6 +240,10 @@ export function RedirectList({
     startTransition(async () => {
       setDraftError(null);
       setMapReport(null);
+      if (!fitsInAction(map)) {
+        setDraftError(t('import.tooLarge'));
+        return;
+      }
       const result = await importRedirects(handle, map);
       if (!result.ok || !result.data) {
         setDraftError(explain(result));

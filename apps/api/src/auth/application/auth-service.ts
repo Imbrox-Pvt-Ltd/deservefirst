@@ -32,6 +32,7 @@ import {
   type LoginStep,
   type Membership,
   type Session,
+  type SignupPolicy,
   type Store,
   type User,
   needsRehash,
@@ -39,6 +40,7 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
   redeemRecoveryCode,
   sanitizeReturnPath,
+  SignupClosedError,
   tokensMatch,
   verifyPassword,
   verifyTotp,
@@ -120,7 +122,15 @@ export class AuthService {
     private readonly sessions: SessionRepository,
     private readonly flows: LoginFlowRepository,
     private readonly ports: AuthPorts,
+    /** Asked on every sign-up and every lookup. */
+    private readonly signupPolicy: () => Promise<SignupPolicy> = async () => 'anyone',
   ) {}
+
+  /**
+   * Checked against when there is no real hash, so refusing an unknown address
+   * takes as long as refusing a wrong password.
+   */
+  private static nobodysHash: Promise<string> | null = null;
 
   // --- signup ---------------------------------------------------------------
 
@@ -132,6 +142,9 @@ export class AuthService {
     locale?: string;
     timeZone?: string;
   }): Promise<User> {
+    // Before anything about the address is looked at.
+    if ((await this.signupPolicy()) === 'invited') throw new SignupClosedError();
+
     const email = normalizeEmail(input.email);
     assertValidEmail(email);
 
@@ -252,6 +265,10 @@ export class AuthService {
    * It deliberately does NOT reveal anything beyond existence: no name, no
    * status, no sign-in method. A disabled account looks exactly like an active
    * one here and finds out at the password step.
+   *
+   * WHEN ACCOUNTS ARE BY INVITATION THERE IS NO FORK, and none of the above
+   * applies: every address goes on to the password, and one with no account is
+   * told what a wrong password is told.
    */
   async submitLookup(input: {
     rid: string;
@@ -265,7 +282,7 @@ export class AuthService {
     assertAwaiting(flow, 'lookup');
 
     const user = await this.identity.findUserByEmail(email);
-    const next = user ? 'password' : 'signup';
+    const next = user || (await this.signupPolicy()) === 'invited' ? 'password' : 'signup';
     assertAdvance('lookup', next, flow.rid);
 
     /**
@@ -296,8 +313,9 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     const user = await this.identity.findUserByEmail(email);
 
-    const passwordOk =
-      user?.passwordHash != null && (await verifyPassword(input.password, user.passwordHash));
+    AuthService.nobodysHash ??= hashPassword(generateToken(32));
+    const matches = await verifyPassword(input.password, user?.passwordHash ?? (await AuthService.nobodysHash));
+    const passwordOk = user?.passwordHash != null && matches;
 
     if (!user || !passwordOk) {
       await this.flows.recordAttempt(flow.rid);

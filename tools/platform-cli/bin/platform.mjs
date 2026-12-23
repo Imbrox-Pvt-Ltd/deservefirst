@@ -27,7 +27,7 @@ import {
   portTheme,
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
-import { createOperator, promptPassword } from '../src/create-operator.mjs';
+import { createOperator, promptName, promptPassword } from '../src/create-operator.mjs';
 import { runDeploymentDoctor } from '../src/deployment-doctor.mjs';
 import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
@@ -118,7 +118,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
-  ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--prompt] [--add]
+  ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--name="First Last"] [--prompt] [--add]
   ${cyan('mail:test')} <address>       Send one email now and say how far it got  [--lang=fr]
   ${cyan('theme:check')} <dir>   What in this theme will not run here, and why
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
@@ -627,7 +627,7 @@ switch (command) {
     break;
   }
   case 'operator:create': {
-    const known = /^--(add|prompt|web=.+|url=.+)$/;
+    const known = /^--(add|prompt|name=.+|web=.+|url=.+)$/;
     const flag = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
     const names = args.filter((arg) => !arg.startsWith('--'));
     const webUrl = flag('web') ?? process.env.WEB_PUBLIC_URL;
@@ -635,18 +635,22 @@ switch (command) {
       // Not repeated back: what was typed here may be a password.
       if (names.length !== 1 || args.some((arg) => arg.startsWith('--') && !known.test(arg))) {
         throw new Error(
-          'Usage: operator:create <email> [--prompt] [--add] [--web=https://admin.example.com] [--url=]. ' +
+          'Usage: operator:create <email> [--name="First Last"] [--prompt] [--add] [--web=https://admin.example.com] [--url=]. ' +
             'A password is never an argument: use the link, or --prompt.',
         );
       }
       const result = await createOperator(ROOT, {
         email: names[0],
+        name: flag('name') === undefined ? promptName : async () => flag('name'),
         add: args.includes('--add'),
         password: args.includes('--prompt') ? promptPassword : undefined,
         webUrl: webUrl ?? 'http://localhost:5200',
         url: flag('url'),
       });
       console.log(green(`\n${result.email} is ${result.renewed ? 'still' : 'now'} a platform operator.`));
+      if (!result.named) {
+        console.log(yellow('  They have no name yet, so posts they write show none. They can add it at /account.'));
+      }
       if (result.link) {
         console.log(`\n  Open this once, within ${result.expiresInMinutes} minutes, to set the password:\n\n  ${result.link}\n`);
         console.log(dim('  Too late? Run the same command again for a new link.'));

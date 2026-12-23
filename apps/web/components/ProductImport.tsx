@@ -36,6 +36,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
 import { importProducts } from '../app/actions/products';
+import { fitsInAction } from '../lib/action-limit';
 import type { ProductImportReportDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -68,13 +69,22 @@ export function ProductImport({ handle }: { handle: string }) {
     if (!file) return;
     setError(null);
     setReport(null);
+    const text = await file.text();
+    if (!fitsInAction(text)) {
+      setError(t('import.tooLarge'));
+      return;
+    }
     setFileName(file.name);
-    setCsv(await file.text());
+    setCsv(text);
   };
 
   const run = () => {
     setError(null);
     setReport(null);
+    if (!fitsInAction(csv)) {
+      setError(t('import.tooLarge'));
+      return;
+    }
     startTransition(async () => {
       const result = await importProducts(handle, csv);
       if (!result.ok || !result.data) {
