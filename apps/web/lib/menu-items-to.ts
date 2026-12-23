@@ -1,10 +1,10 @@
 /**
  * Web · lib/menu-items-to.ts
- * Which menu items lead to a page, a blog or a post.
+ * Which menu items lead to one of the store's own records.
  * Layer: web/lib.
  */
 
-export type MenuLinkKind = 'page' | 'blog' | 'article';
+export type MenuLinkKind = 'page' | 'blog' | 'article' | 'content_type' | 'entry';
 
 interface LinkedItem {
   readonly target: string;

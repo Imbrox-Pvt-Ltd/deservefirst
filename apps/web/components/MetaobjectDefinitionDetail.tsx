@@ -80,6 +80,7 @@ export function MetaobjectDefinitionDetail({
   const [name, setName] = useState(definition.name);
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
   const [settings, setSettings] = useState(definition.settings);
+  const [redirects, setRedirects] = useState(true);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -101,7 +102,7 @@ export function MetaobjectDefinitionDetail({
   const save = () =>
     startTransition(async () => {
       const result = await attempt(() =>
-        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings) }),
+        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings), createRedirects: redirects }),
       );
       setRefusal(result.ok ? null : result);
       if (result.ok) router.refresh();
@@ -199,7 +200,9 @@ export function MetaobjectDefinitionDetail({
           saved={definition.settings}
           value={settings}
           disabled={fixed}
+          redirects={redirects}
           onChange={setSettings}
+          onRedirects={setRedirects}
           errorFor={settingError}
         />
 

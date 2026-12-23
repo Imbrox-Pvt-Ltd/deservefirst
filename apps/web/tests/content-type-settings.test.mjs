@@ -62,3 +62,20 @@ test('somebody who may not define types can look and not change', async () => {
   assert.equal(named('Checkbox', 'contentType.hasPages').disabled, true);
   assert.equal(one('Page').primaryAction.disabled, true);
 });
+
+test('moving an address says what happens to the old one, and lets it be declined', async () => {
+  api(() => definition);
+  await open({ settings: { ...NEW_CONTENT_TYPE, hasPages: true, address: 'recipes' } });
+  const redirect = () => all('Checkbox', (props) => props.label === 'contentType.address.redirect')[0];
+  assert.equal(redirect(), undefined);
+  await act(() => named('TextField', 'contentType.address').onChange('dishes'));
+  assert.equal(redirect().checked, true);
+  await save();
+  assert.deepEqual([sent().settings, sent().createRedirects], [{ address: 'dishes' }, true]);
+  await act(() => redirect().onChange(false));
+  await save();
+  assert.equal(sent().createRedirects, false);
+  // Nobody could open them, so there is nothing to redirect.
+  await act(() => named('Checkbox', 'contentType.hasPages').onChange(false));
+  assert.equal(redirect(), undefined);
+});

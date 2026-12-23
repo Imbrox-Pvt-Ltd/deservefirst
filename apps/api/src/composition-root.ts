@@ -152,6 +152,7 @@ import {
   CORE_HOOK_KEYS,
   HookManager,
   registerCoreHooks,
+  type NavigationEntry,
   MemoryCacheStore,
   MemoryTokenBucketStore,
   type ModuleController,
@@ -354,6 +355,9 @@ import {
   ProductMetafieldWriter,
 } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
+
+/** Types with pages the admin's menu names; the rest are behind "All content types". */
+const TYPES_IN_MENU = 10;
 
 /**
  * What each declared job actually does.
@@ -1364,6 +1368,37 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   };
 
   const pageAddresses = new SqlPageAddresses(executor, dialect);
+  /**
+   * A type with pages is something staff write in every day, so it is a row of
+   * its own under Content, by the name the merchant gave it. A manifest cannot
+   * know those names.
+   */
+  hooks.register<readonly NavigationEntry[]>({
+    moduleId: 'content',
+    tier: 'platform',
+    kind: 'filter',
+    target: 'admin.menu',
+    handler: async (entries, { storeId, data }) => {
+      if (data?.shell !== 'store' || !storeId || !entries.some(({ moduleId }) => moduleId === 'content')) return entries;
+      const types = await pageAddresses.typesWithPages(storeId, TYPES_IN_MENU);
+      if (types.length === 0) return entries;
+      const permitted = entries.find(({ id }) => id === 'metaobjects')?.permitted;
+      return [
+        ...entries.map((entry) => (entry.id === 'metaobjects' ? { ...entry, label: 'All content types', labelKey: 'nav.store.allContentTypes' } : entry)),
+        ...types.map(({ id, name }, at) => ({
+          moduleId: 'content',
+          id: `content-type-${id}`,
+          label: name,
+          path: `/store/:handle/content/metaobjects/${id}`,
+          parentId: 'content',
+          section: 'primary',
+          position: at - TYPES_IN_MENU,
+          permission: 'content.read',
+          permitted,
+        })),
+      ];
+    },
+  });
   const pagePartsOf = (table: 'metaobject_entries' | 'metaobject_definitions') => ({
     seo: new SqlSeoRepository(executor, `${table}_seo`, dialect),
     translations: new SqlTranslationRepository(executor, `${table}_translations`, dialect),

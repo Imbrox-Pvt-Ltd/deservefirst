@@ -9,7 +9,7 @@
  * Layer: application.
  */
 
-import { formatStoreTime } from '@deservefirst/contracts';
+import { formatStoreTime, isListKind, itemKind, referencesIn, storefrontPaths, type ReferenceKind } from '@deservefirst/contracts';
 
 import type { StorefrontData } from '../api/storefront-ports';
 import {
@@ -25,16 +25,16 @@ import {
 } from '../domain';
 import { escapeHtml } from '../engine/markup';
 
-type Reader = Pick<StorefrontData, 'libraryFiles' | 'publishedEntries'>;
+type Reader = Pick<
+  StorefrontData,
+  'libraryFiles' | 'publishedEntries' | 'referencedPages' | 'referencedArticles' | 'referencedBlogs'
+>;
 
 /** One entry of a feed or one page may name many files; this is where reading them stops. */
 const MOST_REFERENCES = 250;
 
 const textIn = (field: MetafieldRow | undefined): string =>
   typeof field?.value === 'string' ? field.value : '';
-
-const idsIn = (value: unknown): readonly string[] =>
-  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : typeof value === 'string' && value !== '' ? [value] : [];
 
 /** What a search listing says of an entry nobody wrote one for. */
 export function entryListing(type: ContentTypeRow, entry: PublicEntry): { title: string; description: string } {
@@ -89,12 +89,43 @@ export async function entryBody(
   reading: Reading,
 ): Promise<string> {
   const shown = type.fields.filter(({ key }) => key !== entry.nameKey && (entry.fields[key]?.value ?? null) !== null);
-  const wanted = (kinds: readonly string[]) =>
-    [...new Set(shown.filter((field) => kinds.includes(field.type)).flatMap(({ key }) => idsIn(entry.fields[key]!.value)))].slice(0, MOST_REFERENCES);
-  const [files, entries] = await Promise.all([
-    data.libraryFiles(wanted(['file_reference', 'list.file_reference'])),
-    data.publishedEntries(wanted(['metaobject_reference', 'list.metaobject_reference'])),
+  const pointed = shown.flatMap(({ key, type: kind }) => referencesIn(kind, entry.fields[key]!.value)).slice(0, MOST_REFERENCES);
+  const wanted = (kind: ReferenceKind) => [...new Set(pointed.filter((one) => one.kind === kind).map(({ id }) => id))];
+  const [files, entries, pages, articles] = await Promise.all([
+    data.libraryFiles(wanted('file')),
+    data.publishedEntries(wanted('entry')),
+    data.referencedPages(wanted('page')),
+    data.referencedArticles(wanted('article')),
   ]);
+  // A post is found under its blog, whether or not a field names that blog too.
+  const blogs = await data.referencedBlogs([...new Set([...wanted('blog'), ...articles.map(({ blogId }) => blogId)])]);
+  const blogOf = new Map(blogs.map(({ id, handle }) => [id, handle]));
+  const places = new Map<string, { readonly name: string; readonly url: string | null }>([
+    ...entries.map(({ id, name, url }) => [`entry:${id}`, { name, url }] as const),
+    ...pages.map(({ id, title, handle }) => [`page:${id}`, { name: title, url: storefrontPaths.page(handle) }] as const),
+    ...articles.flatMap(({ id, title, blogId, handle }) =>
+      blogOf.has(blogId) ? [[`article:${id}`, { name: title, url: storefrontPaths.blogPost(blogOf.get(blogId)!, handle) }] as const] : []),
+    ...blogs.map(({ id, title, handle }) => [`blog:${id}`, { name: title, url: storefrontPaths.blog(handle) }] as const),
+  ]);
+  /** An address inside the store is read in the language of the page. */
+  const here = (url: string): string => (url.startsWith('/') ? `${reading.prefix}${url}` : url);
+
+  /** What a value points at, by name; nothing for what a visitor could not open. */
+  const referred = (kind: string, value: unknown): string => {
+    const [target] = referencesIn(kind, value);
+    if (!target) return '';
+    if (target.kind !== 'file') {
+      const place = places.get(`${target.kind}:${target.id}`);
+      if (!place) return '';
+      return place.url === null ? escapeHtml(place.name) : link(here(place.url), place.name);
+    }
+    const file = files.find(({ id }) => id === target.id);
+    if (!file) return '';
+    const size = file.width && file.height ? ` width="${file.width}" height="${file.height}"` : '';
+    return file.mimeType.startsWith('image/')
+      ? `<img src="${escapeHtml(file.src)}" alt="${escapeHtml(file.alt)}"${size} loading="lazy">`
+      : link(file.src, file.name);
+  };
 
   const one = (kind: string, value: unknown): string => {
     const text = typeof value === 'object' ? '' : String(value);
@@ -107,31 +138,18 @@ export async function entryBody(
       case 'date_time':
         return escapeHtml(formatStoreTime(text, { timeZone: reading.timeZone, locale: reading.locale, withTime: true }) ?? '');
       case 'url':
-        return text === '' ? '' : link(text, text);
+        return text === '' ? '' : link(here(text), text);
       case 'link': {
         const { text: words, url } = value as { text?: unknown; url?: unknown };
         const href = typeof url === 'string' ? safeUrl(url) : '';
-        return href === '' ? '' : link(href, typeof words === 'string' && words !== '' ? words : href);
+        return href === '' ? '' : link(here(href), typeof words === 'string' && words !== '' ? words : href);
       }
       case 'rating': {
         const { value: given, scale_max: of } = value as { value?: unknown; scale_max?: unknown };
         return escapeHtml(`${String(given)}/${String(of)}`);
       }
-      case 'file_reference': {
-        const file = files.find(({ id }) => id === text);
-        if (!file) return '';
-        const size = file.width && file.height ? ` width="${file.width}" height="${file.height}"` : '';
-        return file.mimeType.startsWith('image/')
-          ? `<img src="${escapeHtml(file.src)}" alt="${escapeHtml(file.alt)}"${size} loading="lazy">`
-          : link(file.src, file.name);
-      }
-      case 'metaobject_reference': {
-        const other = entries.find(({ id }) => id === text);
-        if (!other) return '';
-        return other.url === null ? escapeHtml(other.name) : link(`${reading.prefix}${other.url}`, other.name);
-      }
       default:
-        return '';
+        return referred(kind, value);
     }
   };
   const draw = ({ key, type: kind }: { key: string; type: string }): string => {
@@ -139,8 +157,8 @@ export async function entryBody(
     if (kind === 'multi_line_text') return paragraphs(String(value));
     // Cleaned where it was read.
     if (kind === 'rich_text') return String(value);
-    if (!kind.startsWith('list.')) return wrapped('p', one(kind, value));
-    const items = (Array.isArray(value) ? value : []).map((item) => wrapped('li', one(kind.slice('list.'.length), item)));
+    if (!isListKind(kind)) return wrapped('p', one(kind, value));
+    const items = (Array.isArray(value) ? value : []).map((item) => wrapped('li', one(itemKind(kind), item)));
     return wrapped('ul', items.join(''));
   };
 
