@@ -15,7 +15,15 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
-import type { FilePageQuery, FileService, UsageKind } from '../application';
+import {
+  USAGE_KINDS,
+  receiveUpload,
+  type FilePageQuery,
+  type FileService,
+  type SpooledFile,
+  type UploadSpool,
+  type UsageKind,
+} from '../application';
 import {
   ALLOWED_MIME_TYPES,
   MAX_FILE_BYTES,
@@ -23,14 +31,23 @@ import {
   type FileSort,
   type FileStatus,
   type FocalPoint,
+  type UploadLimits,
 } from '../domain';
-import { readUpload } from './read-upload';
+
+/**
+ * No limit of the transport's own. Its refusal closes the connection under
+ * whatever is sent on it next, and cannot say which limit was passed;
+ * `receiveUpload` counts the bytes and can.
+ */
+const COUNTED_ON_ARRIVAL = Number.MAX_SAFE_INTEGER;
 
 export interface FilesServices {
   /** Per store, like every service here — one built outside a scope edits whichever store made it. */
   fileServiceFor(storeId: string): FileService;
   /** Whether this install can make sized copies, so a screen offers only what works. */
   readonly resizesImages?: boolean;
+  readonly limits: UploadLimits;
+  readonly spool: UploadSpool;
 }
 
 function badRequest(message: string): Error {
@@ -43,9 +60,7 @@ const isStatus = (value: unknown): value is FileStatus =>
 /** The orders the library may be read in, as the domain declares them. */
 const SORTS: readonly string[] = ['newest', 'oldest', 'name', 'name-desc', 'largest', 'smallest'] satisfies FileSort[];
 const KINDS: readonly string[] = ['image', 'video', 'document'];
-const USED_IN: readonly string[] = [
-  'any', 'none', 'post', 'page', 'policy', 'product', 'collection', 'theme', 'other',
-] satisfies (UsageKind | 'any' | 'none')[];
+const USED_IN: readonly string[] = ['any', 'none', ...USAGE_KINDS];
 
 /**
  * The narrowing an address asks for.
@@ -100,6 +115,16 @@ function focalPointFrom(value: unknown): FocalPoint | null {
 }
 
 export function filesController(services: FilesServices): ModuleController {
+  /** Received, used, and gone from the waiting place whatever became of it. */
+  const withUpload = async <T>(request: RouteRequest, use: (body: Buffer | SpooledFile) => Promise<T>): Promise<T> => {
+    const body = await receiveUpload(request.stream, services.limits, services.spool);
+    try {
+      return await use(body);
+    } finally {
+      if (!Buffer.isBuffer(body)) await body.discard();
+    }
+  };
+
   return controller('files', [
     {
       method: 'GET',
@@ -123,7 +148,7 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/limits',
       permission: 'files.read',
       handle: async (request: RouteRequest) => ({
-        maxBytes: MAX_FILE_BYTES,
+        ...services.limits,
         types: ALLOWED_MIME_TYPES,
         resizesImages: services.resizesImages === true,
         ...(await services.fileServiceFor(request.storeId).storageUsed()),
@@ -145,13 +170,15 @@ export function filesController(services: FilesServices): ModuleController {
       permission: 'files.write',
       status: 201,
       streams: true,
-      bodyLimit: MAX_FILE_BYTES,
+      bodyLimit: COUNTED_ON_ARRIVAL,
       handle: async (request: RouteRequest) =>
-        services.fileServiceFor(request.storeId).upload({
-          name: request.query.get('name') ?? '',
-          alt: request.query.get('alt') ?? undefined,
-          body: await readUpload(request.stream),
-        }),
+        withUpload(request, (body) =>
+          services.fileServiceFor(request.storeId).upload({
+            name: request.query.get('name') ?? '',
+            alt: request.query.get('alt') ?? undefined,
+            body,
+          }),
+        ),
     },
 
     {
@@ -159,15 +186,13 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/files/:id/content',
       permission: 'files.write',
       streams: true,
-      bodyLimit: MAX_FILE_BYTES,
+      bodyLimit: COUNTED_ON_ARRIVAL,
       handle: async (request: RouteRequest) =>
-        services
-          .fileServiceFor(request.storeId)
-          .replace(
-            String(request.params.id),
-            await readUpload(request.stream),
-            whole(request.query, 'version'),
-          ),
+        withUpload(request, (body) =>
+          services
+            .fileServiceFor(request.storeId)
+            .replace(String(request.params.id), body, whole(request.query, 'version')),
+        ),
     },
 
     {

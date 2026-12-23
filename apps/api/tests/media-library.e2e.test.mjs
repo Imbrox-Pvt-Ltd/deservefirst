@@ -18,8 +18,12 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { deflateSync, crc32 } from 'node:zlib';
 
+import { createRequire } from 'node:module';
+
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 import { skipNote } from './stack.mjs';
+
+const { createConnection } = createRequire(import.meta.url)('mysql2/promise');
 
 let BASE = null;
 let api = null;
@@ -35,7 +39,11 @@ before(async () => {
   outside = await realpath(await mkdtemp(join(tmpdir(), 'df-media-')));
   await mkdir(join(outside, 'data/files'), { recursive: true });
   for (const place of ['marker.txt', 'data/marker.txt']) await writeFile(join(outside, place), MARKER);
-  api = await startOwnApi('_media', { STORAGE_ROOT: join(outside, 'data/files') });
+  api = await startOwnApi('_media', {
+    STORAGE_ROOT: join(outside, 'data/files'),
+    STORAGE_SPOOL_DIR: join(outside, 'spool'),
+    STORAGE_MAX_VIDEO_BYTES: String(40 * 1024 * 1024),
+  });
   BASE = api.url;
 });
 after(async () => {
@@ -95,6 +103,16 @@ async function call(cookie, method, path, body) {
   });
   const envelope = await response.json();
   return { status: response.status, data: envelope.data, error: envelope.errors[0] };
+}
+
+/** Any other route, as store A's owner. */
+async function admin(method, path, body) {
+  const response = await fetch(`${BASE}/${V}${path}`, {
+    method, headers: { cookie: a, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const { data, errors } = await response.json();
+  assert.ok(response.ok, `${method} ${path}: ${JSON.stringify(errors)}`);
+  return data;
 }
 
 async function upload(name, body, cookie = a) {
@@ -270,15 +288,103 @@ describe('the media library over HTTP', { skip: !OWN_API_WANTED }, () => {
     assert.equal(stale.status, 409);
   });
 
-  test('a rename moves the address, and a stale save is a conflict', async () => {
+  test('a rename keeps the address, and a stale save is a conflict', async () => {
     const { data } = await upload('before.png', png(8, 8));
     const renamed = await call(a, 'PATCH', `/files/${data.id}`, { name: 'After', alt: 'A square', version: data.version });
     assert.deepEqual([renamed.data.name, renamed.data.alt], ['After.png', 'A square']);
-    assert.equal((await fetch(data.url)).status, 404);
-    assert.equal((await fetch(renamed.data.url)).status, 200);
+    assert.equal(renamed.data.url, data.url);
+    assert.equal((await fetch(data.url)).status, 200);
+    // An address written while a rename still moved it: same id, another name.
+    const other = data.url.replace('-before.png', '-older-name.png');
+    assert.notEqual(other, data.url);
+    assert.deepEqual(Buffer.from(await (await fetch(other)).arrayBuffer()), png(8, 8));
+    assert.equal((await fetch(other.replace(STORE_A, STORE_B))).status, 404);
     const stale = await call(a, 'PATCH', `/files/${data.id}`, { alt: 'lost', version: data.version });
     assert.deepEqual([stale.status, stale.error.reason], [409, 'files.error.conflict']);
     assert.equal((await call(a, 'GET', `/files/${data.id}`)).data.alt, 'A square');
+  });
+
+  test('a post keeps its picture through a rename and being chosen again, and the file stays in use', async () => {
+    const { data } = await upload('cover.png', png(12, 6));
+    const blog = await admin('POST', '/content/blogs', { title: `Rename probe ${Date.now()}` });
+    const post = await admin('POST', '/content/blog_posts', {
+      blogId: blog.id, title: `Rename probe ${Date.now()}`, image: { fileId: data.id, alt: '' },
+    });
+    const usedIn = async () =>
+      (await call(a, 'POST', '/usage', { ids: [data.id] })).data[0].usedIn.map((entry) => [entry.kind, entry.id]);
+    try {
+      await call(a, 'PATCH', `/files/${data.id}`, { name: 'cover-renamed' });
+      await call(a, 'PUT', `/files/${data.id}/content`, png(20, 10));
+      const { url: current } = (await call(a, 'GET', `/files/${data.id}`)).data;
+      const saved = await admin('PATCH', `/content/blog_posts/${post.id}`, { version: post.version, image: { fileId: data.id, alt: 'x' } });
+      assert.equal(saved.image.url, current, 'choosing it again takes the address it has now');
+      assert.equal((await fetch(saved.image.url)).status, 200);
+      assert.deepEqual(await usedIn(), [['post', post.id]]);
+      assert.ok(!(await call(a, 'GET', '/library?usedIn=none&query=cover-renamed')).data.items.length);
+    } finally {
+      await admin('DELETE', `/content/blog_posts/${post.id}`);
+      await admin('DELETE', `/content/blogs/${blog.id}`);
+    }
+    assert.deepEqual(await usedIn(), []);
+  });
+
+  test('a file named only by its id counts: a metaobject entry, a custom field, the sharing image', async () => {
+    const { data } = await upload('by-id.png', png(4, 4));
+    const spare = (await upload('by-id-spare.png', png(4, 4))).data;
+    const definition = await admin('POST', '/content/metaobject-definitions', {
+      type: `usage_probe_${Date.now()}`, name: 'Usage probe',
+      fields: [{ key: 'picture', name: 'Picture', type: 'file_reference', required: false }],
+    });
+    const entry = await admin('POST', '/content/metaobjects', { definitionId: definition.id, handle: `usage-${Date.now()}`, values: { picture: data.id } });
+    const page = await admin('POST', '/content/pages', { title: 'Custom field probe', body: '' });
+    const preferences = await admin('GET', '/storefront/preferences');
+    const sharing = async (fileId) => admin('PUT', '/storefront/preferences', {
+      socialImageFileId: fileId, expectedVersion: (await admin('GET', '/storefront/preferences')).version,
+    });
+    await sharing(data.id);
+    const connection = await createConnection(api.database);
+    try {
+      await connection.query(
+        "INSERT INTO pages_metafields (id, store_id, owner_id, namespace, metafield_key, value_type, value) VALUES (?, ?, ?, 'custom', 'p', 'file_reference', ?)",
+        [`probe-${page.id}`.slice(0, 64), STORE_A, page.id, data.id],
+      );
+      const [used, unused] = await Promise.all([data, spare].map(async ({ id }) => (await call(a, 'POST', '/usage', { ids: [id] })).data[0].usedIn));
+      assert.deepEqual(
+        used.map(({ kind, id, parentId }) => [kind, id, parentId]).sort(),
+        [['metaobject', entry.id, definition.id], ['page', page.id, null], ['preferences', STORE_A, null]],
+      );
+      assert.deepEqual(unused, []);
+      const names = async (query) => (await call(a, 'GET', `/library?query=by-id&${query}`)).data.items.map((file) => file.id);
+      assert.deepEqual(await names('usedIn=any'), [data.id]);
+      assert.deepEqual(await names('usedIn=metaobject'), [data.id]);
+      assert.deepEqual(await names('usedIn=none'), [spare.id]);
+    } finally {
+      await connection.query('DELETE FROM pages_metafields WHERE owner_id = ?', [page.id]);
+      await connection.query('DELETE FROM pages WHERE id = ?', [page.id]);
+      await connection.query('DELETE FROM metaobject_entries WHERE id = ?', [entry.id]);
+      await connection.end();
+      await sharing(preferences.socialImageFileId ?? null);
+    }
+    assert.deepEqual((await call(a, 'POST', '/usage', { ids: [data.id] })).data[0].usedIn, []);
+  });
+
+  test('a video over the ordinary limit is stored, played in parts, and stopped at its own limit', async () => {
+    const { maxBytes, maxVideoBytes } = (await call(a, 'GET', '/limits')).data;
+    assert.deepEqual([maxBytes, maxVideoBytes], [20 * 1024 * 1024, 40 * 1024 * 1024]);
+    const video = (megabytes) => {
+      const body = Buffer.alloc(megabytes * 1024 * 1024, 5);
+      body.write('\0\0\0\x18ftypisom', 'latin1');
+      return body;
+    };
+    const { status, data } = await upload('clip.mp4', video(30));
+    assert.deepEqual([status, data.mimeType, data.sizeBytes], [201, 'video/mp4', 30 * 1024 * 1024]);
+    const part = await fetch(data.url, { headers: { range: 'bytes=4-7' } });
+    assert.deepEqual([part.status, await part.text(), part.headers.get('content-range')], [206, 'ftyp', `bytes 4-7/${data.sizeBytes}`]);
+    assert.ok(Buffer.from(await (await fetch(data.url)).arrayBuffer()).equals(video(30)));
+    const swapped = await call(a, 'PUT', `/files/${data.id}/content`, video(25));
+    assert.deepEqual([swapped.status, swapped.data.sizeBytes], [200, 25 * 1024 * 1024]);
+    const over = await upload('long.mp4', video(41));
+    assert.equal(over.status === 413 || over.error.reason === 'files.error.tooLarge', true, JSON.stringify(over));
   });
 
   test('the library narrows, orders and counts', async () => {
