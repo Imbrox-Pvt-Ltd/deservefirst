@@ -85,6 +85,8 @@ export function RichTextEditor({
   const lastRange = useRef<Range | null>(null);
   /** Formatting asked for with nothing selected; the next typed text gets it. */
   const pending = useRef<Pending>({});
+  /** An input method is building a word: the caret moves, but nobody moved it. */
+  const composing = useRef(false);
   const image = useRef<HTMLImageElement | null>(null);
 
   const [state, setState] = useState<EditorState>(IDLE_STATE);
@@ -355,10 +357,19 @@ export function RichTextEditor({
       const { inputType, isComposing } = event as InputEvent;
       if (isComposing) return;
       if (inputType?.startsWith('delete') || inputType === 'insertParagraph') stripBrowserStyles(root);
+      if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+        // Formatting asked for on this line is still wanted on the next one.
+        lastRange.current = currentRange()?.cloneRange() ?? null;
+      }
       commit(inputType === 'insertText' || Boolean(inputType?.startsWith('delete')));
     };
 
+    const compose = () => {
+      composing.current = true;
+    };
+
     const composed = (event: CompositionEvent) => {
+      composing.current = false;
       const range = currentRange();
       const node = range?.startContainer;
       // An input method cannot be intercepted, so its text is marked afterwards.
@@ -384,18 +395,20 @@ export function RichTextEditor({
         before.startContainer === range.startContainer && before.startOffset === range.startOffset &&
         before.endContainer === range.endContainer && before.endOffset === range.endOffset;
       if (same) return;
-      pending.current = {};
+      if (!composing.current) pending.current = {};
       lastRange.current = range.cloneRange();
       refresh();
     };
 
     root.addEventListener('beforeinput', beforeInput);
     root.addEventListener('input', input);
+    root.addEventListener('compositionstart', compose);
     root.addEventListener('compositionend', composed);
     document.addEventListener('selectionchange', selectionChange);
     return () => {
       root.removeEventListener('beforeinput', beforeInput);
       root.removeEventListener('input', input);
+      root.removeEventListener('compositionstart', compose);
       root.removeEventListener('compositionend', composed);
       document.removeEventListener('selectionchange', selectionChange);
     };

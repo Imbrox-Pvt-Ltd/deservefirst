@@ -2,10 +2,13 @@
  * UI · kit/rich-text/serialise.ts
  * Between what is stored and what is edited.
  *
- * Two things differ. A video is an `<iframe>` in the store and a labelled block
+ * Three things differ. A video is an `<iframe>` in the store and a labelled block
  * here, because a live player swallows the clicks that would select it and
  * reloads on every undo. And the surface may hold an empty last paragraph to
- * type into, which is not content.
+ * type into, which is not content. And the surface shows every space there is,
+ * so that one typed at the end of a line, or first in a run of bold, is not
+ * lost: spaces a reader never sees are taken out on the way in, and a second
+ * space in a row is made one that lasts on the way out.
  *
  * Both directions run the server's own sanitiser with the server's own profile,
  * so what this emits is what the save keeps.
@@ -14,14 +17,64 @@
 
 import { sanitiseRichText } from '@deservefirst/contracts';
 
-import { EMBED_ATTRIBUTE, TAIL_ATTRIBUTE, isEmptyBlock } from './dom';
+import { EMBED_ATTRIBUTE, TAIL_ATTRIBUTE, isBlockLike, isEmptyBlock } from './dom';
 
 export const cleanBody = (html: string): string => sanitiseRichText(html, 'staffContent').html;
+
+/** Collapses white space as a page would show it: single, and none at the edge of a block. */
+function tidySpaces(root: Node): void {
+  /** The text the latest space ended, while nothing visible has followed it. */
+  let trailing: Text | null = null;
+  // The very start of a fragment is not an edge: it may be joining a sentence.
+  let swallow = false;
+
+  const edge = () => {
+    if (trailing) trailing.data = trailing.data.replace(/ $/, '');
+    trailing = null;
+    swallow = true;
+  };
+  const walk = (node: Node): void => {
+    if (node.nodeType === 3) {
+      const text = node as Text;
+      text.data = text.data.replace(/[ \t\r\n\f]+/g, ' ');
+      if (swallow) text.data = text.data.replace(/^ /, '');
+      if (text.data === '') return;
+      swallow = trailing !== null || text.data.endsWith(' ');
+      trailing = text.data.endsWith(' ') ? text : null;
+      return;
+    }
+    const element = node as Element;
+    if (element.tagName === 'PRE') return edge();
+    const breaks = isBlockLike(node) || element.tagName === 'BR';
+    if (breaks) edge();
+    if (element.tagName === 'IMG' || element.tagName === 'IFRAME') {
+      trailing = null;
+      swallow = false;
+      return;
+    }
+    for (const child of Array.from(node.childNodes)) walk(child);
+    if (breaks) edge();
+  };
+  walk(root);
+  root.normalize();
+}
+
+/** A page shows two spaces as one, so every second one is written as one that stays. */
+function keepSpaces(root: Element): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    if (text.data.includes('  ') && !text.parentElement?.closest('pre')) {
+      text.data = text.data.replace(/ {2}/g, ' \u00a0');
+    }
+  }
+}
 
 /** Stored markup as nodes the surface can hold. */
 export function toEditable(html: string, embedLabel: (title: string) => string): string {
   const template = document.createElement('template');
   template.innerHTML = cleanBody(html);
+  tidySpaces(template.content);
   for (const frame of Array.from(template.content.querySelectorAll('iframe'))) {
     const block = document.createElement('span');
     block.setAttribute(EMBED_ATTRIBUTE, frame.outerHTML);
@@ -46,6 +99,7 @@ export function fromEditable(root: HTMLElement): string {
   }
   // An editor nobody has typed in holds one empty paragraph. That is "no body".
   if (copy.children.length <= 1 && isEmptyBlock(copy) && !copy.querySelector('iframe')) return '';
+  keepSpaces(copy);
   return cleanBody(copy.innerHTML);
 }
 

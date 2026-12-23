@@ -39,7 +39,7 @@ export type ListTag = 'ul' | 'ol';
 
 const isElement = (node: Node | null): node is HTMLElement => node?.nodeType === 1;
 const isText = (node: Node | null): node is Text => node?.nodeType === 3;
-const isBlockLike = (node: Node | null): boolean =>
+export const isBlockLike = (node: Node | null): boolean =>
   isElement(node) && (BLOCK_TAGS.has(node.tagName) || STRUCTURE_TAGS.has(node.tagName));
 const isEmbed = (node: Node | null): boolean =>
   isElement(node) && node.hasAttribute(EMBED_ATTRIBUTE);
