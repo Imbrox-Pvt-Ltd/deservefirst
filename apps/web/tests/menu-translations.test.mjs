@@ -120,7 +120,7 @@ test('one language: a sentence, and the way to add another only for who may', as
   const { state } = shop();
   const single = { locales: ['fr-CA'], translatable: [], locale: null, entries: [] };
   await open(state.menu, single, { languagesUrl: '/store/shop/settings/general', readerLocale: 'fr' });
-  assert.match(text(), /menu\.translations\.none \{"language":"français canadien"\}/);
+  assert.match(text(), /menu\.translations\.none \{"language":"français \(Canada\)"\}/);
   assert.equal(one('Link').url, '/store/shop/settings/general');
   await leave();
   await open(state.menu, single);
