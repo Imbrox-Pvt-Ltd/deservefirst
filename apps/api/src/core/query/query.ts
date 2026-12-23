@@ -23,6 +23,7 @@
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
 import type { SqlDialect } from '../list-engine/dialect';
+import { againWhenUndone } from '../database/lost-lock';
 import { getRequestContext } from '../tenant-context';
 
 import { QueryAdapterError, TableQuery, type QueryRunner } from './builder';
@@ -224,6 +225,10 @@ export class Query {
    * runs the body against the same runner and says so: a caller relying on
    * rollback must be given a transactional runner, and pretending otherwise
    * would be worse than not offering the method.
+   *
+   * The body may run more than once: when the database undoes it to settle a
+   * deadlock, it is begun again. So nothing in it may reach past `tx`. An email,
+   * a webhook, a file or a cache waits for what this returns.
    */
   async transaction<T>(body: (tx: Query) => Promise<T>): Promise<T> {
     const transactional = this.runner as QueryRunner & {
@@ -245,18 +250,27 @@ export class Query {
       );
     }
 
-    const session = await transactional.begin();
-    const scoped = new Query(session, this.dialect, {
-      storeScopedTables: [...this.storeScoped],
-      organizationScopedTables: [...this.organizationScoped],
-      // Carried through: a transaction opened by a job belongs to the job's
-      // store, not to an ambient context the job does not have.
-      storeId: this.storeId,
-      organizationId: this.organizationId,
-    });
+    const open = async () => {
+      const session = await transactional.begin!();
+      const scoped = new Query(session, this.dialect, {
+        storeScopedTables: [...this.storeScoped],
+        organizationScopedTables: [...this.organizationScoped],
+        // Carried through: a transaction opened by a job belongs to the job's
+        // store, not to an ambient context the job does not have.
+        storeId: this.storeId,
+        organizationId: this.organizationId,
+      });
+      try {
+        return { session, result: await body(scoped) };
+      } catch (error) {
+        await session.rollback();
+        throw error;
+      }
+    };
 
+    // The commit is outside what is repeated: after it, the work may be done.
+    const { session, result } = await againWhenUndone(open);
     try {
-      const result = await body(scoped);
       await session.commit();
       return result;
     } catch (error) {
