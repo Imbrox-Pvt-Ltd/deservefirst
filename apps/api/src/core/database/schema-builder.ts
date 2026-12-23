@@ -258,6 +258,8 @@ export function buildToolkitDdl(dialect: SqlDialect, entity: EntityDeclaration):
   const long = mysql ? 'MEDIUMTEXT' : 'TEXT';
   const ts = mysql ? 'DATETIME(3)' : 'TIMESTAMPTZ';
   const json = mysql ? 'JSON' : 'JSONB';
+  // Postgres has a boolean, and will not take a number for one.
+  const no = mysql ? '0' : 'FALSE';
   const tables: TableDdl[] = [];
 
   const satellite = (
@@ -338,7 +340,7 @@ export function buildToolkitDdl(dialect: SqlDialect, entity: EntityDeclaration):
         `${quote('locale')} ${mysql ? 'VARCHAR(35)' : 'TEXT'} NOT NULL`,
         `${quote('value')} ${long} NOT NULL`,
         `${quote('status')} ${text} NOT NULL`,
-        `${quote('outdated')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT 0`,
+        `${quote('outdated')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT ${no}`,
       ],
       [
         {
@@ -358,8 +360,8 @@ export function buildToolkitDdl(dialect: SqlDialect, entity: EntityDeclaration):
         `${quote('description')} ${long} NULL`,
         `${quote('canonical_url')} ${mysql ? 'VARCHAR(1024)' : 'TEXT'} NULL`,
         `${quote('og_image_url')} ${mysql ? 'VARCHAR(1024)' : 'TEXT'} NULL`,
-        `${quote('no_index')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT 0`,
-        `${quote('no_follow')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT 0`,
+        `${quote('no_index')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT ${no}`,
+        `${quote('no_follow')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT ${no}`,
       ],
       [{ name: `uq_${entity.tableName}_seo`, columns: ['store_id', 'owner_id'], unique: true }],
     );
@@ -378,7 +380,7 @@ export function buildToolkitDdl(dialect: SqlDialect, entity: EntityDeclaration):
       `${quote('query')} ${long} NULL`,
       `${quote('sort')} ${text} NULL`,
       `${quote('columns')} ${json} NULL`,
-      `${quote('shared')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT 0`,
+      `${quote('shared')} ${mysql ? 'TINYINT(1)' : 'BOOLEAN'} NOT NULL DEFAULT ${no}`,
       `${quote('position')} ${mysql ? 'INT' : 'INTEGER'} NOT NULL DEFAULT 0`,
       `${quote('created_at')} ${ts} NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`,
     ];
