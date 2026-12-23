@@ -22,6 +22,7 @@ export * from './redirect-service';
 export * from './translated-data';
 export * from './surface-data';
 export * from './preferences-service';
+export * from './access-service';
 export * from './theme-preview';
 export * from './theme-library';
 export * from './default-theme';

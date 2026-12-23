@@ -30,7 +30,6 @@ export interface CommentPostSteps {
   readonly article: () => Promise<ArticleRow | null>;
   readonly locale: string;
   readonly host: string;
-  readonly refuse: (status: number, key: string, headers?: Record<string, string>) => Promise<StorefrontResponse>;
   /** The article page itself, optionally carrying what went wrong. */
   readonly render: (formState?: Record<string, unknown>) => Promise<StorefrontResponse>;
   /** Back to the article after a post that worked. */
@@ -52,7 +51,7 @@ export async function postComment(
   const say = (key: string, values?: Record<string, string | number>) =>
     shopperMessage(steps.locale, `storefront.comment.${key}`, values);
 
-  const failWith = async (errors: readonly { field: string; message: string }[]) => {
+  const failWith = async (errors: readonly { field: string; message: string }[], status = 422) => {
     const state = formStateFor(
       'new_comment',
       { author: fields.author ?? '', email: fields.email ?? '', body: fields.body ?? '' },
@@ -68,6 +67,7 @@ export async function postComment(
           ),
         },
       }),
+      status,
     );
   };
 
@@ -108,10 +108,15 @@ export async function postComment(
   if (steps.limit) {
     const decision = await steps.limit();
     if (!decision.allowed) {
-      return steps.refuse(429, 'storefront.error.tooMany', {
-        'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        'cache-control': 'no-store',
-      });
+      // On the post, with the comment still in the box: it was not stored.
+      const page = await failWith(
+        [{ field: 'form', message: shopperMessage(steps.locale, 'storefront.error.tooMany') }],
+        429,
+      );
+      return {
+        ...page,
+        headers: { ...page.headers, 'retry-after': String(Math.max(1, decision.retryAfterSeconds)) },
+      };
     }
   }
 
@@ -142,9 +147,9 @@ function uncached(page: StorefrontResponse): StorefrontResponse {
   return { ...page, headers: { ...page.headers, 'cache-control': 'no-store' }, cacheKey: null };
 }
 
-/** 422 for the page that carries the errors; a 404 or a redirect stays itself. */
-function asFailure(page: StorefrontResponse): StorefrontResponse {
-  if (page.status === 200) return uncached({ ...page, status: 422 });
+/** The failure's status for the page that carries it; a 404 or a redirect stays itself. */
+function asFailure(page: StorefrontResponse, status: number): StorefrontResponse {
+  if (page.status === 200) return uncached({ ...page, status });
   if (page.status >= 300 && page.status < 400) return uncached({ ...page, status: 303 });
   return uncached(page);
 }

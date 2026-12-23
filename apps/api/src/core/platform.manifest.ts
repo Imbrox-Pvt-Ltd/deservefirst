@@ -230,6 +230,44 @@ export const platformManifest: ModuleManifest = {
       ],
     },
     {
+      /**
+       * Email waiting to be delivered, and what became of it.
+       *
+       * Platform-scoped: a password reset belongs to a person, not a store.
+       * `sealedContent` is encrypted, because it holds a working link, and is
+       * emptied as soon as the message is finished with.
+       */
+      name: 'MailMessage',
+      tableName: 'mail_messages',
+      scope: 'platform',
+      toolkit: { ...OPERATOR_TOOLKIT, timeline: false, softDelete: false },
+      indexes: [
+        { name: 'due', fields: ['status', 'nextAttemptAt'] },
+        { name: 'claims', fields: ['status', 'claimedUntil'] },
+        { name: 'finished', fields: ['finishedAt'] },
+      ],
+      fields: [
+        { name: 'kind', type: 'string', filterable: true },
+        { name: 'recipient', type: 'string', required: true },
+        { name: 'sealedContent', type: 'text' },
+        { name: 'metadata', type: 'json' },
+        { name: 'status', type: 'enum', values: ['pending', 'sending', 'sent', 'failed'], filterable: true },
+        { name: 'attempts', type: 'integer' },
+        { name: 'nextAttemptAt', type: 'datetime', sortable: true },
+        // Who is sending it, and until when that is believed.
+        { name: 'claimToken', type: 'string' },
+        { name: 'claimedUntil', type: 'datetime' },
+        // Set just before the message itself goes out. After it, a crash
+        // leaves nobody knowing, so it is not sent again.
+        { name: 'bodyStartedAt', type: 'datetime' },
+        { name: 'errorCode', type: 'string', filterable: true },
+        { name: 'error', type: 'text' },
+        { name: 'responseStatus', type: 'integer' },
+        { name: 'expiresAt', type: 'datetime' },
+        { name: 'finishedAt', type: 'datetime', sortable: true },
+      ],
+    },
+    {
       name: 'PlatformSetting',
       tableName: 'platform_settings',
       scope: 'platform',

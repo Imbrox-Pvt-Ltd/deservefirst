@@ -24,10 +24,12 @@ function isAction(value: unknown): value is PageAction {
   return typeof value === 'object' && value !== null && 'content' in value;
 }
 
-function renderAction(action: PageAction, variant: 'primary' | 'secondary') {
+function renderAction(action: PageAction, variant: 'primary' | 'secondary', position = 0) {
   return (
     <Button
-      key={action.content}
+      // By place, not by label: a button that turns from Suspend into
+      // Reactivate is the same button, and keeps the focus that is on it.
+      key={position}
       variant={action.destructive ? 'critical' : variant}
       url={action.url}
       external={action.external}
@@ -166,8 +168,8 @@ export function Page({
             {primaryAction || secondaryActions ? (
               <InlineStack gap="200" wrap={false}>
                 {Array.isArray(secondaryActions)
-                  ? (secondaryActions as readonly PageAction[]).map((action) =>
-                      renderAction(action, 'secondary'),
+                  ? (secondaryActions as readonly PageAction[]).map((action, position) =>
+                      renderAction(action, 'secondary', position),
                     )
                   : (secondaryActions as ReactNode)}
                 {isAction(primaryAction)

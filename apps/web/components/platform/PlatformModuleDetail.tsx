@@ -39,6 +39,7 @@ import {
   type ReleaseFailure,
   type StorePage,
 } from '../../app/actions/platform-modules';
+import { unansweredKey } from '../../lib/content-attempt';
 import type { ModuleHistoryResult } from '../../app/actions/platform-module-history';
 import { nameModules, releaseImpact } from '../../lib/module-release';
 import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
@@ -200,10 +201,15 @@ export function PlatformModuleDetail({
         remove: listEdited ? removed.map((store) => store.storeId) : [],
       });
     } catch (failure) {
-      // The request never came back, so whether it was applied is unknown. The
-      // edits stay on the page and the refresh below shows what the server has.
-      const message = failure instanceof Error ? failure.message : 'error.unknown';
-      result = { ok: false, error: { message }, storesSaved: false, conflict: false, version: base.version };
+      // The request never came back, so whether it was applied is unknown. If it
+      // was, saving again is refused as somebody else's change and says so.
+      result = {
+        ok: false,
+        error: { message: unansweredKey(failure) },
+        storesSaved: false,
+        conflict: false,
+        version: base.version,
+      };
     }
     setConfirming(false);
 
@@ -236,6 +242,9 @@ export function PlatformModuleDetail({
         error: nameModules(result.error, new Map(modules.map((entry) => [entry.moduleId, entry.label]))),
         storesSaved: result.storesSaved,
       });
+      // Not refreshed either: with no network the router gives up and loads the
+      // address again, and everything typed here goes with the page.
+      return;
     }
     router.refresh();
   });

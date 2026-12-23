@@ -19,7 +19,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 
 import { saveOnlineStorePreferences } from '../app/actions/online-store-preferences';
 
@@ -41,12 +41,15 @@ export interface OnlineStorePreferencesProps {
   };
   /** Pictures from the store's own library that sharing services can draw. */
   readonly images: readonly { readonly id: string; readonly name: string; readonly url: string }[];
+  /** Who can see the store, drawn first. It saves by itself. */
+  readonly access?: ReactNode;
 }
 
 export function OnlineStorePreferences({
   handle,
   preferences,
   images,
+  access,
 }: OnlineStorePreferencesProps) {
   const t = useTranslate();
   const router = useRouter();
@@ -100,6 +103,8 @@ export function OnlineStorePreferences({
             <Text as="p">{notice.text}</Text>
           </Banner>
         ) : null}
+
+        {access}
 
         <Card>
           <BlockStack gap="300">

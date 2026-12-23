@@ -324,7 +324,7 @@ export function RedirectList({
                   plural: t('redirect.resource.plural'),
                 }}
                 itemCount={redirects.length}
-                totalCount={pageInfo?.totalCount}
+                total={pageInfo?.totalCount === undefined ? undefined : String(pageInfo.totalCount)}
                 selectedItemsCount={selection.selectedResources.length}
                 onSelectionChange={selection.handleSelectionChange}
                 promotedBulkActions={[

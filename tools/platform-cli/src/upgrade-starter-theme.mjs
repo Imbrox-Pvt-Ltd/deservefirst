@@ -58,7 +58,7 @@ export const SHIPPED = {
   'templates/index.liquid': ['30c75b4c5d5d400a5c273deaedba13cb05d8cad2', '544be4dfa9d76efa43e52ef59cfcf77858d5eb3c'],
   'templates/list-collections.liquid': ['d95963d79dc228451012481740bd2154f777905f'],
   'templates/page.liquid': ['dbd27e3716a05c2f20b1fe384c5a7c3e35062ebf', '4d8494bc01023a40e06cb7d48527790342aa000e'],
-  'templates/password.liquid': ['dae76ea992d177fba18f95b3eaa41dc9f7fef2e4'],
+  'templates/password.liquid': ['dae76ea992d177fba18f95b3eaa41dc9f7fef2e4', '40feee02791fea3ae8f802e2cad4371b57d1bb13'],
   'templates/product.liquid': ['f225c6bdb3454450321d62664d662f6955520746'],
   'templates/search.liquid': ['25a6526c14a1cd08881c7ffcb651d52e05634a41', '849fb20670a4c9285faf9e5b40a1bc1015e4cb2e'],
 };

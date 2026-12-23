@@ -286,6 +286,60 @@ export const FR: Catalogue = {
   'preferences.error.imageMissing': 'Cette image ne se trouve plus dans vos fichiers.',
   'preferences.error.imageNotImage': 'Choisissez une image JPEG, PNG, GIF ou WebP.',
 
+  // Boutique en ligne > Préférences : qui peut voir la boutique.
+  'access.heading': 'Accès à la boutique',
+  'access.state.open': 'Publique',
+  'access.state.private': 'Privée',
+  'access.now.open':
+    'Tout le monde peut voir les pages et les articles que vous avez publiés, et les moteurs de recherche peuvent les référencer.',
+  'access.now.password':
+    'Seules les personnes qui ont le mot de passe peuvent voir votre boutique. Les autres trouvent une page de mot de passe à chaque adresse.',
+  'access.now.noPassword':
+    'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
+  'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
+  'access.also.private':
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.open': 'Ouvrir la boutique',
+  'access.close': 'Rendre privée',
+  'access.save': 'Enregistrer le mot de passe et le message',
+  'access.password.set': 'Mot de passe',
+  'access.password.change': 'Nouveau mot de passe',
+  'access.password.help':
+    '6 caractères au minimum. Vous le partagez avec vos visiteurs : n’utilisez pas celui de votre compte.',
+  'access.password.changeHelp':
+    'Un mot de passe est défini. Si vous le changez, les personnes qui utilisaient l’ancien devront saisir le nouveau.',
+  'access.password.remove': 'Supprimer le mot de passe',
+  'access.message.label': 'Message à vos visiteurs',
+  'access.message.help':
+    'Affiché sur la page de mot de passe. Laissez le champ vide pour ne rien afficher.',
+  'access.confirm.open.title': 'Ouvrir votre boutique ?',
+  'access.confirm.open.body':
+    'Tout le monde pourra voir, dès maintenant, les pages et les articles que vous avez publiés.',
+  'access.confirm.open.action': 'Ouvrir la boutique',
+  'access.confirm.private.title': 'Rendre votre boutique privée ?',
+  'access.confirm.private.body':
+    'Dès maintenant, les visiteurs verront une page de mot de passe à chaque adresse. Des pages peuvent disparaître des résultats de recherche tant que la boutique est privée.',
+  'access.confirm.private.noPassword':
+    'Dès maintenant, les visiteurs verront une page de mot de passe à chaque adresse. Aucun mot de passe n’est défini : personne ne pourra entrer.',
+  'access.confirm.private.action': 'Rendre privée',
+  'access.confirm.removePassword.title': 'Supprimer le mot de passe ?',
+  'access.confirm.removePassword.body':
+    'Tant que votre boutique est privée, personne ne pourra entrer, y compris les personnes qui la visitent en ce moment.',
+  'access.confirm.removePassword.action': 'Supprimer le mot de passe',
+  'access.done.open': 'Votre boutique est ouverte.',
+  'access.done.private': 'Votre boutique est privée.',
+  'access.done.removePassword': 'Le mot de passe a été supprimé.',
+  'access.banner.title': 'Votre boutique est privée',
+  'access.banner.password': 'Les visiteurs ont besoin du mot de passe pour la voir.',
+  'access.banner.noPassword': 'Personne ne peut encore la visiter.',
+  'access.banner.manage': 'Ouvrir votre boutique',
+  'access.error.state': 'Choisissez privée ou ouverte.',
+  'access.error.passwordShort': 'Utilisez un mot de passe d’au moins {min} caractères.',
+  'access.error.passwordLong': 'Limitez le mot de passe à {max} caractères.',
+  'access.error.messageLong': 'Limitez le message à {max} caractères.',
+  'access.error.changed':
+    'Quelqu’un d’autre a modifié l’accès à la boutique pendant que vous aviez cette page ouverte. Rechargez-la pour voir sa version.',
+
   /** Pourquoi une règle ne mène plus nulle part (**B41-003**). */
   'redirect.stale.productMissing': 'Aucun produit publié avec cet identifiant.',
   'redirect.stale.collectionMissing': 'Aucune collection publiée avec cet identifiant.',
@@ -398,6 +452,7 @@ export const FR: Catalogue = {
   'error.page.installApp': 'Installer l’application',
   'error.page.themeEditor': 'Éditeur de thème',
   'error.resource.app': 'cette application',
+  'error.resource.apps': 'vos applications',
   'error.resource.appLog': 'le journal de cette application',
   'error.resource.appApiHealth': 'l’état de l’API de cette application',
   'error.resource.appFunctions': 'les fonctions de cette application',
@@ -678,6 +733,10 @@ export const FR: Catalogue = {
   'banner.create.opening': 'Ouverture de l’éditeur…',
   'banner.email.confirm': 'Confirmez votre adresse courriel',
   'banner.email.sent': 'Confirmation envoyée',
+  'banner.email.sent.body': 'Consultez {email}. Le lien fonctionne pendant 24 heures.',
+  'banner.email.resend': 'Renvoyer la confirmation',
+  'banner.email.sending': 'Envoi…',
+  'banner.email.failed': 'Le courriel n’a pas pu être envoyé. Réessayez dans un instant.',
 
   /**
    * La ligne sous le titre, sur les mêmes écrans (**B73-003**).
@@ -2379,7 +2438,7 @@ export const FR: Catalogue = {
   'organization.invitations.empty': 'Aucune invitation en attente.',
   'organization.invitations.role': 'Peut agir en tant que',
   'organization.invitations.sent.body':
-    'Nous avons écrit à {email}. Cette personne apparaîtra parmi vos collègues dès qu’elle aura accepté.',
+    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, l’invitation est retirée.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
   'organization.invitations.noRoles':
     'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',
@@ -2865,6 +2924,8 @@ export const FR: Catalogue = {
   'access.notHere.untitled': 'Cette page',
   'access.notHere.body': 'Cette fonctionnalité n’est pas activée pour cette boutique. Vos données sont conservées, et la page fonctionnera de nouveau si la fonctionnalité est activée.',
   'access.notHere.home': 'Aller à l’accueil',
+  'access.off.title': '{title} : non disponible pour le moment',
+  'access.off.body': 'Cette fonctionnalité est désactivée sur la plateforme. Vos données sont conservées, et la page fonctionnera de nouveau si la fonctionnalité est activée.',
   'chrome.openMenu': 'Ouvrir le menu',
   'chrome.closeMenu': 'Fermer le menu',
   'search.none.title': 'Aucun résultat pour « {term} »',
@@ -3006,9 +3067,6 @@ export const FR: Catalogue = {
   'platform.column.created': 'Création',
   'platform.column.user': 'Utilisateur',
   'platform.column.action': 'Action',
-  'platform.column.module': 'Module',
-  'platform.column.availability': 'Disponibilité',
-  'platform.column.decidedBy': 'Décidé par',
   'platform.storeStatus.active': 'Active',
   'platform.storeStatus.paused': 'Suspendue',
   'platform.storeStatus.closed': 'Fermée',
@@ -3021,14 +3079,35 @@ export const FR: Catalogue = {
   'platform.domainStatus.pending': 'En attente',
   'platform.domainStatus.failed': 'Échec',
   'platform.domain.primary': 'Principal',
-  'platform.module.on': 'Activé',
-  'platform.module.off': 'Désactivé',
   'platform.decidedBy.platform': 'Plateforme',
   'platform.decidedBy.store': 'Boutique',
   'platform.decidedBy.plan': 'Forfait',
   'platform.decidedBy.default': 'Par défaut',
   'platform.decidedBy.undecided': 'Jamais décidé',
   'platform.stores.modules': 'Modules',
+  'platform.stores.module.on': 'Activé pour cette boutique',
+  'platform.stores.module.off': 'Désactivé pour cette boutique',
+  'platform.stores.module.decidedBy': 'Décidé par : {who}',
+  'platform.stores.module.public':
+    'Toutes les boutiques l’ont ; il ne peut donc pas être retiré ici à une seule. Pour cela, réservez-le d’abord aux boutiques choisies.',
+  'platform.stores.module.offEverywhere':
+    'Désactivé pour toutes les boutiques ; il ne peut donc pas être donné ici à une seule. Pour cela, réservez-le d’abord aux boutiques choisies.',
+  'platform.stores.module.undecided':
+    'Personne ne l’a encore diffusé. Pour le donner à cette boutique, réservez-le d’abord aux boutiques choisies.',
+  'platform.stores.module.listed': 'Réservé aux boutiques choisies, dont celle-ci.',
+  'platform.stores.module.notListed': 'Réservé aux boutiques choisies. Celle-ci n’en fait pas partie.',
+  'platform.stores.module.waiting': 'Cette boutique est sur sa liste et l’aura dès qu’il sera ouvert aux boutiques choisies.',
+  'platform.stores.module.changeRelease': 'Modifier la diffusion de {module}',
+  'platform.stores.module.give': 'Donner l’accès',
+  'platform.stores.module.give.name': 'Donner à {store} l’accès à {module}',
+  'platform.stores.module.given': '{store} a maintenant accès à {module}.',
+  'platform.stores.module.remove': 'Retirer l’accès',
+  'platform.stores.module.remove.name': 'Retirer à {store} l’accès à {module}',
+  'platform.stores.module.remove.title': 'Retirer {module} à {store} ?',
+  'platform.stores.module.remove.body':
+    '{store} perd l’accès à {module} dès maintenant : les écrans d’administration et ce qui s’affiche dans la boutique en ligne. Les données restent, et les autres boutiques gardent leur accès.',
+  'platform.stores.module.taken': '{store} n’a plus accès à {module}.',
+  'platform.stores.module.conflict': 'Rien n’a changé pour cette boutique. Chargez l’état actuel pour voir la modification, puis réessayez.',
   'platform.stores.summary': 'Résumé',
   'platform.stores.owner': 'Propriétaire',
   'platform.stores.noOwner': 'Aucun propriétaire actif',
@@ -3040,6 +3119,8 @@ export const FR: Catalogue = {
   'platform.stores.history.empty': 'Aucun opérateur n’a modifié cette boutique.',
   'platform.stores.history.by': '{actor}, {at} UTC',
   'platform.stores.suspendedBanner': 'Cette boutique est suspendue',
+  'platform.stores.notFound.body': 'Vérifiez l’adresse, ou cherchez la boutique dans la liste.',
+  'platform.stores.notFound.action': 'Voir toutes les boutiques',
   'platform.stores.noReason': 'Aucun motif n’a été consigné.',
   'platform.action.store.suspended': 'Suspendue',
   'platform.action.store.reactivated': 'Réactivée',
@@ -3309,6 +3390,8 @@ export const FR: Catalogue = {
   'platform.modules.fixed': 'Ce module ne peut pas être modifié.',
   'platform.modules.fixed.noReason':
     'La plateforme en a besoin pour fonctionner et pour réactiver les autres modules.',
+  'platform.moduleFixed.platform': 'C’est ce module qui active et désactive les autres.',
+  'platform.moduleFixed.auth': 'Sans lui, personne ne pourrait se connecter, même pour le réactiver.',
   'platform.modules.reach.off': 'Aucune boutique',
   'platform.modules.reach.public': 'Toutes les boutiques',
   'platform.modules.stores.one': '1 boutique',

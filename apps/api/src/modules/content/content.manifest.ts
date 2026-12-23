@@ -118,6 +118,8 @@ export const contentManifest: ModuleManifest = {
       tableName: 'menus',
       // No SEO: a menu is navigation, not a page anybody lands on.
       toolkit: { metafields: false, seo: false, importExport: false },
+      // And the label of every item, each under its own id.
+      translatableFields: ['title'],
     },
     {
       name: 'Blog',

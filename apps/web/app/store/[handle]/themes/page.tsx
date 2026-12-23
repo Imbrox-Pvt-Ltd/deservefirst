@@ -10,15 +10,34 @@
  */
 
 import { ErrorState } from '../../../../components/ErrorState';
+import { PrivateStoreBanner } from '../../../../components/PrivateStoreBanner';
 import { ThemeLibrary, type ThemeDto } from '../../../../components/ThemeLibrary';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { readStoreAccess } from '../../../../lib/store-access';
+import { currentSession } from '../../../../lib/stores';
 
 export default async function ThemesPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
-    const response = await apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes');
-    return <ThemeLibrary handle={handle} themes={response.data.themes} />;
+    const [response, session, access] = await Promise.all([
+      apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes'),
+      currentSession().catch(() => null),
+      readStoreAccess(),
+    ]);
+    return (
+      <ThemeLibrary
+        handle={handle}
+        themes={response.data.themes}
+        privacy={
+          <PrivateStoreBanner
+            handle={handle}
+            access={access}
+            canManage={session?.permissions.includes('store.preferences.manage') ?? false}
+          />
+        }
+      />
+    );
   } catch (error) {
     return (
       <ErrorState

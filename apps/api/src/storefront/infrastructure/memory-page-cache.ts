@@ -20,6 +20,11 @@ export interface MemoryPageCacheOptions {
   readonly now?: () => number;
 }
 
+/** The body and its compressed parts, which are kept beside it. */
+function sizeOf(page: CachedPage): number {
+  return (page.squeezed?.parts ?? []).reduce((sum, part) => sum + part.length, page.body.length);
+}
+
 export class MemoryPageCache implements PageCache {
   /**
    * Insertion-ordered, which is what makes eviction cheap.
@@ -31,6 +36,8 @@ export class MemoryPageCache implements PageCache {
    */
   private readonly entries = new Map<string, CachedPage>();
   private readonly epochs = new Map<string, number>();
+  /** Added to every store's epoch, so clearing them all is one step. */
+  private sharedEpoch = 0;
   private bytes = 0;
   private hits = 0;
   private misses = 0;
@@ -55,7 +62,7 @@ export class MemoryPageCache implements PageCache {
       // asks for costs nothing to leave, and a timer over a large map is work
       // done for entries that will never be read again.
       this.entries.delete(key);
-      this.bytes -= entry.body.length;
+      this.bytes -= sizeOf(entry);
       this.misses++;
       return null;
     }
@@ -69,10 +76,10 @@ export class MemoryPageCache implements PageCache {
 
   async set(key: string, page: CachedPage): Promise<void> {
     const existing = this.entries.get(key);
-    if (existing) this.bytes -= existing.body.length;
+    if (existing) this.bytes -= sizeOf(existing);
 
     this.entries.set(key, page);
-    this.bytes += page.body.length;
+    this.bytes += sizeOf(page);
 
     /**
      * Evict oldest-first until under the ceiling.
@@ -85,7 +92,7 @@ export class MemoryPageCache implements PageCache {
       const oldest = this.entries.keys().next().value as string;
       const evicted = this.entries.get(oldest);
       this.entries.delete(oldest);
-      if (evicted) this.bytes -= evicted.body.length;
+      if (evicted) this.bytes -= sizeOf(evicted);
     }
   }
 
@@ -98,11 +105,15 @@ export class MemoryPageCache implements PageCache {
    * a merchant is waiting to see their change.
    */
   async invalidateStore(storeId: string): Promise<void> {
-    this.epochs.set(storeId, this.epochFor(storeId) + 1);
+    this.epochs.set(storeId, (this.epochs.get(storeId) ?? 0) + 1);
+  }
+
+  async invalidateAll(): Promise<void> {
+    this.sharedEpoch += 1;
   }
 
   epochFor(storeId: string): number {
-    return this.epochs.get(storeId) ?? 0;
+    return this.sharedEpoch + (this.epochs.get(storeId) ?? 0);
   }
 
   stats(): { entries: number; bytes: number; hits: number; misses: number } {

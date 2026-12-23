@@ -10,7 +10,7 @@
  * Layer: web.
  */
 
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState, useTransition, type ReactNode } from 'react';
 
 import {
   Badge,
@@ -52,8 +52,9 @@ export interface ThemeDto {
 
 export interface ThemeLibraryProps {
   readonly handle: string;
-  /** The reader's language, so a date is written the way they write one. */
   readonly themes: readonly ThemeDto[];
+  /** Said first while visitors cannot see any of these themes. */
+  readonly privacy?: ReactNode;
 }
 
 /** The server refuses the same size; checking here saves a long upload. */
@@ -69,7 +70,7 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
   const t = useTranslate();
   const when = useStoreTime();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -263,6 +264,7 @@ export function ThemeLibrary({ handle, themes }: ThemeLibraryProps) {
   return (
     <Page title={t('themes.title')} subtitle={t('themes.library.subtitle')}>
       <BlockStack gap="500">
+        {privacy}
         {notice ? (
           <Banner tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
             <BlockStack gap="150">

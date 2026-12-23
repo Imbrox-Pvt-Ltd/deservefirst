@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { act, all, element, mount, one, source } from './mount.mjs';
 
-const { ContextualSaveBar } = source('../../packages/ui/src/kit/ContextualSaveBar.tsx');
+const { ContextualSaveBar } = source('../../packages/ui/src/kit/ContextualSaveBar.tsx', { alone: true });
 
 test('Discard does nothing until it is confirmed', async () => {
   let discarded = 0;

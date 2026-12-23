@@ -110,9 +110,9 @@ Also answers to, for themes written elsewhere:
 
 ## `form`
 
-17 implemented, 0 pending.
+18 implemented, 0 pending.
 
-`id`, `errors`, `type`, `posted_successfully`, `email`, `first_name`, `last_name`, `body`, `author`, `company`, `address1`, `address2`, `city`, `province`, `zip`, `country`, `phone`
+`id`, `errors`, `type`, `posted_successfully`, `email`, `name`, `first_name`, `last_name`, `body`, `author`, `company`, `address1`, `address2`, `city`, `province`, `zip`, `country`, `phone`
 
 ## `image`
 
@@ -275,9 +275,9 @@ Also answers to, for themes written elsewhere:
 
 ## `shop`
 
-24 implemented, 2 pending.
+25 implemented, 2 pending.
 
-`id`, `name`, `description`, `domain`, `permanent_domain`, `url`, `secure_url`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `products_count`, `collections_count`, `types`, `vendors`
+`id`, `name`, `description`, `password_message`, `domain`, `permanent_domain`, `url`, `secure_url`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `products_count`, `collections_count`, `types`, `vendors`
 
 | Pending | Why |
 | --- | --- |

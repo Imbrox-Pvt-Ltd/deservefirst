@@ -101,12 +101,15 @@ export class ModuleStateError extends Error {
  * The modules behind a hand-registered route, by its path under the version.
  *
  * Only routes no controller owns are listed; a controller's module id already
- * gates its own. Operator routes under `/platform` are deliberately absent:
+ * gates its own. A partner's app routes answer for two modules: `apps` holds
+ * the records and `developer` is the dashboard they are built from, so either
+ * switch closes them. `distribution` has no API route, only screens: the
+ * partner's module list is what closes those. Operator routes under `/platform` are deliberately absent:
  * they are how a module is turned back on.
  */
 export function modulesBehind(path: string): readonly string[] {
-  if (/^\/partners\/[^/]+\/apps\/[^/]+\/functions(\/|$)/.test(path)) return ['apps', 'functions'];
-  if (/^\/partners\/[^/]+\/(apps|versions)(\/|$)/.test(path)) return ['apps'];
+  if (/^\/partners\/[^/]+\/apps\/[^/]+\/functions(\/|$)/.test(path)) return ['apps', 'developer', 'functions'];
+  if (/^\/partners\/[^/]+\/(apps|versions)(\/|$)/.test(path)) return ['apps', 'developer'];
   if (/^\/(oauth|apps)\//.test(path)) return ['apps'];
   if (/^\/functions\//.test(path)) return ['functions'];
   if (/^\/billing\//.test(path)) return ['billing', 'apps'];

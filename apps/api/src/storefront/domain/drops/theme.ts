@@ -157,6 +157,7 @@ export const formDrop = defineDrop<FormState>('form', {
    * address.
    */
   email: (form) => (form.fields?.email as string | undefined) ?? '',
+  name: (form) => (form.fields?.name as string | undefined) ?? '',
   first_name: (form) => (form.fields?.first_name as string | undefined) ?? '',
   last_name: (form) => (form.fields?.last_name as string | undefined) ?? '',
   body: (form) => (form.fields?.body as string | undefined) ?? '',

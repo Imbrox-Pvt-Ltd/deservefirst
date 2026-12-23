@@ -29,5 +29,10 @@
       "previous": "Previous comments",
       "next": "More comments"
     }
+  },
+  "password": {
+    "notice": "This store is not open yet.",
+    "label": "Password",
+    "submit": "Enter"
   }
 }

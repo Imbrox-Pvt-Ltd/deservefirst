@@ -95,6 +95,11 @@ export async function listModuleStates(root, { url } = {}) {
         'WHERE `deleted_at` IS NULL AND (`enabled` IS NOT NULL OR `release_state` IS NOT NULL)',
     );
     const decided = new Map(rows.map((row) => [row.handle, row]));
+    const [counts] = await pool.query(
+      'SELECT g.`module_id`, COUNT(*) AS n FROM `platform_module_stores` g ' +
+        'JOIN `stores` s ON s.`id` = g.`store_id` AND s.`deleted_at` IS NULL GROUP BY g.`module_id`',
+    );
+    const listed = new Map(counts.map((row) => [row.module_id, Number(row.n)]));
 
     // A module with no row has had no decision made about it, and is what its
     // manifest starts it as.
@@ -104,11 +109,21 @@ export async function listModuleStates(root, { url } = {}) {
         moduleId,
         // `selected` is on for some stores, so it is not reported as disabled.
         enabled: row ? Boolean(row.enabled) || row.release_state === 'selected' : initialRelease === 'public',
+        releaseState: row?.release_state ?? ((row ? row.enabled : initialRelease === 'public') ? 'public' : 'off'),
         decided: Boolean(row),
-        reason: row?.reason ?? null,
+        // "Enabled" beside a module that three stores have reads as everybody's.
+        reason:
+          row?.release_state === 'selected'
+            ? [selectedTo(listed.get(moduleId) ?? 0), row.reason].filter(Boolean).join(' ')
+            : (row?.reason ?? null),
       };
     });
   } finally {
     await pool.end();
   }
 }
+
+const selectedTo = (stores) =>
+  stores === 0
+    ? 'For selected stores only, and none is selected.'
+    : `For ${stores} selected ${stores === 1 ? 'store' : 'stores'} only; off for every other.`;

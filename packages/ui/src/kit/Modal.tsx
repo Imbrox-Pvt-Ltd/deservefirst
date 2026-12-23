@@ -21,7 +21,7 @@
  * Layer: ui.
  */
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Button } from './Button';
 import { color } from '../system/colors';
@@ -71,6 +71,20 @@ export function Modal({
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  /**
+   * Closed before it is taken off the page, because closing is what gives focus
+   * back to the control that opened it. A caller that stops rendering an open
+   * dialog, instead of passing `open={false}`, used to leave a keyboard at the
+   * top of the document. A layout effect's cleanup runs while the element is
+   * still attached; an ordinary effect's runs after, when closing does nothing.
+   */
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;

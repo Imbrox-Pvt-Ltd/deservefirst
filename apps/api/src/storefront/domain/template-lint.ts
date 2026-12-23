@@ -130,7 +130,7 @@ const RULES: readonly Rule[] = [
  * `<script>…` runs for every visitor. Only names that always hold plain text
  * are reported: a body or a description is markup on purpose.
  */
-const PLAIN_TEXT = /(?:^|\.)(?:\w*title|name|author|vendor|terms|excerpt|alt|tag|path)$/;
+const PLAIN_TEXT = /(?:^|\.)(?:\w*title|name|author|vendor|terms|summary|alt|tag|path)$/;
 const ESCAPES = /\|\s*(?:escape|escape_once|h|url_encode|url_escape|url_param_escape|cgi_escape|handle|handleize|json|link_to|img_tag|image_tag)\b/;
 /** Objects whose fields the platform or the theme itself writes. */
 const OURS = /^(?:template|request\.page|routes|paginate|part|forloop|section|block)\b(?!\.settings)/;

@@ -76,10 +76,9 @@ export function useStoreSearch(
     let result: StorePageResult;
     try {
       result = await load(wanted, more ? page.after : null);
-    } catch (failure) {
+    } catch {
       // The action itself could not be reached, which rejects rather than returns.
-      const message = failure instanceof Error ? failure.message : 'error.unknown';
-      result = { ok: false, error: { message } };
+      result = { ok: false, error: { message: 'error.unreachable' } };
     }
     if (turn !== newest.current) return;
     setLoading(false);

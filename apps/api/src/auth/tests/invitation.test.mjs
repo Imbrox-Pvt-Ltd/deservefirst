@@ -44,8 +44,9 @@ const build = (over = {}) => {
   const mailer = {
     assertEnabled() {},
     send: async (message) => {
+      if (over.sendFails) throw new Error('the queue is not there');
       state.sent.push(message);
-      return { status: over.deliveryStatus ?? 'sent' };
+      return { status: 'queued' };
     },
   };
 
@@ -127,6 +128,7 @@ const build = (over = {}) => {
     },
     setPassword: async (userId, hash) => state.passwords.set(userId, hash),
     emailOf: async (userId) => state.users.find((user) => user.id === userId)?.email ?? null,
+    localeOf: async (userId) => state.users.find((user) => user.id === userId)?.locale ?? null,
     ...over.ports,
   };
 
@@ -156,7 +158,7 @@ test('inviting someone new emails a link and leaves them pending, not a member',
 });
 
 test('a failed send invites nobody — no pending row is left looking successful', async () => {
-  const { service, state } = build({ deliveryStatus: 'failed' });
+  const { service, state } = build({ sendFails: true });
 
   await assert.rejects(
     () =>
@@ -171,6 +173,28 @@ test('a failed send invites nobody — no pending row is left looking successful
 
   const left = state.memberships.filter((m) => m.status === 'pending');
   assert.equal(left.length, 0, 'a Pending badge with no email sent is the half-invite R5 forbids');
+});
+
+test('an address refused later withdraws the invitation, unless it was answered', async () => {
+  const { service, state } = build();
+  const input = { organizationId: 'org-1', email: 'new@acme.test', roleId: 'role-staff', invitedBy: 'u-existing' };
+  const { membershipId } = await service.invite(input);
+  assert.equal(state.sent[0].metadata.membershipId, membershipId, 'the queue must be able to say which');
+
+  await service.emailFailed('org-1', membershipId);
+  const membership = state.memberships.find((m) => m.id === membershipId);
+  assert.equal(membership.status, 'revoked');
+
+  membership.status = 'active';
+  await service.emailFailed('org-1', membershipId);
+  assert.equal(membership.status, 'active');
+});
+
+test('somebody new is written to in the language of whoever invited them', async () => {
+  const { service, state } = build();
+  state.users[0].locale = 'fr-CA';
+  await service.invite({ organizationId: 'org-1', email: 'new@acme.test', roleId: 'role-staff', invitedBy: 'u-existing' });
+  assert.match(state.sent[0].subject, /vous invite à rejoindre Acme Group/);
 });
 
 test('a role from another organization cannot be assigned', async () => {
