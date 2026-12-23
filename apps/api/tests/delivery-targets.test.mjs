@@ -24,9 +24,9 @@ test('an https target still has to be https', () => {
     () => assertTargetValid({ kind: 'https', url: 'http://a.test/hook' }),
     /must use https/,
   );
-  assert.doesNotThrow(() =>
-    assertTargetValid({ kind: 'https', url: 'http://localhost:4300/hook' }),
-  );
+  const local = { kind: 'https', url: 'http://localhost:4300/hook' };
+  assert.throws(() => assertTargetValid(local), /public internet/);
+  assert.doesNotThrow(() => assertTargetValid(local, { allowLoopback: true }));
 });
 
 test('a Pub/Sub target is checked at subscribe time, not at first delivery', () => {

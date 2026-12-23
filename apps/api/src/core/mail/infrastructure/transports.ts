@@ -9,9 +9,11 @@
  */
 
 import type { MailTransport } from '../application/mailer';
-import type { SendMailInput } from '../domain/mail';
+import { MailConfigError, MailDisabledError, type SendMailInput } from '../domain/mail';
 
 export interface MailConfig {
+  /** The platform's environment. Production captures nothing. */
+  readonly env?: string;
   readonly transport?: string;
   readonly smtpHost?: string;
   readonly smtpPort?: string;
@@ -59,14 +61,37 @@ export class SmtpTransport implements MailTransport {
   }
 }
 
+/** Sends nothing and says so. The only way production runs without a mail server. */
+export class DisabledTransport implements MailTransport {
+  readonly mode = 'disabled' as const;
+
+  async send(): Promise<string | null> {
+    throw new MailDisabledError();
+  }
+}
+
 /**
  * `smtp` when asked for it or when a host is set; `memory` otherwise.
  *
  * A host without `MAIL_TRANSPORT` still means smtp — somebody who has gone to
  * the trouble of setting a host wants their mail delivered, and reading that as
  * "local development" would swallow it.
+ *
+ * Production never falls back to capturing. A platform that accepts a password
+ * reset and keeps the email to itself looks exactly like one that works, so it
+ * does not start until somebody has said where mail goes, or that it does not.
  */
 export function createMailTransport(config: MailConfig): MailTransport {
-  const wantsSmtp = config.transport?.toLowerCase() === 'smtp' || Boolean(config.smtpHost);
+  const asked = config.transport?.trim().toLowerCase();
+  if (asked === 'disabled') return new DisabledTransport();
+
+  const wantsSmtp = asked === 'smtp' || Boolean(config.smtpHost);
+  if (config.env === 'production' && !config.smtpHost) {
+    throw new MailConfigError(
+      'Email is not configured. Set SMTP_HOST, or set MAIL_TRANSPORT=disabled to run without ' +
+        'email: password resets, invitations and confirmations are then refused. An unset NODE_ENV ' +
+        'counts as production.',
+    );
+  }
   return wantsSmtp ? new SmtpTransport(config) : new MemoryTransport();
 }

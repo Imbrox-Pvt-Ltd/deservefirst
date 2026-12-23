@@ -76,6 +76,21 @@ function withPath(request: NextRequest) {
   return { request: { headers } };
 }
 
+/**
+ * Where the browser thinks it is, for building a redirect.
+ *
+ * Not `request.url`: once the server is told which address to listen on, that
+ * is the address in it, and behind a proxy a redirect would send people to
+ * `localhost` on their own machine.
+ */
+function origin(request: NextRequest): string {
+  const host = request.headers.get('host');
+  if (!host) return request.url;
+  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const secure = forwarded ? forwarded === 'https' : request.nextUrl.protocol === 'https:';
+  return `${secure ? 'https' : 'http'}://${host}`;
+}
+
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -93,7 +108,7 @@ export function middleware(request: NextRequest) {
    */
   const canonical = canonicalFor(pathname);
   if (canonical) {
-    return NextResponse.redirect(new URL(`${canonical}${search}`, request.url), 308);
+    return NextResponse.redirect(new URL(`${canonical}${search}`, origin(request)), 308);
   }
 
   if (!isProtected(pathname)) return NextResponse.next();
@@ -108,7 +123,7 @@ export function middleware(request: NextRequest) {
    */
   const returnPath = `${pathname}${search}`;
 
-  return NextResponse.redirect(new URL(signInUrl(returnPath), request.url));
+  return NextResponse.redirect(new URL(signInUrl(returnPath), origin(request)));
 }
 
 export const config = {

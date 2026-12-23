@@ -19,7 +19,7 @@ import { useState } from 'react';
 
 import { Banner, Text, useAction, useTranslate } from '@deservefirst/ui';
 
-import { resendVerification } from '../../app/actions/security';
+import { resendConfirmation } from '../../app/actions/email-requests';
 
 export function VerifyEmailNotice({ email }: { email: string }) {
   const t = useTranslate();
@@ -27,9 +27,9 @@ export function VerifyEmailNotice({ email }: { email: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const { pending, run } = useAction(async () => {
-    const result = await resendVerification();
+    const result = await resendConfirmation();
     if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
+      setError(t(result.error ?? 'state.actionFailed'));
       return;
     }
     setError(null);
@@ -53,7 +53,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
       action={{ content: pending ? 'Sending…' : 'Resend confirmation', onAction: () => void run() }}
     >
       <Text as="p" variant="bodyMd">
-        {error ?? `We sent a link to ${email}. Confirming it is how you can reset your password later.`}
+        {error ?? t('banner.email.why', { email })}
       </Text>
     </Banner>
   );

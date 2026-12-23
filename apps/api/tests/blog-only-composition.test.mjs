@@ -30,6 +30,8 @@ before(async () => {
     return;
   }
   process.env.DATABASE_URL = url;
+  // Said, because saying nothing means production.
+  process.env.NODE_ENV = 'test';
   const { seedBlogStore, COMMERCE_MODULES } = await import(
     join(ROOT, 'tools/platform-cli/src/seed-blog-store.mjs')
   );

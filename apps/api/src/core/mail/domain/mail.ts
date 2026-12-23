@@ -14,7 +14,25 @@
  * Layer: domain.
  */
 
-export type MailTransportMode = 'smtp' | 'memory';
+export type MailTransportMode = 'smtp' | 'memory' | 'disabled';
+
+/** The mail settings cannot work. Thrown while starting, so the platform does not. */
+export class MailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MailConfigError';
+  }
+}
+
+/** Email is off here, which is a state somebody chose and not a failure to retry. */
+export class MailDisabledError extends Error {
+  readonly status = 422;
+  readonly reason = 'mail.error.disabled';
+  constructor() {
+    super('Email is turned off on this platform, so nothing was sent.');
+    this.name = 'MailDisabledError';
+  }
+}
 
 export interface SendMailInput {
   readonly to: string | readonly string[];
