@@ -99,6 +99,7 @@ export const fontFilters: FilterGroup = {
         if (!font || font.system) return '';
 
         const display = stringify(args.named.font_display) || 'swap';
+        // slow-pattern: our own configuration, never a request.
         const base = context.assetBaseUrl.replace(/\/+$/, '');
         const slug = `${handleize(font.family)}_${font.style}_${font.weight}`;
 

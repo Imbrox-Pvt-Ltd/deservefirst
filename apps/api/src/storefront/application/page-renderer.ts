@@ -509,6 +509,7 @@ export class PageRenderer {
       failures.push({ sectionId: section.id, sectionType: section.type, message });
 
       return this.options.explainFailures
+        // slow-pattern: one line of an error, on a render thread that is stopped when it takes too long.
         ? `<!-- section "${section.type}" failed to render: ${message.replace(/--+>/g, '')} -->`
         : '';
     }

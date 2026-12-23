@@ -40,6 +40,7 @@ export interface TemplateFinding {
  * real themes write most.
  */
 function* liquidTags(source: string): Generator<{ body: string; index: number }> {
+  // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
   for (const match of source.matchAll(/\{[{%]([\s\S]*?)[%}]\}/g)) {
     const body = (match[1] as string).replace(/^-/, '').replace(/-$/, '');
     yield { body, index: match.index as number };
@@ -138,9 +139,11 @@ const OURS = /^(?:template|request\.page|routes|paginate|part|forloop|section|bl
 function unescapedText(source: string): readonly Omit<TemplateFinding, 'file'>[] {
   const findings: Omit<TemplateFinding, 'file'>[] = [];
   // Inside a capture the text is still being built; what prints it is what must escape.
+  // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
   const printed = source.replace(/\{%-?\s*capture\b[\s\S]*?endcapture\s*-?%\}/g, (block) =>
     block.replace(/[^\n]/g, ' '),
   );
+  // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
   for (const match of printed.matchAll(/\{\{-?([\s\S]*?)-?\}\}/g)) {
     const output = (match[1] as string).trim();
     const value = output.split('|')[0]!.trim();
@@ -171,6 +174,7 @@ const CSP_RULES: readonly ((source: string) => readonly Omit<TemplateFinding, 'f
   (source) => {
     const findings: Omit<TemplateFinding, 'file'>[] = [];
 
+    // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
     for (const match of source.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)) {
       const attributes = match[1] ?? '';
       // Already nonced, or a type the browser never executes.
@@ -251,6 +255,7 @@ const CONTEXTUAL_RULES: readonly ContextualRule[] = [
 
       const variable = match[1] as string;
       // Only a problem if something later splits this same variable.
+      // pattern-from: a variable name, letters only.
       const split = new RegExp(`\\b${variable}\\s*\\|\\s*split:`);
       if (!split.test(source)) continue;
 

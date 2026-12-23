@@ -38,7 +38,7 @@ export const markup = (tag: string, attributes: Readonly<Record<string, string>>
 export function linkAddress(input: string): string | null {
   const typed = input.trim();
   if (typed === '') return null;
-  // Slow on a long text, and no address is one.
+  // slow-pattern: EMAIL_MAX, checked in the same line.
   const isEmail = typed.length <= EMAIL_MAX && /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(typed);
   const isAddressed = /^(?:[a-z][a-z0-9+.-]*:(?!\d)|[/#?])/i.test(typed);
   const address = isEmail ? `mailto:${typed}` : isAddressed ? typed : `https://${typed}`;

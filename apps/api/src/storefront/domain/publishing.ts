@@ -135,6 +135,7 @@ export function isThemeBug(reason: string): boolean {
   return [
     /undefined filter/i,
     /undefined tag/i,
+    // slow-pattern: one line of an error we wrote, about one tag.
     /tag .* not closed/i,
     /unexpected token/i,
     /was never closed/i,

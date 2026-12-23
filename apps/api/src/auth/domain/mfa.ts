@@ -170,6 +170,7 @@ function base32Encode(input: Buffer): string {
 }
 
 function base32Decode(input: string): Buffer {
+  // slow-pattern: a secret we made ourselves, 32 characters.
   const cleaned = input.toUpperCase().replace(/=+$/, '').replace(/\s/g, '');
   let bits = 0;
   let value = 0;

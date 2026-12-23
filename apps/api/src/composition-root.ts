@@ -1803,6 +1803,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           },
           send: (mail) => mailer.send(mail),
           brandName: () => branding.platformName,
+          // slow-pattern: our own configuration, never a request.
           adminUrl: () => (process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200').replace(/\/+$/, ''),
           warn: (line) => console.warn(`WARN [Contact] ${line}`),
         }),

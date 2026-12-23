@@ -90,6 +90,7 @@ export function feedUpdatedAt(input: Pick<FeedInput, 'entries' | 'updatedAt'>): 
 /** Relative addresses in a post mean nothing inside a feed reader. */
 function absoluteUrls(html: string, origin: string): string {
   return html.replace(
+    // slow-pattern: sanitised HTML, in which every `<` has its `>`.
     /(<[^>]*?\s(?:href|src)\s*=\s*)(["'])\/(?!\/)/gi,
     (_match, before: string, quote: string) => `${before}${quote}${origin}/`,
   );

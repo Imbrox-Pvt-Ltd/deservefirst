@@ -49,8 +49,9 @@ function rebuildWordLists(body: HTMLElement): void {
   const stack: { level: number; list: HTMLElement }[] = [];
   let previous: Element | null = null;
   for (const paragraph of Array.from(body.querySelectorAll<HTMLElement>('p'))) {
-    // Word writes a few hundred characters; the pattern below is slow on many thousands.
+    // Word writes a few hundred characters, and the pattern below is slow on many thousands.
     const style = (paragraph.getAttribute('style') ?? '').slice(0, ORDINARY_TEXT_MAX);
+    // slow-pattern: ORDINARY_TEXT_MAX, cut above.
     const level = Number(/mso-list:[^;]*level(\d)/i.exec(style)?.[1] ?? 0);
     if (level === 0) {
       stack.length = 0;

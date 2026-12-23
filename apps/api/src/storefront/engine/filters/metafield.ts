@@ -40,6 +40,7 @@ function textOf(field: MetafieldValue): string {
   if (Array.isArray(value)) return value.map((entry) => stringify(entry)).join(', ');
 
   if (type === 'rich_text_field' || type === 'multi_line_text_field') {
+    // slow-pattern: on a render thread, which is stopped when a page takes too long.
     return stringify(value).replace(/<[^>]*>/g, '');
   }
 
