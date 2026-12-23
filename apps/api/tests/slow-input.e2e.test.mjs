@@ -14,9 +14,9 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 
-import { ADDRESS_MAX, FORM_TEXT_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES } from '@deservefirst/contracts';
+import { ACTION_TEXT_MAX_BYTES, ADDRESS_MAX, FORM_TEXT_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES } from '@deservefirst/contracts';
 
-import { merchantOf } from './hostile-theme.mjs';
+import { archive, merchantOf } from './hostile-theme.mjs';
 import { startOwnApi } from './own-api.mjs';
 
 const live = process.env.API_TEST_URL ? test : test.skip;
@@ -261,6 +261,48 @@ live('a long post is saved whole, and one that is too long says so', async () =>
   assert.equal(error.pointer, 'body');
   assert.deepEqual(error.params, { over: 1, max: 1024 });
   assert.equal((await admin('GET', `/content/blog_posts/${post.id}`)).data.body, words, 'nothing was changed');
+});
+
+live('the theme editor: every setting of a page, and a copy of the page put back', { timeout: 300_000 }, async () => {
+  const templatePath = 'templates/index.json';
+  const index = {
+    sections: {
+      picture: { type: 'image-with-text', settings: { text: '<p>x</p>' } },
+      words: { type: 'rich-text', settings: {}, blocks: { one: { type: 'text', settings: { text: '<p>x</p>' } } }, block_order: ['one'] },
+    },
+    order: ['picture', 'words'],
+  };
+  const installed = await raw('127.0.0.1', '/2026-01/storefront/editor/themes?name=Slow', {
+    method: 'POST', body: archive({ [templatePath]: JSON.stringify(index) }),
+    headers: { cookie, 'content-type': 'application/octet-stream' },
+  });
+  assert.equal(installed.status, 200, installed.body.slice(0, 300));
+  const { themeId } = JSON.parse(installed.body).data;
+  const open = async () => (await admin('GET', `/storefront/editor?theme=${themeId}&template=${templatePath}`)).data;
+  const [picture, words] = (await open()).sections;
+  const edit = async (action) => {
+    const body = JSON.stringify({ themeId, templatePath, expectedVersion: (await open()).version, action });
+    return raw('127.0.0.1', '/2026-01/storefront/editor/edit', { method: 'POST', body, headers: { cookie } });
+  };
+  try {
+    for (const [unit, text] of textsOf(ACTION_TEXT_MAX_BYTES, true)) {
+      for (const action of [
+        { kind: 'update_settings', sectionId: 'picture', settings: { text } },
+        { kind: 'update_block_settings', sectionId: 'words', blockId: 'one', settings: { text } },
+        { kind: 'restore', sections: [{ ...picture, settings: { ...picture.settings, text } }, words] },
+      ]) {
+        const answer = await holdsNobody(`${action.kind} with ${JSON.stringify(unit)}`, () => edit(action));
+        assert.equal(answer.status, 200, `${action.kind} with ${JSON.stringify(unit)}: ${answer.body.slice(0, 300)}`);
+      }
+    }
+    const refused = await edit({
+      kind: 'update_settings', sectionId: 'picture', settings: { text: 'a'.repeat(ACTION_TEXT_MAX_BYTES + 1) },
+    });
+    assert.equal(refused.status, 422);
+    assert.equal(JSON.parse(refused.body).errors[0].reason, 'error.textTooLong');
+  } finally {
+    await admin('DELETE', `/storefront/editor/themes/${themeId}`);
+  }
 });
 
 live('what cannot be read is the sender’s mistake', async () => {

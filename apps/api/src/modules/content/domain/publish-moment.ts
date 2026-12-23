@@ -17,6 +17,7 @@
 import { ContentInvariantError } from './content';
 
 const LOCAL = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?)?$/;
+// slow-pattern: the contract takes a moment of at most 64 characters.
 const HAS_ZONE = /[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i;
 const DAY = 86_400_000;
 /** Longer than any spelling of a moment, and refused before it is searched. */

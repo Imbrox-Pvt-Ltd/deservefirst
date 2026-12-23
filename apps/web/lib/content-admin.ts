@@ -154,7 +154,18 @@ export interface ContentRights {
   readonly manage: boolean;
   /** Decide what readers see, and when. */
   readonly publish: boolean;
+  /** Set for one record only: readers have it, and this person may not publish. */
+  readonly locked?: LockedReach;
 }
+
+/** How a record that is not a draft reaches readers. `always` never has a draft. */
+export type LockedReach = 'live' | 'scheduled' | 'always';
+
+/** What somebody may do to one record. Whoever may not publish changes drafts only. */
+export const rightsOver = (rights: ContentRights, reach: LockedReach | 'draft'): ContentRights =>
+  reach === 'draft' || !rights.manage || rights.publish
+    ? rights
+    : { manage: false, publish: false, locked: reach };
 
 export const contentRightsFrom = (permissions: readonly string[] = []): ContentRights => {
   const manage = permissions.includes('content.manage');

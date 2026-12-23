@@ -24,6 +24,7 @@ import { handleize } from './string';
 
 /** Joins a base and a path without doubling or dropping the separator. */
 function join(base: string, filePath: string): string {
+  // slow-pattern: our own configuration, never a request.
   const trimmedBase = base.replace(/\/+$/, '');
   const trimmedPath = stringify(filePath).replace(/^\/+/, '');
   return trimmedPath === '' ? trimmedBase : `${trimmedBase}/${trimmedPath}`;

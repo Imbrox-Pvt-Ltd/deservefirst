@@ -582,6 +582,10 @@ export const FR: Catalogue = {
   'state.code.recovery': 'Saisissez un code de récupération.',
   'state.code.rejected': 'Ce code n’a pas été accepté.',
   'state.name.required': 'Saisissez le nom que les marchands verront.',
+  'partner.error.createStore':
+    'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
+  'partner.error.notActive':
+    'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
@@ -1476,7 +1480,9 @@ export const FR: Catalogue = {
   'themes.editor.removeBlockLong': 'Supprimer le bloc',
   'themes.editor.noSettings': 'Il n’y a rien à configurer ici.',
   'themes.editor.select': 'Sélectionnez une section ou un bloc pour le modifier. Vous pouvez aussi cliquer dessus dans l’aperçu.',
-  'themes.editor.conflictBody': 'Votre dernière modification n’a pas été appliquée. Rechargez pour voir la dernière version, puis refaites-la.',
+  'themes.editor.conflictBody': 'Votre dernière modification n’a pas été appliquée et se trouve toujours dans son champ. Copiez-la, rechargez pour voir la dernière version, puis refaites-la.',
+  'themes.editor.held': 'Certains réglages ne sont pas enregistrés. Ce que vous avez saisi y est toujours, avec la raison sous chacun.',
+  'themes.editor.heldShow': 'Afficher le premier',
   'themes.editor.reload': 'Recharger l’éditeur',
   'themes.editor.unreadableBody': 'Ces éléments ne sont pas configurables car leur schéma n’est pas valide : {names}. Le reste du thème fonctionne.',
   'themes.editor.noPreview': 'Ce modèle ne peut pas être prévisualisé',
@@ -3840,6 +3846,15 @@ export const FR: Catalogue = {
   // Contenu — aperçu, versions des articles, consultation seule
   'cms.preview': 'Aperçu',
   'cms.preview.saved': 'Aperçu de la version enregistrée',
+  // Ce que lit une personne sans droit de publication devant un contenu public.
+  'content.live.live':
+    'Ce contenu est en ligne : seule une personne autorisée à publier peut le modifier ou le supprimer. Vous pouvez le dupliquer et modifier la copie.',
+  'content.live.scheduled':
+    'Ce contenu sera mis en ligne automatiquement : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'content.live.always':
+    'Ce contenu est en ligne dès son enregistrement : seule une personne autorisée à publier peut le modifier.',
+  'content.live.file':
+    'Ce fichier est affiché sur votre site : seule une personne autorisée à publier peut le modifier ou le supprimer.',
   'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
   'cms.readOnly.body':
     'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',

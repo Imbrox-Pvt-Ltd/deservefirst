@@ -49,6 +49,7 @@ export const stringFilters: FilterGroup = {
           .toString('base64')
           .replace(/\+/g, '-')
           .replace(/\//g, '_')
+          // slow-pattern: base64, which ends in two `=` at most.
           .replace(/=+$/, ''),
     },
     {
@@ -118,6 +119,7 @@ export const stringFilters: FilterGroup = {
 
 function camelize(input: string): string {
   return input
+    // slow-pattern: on a render thread, which is stopped when a page takes too long.
     .replace(/[^a-zA-Z0-9]+(.)/g, (_match, char: string) => char.toUpperCase())
     .replace(/^(.)/, (_match, char: string) => char.toUpperCase());
 }

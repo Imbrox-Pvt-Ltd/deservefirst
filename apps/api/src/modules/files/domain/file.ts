@@ -156,6 +156,7 @@ export function storageKeyFor(id: string, name: string, mimeType?: string): stri
 }
 
 const FILE_ID = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
+// pattern-from: FILE_ID, above.
 const ID_IN_KEY = new RegExp(`^files/(${FILE_ID})-`);
 
 /** The file an address names, whatever name follows the id. */
@@ -165,12 +166,14 @@ export function fileIdOfKey(key: string): string | null {
 
 /** Every one of this store's files a piece of text links to. */
 export function fileIdsLinkedIn(text: string, storeId: string): readonly string[] {
+  // pattern-from: FILE_ID, above.
   const links = text.matchAll(new RegExp(`/files/([A-Za-z0-9_-]+)/files/(${FILE_ID})-`, 'g'));
   return [...new Set([...links].filter((link) => link[1] === storeId).map((link) => link[2]!))];
 }
 
 /** Every id in a value that may name a file by its id alone. */
 export function idsIn(text: string): readonly string[] {
+  // pattern-from: FILE_ID, above.
   return [...new Set(text.match(new RegExp(FILE_ID, 'g')) ?? [])];
 }
 

@@ -66,6 +66,7 @@ export class S3StorageProvider implements StorageProvider {
     };
     this.region = config.region!;
     this.base = config.endpoint
+      // slow-pattern: our own configuration, never a request.
       ? `${config.endpoint.replace(/\/+$/, '')}/${config.bucket}`
       : `https://${config.bucket}.s3.${config.region}.amazonaws.com`;
   }

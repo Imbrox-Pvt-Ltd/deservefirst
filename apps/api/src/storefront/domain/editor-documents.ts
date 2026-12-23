@@ -168,6 +168,7 @@ export function templateSuffixFrom(name: string): string | null {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+/, '')
     .slice(0, 40)
+    // slow-pattern: cut to 40 characters above.
     .replace(/-+$/, '');
   return suffix === '' ? null : suffix;
 }
