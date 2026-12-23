@@ -31,7 +31,7 @@
 
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
 
-import { invitationTemplate, type Mailer } from '../../core/mail';
+import { invitationTemplate, mailLanguage, type Mailer } from '../../core/mail';
 import {
   AuthRuleError,
   cleanPersonName,
@@ -66,6 +66,8 @@ export interface InvitationPorts extends StaffStorage {
   /** Whether this account can already sign in. An invited one cannot. */
   hasPassword(userId: string): Promise<boolean>;
   emailOf(userId: string): Promise<string | null>;
+  /** The language they chose, or null: somebody just invited has not chosen one. */
+  localeOf(userId: string): Promise<string | null>;
   isOrganizationOnly(permission: string): boolean;
 }
 
@@ -123,6 +125,7 @@ export class InvitationService {
 
     const secret = generateToken(32);
     const now = this.ports.now();
+    const expiresAt = expiryFor('invitation', now);
     const linkId = this.ports.newId();
 
     const invited = await this.ports.exclusively(input.organizationId, async (records) => {
@@ -167,20 +170,49 @@ export class InvitationService {
         id: linkId,
         userId,
         tokenHash: hashToken(secret),
-        expiresAt: expiryFor('invitation', now),
+        expiresAt,
       });
       return { ...decided, membershipId: membershipId!, userId, name: account?.name ?? null };
     });
 
-    const invitedByName = (await this.ports.displayName(input.invitedBy)) ?? 'A colleague';
     /**
      * A failed send un-invites.
      *
-     * This is the R5 line. Leaving a Pending row behind after the email bounced
+     * This is the R5 line. Leaving a Pending row behind when no email went out
      * would tell the merchant their colleague was contacted when nobody was,
-     * and they would wait instead of trying another address.
+     * and they would wait instead of trying another address. A mail server's
+     * refusal comes later, and `emailFailed` does the same then.
      */
-    if (!(await this.send(input.organizationId, email, invitedByName, secret))) {
+    const inviter = await this.ports.displayName(input.invitedBy);
+    try {
+      const template = invitationTemplate({
+        // Colleagues usually share a language, which beats guessing English.
+        language: mailLanguage(
+          await this.ports.localeOf(invited.userId),
+          await this.ports.localeOf(input.invitedBy),
+        ),
+        brand: this.ports.brandName(),
+        url: verificationUrl({ baseUrl: this.ports.baseUrl(), purpose: 'invitation', token: secret }),
+        organizationName: await this.ports.organizationName(input.organizationId),
+        invitedByName: inviter,
+        expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
+      });
+      await this.mailer.send({
+        to: email,
+        subject: template.subject,
+        html: template.html,
+        text: template.text,
+        expiresAt,
+        metadata: {
+          kind: 'invitation',
+          organizationId: input.organizationId,
+          membershipId: invited.membershipId,
+        },
+      });
+    } catch (error) {
+      console.warn(
+        `WARN [Invitations] ${invited.membershipId} was not emailed: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
       await this.ports.exclusively(input.organizationId, (records) =>
         records.closeInvitation(invited.membershipId),
       );
@@ -201,37 +233,20 @@ export class InvitationService {
       rolePreset: invited.role.preset,
       storeIds: invited.storeIds,
       wholeOrganization: invited.wholeOrganization,
-      invitedByName,
+      invitedByName: inviter,
       invitedAt: now.toISOString(),
     };
   }
 
-  private async send(
-    organizationId: OrganizationId,
-    email: string,
-    invitedByName: string,
-    secret: string,
-  ): Promise<boolean> {
-    try {
-      const template = invitationTemplate({
-        brand: this.ports.brandName(),
-        url: verificationUrl({ baseUrl: this.ports.baseUrl(), purpose: 'invitation', token: secret }),
-        organizationName: await this.ports.organizationName(organizationId),
-        invitedByName,
-        expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
-      });
-      const delivery = await this.mailer.send({
-        to: email,
-        subject: template.subject,
-        html: template.html,
-        text: template.text,
-        metadata: { kind: 'invitation', organizationId },
-      });
-      return delivery.status === 'sent';
-    } catch (error) {
-      console.warn('WARN [Auth] an invitation could not be sent:', error);
-      return false;
-    }
+  /** The mail server refused it for good, so nobody was invited. */
+  async emailFailed(organizationId: OrganizationId, membershipId: string): Promise<void> {
+    await this.ports.exclusively(organizationId, async (records) => {
+      const waiting = (await records.invitations()).some(
+        (entry) => entry.membershipId === membershipId && entry.status === 'pending',
+      );
+      // Withdrawn or accepted meanwhile: that decision stands.
+      if (waiting) await records.closeInvitation(membershipId);
+    });
   }
 
   /** Withdraws an invitation: its seats, the role beside them, and the link. */

@@ -27,6 +27,7 @@ import {
   openContentPreview,
   signContentPreview,
   previewTargetFor,
+  CLEARED_BY_EVENT,
   previewUrlFor,
   resolveCompatMap,
   storefrontOriginFor,
@@ -95,7 +96,14 @@ import { SqlDeploymentRepository } from './functions/infrastructure';
 import { BillingService } from './billing/application';
 import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
-import { Mailer, createMailTransport } from './core/mail';
+import {
+  Mailer,
+  MailQueue,
+  MailSealer,
+  SqlMailMessageRepository,
+  createMailTransport,
+  mailConfigFromEnv,
+} from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
@@ -111,7 +119,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { requiresApproval } from './auth/domain';
-import { fullName, isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { fullName, isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -130,6 +138,7 @@ import {
   ModuleRegistry,
   ModuleStateService,
   MysqlExecutor,
+  watchWrites,
   QueryGuard,
   RateLimiter,
   rateLimitBuckets,
@@ -428,6 +437,8 @@ export interface Platform {
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
+  /** What became of each email, for operators. */
+  readonly mailMessages: SqlMailMessageRepository;
   readonly verification: VerificationService;
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
@@ -555,7 +566,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[isolation]', error.message);
     },
   });
-  const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+  /**
+   * Every write is also told to the public site, which forgets what it kept of
+   * the store that changed. Here and nowhere else: a page can show a product
+   * through a menu, a setting or a list, so the question is never which event
+   * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
+   */
+  let publicSite: StorefrontHandler | null = null;
+  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
+    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+  );
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1051,7 +1071,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   );
   const menuService = new MenuService(menuRecords, {
     targets: menuTargets,
-    changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
+    // The write itself clears the store's pages.
+    changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
   });
   // A new store starts with the two menus every theme names.
@@ -2114,46 +2135,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
 
   /**
-   * What retires a store's cached pages.
-   *
-   * Coarse on purpose: any of these clears everything that store has cached,
-   * rather than working out which pages mentioned the product that changed. A
-   * page can name a product through a section setting, a related-products
-   * block or a menu link, so precise invalidation means tracking every read of
-   * every render — and the failure mode of getting it slightly wrong is a
-   * merchant looking at a price they have already changed twice.
-   *
-   * Re-rendering a store's pages costs us. Showing a stale price costs them.
-   */
-  /**
-   * The constants each module exports, never the strings.
-   *
-   * A renamed event that still type-checks here would leave every storefront
-   * serving a theme its merchant had already replaced, and nothing anywhere
-   * would fail. This is the one list where a silent miss is invisible.
-   */
-  const INVALIDATES_A_STOREFRONT = [
-    STOREFRONT_EVENTS.themePublished,
-    CATALOG_EVENTS.productCreated,
-    CATALOG_EVENTS.productUpdated,
-    CATALOG_EVENTS.productPublished,
-    CATALOG_EVENTS.productArchived,
-    CATALOG_EVENTS.collectionUpdated,
-    CONTENT_EVENTS.pagePublished,
-    CONTENT_EVENTS.pageUnpublished,
-    CONTENT_EVENTS.pageUpdated,
-    // A new blog or draft changes no page, so `created` is not here.
-    CONTENT_EVENTS.blogUpdated,
-    CONTENT_EVENTS.blogDeleted,
-    CONTENT_EVENTS.blogPostUpdated,
-    CONTENT_EVENTS.blogPostPublished,
-    CONTENT_EVENTS.blogPostDeleted,
-    STOREFRONT_EVENTS.preferencesUpdated,
-    CONTENT_EVENTS.commentPublished,
-    CONTENT_EVENTS.commentHidden,
-  ] as const;
-
-  /**
    * Comments follow their post: gone with it, and refiled when it moves.
    */
   for (const [eventType, follow] of [
@@ -2166,10 +2147,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  for (const eventType of INVALIDATES_A_STOREFRONT) {
+  /**
+   * Comments are the one thing cleared by announcement: a stranger writes them,
+   * and most change no page (`CLEARED_BY_EVENT`).
+   */
+  for (const eventType of Object.values(CLEARED_BY_EVENT).flat()) {
     events.subscribe('storefront', eventType, async (envelope) => {
-      // A platform-scoped event has no store to clear, and clearing every
-      // store because one lacked an id would be a self-inflicted stampede.
       if (envelope.storeId) await pageCache.invalidateStore(envelope.storeId);
     });
   }
@@ -2468,31 +2451,62 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       propertyAliases: compatMap.properties,
     },
   );
+  publicSite = storefront;
 
   /**
    * Built at boot so the "SMTP is not configured" warning lands once, with
    * everything else that starts up — not the first time somebody requests a
    * password reset and waits for a message that was never going anywhere.
    */
-  const mailer = new Mailer(
-    createMailTransport({
-      env: config.env,
-      transport: process.env.MAIL_TRANSPORT,
-      smtpHost: process.env.SMTP_HOST,
-      smtpPort: process.env.SMTP_PORT,
-      smtpSecure: process.env.SMTP_SECURE,
-      smtpUsername: process.env.SMTP_USERNAME,
-      smtpPassword: process.env.SMTP_PASSWORD,
-      fromName: process.env.MAIL_FROM_NAME,
-      fromEmail: process.env.MAIL_FROM_EMAIL,
-    }),
-    {
-      newId: () => newRequestId(),
-      now: () => new Date(),
-      warn: (message) => console.warn(`WARN [Mailer] ${message}`),
-      info: (message) => console.log(`INFO [Mailer] ${message}`),
-    },
-  );
+  const mailPorts = {
+    newId: () => newRequestId(),
+    now: () => new Date(),
+    warn: (message: string) => console.warn(`WARN [Mailer] ${message}`),
+    info: (message: string) => console.log(`INFO [Mailer] ${message}`),
+  };
+  /** Set below, once the service exists. The queue only needs it later. */
+  let invitationService: InvitationService | null = null;
+  const mailTransport = createMailTransport(mailConfigFromEnv(process.env, config.env));
+  const mailMessages = new SqlMailMessageRepository(query);
+  const outgoing =
+    mailTransport.mode === 'smtp'
+      ? new MailQueue(
+          mailMessages,
+          mailTransport,
+          new MailSealer(sessionSecret),
+          {
+            ...mailPorts,
+            inBackground: (work) => withRequestContext(platformContext(), work),
+            onFailed: async ({ kind, metadata, code }) => {
+              // `unconfirmed` may have arrived, so that invitation stays open.
+              if (kind !== 'invitation' || code === 'unconfirmed') return;
+              await invitationService?.emailFailed(
+                metadata.organizationId as OrganizationId,
+                metadata.membershipId ?? '',
+              );
+            },
+          },
+        )
+      : mailTransport;
+  const mailQueue = outgoing instanceof MailQueue ? outgoing : null;
+  const mailer = new Mailer(outgoing, mailPorts);
+  if (mailQueue) {
+    // Named here rather than in a manifest: they exist only with a mail server.
+    jobs.register({
+      key: 'platform.mail-deliver',
+      label: 'Deliver email',
+      schedule: '* * * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.tick(),
+    });
+    jobs.register({
+      key: 'platform.mail-purge',
+      label: 'Remove old email records',
+      schedule: '23 3 * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.purge(),
+    });
+  }
 
   /**
    * Email confirmation and password reset.
@@ -2506,11 +2520,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     {
       findUserByEmail: async (email) => {
         const user = await identity.findUserByEmail(email);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       findUserById: async (id) => {
         const user = await identity.findUserById(id);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
       markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
@@ -2612,6 +2626,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    mailMessages,
     hooks,
     adCampaigns,
     ads: adService,
@@ -2678,7 +2693,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     })(),
     invitations: (() => {
       const repository = new SqlInvitationRepository(executor, dialect);
-      return new InvitationService(
+      invitationService = new InvitationService(
         {
           newId: () => randomUUID(),
           now: () => new Date(),
@@ -2694,10 +2709,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           displayName: (userId) => repository.displayName(userId),
           hasPassword: (userId) => repository.hasPassword(userId),
           emailOf: (userId) => repository.emailOf(userId),
+          localeOf: (userId) => repository.localeOf(userId),
           isOrganizationOnly,
         },
         mailer,
       );
+      return invitationService;
     })(),
     staffAccess: new StaffAccessService({
       records: (id) => staffRecords.records(id),
@@ -3421,6 +3438,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ],
     routes,
     shutdown: async () => {
+      await mailQueue?.stop();
       await pool.end();
     },
   };

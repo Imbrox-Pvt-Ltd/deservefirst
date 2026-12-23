@@ -111,6 +111,11 @@ export class SqlInvitationRepository {
     return typeof hash === 'string' && hash.trim() !== '';
   }
 
+  async localeOf(userId: string): Promise<string | null> {
+    const row = await this.table('users').select('locale').where('id', userId).first();
+    return row?.locale ? String(row.locale) : null;
+  }
+
   async emailOf(userId: string): Promise<string | null> {
     const row = await this.table('users').select('email').where('id', userId).first();
     return row?.email ? String(row.email) : null;

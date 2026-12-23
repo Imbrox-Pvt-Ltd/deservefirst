@@ -30,7 +30,7 @@ import {
 import { hashToken } from '../../../dist/auth/domain/credentials.js';
 import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
 
-const build = ({ deliveryStatus = 'sent' } = {}) => {
+const build = ({ sendFails = false } = {}) => {
   const memory = staffMemory();
   const { state } = memory;
   state.sent = [];
@@ -47,13 +47,15 @@ const build = ({ deliveryStatus = 'sent' } = {}) => {
       displayName: async () => 'Dev User',
       hasPassword: async (id) => Boolean(user(id).password),
       emailOf: async (id) => user(id).email,
+      localeOf: async (id) => user(id).locale ?? null,
       isOrganizationOnly,
     },
     {
       assertEnabled() {},
       send: async (message) => {
+        if (sendFails) throw new Error('the queue is not there');
         state.sent.push(message);
-        return { status: deliveryStatus };
+        return { status: 'queued' };
       },
     },
   );
@@ -117,11 +119,32 @@ test('an invitation that names no store, or not one of theirs, is refused', asyn
 });
 
 test('a failed send invites nobody — no pending row is left looking successful', async () => {
-  const { invite, state } = build({ deliveryStatus: 'failed' });
+  const { invite, state } = build({ sendFails: true });
   await assert.rejects(invite(), refusedWith('staff.error.notSent'));
   assert.equal(pending(state).length, 0, 'a Pending badge with no email sent is the half-invite R5 forbids');
   assert.equal(state.assignments.length, 3, 'nor a role waiting for a seat');
   assert.equal(state.tokens[0].status, 'revoked');
+});
+
+test('an address refused later withdraws the invitation, unless it was answered', async () => {
+  const { invite, service, state, seatsOf } = build();
+  const refused = await invite();
+  assert.equal(state.sent[0].metadata.membershipId, refused.membershipId, 'the queue must be able to say which');
+  await service.emailFailed('org', refused.membershipId);
+  assert.equal(pending(state).length, 0);
+  await assert.rejects(service.accept({ token: emailedToken(state), password: PASSWORD }), refusedWith('invitation.error.withdrawn'));
+
+  const answered = await invite({ email: 'two@acme.test' });
+  await service.accept({ token: emailedToken(state), password: PASSWORD });
+  await service.emailFailed('org', answered.membershipId);
+  assert.deepEqual(seatsOf(answered.userId), ['us']);
+});
+
+test('somebody new is written to in the language of whoever invited them', async () => {
+  const { invite, state } = build();
+  state.users[0].locale = 'fr-CA';
+  await invite();
+  assert.match(state.sent[0].subject, /vous invite à rejoindre Acme Group/);
 });
 
 test('a role from another organization cannot be assigned', async () => {

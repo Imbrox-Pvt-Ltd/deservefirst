@@ -9,8 +9,8 @@
 
 import { listenHost, platformEnv } from '@deservefirst/config';
 
-import { discardRest } from './core/http';
-import { isLocalCaller, mailboxExists } from './core/mail';
+import { discardRest, errorStatusOf } from './core/http';
+import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -32,7 +32,8 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, parseMultipartAll } from './storefront/domain';
+import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { ResponseEncoder } from './storefront/api';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -615,6 +616,7 @@ async function start(): Promise<void> {
    * on a different hostname, and the only thing it shares with the admin API is
    * the process it happens to run in.
    */
+  const encoder = new ResponseEncoder();
   app.addHook('onRequest', async (request, reply) => {
     const host = String(request.headers.host ?? '');
     if (!isStorefrontHost(host)) return;
@@ -724,12 +726,16 @@ async function start(): Promise<void> {
       ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
 
-    for (const [name, value] of Object.entries(response.headers)) reply.header(name, value);
+    const sent = await encoder.encode(response, {
+      acceptEncoding: (request.headers['accept-encoding'] as string | undefined) ?? null,
+      personal: requestTokenFrom(request.headers.cookie) !== null,
+    });
+    for (const [name, value] of Object.entries(sent.headers)) reply.header(name, value);
     // The cache key travels as a header so a CDN or reverse proxy can vary on
     // exactly the parameters the render read, rather than on the whole query.
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
-    await reply.status(response.status).send(response.body);
+    await reply.status(response.status).send(sent.body);
   });
 
   /**
@@ -3597,6 +3603,35 @@ async function start(): Promise<void> {
   });
 
   /**
+   * What became of the emails this platform sent, newest first.
+   *
+   * `?status=failed` answers "why did nobody get their link?". Addresses are
+   * masked and the message is not here at all: it holds a working link, and an
+   * operator who could read it could become whoever it was sent to.
+   */
+  app.get(`/${API_VERSION}/platform/mail-messages`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+
+    const query = request.query as Record<string, string | undefined>;
+    const status = query.status || undefined;
+    if (status !== undefined && !MAIL_STATUSES.includes(status as MailStatus)) {
+      return reply.status(422).send(
+        failure(
+          [apiError('validation_failed', 'Unknown status', `Use one of: ${MAIL_STATUSES.join(', ')}.`, 'status')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+    const asked = Math.trunc(Number(query.limit));
+    const limit = asked >= 1 ? Math.min(asked, 100) : 50;
+    return success(
+      await platform.mailMessages.recent({ status: status as MailStatus | undefined, limit }),
+      { requestId: context.requestId },
+    );
+  });
+
+  /**
    * Putting a dead job back in the schedule.
    *
    * The ceiling has to be recoverable without a deploy. Three consecutive
@@ -4110,7 +4145,7 @@ async function start(): Promise<void> {
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const requestId = (request.headers['x-request-id'] as string) ?? request.id;
-    const status = (error as { status?: number }).status ?? 500;
+    const status = errorStatusOf(error);
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
 

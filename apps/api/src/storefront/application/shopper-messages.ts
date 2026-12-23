@@ -125,7 +125,7 @@ const EN: Catalogue = {
     'If this is your store, choose a theme in your admin under Online Store and it will start answering here. Nothing else is wrong with it.',
   'store.suspended.heading': 'This store is unavailable',
   'store.suspended.body':
-    'It is not taking visits or orders right now. If you have already ordered, contact the store directly.',
+    'It cannot be visited right now. If you were expecting something from it, contact its owner directly.',
   'store.footer': 'Hosted on {platform}. Need a hand?',
 
   // --- the replies a shopper reads elsewhere on the storefront (**B68-006**) --
@@ -249,7 +249,7 @@ const FR: Catalogue = {
     'S’il s’agit de votre boutique, choisissez un thème dans votre administration, sous Boutique en ligne, et elle commencera à répondre ici. Rien d’autre ne cloche.',
   'store.suspended.heading': 'Cette boutique est indisponible',
   'store.suspended.body':
-    'Elle n’accepte ni visites ni commandes pour le moment. Si vous avez déjà passé commande, communiquez directement avec la boutique.',
+    'Il n’est pas possible de la visiter pour le moment. Si vous attendiez quelque chose de sa part, communiquez directement avec son propriétaire.',
   'store.footer': 'Hébergé sur {platform}. Besoin d’aide ?',
 
   'storefront.error.crossOrigin': 'Cette requête ne provient pas de cette boutique.',

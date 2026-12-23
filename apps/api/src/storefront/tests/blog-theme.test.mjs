@@ -94,6 +94,13 @@ test('English and French say the same things, and every key a file asks for exis
   }
 });
 
+test('a tag links to its own posts: only the blog knows which address is free', () => {
+  // `tag | handle` gives C++ and C# the same address, so one opened the other's.
+  const linking = liquid.filter((path) => /blog_tag_url: blog/.test(read(path)));
+  assert.deepEqual(linking.sort(), ['sections/main-article.liquid', 'sections/main-blog.liquid']);
+  for (const path of liquid) assert.doesNotMatch(read(path), /\/tagged\//, path);
+});
+
 test('a link to a commerce area is written only where that area exists', () => {
   for (const path of liquid) {
     if (/main-(cart|product|collection|list-collections)/.test(path)) continue;
