@@ -92,7 +92,7 @@ test('every field says who can see it', async () => {
 test('entries are added to a list, put in order and taken out', async () => {
   api(answer);
   leave = await mount(screens.post());
-  await act(() => button('authors: customField.entry.add').onClick());
+  await act(() => button('authors: customField.add.entry').onClick());
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   assert.equal(button('customField.picker.choose {"name":"Ann"}').disabled, true);
   await act(() => button('customField.picker.choose {"name":"Bob"}').onClick());
@@ -107,7 +107,7 @@ test('somebody who may only read cannot change a field', async () => {
     ...common, post: record, blogs: [], authors: [], tags: [], rights: { manage: false, publish: false },
   }));
   assert.equal(field('minutes').disabled, true);
-  assert.equal(button('authors: customField.entry.add').disabled, true);
+  assert.equal(button('authors: customField.add.entry').disabled, true);
 });
 
 test('fields that could not be read are said to be missing, and a save leaves them alone', async () => {

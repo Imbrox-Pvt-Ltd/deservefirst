@@ -21,7 +21,7 @@ export const entry = {
 };
 
 export const props = {
-  handle: 'shop', definition, entry, usedIn: [], entries: [], files: [], revisions: [], templates: [],
+  handle: 'shop', definition, entry, usedIn: [], revisions: [], templates: [],
   clock: { timeZone: 'America/New_York', locale: 'en' }, rights: { manage: true, publish: true },
 };
 

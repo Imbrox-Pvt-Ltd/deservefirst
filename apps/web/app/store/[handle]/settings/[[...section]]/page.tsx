@@ -35,6 +35,7 @@ import type {
 } from '../../../../../components/CommerceSettings';
 import type { StoreProfileDto } from '../../../../../lib/types';
 import type { CustomData } from '../../../../../components/CustomDataSettings';
+import type { HiddenFieldDto } from '../../../../../components/custom-fields/HiddenFields';
 import type { ContentTypeChoice } from '../../../../../components/custom-fields/FieldDefinitionForm';
 import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
@@ -228,15 +229,16 @@ export default async function SettingsPage({
     const view = customDataView(section?.slice(1) ?? []);
     if (view === undefined) redirect(settingsPaths.customData(handle));
     const read = <T,>(path: string) => apiFetch<readonly T[]>(path).then(({ data }) => data, () => null);
-    const [fields, contentTypes] = await Promise.all([
+    const [fields, contentTypes, hidden] = await Promise.all([
       read<CustomFieldDefinition>('/content/field-definitions'),
       read<ContentTypeChoice>('/content/metaobject-definitions?limit=250'),
+      view && view.field === null ? read<HiddenFieldDto>(`/content/hidden-fields/${view.owner}`) : null,
     ]);
     // Deleted, or never there: the list is where to look for what is.
     if (view?.field && view.field !== 'create' && fields && !fields.some(({ id }) => id === view.field)) {
       redirect(settingsPaths.entityMetafields(handle, view.owner));
     }
-    customData = { view, fields, contentTypes };
+    customData = { view, fields, contentTypes, hidden: hidden ?? [] };
   }
 
   let installedApps: InstalledAppDto[] = [];

@@ -51,8 +51,7 @@ export default async function EntryDetail({
         definition={data.definition}
         entry={data.entry}
         previewUrl={data.previewUrl}
-        entries={data.entries}
-        files={data.files}
+        names={{ entries: data.entries, files: data.files, records: data.records }}
         usedIn={usedIn}
         seo={seo}
         translations={translations}

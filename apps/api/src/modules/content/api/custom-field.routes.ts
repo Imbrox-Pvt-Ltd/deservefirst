@@ -53,6 +53,12 @@ export interface CustomFieldRouteServices {
   readonly metaobjects: MetaobjectService;
 }
 
+/** A number somebody was shown, or one that matches nothing. */
+const seenCount = (request: RouteRequest, name: string): number => {
+  const seen = request.query.get(name);
+  return seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1;
+};
+
 export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefinition[] {
   const { customFields: fields, metaobjects } = services;
 
@@ -124,6 +130,39 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
           onStorefront: yesNo(body, 'onStorefront') ?? true,
           ...switchesIn(body),
         });
+      },
+    },
+    {
+      /** Deleted fields whose values are still stored, with how many records hold one. */
+      method: 'GET',
+      path: '/hidden-fields/:owner',
+      permission: 'content.definitions.manage',
+      handle: async (request) => fields.hidden(ownerFrom(request.params.owner)),
+    },
+    {
+      /** `records` is how many the person was told would lose theirs. */
+      method: 'DELETE',
+      path: '/hidden-fields/:owner/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        await fields.eraseHidden(ownerFrom(request.params.owner), request.params.id!, seenCount(request, 'records'));
+        return { deleted: true };
+      },
+    },
+    {
+      /** Fields taken off a content type whose values are still stored. */
+      method: 'GET',
+      path: '/metaobject-definitions/:id/hidden-fields',
+      permission: 'content.definitions.manage',
+      handle: async (request) => metaobjects.hiddenFields(request.params.id!),
+    },
+    {
+      method: 'DELETE',
+      path: '/metaobject-definitions/:id/hidden-fields/:key',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        await metaobjects.eraseHiddenField(request.params.id!, request.params.key!, seenCount(request, 'records'));
+        return { deleted: true };
       },
     },
     {

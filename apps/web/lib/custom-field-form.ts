@@ -9,10 +9,13 @@
  * Layer: web/lib (pure).
  */
 
-import { holdsEntries, type CustomFieldDefinition } from '@deservefirst/contracts';
+import {
+  isListKind, pointsAt, referencesIn, type CustomFieldDefinition, type FieldReference, type ReferenceKind,
+} from '@deservefirst/contracts';
 
 export type FieldValues = Readonly<Record<string, unknown>>;
 
+/** Something a field can point at, by name: an entry, a page, a post or a blog. */
 export interface EntryChoice {
   readonly id: string;
   readonly name: string;
@@ -31,6 +34,8 @@ export interface FileChoice {
 export interface EntryNames {
   readonly entries: readonly EntryChoice[];
   readonly files: readonly FileChoice[];
+  /** The pages, posts and blogs they point at. */
+  readonly records?: readonly EntryChoice[];
 }
 
 /** What the API answers for one record: its fields, their values, and what they point at. */
@@ -49,12 +54,20 @@ const isEmpty = (value: unknown): boolean =>
 const ordered = (entries: readonly (readonly [string, unknown])[]): FieldValues =>
   Object.fromEntries([...entries].sort(([a], [b]) => (a < b ? -1 : 1)));
 
+/** A number as somebody would type it, and a rating as the number in it: its scale is the field's. */
+const typed = (value: unknown): unknown => {
+  if (typeof value === 'number') return String(value);
+  if (Array.isArray(value)) return value.map(typed);
+  if (typeof value === 'object' && value !== null && 'scale_max' in value) return typed((value as { value?: unknown }).value);
+  return value;
+};
+
 /** Saved values, as the form holds them. */
 export function fieldForm(values: FieldValues | undefined): FieldValues {
   return ordered(
     Object.entries(values ?? {})
       .filter(([, value]) => !isEmpty(value))
-      .map(([name, value]) => [name, typeof value === 'number' ? String(value) : value]),
+      .map(([name, value]) => [name, typed(value)]),
   );
 }
 
@@ -86,9 +99,11 @@ export function fieldsPatch(base: FieldValues, form: FieldValues): { fields?: Fi
     : { fields: Object.fromEntries(changed.map((name) => [name, form[name] ?? null])) };
 }
 
-/** Ids a value names, in order, for a field that points at entries. */
-export const entryIds = (value: unknown): readonly string[] =>
-  Array.isArray(value) ? value.map(String) : typeof value === 'string' && value !== '' ? [value] : [];
+/** What is chosen, as the field keeps it: ids, or for a mixed field each with its kind. */
+export function referenceValue(type: string, chosen: readonly FieldReference[]): unknown {
+  const items = pointsAt(type) === 'mixed' ? chosen : chosen.map(({ id }) => id);
+  return isListKind(type) ? items : (items[0] ?? null);
+}
 
 /** One line per filled field, for somebody choosing between saved versions. */
 export function fieldLines(
@@ -97,20 +112,35 @@ export function fieldLines(
     | null
     | undefined,
   values: FieldValues | undefined,
-  words: { readonly yes: string; readonly no: string; readonly missing: string },
+  words: {
+    readonly yes: string;
+    readonly no: string;
+    readonly missing: string;
+    readonly moment?: (iso: string) => string;
+  },
 ): readonly string[] {
   if (!data || !values) return [];
+  const names = new Map(
+    [...data.entries, ...(data.records ?? []), ...data.files].map(({ id, name }) => [id, name]),
+  );
   return data.definitions.flatMap((field) => {
     const value = values[fieldName(field)];
     if (isEmpty(value)) return [];
+    const one = (item: unknown): string => {
+      if (typeof item === 'boolean') return item ? words.yes : words.no;
+      if (typeof item !== 'object' || item === null) {
+        return field.type.endsWith('date_time') && words.moment ? words.moment(String(item)) : String(item);
+      }
+      const { value: rating, scale_max: top, text, url } = item as Record<string, unknown>;
+      if (top !== undefined) return `${String(rating)}/${String(top)}`;
+      return [text, url].filter(Boolean).join(' ');
+    };
     const text =
-      typeof value === 'boolean'
-        ? value ? words.yes : words.no
-        : holdsEntries(field.type)
-          ? entryIds(value).map((id) => data.entries.find((entry) => entry.id === id)?.name ?? words.missing).join(', ')
-          : field.type === 'file_reference'
-            ? (data.files.find((file) => file.id === value)?.name ?? words.missing)
-            : String(value);
+      pointsAt(field.type) === null
+        ? (Array.isArray(value) ? value : [value]).map(one).join(', ')
+        : referencesIn(field.type, value).map(({ id }) => names.get(id) ?? words.missing).join(', ');
     return [`${field.name}: ${text}`];
   });
 }
+
+export type RecordChoiceKind = Exclude<ReferenceKind, 'entry' | 'file'>;

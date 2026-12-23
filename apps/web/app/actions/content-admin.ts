@@ -354,7 +354,7 @@ export async function restoreEntry(
 export async function readEntryNames(id: string): Promise<ContentResult<EntryNames>> {
   try {
     const { data } = await apiFetch<EntryNames>(`/content/metaobjects/${id}/detail`);
-    return { ok: true, data: { entries: data.entries, files: data.files } };
+    return { ok: true, data: { entries: data.entries, files: data.files, records: data.records } };
   } catch (error) {
     return await refused(error);
   }

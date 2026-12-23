@@ -30,7 +30,7 @@ import {
 import { attempt } from '../lib/content-attempt';
 import {
   fieldForm, fieldLines, withField,
-  type EntryChoice, type EntryNames, type FieldValues, type FileChoice,
+  type EntryNames, type FieldValues,
 } from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
 import { saveLongText } from '../lib/save-long-text';
@@ -46,6 +46,7 @@ import { VisibilityCard } from './content/VisibilityCard';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useStoreTime } from './StoreTime';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 const DESCRIPTION_ADVICE = 320;
@@ -66,9 +67,8 @@ export interface MetaobjectEntryFormProps {
   readonly previewUrl?: string | null;
   /** What points at this entry. Null when it could not be read. */
   readonly usedIn?: readonly FileUsageDto[] | null;
-  /** Names for the entries and files it points at. */
-  readonly entries?: readonly EntryChoice[];
-  readonly files?: readonly FileChoice[];
+  /** Names for what it points at. */
+  readonly names?: EntryNames;
 }
 
 interface EntryForm {
@@ -90,14 +90,16 @@ const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, tim
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 const byId = <T extends { readonly id: string }>(list: readonly T[]) => new Map(list.map((item) => [item.id, item]));
 const NONE: readonly never[] = [];
+const NO_NAMES: EntryNames = { entries: NONE, files: NONE };
 
 export function MetaobjectEntryForm({
   handle, definition, entry, rights, clock, seo, translations, templates = NONE, revisions, previewUrl,
-  usedIn = null, entries = NONE, files = NONE,
+  usedIn = null, names: given = NO_NAMES,
 }: MetaobjectEntryFormProps) {
   const t = useTranslate();
   const router = useRouter();
   const refusalText = useRefusalText();
+  const moment = useStoreTime();
   const [pending, startTransition] = useTransition();
 
   const { settings } = definition;
@@ -107,8 +109,8 @@ export function MetaobjectEntryForm({
   const after = useAfterSave('metaobjects', { previewUrl, revisions });
   const [base, setBase] = useState(() => formOf(entry, listingForm(seo), clock.timeZone));
   const [form, setForm] = useState(base);
-  const [names, setNames] = useState<EntryNames>({ entries, files });
-  const entryNames = useMemo(() => byId(names.entries), [names]);
+  const [names, setNames] = useState(given);
+  const entryNames = useMemo(() => byId([...(names.records ?? []), ...names.entries]), [names]);
   const fileNames = useMemo(() => byId(names.files), [names]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   /** Fields a restore left as they were. */
@@ -223,7 +225,8 @@ export function MetaobjectEntryForm({
     fieldLines(
       { ...names, definitions: definition.fields.map((field) => ({ ...field, namespace: 'values' })) },
       Object.fromEntries(Object.entries(version.fields ?? {}).map(([key, value]) => [`values.${key}`, value])),
-      { yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone') },
+      { yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone'),
+        moment: (iso) => moment(iso, { withTime: true }) },
     );
 
   const translated = (name: string) => definition.fields.find(({ key }) => entryTranslationKey(key) === name);
@@ -296,6 +299,7 @@ export function MetaobjectEntryForm({
                       error={errorFor(`values.${field.key}`)}
                       onPicked={({ entry: chosen, file }) =>
                         setNames((current) => ({
+                          ...current,
                           entries: chosen ? [...current.entries, chosen] : current.entries,
                           files: file ? [...current.files, file] : current.files,
                         }))
