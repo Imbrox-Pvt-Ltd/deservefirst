@@ -182,16 +182,13 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     assert.deepEqual((await person(email)).organizationRoles, []);
   });
 
-  test('a role without a seat grants nothing', async (t) => {
+  test('a role without a seat grants nothing, even to a session already in the store', async (t) => {
     if (!api) return t.skip();
     const { call, userId } = await join('leftover', 'blog-author', [US]);
-    const editor = await roleNamed('content-editor');
-    await pool.query(
-      "INSERT INTO role_assignments (id, organization_id, user_id, role_id, store_id) VALUES (?, 'seed-org', ?, ?, ?)",
-      [`left-${run}`, userId, editor.id, IN],
-    );
-    assert.equal((await call('GET', '/auth/session')).data.permissions.includes('content.publish'), false);
-    assert.equal((await call('POST', '/auth/switch-store', { storeId: IN })).status >= 400, true);
+    assert.equal((await call('GET', '/content/blog_posts')).status, 200);
+    await pool.query("UPDATE memberships SET status = 'revoked' WHERE user_id = ?", [userId]);
+    assert.equal((await call('GET', '/content/blog_posts')).status, 403);
+    assert.equal((await call('POST', '/auth/switch-store', { storeId: US })).status >= 400, true);
   });
 
   test('the link: single use under a race, dead when withdrawn, dead when expired', async (t) => {

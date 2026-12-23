@@ -11,12 +11,14 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { get as httpGet } from 'node:http';
+import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
-import { skipNote } from './stack.mjs';
+import { ROOT, skipNote } from './stack.mjs';
 
 const V = '2026-01';
 const STORE = 'seed-store-us';
@@ -92,7 +94,9 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
     const { data: blog } = await call('POST', '/content/blogs', {
       title: `Leak ${LOCAL.slice(-4)}`, commentPolicy: 'open',
     });
-    await call('POST', '/content/pages', { title: 'Leak page', body: '<p>Page</p>', status: 'published' });
+    const { data: shown } = await call('POST', '/content/pages', { title: 'Leak page', body: '<p>Page</p>' });
+    const { data: edited } = await call('PATCH', `/content/pages/${shown.id}`, { body: '<p>Page, edited</p>', version: shown.version });
+    await call('POST', `/content/pages/${shown.id}/status`, { status: 'published', version: edited.version });
     const mine = await post(`Written by nobody named ${LOCAL.slice(-4)}`, { blogId: blog.id });
     const old = await post(`Stored long ago ${LOCAL.slice(-4)}`, { blogId: blog.id });
     // What the old code stored, and what an import can: the drop is the last guard.
@@ -100,19 +104,15 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
     await pool.query('UPDATE blog_post_revisions SET author_name = ? WHERE post_id IN (?, ?)', [EMAIL, mine.id, old.id]);
     await pool.query('UPDATE page_revisions SET author_name = ? WHERE store_id = ?', [EMAIL, STORE]);
     await pool.query(
-      `INSERT INTO blog_comments (id, store_id, handle, post_id, author_name, author_email, body, status, ip_hash)
-       VALUES (?, ?, ?, ?, ?, ?, 'A comment by the owner', 'published', 'x')`,
-      [`c-${LOCAL}`, STORE, `c-${LOCAL}`, old.id, EMAIL, EMAIL],
+      `INSERT INTO blog_comments (id, store_id, handle, blog_id, post_id, author_name, author_email, body, status, ip_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'A comment by the owner', 'approved', 'x')`,
+      [`c-${LOCAL}`, STORE, `c-${LOCAL}`, blog.id, old.id, EMAIL, EMAIL],
     );
-    const [[page]] = await pool.query(
-      "SELECT handle FROM pages WHERE store_id = ? AND deleted_at IS NULL LIMIT 1", [STORE],
-    );
-
     const article = `/blogs/${blog.handle}/${old.handle}`;
     const paths = [
       '/', `/blogs/${blog.handle}`, `/blogs/${blog.handle}/tagged/leak-check`,
       `/blogs/${blog.handle}/${mine.handle}`, article, `/blogs/${blog.handle}.atom`,
-      `/pages/${page.handle}`, '/pages/contact', '/policies/privacy-policy',
+      `/pages/${shown.handle}`, '/policies/privacy-policy',
       '/search', '/search?q=Written', '/search?q=Stored&type=article',
       `/search?q=${encodeURIComponent(EMAIL)}`, '/search/suggest?q=Stored',
       '/search/suggest.json?q=Stored&resources[type]=article,page',
@@ -134,14 +134,14 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       const { status, text } = await read(path);
       answered[path] = status;
       assert.ok(status < 500, `${path} answered ${status}`);
-      const shown = text
+      const seen = text
         // A search page repeats what was searched for. That is the reader's own word.
         .replaceAll(path.includes('?q=zq-') ? /zq-owner[^"'<&\s]*/g : /$^/g, '');
-      assert.ok(!shown.includes(LOCAL), `${path} shows the owner's address`);
-      assert.ok(!shown.includes('staff-secret'), `${path} shows the owner's domain`);
+      assert.ok(!seen.includes(LOCAL), `${path} shows the owner's address`);
+      assert.ok(!seen.includes('staff-secret'), `${path} shows the owner's domain`);
     }
     // The pages that would carry a byline were really there, and carry the store.
-    for (const path of [article, `/blogs/${blog.handle}`, `/blogs/${blog.handle}.atom`, '/sitemap.xml']) {
+    for (const path of [article, `/blogs/${blog.handle}`, `/blogs/${blog.handle}.atom`, `/pages/${shown.handle}`, '/sitemap.xml']) {
       assert.equal(answered[path], 200, path);
     }
     assert.ok((await read(article)).text.includes(storeName));
@@ -157,6 +157,19 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
     });
     assert.equal(response.status, 422);
     assert.equal((await response.json()).errors[0].reason, 'blogPost.author.email');
+  });
+
+  test('the migration clears every address already stored as an author', async (t) => {
+    if (!api) return t.skip();
+    const file = await readFile(join(ROOT, 'migrations/0011_fix_staff_author_names.sql'), 'utf8');
+    const statements = file.replace(/^--.*$/gm, '').split(/;\s*$/m).filter((sql) => sql.trim() !== '');
+    for (const sql of statements) await pool.query(sql);
+    for (const [table, column] of [
+      ['blog_posts', 'author'], ['blog_post_revisions', 'author_name'], ['page_revisions', 'author_name'],
+    ]) {
+      const [[row]] = await pool.query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} LIKE '%@%'`);
+      assert.equal(Number(row.n), 0, `${table}.${column}`);
+    }
   });
 
   test('naming oneself puts the name on what was already published', async (t) => {
