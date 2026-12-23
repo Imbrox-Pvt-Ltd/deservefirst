@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { mysqlDialect, postgresDialect } from '../../../../dist/core/list-engine/dialect.js';
 import { col, compare, exists, Query } from '../../../../dist/core/query/index.js';
 import {
-  QueryGuard, storefrontContext, tableReferences, UnscopedQueryError, withRequestContext,
+  guardFor, isolationLog, placeOf, QueryGuard, storefrontContext, tableReferences, UnscopedQueryError, withRequestContext,
 } from '../../../../dist/core/tenant-context/index.js';
 
 const storeScopedTables = ['posts', 'blogs', 'tags'];
@@ -89,4 +89,53 @@ test('the platform, asked on purpose, may read across stores with one named', ()
   const across = 'SELECT b.id FROM blogs b JOIN posts p ON p.blog_id = b.id WHERE b.store_id IN (?, ?)';
   assert.throws(() => guard.assertScoped(across), UnscopedQueryError);
   withRequestContext({ ...storefrontContext('store_7'), storeId: null, accessType: 'platform' }, () => guard.assertScoped(across));
+});
+
+/** The guard an installation gets, and what it prints and keeps. */
+function installed(production) {
+  const lines = [];
+  const kept = [];
+  const guard = guardFor({
+    production, dialect: mysqlDialect, storeScopedTables,
+    onViolation: isolationLog({ say: (line) => lines.push(line), keep: async (finding) => kept.push(finding) }),
+  });
+  return { guard, lines, kept };
+}
+
+test('production still refuses a statement that names no store, of every kind', () => {
+  const { guard, lines, kept } = installed(true);
+  const none = [
+    'SELECT id FROM posts', 'SELECT id FROM posts WHERE id = ?', 'UPDATE posts SET title = ? WHERE id = ?',
+    'DELETE FROM posts WHERE id = ?', 'INSERT INTO posts (id) VALUES (?)', 'SELECT p.id FROM posts p JOIN blogs b ON b.id = p.blog_id',
+  ];
+  for (const sql of none) {
+    for (let again = 0; again < 1_000; again += 1) assert.throws(() => guard.assertScoped(sql), UnscopedQueryError, sql);
+  }
+  assert.equal(lines.length, 1, 'one place, one line, however often');
+  assert.match(lines[0], /^\[isolation\] .*asks for "posts" .*It was refused/);
+  assert.equal(kept.length, 1);
+});
+
+test('production runs what names a store for one table only, and says where, without the statement', () => {
+  const { guard, lines, kept } = installed(true);
+  for (let again = 0; again < 1_000; again += 1) {
+    guard.assertScoped(`SELECT p.id FROM posts p JOIN blogs b ON b.id = p.blog_id WHERE p.store_id = ? AND p.title = 'a-secret-${again}'`);
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /asks for "blogs" .*It ran/);
+  assert.doesNotMatch(lines[0], /a-secret|SELECT|title/);
+  assert.deepEqual(kept.map(({ table, refused }) => [table, refused]), [['blogs', false]]);
+
+  const development = installed(false);
+  assert.throws(() => development.guard.assertScoped(refused[2][1]), UnscopedQueryError);
+});
+
+test('the place is whoever asked the query layer', () => {
+  const at = (path) => `    at async Thing.of (/srv/app/apps/api/dist/${path}:12:9)`;
+  assert.equal(
+    placeOf(['UnscopedQueryError: x', at('core/tenant-context/query-guard.js'), at('core/query/builder.js'), at('modules/content/a.js'), at('main.js')].join('\n')),
+    'Thing.of (modules/content/a.js:12)',
+  );
+  assert.equal(placeOf('Error: x\n    at file:///srv/apps/api/dist/main.js:3:1'), 'main.js:3');
+  assert.equal(placeOf(''), 'A place that could not be told');
 });

@@ -251,6 +251,26 @@ export function connectionsAllowed(most, everybody, one) {
   );
 }
 
+const FINDING_DAYS = 30;
+
+/** What the running API noticed about its own queries. `rows` are settings it keeps for this. */
+export function checkIsolation(rows, today = new Date()) {
+  const since = new Date(today.getTime() - FINDING_DAYS * 86_400_000).toISOString();
+  const recent = rows
+    .map(({ value }) => (typeof value === 'string' ? JSON.parse(value) : value)?.v)
+    .filter((entry) => entry && entry.at >= since)
+    .sort((a, b) => (a.at < b.at ? 1 : -1));
+  if (recent.length === 0) return [ok('Stores kept apart', `No query without its store in ${FINDING_DAYS} days`)];
+  return recent.map(({ table, place, refused, at }) =>
+    warning(
+      'Stores kept apart',
+      `${place} asked for "${table}" without saying which store, last on ${at.slice(0, 10)}. ` +
+        (refused
+          ? 'It was refused, so something there does not work. Tell the developers.'
+          : 'It ran, and may have used another store\'s rows. Tell the developers today.'),
+    ));
+}
+
 async function checkDatabase(root, env) {
   const url = addressOf(env.DATABASE_URL);
   if (!url || !/^(mysql|mariadb):$/.test(url.protocol)) return [];
@@ -275,6 +295,9 @@ async function checkDatabase(root, env) {
 
     // Not `migrate:status`, which makes its own table when there is none.
     const tables = new Set((await rows('SHOW TABLES')).map((row) => String(Object.values(row)[0])));
+    if (tables.has('platform_settings')) {
+      found.push(...checkIsolation(await rows("SELECT `value` FROM `platform_settings` WHERE `handle` LIKE 'isolation.%'")));
+    }
     const files = readMigrations(root);
     const applied = new Map(
       tables.has('schema_migrations')

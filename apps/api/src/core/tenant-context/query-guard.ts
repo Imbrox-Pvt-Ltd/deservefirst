@@ -31,6 +31,11 @@ export class UnscopedQueryError extends Error {
         `Statement: ${sql.slice(0, 200)}`,
     );
     this.name = 'UnscopedQueryError';
+    // Deep enough to reach whoever asked, below the layers of the query itself.
+    const usual = Error.stackTraceLimit;
+    Error.stackTraceLimit = 40;
+    Error.captureStackTrace(this);
+    Error.stackTraceLimit = usual;
   }
 }
 
@@ -60,7 +65,29 @@ export interface QueryGuardOptions {
    * take a page away from every store.
    */
   readonly everyTable?: 'refuse' | 'report';
-  readonly onViolation?: (error: UnscopedQueryError) => void;
+  /** `refused` is false for a statement that ran all the same. */
+  readonly onViolation?: (error: UnscopedQueryError, refused: boolean) => void;
+}
+
+/**
+ * The guard an installation runs with.
+ *
+ * A statement that names no store is refused everywhere. One that names a store
+ * and forgets a table is refused on a developer's machine, and in production
+ * runs and is reported.
+ */
+export function guardFor(options: {
+  readonly production: boolean;
+  readonly dialect: { readonly enforcesRowLevelSecurity: boolean };
+  readonly storeScopedTables: readonly string[];
+  readonly onViolation?: QueryGuardOptions['onViolation'];
+}): QueryGuard {
+  return new QueryGuard({
+    storeScopedTables: options.storeScopedTables,
+    enforce: !options.dialect.enforcesRowLevelSecurity,
+    everyTable: options.production ? 'report' : 'refuse',
+    onViolation: options.onViolation,
+  });
 }
 
 export class QueryGuard {
@@ -91,7 +118,7 @@ export class QueryGuard {
     }
 
     const error = new UnscopedQueryError(touched[0] ?? 'unknown', sql);
-    this.options.onViolation?.(error);
+    this.options.onViolation?.(error, this.options.enforce);
     if (this.options.enforce) throw error;
   }
 
@@ -116,8 +143,9 @@ export class QueryGuard {
     }
     if (loose === null) return;
     const error = new UnscopedQueryError(loose, sql);
-    if (!known) this.options.onViolation?.(error);
-    if (this.options.enforce && this.options.everyTable !== 'report') throw error;
+    const refused = this.options.enforce && this.options.everyTable !== 'report';
+    if (!known) this.options.onViolation?.(error, refused);
+    if (refused) throw error;
   }
 
   private storeScopedTablesIn(sql: string): string[] {
