@@ -127,6 +127,7 @@ import {
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  type FieldRefusal,
   asSent,
   type LinklistRow,
   type PageType,
@@ -1515,6 +1516,10 @@ export class StorefrontHandler {
       tokenValid: input.tokenValid ?? false,
     });
 
+    /** The same page again, with what is wrong and what was typed. */
+    const refuse = (errors: readonly FieldRefusal[], status?: number) =>
+      this.rerenderWithErrors(store, input, path, errors, locale, status);
+
     if (!admitted.ok) {
       /**
        * A honeypot is answered as though it worked.
@@ -1523,14 +1528,12 @@ export class StorefrontHandler {
        * the field. Nothing is stored.
        */
       if (admitted.reason === 'honeypot') return this.redirectAfterPost(path, 'sent');
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: admitted.message },
-      ]);
+      return refuse([{ field: 'form', reason: `storefront.form.${admitted.reason}` }]);
     }
 
     const errors = validateSubmission(admitted.formType, admitted.fields);
     if (errors.length > 0) {
-      return this.rerenderWithErrors(store, input, path, errors);
+      return refuse(errors);
     }
 
     /**
@@ -1548,16 +1551,12 @@ export class StorefrontHandler {
     if (!store.submissions) {
       // The store cannot take submissions yet. Said plainly rather than
       // pretending it worked, which would lose a customer's enquiry silently.
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'This store is not accepting messages at the moment.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.closed' }]);
     }
 
     // A quote names a product, so it needs the same modules a cart does.
     if ((admitted.formType === 'product' || admitted.formType === 'cart') && !surfaceOf(store).cart) {
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'That is not available on this store yet.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]);
     }
     /**
      * The budget, keyed by visitor AND store, so one merchant's viral moment
@@ -1574,38 +1573,29 @@ export class StorefrontHandler {
     if (decision && !decision.allowed) {
       // On the page, with the message still in the box: nothing was sent, and
       // a reload sends it once there is room again.
-      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
-      const page = await this.rerenderWithErrors(
-        store,
-        input,
-        path,
-        [{ field: 'form', message: shopperMessage(spoken, 'storefront.error.tooMany') }],
-        429,
-      );
+      const page = await refuse([{ field: 'form', reason: 'storefront.error.tooMany' }], 429);
       return withHeader(page, 'retry-after', String(Math.max(1, decision.retryAfterSeconds)));
     }
 
     try {
-      return await this.perform(store, admitted.formType, admitted.fields, path);
-    } catch (error) {
-      return this.rerenderWithErrors(store, input, path, [
-        {
-          field: 'form',
-          // Never the underlying message: it is written for us, not for a
-          // customer, and may name a table.
-          message: 'Something went wrong sending that. Please try again.',
-        },
-      ]);
+      return (
+        (await this.perform(store, admitted.formType, admitted.fields, path)) ??
+        (await refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]))
+      );
+    } catch {
+      // Never the underlying message: it is written for us, not for a
+      // customer, and may name a table.
+      return refuse([{ field: 'form', reason: 'storefront.form.failed' }]);
     }
   }
 
-  /** Carries out an admitted, valid submission. */
+  /** Carries out an admitted, valid submission; null for a form nothing carries out. */
   private async perform(
     store: ResolvedStore,
     formType: string,
     fields: Readonly<Record<string, string>>,
     path: string,
-  ): Promise<StorefrontResponse> {
+  ): Promise<StorefrontResponse | null> {
     const submissions = store.submissions as NonNullable<ResolvedStore['submissions']>;
 
     switch (formType) {
@@ -1641,9 +1631,7 @@ export class StorefrontHandler {
          * Refusing here rather than earlier keeps the reason honest: the form is
          * legitimate, the feature is not built.
          */
-        return this.rerenderWithErrors(store, { path } as StorefrontRequestInput, path, [
-          { field: 'form', message: 'That is not available on this store yet.' },
-        ]);
+        return null;
     }
   }
 
@@ -1732,17 +1720,29 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     path: string,
-    errors: readonly { field: string; message: string }[],
+    errors: readonly FieldRefusal[],
+    /** The language the form was sent in; empty for the store's own. */
+    locale: string,
     /** 422: understood, and not acted on. */
     status = 422,
   ): Promise<StorefrontResponse> {
-    const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
-    const route = languages ? resolveLocalePath(path, languages) : undefined;
+    const languages = await this.languagesOf(store);
+    const route = looksLocalised(path) ? resolveLocalePath(path, languages) : undefined;
+    // The page's own language first: these words are read on it.
+    const spoken = route?.locale || locale || languages.defaultLocale;
     const page = await this.renderPage(
       store,
       { ...input, path, method: 'GET', form: undefined },
       route?.path ?? path,
-      formStateFor(String(input.form?.form_type ?? ''), input.form ?? {}, errors),
+      formStateFor(
+        String(input.form?.form_type ?? ''),
+        input.form ?? {},
+        errors.map(({ field, reason }) => ({
+          field,
+          message: shopperMessage(spoken, reason),
+          label: shopperMessage(spoken, `storefront.form.field.${field}`, {}, '') || undefined,
+        })),
+      ),
       route,
     );
 
