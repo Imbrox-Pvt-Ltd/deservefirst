@@ -35,8 +35,8 @@ import { PageHistory, type PageHistoryEntry, type PageRevisionEntry } from './co
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
-import { useUnsavedGuard } from './content/use-unsaved-guard';
 import { VisibilityCard } from './content/VisibilityCard';
+import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 interface PageForm {
@@ -106,7 +106,8 @@ export function PageEditor({
 
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
-  const guard = useUnsavedGuard(dirty);
+  useUnsavedChanges(dirty);
+  const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
   const live = record?.status === 'published';
 
@@ -119,7 +120,6 @@ export function PageEditor({
   };
 
   const settle = (saved: PageForm) => {
-    guard.release();
     setRefusal(null);
     setRedirect(true);
     setBase(saved);
@@ -162,17 +162,16 @@ export function PageEditor({
   };
 
   const duplicate = () =>
-    guard.leave(() =>
+    leave(() =>
       startTransition(async () => {
         const result = await duplicatePage(handle, record!.id);
         if (!result.ok || !result.data) return setRefusal(result);
-        guard.release();
         router.push(storePaths.page(handle, result.data.id));
       }),
     );
 
   const restore = (revisionId: string) =>
-    guard.leave(() =>
+    leave(() =>
       startTransition(async () => {
         const result = await restorePageRevision(handle, record!.id, revisionId);
         if (!result.ok || !result.data) return setRefusal(result);
@@ -227,8 +226,9 @@ export function PageEditor({
           setRedirect(true);
         }}
         onReload={() => {
-          guard.release();
-          window.location.reload();
+          // Put back first: they were just told, and pressed Reload.
+          setForm(base);
+          setTimeout(() => window.location.reload());
         }}
       >
         <Layout>
@@ -328,11 +328,9 @@ export function PageEditor({
         run={() => deletePage(handle, record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
-          guard.release();
           router.push(storePaths.pages(handle));
         }}
       />
-      {guard.dialog}
     </Page>
   );
 }

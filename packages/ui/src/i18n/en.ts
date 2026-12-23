@@ -2892,10 +2892,10 @@ export const EN: Catalogue = {
 
   // --- blog and page screens (the shared form, lists and bulk actions) ---
   'cms.cancel': 'Cancel',
-  'cms.leave.title': 'Leave without saving?',
-  'cms.leave.body': 'Your changes have not been saved. Leaving this screen loses them.',
-  'cms.leave.confirm': 'Leave',
-  'cms.leave.stay': 'Keep editing',
+  'platform.leave.title': 'Leave without saving?',
+  'platform.leave.body': 'Your changes to this page have not been saved.',
+  'platform.leave.stay': 'Keep editing',
+  'platform.leave.confirm': 'Leave without saving',
   'cms.conflict.title': 'Someone else changed this first',
   'cms.conflict.body': 'What you typed is still here. Copy anything you need, then reload to see the current version.',
   'cms.title.required': 'Enter a title.',

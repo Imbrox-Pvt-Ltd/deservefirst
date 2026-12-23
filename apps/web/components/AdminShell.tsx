@@ -24,6 +24,7 @@ import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deserve
 import { CREATE_FORMS } from '../lib/create-forms';
 
 import type { NavigationDto } from '../lib/types';
+import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
 
 export interface AdminShellProps {
   readonly handle: string;
@@ -37,7 +38,16 @@ export interface AdminShellProps {
 /** Sections whose list screens read `query` from the URL (§24.3). */
 const SEARCHABLE = /\/(products|collections|customers|requests|pages|purchase_orders|transfers)(\/|$)/;
 
-export function AdminShell({
+/** The guard sits outside the shell because the rail is one of the ways out. */
+export function AdminShell(props: AdminShellProps) {
+  return (
+    <UnsavedGuardProvider>
+      <Shell {...props} />
+    </UnsavedGuardProvider>
+  );
+}
+
+function Shell({
   handle,
   storeName,
   stores,
@@ -46,6 +56,7 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const router = useRouter();
+  const leave = useLeave();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -106,6 +117,12 @@ export function AdminShell({
       }));
   }, [handle, permissions]);
 
+  /** Every way out through the chrome, so unsaved work is asked about once. */
+  const go = useCallback(
+    (path: string) => leave(() => router.push(path)),
+    [leave, router],
+  );
+
   /**
    * Top-bar search sets `query` on the current list, because every list screen
    * already reads its state from the URL. Off a list screen there is nothing to
@@ -126,9 +143,9 @@ export function AdminShell({
       next.delete('after');
       next.delete('before');
       const query = next.toString();
-      router.push(query ? `${base}?${query}` : base);
+      go(query ? `${base}?${query}` : base);
     },
-    [handle, pathname, router, searchParams],
+    [go, handle, pathname, searchParams],
   );
 
   return (
@@ -143,7 +160,7 @@ export function AdminShell({
       store={{ handle, name: storeName }}
       stores={stores}
       searchTerm={searchParams.get('query') ?? ''}
-      onNavigate={(path) => router.push(path)}
+      onNavigate={go}
       onSearch={onSearch}
       /**
        * Through `/enter/{handle}`, not straight to the URL.
@@ -165,14 +182,16 @@ export function AdminShell({
          */
         const query = searchParams.toString();
         const wanted = `${pathname.replace(`/store/${handle}`, `/store/${next}`)}${query ? `?${query}` : ''}`;
-        router.push(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
+        go(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
       }}
       onSignOut={() => {
         // Revoked server-side, not merely forgotten locally: a cookie the
         // client drops is a session that still works for anyone holding it.
-        void signOut().then(() => {
-          router.push('/login');
-          router.refresh();
+        leave(() => {
+          void signOut().then(() => {
+            router.push('/login');
+            router.refresh();
+          });
         });
       }}
     >

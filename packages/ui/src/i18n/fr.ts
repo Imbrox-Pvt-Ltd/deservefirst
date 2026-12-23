@@ -2675,10 +2675,10 @@ export const FR: Catalogue = {
 
   // --- blog and page screens (the shared form, lists and bulk actions) ---
   'cms.cancel': 'Annuler',
-  'cms.leave.title': 'Quitter sans enregistrer ?',
-  'cms.leave.body': 'Vos modifications ne sont pas enregistrées. Quitter cet écran les supprime.',
-  'cms.leave.confirm': 'Quitter',
-  'cms.leave.stay': 'Continuer la modification',
+  'platform.leave.title': 'Quitter sans enregistrer ?',
+  'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
+  'platform.leave.stay': 'Continuer la modification',
+  'platform.leave.confirm': 'Quitter sans enregistrer',
   'cms.conflict.title': 'Quelqu’un d’autre a modifié cet élément avant vous',
   'cms.conflict.body': 'Votre saisie est toujours là. Copiez ce dont vous avez besoin, puis rechargez pour voir la version actuelle.',
   'cms.title.required': 'Saisissez un titre.',

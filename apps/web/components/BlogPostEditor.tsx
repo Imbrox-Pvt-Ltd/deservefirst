@@ -42,9 +42,9 @@ import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
-import { useUnsavedGuard } from './content/use-unsaved-guard';
 import { VersionsCard } from './content/VersionsCard';
 import { VisibilityCard } from './content/VisibilityCard';
+import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 const TITLE_MAX = 255;
@@ -144,7 +144,8 @@ export function BlogPostEditor({
 
   const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
-  const guard = useUnsavedGuard(dirty);
+  useUnsavedChanges(dirty);
+  const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
 
   const errorFor = (field: string): string | undefined => {
@@ -212,7 +213,6 @@ export function BlogPostEditor({
         clock.timeZone,
         { blogId: '', authorUserId: '' },
       );
-      guard.release();
       setRefusal(null);
       setRemoved(result.data.removedFromBody ?? []);
       setRedirect(true);
@@ -231,22 +231,20 @@ export function BlogPostEditor({
   };
 
   const duplicate = () =>
-    guard.leave(() =>
+    leave(() =>
       startTransition(async () => {
         const result = await duplicatePost(handle, record!.id);
         if (!result.ok || !result.data) return setRefusal(result);
-        guard.release();
         router.push(storePaths.article(handle, result.data.id));
       }),
     );
 
   const restore = (revisionId: string) =>
-    guard.leave(() =>
+    leave(() =>
       startTransition(async () => {
         const result = await restorePost(handle, record!.id, revisionId);
         if (!result.ok || !result.data) return setRefusal(result);
         const saved = formOf(result.data, base.listing, clock.timeZone, { blogId: '', authorUserId: '' });
-        guard.release();
         setRecord(result.data);
         setRefusal(null);
         setRemoved([]);
@@ -323,8 +321,9 @@ export function BlogPostEditor({
         onSave={save}
         onDiscard={discard}
         onReload={() => {
-          guard.release();
-          window.location.reload();
+          // Put back first: they were just told, and pressed Reload.
+          setForm(base);
+          setTimeout(() => window.location.reload());
         }}
       >
         <Layout>
@@ -568,11 +567,9 @@ export function BlogPostEditor({
         run={() => deletePost(handle, record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
-          guard.release();
           router.push(storePaths.articles(handle));
         }}
       />
-      {guard.dialog}
     </Page>
   );
 }

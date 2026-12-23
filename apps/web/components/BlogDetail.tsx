@@ -29,7 +29,7 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
-import { useUnsavedGuard } from './content/use-unsaved-guard';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 interface BlogForm {
@@ -81,7 +81,7 @@ export function BlogDetail({
 
   const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
-  const guard = useUnsavedGuard(dirty);
+  useUnsavedChanges(dirty);
   const list = `/store/${handle}/content/blogs`;
   const set = (patch: Partial<BlogForm>) => setForm((current) => ({ ...current, ...patch }));
   const errorFor = (field: string) =>
@@ -116,7 +116,6 @@ export function BlogDetail({
       if (!result.ok || !result.data) return setRefusal(result);
 
       const saved = formOf(result.data, form.listing);
-      guard.release();
       setRefusal(null);
       setRedirects({ blog: false, posts: false });
       setBase(saved);
@@ -147,8 +146,9 @@ export function BlogDetail({
           setRefusal(null);
         }}
         onReload={() => {
-          guard.release();
-          window.location.reload();
+          // Put back first: they were just told, and pressed Reload.
+          setForm(base);
+          setTimeout(() => window.location.reload());
         }}
       >
         <Layout>
@@ -248,11 +248,9 @@ export function BlogDetail({
           setDeleting(false);
         }}
         onDone={() => {
-          guard.release();
           router.push(list);
         }}
       />
-      {guard.dialog}
     </Page>
   );
 }
