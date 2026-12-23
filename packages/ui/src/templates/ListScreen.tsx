@@ -21,6 +21,7 @@ import { nameOfRow } from './row-name';
 import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
 import { nextSort, sortDirectionFor } from './list-sort';
 import { appliedFilterLabel } from './applied-filter-label';
+import { listIsNarrowed } from './list-empty';
 import { useTranslate } from '../i18n/provider';
 
 export {
@@ -36,6 +37,8 @@ export { ariaSortFor, nextSort, sortDirectionFor } from './list-sort';
 export type { ListSort, ListSortDirection } from './list-sort';
 export { appliedFilterLabel } from './applied-filter-label';
 export type { AppliedFilterChoice, AppliedFilterToken } from './applied-filter-label';
+export { listIsNarrowed } from './list-empty';
+export type { ListEmptyQuery, ListEmptyView } from './list-empty';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -122,6 +125,25 @@ export function ListScreen<T extends { id: string }>({
     onRemove: () => state.removeFilter(filter.field),
   }));
 
+  /**
+   * "None yet" and "none match" are different answers (**§3.3.1**).
+   *
+   * The default used to be the search-empty sentence for every empty list.
+   * Callers that passed their own `emptyState` already split the two; the
+   * products list does not, so a store with no products was told to change
+   * filters it had not set. A caller that still passes `emptyState` keeps
+   * full control.
+   */
+  const narrowed = listIsNarrowed(state.query, views);
+  const defaultEmptyState = narrowed ? (
+    <EmptySearchResult
+      title={t('list.empty.search.title', { plural: resourceName.plural })}
+      description={t('list.empty.search.description')}
+    />
+  ) : (
+    <EmptySearchResult title={t('list.empty', { plural: resourceName.plural })} />
+  );
+
   return (
     <Page
       title={title}
@@ -200,14 +222,7 @@ export function ListScreen<T extends { id: string }>({
                 destructive: true,
                 onAction: () => action.onAction(selectedResources, allResourcesSelected === true),
               }))}
-            emptyState={
-              emptyState ?? (
-                <EmptySearchResult
-                  title={t('list.empty.search.title', { plural: resourceName.plural })}
-                  description={t('list.empty.search.description')}
-                />
-              )
-            }
+            emptyState={emptyState ?? defaultEmptyState}
           >
             {rows.map((row, index) => (
               <IndexTable.Row
