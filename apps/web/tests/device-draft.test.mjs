@@ -15,16 +15,19 @@ const drafts = source('lib/device-drafts.ts');
 
 let kept;
 let full;
+let room;
+const size = (but) => [...kept].reduce((sum, [key, value]) => sum + (key === but ? 0 : key.length + value.length), 0);
 let locks;
 let form;
 let leave;
 let restored;
 let unmount;
 
+const RICH = ['body'];
 const BASE = { title: 'Saved', body: '<p>Saved</p>' };
 
 function Form({ record = 'r1', base = BASE, now = base }) {
-  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: ['body'], onRestore: (fields) => { restored = fields; } });
+  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: RICH, onRestore: (fields) => { restored = fields; } });
   leave = useLeave();
   return form.offer;
 }
@@ -43,6 +46,7 @@ const crash = async () => {
   for (const [key, value] of kill) kept.set(key, value);
   locks.clear();
 };
+const texts = () => [...kept.keys()].filter((key) => key.includes('|'));
 const offers = () => all('Banner', (props) => props.title?.startsWith('unsaved.device.title'));
 const button = (label) => one('Button', (props) => props.children === label);
 const write = async (text) => {
@@ -53,13 +57,14 @@ const write = async (text) => {
 beforeEach(() => {
   kept = new Map();
   full = false;
+  room = Infinity;
   locks = new Set();
   restored = null;
   window.localStorage = {
     get length() { return kept.size; },
     key: (at) => [...kept.keys()][at] ?? null,
     getItem: (key) => kept.get(key) ?? null,
-    setItem(key, value) { if (full) throw new Error('QuotaExceededError'); kept.set(key, value); },
+    setItem(key, value) { if (full || size(key) + key.length + value.length > room) throw new Error('QuotaExceededError'); kept.set(key, value); },
     removeItem: (key) => void kept.delete(key),
   };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
@@ -171,9 +176,9 @@ test('signing out deletes everything, and a tab left open does not write it agai
   await open({ now: { ...BASE, body: '<p>Typed</p>' } });
   await new Promise((done) => setTimeout(done, 560));
   drafts.forgetDrafts();
-  assert.equal(kept.size, 0);
+  assert.equal(texts().length, 0);
   window.emit('pagehide');
-  assert.equal(kept.size, 0);
+  assert.equal(texts().length, 0);
 });
 
 test('after a week it is deleted, not offered', async () => {
@@ -192,4 +197,50 @@ test('a full or missing store costs the safety net, never the form', async () =>
   delete window.localStorage;
   await open({ now: { ...BASE, body: '<p>Typed</p>' } });
   window.emit('pagehide');
+});
+
+test('in a full store the oldest kept text makes room', async () => {
+  const at = (hours) => new Date(Date.now() - hours * 3600e3).toISOString();
+  const other = (id, hours) => kept.set(
+    drafts.draftPlace({ person: 'ann', store: 's1' }, 'post', id) + '1',
+    JSON.stringify({ at: at(hours), fields: { body: { was: 'x', now: 'y'.repeat(400) } } }),
+  );
+  other('old', 9);
+  other('newer', 1);
+  room = size() + 100;
+  await write('<p>Typed</p>');
+  assert.equal(kept.size, 2);
+  assert.doesNotMatch([...kept.keys()].join(), /old/);
+  assert.match([...kept.values()].join(), /Typed/);
+});
+
+test('text too long for the store costs nothing but itself', async () => {
+  room = 2000;
+  await write(`<p>${'a'.repeat(5000)}</p>`);
+  assert.equal(kept.size, 0);
+});
+
+test('a tab whose text made room for another writes it again', async () => {
+  await open({ now: { ...BASE, body: '<p>Typed</p>' } });
+  await new Promise((done) => setTimeout(done, 560));
+  kept.clear();
+  window.emit('pagehide');
+  assert.match([...kept.values()].join(), /Typed/);
+});
+
+test('HTML planted in the store is cleaned, and a damaged copy is ignored', async () => {
+  const plant = (fields) => {
+    kept.clear();
+    kept.set(drafts.draftPlace({ person: 'ann', store: 's1' }, 'post', 'r1') + '1', JSON.stringify({ at: new Date().toISOString(), fields }));
+  };
+  const was = drafts.markOf(BASE.body);
+  plant({ body: { was, now: '<p>Hi<img src="x" onerror="alert(1)"><script>alert(2)</script></p>' } });
+  await open({});
+  await act(() => button('unsaved.device.restore').onClick());
+  assert.deepEqual(restored, { body: '<p>Hi<img src="x"></p>' });
+  await unmount();
+
+  plant({ title: { was: drafts.markOf(BASE.title), now: ['a', 'list'] }, unknown: { was: '', now: 'x' } });
+  await open({});
+  assert.equal(offers().length, 0);
 });
