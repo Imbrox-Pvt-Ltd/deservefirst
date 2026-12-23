@@ -97,6 +97,13 @@ about since is public again, and one an operator switched off stays off.
   ```
   It widens what those people can do, so no migration runs it for you. Where it
   is not certain who created an organization, it names the reason and leaves it.
+- **Stores in somebody else's organization.** Before this release a new account
+  could place a store in another organization. This query lists stores, seats and
+  permissions that may have crossed. It only reads. The answer holds names and
+  email addresses, and each row is a question to ask, not a verdict:
+  ```
+  mysql --table -h <host> -u <user> -p <database> < tools/security/stores-in-another-organisation.sql
+  ```
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.
