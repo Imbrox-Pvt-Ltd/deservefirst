@@ -4,8 +4,8 @@
   Layer: theme (first-party blog theme).
 {% endcomment %}
 <div class="wrap wrap--text page">
-  {%- if section.settings.show_title %}<h1>{{ page.title | escape }}</h1>{% endif %}
-  <div class="rte">{{ page.content }}</div>
+  {%- if section.settings.show_title %}<h1 dir="auto">{{ page.title | escape }}</h1>{% endif %}
+  <div class="rte" dir="auto">{{ page.content }}</div>
 </div>
 {% schema %}
 {

@@ -2,11 +2,34 @@
   "general": {
     "search": {
       "placeholder": "Rechercher",
-      "submit": "Rechercher"
+      "submit": "Rechercher",
+      "title": "Recherche",
+      "label": "Rechercher sur ce site",
+      "results": {
+        "zero": "Aucun résultat pour « {{ terms }} ». Essayez avec moins de mots ou d’autres mots.",
+        "one": "1 résultat pour « {{ terms }} »",
+        "other": "{{ count }} résultats pour « {{ terms }} »"
+      }
     },
     "cart": {
       "title": "Panier",
-      "empty": "Votre panier est vide."
+      "empty": "Votre panier est vide.",
+      "update": "Mettre à jour",
+      "total": "Total",
+      "clear": "Vider le panier"
+    },
+    "skip": "Aller au contenu",
+    "menu": {
+      "main": "Menu principal",
+      "footer": "Pied de page",
+      "home": "Accueil"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Plus récents",
+      "next": "Plus anciens",
+      "page": "Page {{ page }} sur {{ pages }}",
+      "page_number": "page {{ page }}"
     }
   },
   "products": {
@@ -28,6 +51,59 @@
       "success_moderated": "Votre commentaire a été envoyé. Il apparaîtra une fois approuvé.",
       "previous": "Commentaires précédents",
       "next": "Commentaires suivants"
+    },
+    "latest": "Derniers articles",
+    "all_posts": "Tous les articles",
+    "empty": "Rien de publié pour le moment. Les nouveaux articles apparaîtront ici.",
+    "filter": "Filtrer par étiquette",
+    "tags": "Étiquettes",
+    "more": "Autres articles",
+    "older": "Article précédent",
+    "newer": "Article suivant"
+  },
+  "dates": {
+    "long": "{{ day }} {{ month }} {{ year }}",
+    "months": {
+      "m1": "janvier",
+      "m2": "février",
+      "m3": "mars",
+      "m4": "avril",
+      "m5": "mai",
+      "m6": "juin",
+      "m7": "juillet",
+      "m8": "août",
+      "m9": "septembre",
+      "m10": "octobre",
+      "m11": "novembre",
+      "m12": "décembre"
     }
+  },
+  "collections": {
+    "title": "Collections",
+    "browse": "Parcourir les collections",
+    "empty": "Rien dans cette collection pour le moment.",
+    "none": "Aucune collection pour le moment."
+  },
+  "contact": {
+    "name": "Nom",
+    "email": "Courriel",
+    "message": "Message",
+    "submit": "Envoyer le message",
+    "success": "Votre message a été envoyé. Merci.",
+    "errors": {
+      "email": "Saisissez une adresse courriel valide.",
+      "body": "Rédigez un message."
+    }
+  },
+  "not_found": {
+    "title": "Cette page n’existe pas",
+    "text": "L’adresse est peut-être erronée, ou la page a été déplacée. Recherchez-la ici :",
+    "home": "Aller à la page d’accueil"
+  },
+  "password": {
+    "notice": "Ce site n’est pas encore ouvert. Si vous avez le mot de passe, saisissez-le ici.",
+    "closed": "Ce site n’est pas encore ouvert. Merci de revenir plus tard.",
+    "label": "Mot de passe",
+    "submit": "Entrer"
   }
 }

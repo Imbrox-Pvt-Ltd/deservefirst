@@ -78,13 +78,15 @@ export async function startOwnApi(suffix, extra = {}) {
     database,
     /** The last of what the process printed. */
     output: () => output,
+    /** How it ended: 0 when it left by itself, null when it had to be killed. */
     async stop() {
-      if (api.exitCode !== null) return;
+      if (api.exitCode !== null) return api.exitCode;
       const gone = new Promise((resolve) => api.once('exit', resolve));
       api.kill();
       const force = setTimeout(() => api.kill('SIGKILL'), 10_000);
-      await gone;
+      const code = await gone;
       clearTimeout(force);
+      return code;
     },
   };
 }

@@ -1,13 +1,6 @@
 {% comment %}
   Starter theme · layout/theme.liquid
-  The frame every storefront page is rendered into.
-
-  Deliberately plain. This theme exists so that a clean checkout has a
-  storefront that answers, not so that it looks like a shop — a developer who
-  wants a real theme drops one into `theme/` and repoints the row. Keeping it
-  small means a storefront check reads as a check of the PLATFORM: when a drop
-  stops resolving, the missing value is visible in the page instead of being
-  swallowed by three hundred files of someone else's markup.
+  The frame every page is rendered into: the site’s name, its menu, the page, and a footer.
 
   Layer: theme (seed fixture).
 {% endcomment %}
@@ -16,26 +9,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title | default: shop.name | escape }}</title>
+  {%- capture title %}{{ page_title | default: shop.name }}{% if current_page > 1 %} – {{ 'general.pagination.page_number' | t: page: current_page }}{% endif %}{% unless page_title contains shop.name or page_title == blank %} – {{ shop.name }}{% endunless %}{% endcapture %}
+  <title>{{ title | strip | escape }}</title>
+  {%- assign about = page_description | default: shop.description %}
+  {%- if about != blank %}
+  <meta name="description" content="{{ about | escape }}">
+  {%- endif %}
+  <link rel="canonical" href="{{ canonical_url | escape }}">
+  <link rel="icon" href="data:,">
+  {% style %}:root { --accent: {{ settings.accent_colour | default: '#1a1a1a' }}; }{% endstyle %}
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
   {{ content_for_header }}
 </head>
 <body data-template="{{ template.name }}">
+  <a class="skip-link" href="#main">{{ 'general.skip' | t }}</a>
+  {%- if template.name != 'password' %}
   <header class="site-header">
-    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name | escape }}</a>
-    <nav class="site-nav">
-      {% if routes.collections_url %}<a href="{{ routes.collections_url }}">Collections</a>{% endif %}
-      <a href="{{ routes.search_url }}">Search</a>
-      {% if routes.cart_url %}<a href="{{ routes.cart_url }}">Cart</a>{% endif %}
+    <a class="site-name" href="{{ routes.root_url }}" dir="auto">{{ shop.name | escape }}</a>
+    <nav class="site-nav" aria-label="{{ 'general.menu.main' | t }}">
+      {%- assign main_menu = linklists['main-menu'] %}
+      {%- if main_menu.links.size > 0 %}
+        {% render 'menu', links: main_menu.links %}
+      {%- else %}
+        {%- assign blog_handle = settings.blog | default: 'news' %}
+        {%- assign main_blog = blogs[blog_handle] %}
+        <ul class="menu">
+          <li><a href="{{ routes.root_url }}">{{ 'general.menu.home' | t }}</a></li>
+          {%- if main_blog %}
+          <li><a href="{{ main_blog.url | escape }}">{{ main_blog.title | escape }}</a></li>
+          {%- endif %}
+        </ul>
+      {%- endif %}
+      <ul class="menu">
+        {%- if routes.collections_url and shop.collections_count > 0 %}
+        <li><a href="{{ routes.collections_url }}">{{ 'collections.title' | t }}</a></li>
+        {%- endif %}
+        <li><a href="{{ routes.search_url }}">{{ 'general.search.submit' | t }}</a></li>
+        {%- if routes.cart_url %}
+        <li><a href="{{ routes.cart_url }}">{{ 'general.cart.title' | t }}{% if cart.item_count > 0 %} ({{ cart.item_count }}){% endif %}</a></li>
+        {%- endif %}
+      </ul>
     </nav>
   </header>
+  {%- endif %}
 
-  <main class="site-main">
+  <main class="site-main" id="main" tabindex="-1">
     {{ content_for_layout }}
   </main>
 
   <footer class="site-footer">
-    <p>{{ shop.name | escape }} — {{ shop.currency }}</p>
+    {%- assign footer_menu = linklists['footer'] %}
+    {%- if footer_menu.links.size > 0 and template.name != 'password' %}
+    <nav aria-label="{{ 'general.menu.footer' | t }}">{% render 'menu', links: footer_menu.links %}</nav>
+    {%- endif %}
+    <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</p>
   </footer>
 </body>
 </html>

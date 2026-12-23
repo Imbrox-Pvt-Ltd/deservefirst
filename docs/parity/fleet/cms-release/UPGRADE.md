@@ -1,7 +1,15 @@
 # Upgrading to the CMS release
 
-Back up the database first: MySQL does not roll schema changes back. Set
-`DATABASE_URL`, build the API, and run every command from the repository root.
+Back up the database first: MySQL does not roll schema changes back. Stop the
+running API. Then, from the repository root, where every command here is run:
+
+```
+pnpm install         # this release has a new dependency
+pnpm build
+export DATABASE_URL=mysql://user:password@host:3306/name
+```
+
+Start the API again after `migrate`, with the settings listed further down.
 `P` stands for `node tools/platform-cli/bin/platform.mjs`.
 
 ## A database made by `db:sync`
@@ -11,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0010
-P migrate:status     # ten applied, none changed or missing
+P migrate            # applies 0003 to 0012
+P migrate:status     # twelve applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -26,6 +34,11 @@ commerce with no recorded state is off for every store. It stops before changing
 anything on a database that has stores and none recorded, and prints the
 commands above.
 
+**If an earlier copy of `db:sync` has already run on it**, modules went off for
+every store and `migrate` stopped at 0003 with "Duplicate column name". The
+commands above now finish it: run all of them. Every module nobody has decided
+about since is public again, and one an operator switched off stays off.
+
 ### Then, once
 
 - **Files.** Content now needs the file library, and the switches enforce it. A
@@ -35,21 +48,52 @@ commands above.
   SELECT store_id FROM store_module_states WHERE module_id = 'files' AND enabled = 0;
   P module:enable files --store=<handle>
   ```
-- **Installed starter themes.** Older copies print titles and search terms
+- **Installed starter and Folio themes.** The command covers both. Folio copies
+  gain the new password page, header and footer. Older starter copies print titles and search terms
   unescaped. A store serves its own copy, so new code alone does not fix it:
   ```
   P theme:upgrade-starter            # reports, changes nothing
   P theme:upgrade-starter --write    # [--store=<id>] for one store
   ```
-  A file somebody edited is left alone, and each line to change is listed.
+  It also turns the copy into a plain blog theme: dates, pictures, tags, pages
+  and a menu, in place of the old development page. A file somebody edited is
+  left alone, and each line to change is listed. An edited translation keeps its
+  words and gains the missing ones.
+
+  **Comments become visible.** The older copies had no comment form. After the
+  update, every blog whose comments are open or moderated shows one. The report
+  names those blogs under COMMENTS before anything is written. The command
+  changes no blog's setting: to keep the form off, set that blog's comments to
+  Disabled first, under Content, Blog posts, Manage blogs.
+- **Stores with no theme.** A store made through the API before this release may
+  never have had one, and its site answers 404, "Store not available". Give those
+  stores the theme a new store opens with:
+  ```
+  P theme:default            # lists them, changes nothing
+  P theme:default --write    # [--store=<handle>] for one
+  ```
+  A store that has any theme, live or not, is left alone. Run it on the machine
+  that holds the theme files, with the API's own `DF_THEME_ROOT` if it is set.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
 
+- **Content policy.** Browsers can now be told to refuse any script or style on
+  a storefront that neither the platform nor the theme's own files wrote. An
+  upgraded install only reports, as before, until `DF_CSP_ENFORCE=true` is set;
+  a new one gets that line from `.env.example`. Set `DF_ADMIN_ORIGIN` with it,
+  or the theme editor's preview stays empty.
+  Both built-in themes run with it on. The platform marks a theme's own script
+  files by itself. It does not mark a theme's inline `<script>`, an `onclick`
+  attribute, or a script from another address: those stop. Run
+  `P theme:check <folder>` on an uploaded theme, which lists the inline scripts.
+  To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
+  `DF_CSP=off` sends no policy at all.
+
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0010 on an empty database
+P migrate            # applies 0001 to 0012 on an empty database
 ```
 
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.
@@ -112,11 +156,13 @@ the API. A machine used for development now has to say so: `run dev` does.
 
 ## Release setup: publishing only
 
-A new install is already set up this way. On an upgraded one, turn commerce off
-in this order, because nothing may stay on without what it needs:
+A new install is already set up this way. On an upgraded one, turn commerce, apps
+and the developer tools off in this order, because nothing may stay on without
+what it needs:
 
 ```
-for m in orders catalog catalogs inventory checkout payments delivery discounts gift-cards customers; do
+for m in ads billing functions apps developer distribution \
+  orders catalog catalogs inventory checkout payments delivery discounts gift-cards customers; do
   P module:disable $m --reason="Publishing-only release"
 done
 P module:states

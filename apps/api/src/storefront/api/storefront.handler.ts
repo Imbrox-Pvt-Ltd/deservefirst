@@ -92,6 +92,9 @@ import {
   articleDrop,
   blogDrop,
   handleize,
+  type PublicWrite,
+  storesChangedBy,
+  tagNamed,
   searchDrop,
   readableParams,
   redirectFor,
@@ -121,23 +124,38 @@ import {
   servesSitemapKind,
   surfaceKey,
   withoutUnavailableLinks,
+  withOwnScripts,
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  type FieldRefusal,
+  asSent,
   type LinklistRow,
   type PageType,
   type RouteMatch,
   CONTENT_PREVIEW_PARAM,
+  asksForPassword,
+  isMachinePath,
+  mayVisit,
+  STORE_PASSWORD_MAX,
+  visitCookie,
+  type StorefrontAccess,
 } from '../domain';
 import {
   keepInPreview,
   previewScript,
   withPreviewScript,
   type ThemePreview,
+  foreignNamesIn,
+  type ForeignNames,
   PageRenderer,
   linklistsScope,
+  type ReadingLanguage,
+  isPathLive,
   translatedData,
   dataForSurface,
+  sealedFrom,
+  renderPasswordPage,
   renderContentForHeader,
   money,
   renderCheckoutPage,
@@ -147,10 +165,12 @@ import {
   withTitleFallback,
 } from '../application';
 import {
+  compatMap,
   createThemeEngine,
   defaultContext,
   resolveColorSettings,
   type RenderContext,
+  imageUrl,
 } from '../engine';
 import { resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
@@ -168,6 +188,7 @@ import type {
 } from './storefront-ports';
 import { postComment } from './comment-post';
 import type { RenderIsolation, RenderJob, RenderWatch } from './render-isolation';
+import { squeezePage, type SqueezedPage } from './compression';
 
 export interface StorefrontResponse {
   readonly status: number;
@@ -197,6 +218,8 @@ export interface StorefrontResponse {
    * Transport metadata like `cacheKey`, not something a caller sends onward.
    */
   readonly nonce?: string | null;
+  /** The page already compressed around its nonce, when it is a kept one. */
+  readonly squeezed?: SqueezedPage | null;
 }
 
 /**
@@ -323,6 +346,21 @@ export interface StorefrontOptions {
    * expire. Absent means everything is on.
    */
   readonly surfaceFor?: (storeId: string) => Promise<StorefrontSurface>;
+  /**
+   * Whether the store is open to everybody, asked on EVERY request, so opening
+   * or closing one is true on the next. Absent, `ResolvedStore.closed` decides.
+   */
+  readonly accessFor?: (storeId: string) => Promise<StorefrontAccess>;
+  /** Letting a visitor into a private store. Absent, no password is accepted. */
+  readonly visits?: {
+    /** Signs the cookie. */
+    readonly secret: string;
+    /** Constant time in the password. */
+    readonly verify: (password: string, hash: string) => Promise<boolean>;
+    readonly limit: (key: string) => Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+    /** Gives an attempt back, so only wrong ones count. */
+    readonly refund: (key: string) => Promise<void>;
+  };
   /** The home page's search listing and the sharing image, per store. */
   readonly preferencesFor?: (storeId: string) => Promise<StorefrontPreferences>;
   /**
@@ -338,7 +376,7 @@ export interface StorefrontOptions {
   /** The id prefix a section's wrapper carries, so the preview can find one. */
   readonly sectionIdPrefix?: string;
   /** The store's menus, for `linklists`. Absent, a theme finds none. */
-  readonly linklists?: (path: string) => Promise<readonly LinklistRow[]>;
+  readonly linklists?: (path: string, language: ReadingLanguage) => Promise<readonly LinklistRow[]>;
   /** What a signed content preview link opens in this store, or null. */
   readonly openContentPreview?: (
     storeId: string,
@@ -366,7 +404,12 @@ export interface StorefrontOptions {
    * enforcing is one that takes existing storefronts down on the day it ships —
    * measuring first is how it becomes enforceable without a support queue.
    */
-  readonly csp?: { readonly enabled: boolean; readonly enforce?: boolean; readonly reportUri?: string | null };
+  readonly csp?: {
+    readonly enabled: boolean;
+    readonly enforce?: boolean;
+    readonly reportUri?: string | null;
+    readonly fileHosts?: readonly string[];
+  };
   /** Hosts allowed to frame a storefront — the admin, for the theme editor. */
   readonly frameAncestors?: readonly string[];
   /**
@@ -505,27 +548,12 @@ function watchPersonalData(): PersonalData {
   };
 }
 
-/**
- * The tags a `/tagged/{a}+{b}` address names, as the merchant spells them.
- *
- * A URL carries `summer-care` for "Summer care", so both sides are reduced to a
- * handle before comparing. A tag with no Latin letters reduces to nothing and
- * is compared as it is. Null when any one of them is not in use.
- */
+/** The tags a `/tagged/{a}+{b}` address names, or null when one is not in use. */
 function tagsNamed(
   asked: readonly string[],
   inUse: readonly string[],
 ): readonly string[] | null {
-  const keyOf = (tag: string) => handleize(tag) || tag.trim().toLowerCase();
-  const found = asked.map((segment) => {
-    let word = segment;
-    try {
-      word = decodeURIComponent(segment);
-    } catch {
-      // A stray `%` is part of somebody's typing, not an encoding.
-    }
-    return inUse.find((tag) => keyOf(tag) === keyOf(word));
-  });
+  const found = asked.map((segment) => tagNamed(segment, inUse));
   return found.every((tag): tag is string => tag !== undefined) ? [...new Set(found)] : null;
 }
 
@@ -680,20 +708,12 @@ function previewedStore(store: ResolvedStore, preview: ThemePreview): ResolvedSt
 
 /** The store with one record as it was last saved, and everything else public. */
 function storeWithSaved(store: ResolvedStore, saved: SavedContent): ResolvedStore {
-  const data: StorefrontData = Object.assign(
-    // Inherits every other reader, so the rest of the page is the public site.
-    Object.create(store.data) as StorefrontData,
-    saved.kind === 'page'
-      ? { pageByHandle: async (handle: string) =>
-          handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
-      : { articleByHandle: async (blog: string, handle: string) =>
-          blog === saved.blogHandle && handle === saved.row.handle
-            ? saved.row
-            : store.data.articleByHandle(blog, handle) },
-  );
   // A site that has not opened yet is exactly when its pages are being written.
-  return { ...store, data, closed: false, contentPreview: true };
+  return { ...store, data: showingSaved(store.data, saved), closed: false, contentPreview: true };
 }
+
+/** Writing one of these is changing the theme, and nothing a store says. */
+const THEME_TABLES: ReadonlySet<string> = new Set(['themes', 'theme_versions', 'theme_drafts']);
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
@@ -713,21 +733,50 @@ export class StorefrontHandler {
   private readonly translations = new Map<string, Record<string, string>>();
   /** Theme settings, by version, for the same reason. */
   private readonly settings = new Map<string, Record<string, unknown>>();
+  /** Every store this process has answered for, so a write can be matched to one. */
+  private readonly served = new Set<string>();
 
   constructor(
     private readonly resolver: StoreResolver,
     private readonly options: StorefrontOptions = {},
   ) {}
 
+  /** The other platform's names this store's theme was written to expect. */
+  private foreignNames(store: ResolvedStore): Promise<ForeignNames> {
+    return foreignNamesIn(store.theme, {
+      global: this.options.themeGlobal?.name,
+      wrapper: compatMap().sectionWrapper?.className,
+    });
+  }
+
   /**
    * Forgets one store: which status it had, and every page rendered for it.
    *
    * Immediate in this process. Another one keeps its own resolution for up to
-   * five seconds, the window the resolver already accepts for a publish.
+   * five seconds (the theme, the status, whether the site is private) and its
+   * own pages for as long as `pageCacheTtlSeconds`.
    */
   async forgetStore(storeId: string): Promise<void> {
     this.resolver.forgetStore?.(storeId);
     await this.options.pageCache?.invalidateStore(storeId);
+  }
+
+  /** Something was written: whoever's pages it may have changed are cleared. */
+  async wrote(write: PublicWrite, current: string | null): Promise<void> {
+    const changed = storesChangedBy(write, current, (storeId) => this.served.has(storeId));
+    const { isolation, pageCache } = this.options;
+    // A new theme is exactly when a kept page is needed, so it retires none.
+    const retires = !THEME_TABLES.has(write.table ?? '');
+    if (changed === 'all') {
+      this.resolver.forgetAll?.();
+      await pageCache?.invalidateAll();
+      if (retires) await isolation?.forgetAllPages();
+      return;
+    }
+    for (const storeId of changed) {
+      await this.forgetStore(storeId);
+      if (retires) await isolation?.forgetPages(storeId);
+    }
   }
 
   async handle(input: StorefrontRequestInput): Promise<StorefrontResponse> {
@@ -804,6 +853,8 @@ export class StorefrontHandler {
         cacheKey: null,
       };
     }
+
+    this.served.add(store.storeId);
 
     /**
      * Before the canonical redirect, the cache and the POST branch, so every
@@ -888,8 +939,172 @@ export class StorefrontHandler {
 
     return withRequestContext(storefrontContext(store.storeId), async () => {
       const present = await this.withSurface(store);
-      return input.method === 'POST' ? this.post(present, input) : this.serveCached(present, input);
+      /**
+       * After the suspension and the switched-off store, which nobody gets
+       * past, and before everything that reads or renders. No path is excused
+       * here: what a private store may answer is listed in one place.
+       */
+      const access = await this.options.accessFor?.(store.storeId);
+      const open = { ...present, closed: false };
+      if (access ? access.state === 'private' : store.closed) {
+        return this.servePrivate(open, access ?? null, input);
+      }
+
+      if (input.method === 'POST') {
+        // The store was opened while somebody was typing its password.
+        return routedPath(input.path) === '/password' ? sentTo('/') : this.post(open, input);
+      }
+      return this.serveCached(open, input);
     });
+  }
+
+  /**
+   * A store that is not open to everybody.
+   *
+   * Four ways past the password page: a signed preview link, the password, the
+   * theme's own files, which the page is drawn with, and the newsletter form a
+   * theme may put on it. Nothing here is stored or may be stored by anybody.
+   */
+  private async servePrivate(
+    store: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    const path = routedPath(input.path);
+    const isPost = input.method === 'POST';
+
+    if (!isPost) {
+      const preview = await this.previewed(store, input);
+      if (preview) return preview;
+    }
+
+    // Said to a crawler whoever's cookie the request carries.
+    const sealed = {
+      ...sealedFrom(store),
+      passwordMessage: access?.message ?? null,
+      passwordSet: (access?.passwordHash ?? null) !== null,
+    };
+    if (path === '/robots.txt' || assetPathFor(path) !== null) {
+      const file = await this.serve(sealed, input);
+      return path === '/robots.txt' ? withHeader(file, 'cache-control', 'no-store') : file;
+    }
+
+    if (path === '/password' && isPost) return this.enter(sealed, access, input);
+
+    const { visits } = this.options;
+    if (visits && access && mayVisit(visits.secret, store.storeId, access, input.cookies, input.secure ?? false)) {
+      if (path === '/password') return sentTo('/');
+      const inside = { ...store, visited: true };
+      return sealedAnswer(
+        isPost ? await this.post(inside, input) : await this.serve(inside, input),
+      );
+    }
+
+    if (isPost && path === '/contact' && input.form?.form_type === 'customer') {
+      return sealedAnswer(await this.submit(sealed, input));
+    }
+
+    // Every address gets the same page, so the answer never says what exists.
+    if (isPost) return this.passwordPage(sealed, access, { ...input, path: '/', query: '' }, 403);
+    return this.passwordPage(sealed, access, input, isMachinePath(path) ? 404 : 200);
+  }
+
+  /** Somebody typed the password of a private store. */
+  private async enter(
+    sealed: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    const asked = safeReturnPath(input.form?.return_to, '/');
+    const back = routedPath(asked.split(/[?#]/)[0]!) === '/password' ? '/' : asked;
+    const again = (status: number, error: string, headers: Record<string, string> = {}) =>
+      this.passwordPage(sealed, access, { ...input, path: back, query: '' }, status, error, headers);
+
+    if (!this.sameOrigin(input)) return again(403, 'storefront.error.crossOrigin');
+    const password = input.form?.password ?? '';
+    if (password === '') return again(422, 'storefront.password.required');
+
+    const { visits } = this.options;
+    const hash = access?.passwordHash ?? null;
+    // Counted before the password is looked at, and per store as well as per
+    // visitor, so one store's guesser spends nothing of another's.
+    const key = `storefront:${sealed.storeId}:password:${input.clientIp ?? 'unknown'}`;
+    const budget = await visits?.limit(key);
+    if (budget && !budget.allowed) {
+      return again(429, 'storefront.error.tooMany', {
+        'retry-after': String(Math.max(1, budget.retryAfterSeconds)),
+      });
+    }
+
+    // Longer than any password can be: refused before the costly comparison.
+    const right =
+      visits !== undefined &&
+      hash !== null &&
+      password.length <= STORE_PASSWORD_MAX &&
+      (await visits.verify(password, hash));
+    if (!right) return again(422, 'storefront.password.wrong');
+
+    await visits.refund(key);
+    return withHeader(
+      sentTo(back),
+      'set-cookie',
+      visitCookie(visits.secret, sealed.storeId, hash, input.secure ?? false),
+    );
+  }
+
+  /**
+   * The theme's password page, or the platform's own when the theme's cannot
+   * do the job: no template, one that fails, or nowhere to type a password
+   * that exists.
+   */
+  private async passwordPage(
+    sealed: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+    status: number,
+    error?: string,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<StorefrontResponse> {
+    const languages = await this.languagesOf(sealed);
+    const route = looksLocalised(input.path) ? resolveLocalePath(input.path, languages) : undefined;
+    const locale = route?.locale || languages.defaultLocale;
+    const message = error ? shopperMessage(locale, error) : undefined;
+    const hasPassword = (access?.passwordHash ?? null) !== null;
+
+    let page: StorefrontResponse | null = null;
+    try {
+      page = await this.renderPage(
+        sealed,
+        { ...input, method: 'GET', form: undefined },
+        '/password',
+        message ? formStateFor('storefront_password', {}, [{ field: 'form', message }]) : undefined,
+        route,
+      );
+    } catch {
+      // A theme that throws must not turn a private store into a 500.
+    }
+
+    const drawn =
+      page !== null &&
+      page.status === 200 &&
+      typeof page.body === 'string' &&
+      (!hasPassword || asksForPassword(page.body));
+    const own: StorefrontResponse = drawn
+      ? page!
+      : {
+          status,
+          headers: { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8' },
+          body: renderPasswordPage({
+            storeName: (await sealed.data.shop()).name,
+            locale,
+            message: access?.message ?? null,
+            hasPassword,
+            returnTo: input.path,
+            error: message,
+          }),
+          cacheKey: null,
+        };
+    return { ...sealedAnswer(own), status, headers: { ...sealedAnswer(own).headers, ...headers } };
   }
 
   /** Posting a comment. The flow is `comment-post.ts`; this lends it the handler. */
@@ -912,9 +1127,6 @@ export class StorefrontHandler {
         { ...route, path: target.articlePath },
       );
 
-    // A shop behind a password has no readable post, so nothing to comment on.
-    if (store.closed) return withHeader(await render(), 'cache-control', 'no-store');
-
     return postComment(input, {
       comments: store.comments,
       limit: limit
@@ -927,7 +1139,6 @@ export class StorefrontHandler {
         ),
       locale,
       host: normaliseHost(input.host),
-      refuse: (status, key, headers) => this.said(store, locale, status, key, headers),
       render,
       done: () => this.redirectAfterPost(address, 'commented'),
     });
@@ -1013,10 +1224,13 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     preview: ThemePreview,
   ): Promise<StorefrontResponse> {
-    const response = await this.serve(previewedStore(store, preview), {
-      ...input,
-      designMode: preview.designMode,
-    });
+    // The editor may show a post nobody can read yet, by the same signed link.
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    const saved = await this.savedFor(store, input);
+    const response = await this.serve(
+      previewedStore(saved ? storeWithSaved(store, saved) : store, preview),
+      { ...input, designMode: preview.designMode },
+    );
 
     const isPage = String(response.headers['content-type'] ?? '').startsWith('text/html');
     const { location } = response.headers;
@@ -1029,6 +1243,7 @@ export class StorefrontHandler {
         ...(location ? { location: keepInPreview(location, preview) } : {}),
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex, nofollow',
+        ...(proof ? { 'referrer-policy': 'no-referrer' } : {}),
       },
       body: isPage
         ? withPreviewScript(
@@ -1036,7 +1251,9 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+              sectionIdPrefix: (await this.foreignNames(store)).wrapper
+                ? (this.options.sectionIdPrefix ?? '')
+                : 'section-',
             }),
           )
         : response.body,
@@ -1055,7 +1272,6 @@ export class StorefrontHandler {
   private async serveContentPreview(
     store: ResolvedStore,
     input: StorefrontRequestInput,
-    proof: string,
   ): Promise<StorefrontResponse> {
     const sealed = {
       'cache-control': 'private, no-store',
@@ -1063,8 +1279,7 @@ export class StorefrontHandler {
       // The address IS the key. A link or an image on the page must not send it on.
       'referrer-policy': 'no-referrer',
     };
-    const opened = this.options.openContentPreview?.(store.storeId, proof) ?? null;
-    const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+    const saved = await this.savedFor(store, input);
     // Compared as a browser spells it, which is how the request arrives.
     if (!saved || new URL(saved.path, 'http://store.invalid').pathname !== input.path) {
       return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
@@ -1072,6 +1287,33 @@ export class StorefrontHandler {
 
     const response = await this.serve(storeWithSaved(store, saved), input);
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
+  }
+
+  /** What a signed preview link in the address opens, or null without one. */
+  private async previewed(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse | null> {
+    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
+    if (preview === 'expired') {
+      return this.said(store, '', 403, 'storefront.error.previewExpired', {
+        'cache-control': 'no-store',
+      });
+    }
+    if (preview) return this.servePreview(store, input, preview);
+
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    return proof === null ? null : this.serveContentPreview(store, input);
+  }
+
+  /** The record a signed content link in the address opens, as it was last saved. */
+  private async savedFor(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<SavedContent | null> {
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    const opened = proof ? (this.options.openContentPreview?.(store.storeId, proof) ?? null) : null;
+    return (opened && (await store.data.savedContent?.(opened.kind, opened.id))) || null;
   }
 
   /**
@@ -1086,16 +1328,10 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
-    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
-    if (preview === 'expired') {
-      return this.said(store, '', 403, 'storefront.error.previewExpired', {
-        'cache-control': 'no-store',
-      });
-    }
-    if (preview) return this.servePreview(store, input, preview);
-
-    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
-    if (proof !== null) return this.serveContentPreview(store, input, proof);
+    const preview = await this.previewed(store, input);
+    if (preview) return preview;
+    // An open store has nothing to type a password into.
+    if (routedPath(input.path) === '/password') return sentTo('/', 302);
 
     const cache = this.options.pageCache;
     // The editor's preview must never be served from a cache: a merchant
@@ -1144,7 +1380,13 @@ export class StorefrontHandler {
      * looks in, so turning a module off stops serving it on the next request.
      */
     const missing = surfaceKey(surfaceOf(store));
-    const epoch = missing === '' ? themed : `${themed}!${missing}`;
+    /**
+     * And whether the site is private. A page rendered while it was open must
+     * never be found once it is not, in this process or in one that has only
+     * just learned of it.
+     */
+    const open = store.closed ? `${themed}!private` : themed;
+    const epoch = missing === '' ? open : `${open}!${missing}`;
 
     /**
      * Whether this visitor arrived with a basket (**B82-022**).
@@ -1201,8 +1443,8 @@ export class StorefrontHandler {
       return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
     }
 
-    await this.keep(cache, store.storeId, epoch, path, response);
-    return withHeader(response, 'x-cache', 'miss');
+    const squeezed = await this.keep(cache, store.storeId, epoch, path, response);
+    return { ...withHeader(response, 'x-cache', 'miss'), squeezed };
   }
 
   /** Stores a rendered page, with its nonce swapped out. */
@@ -1213,7 +1455,7 @@ export class StorefrontHandler {
     epoch: number | string,
     path: string,
     response: StorefrontResponse,
-  ): Promise<void> {
+  ): Promise<SqueezedPage | null> {
     /**
      * A fresh marker per entry, from `randomUUID`.
      *
@@ -1235,10 +1477,13 @@ export class StorefrontHandler {
      * future caller that starts caching assets fails loudly instead of storing
      * a body the nonce substitution would corrupt.
      */
-    if (typeof response.body !== 'string') return;
+    if (typeof response.body !== 'string') return null;
 
     const ttl = (this.options.pageCacheTtlSeconds ?? DEFAULT_TTL_SECONDS) * 1000;
     const expiresAt = Date.now() + ttl;
+
+    const body = swap(response.body);
+    const squeezed = await squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
     await cache.set(fullCacheKey(storeId, epoch, response.cacheKey as string), {
       status: response.status,
@@ -1247,7 +1492,8 @@ export class StorefrontHandler {
       headers: Object.fromEntries(
         Object.entries(response.headers).map(([name, value]) => [name, swap(value)]),
       ),
-      body: swap(response.body),
+      body,
+      squeezed,
       noncePlaceholder: placeholder,
       expiresAt,
     });
@@ -1260,6 +1506,7 @@ export class StorefrontHandler {
       noncePlaceholder: null,
       expiresAt,
     });
+    return squeezed;
   }
 
   private async serve(
@@ -1359,14 +1606,12 @@ export class StorefrontHandler {
     }
 
     if (path === '/robots.txt') return this.robots(store);
-    // A closed shop's pages answer with the password page, so a list of their
-    // addresses would be the one thing about it still public.
-    if (store.closed && /^\/sitemap[._]/.test(path)) return text(404, 'Not found');
+    if (path === '/favicon.ico') return this.favicon(store, input);
     if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
     // A blog's feed is a document rather than a page.
-    const asked = store.closed ? null : matchRoute(path);
+    const asked = matchRoute(path);
     if (asked?.pageType === 'blog' && asked.format === 'atom') {
       return this.feed(store, input, route, asked);
     }
@@ -1380,7 +1625,12 @@ export class StorefrontHandler {
      * itself, rather than guessing from the path, also covers an area the store
      * does not have, which answers 404 like any other missing page.
      */
-    const page = await this.renderPage(store, input, path, undefined, route);
+    const page = asked?.format
+      ? // `.json`, `.rss` or `.xml` after an address asks for a document nobody
+        // writes here. It used to be answered with the page, as HTML. A
+        // merchant may still redirect it, to a feed that exists for one.
+        text(404, 'Not found')
+      : await this.renderPage(store, input, path, undefined, route);
     if (page.status !== 404) return page;
 
     const table = await this.redirectsOf(store, input);
@@ -1401,8 +1651,12 @@ export class StorefrontHandler {
      * on the URL it was written for, which is the shape this whole run of
      * batches has been about.
      */
-    const localised = route.prefix === '' ? null : redirectFor(table, `${route.prefix}${path}`, input.query);
-    const destination = localised ?? redirectFor(table, path, input.query);
+    const { translated, own } = await this.livePages(store, route);
+    const localised =
+      route.prefix === ''
+        ? null
+        : await redirectFor(table, `${route.prefix}${path}`, input.query, translated);
+    const destination = localised ?? (await redirectFor(table, path, input.query, own));
 
     if (destination !== null) {
       return {
@@ -1436,7 +1690,31 @@ export class StorefrontHandler {
       };
     }
 
+    if (path === '/contact') return this.contactPage(store, route);
     return page;
+  }
+
+  /**
+   * Where a visitor finds the contact form.
+   *
+   * `/contact` is where the form is SENT, so it is what the address bar says
+   * above a refused message. Opening that address again was a 404; it is now
+   * the page with the form, or the home page of a site that has none.
+   */
+  private async contactPage(store: ResolvedStore, route: LocaleRoute): Promise<StorefrontResponse> {
+    const { defaultLocale } = await this.languagesOf(store);
+    const data = translatedData(store.data, route.locale || defaultLocale, defaultLocale);
+    const page = await data.pageByHandle((await store.data.contactPageHandle?.()) ?? 'contact');
+    return {
+      status: 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        location: asSent(`${route.prefix}${page ? `/pages/${page.handle}` : '/'}`),
+        'cache-control': 'no-store',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   /**
@@ -1480,6 +1758,10 @@ export class StorefrontHandler {
       tokenValid: input.tokenValid ?? false,
     });
 
+    /** The same page again, with what is wrong and what was typed. */
+    const refuse = (errors: readonly FieldRefusal[], status?: number) =>
+      this.rerenderWithErrors(store, input, path, errors, locale, status);
+
     if (!admitted.ok) {
       /**
        * A honeypot is answered as though it worked.
@@ -1488,14 +1770,12 @@ export class StorefrontHandler {
        * the field. Nothing is stored.
        */
       if (admitted.reason === 'honeypot') return this.redirectAfterPost(path, 'sent');
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: admitted.message },
-      ]);
+      return refuse([{ field: 'form', reason: `storefront.form.${admitted.reason}` }]);
     }
 
     const errors = validateSubmission(admitted.formType, admitted.fields);
     if (errors.length > 0) {
-      return this.rerenderWithErrors(store, input, path, errors);
+      return refuse(errors);
     }
 
     /**
@@ -1513,16 +1793,12 @@ export class StorefrontHandler {
     if (!store.submissions) {
       // The store cannot take submissions yet. Said plainly rather than
       // pretending it worked, which would lose a customer's enquiry silently.
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'This store is not accepting messages at the moment.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.closed' }]);
     }
 
     // A quote names a product, so it needs the same modules a cart does.
     if ((admitted.formType === 'product' || admitted.formType === 'cart') && !surfaceOf(store).cart) {
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'That is not available on this store yet.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]);
     }
     /**
      * The budget, keyed by visitor AND store, so one merchant's viral moment
@@ -1533,34 +1809,35 @@ export class StorefrontHandler {
      * must still be able to send the corrected one. What a flood of invalid
      * posts costs is bounded by the per-address storefront limit in `main.ts`.
      */
-    const busy = await this.overBudget(
-      store,
-      locale,
+    const decision = await this.options.submissionLimit?.(
       `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
     );
-    if (busy) return busy;
+    if (decision && !decision.allowed) {
+      // On the page, with the message still in the box: nothing was sent, and
+      // a reload sends it once there is room again.
+      const page = await refuse([{ field: 'form', reason: 'storefront.error.tooMany' }], 429);
+      return withHeader(page, 'retry-after', String(Math.max(1, decision.retryAfterSeconds)));
+    }
 
     try {
-      return await this.perform(store, admitted.formType, admitted.fields, path);
-    } catch (error) {
-      return this.rerenderWithErrors(store, input, path, [
-        {
-          field: 'form',
-          // Never the underlying message: it is written for us, not for a
-          // customer, and may name a table.
-          message: 'Something went wrong sending that. Please try again.',
-        },
-      ]);
+      return (
+        (await this.perform(store, admitted.formType, admitted.fields, path)) ??
+        (await refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]))
+      );
+    } catch {
+      // Never the underlying message: it is written for us, not for a
+      // customer, and may name a table.
+      return refuse([{ field: 'form', reason: 'storefront.form.failed' }]);
     }
   }
 
-  /** Carries out an admitted, valid submission. */
+  /** Carries out an admitted, valid submission; null for a form nothing carries out. */
   private async perform(
     store: ResolvedStore,
     formType: string,
     fields: Readonly<Record<string, string>>,
     path: string,
-  ): Promise<StorefrontResponse> {
+  ): Promise<StorefrontResponse | null> {
     const submissions = store.submissions as NonNullable<ResolvedStore['submissions']>;
 
     switch (formType) {
@@ -1596,9 +1873,7 @@ export class StorefrontHandler {
          * Refusing here rather than earlier keeps the reason honest: the form is
          * legitimate, the feature is not built.
          */
-        return this.rerenderWithErrors(store, { path } as StorefrontRequestInput, path, [
-          { field: 'form', message: 'That is not available on this store yet.' },
-        ]);
+        return null;
     }
   }
 
@@ -1687,15 +1962,29 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     path: string,
-    errors: readonly { field: string; message: string }[],
+    errors: readonly FieldRefusal[],
+    /** The language the form was sent in; empty for the store's own. */
+    locale: string,
+    /** 422: understood, and not acted on. */
+    status = 422,
   ): Promise<StorefrontResponse> {
-    const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
-    const route = languages ? resolveLocalePath(path, languages) : undefined;
+    const languages = await this.languagesOf(store);
+    const route = looksLocalised(path) ? resolveLocalePath(path, languages) : undefined;
+    // The page's own language first: these words are read on it.
+    const spoken = route?.locale || locale || languages.defaultLocale;
     const page = await this.renderPage(
       store,
       { ...input, path, method: 'GET', form: undefined },
       route?.path ?? path,
-      formStateFor(String(input.form?.form_type ?? ''), input.form ?? {}, errors),
+      formStateFor(
+        String(input.form?.form_type ?? ''),
+        input.form ?? {},
+        errors.map(({ field, reason }) => ({
+          field,
+          message: shopperMessage(spoken, reason),
+          label: shopperMessage(spoken, `storefront.form.field.${field}`, {}, '') || undefined,
+        })),
+      ),
       route,
     );
 
@@ -1704,9 +1993,8 @@ export class StorefrontHandler {
 
     return {
       ...page,
-      // 422: understood, and not acted on. And never cached — it holds one
-      // person's typing.
-      status: 422,
+      // Never cached: it holds one person's typing.
+      status,
       headers: { ...page.headers, 'cache-control': 'no-store' },
       cacheKey: null,
     };
@@ -1730,6 +2018,9 @@ export class StorefrontHandler {
         storeId: store.storeId,
         themeVersion: store.themeVersion ?? '',
         closed: store.closed === true,
+        passwordMessage: store.passwordMessage ?? null,
+        passwordSet: store.passwordSet ?? false,
+        visited: store.visited === true,
         surface: surfaceOf(store),
         epoch: this.options.pageCache?.epochFor(store.storeId) ?? 0,
         preview: store.preview ? 'theme' : store.contentPreview ? 'content' : null,
@@ -1737,17 +2028,48 @@ export class StorefrontHandler {
       {
         locale: async () =>
           part.route?.locale || (await this.languagesOf(store)).defaultLocale,
-        stillPublic: async () => {
-          const match = matchRoute(part.path);
-          const handle = match.handle ?? '';
-          if (match.pageType === 'article') {
-            return (await store.data.articleByHandle(match.parentHandle ?? '', handle)) !== null;
-          }
-          if (match.pageType === 'page') return (await store.data.pageByHandle(handle)) !== null;
-          return true;
+        stillPublic: async (since) => {
+          const { defaultLocale } = await this.languagesOf(store);
+          // The address may be written in the language it was read in.
+          const data = translatedData(store.data, part.route?.locale || defaultLocale, defaultLocale);
+          return this.stillPublic({ ...store, data }, part.input.host, part.path, since);
         },
       },
     );
+  }
+
+  /**
+   * Whether a page kept at `since` may still be shown to anybody at all.
+   *
+   * Everything the request was let in by is asked again: rendering may have
+   * taken seconds, and the store may have closed meanwhile. The page's text is
+   * asked about in the database, because a change made by another process moves
+   * nothing in this one.
+   */
+  private async stillPublic(
+    store: ResolvedStore,
+    host: string,
+    path: string,
+    since: Date,
+  ): Promise<boolean> {
+    const { storeId, data } = store;
+    const { accessFor, isOpen } = this.options;
+    this.resolver.forgetStore?.(storeId);
+    const now = await withRequestContext(platformContext(), () =>
+      this.resolver.resolve(normaliseHost(host)),
+    );
+    if (!now || now.storeId !== storeId || now.suspended) return false;
+    if (isOpen && !(await isOpen(storeId))) return false;
+    if (accessFor ? (await accessFor(storeId)).state === 'private' : now.closed) return false;
+    if (await data.changedSince?.(since, surfaceOf(store))) return false;
+
+    const match = matchRoute(path);
+    const handle = match.handle ?? '';
+    if (match.pageType === 'article') {
+      return (await data.articleByHandle(match.parentHandle ?? '', handle)) !== null;
+    }
+    if (match.pageType === 'page') return (await data.pageByHandle(handle)) !== null;
+    return true;
   }
 
   /**
@@ -1765,10 +2087,16 @@ export class StorefrontHandler {
     }
 
     return withRequestContext(storefrontContext(job.storeId), async () => {
-      const store = await this.standIn(
-        { ...withAreas(resolved, job.surface), closed: job.closed },
-        job,
-      );
+      const present = { ...withAreas(resolved, job.surface), closed: false };
+      const store = job.closed
+        ? {
+            // Sealed again here: what a password page may read is decided by
+            // what it is handed, and this thread reads the store for itself.
+            ...sealedFrom(present),
+            passwordMessage: job.passwordMessage,
+            passwordSet: job.passwordSet,
+          }
+        : await this.standIn(present, job);
       const { input, route } = job;
       switch (job.kind) {
         case 'recommendations':
@@ -1785,19 +2113,14 @@ export class StorefrontHandler {
 
   /** The store as the preview in this request shows it, proof checked again. */
   private async standIn(store: ResolvedStore, job: RenderJob): Promise<ResolvedStore> {
+    if (job.preview === null) return store;
+    const saved = await this.savedFor(store, job.input);
+    const shown = saved ? storeWithSaved(store, saved) : store;
     if (job.preview === 'theme') {
       const preview = await this.options.previewFor?.(job.storeId, job.input.query);
-      if (preview && preview !== 'expired') return previewedStore(store, preview);
-      throw new Error('the theme preview ended while its page was being rendered');
-    }
-    if (job.preview === 'content') {
-      const proof = new URLSearchParams(job.input.query).get(CONTENT_PREVIEW_PARAM) ?? '';
-      const opened = this.options.openContentPreview?.(job.storeId, proof) ?? null;
-      const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
-      if (saved) return storeWithSaved(store, saved);
-      throw new Error('the content preview ended while its page was being rendered');
-    }
-    return store;
+      if (preview && preview !== 'expired') return previewedStore(shown, preview);
+    } else if (saved) return shown;
+    throw new Error(`the ${job.preview} preview ended while its page was being rendered`);
   }
 
   private async renderPage(
@@ -1835,7 +2158,12 @@ export class StorefrontHandler {
      * there, so naming the subdomain gave each page a canonical that redirects.
      */
     const ownShop = await store.data.shop();
-    const shop = store.primaryHost ? { ...ownShop, domain: store.primaryHost } : ownShop;
+    const shop = {
+      ...ownShop,
+      ...(store.primaryHost ? { domain: store.primaryHost } : {}),
+      passwordMessage: store.passwordMessage ?? null,
+      passwordSet: store.passwordSet ?? false,
+    };
     const access = readableParams(input.query);
     const budget = createLookupBudget();
 
@@ -2073,12 +2401,16 @@ export class StorefrontHandler {
      * `section` and `block` stay locals, matching the reference product, which
      * is why themes pass them onward explicitly when a snippet needs one.
      */
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
       watch: this.options.renderWatch,
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -2151,7 +2483,7 @@ export class StorefrontHandler {
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
           themeGlobal: {
-            declared: this.options.themeGlobal ?? null,
+            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
             facts: {
               designMode: input.designMode ?? false,
               // The path this storefront is served from. One value, shared with
@@ -2263,6 +2595,7 @@ export class StorefrontHandler {
                  * nothing, which is the worst of both.
                  */
                 assetHosts: [publicOrigin],
+                fileHosts: this.options.csp?.fileHosts,
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
                 // `cspHeaderName` on the line above — see the note there.
@@ -2651,7 +2984,7 @@ export class StorefrontHandler {
         articleJsonLd({
           title: article.title,
           url: canonicalUrl,
-          excerpt: description,
+          description,
           author: article.author,
           image: seo.image ?? null,
           publishedAt: article.publishedAt,
@@ -2919,7 +3252,13 @@ export class StorefrontHandler {
         drops,
       ),
       linklists: linklistsScope(
-        (await this.options.linklists?.(canonicalPath(match))) ?? [],
+        // A menu names the posts and pages it leads to.
+        (store.closed
+          ? null
+          : await this.options.linklists?.(canonicalPath(match), {
+              locale: activeLocale,
+              defaultLocale: localeState.languages?.defaultLocale ?? activeLocale,
+            })) ?? [],
         drops,
       ),
       all_products: lookupDrop(
@@ -3350,12 +3689,16 @@ export class StorefrontHandler {
       recommendations: recommendationsDrop({ performed: true, intent, products }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
       watch: this.options.renderWatch,
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3435,12 +3778,16 @@ export class StorefrontHandler {
       product_variant: variantDrop({ id: variantId, productId: '' }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
       watch: this.options.renderWatch,
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3537,12 +3884,16 @@ export class StorefrontHandler {
       predictive_search: predictiveSearchDrop(found, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
       watch: this.options.renderWatch,
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
@@ -4097,6 +4448,23 @@ export class StorefrontHandler {
   }
 
   /**
+   * How a redirect asks whether an address on its way is a page already.
+   *
+   * `translated` reads a path that names its language; `own` one written for
+   * the shop as a whole, which this visitor would read in theirs.
+   */
+  private async livePages(store: ResolvedStore, route: LocaleRoute) {
+    const languages = await this.languagesOf(store);
+    const asking = (fallback: string) => async (path: string) =>
+      (
+        await isPathLive(path, languages, (locale) =>
+          translatedData(store.data, locale || fallback || languages.defaultLocale, languages.defaultLocale),
+        )
+      ).live;
+    return { translated: asking(''), own: asking(route.locale) };
+  }
+
+  /**
    * `/blogs/{blog}.atom`: the newest live posts, whole, with the excerpt as the
    * summary.
    *
@@ -4118,8 +4486,10 @@ export class StorefrontHandler {
     if (!blog) {
       const page = route.path.replace(/\.atom\/?$/i, '');
       const table = await this.redirectsOf(store, input);
-      const localised = route.prefix === '' ? null : table.resolve(`${route.prefix}${page}`);
-      const moved = localised ?? table.resolve(page);
+      const live = await this.livePages(store, route);
+      const localised =
+        route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
+      const moved = localised ?? (await redirectFor(table, page, '', live.own));
       // Only onto another blog. A rule sending an old blog to a page has no
       // feed at the other end.
       if (moved === null || !/^(?:\/[a-z]{2,3}(?:-[a-z0-9]+)?)?\/blogs\/[^/?#]+$/i.test(moved)) {
@@ -4189,6 +4559,29 @@ export class StorefrontHandler {
     return isNotModified(input, { etag, lastModified })
       ? { status: 304, headers, body: '', cacheKey: null }
       : { status: 200, headers, body, cacheKey: null };
+  }
+
+  /**
+   * The icon a browser asks for by itself, on every site, link tag or not.
+   *
+   * The theme's own `favicon` setting, or nothing: an empty answer rather than
+   * a missing page, so a site without one has no error in its console.
+   */
+  private async favicon(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
+    const { favicon } = await this.settingsFor(store);
+    const origin = originOf(input, (await store.data.shop()).domain);
+    const location = asSent(imageUrl(assetBases(origin).cdnBaseUrl, favicon, { width: 96 }));
+    return {
+      status: location === '' ? 204 : 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        ...(location === '' ? {} : { location }),
+        // Asked for by every page, and changed about once.
+        'cache-control': 'public, max-age=300',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   private async robots(store: ResolvedStore): Promise<StorefrontResponse> {
@@ -4301,6 +4694,7 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     // Already stored; re-storing what we just read would only reset its expiry.
     cacheKey: null,
     nonce,
+    squeezed: entry.squeezed ?? null,
   };
 }
 
@@ -4597,6 +4991,39 @@ function pageSuffixFor(match: RouteMatch, page: number): string {
     : '';
 }
 
+/** The path a request is about, without a language in front or a slash behind. */
+function routedPath(raw: string): string {
+  const path = canonicalPathOf(raw.split('?')[0] ?? '/');
+  return looksLocalised(path) ? path.replace(/^\/[^/]+(?=\/(password|robots\.txt|contact)$)/, '') : path;
+}
+
+/** Somewhere else on this store, for this visitor only. */
+function sentTo(path: string, status = 303): StorefrontResponse {
+  return {
+    status,
+    headers: { ...SECURITY_HEADERS, location: path, 'cache-control': 'private, no-store' },
+    body: '',
+    cacheKey: null,
+  };
+}
+
+/**
+ * An answer from a private store: kept by nobody and listed nowhere. The
+ * canonical link goes too, because it names an address nobody can open.
+ */
+function sealedAnswer(response: StorefrontResponse): StorefrontResponse {
+  const { link: _canonical, ...headers } = response.headers;
+  return {
+    ...response,
+    headers: {
+      ...headers,
+      'cache-control': 'private, no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+    cacheKey: null,
+  };
+}
+
 function text(
   status: number,
   body: string,
@@ -4647,4 +5074,23 @@ function buildStructuredData(
       available: product.available ?? false,
     }),
   ];
+}
+
+/** One store's readers, answering with a record as saved instead of as published. */
+function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
+  // Inherits every other reader, so the rest of the page is the public site.
+  return Object.assign(
+    Object.create(live) as StorefrontData,
+    saved.kind === 'page'
+      ? {
+          pageByHandle: async (handle: string) =>
+            handle === saved.row.handle ? saved.row : live.pageByHandle(handle),
+        }
+      : {
+          articleByHandle: async (blog: string, handle: string) =>
+            blog === saved.blogHandle && handle === saved.row.handle
+              ? saved.row
+              : live.articleByHandle(blog, handle),
+        },
+  );
 }

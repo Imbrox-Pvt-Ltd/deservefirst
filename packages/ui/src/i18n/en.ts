@@ -374,6 +374,59 @@ export const EN: Catalogue = {
   'preferences.error.imageMissing': 'That image is no longer in your files.',
   'preferences.error.imageNotImage': 'Choose a JPEG, PNG, GIF or WebP image.',
 
+  // Online Store > Preferences: who can see the store.
+  'access.heading': 'Store access',
+  'access.state.open': 'Public',
+  'access.state.private': 'Private',
+  'access.now.open':
+    'Everyone can see the pages and posts you have published, and search engines can list them.',
+  'access.now.password':
+    'Only people with the password can see your store. Everyone else gets a password page at every address.',
+  'access.now.noPassword':
+    'Nobody can visit your store. Set a password to let people you choose look around.',
+  'access.also.open': 'Drafts and hidden pages stay hidden.',
+  'access.also.private':
+    'Your feeds, sitemap and search are hidden too. Files open for anyone who has their direct link, and preview links you share work until they expire.',
+  'access.open': 'Open store',
+  'access.close': 'Make private',
+  'access.save': 'Save password and message',
+  'access.password.set': 'Password',
+  'access.password.change': 'New password',
+  'access.password.help':
+    'At least 6 characters. You share it with visitors, so do not use the one you sign in with.',
+  'access.password.changeHelp':
+    'A password is set. After a change, everyone who used the old one has to enter the new one.',
+  'access.password.remove': 'Remove password',
+  'access.message.label': 'Message to your visitors',
+  'access.message.help': 'Shown on the password page. Leave it blank to show no message.',
+  'access.confirm.open.title': 'Open your store?',
+  'access.confirm.open.body':
+    'Everyone will be able to see the pages and posts you have published, starting now.',
+  'access.confirm.open.action': 'Open store',
+  'access.confirm.private.title': 'Make your store private?',
+  'access.confirm.private.body':
+    'Visitors will see a password page at every address, starting now. Pages may drop out of search results while the store is private.',
+  'access.confirm.private.noPassword':
+    'Visitors will see a password page at every address, starting now. No password is set, so nobody will be able to enter.',
+  'access.confirm.private.action': 'Make private',
+  'access.confirm.removePassword.title': 'Remove the password?',
+  'access.confirm.removePassword.body':
+    'While your store is private, nobody will be able to enter, including people who are visiting now.',
+  'access.confirm.removePassword.action': 'Remove password',
+  'access.done.open': 'Your store is open.',
+  'access.done.private': 'Your store is private.',
+  'access.done.removePassword': 'The password was removed.',
+  'access.banner.title': 'Your store is private',
+  'access.banner.password': 'Visitors need the password to see it.',
+  'access.banner.noPassword': 'Nobody can visit it yet.',
+  'access.banner.manage': 'Open your store',
+  'access.error.state': 'Choose private or open.',
+  'access.error.passwordShort': 'Use a password of at least {min} characters.',
+  'access.error.passwordLong': 'Keep the password to {max} characters.',
+  'access.error.messageLong': 'Keep the message to {max} characters.',
+  'access.error.changed':
+    'Somebody else changed store access while you had this open. Reload the page to see their version.',
+
   /**
    * Why a rule no longer leads anywhere (**B41-003**, keyed in Batch 75).
    *
@@ -511,6 +564,7 @@ export const EN: Catalogue = {
   'error.page.installApp': 'Install app',
   'error.page.themeEditor': 'Theme editor',
   'error.resource.app': 'this app',
+  'error.resource.apps': 'your apps',
   'error.resource.appLog': "this app's log",
   'error.resource.appApiHealth': "this app's API health",
   'error.resource.appFunctions': "this app's functions",
@@ -840,6 +894,10 @@ export const EN: Catalogue = {
   'banner.create.opening': 'Opening editor…',
   'banner.email.confirm': 'Confirm your email',
   'banner.email.sent': 'Confirmation sent',
+  'banner.email.sent.body': 'Check {email}. The link works for 24 hours.',
+  'banner.email.resend': 'Resend confirmation',
+  'banner.email.sending': 'Sending…',
+  'banner.email.failed': 'The email could not be sent. Try again in a moment.',
 
   /**
    * The line under the title, on the same screens — found by the same rule.
@@ -2119,11 +2177,13 @@ export const EN: Catalogue = {
   'themes.editor.noPreview': 'This template cannot be previewed',
   'themes.editor.noPreviewBody': 'Customer account pages need somebody signed in. You can still edit the template.',
   'themes.editor.needs.title': 'Nothing to preview yet',
-  'themes.editor.needs.product': 'Publish a product to see it here.',
+  'themes.editor.needs.product': 'Create a product to see it here.',
   'themes.editor.needs.collection': 'Create a collection to see it here.',
-  'themes.editor.needs.page': 'Publish a page to see it here.',
+  'themes.editor.needs.page': 'Create a page to see it here.',
   'themes.editor.needs.blog': 'Create a blog to see it here.',
-  'themes.editor.needs.article': 'Publish a blog post to see it here.',
+  'themes.editor.needs.article': 'Create a blog post to see it here.',
+  'themes.editor.needs.create': 'Create',
+  'themes.editor.hiddenSample': 'Only you can see this record. It is not published yet.',
   'themes.editor.imageUrl': 'Image URL',
   'themes.editor.videoUrl': 'Video URL',
   'themes.editor.fontFamily': 'Font family',
@@ -3080,6 +3140,8 @@ export const EN: Catalogue = {
   'access.notHere.untitled': 'This page',
   'access.notHere.body': 'This feature is not turned on for this store. Your data is safe, and the page will work again if the feature is turned on.',
   'access.notHere.home': 'Go to Home',
+  'access.off.title': '{title}: not available right now',
+  'access.off.body': 'This feature is turned off on the platform. Your data is safe, and the page will work again if the feature is turned on.',
   'chrome.openMenu': 'Open menu',
   'chrome.closeMenu': 'Close menu',
   'search.none.title': 'No results for “{term}”',
@@ -3126,6 +3188,16 @@ export const EN: Catalogue = {
   'dashboard.orders.awaiting-quote.label': 'Awaiting a quote',
   'dashboard.orders.awaiting-quote.description': 'Submitted by a buyer and not yet priced.',
   'menu.items': 'Items',
+  'menu.translations.none':
+    'This store publishes in {language} only. Add another language to translate this menu.',
+  'menu.translations.title': 'Translated menu title',
+  'menu.translations.label': 'Label: {item}',
+  'menu.translations.unsaved': 'Save the menu first, then translate this item.',
+  'translation.addLanguage': 'Add a language in Settings',
+  'translation.stale':
+    'Someone else changed this while you were translating it. Load it as it is now: what you typed stays, except for items that were removed.',
+  'translation.reload': 'Load the current version',
+  'panel.translations.language': 'Language',
   'menu.empty': 'This menu is empty, so nothing shows in your storefront navigation.',
   'product.section.pricing': 'Pricing',
   'product.section.organization': 'Product organization',
@@ -3205,6 +3277,8 @@ export const EN: Catalogue = {
   'platform.stores.singular': 'store',
   'platform.stores.plural': 'stores',
   'platform.stores.this': 'this store',
+  'platform.stores.notFound.body': 'Check the address, or find the store in the list.',
+  'platform.stores.notFound.action': 'See all stores',
   'platform.users.title': 'Users',
   'platform.users.singular': 'user',
   'platform.users.plural': 'users',
@@ -3217,9 +3291,6 @@ export const EN: Catalogue = {
   'platform.column.created': 'Created',
   'platform.column.user': 'User',
   'platform.column.action': 'Action',
-  'platform.column.module': 'Module',
-  'platform.column.availability': 'Availability',
-  'platform.column.decidedBy': 'Decided by',
   'platform.storeStatus.active': 'Active',
   'platform.storeStatus.paused': 'Suspended',
   'platform.storeStatus.closed': 'Closed',
@@ -3232,14 +3303,35 @@ export const EN: Catalogue = {
   'platform.domainStatus.pending': 'Pending',
   'platform.domainStatus.failed': 'Failed',
   'platform.domain.primary': 'Primary',
-  'platform.module.on': 'On',
-  'platform.module.off': 'Off',
   'platform.decidedBy.platform': 'Platform',
   'platform.decidedBy.store': 'Store',
   'platform.decidedBy.plan': 'Plan',
   'platform.decidedBy.default': 'Default',
   'platform.decidedBy.undecided': 'Never decided',
   'platform.stores.modules': 'Modules',
+  'platform.stores.module.on': 'On for this store',
+  'platform.stores.module.off': 'Off for this store',
+  'platform.stores.module.decidedBy': 'Decided by: {who}',
+  'platform.stores.module.public':
+    'Every store has it, so it cannot be taken from one store here. To do that, release it to selected stores first.',
+  'platform.stores.module.offEverywhere':
+    'Off for every store, so it cannot be given to one store here. To do that, release it to selected stores first.',
+  'platform.stores.module.undecided':
+    'Nobody has released it yet. To give it to this store, release it to selected stores first.',
+  'platform.stores.module.listed': 'Released to selected stores, and this store is one of them.',
+  'platform.stores.module.notListed': 'Released to selected stores, and this store is not one of them.',
+  'platform.stores.module.waiting': 'This store is on its list and will have it once it is released to selected stores.',
+  'platform.stores.module.changeRelease': 'Change the release of {module}',
+  'platform.stores.module.give': 'Give access',
+  'platform.stores.module.give.name': 'Give {store} access to {module}',
+  'platform.stores.module.given': '{store} now has access to {module}.',
+  'platform.stores.module.remove': 'Remove access',
+  'platform.stores.module.remove.name': 'Remove {store}’s access to {module}',
+  'platform.stores.module.remove.title': 'Remove {module} from {store}?',
+  'platform.stores.module.remove.body':
+    '{store} loses {module} at once: its admin screens, and what it shows on the online store. Other stores are not affected and nothing is deleted.',
+  'platform.stores.module.taken': '{store} no longer has access to {module}.',
+  'platform.stores.module.conflict': 'Nothing was changed for this store. Load the current state to see theirs, then try again.',
   'platform.stores.summary': 'Summary',
   'platform.stores.owner': 'Owner',
   'platform.stores.noOwner': 'No active owner',
@@ -3522,6 +3614,9 @@ export const EN: Catalogue = {
   'platform.modules.fixed': 'This module cannot be switched.',
   'platform.modules.fixed.noReason':
     'The platform needs it to run and to turn other modules back on.',
+  // Why a module has no switch. English repeats the API; a test holds them equal.
+  'platform.moduleFixed.platform': 'This is the module that turns modules on and off.',
+  'platform.moduleFixed.auth': 'Nobody could sign in without it, including to turn it back on.',
   'platform.modules.reach.off': 'No store',
   'platform.modules.reach.public': 'Every store',
   'platform.modules.stores.one': '1 store',

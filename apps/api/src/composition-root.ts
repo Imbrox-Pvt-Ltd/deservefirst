@@ -27,6 +27,7 @@ import {
   openContentPreview,
   signContentPreview,
   previewTargetFor,
+  CLEARED_BY_EVENT,
   previewUrlFor,
   resolveCompatMap,
   storefrontOriginFor,
@@ -38,7 +39,7 @@ import type { RedirectTargetLookup } from './storefront/application';
 import type { StorefrontData } from './storefront/api/storefront-ports';
 import { availableParallelism } from 'node:os';
 import { RenderIsolation, type RenderWatch, type ThemeCheckJob } from './storefront/api';
-import { RETIRES_A_KEPT_PAGE, ThemeInstallError } from './storefront/application';
+import { ThemeInstallError } from './storefront/application';
 import type { PreflightResult } from './storefront/domain';
 import {
   RenderPool,
@@ -70,9 +71,11 @@ import {
   ThemeFileUsageSource,
   BlogAddressMoves,
   SqlPreferences,
+  SqlStorefrontAccess,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
+  AccessService,
   DomainService,
   EditorService,
   loadLinklists,
@@ -86,6 +89,7 @@ import {
 } from './storefront/application';
 import {
   EditorError,
+  NEVER_OPENED,
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
@@ -93,6 +97,7 @@ import {
   templatesInOrder,
 } from './storefront/domain';
 import {
+  accessController,
   domainsController,
   editorController,
   messagesController,
@@ -129,7 +134,7 @@ import {
   syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
-import { requiresApproval } from './auth/domain';
+import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
 import { isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
@@ -149,6 +154,7 @@ import {
   ModuleRegistry,
   ModuleStateService,
   MysqlExecutor,
+  watchWrites,
   QueryGuard,
   RateLimiter,
   rateLimitBuckets,
@@ -509,7 +515,7 @@ export interface Platform {
   readonly controllers: readonly ModuleController[];
   readonly routes: ReturnType<typeof buildRouteRegistry>;
   /** The threads themes are rendered on. Started by the transport, like the jobs. */
-  readonly rendering: { start(): Promise<void> };
+  readonly rendering: { start(): Promise<void>; stop(): Promise<void> };
   /** What a render thread answers when it is asked to check a theme. */
   checkTheme(job: ThemeCheckJob): Promise<InstallVerdict | PreflightResult>;
   /** Reads a store again on a render thread, which hears of no change itself. */
@@ -576,7 +582,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[isolation]', error.message);
     },
   });
-  const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+  /**
+   * Every write is also told to the public site, which forgets what it kept of
+   * the store that changed. Here and nowhere else: a page can show a product
+   * through a menu, a setting or a list, so the question is never which event
+   * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
+   */
+  let publicSite: StorefrontHandler | null = null;
+  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
+    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+  );
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1072,13 +1087,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   );
   const menuService = new MenuService(menuRecords, {
     targets: menuTargets,
-    changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
+    // The write itself clears the store's pages.
+    changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
+    translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
+    storeLocales: localesHere,
   });
-  // A new store starts with the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
-    await withRequestContext(jobContext(storeId), () => menuService.ensureDefaults());
+    await withRequestContext(jobContext(storeId), async () =>
+      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+    );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);
@@ -1892,23 +1912,29 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     templatePath: string,
     resource?: string,
     designMode = true,
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
 
     let path = target.path;
+    let hidden = false;
+    let contentToken: string | null = null;
     if (path === null && target.needs) {
-      // An empty term lists what there is; the first published record is as good
-      // a sample as any, and the merchant can navigate inside the frame.
-      const matches = await new SqlEditorResources(executor, dialect).search(
+      // One a visitor could open when there is one. A draft or a scheduled post
+      // is shown through a signed link, as it would be from its own editor.
+      const sample = await new SqlEditorResources(executor, dialect).sample(
         target.needs as never,
-        '',
+        resource,
       );
-      // One a visitor could open; a draft would preview as a missing page.
-      const sample = resource ?? matches.find((match) => match.published)?.handle ?? null;
-      const resolved = previewTargetFor(templatePath, sample);
+      const resolved = previewTargetFor(templatePath, sample?.handle ?? null);
       path = resolved.path;
+      if (sample && !sample.published) {
+        hidden = true;
+        if (target.needs === 'page' || target.needs === 'article') {
+          contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
+        }
+      }
       if (path === null) return { url: null, needs: target.needs, previewable: true };
     }
     if (path === null) return { url: null, needs: null, previewable: false };
@@ -1928,11 +1954,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         path,
         themeId,
         token: themeWorkbench.previewToken(storeId, themeId),
+        contentToken,
         suffix: suffixOf(templatePath),
         designMode,
       }),
       needs: null,
       previewable: true,
+      hidden,
     };
   };
 
@@ -2151,46 +2179,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
 
   /**
-   * What retires a store's cached pages.
-   *
-   * Coarse on purpose: any of these clears everything that store has cached,
-   * rather than working out which pages mentioned the product that changed. A
-   * page can name a product through a section setting, a related-products
-   * block or a menu link, so precise invalidation means tracking every read of
-   * every render — and the failure mode of getting it slightly wrong is a
-   * merchant looking at a price they have already changed twice.
-   *
-   * Re-rendering a store's pages costs us. Showing a stale price costs them.
-   */
-  /**
-   * The constants each module exports, never the strings.
-   *
-   * A renamed event that still type-checks here would leave every storefront
-   * serving a theme its merchant had already replaced, and nothing anywhere
-   * would fail. This is the one list where a silent miss is invisible.
-   */
-  const INVALIDATES_A_STOREFRONT = [
-    STOREFRONT_EVENTS.themePublished,
-    CATALOG_EVENTS.productCreated,
-    CATALOG_EVENTS.productUpdated,
-    CATALOG_EVENTS.productPublished,
-    CATALOG_EVENTS.productArchived,
-    CATALOG_EVENTS.collectionUpdated,
-    CONTENT_EVENTS.pagePublished,
-    CONTENT_EVENTS.pageUnpublished,
-    CONTENT_EVENTS.pageUpdated,
-    // A new blog or draft changes no page, so `created` is not here.
-    CONTENT_EVENTS.blogUpdated,
-    CONTENT_EVENTS.blogDeleted,
-    CONTENT_EVENTS.blogPostUpdated,
-    CONTENT_EVENTS.blogPostPublished,
-    CONTENT_EVENTS.blogPostDeleted,
-    STOREFRONT_EVENTS.preferencesUpdated,
-    CONTENT_EVENTS.commentPublished,
-    CONTENT_EVENTS.commentHidden,
-  ] as const;
-
-  /**
    * Comments follow their post: gone with it, and refiled when it moves.
    */
   for (const [eventType, follow] of [
@@ -2203,11 +2191,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  for (const eventType of INVALIDATES_A_STOREFRONT) {
+  /**
+   * Comments are the one thing cleared by announcement: a stranger writes them,
+   * and most change no page (`CLEARED_BY_EVENT`).
+   */
+  for (const eventType of Object.values(CLEARED_BY_EVENT).flat()) {
     events.subscribe('storefront', eventType, async (envelope) => {
-      // A platform-scoped event has no store to clear, and clearing every
-      // store because one lacked an id would be a self-inflicted stampede.
-      if (envelope.storeId) await pageCache.invalidateStore(envelope.storeId);
+      if (!envelope.storeId) return;
+      await pageCache.invalidateStore(envelope.storeId);
+      await isolation.forgetPages(envelope.storeId);
     });
   }
 
@@ -2294,6 +2286,27 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         await events.emit(STOREFRONT_EVENTS.preferencesUpdated, {});
       },
     });
+
+  /** Whether a store is open, and its password. The storefront reads the row itself. */
+  const accessFor = (storeId: string) =>
+    new AccessService({
+      read: () => new SqlStorefrontAccess(executor, dialect, storeId).read(),
+      write: (next) => new SqlStorefrontAccess(executor, dialect, storeId).write(next),
+      hash: hashPassword,
+      changed: async (change) => {
+        await storefront.forgetStore(storeId);
+        await events.emit(STOREFRONT_EVENTS.accessChanged, change);
+      },
+    });
+  // A new store is private, and says so in a row: the migration opens only the
+  // stores that have none.
+  events.subscribe('storefront', 'auth.tenant.created', async (envelope) => {
+    const { storeId } = envelope.payload as { storeId: string };
+    await withRequestContext(jobContext(storeId), async () => {
+      const access = new SqlStorefrontAccess(executor, dialect, storeId);
+      if (!(await access.read())) await access.write({ ...NEVER_OPENED, version: 1 });
+    });
+  });
 
   /**
    * What a store offers a customer at checkout.
@@ -2407,11 +2420,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     renderPool,
     new MemoryPageCache({ maxBytes: 32 * 1024 * 1024 }),
   );
-  for (const eventType of RETIRES_A_KEPT_PAGE) {
-    events.subscribe('storefront', eventType, async (envelope) => {
-      if (envelope.storeId) await isolation.forgetPages(envelope.storeId);
-    });
-  }
 
   const storefront = new StorefrontHandler(
     new SqlStoreResolver(
@@ -2464,21 +2472,23 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
-      linklists: (path) => loadLinklists(menuTargets, path),
+      linklists: (path, language) => loadLinklists(menuTargets, path, language),
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
-       * A CSP, report-only until it has been measured.
+       * A CSP, on by default because a storefront renders untrusted third-party
+       * code on a merchant's domain.
        *
-       * On by default because a storefront renders untrusted third-party code
-       * on a merchant's domain — and report-only because a policy switched
-       * straight to enforcing takes existing storefronts down on the day it
-       * ships. `DF_CSP_ENFORCE` is how a store graduates.
+       * `DF_CSP_ENFORCE` makes browsers block rather than report. The settings
+       * a new install copies (`.env.example`) turn it on; an upgraded one keeps
+       * reporting until its operator does, because a theme with inline scripts
+       * of its own may need changing first.
        */
       csp: {
         enabled: process.env.DF_CSP !== 'off',
         enforce: process.env.DF_CSP_ENFORCE === 'true',
         reportUri: process.env.DF_CSP_REPORT_URI ?? null,
+        fileHosts: [new URL(storageConfig.publicBaseUrl).origin],
       },
 
       /**
@@ -2502,6 +2512,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ],
 
       surfaceFor: storefrontSurfaceFor,
+      accessFor: async (storeId) =>
+        (await new SqlStorefrontAccess(executor, dialect, storeId).read()) ?? NEVER_OPENED,
+      visits: {
+        secret: sessionSecret,
+        verify: verifyPassword,
+        limit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontPassword),
+        refund: (key) => rateLimiter.refund(key, rateLimitBuckets.storefrontPassword),
+      },
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
       submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
@@ -2520,6 +2538,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       propertyAliases: compatMap.properties,
     },
   );
+  publicSite = storefront;
 
   // Which theme is live is remembered for seconds. A render thread reads it
   // again at once, and a problem must be put down to the theme that had it.
@@ -2797,13 +2816,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           handle: entry.storeHandle ?? '',
           name: entry.storeName ?? '',
         })),
-      apps: async (partnerId) =>
-        (await appService.appsForPartner(partnerId)).map((entry) => ({
+      // A module that is off is not found: its hit would open a screen that refuses.
+      apps: async (partnerId) => {
+        for (const id of ['apps', 'developer']) {
+          if (!(await moduleState.isEnabledPlatformWide(id))) return [];
+        }
+        return (await appService.appsForPartner(partnerId)).map((entry) => ({
           id: entry.id,
           name: entry.name,
           handle: (entry as { handle?: string }).handle,
-        })),
+        }));
+      },
       catalogs: async (partnerId) => {
+        if (!(await moduleState.isEnabledPlatformWide('catalogs'))) return [];
         const page = await new CatalogService(
           new SqlCatalogRepository(executor, partnerId, dialect),
         ).list({});
@@ -2944,6 +2969,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       repository: tenancyRecords,
       modules: () =>
         registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleReleases: (storeId) => moduleState.releasesFor(storeId),
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: async (storeId) => {
@@ -3451,6 +3477,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
         // Only of a version a theme still has: a fixed one has nothing to report.

@@ -71,7 +71,7 @@ const page = (body, extra = {}) => ({
   },
 });
 const job = (extra = {}) => ({
-  kind: 'page', storeId: 's1', themeVersion: 'v1', closed: false, surface: FULL_SURFACE, epoch: 0,
+  kind: 'page', storeId: 's1', themeVersion: 'v1', closed: false, visited: false, passwordMessage: null, passwordSet: false, surface: FULL_SURFACE, epoch: 0,
   preview: null, input: { host: 'h', path: '/', query: '', method: 'GET' }, path: '/', ...extra,
 });
 const context = (extra = {}) => ({ locale: async () => 'en', stillPublic: async () => true, ...extra });
@@ -117,8 +117,32 @@ test('a page is never brought back once its content was withdrawn', async () => 
   assert.equal((await gone.render(job(), context({ stillPublic: async () => false }))).status, 503);
 });
 
+test('a page overtaken by a change is not kept as if it came after', async () => {
+  let finish;
+  const outcomes = [new Promise((done) => (finish = done)), Promise.resolve(LIMITED)];
+  const isolation = new RenderIsolation({ render: () => outcomes.shift() }, new MemoryPageCache());
+  const slow = isolation.render(job(), context());
+  await isolation.forgetPages('s1');
+  finish(page('WITHDRAWN'));
+  assert.match((await slow).body, /WITHDRAWN/);
+  assert.equal((await isolation.render(job(), context())).status, 503);
+});
+
+test('a page withdrawn while it was being checked is not shown', async () => {
+  const { isolation } = isolationOf([page('OLD'), LIMITED]);
+  const before = Date.now();
+  await isolation.render(job(), context());
+  let asked;
+  const shown = await isolation.render(job(), context({
+    stillPublic: async (since) => ((asked = since), await isolation.forgetPages('s1'), true),
+  }));
+  assert.equal(shown.status, 503);
+  assert.ok(asked.getTime() >= before && asked.getTime() <= Date.now(), 'asked about when the page was made');
+});
+
 for (const [name, first, second] of [
   ['a private store', {}, { closed: true }],
+  ['a visitor who typed the password', {}, { visited: true }],
   ['a preview', {}, { preview: 'theme' }],
   ['a form that came back with errors', {}, { formState: { errors: {} } }],
   ['another set of modules', {}, { surface: { ...FULL_SURFACE, catalog: false } }],
@@ -134,7 +158,8 @@ for (const [name, extra, response] of [
   ['a page made for a preview', { preview: 'theme' }, {}],
   ['a page made for a signed-in visitor', { input: { ...job().input, hasSession: true } }, {}],
   ['a page that read a visitor’s own data', {}, { cacheKey: null }],
-  ['a page behind a password', { closed: true }, {}],
+  ['a password page', { closed: true }, {}],
+  ['a page behind a password', { visited: true }, {}],
 ]) {
   test(`${name} is never kept`, async () => {
     const { isolation } = isolationOf([page('SECRET', response), LIMITED]);

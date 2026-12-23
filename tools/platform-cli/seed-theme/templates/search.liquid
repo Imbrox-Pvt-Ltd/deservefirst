@@ -1,27 +1,25 @@
 {% comment %}
   Starter theme · templates/search.liquid
-  The search form, and its results when there are terms.
-
-  `search.performed` rather than `search.results_count > 0`: a search that found
-  nothing is a different page from one nobody has run, and collapsing the two
-  shows "no results" to somebody who has not typed anything yet.
+  The search form, and what it found. A search that found nothing says so; one nobody has run does not.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>Search</h1>
+<h1>{{ 'general.search.title' | t }}</h1>
 
-<form method="get" action="{{ routes.search_url }}">
-  <input type="search" name="q" value="{{ search.terms | escape }}">
-  <button type="submit">Search</button>
+<form class="search-form" method="get" action="{{ routes.search_url }}" role="search">
+  <label class="visually-hidden" for="search-q">{{ 'general.search.label' | t }}</label>
+  <input id="search-q" type="search" name="q" value="{{ search.terms | escape }}">
+  <button type="submit">{{ 'general.search.submit' | t }}</button>
 </form>
 
-{% if search.performed %}
-  <p class="search-count">{{ search.results_count }} results for “{{ search.terms | escape }}”</p>
+{%- if search.performed %}
+  <p class="search-count" role="status">{{ 'general.search.results' | t: count: search.results_count, terms: search.terms | escape }}</p>
+  {% paginate search.results by 20 %}
   <ul class="search-results">
-    {% for item in search.results %}
-      <li class="search-result"><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></li>
-    {% else %}
-      <li class="search-results-empty">Nothing matched.</li>
-    {% endfor %}
+    {%- for item in search.results %}
+      <li class="search-result" dir="auto"><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></li>
+    {%- endfor %}
   </ul>
-{% endif %}
+  {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+{%- endif %}

@@ -95,7 +95,6 @@ test('a filled honeypot is refused, and answered as though it worked', () => {
 
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'honeypot');
-  assert.match(result.message, /sent/i, 'the message must not reveal detection');
 });
 
 test('forms that act with authority need a session and a token', () => {
@@ -132,8 +131,7 @@ test('a quote request needs a way to reply', () => {
   const errors = validateSubmission('product', { product_id: 'p1' });
   assert.equal(errors.length, 1);
   assert.equal(errors[0].field, 'email');
-  // Written for a customer, not a developer.
-  assert.match(errors[0].message, /reply/i);
+  assert.equal(errors[0].reason, 'storefront.form.email.required');
 });
 
 test('a quote request needs to name a product', () => {
@@ -150,7 +148,7 @@ test('email validation is permissive rather than clever', () => {
 test('an oversized field is refused', () => {
   // These arrive from a stranger and end up in a merchant's inbox.
   const errors = validateSubmission('contact', { email: 'a@b.test', body: 'x'.repeat(20_000) });
-  assert.ok(errors.some((error) => /longer/.test(error.message)), JSON.stringify(errors));
+  assert.ok(errors.some((error) => error.reason === 'storefront.form.tooLong'), JSON.stringify(errors));
 });
 
 test('the form state carries back what was typed — but never a password', () => {

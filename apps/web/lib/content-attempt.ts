@@ -10,15 +10,19 @@
 
 import type { ContentResult } from './content-admin';
 
+/**
+ * The sentence for a write whose action rejected.
+ *
+ * `fetch` rejects with a TypeError when there was no answer at all. Anything
+ * else was an answer that is not ours: most often the sign-in page.
+ */
+export const unansweredKey = (error: unknown): string =>
+  error instanceof TypeError ? 'cms.save.unreachable' : 'cms.save.unreadable';
+
 export async function attempt<T>(run: () => Promise<ContentResult<T>>): Promise<ContentResult<T>> {
   try {
     return await run();
   } catch (error) {
-    // `fetch` rejects with a TypeError when there was no answer at all. Anything
-    // else was an answer that is not ours: most often the sign-in page.
-    return {
-      ok: false,
-      reason: error instanceof TypeError ? 'cms.save.unreachable' : 'cms.save.unreadable',
-    };
+    return { ok: false, reason: unansweredKey(error) };
   }
 }

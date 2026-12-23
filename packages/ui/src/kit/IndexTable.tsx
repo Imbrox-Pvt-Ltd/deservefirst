@@ -54,6 +54,8 @@ export interface IndexTableBulkAction {
 export interface IndexTableProps {
   readonly resourceName: { readonly singular: string; readonly plural: string };
   readonly itemCount: number;
+  /** How many there are beyond this page, for whoever hears the table read out. */
+  readonly total?: string;
   /**
    * How many rows are ticked. A NUMBER, always.
    *
@@ -108,6 +110,7 @@ const cellStyle = {
 export function IndexTable({
   resourceName,
   itemCount,
+  total,
   selectedItemsCount = 0,
   allSelected: allSelectedProp = false,
   onSelectionChange,
@@ -187,7 +190,7 @@ export function IndexTable({
               clip: 'rect(0 0 0 0)',
             }}
           >
-            {itemCount} {itemCount === 1 ? resourceName.singular : resourceName.plural}
+            {total ?? itemCount} {(total ?? String(itemCount)) === '1' ? resourceName.singular : resourceName.plural}
           </caption>
 
           <thead>

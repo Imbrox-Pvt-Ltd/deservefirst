@@ -10,7 +10,9 @@
  */
 
 import { Dashboard } from '../../../components/Dashboard';
+import { PrivateStoreBanner } from '../../../components/PrivateStoreBanner';
 import { apiFetch } from '../../../lib/api';
+import { readStoreAccess } from '../../../lib/store-access';
 import { currentSession } from '../../../lib/stores';
 import type { DashboardWidgetDto } from '../../../lib/types';
 
@@ -29,5 +31,18 @@ export default async function StoreHome({ params }: { params: Promise<{ handle: 
     widgets = [];
   }
 
-  return <Dashboard handle={handle} storeName={store?.name ?? handle} widgets={widgets} />;
+  return (
+    <Dashboard
+      handle={handle}
+      storeName={store?.name ?? handle}
+      widgets={widgets}
+      notice={
+        <PrivateStoreBanner
+          handle={handle}
+          access={await readStoreAccess()}
+          canManage={session?.permissions.includes('store.preferences.manage') ?? false}
+        />
+      }
+    />
+  );
 }

@@ -6,13 +6,13 @@
 
 import { notFound } from 'next/navigation';
 
-import { storePaths } from '@deservefirst/contracts';
+import { settingsPaths, storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { currentSession } from '../../../../../../lib/stores';
-import type { MenuDetailDto } from '../../../../../../lib/types';
+import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function MenuDetail({
   params,
@@ -22,15 +22,23 @@ export default async function MenuDetail({
   const { handle, id } = await params;
 
   try {
-    const [response, session] = await Promise.all([
+    const [response, session, translations] = await Promise.all([
       apiFetch<MenuDetailDto>(`/content/menus/${id}/detail`),
       currentSession(),
+      // Worth showing, never worth blocking an edit for.
+      apiFetch<ProductTranslationsDto>(`/content/menus/${id}/translations`)
+        .then(({ data }) => data)
+        .catch(() => null),
     ]);
+    const may = (permission: string) => session?.permissions.includes(permission) ?? false;
     return (
       <MenuEditor
         handle={handle}
         menu={response.data}
-        canManage={session?.permissions.includes('content.manage') ?? false}
+        canManage={may('content.manage')}
+        translations={translations}
+        languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+        readerLocale={session?.locale}
       />
     );
   } catch (error) {

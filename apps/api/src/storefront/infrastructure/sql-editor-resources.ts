@@ -24,12 +24,14 @@ import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect
 import {
   type Expression,
   Query,
+  and,
   as,
   caseWhen,
   col,
   compare,
   isNotNull,
   like,
+  now,
   or,
   valueOf,
 } from '../../core/query';
@@ -243,7 +245,24 @@ export class SqlEditorResources {
         as(col('a.title'), 'title'),
         as(col('b.handle'), 'blog_handle'),
         as(col('b.title'), 'context'),
-        as(caseWhen([{ when: compare(col('a.status'), '=', 'published'), then: 1 }], 0), 'published'),
+        as(col('a.id'), 'id'),
+        // A post with a date still to come is no more public than a draft.
+        as(
+          caseWhen(
+            [
+              {
+                when: and(
+                  compare(col('a.status'), '=', 'published'),
+                  isNotNull(col('a.published_at')),
+                  compare(col('a.published_at'), '<=', now()),
+                ),
+                then: 1,
+              },
+            ],
+            0,
+          ),
+          'published',
+        ),
       )
       .whereNull('a.deleted_at')
       .whereNull('b.deleted_at');
@@ -252,6 +271,47 @@ export class SqlEditorResources {
   private toArticleMatch(row: Row): ResourceMatch {
     const match = this.toMatch(row);
     return { ...match, handle: `${String(row.blog_handle)}/${match.handle}` };
+  }
+
+  /**
+   * One record to show a template with: the one named, or else one a visitor
+   * could open, or else any there is.
+   *
+   * Its own read, because a search answers with the first twenty by title or
+   * date, and a store may have more drafts than that before its first live one.
+   */
+  async sample(
+    type: SearchableType,
+    handle?: string,
+  ): Promise<{ readonly id: string; readonly handle: string; readonly published: boolean } | null> {
+    requireStoreContext('storefront.editor.resources');
+    const source = SOURCES[type];
+    const isArticle = type === 'article';
+    const query = isArticle
+      ? this.articles()
+      : this.query
+          .table<Row>(source.table)
+          .select(
+            as(col('id'), 'id'),
+            as(col('handle'), 'handle'),
+            as(col('title'), 'title'),
+            as(this.publishedExpression(source), 'published'),
+          )
+          .whereNull('deleted_at')
+          .whereNotNull('handle');
+    const own = isArticle ? 'a.' : '';
+    if (handle) query.where(`${own}handle`, handle.split('/').pop() as string);
+    const rows = await query
+      .orderByAlias('published', 'DESC')
+      .orderBy(isArticle ? 'a.published_at' : 'title', isArticle ? 'DESC' : 'ASC')
+      .limit(handle ? SEARCH_LIMIT : 1)
+      .get();
+    for (const row of rows) {
+      const match = isArticle ? this.toArticleMatch(row) : this.toMatch(row);
+      if (handle && match.handle !== handle) continue;
+      return { id: String(row.id), handle: match.handle, published: match.published };
+    }
+    return null;
   }
 
   private async searchArticles(search: string): Promise<readonly ResourceMatch[]> {

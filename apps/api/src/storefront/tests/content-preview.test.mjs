@@ -142,3 +142,32 @@ test('a site that has not opened yet can still be previewed, by its link only', 
   const shown = await get('closed.test', '/pages/secret', link('closed', 'page', 'g1'));
   assert.ok(shown.body.includes('Draft page'));
 });
+
+test('the theme editor may show a draft with the theme it is editing', async () => {
+  const draft = store('alpha');
+  const edited = new InMemoryThemeSource({
+    'layout/theme.liquid': '<html><body>{{ content_for_layout }}</body></html>',
+    'templates/article.json': section('post-body'),
+    'templates/404.json': section('oops'),
+    'sections/post-body.liquid': '<h2>{{ article.title }}</h2>',
+    'sections/oops.liquid': '<p>Nothing here</p>',
+  });
+  const handler = new StorefrontHandler(
+    { resolve: async () => draft },
+    {
+      openContentPreview: (storeId, token) => openContentPreview(SECRET, storeId, token),
+      previewFor: async () => ({ theme: edited, themeId: 't', versionRef: 'v', token: 'p', suffix: null, designMode: true }),
+    },
+  );
+  const get = (token) =>
+    handler.handle({
+      host: 'alpha.test', path: '/blogs/news/soon', method: 'GET',
+      query: `preview=p${token ? `&content_preview=${encodeURIComponent(token)}` : ''}`,
+    });
+  assert.equal((await get()).status, 404);
+  const shown = await get(link('alpha', 'article', 'a1'));
+  assert.equal(shown.status, 200);
+  assert.match(shown.body, /<h2>Draft post<\/h2>/);
+  assert.equal(shown.headers['referrer-policy'], 'no-referrer');
+  assert.equal((await get(link('beta', 'article', 'a1'))).status, 404, 'another store’s link opens nothing here');
+});

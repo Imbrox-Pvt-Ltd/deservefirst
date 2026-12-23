@@ -17,6 +17,7 @@
 import { defineDrop, dropList , type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
+import { openingOf, plainText } from '../plain-text';
 
 export interface PageRow {
   readonly id: string;
@@ -88,16 +89,6 @@ function isoOrNull(value: unknown): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(String(value));
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-/**
- * Plain text from HTML, for an excerpt or a meta description.
- *
- * Tags are replaced with a space rather than removed, or `<p>a</p><p>b</p>`
- * becomes "ab" and two sentences run together in every search result.
- */
-function plainText(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export const pageDrop = defineDrop<PageRow>('page', {
@@ -253,8 +244,13 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
   published_at: (article) => isoOrNull(article.publishedAt),
   updated_at: (article) => isoOrNull(article.updatedAt),
 
-  /** For a meta description, where markup would be noise. */
-  summary: (article) => plainText(article.excerpt ?? article.body ?? '').slice(0, 320),
+  /**
+   * The excerpt as words, or the opening of the body where nothing was written.
+   *
+   * Text and not markup, so a theme escapes it once, like a title.
+   */
+  summary: (article) =>
+    openingOf(plainText(article.excerpt ?? '') || plainText(article.body ?? ''), 320),
 });
 
 /** The neighbours of the article being read, or none if there is not one. */

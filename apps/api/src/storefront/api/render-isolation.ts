@@ -39,7 +39,12 @@ export interface RenderJob {
   readonly storeId: string;
   /** Which theme and which state of the store it must be rendered from. */
   readonly themeVersion: string;
+  /** A private store: its password page, and nothing it publishes. */
   readonly closed: boolean;
+  readonly passwordMessage: string | null;
+  readonly passwordSet: boolean;
+  /** A private store, shown to somebody who typed its password. */
+  readonly visited: boolean;
   readonly surface: StorefrontSurface;
   /** Moves whenever the store changes, so a thread knows to read it again. */
   readonly epoch: number;
@@ -95,8 +100,8 @@ export interface RenderWatch {
 /** What the answer to a cut-off render needs from the store. */
 export interface JobContext {
   locale(): Promise<string>;
-  /** Whether the page's own record can still be read by anybody. */
-  stillPublic(): Promise<boolean>;
+  /** Whether what a page showed at this moment may still be shown to anybody. */
+  stillPublic(since: Date): Promise<boolean>;
 }
 
 /** How long a page may stand in for one that cannot be rendered. */
@@ -119,19 +124,27 @@ export class RenderIsolation {
     return this.lastGood.invalidateStore(storeId);
   }
 
+  forgetAllPages(): Promise<void> {
+    return this.lastGood.invalidateAll();
+  }
+
   /** Null when there are no threads: a test or a command renders where it is. */
   async render(job: RenderJob, context: JobContext): Promise<StorefrontResponse | null> {
     const key = guardKeyOf(job);
     const resting = this.guard.resting(key);
     if (resting) return this.refuse(job, context, resting, this.guard.secondsLeft(key));
 
+    // Taken before the page is made, so one overtaken by a change is filed
+    // where nobody looks rather than under what came after it.
+    const generation = this.generationOf(job);
+    const since = Date.now();
     const pending = this.threads.render(job);
     if (pending === null) return null;
     const outcome = await pending;
 
     if (outcome.kind === 'done') {
       this.guard.passed(key);
-      await this.keep(job, outcome.response);
+      await this.keep(job, outcome.response, generation, since);
       return outcome.response;
     }
     if (outcome.kind === 'busy') return this.refuse(job, context, null, 5);
@@ -190,14 +203,25 @@ export class RenderIsolation {
    * Never a preview, a form somebody filled in, or a private store's page.
    */
   private standsAlone(job: RenderJob): boolean {
-    return job.kind === 'page' && job.preview === null && !job.formState && !job.closed;
+    return (
+      job.kind === 'page' &&
+      job.preview === null &&
+      !job.formState &&
+      !job.closed &&
+      !job.visited
+    );
   }
 
   private generationOf(job: RenderJob): string {
     return `${this.lastGood.epochFor(job.storeId)}!${surfaceKey(job.surface)}`;
   }
 
-  private async keep(job: RenderJob, response: StorefrontResponse): Promise<void> {
+  private async keep(
+    job: RenderJob,
+    response: StorefrontResponse,
+    generation: string,
+    since: number,
+  ): Promise<void> {
     if (!this.standsAlone(job) || job.input.hasSession) return;
     if (response.status !== 200 || response.cacheKey === null) return;
     if (typeof response.body !== 'string') return;
@@ -207,8 +231,7 @@ export class RenderIsolation {
     const marker = response.nonce ? `df-nonce-${randomUUID()}` : null;
     const swap = (value: string) =>
       marker && response.nonce ? substitute(value, response.nonce, marker) : value;
-    const generation = this.generationOf(job);
-    const expiresAt = Date.now() + LAST_GOOD_MS;
+    const expiresAt = since + LAST_GOOD_MS;
     const path = job.input.path.split('?')[0] ?? '/';
 
     await this.lastGood.set(fullCacheKey(job.storeId, generation, response.cacheKey), {
@@ -245,7 +268,9 @@ export class RenderIsolation {
         cacheKeyFor(path, job.input.query, JSON.parse(vary.body) as string[]),
       ),
     );
-    if (!page || !(await context.stillPublic())) return null;
+    if (!page || !(await context.stillPublic(new Date(page.expiresAt - LAST_GOOD_MS)))) return null;
+    // Something was written while that was being asked.
+    if (this.generationOf(job) !== generation) return null;
     return again(page);
   }
 }

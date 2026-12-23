@@ -1,6 +1,7 @@
 /**
  * Platform CLI · upgrade-starter-theme.mjs
- * Brings installed copies of the starter theme up to the one in this checkout.
+ * Brings installed copies of our two themes, the starter and Folio, up to the
+ * ones in this checkout.
  *
  * The starter theme printed titles and search terms unescaped. Correcting its
  * source reaches nobody who already has it: a store serves its own copy.
@@ -8,6 +9,9 @@
  *   node tools/platform-cli/bin/platform.mjs theme:upgrade-starter            what would change
  *   node tools/platform-cli/bin/platform.mjs theme:upgrade-starter --write    change it
  *   … --store=<store id>   one store only      … --url=<database url>
+ *
+ * A store whose blogs accept comments gets a visible comment form with it. Those
+ * blogs are named in the report, and none is changed.
  *
  * A file is replaced only while it is byte for byte a version this repository
  * once shipped. One somebody edited is left alone and listed, with each line to
@@ -27,44 +31,93 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { FOLIO_SHIPPED } from './folio-shipped.mjs';
 import { themeRootOf } from './seed.mjs';
 
 const require = createRequire(import.meta.url);
 
 /**
- * Every version of each starter file ever shipped, by git blob id.
+ * Every version of each starter file ever shipped (Folio's are in
+ * `folio-shipped.mjs`), by git blob id.
  *
  * When a starter file changes, add the id it had: `git hash-object <file>`.
  * The current file needs no entry.
  */
 export const SHIPPED = {
+  'assets/theme.css': ['c2c114ce91b74589daf2a0d9c312113c69824052'],
+  'config/settings_data.json': ['d13ef875eb86707c05efc97ee96b070d5032f7f8'],
+  'config/settings_schema.json': ['7a706c47a3c2545f03c3a82485b2af5fbd19d769'],
   'layout/theme.liquid': [
     'e513a0b1e6b8d04db82801dbcbfbc9907422f13b',
     'ec0791ef1850681190f451403a3f54b9c90415cc',
     'd39b6f797c92cba7df63f5792e7ded5b68464044',
+    '93d44d8f75fe0a9f52f94d61762398d2c00bf320',
   ],
-  'locales/en.default.json': ['dee134e0abc332f84d971fec4064725596a2d365', 'c7d17e3ec5636980561131c141c42bccc098dbcc'],
+  'locales/en.default.json': [
+    'dee134e0abc332f84d971fec4064725596a2d365',
+    'c7d17e3ec5636980561131c141c42bccc098dbcc',
+  ],
   'locales/fr.json': ['674776f5b9733fc18790a363dc6eddbe57a92c29'],
   'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
-  'templates/404.liquid': ['e4c174ce947da3084b79d5d6f6d0c26e28e8d439'],
+  'templates/404.liquid': [
+    'e4c174ce947da3084b79d5d6f6d0c26e28e8d439',
+    '5eef0b199d6c6f06d8afb10e913cce6edec36161',
+  ],
   'templates/article.liquid': [
     '91079a026a785562618149b6d449b992e7561884',
     '6b904720763e4e5a19774a7593c6b7b319bca6ba',
     'd0b671bc95d96d8b0eec6f899121ed0b4222716a',
+    '705e721b4d609b56b75d63ca87eb88bd06006ab8',
   ],
-  'templates/blog.liquid': ['144aa6ce1b95005bf75d69fe8db332c0bf942bbe', '7a8707ace69467ae09dcc0599efab9c54b303cc6'],
-  'templates/cart.liquid': ['c814074fcebb859a1a1dee67595bf44020dea26e'],
-  'templates/collection.liquid': ['d98aa44df3daa6e56d27171722710349a6ee64da'],
-  'templates/index.liquid': ['30c75b4c5d5d400a5c273deaedba13cb05d8cad2', '544be4dfa9d76efa43e52ef59cfcf77858d5eb3c'],
-  'templates/list-collections.liquid': ['d95963d79dc228451012481740bd2154f777905f'],
-  'templates/page.liquid': ['dbd27e3716a05c2f20b1fe384c5a7c3e35062ebf', '4d8494bc01023a40e06cb7d48527790342aa000e'],
-  'templates/password.liquid': ['dae76ea992d177fba18f95b3eaa41dc9f7fef2e4'],
-  'templates/product.liquid': ['f225c6bdb3454450321d62664d662f6955520746'],
-  'templates/search.liquid': ['25a6526c14a1cd08881c7ffcb651d52e05634a41', '849fb20670a4c9285faf9e5b40a1bc1015e4cb2e'],
+  'templates/blog.liquid': [
+    '144aa6ce1b95005bf75d69fe8db332c0bf942bbe',
+    '7a8707ace69467ae09dcc0599efab9c54b303cc6',
+    '88dad5c0121ecc0af36c2f96b2669e4a265d0f61',
+  ],
+  'templates/cart.liquid': [
+    'c814074fcebb859a1a1dee67595bf44020dea26e',
+    '48eee0759fd62866c150788c63f3568062c50cd3',
+  ],
+  'templates/collection.liquid': [
+    'd98aa44df3daa6e56d27171722710349a6ee64da',
+    '52b6410c515cb49e695fdfc64e42b038e61c6dff',
+  ],
+  'templates/index.liquid': [
+    '30c75b4c5d5d400a5c273deaedba13cb05d8cad2',
+    '544be4dfa9d76efa43e52ef59cfcf77858d5eb3c',
+    '3ab1f5b112efe1a6a155cd5b9b2b8390f0f05495',
+  ],
+  'templates/list-collections.liquid': [
+    'd95963d79dc228451012481740bd2154f777905f',
+    '1fa25870238dec88f12711a2f479a6e92c42266f',
+  ],
+  'templates/page.liquid': [
+    'dbd27e3716a05c2f20b1fe384c5a7c3e35062ebf',
+    '4d8494bc01023a40e06cb7d48527790342aa000e',
+  ],
+  'templates/password.liquid': [
+    'dae76ea992d177fba18f95b3eaa41dc9f7fef2e4',
+    '40feee02791fea3ae8f802e2cad4371b57d1bb13',
+  ],
+  'templates/product.liquid': [
+    'f225c6bdb3454450321d62664d662f6955520746',
+    'cdf9e3ced4e8cb61e4233c15e41121685908a2da',
+  ],
+  'templates/search.liquid': [
+    '25a6526c14a1cd08881c7ffcb651d52e05634a41',
+    '849fb20670a4c9285faf9e5b40a1bc1015e4cb2e',
+    'd1315075b74619274d371aa5f22d3733ec1860c8',
+  ],
 };
 
 /** Written in the header of every starter template, and kept by most edits. */
 const MARK = 'Layer: theme (seed fixture).';
+
+/** Our themes: where each is, how a copy is recognised, what it once held. */
+const THEMES = [
+  { folder: 'seed-theme', mark: MARK, shipped: SHIPPED },
+  { folder: 'blog-theme', mark: 'Layer: theme (first-party blog theme).', shipped: FOLIO_SHIPPED },
+];
 
 const blobId = (bytes) =>
   createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
@@ -75,15 +128,15 @@ const blobId = (bytes) =>
  * Both arguments map a path to its bytes. Pure, so the rule that a merchant's
  * file is never overwritten can be tested without a database.
  */
-export function planUpgrade(installed, starter) {
-  const isStarter = [...installed].some(
+export function planUpgrade(installed, starter, { shipped = SHIPPED, mark = MARK } = {}) {
+  const isOurs = [...installed].some(
     ([path, bytes]) =>
       path.endsWith('.liquid') &&
-      (SHIPPED[path]?.includes(blobId(bytes)) || bytes.includes(MARK)),
+      (shipped[path]?.includes(blobId(bytes)) || bytes.includes(mark)),
   );
-  if (!isStarter) return null;
+  if (!isOurs) return null;
 
-  const plan = { files: new Map(installed), replaced: [], added: [], edited: [] };
+  const plan = { files: new Map(installed), replaced: [], added: [], merged: [], edited: [] };
   for (const [path, current] of starter) {
     const own = installed.get(path);
     if (own === undefined) {
@@ -92,14 +145,63 @@ export function planUpgrade(installed, starter) {
       plan.files.set(path, current);
     } else if (blobId(own) === blobId(current)) {
       continue;
-    } else if (SHIPPED[path]?.includes(blobId(own))) {
+    } else if (shipped[path]?.includes(blobId(own))) {
       plan.replaced.push(path);
       plan.files.set(path, current);
     } else {
-      plan.edited.push(path);
+      const merged = path.startsWith('locales/') ? withMissingWords(own, current) : null;
+      if (merged === null) {
+        plan.edited.push(path);
+      } else {
+        plan.merged.push(path);
+        plan.files.set(path, merged);
+      }
     }
   }
+  // An old copy had no comments at all, whatever its blogs allow.
+  plan.showsComments = !takesComments(installed) && takesComments(plan.files);
   return plan;
+}
+
+/**
+ * A translation file somebody edited, with only the words it lacks added.
+ *
+ * The new templates ask for keys the old file never had, and a missing one
+ * prints as an error. Null when there is nothing to add or it is not JSON.
+ */
+function withMissingWords(own, current) {
+  let added = false;
+  const fill = (mine, theirs) => {
+    for (const [key, value] of Object.entries(theirs)) {
+      if (mine[key] === undefined) {
+        mine[key] = value;
+        added = true;
+      } else if (isGroup(value) && isGroup(mine[key])) {
+        fill(mine[key], value);
+      }
+    }
+    return mine;
+  };
+  try {
+    const words = JSON.parse(String(own));
+    if (!isGroup(words)) return null;
+    const filled = fill(words, JSON.parse(String(current)));
+    return added ? Buffer.from(`${JSON.stringify(filled, null, 2)}\n`) : null;
+  } catch {
+    return null;
+  }
+}
+
+const isGroup = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether a post on this theme has a comment form. */
+function takesComments(files) {
+  const article = String(files.get('templates/article.liquid') ?? '');
+  const form = /\{%-?\s*form\s+'new_comment'/;
+  return (
+    form.test(article) ||
+    (/render\s+'comments'/.test(article) && form.test(String(files.get('snippets/comments.liquid') ?? '')))
+  );
 }
 
 function filesUnder(root) {
@@ -134,7 +236,7 @@ export async function upgradeStarterTheme(root, options = {}) {
 
   const themeRoot = themeRootOf(root);
   const versions = new FilesystemThemeVersionStore(join(themeRoot, '.versions'));
-  const starter = filesUnder(join(root, 'tools/platform-cli/seed-theme'));
+  const current = THEMES.map((theme) => ({ ...theme, files: filesUnder(join(root, 'tools/platform-cli', theme.folder)) }));
   const pool = await createMysqlPool(url);
   // Every store on purpose: an operator's repair, not a request. Each change
   // below runs inside its own store's context.
@@ -161,7 +263,10 @@ export async function upgradeStarterTheme(root, options = {}) {
         continue;
       }
 
-      const plan = planUpgrade(filesUnder(folder), starter);
+      const installed = filesUnder(folder);
+      const plan = current
+        .map((theme) => planUpgrade(installed, theme.files, theme))
+        .find((found) => found !== null);
       if (!plan) continue;
       const lines = plan.edited
         .filter((path) => path.endsWith('.liquid'))
@@ -170,7 +275,15 @@ export async function upgradeStarterTheme(root, options = {}) {
             .filter((found) => found.rule === 'unescaped-text')
             .map((found) => ({ file: path, line: found.line, change: found.suggestion })),
         );
-      const result = { ...entry, replaced: plan.replaced, added: plan.added, edited: plan.edited, lines };
+      const { replaced, added, merged, edited } = plan;
+      const result = { ...entry, replaced, added, merged, edited, lines, commentBlogs: [] };
+      if (plan.showsComments && plan.replaced.length > 0) {
+        result.commentBlogs = await executor.query(
+          `SELECT title, handle, comment_policy AS policy FROM blogs
+            WHERE store_id = ? AND deleted_at IS NULL AND comment_policy IN ('open', 'moderated') ORDER BY title, id`,
+          [entry.storeId],
+        );
+      }
       report.push(result);
       if (plan.replaced.length === 0 || !options.write) continue;
 
@@ -210,7 +323,7 @@ export async function upgradeStarterTheme(root, options = {}) {
 }
 
 export function printUpgradeReport(report, write) {
-  if (report.length === 0) console.log('\nNo installed copies of the starter theme were found.');
+  if (report.length === 0) console.log('\nNo installed copies of the starter theme or Folio were found.');
   for (const entry of report) {
     console.log(`\n${entry.name} (${entry.themeId}) in store ${entry.storeId}${entry.live ? ', live' : ''}`);
     if (entry.problem) console.log(`  PROBLEM  ${entry.problem}`);
@@ -219,6 +332,16 @@ export function printUpgradeReport(report, write) {
     for (const path of entry.replaced) console.log(`  ${done ? 'replaced' : 'would replace'}  ${path}`);
     if (entry.replaced.length > 0) {
       for (const path of entry.added) console.log(`  ${done ? 'added' : 'would add'}  ${path}`);
+      for (const path of entry.merged) {
+        console.log(`  ${done ? 'missing words added' : 'would add missing words'}, yours kept  ${path}`);
+      }
+      if (entry.commentBlogs.length > 0) {
+        console.log(`  COMMENTS  a comment form ${done ? 'now appears' : 'will appear'} on posts of these blogs, which accept comments:`);
+        for (const blog of entry.commentBlogs) {
+          console.log(`    ${blog.title} (/blogs/${blog.handle}), ${blog.policy === 'open' ? 'published at once' : 'held for approval'}`);
+        }
+        console.log(`    To keep it off, set the blog's comments to Disabled${done ? '' : ' first'}. This command changes no blog.`);
+      }
     }
     if (done) console.log(`  now serving ${entry.versionRef}`);
     for (const path of entry.edited) {

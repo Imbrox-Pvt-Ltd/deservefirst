@@ -18,6 +18,7 @@
 import { defineDrop, dropList, type DropFactory, pending, type DropContext } from './define';
 import { policyDrop, type PolicyRow } from './content';
 import { safeUrl } from '../safe-url';
+import { escapeVisitorText } from '../comment-form';
 
 export interface ShopRow {
   readonly id: string;
@@ -31,6 +32,10 @@ export interface ShopRow {
   readonly address?: Readonly<Record<string, unknown>> | null;
   readonly enabledCurrencies?: readonly string[] | null;
   readonly enabledLocales?: readonly string[] | null;
+  /** What a private store says to visitors. Set only while its password page is drawn. */
+  readonly passwordMessage?: string | null;
+  /** Whether there is a password to type. Set with the message. */
+  readonly passwordSet?: boolean;
 }
 
 export interface RequestState {
@@ -119,6 +124,14 @@ export const shopDrop = defineDrop<ShopRow>('shop', {
   id: (shop) => shop.id,
   name: (shop) => shop.name,
   description: (shop) => shop.description ?? '',
+  /**
+   * Themes print this bare, so the merchant's plain text is made safe here:
+   * escaped, with its line breaks kept.
+   */
+  password_message: (shop) =>
+    escapeVisitorText(shop.passwordMessage ?? '').replace(/\n/g, '<br>'),
+  /** Ours, not SC's: without a password a form to type one could only refuse. */
+  password_set: (shop) => shop.passwordSet ?? false,
   /**
    * The public storefront address, not the admin one.
    *

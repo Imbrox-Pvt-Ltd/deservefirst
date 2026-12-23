@@ -123,7 +123,7 @@ export class ThemeInstallService {
     const warnings = this.check(files, entering);
     return {
       files,
-      name: themeNameFrom(strippedRoot),
+      name: themeNameFrom(strippedRoot, files),
       warnings,
       /**
        * The reference is the content, so installing the same archive twice

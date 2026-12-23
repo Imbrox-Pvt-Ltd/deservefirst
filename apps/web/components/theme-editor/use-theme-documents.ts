@@ -7,7 +7,8 @@
  * Edits run one at a time, because each carries the version the last returned.
  * A setting changes on screen at once and is sent when typing pauses, so a
  * field never locks under the person using it; everything else waits for the
- * server, which owns what is allowed.
+ * server, which owns what is allowed. Leaving sends what is still waiting, and
+ * the browser asks first while any of it is on its way.
  *
  * Undo sends the file as it was before, through the same check as any edit.
  * Layer: web.
@@ -186,6 +187,8 @@ export function useThemeDocuments(
         });
         return { ...all, [path]: { ...document, sections } };
       });
+      // Said at the first keystroke: the pause is when a change is easiest to lose.
+      setDirty(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, TYPING_PAUSE_MS);
     },
@@ -231,7 +234,17 @@ export function useThemeDocuments(
     }).catch(() => false);
   }, [enqueue, flush, themeId]);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      flush();
+      if (waiting.current > 0) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      flush();
+    };
+  }, [flush]);
 
   return {
     documents,

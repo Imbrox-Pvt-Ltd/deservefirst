@@ -2,101 +2,28 @@
  * apps/api · tests/render-isolation.e2e.test.mjs
  * One store's runaway theme, and what every other store notices: nothing.
  *
- * The hostile template compares two lists nested sixty deep. It is six lines,
- * allocates almost nothing and would take longer than the age of the universe,
- * all of it inside one operation, where no limit of the template engine is
- * looked at. Before pages had their own threads, one request for it ended the
- * whole platform.
+ * Before pages had their own threads, one request for the hostile template
+ * (`hostile-theme.mjs`) ended the whole platform.
  * Layer: tests.
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { join } from 'node:path';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
 
+import { archive, askerOf, before, HANG, merchantOf } from './hostile-theme.mjs';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
-import { ROOT } from './stack.mjs';
-
-const HANG = `{% assign a = 'a,b' | split: ',' %}{% assign b = 'a,b' | split: ',' %}
-{% for i in (1..60) %}{% assign a = a | push: a %}{% assign b = b | push: b %}{% endfor %}
-{% if a == b %}same{% endif %}`;
-
-/** The theme every new store starts with, as an archive, with some files changed. */
-function archive(changes) {
-  const folder = mkdtempSync(join(tmpdir(), 'df-runaway-'));
-  cpSync(join(ROOT, 'tools/platform-cli/blog-theme'), join(folder, 'theme'), { recursive: true });
-  for (const [path, change] of Object.entries(changes)) {
-    const file = join(folder, 'theme', path);
-    writeFileSync(file, typeof change === 'string' ? change : change(readFileSync(file, 'utf8')));
-  }
-  execFileSync('zip', ['-rq', '../theme.zip', '.'], { cwd: join(folder, 'theme') });
-  const packed = readFileSync(join(folder, 'theme.zip')).toString('base64');
-  rmSync(folder, { recursive: true });
-  return packed;
-}
-
-/** Puts Liquid at the top of a section, so it runs whatever the section shows. */
-const before = (liquid) => (source) => `${liquid}\n${source}`;
 
 test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 170_000 }, async (t) => {
   const api = await startOwnApi('render');
   t.after(() => api.stop());
 
-  const ask = (host, path, { method = 'GET', body, cookie } = {}) =>
-    new Promise((resolve, reject) => {
-      const from = performance.now();
-      const request = http.request(
-        {
-          host: '127.0.0.1', port: api.port, path, method,
-          headers: {
-            host: `${host}:${api.port}`,
-            ...(cookie ? { cookie } : {}),
-            ...(body ? { 'content-type': 'application/json' } : {}),
-          },
-        },
-        (response) => {
-          const parts = [];
-          response.on('data', (part) => parts.push(part));
-          response.on('end', () =>
-            resolve({
-              ms: performance.now() - from,
-              status: response.statusCode,
-              headers: response.headers,
-              body: Buffer.concat(parts).toString(),
-            }));
-        },
-      );
-      request.setTimeout(30_000, () => request.destroy(new Error(`${path} was never answered`)));
-      request.on('error', reject);
-      request.end(body ? JSON.stringify(body) : undefined);
-    });
-
-  let cookie = '';
-  const admin = async (method, path, body) => {
-    const answer = await ask('127.0.0.1', `/2026-01${path}`, { method, body, cookie });
-    for (const set of answer.headers['set-cookie'] ?? []) {
-      const session = /^df_session=[^;]+/.exec(set);
-      if (session) cookie = session[0];
-    }
-    const json = JSON.parse(answer.body);
-    return { status: answer.status, data: json.data, errors: json.errors, text: answer.body };
-  };
-  const email = 'dev@acme.test';
-  const { data: { rid } } = await admin('POST', '/auth/login', { email });
-  await admin('POST', '/auth/login', { rid, email, password: 'a-perfectly-fine-passphrase' });
-  await admin('POST', '/auth/switch-store', { storeId: 'seed-store-in' });
-
-  const install = (changes) => admin('POST', '/storefront/editor/themes', { archiveBase64: archive(changes), name: 'Mine' });
+  const ask = askerOf(api);
+  const { admin, install, publish } = await merchantOf(ask, { storeId: 'seed-store-in' });
   const previewOf = async (themeId) => {
     const { data } = await admin('GET', `/storefront/editor/themes/${themeId}/preview`);
     const url = new URL(data.url);
     return `${url.pathname}${url.search}`;
   };
-  const publish = (themeId) => admin('POST', '/storefront/editor/publish', { themeId });
   const problems = async () => (await admin('GET', '/storefront/editor/render-problems')).data.problems;
   const mine = (path) => ask('acme-in.localhost', path);
 
@@ -144,6 +71,26 @@ test('a runaway theme harms its own store and no other', { skip: !OWN_API_WANTED
     assert.equal(result.status, 422, result.text.slice(0, 300));
     assert.match(result.text, /snippets\/dense\.liquid/);
     assert.ok(slowest < UNNOTICED, `another store waited ${Math.round(slowest)} ms`);
+  });
+
+  await t.test('when an archive unpacks to a hundred megabytes', async () => {
+    const send = (files) => admin('POST', '/storefront/editor/themes', { archiveBase64: files, name: 'Big' });
+    // Every byte is decoded, searched and hashed. An eighth of that in the archive.
+    const line = Array.from({ length: 200_000 }, () => (Math.random() < 0.5 ? 'a' : 'b')).join('');
+    const heavy = archive(Object.fromEntries(
+      Array.from({ length: 5 }, (_, index) => [`assets/big${index}.css`, line.repeat(Math.floor((19 << 20) / line.length))]),
+    ));
+    const whole = await othersDuring(send(heavy));
+    assert.ok([200, 422].includes(whole.result.status), whole.result.text.slice(0, 300));
+    assert.ok(whole.slowest < UNNOTICED, `another store waited ${Math.round(whole.slowest)} ms`);
+
+    const bomb = archive(Object.fromEntries(
+      Array.from({ length: 5 }, (_, index) => [`assets/big${index}.css`, 'a'.repeat(19 << 20)]),
+    ));
+    const refused = await othersDuring(send(bomb));
+    assert.equal(refused.result.status, 422);
+    assert.match(refused.result.text, /200 times its own size/);
+    assert.ok(refused.slowest < UNNOTICED);
   });
 
   // Gets past the check, which renders for a shop called Preview.

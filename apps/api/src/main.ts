@@ -9,7 +9,7 @@
 
 import { listenHost, platformEnv } from '@deservefirst/config';
 
-import { discardRest } from './core/http';
+import { discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -23,7 +23,9 @@ import {
   failure,
   GenericReader,
   PagedResult,
+  availabilityForStore,
   moduleAccessFor,
+  partnerModuleAccess,
   paginated,
   ModuleReleaseController,
   modulesBehind,
@@ -32,7 +34,8 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, parseMultipartAll } from './storefront/domain';
+import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { ResponseEncoder } from './storefront/api';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -313,8 +316,10 @@ async function start(): Promise<void> {
     done(Object.assign(new Error('This address does not take a file.'), { status: 415, code: 'validation_failed' }));
   });
   // Whatever refused it, an upload not read to its end must not block the connection.
-  app.addHook('onSend', async (request) => {
-    if (request.headers['content-type'] === 'application/octet-stream') discardRest(request.raw);
+  app.addHook('onSend', async (request, reply) => {
+    if (request.headers['content-type'] === 'application/octet-stream' || reply.statusCode === 415) {
+      discardRest(request.raw);
+    }
   });
 
   /**
@@ -615,6 +620,7 @@ async function start(): Promise<void> {
    * on a different hostname, and the only thing it shares with the admin API is
    * the process it happens to run in.
    */
+  const encoder = new ResponseEncoder();
   app.addHook('onRequest', async (request, reply) => {
     const host = String(request.headers.host ?? '');
     if (!isStorefrontHost(host)) return;
@@ -724,12 +730,16 @@ async function start(): Promise<void> {
       ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
 
-    for (const [name, value] of Object.entries(response.headers)) reply.header(name, value);
+    const sent = await encoder.encode(response, {
+      acceptEncoding: (request.headers['accept-encoding'] as string | undefined) ?? null,
+      personal: requestTokenFrom(request.headers.cookie) !== null,
+    });
+    for (const [name, value] of Object.entries(sent.headers)) reply.header(name, value);
     // The cache key travels as a header so a CDN or reverse proxy can vary on
     // exactly the parameters the render read, rather than on the whole query.
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
-    await reply.status(response.status).send(response.body);
+    await reply.status(response.status).send(sent.body);
   });
 
   /**
@@ -2482,6 +2492,19 @@ async function start(): Promise<void> {
     return success(members, { requestId: context.requestId });
   });
 
+  /** Which modules the partner area has. Any seat: it says what exists, not what they may do. */
+  app.get(`/${API_VERSION}/partners/:partnerId/module-access`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId } = request.params as { partnerId: string };
+    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    return success(
+      await partnerModuleAccess(platform.registry, (id) => platform.moduleState.isEnabledPlatformWide(id)),
+      { requestId: context.requestId },
+    );
+  });
+
   app.get(`/${API_VERSION}/partners/:partnerId/search`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;
@@ -2922,8 +2945,15 @@ async function start(): Promise<void> {
 
   app.get('/health', async () => ({ status: 'ok', version: API_VERSION }));
 
-  app.get(`/${API_VERSION}/platform/modules`, async (request) => {
-    const meta = { requestId: (await contextFor(request as never)).requestId };
+  /**
+   * Five addresses describe how this install is built: its modules, extension
+   * points, routes, settings and permissions. Nothing that runs before sign-in reads them,
+   * so they ask for a session. The published API description stays open.
+   */
+  app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const meta = { requestId: context.requestId };
     return success(
       platform.registry.all().map((entry) => ({
         id: entry.manifest.id,
@@ -2947,8 +2977,10 @@ async function start(): Promise<void> {
    * this sees that no key accepts partner-tier registration and that their path
    * is Functions, UI extensions, webhooks and metafields.
    */
-  app.get(`/${API_VERSION}/platform/hooks`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/hooks`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.hooks.declared().map((declaration) => ({
         key: declaration.key,
         kind: declaration.kind,
@@ -2956,14 +2988,15 @@ async function start(): Promise<void> {
         tiers: declaration.tiers ?? ['platform'],
         handlers: platform.hooks.handlersFor(declaration.key),
       })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   /** The queryable route registry (§24.2) — every route, and who owns it. */
-  app.get(`/${API_VERSION}/platform/routes`, async (request) =>
-    success(platform.routes, { requestId: (await contextFor(request as never)).requestId }),
-  );
+  app.get(`/${API_VERSION}/platform/routes`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    return context ? success(platform.routes, { requestId: context.requestId }) : reply;
+  });
 
   /** What a store has: released, switched on, and in its plan. */
   const moduleAccess = (storeId: StoreId) =>
@@ -3083,8 +3116,9 @@ async function start(): Promise<void> {
    * **B82-007** was exactly that, four times over, and it took a browser to see
    * it. One request now answers it.
    */
-  app.get(`/${API_VERSION}/platform/permissions`, async (request) => {
-    const context = await contextFor(request as never);
+  app.get(`/${API_VERSION}/platform/permissions`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
     const declared = platform.registry.permissions().map((entry) => ({
       moduleId: entry.moduleId,
       key: entry.item.key,
@@ -3144,12 +3178,14 @@ async function start(): Promise<void> {
     return generateOpenApi(API_VERSION, PUBLIC_API_URL);
   });
 
-  app.get(`/${API_VERSION}/platform/settings`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.registry.settings().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   // --- platform administration ----------------------------------------------
   // The first control: a platform admin turns a module off for every store at
@@ -3772,7 +3808,7 @@ async function start(): Promise<void> {
         platform.registry.all().map(async (entry) => ({
           moduleId: entry.manifest.id,
           label: entry.manifest.label,
-          ...(await platform.moduleState.availability(storeId, entry.manifest.id)),
+          ...availabilityForStore(await platform.moduleState.availability(storeId, entry.manifest.id)),
         })),
       );
       return success(states, { requestId: context.requestId });
@@ -3793,7 +3829,7 @@ async function start(): Promise<void> {
       const { moduleId } = request.params as { moduleId: string };
       const body = request.body as Record<string, unknown>;
       await platform.moduleState.setStoreState(storeId, moduleId, body.enabled === true);
-      return success(await platform.moduleState.availability(storeId, moduleId), {
+      return success(availabilityForStore(await platform.moduleState.availability(storeId, moduleId)), {
         requestId: context.requestId,
       });
     }),
@@ -4101,7 +4137,7 @@ async function start(): Promise<void> {
           const payload = await route.handle({
             params: (request.params ?? {}) as Record<string, string>,
             body: (route.streams ? {} : (request.body ?? {})) as Record<string, unknown>,
-            ...(route.streams ? { stream: (request.body ?? []) as AsyncIterable<Buffer> } : {}),
+            ...(route.streams ? { stream: streamedBody(request.body) } : {}),
             query: new URL(request.url, 'http://internal').searchParams,
             context,
             storeId: context.storeId as StoreId,
@@ -4148,7 +4184,7 @@ async function start(): Promise<void> {
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const requestId = (request.headers['x-request-id'] as string) ?? request.id;
-    const status = (error as { status?: number }).status ?? 500;
+    const status = errorStatusOf(error);
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
 
@@ -4612,14 +4648,20 @@ async function start(): Promise<void> {
   }, 5_000);
   drainTimer.unref();
 
+  let leaving = false;
   const shutdown = async () => {
+    if (leaving) return;
+    leaving = true;
+    // Whatever will not end does not keep the process: a deployment is waiting.
+    setTimeout(() => process.exit(1), 15_000).unref();
     // Buffered log lines get one last chance at disk. Losing a few seconds of
     // observability is survivable; losing them on every deliberate restart is
     // just a gap in the record at exactly the times somebody looks.
     await platform.appRequestLogger.flush().catch(() => {});
     clearInterval(drainTimer);
     platform.jobs.stop();
-    await app.close();
+    // Together: a page still waiting for a thread is an answer still owed.
+    await Promise.all([app.close(), platform.rendering.stop()]);
     await platform.shutdown();
     process.exit(0);
   };

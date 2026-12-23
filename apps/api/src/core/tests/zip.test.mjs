@@ -103,7 +103,7 @@ test('a decompression bomb is refused', () => {
   const zip = archiveOf({ 'bomb.txt': Buffer.alloc(1024 * 1024, 0) });
 
   assert.throws(
-    () => readZip(zip, { maxTotalBytes: 1e9, maxEntryBytes: 1024, maxEntries: 100 }),
+    () => readZip(zip, { maxTotalBytes: 1e9, maxEntryBytes: 1024, maxEntries: 100, maxRatio: 1e9, ratioFrom: 0 }),
     (error) => error.code === 'too-large',
   );
 });
@@ -114,9 +114,17 @@ test('many small entries cannot exceed the total budget', () => {
   for (let i = 0; i < 20; i++) files[`f${i}.txt`] = 'x'.repeat(1000);
 
   assert.throws(
-    () => readZip(archiveOf(files), { maxTotalBytes: 5000, maxEntryBytes: 1e6, maxEntries: 100 }),
+    () => readZip(archiveOf(files), { maxTotalBytes: 5000, maxEntryBytes: 1e6, maxEntries: 100, maxRatio: 1e9, ratioFrom: 0 }),
     (error) => error.code === 'too-large',
   );
+});
+
+test('an archive that unpacks to hundreds of times its size is not opened', () => {
+  // Twelve megabytes in twelve kilobytes, each file well under its own limit.
+  const files = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}.txt`, Buffer.alloc(1024 * 1024, 97)]));
+  assert.throws(() => readZip(archiveOf(files)), (error) => error.code === 'too-large');
+  // A small file may compress as well as it likes.
+  assert.equal(readZip(archiveOf({ 'a.txt': Buffer.alloc(1024 * 1024, 97) })).length, 1);
 });
 
 // ------------------------------------------------------- the path rules

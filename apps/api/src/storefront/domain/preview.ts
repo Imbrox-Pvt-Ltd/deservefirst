@@ -22,6 +22,7 @@
  * Layer: domain (pure).
  */
 
+import { CONTENT_PREVIEW_PARAM } from './content-preview';
 // The one definition of what a template file is called. A second copy here
 // drifted from this one the moment either gained a suffix rule.
 import { templateNameOf } from './editor';
@@ -153,6 +154,8 @@ export function previewUrlFor(input: {
   readonly themeId: string;
   /** Proves the link was issued. Without it the live theme is shown. */
   readonly token?: string;
+  /** Opens one page or post visitors cannot see yet. See `content-preview`. */
+  readonly contentToken?: string | null;
   /** The alternate template to show the record with. */
   readonly suffix?: string | null;
   /** False for a link to look at, rather than a frame to edit in. */
@@ -161,6 +164,7 @@ export function previewUrlFor(input: {
   const url = new URL(input.path, input.origin);
   url.searchParams.set('preview_theme_id', input.themeId);
   if (input.token) url.searchParams.set('preview_token', input.token);
+  if (input.contentToken) url.searchParams.set(CONTENT_PREVIEW_PARAM, input.contentToken);
   if (input.suffix) url.searchParams.set('view', input.suffix);
   if (input.designMode !== false) url.searchParams.set('design_mode', '1');
   return url.toString();

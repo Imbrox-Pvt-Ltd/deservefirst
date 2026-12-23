@@ -36,6 +36,13 @@ export interface CspOptions {
   readonly allowedScriptHosts?: readonly string[];
   readonly allowedFrameHosts?: readonly string[];
   /**
+   * Where uploaded pictures and films are served from.
+   *
+   * Any `https:` address is allowed already; this is for a file server on
+   * plain `http`, as in development, whose pictures would otherwise vanish.
+   */
+  readonly fileHosts?: readonly string[];
+  /**
    * Who may frame this page.
    *
    * The theme editor previews a store in an iframe, so a blanket `none` would
@@ -122,9 +129,9 @@ export function buildCsp(options: CspOptions): string {
 
     // Images and fonts come from anywhere a merchant hosts them; neither can
     // execute, and restricting them breaks storefronts for nothing.
-    'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+    'img-src': ["'self'", 'data:', 'blob:', 'https:', ...(options.fileHosts ?? [])],
     'font-src': ["'self'", 'data:', 'https:'],
-    'media-src': ["'self'", 'https:', ...assets],
+    'media-src': ["'self'", 'https:', ...assets, ...(options.fileHosts ?? [])],
 
     'connect-src': ["'self'", 'https:'],
 

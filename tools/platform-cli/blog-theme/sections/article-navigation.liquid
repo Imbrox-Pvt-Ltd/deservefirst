@@ -3,12 +3,13 @@
   The older and newer post.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-{%- assign older = blog.previous_article -%}
-{%- assign newer = blog.next_article -%}
+{%- comment %} A blog reads newest first, so the next post down it is the older one. {% endcomment -%}
+{%- assign older = blog.next_article -%}
+{%- assign newer = blog.previous_article -%}
 {%- if older or newer %}
-<nav class="wrap wrap--text article-nav" aria-label="{{ 'article.more' | t }}">
-  {%- if older %}<a class="article-nav__older" rel="prev" href="{{ older.url | escape }}"><span>{{ 'article.previous' | t }}</span> {{ older.title | escape }}</a>{% endif %}
-  {%- if newer %}<a class="article-nav__newer" rel="next" href="{{ newer.url | escape }}"><span>{{ 'article.next' | t }}</span> {{ newer.title | escape }}</a>{% endif %}
+<nav class="wrap article-nav" aria-label="{{ 'article.more' | t }}">
+  {%- if older %}<a class="article-nav__older" rel="next" href="{{ older.url | escape }}"><span>{{ 'article.previous' | t }}</span> <b dir="auto">{{ older.title | escape }}</b></a>{% endif %}
+  {%- if newer %}<a class="article-nav__newer" rel="prev" href="{{ newer.url | escape }}"><span>{{ 'article.next' | t }}</span> <b dir="auto">{{ newer.title | escape }}</b></a>{% endif %}
 </nav>
 {%- endif %}
 {% schema %}

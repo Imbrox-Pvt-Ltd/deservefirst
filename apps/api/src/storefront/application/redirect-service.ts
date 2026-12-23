@@ -392,48 +392,59 @@ export class RedirectService {
     const results: StaleRedirect[] = [];
     const rules = await this.redirects.list();
     const { table } = compileRedirects(rules, await this.ownHosts());
-    const languages = await this.storefront.languages?.();
+    const { storefront } = this;
+    const languages = await storefront.languages?.();
+    const check = (path: string) =>
+      isPathLive(path, languages, (locale) =>
+        (locale !== '' && storefront.inLocale?.(locale, languages?.defaultLocale ?? '')) || storefront,
+      );
     for (const rule of rules) {
       // Where a visitor ends up, which is the end of the chain and not the
       // next rule along.
-      const end = table.resolve(rule.from) ?? rule.to;
+      const end = (await table.follow(rule.from, async (path) => (await check(path)).live)) ?? rule.to;
       if (externalTargetOf(end) !== null) continue;
-      const path = end.split(/[?#]/)[0] ?? end;
-      const locale = languages ? resolveLocalePath(path, languages) : null;
-      const target = redirectTargetOf(locale?.path ?? end);
-      if (target.kind === 'unverifiable') continue;
-      if (await this.resolves(target, locale?.locale ?? '', languages?.defaultLocale ?? '')) continue;
+      const { target, live } = await check(end);
+      if (live) continue;
       results.push({ id: rule.id, from: rule.from, to: rule.to, reason: missingTargetReason(target) });
     }
     return results;
   }
+}
 
-  /** Whether the record a target names is there and visible to a visitor. */
-  private async resolves(
-    target: RedirectTarget,
-    locale: string,
-    defaultLocale: string,
-  ): Promise<boolean> {
-    const data = (locale !== '' && this.storefront?.inLocale?.(locale, defaultLocale)) || this.storefront;
-    if (!data) return true;
-
-    switch (target.kind) {
-      case 'product':
-        return (await data.productByHandle(target.handle)) !== null;
-      case 'collection':
-        return (await data.collectionByHandle(target.handle)) !== null;
-      case 'page':
-        return (await data.pageByHandle(target.handle)) !== null;
-      case 'blog':
-        return (await data.blogByHandle(target.handle)) !== null;
-      case 'article':
-        return (await data.articleByHandle(target.blogHandle, target.handle)) !== null;
-      case 'nowhere':
-        return false;
-      default:
-        return true;
-    }
+/**
+ * Whether the record a target names is there and visible to a visitor.
+ *
+ * What cannot be looked up (the cart, search, a policy) counts as there.
+ */
+export async function isTargetLive(target: RedirectTarget, data: TargetRecords): Promise<boolean> {
+  switch (target.kind) {
+    case 'product':
+      return (await data.productByHandle(target.handle)) !== null;
+    case 'collection':
+      return (await data.collectionByHandle(target.handle)) !== null;
+    case 'page':
+      return (await data.pageByHandle(target.handle)) !== null;
+    case 'blog':
+      return (await data.blogByHandle(target.handle)) !== null;
+    case 'article':
+      return (await data.articleByHandle(target.blogHandle, target.handle)) !== null;
+    case 'nowhere':
+      return false;
+    default:
+      return true;
   }
+}
+
+/** Whether a path of this store, in whichever language it names, is a live page. */
+export async function isPathLive(
+  end: string,
+  languages: StoreLanguages | undefined,
+  dataIn: (locale: string) => TargetRecords,
+): Promise<{ live: boolean; target: RedirectTarget }> {
+  const path = end.split(/[?#]/)[0] ?? end;
+  const locale = languages ? resolveLocalePath(path, languages) : null;
+  const target = redirectTargetOf(locale?.path ?? end);
+  return { target, live: await isTargetLive(target, dataIn(locale?.locale ?? '')) };
 }
 
 /**
@@ -482,13 +493,16 @@ export interface StaleRedirect {
  * implementation satisfies this by already having these methods — the narrow
  * shape is what it is FOR.
  */
-export interface RedirectTargetLookup {
+export interface RedirectTargetLookup extends TargetRecords {
   /** Every host this store answers on, so a full address to itself is a path. */
   ownHosts?(): Promise<readonly string[]>;
   /** The store's languages, so `/fr-ca/pages/x` is read as a page. */
   languages?(): Promise<StoreLanguages>;
   /** The same lookups, by the handles records have in that language. */
   inLocale?(locale: string, defaultLocale: string): RedirectTargetLookup;
+}
+
+export interface TargetRecords {
   productByHandle(handle: string): Promise<{ id: string } | null>;
   collectionByHandle(handle: string): Promise<{ id: string } | null>;
   pageByHandle(handle: string): Promise<{ id: string } | null>;

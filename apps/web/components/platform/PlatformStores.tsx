@@ -10,7 +10,7 @@
  */
 
 import type { Connection } from '@deservefirst/contracts';
-import { Badge, ListScreen, Text, enumLabel } from '@deservefirst/ui';
+import { Badge, Link, ListScreen, Text, enumLabel } from '@deservefirst/ui';
 
 import type { PlatformStoreDto, PlatformStoreStatus } from '../../lib/platform-tenancy';
 import { useOperatorList } from './use-operator-list';
@@ -42,7 +42,11 @@ export function PlatformStores({ connection }: { connection: Connection<Platform
           sortable: true,
           render: (row) => (
             <>
-              <Text as="p" fontWeight="medium">{row.name}</Text>
+              {/* The row answers a mouse only. The link is for a keyboard, and
+                  a press on it is not also a press on the row. */}
+              <span onClick={(event) => event.stopPropagation()}>
+                <Link url={`/platform/stores/${encodeURIComponent(row.id)}`}>{row.name}</Link>
+              </span>
               <Text as="p" tone="subdued" variant="bodySm">{row.handle}</Text>
             </>
           ),

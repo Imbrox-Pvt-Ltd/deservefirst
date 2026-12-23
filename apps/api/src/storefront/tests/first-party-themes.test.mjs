@@ -1,0 +1,200 @@
+/**
+ * Storefront · tests/first-party-themes.test.mjs
+ * What a visitor meets on a site using one of our own two themes.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { resolveCompatMap, surfaceFrom } from '../../../dist/storefront/domain/index.js';
+import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
+import { POSTS, THEMES, siteOn, themeSource } from './support/theme-site.mjs';
+
+/** The text of the link with this class, and where it goes. */
+const linkOf = (html, name) => {
+  const found = new RegExp(`<a class="[^"]*${name}[^"]*"[^>]*href="([^"]*)"[^>]*>([\\s\\S]*?)</a>`).exec(html);
+  return found && { href: found[1], text: found[2].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() };
+};
+
+test('the older post is the older one, on the newest, a middle and the oldest post', async () => {
+  const { get } = siteOn('blog-theme');
+  const [newest, middle, oldest] = await Promise.all(
+    [16, 15, 14].map(async (day) => (await get(`/blogs/news/december-${day}`)).html),
+  );
+  const older = (html) => linkOf(html, 'article-nav__older');
+  const newer = (html) => linkOf(html, 'article-nav__newer');
+
+  assert.deepEqual(older(middle), { href: '/blogs/news/december-14', text: 'Older post December 14' });
+  assert.deepEqual(newer(middle), { href: '/blogs/news/december-16', text: 'Newer post December 16' });
+  assert.equal(newer(newest), null);
+  assert.equal(older(newest).text, 'Older post December 15');
+  assert.equal(older(oldest), null);
+  assert.equal(newer(oldest).text, 'Newer post December 15');
+});
+
+// ---------------------------------------------------- nobody else's names
+
+const COMPAT = resolveCompatMap(
+  JSON.parse(readFileSync(join(import.meta.dirname, '../config/theme-compat.json'), 'utf8')),
+  'ours',
+);
+const foreign = { options: { themeGlobal: COMPAT.globalObject, sectionIdPrefix: COMPAT.sectionWrapper.idPrefix } };
+const PATHS = [
+  '/', '/blogs/news', '/blogs/news/december-15', '/pages/about', '/pages/contact', '/search', '/collections', '/cart', '/nothing',
+];
+
+for (const name of ['blog-theme', 'seed-theme']) {
+  test(`${name}: no page names another platform`, async () => {
+    const { get, store } = siteOn(name, foreign);
+    const names = [COMPAT.globalObject.name, COMPAT.sectionWrapper.className, 'magento', 'wordpress', 'woocommerce'];
+    const pages = await Promise.all(PATHS.map(async (path) => [path, (await get(path)).html]));
+    store.closed = true;
+    pages.push(['closed', (await get('/')).html]);
+    for (const [path, html] of pages) {
+      for (const wanted of names) assert.doesNotMatch(html, new RegExp(wanted, 'i'), `${path}: ${wanted}`);
+    }
+  });
+}
+
+test('a theme written elsewhere still finds the names it asks for, and only those', async () => {
+  const theme = (script) =>
+    new InMemoryThemeSource({
+      'layout/theme.liquid': '<html><head>{{ content_for_header }}</head><body>{{ content_for_layout }}</body></html>',
+      'templates/index.json': JSON.stringify({ sections: { a: { type: 'a' } }, order: ['a'] }),
+      'sections/a.liquid': '<p>Hi</p>',
+      'assets/theme.js': script,
+    });
+  const home = async (script) => (await siteOn(theme(script), foreign).get('/')).html;
+  const { name } = COMPAT.globalObject;
+  const { className } = COMPAT.sectionWrapper;
+
+  const both = await home(`if (${name}.designMode) document.querySelector('.${className}')`);
+  assert.match(both, new RegExp(`window\\.?\\[?.*${name}`));
+  assert.match(both, new RegExp(`class="${className}"`));
+
+  const styled = await home(`document.querySelector('.${className}')`);
+  assert.match(styled, new RegExp(`class="${className}"`));
+  assert.doesNotMatch(styled, new RegExp(`\\b${name}\\b`));
+
+  assert.match(await home('1'), /<div id="section-a">/);
+});
+
+test('the starter theme is a blog: dates, pictures, tags, pages, and nothing about development', async () => {
+  const many = Array.from({ length: 12 }, (_, index) => ({ ...POSTS[1], id: `m${index}`, handle: `m${index}`, title: `Post ${index}` }));
+  const { get } = siteOn('seed-theme', { posts: many });
+  const home = (await get('/')).html;
+  assert.match(home, /<time datetime="2026-12-15[^>]*>December 15, 2026<\/time>/);
+  assert.match(home, /<img[^>]*src="https:\/\/cdn\.test\/a\.jpg/);
+  assert.match(home, /<a href="\/blogs\/news">Field notes<\/a>/);
+  const blogPage = (await get('/blogs/news')).html;
+  assert.match(blogPage, /href="\/blogs\/news\/tagged\/workshop"/);
+  assert.match(blogPage, /rel="next" href="[^"]*page=2/);
+  assert.match((await get('/fr/blogs/news')).html, />15 décembre 2026</);
+
+  const { html: post } = await siteOn('seed-theme').get('/blogs/news/december-15');
+  assert.equal(linkOf(post, 'article-older').text, 'Older post December 14');
+  assert.equal(linkOf(post, 'article-newer').text, 'Newer post December 16');
+
+  for (const path of PATHS) {
+    for (const prefix of ['', '/fr']) {
+      const { html } = await get(prefix + path);
+      assert.doesNotMatch(html, /seeded|development store|\d products|translation missing|Liquid error/i, prefix + path);
+    }
+  }
+});
+
+test('the starter theme offers a shop only where there is one', async () => {
+  const collections = { collectionCount: async () => 2, allCollections: async () => [] };
+  assert.match((await siteOn('seed-theme', { data: collections }).get('/')).html, /Browse the collections/);
+  const off = await surfaceFrom(async (id) => !['catalog', 'orders', 'checkout', 'customers'].includes(id));
+  const site = siteOn('seed-theme', { data: collections, options: { surfaceFor: async () => off } });
+  assert.doesNotMatch((await site.get('/')).html, /Collections|Cart/i);
+});
+
+test('a menu in the footer has the heading a merchant typed, or none', async () => {
+  const link = { title: 'Search', url: '/search', links: [] };
+  const linklists = async () => [{ handle: 'footer', title: 'Footer menu', links: [link] }];
+  const { html } = await siteOn('blog-theme', { options: { linklists } }).get('/');
+  assert.match(html, /<nav[^>]*aria-label="Footer"/);
+  assert.match(html, />Search<\/a>/);
+  assert.doesNotMatch(html, /Footer menu/);
+
+  const group = JSON.parse(readFileSync(join(THEMES, 'blog-theme/sections/footer-group.json'), 'utf8'));
+  group.sections.footer.blocks.menu.settings.heading = 'Read more';
+  const own = Object.create(themeSource('blog-theme'), {});
+  own.read = async (path) =>
+    path === 'sections/footer-group.json' ? JSON.stringify(group) : themeSource('blog-theme').read(path);
+  const titled = await siteOn(own, { options: { linklists } }).get('/');
+  assert.match(titled.html, /<h2>Read more<\/h2>/);
+});
+
+test('a comment that is too long is told so, in both languages', async () => {
+  const { post } = siteOn('blog-theme');
+  const send = (path, body) =>
+    post(path, { form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': body });
+  const long = await send('/blogs/news/december-15/comments', 'x'.repeat(5001));
+  assert.equal(long.status, 422);
+  assert.match(long.html, /Comment: Use 5000 characters or fewer\./);
+  assert.doesNotMatch(long.html, /Write a message/);
+  assert.match((await send('/blogs/news/december-15/comments', '')).html, /Comment: Write a comment before posting\./);
+  assert.match((await send('/fr/blogs/news/december-15/comments', 'x'.repeat(5001))).html, /Commentaire\s: Utilisez 5000 caractères au maximum\./);
+});
+
+test('a refused message to the site keeps the name that was typed', async () => {
+  const { post } = siteOn('blog-theme');
+  const { status, html } = await post('/contact', {
+    form_type: 'contact', name: 'Ana <b>', email: 'nope', body: 'Hello', return_to: '/pages/contact',
+  });
+  assert.equal(status, 422);
+  assert.match(html, /name="name"[^>]*value="Ana &lt;b&gt;"/);
+});
+
+test('Folio says how big a picture is, leaves direction to the text, and asks for no missing icon', async () => {
+  const { get } = siteOn('blog-theme');
+  for (const path of ['/blogs/news', '/blogs/news/december-15']) {
+    const { html } = await get(path);
+    assert.match(html, /<img[^>]*width="1600"[^>]*height="1000"/, path);
+    assert.match(html, /<h[12][^>]*dir="auto"/, path);
+    assert.match(html, /<link rel="icon" href="data:,">/, path);
+    // Without the script the menu must already be open.
+    assert.match(html, /<details class="site-nav" data-site-nav open>/, path);
+  }
+});
+
+test('the home page opens with the site’s name, once, with or without posts', async () => {
+  for (const posts of [undefined, []]) {
+    const { html } = await siteOn('blog-theme', { posts }).get('/');
+    assert.equal(html.match(/<h1/g).length, 1);
+    assert.match(html, /<h1 class="masthead__name[^>]*>\s*Marrow &amp; Co\s*<\/h1>/);
+    assert.equal(/The first post is on its way/.test(html), posts !== undefined);
+    assert.equal(/Latest posts/.test(html), posts === undefined);
+  }
+  const long = (await siteOn('blog-theme', { shop: { name: 'The Very Long Name of a Site' } }).get('/')).html;
+  assert.match(long, /masthead__name--long/);
+});
+
+test('the choice of language is offered in the footer, and only when there is one', async () => {
+  const offered = (html) => /<select id="footer-language-code"/.test(html);
+  assert.ok(offered((await siteOn('blog-theme').get('/')).html));
+  assert.ok(!offered((await siteOn('blog-theme', { shop: { enabledLocales: ['en'] } }).get('/')).html));
+});
+
+test('every tag has its own address, whatever script or signs it is written in', async () => {
+  const tags = ['C', 'C++', 'C#', '日本語', 'أخبار', 'Q&A "x"'];
+  const posts = POSTS.map((post) => ({ ...post, tags }));
+  for (const theme of ['blog-theme', 'seed-theme']) {
+    const { get } = siteOn(theme, { posts, data: { tagsOfBlog: () => tags } });
+    for (const path of ['/blogs/news', '/blogs/news/december-15']) {
+      const { html } = await get(path);
+      const links = [...html.matchAll(/href="([^"]*\/tagged\/[^"]*)"/g)].map((match) => match[1]);
+      assert.equal(links.length, tags.length, `${theme} ${path}`);
+      assert.equal(new Set(links).size, tags.length, `${theme} ${path}: two tags share an address`);
+      for (const tag of ['C++', 'C#', '日本語', 'أخبار', 'Q&A "x"']) {
+        assert.ok(links.includes(`/blogs/news/tagged/${encodeURIComponent(tag)}`), `${theme} ${path} ${tag}: ${links}`);
+      }
+    }
+  }
+});

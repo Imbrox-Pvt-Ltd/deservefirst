@@ -74,7 +74,8 @@ const BLOGS = [
 
 const PAGES = [
   ['about', 'About', '<p>We write about making things.</p>'],
-  ['contact', 'Contact', '<p>Write to us. We read everything.</p>'],
+  // The template that has the form.
+  ['contact', 'Contact', '<p>Write to us. We read everything.</p>', 'contact'],
 ];
 
 const POLICIES = [
@@ -116,7 +117,9 @@ export async function seedBlogStore(root, options = {}) {
   try {
     for (const table of [
       'themes', 'store_domains', 'store_module_states', 'menus', 'blog_comments', 'blog_posts', 'blogs', 'pages', 'policies',
-      'product_variants', 'products', 'collections', 'contact_messages',
+      'product_variants', 'products', 'collections', 'contact_messages', 'storefront_access',
+      // The records come back with the same ids, and would find their old words.
+      'menus_translations', 'pages_translations', 'policies_translations', 'blogs_translations', 'blog_posts_translations',
     ]) {
       await executor.query(`DELETE FROM \`${table}\` WHERE \`store_id\` = ?`, [store]);
     }
@@ -164,6 +167,8 @@ export async function seedBlogStore(root, options = {}) {
       id: 'seed-blog-ra', organizationId: org, userId: user, roleId: role, storeId: null,
     });
 
+    // Open, where a store somebody creates starts private: this one is for looking at.
+    await insert('storefront_access', { id: store, store_id: store, state: 'open', version: 1 });
     await insert('themes', {
       id: 'seed-blog-theme', store_id: store, handle: 'seed-blog-theme', name: 'Starter',
       role: 'main', source_kind: 'filesystem', source_ref: theme, theme_version: '1.0.0',
@@ -191,20 +196,23 @@ export async function seedBlogStore(root, options = {}) {
         articles += 1;
       }
     }
-    for (const [pageHandle, title, body] of PAGES) {
+    for (const [pageHandle, title, body, template = null] of PAGES) {
       await insert('pages', {
         id: `seed-blog-page-${pageHandle}`, store_id: store, handle: pageHandle, title, body,
-        status: 'published', published_at: now, version: 1,
+        template_suffix: template, status: 'published', published_at: now, version: 1,
       });
     }
     // The two menus every theme names, as a newly created store gets them.
-    for (const [menuHandle, title, item] of [
-      ['main-menu', 'Main menu', { id: 'mi-home', title: 'Home', target: 'home', url: '/' }],
-      ['footer', 'Footer menu', { id: 'mi-search', title: 'Search', target: 'search', url: '/search' }],
+    for (const [menuHandle, title, items] of [
+      ['main-menu', 'Main menu', [
+        { id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null },
+        { id: 'mi-blog', title: 'Blog', target: 'blog', url: '/blogs/news', subjectId: 'seed-blog-news' },
+      ]],
+      ['footer', 'Footer menu', [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null }]],
     ]) {
       await insert('menus', {
         id: `seed-blog-menu-${menuHandle}`, store_id: store, handle: menuHandle, title,
-        items: JSON.stringify([{ ...item, subjectId: null, children: [] }]), version: 1,
+        items: JSON.stringify(items.map((item) => ({ ...item, children: [] }))), version: 1,
       });
     }
     for (const [kind, policyHandle, title, body] of POLICIES) {

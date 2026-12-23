@@ -1,0 +1,9 @@
+{
+  "theme": {
+    "appearance": "Appearance",
+    "blog": "Main blog",
+    "blog_info": "Shown on the home page.",
+    "accent": "Links and buttons",
+    "vendor": "Show the vendor on a product"
+  }
+}

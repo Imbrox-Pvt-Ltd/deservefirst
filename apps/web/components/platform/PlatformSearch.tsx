@@ -96,7 +96,7 @@ export function PlatformSearch({
                         {store.name}
                       </Link>
                       <Text tone="subdued" variant="bodySm" breakWord>
-                        {store.handle}
+                        {[store.handle, store.organizationName].filter(Boolean).join(' · ')}
                       </Text>
                     </BlockStack>
                   </li>
