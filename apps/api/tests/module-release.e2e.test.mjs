@@ -254,6 +254,17 @@ suite('a module release over HTTP', () => {
     assert.match(line(), /none is selected/);
   });
 
+  test('how the install is built is for people who have signed in', async () => {
+    for (const path of ['modules', 'hooks', 'routes', 'settings']) {
+      assert.equal((await as({}).get(`/platform/${path}`)).status, 401, path);
+      assert.ok(ok(await us.get(`/platform/${path}`)).length > 0, path);
+    }
+    // Read before sign-in, and by whoever builds against the API.
+    for (const path of ['/auth/methods', '/platform/openapi.json']) {
+      assert.equal((await as({}).get(path)).status, 200, path);
+    }
+  });
+
   test('a store never reads why the operator turned a module off', async () => {
     const note = 'Customer X is suing us over this';
     ok(await release('ads', 'off', note));

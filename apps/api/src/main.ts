@@ -2945,8 +2945,15 @@ async function start(): Promise<void> {
 
   app.get('/health', async () => ({ status: 'ok', version: API_VERSION }));
 
-  app.get(`/${API_VERSION}/platform/modules`, async (request) => {
-    const meta = { requestId: (await contextFor(request as never)).requestId };
+  /**
+   * The four below describe how this install is built: its modules, extension
+   * points, routes and settings. Nothing that runs before sign-in reads them,
+   * so they ask for a session. The published API description stays open.
+   */
+  app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const meta = { requestId: context.requestId };
     return success(
       platform.registry.all().map((entry) => ({
         id: entry.manifest.id,
@@ -2970,8 +2977,10 @@ async function start(): Promise<void> {
    * this sees that no key accepts partner-tier registration and that their path
    * is Functions, UI extensions, webhooks and metafields.
    */
-  app.get(`/${API_VERSION}/platform/hooks`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/hooks`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.hooks.declared().map((declaration) => ({
         key: declaration.key,
         kind: declaration.kind,
@@ -2979,14 +2988,15 @@ async function start(): Promise<void> {
         tiers: declaration.tiers ?? ['platform'],
         handlers: platform.hooks.handlersFor(declaration.key),
       })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   /** The queryable route registry (§24.2) — every route, and who owns it. */
-  app.get(`/${API_VERSION}/platform/routes`, async (request) =>
-    success(platform.routes, { requestId: (await contextFor(request as never)).requestId }),
-  );
+  app.get(`/${API_VERSION}/platform/routes`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    return context ? success(platform.routes, { requestId: context.requestId }) : reply;
+  });
 
   /** What a store has: released, switched on, and in its plan. */
   const moduleAccess = (storeId: StoreId) =>
@@ -3167,12 +3177,14 @@ async function start(): Promise<void> {
     return generateOpenApi(API_VERSION, PUBLIC_API_URL);
   });
 
-  app.get(`/${API_VERSION}/platform/settings`, async (request) =>
-    success(
+  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(
       platform.registry.settings().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: (await contextFor(request as never)).requestId },
-    ),
-  );
+      { requestId: context.requestId },
+    );
+  });
 
   // --- platform administration ----------------------------------------------
   // The first control: a platform admin turns a module off for every store at
