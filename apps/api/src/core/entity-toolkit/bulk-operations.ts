@@ -43,7 +43,7 @@ export function csvCell(value: string): string {
  * "Blue, large" silently becomes two columns, and every column after it shifts
  * by one, so the price ends up in the vendor field and nothing errors.
  */
-export function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string, separator = ','): string[] {
   const values: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -63,7 +63,7 @@ export function parseCsvLine(line: string): string[] {
       }
     } else if (char === '"') {
       inQuotes = true;
-    } else if (char === ',') {
+    } else if (char === separator) {
       values.push(current);
       current = '';
     } else {
@@ -103,8 +103,8 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   return { headers, rows };
 }
 
-/** Splits on newlines that are not inside a quoted field. */
-function splitCsvLines(text: string): string[] {
+/** Splits on newlines that are not inside a quoted field. A blank line stays, so that lines keep their numbers. */
+export function splitCsvLines(text: string): string[] {
   const lines: string[] = [];
   let current = '';
   let inQuotes = false;

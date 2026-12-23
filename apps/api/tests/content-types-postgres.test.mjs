@@ -9,63 +9,25 @@
  */
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 
-import { buildEntityDdl, buildToolkitDdl } from '../dist/core/database/schema-builder.js';
 import { postgresDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
-import { contentManifest } from '../dist/modules/content/content.manifest.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
-import { storefrontManifest } from '../dist/storefront/storefront.manifest.js';
 import { SqlEntryRepository, SqlPageAddresses } from '../dist/modules/content/infrastructure/index.js';
 import { EntryAddressMoves } from '../dist/storefront/infrastructure/entry-address-moves.js';
 import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
 import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
-import { syntheticResource } from '../../../tools/platform-cli/src/manifests.mjs';
-import { skipNote } from './stack.mjs';
+import { postgresSchema } from './own-postgres.mjs';
 
-const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
-const skip = !database && skipNote('Postgres database', 'DF_TEST_PG_DATABASE');
-const SCHEMA = 'content_types_check';
 const TABLES = ['content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
-const entities = [contentManifest, storefrontManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
-
-const psql = (sql) =>
-  execFileSync('psql', ['-d', database, '-v', 'ON_ERROR_STOP=1', '-qtA'], {
-    input: `SET client_min_messages = warning; SET TIME ZONE 'UTC'; SET search_path = ${SCHEMA};\n${sql}`,
-    encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-  }).trim();
-const literal = (value) =>
-  typeof value === 'number' || typeof value === 'boolean'
-    ? String(value)
-    : `'${String(value instanceof Date ? value.toISOString() : value).replaceAll("'", "''")}'`;
-const filled = (sql, parameters) =>
-  sql.replace(/\$(\d+)/g, (_, n) => (parameters[n - 1] === null ? 'NULL' : literal(parameters[n - 1])));
-const executor = {
-  query: async (sql, parameters) =>
-    JSON.parse(psql(`SELECT COALESCE(json_agg(q), '[]') FROM (${filled(sql, parameters)}) q;`)),
-  execute: async (sql, parameters) => ({ affectedRows: Number(psql(`WITH done AS (${filled(sql, parameters)} RETURNING 1) SELECT count(*) FROM done;`)) }),
-  // Each statement is a session of its own here, so nothing is undone. MySQL's suite holds it to that.
-  begin: async () => ({ ...executor, commit: async () => {}, rollback: async () => {} }),
-};
+const { skip, psql, insert, executor, create, drop } = postgresSchema('content_types_check', TABLES, ['metaobject_entries_translations', 'pages_translations']);
 const query = new Query(executor, postgresDialect, { storeScopedTables: [] });
-
-const insert = (table, row) =>
-  psql(`INSERT INTO ${table} (${Object.keys(row).map((name) => `"${name}"`).join(', ')}) VALUES (${Object.values(row).map((value) => (value === null ? 'NULL' : literal(value))).join(', ')});`);
 
 before(() => {
   if (skip) return;
-  psql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`);
-  const ddls = entities
-    .filter(({ entity }) => TABLES.includes(entity.tableName))
-    .map(({ entity, manifest }) => buildEntityDdl(postgresDialect, entity, manifest.resources?.find((resource) => resource.entity === entity.name) ?? syntheticResource(entity)));
-  const satellites = entities
-    .flatMap(({ entity }) => buildToolkitDdl(postgresDialect, entity))
-    .filter(({ table }) => ['metaobject_entries_translations', 'pages_translations'].includes(table));
-  assert.deepEqual(ddls.map(({ table }) => table).sort(), TABLES);
-  psql([...ddls, ...satellites].flatMap((ddl) => [ddl.createTable, ...ddl.indexes.map((index) => index.sql)]).map((sql) => `${sql};`).join('\n'));
+  create();
 
   const fields = JSON.stringify([{ key: 'name', name: 'Name', type: 'single_line_text', required: true, description: null }]);
   const type = (id, more) =>
@@ -88,7 +50,7 @@ before(() => {
 });
 
 after(() => {
-  if (!skip) psql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`);
+  drop();
 });
 
 test('Postgres answers with what is published, due and open to themes', { skip }, async () => {

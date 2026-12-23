@@ -97,6 +97,14 @@ export const contentManifest: ModuleManifest = {
       tenantScoped: true,
       maxAttempts: 3,
     },
+    {
+      /** An import goes on after its request. One whose process ended is taken up from its last row. */
+      key: 'content.finish-imports',
+      label: 'Finish imports that were interrupted',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
   ],
 
   capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo', 'jobs'],
@@ -286,7 +294,9 @@ export const contentManifest: ModuleManifest = {
         { name: 'fileName', type: 'string', required: true },
         { name: 'state', type: 'enum', values: IMPORT_STATES, required: true },
         { name: 'source', type: 'text' },
-        { name: 'columnMap', type: 'json' },
+        /** Rights of whoever confirmed it, columns left unread, and counts no list needs. */
+        { name: 'details', type: 'json' },
+        { name: 'lastRow', type: 'integer' },
         { name: 'totalRows', type: 'integer' },
         { name: 'createdRows', type: 'integer' },
         { name: 'updatedRows', type: 'integer' },

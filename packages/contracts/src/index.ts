@@ -34,4 +34,5 @@ export * from './field-values';
 export * from './field-rules';
 export * from './ready-made-fields';
 export * from './content-types';
+export * from './entry-import';
 export * from './field-index';

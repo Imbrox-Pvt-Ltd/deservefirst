@@ -13,6 +13,7 @@ import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   CustomFieldService,
+  EntryImportService,
   EntryPageService,
   MenuService,
   MetaobjectService,
@@ -59,6 +60,7 @@ export interface ContentServices extends BlogServices {
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly entryPages: EntryPageService;
+  readonly entryImports: EntryImportService;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
@@ -671,7 +673,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobjects/:id',
       permission: 'content.entries.manage',
       handle: async (request) => {
-        await metaobjects.deleteEntry(request.params.id!);
+        await metaobjects.deleteEntry(request.params.id!, entryActorOf(request));
         return { deleted: true };
       },
     },

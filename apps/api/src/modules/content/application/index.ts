@@ -72,6 +72,7 @@ import {
   withEntryVisibility,
   type EntryVisibility,
   checkedEntryValues,
+  completeEntryValues,
   entryTarget,
   valueRefusal,
   assertHasContentToShow,
@@ -88,6 +89,7 @@ import {
 
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed, type Actor } from './blog-post-service';
+import { assertMayChangeEntry } from './entry-live';
 import { entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type PageAddresses } from './content-type-ports';
 import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
@@ -128,6 +130,7 @@ export interface DefinitionRepository {
 export interface EntryRepository {
   findById(id: string): Promise<MetaobjectEntry | null>;
   withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
+  withHandles(definitionId: string, handles: readonly string[]): Promise<readonly MetaobjectEntry[]>;
   newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
   listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
@@ -1368,19 +1371,27 @@ export class MetaobjectService {
     return { definition: await this.getDefinition(entry.definitionId), entry };
   }
 
+  findEntries(ids: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    return this.entries.withIds(ids);
+  }
+
+  entriesAt(definitionId: string, handles: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    return this.entries.withHandles(definitionId, handles);
+  }
+
   async createEntry(input: {
     definitionId: string;
     handle?: string;
     values: Record<string, unknown>;
     templateSuffix?: string | null;
-  } & EntryVisibility, actor: Actor = NOBODY): Promise<MetaobjectEntry> {
+  } & EntryVisibility & FromAnImport & { readonly id?: string }, actor: Actor = NOBODY): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
 
     const draft: MetaobjectEntry = {
-      id: this.toolkit.newId(),
+      id: input.id ?? this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: checkedEntryValues(definition, input.values),
+      values: entryValues(definition, input),
       status: 'draft',
       publishedAt: null,
       announcedAt: null,
@@ -1403,6 +1414,7 @@ export class MetaobjectService {
       handle: await this.freeEntryHandle(definition, input.handle ?? entryDisplayName(definition, draft)),
     });
 
+    if (input.checkOnly) return entry;
     const saved = await this.store(definition, entry, () => this.entries.insert(entry));
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
@@ -1418,19 +1430,24 @@ export class MetaobjectService {
       handle?: string;
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
-    } & EntryVisibility,
+      /** Puts back what an entry held, whatever today's rules say of it. */
+      restoring?: true;
+    } & EntryVisibility & FromAnImport,
     actor: Actor = NOBODY,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
+    this.assertMayChange(entry, actor);
 
     const edited: MetaobjectEntry = {
       ...entry,
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
-      values: patch.values
-        ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
-        : entry.values,
+      values: !patch.values
+        ? entry.values
+        : patch.restoring
+          ? patch.values
+          : { ...hiddenValues(definition, entry.values), ...entryValues(definition, { ...patch, values: patch.values }) },
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
       handle:
         patch.handle === undefined || patch.handle === entry.handle
@@ -1442,7 +1459,8 @@ export class MetaobjectService {
     assertMayMove(entry, next, actor);
 
     // Taking an entry down must work whatever an earlier version let it hold.
-    if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
+    if (patch.values && !patch.restoring) await this.assertReferencesHere(definition, next.values, entry.values, actor);
+    if (patch.checkOnly) return next;
     const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
 
     const wasVisible = this.isLive(entry);
@@ -1492,6 +1510,11 @@ export class MetaobjectService {
     return isEntryLive(entry, this.extras.now());
   }
 
+  /** The same question for what is kept beside an entry: its listing, its languages, an import. */
+  assertMayChange(entry: MetaobjectEntry, actor: Actor): void {
+    assertMayChangeEntry(actor, entry, this.extras.now());
+  }
+
   /** Every way an entry is stored: with its index, and then as a version. */
   private async store(
     definition: MetaobjectDefinition,
@@ -1536,8 +1559,9 @@ export class MetaobjectService {
     }
   }
 
-  async deleteEntry(id: string): Promise<void> {
+  async deleteEntry(id: string, actor: Actor = NOBODY): Promise<void> {
     const { definition, entry } = await this.getEntry(id);
+    this.assertMayChange(entry, actor);
     await this.entries.softDelete(id);
     await this.extras.index.clear([id]);
     await this.toolkit.emit(CONTENT_EVENTS.entryDeleted, {
@@ -1546,6 +1570,17 @@ export class MetaobjectService {
     });
   }
 }
+
+/** What an import asks of a save that a form does not. */
+interface FromAnImport {
+  /** Each value was checked on its own already. */
+  readonly checked?: true;
+  /** Answers with what would be stored, and stores nothing. */
+  readonly checkOnly?: true;
+}
+
+const entryValues = (definition: MetaobjectDefinition, { values, checked }: FromAnImport & { readonly values: Record<string, unknown> }) =>
+  checked ? completeEntryValues(definition, values) : checkedEntryValues(definition, values);
 
 /** Everything an entry points at, for a form to name. */
 export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) =>
@@ -1607,7 +1642,10 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
+export * from './entry-live';
 export * from './entry-page-service';
+export * from './entry-import-ports';
+export * from './entry-import-service';
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';

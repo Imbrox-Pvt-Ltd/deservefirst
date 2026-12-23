@@ -189,6 +189,8 @@ export interface Actor {
   readonly canPublish?: boolean;
   /** Whether they may look in the file library. Absent means yes, for the same reason. */
   readonly canSeeFiles?: boolean;
+  /** Whether they may see pages, posts and blogs. Only an app may not. */
+  readonly canSeeContent?: boolean;
 }
 
 const NOBODY: Actor = { userId: null };

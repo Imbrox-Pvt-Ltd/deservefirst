@@ -160,6 +160,7 @@ import {
   ModuleStateService,
   MysqlExecutor,
   watchWrites,
+  tellOnce,
   QueryGuard,
   RateLimiter,
   rateLimitBuckets,
@@ -246,6 +247,7 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
+  EntryImportService,
   EntryPageService,
   MetaobjectService,
   NO_EXTRAS,
@@ -263,6 +265,10 @@ import {
   SqlPageAddresses,
   SqlHeldFieldValues,
   SqlRecordLabels,
+  type FilesByName,
+  openEntryFile,
+  SqlEntryFileNames,
+  SqlEntryImports,
   SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
@@ -380,6 +386,7 @@ const JOB_WORK: Readonly<
       blogPostService: BlogPostService;
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
+      entryImports: EntryImportService;
     }) => StoreWork
   >
 > = {
@@ -418,6 +425,18 @@ const JOB_WORK: Readonly<
         .where('published_at', '<=', new Date())
         .get(),
     run: () => metaobjectService.announceDue(),
+  }),
+  'content.finish-imports': ({ query, entryImports }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('content_imports', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('finished_at')
+        .whereNull('deleted_at')
+        .where('updated_at', '<', new Date(Date.now() - 60_000))
+        .get(),
+    run: () => entryImports.resume(),
   }),
   /** The redirects of a renamed content type that did not fit in its save. */
   'content.move-addresses': ({ query, entryAddressMoves }) => ({
@@ -661,9 +680,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
    */
   let publicSite: StorefrontHandler | null = null;
-  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
-    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
-  );
+  const writes = tellOnce((write) => publicSite?.wrote(write, getRequestContext()?.storeId ?? null));
+  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), writes.told);
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1569,7 +1587,52 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   }, {
     file: libraryFile,
     records: (kind, ids) => recordLabels.named(kind, ids),
-  });  const entryPageService = new EntryPageService(
+  });
+  /** A file by its name, or by the address this store serves it at. The host in an address is never asked. */
+  const filesByName: FilesByName = {
+    find: async (names) => {
+      const storeId = requireStoreContext('content.import.files').storeId as string;
+      const found = new Map<string, readonly string[]>();
+      if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return found;
+      const library = new SqlFileRepository(executor, storeId, dialect);
+      const origin = storageConfig.publicBaseUrl.replace(/\/+$/, '');
+      const here = `/files/${storeId}/`;
+      for (const name of names) {
+        const path = name.startsWith(`${origin}/`) ? name.slice(origin.length) : name;
+        if (!path.startsWith(here)) continue;
+        const file = await library.getByAddress(path.slice(here.length).split(/[?#]/)[0]!);
+        if (file) found.set(name, [file.id]);
+      }
+      const called = names.filter((name) => !found.has(name));
+      for (const file of await library.named(called)) {
+        found.set(file.name, [...(found.get(file.name) ?? []), file.id]);
+      }
+      return found;
+    },
+    addressesOf: async (ids) => {
+      const storeId = requireStoreContext('content.export.files').storeId as string;
+      const files = await new SqlFileRepository(executor, storeId, dialect).withIds(ids);
+      return new Map(files.map((file) => [file.id, storageUrlFor(storeId, file.storageKey)]));
+    },
+  };
+  const entryImports = new EntryImportService(
+    new SqlEntryImports(executor, dialect),
+    metaobjectService,
+    new SqlEntryFileNames(executor, dialect, filesByName),
+    openEntryFile,
+    {
+      now: () => new Date(),
+      newId: metaobjectToolkit.newId,
+      slugify: metaobjectToolkit.slugify,
+      timeZone: async () => storeTimeZone(requireStoreContext('content.import').storeId as string),
+      clearOnce: writes.once,
+      nameOf: async (userId) => {
+        const row = await staffHere().where('u.id', userId).first();
+        return row ? personName(row) : null;
+      },
+    },
+  );
+  const entryPageService = new EntryPageService(
     metaobjectService,
     { entries: entryParts, types: typeParts },
     localesHere,
@@ -2935,7 +2998,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves }), {
+        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3585,6 +3648,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: metaobjectService,
+        entryImports,
         entryPages: entryPageService,
         customFields: customFieldService,
         recordFields,

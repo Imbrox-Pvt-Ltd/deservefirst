@@ -31,6 +31,7 @@ import {
 import { ContentInvariantError, entryDisplayName, holdsWords, type MetaobjectDefinition, type MetaobjectEntry } from '../domain';
 import { CONTENT_EVENTS } from '../events';
 import { entryIdentity, typeIdentity } from './content-type-ports';
+import type { Actor } from './blog-post-service';
 import type { MetaobjectService } from './index';
 
 interface Satellites {
@@ -78,8 +79,8 @@ export class EntryPageService {
     return readSeo(this.parts.entries.seo, id);
   }
 
-  async saveEntrySeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.metaobjects.getEntry(id);
+  async saveEntrySeo(id: string, fields: SeoFields, actor: Actor): Promise<SeoFields> {
+    this.metaobjects.assertMayChange((await this.metaobjects.getEntry(id)).entry, actor);
     return writeSeo(this.parts.entries.seo, id, fields, 'entries');
   }
 
@@ -100,8 +101,9 @@ export class EntryPageService {
     return readTranslations(this.entrySubject(definition, entry), id, locale);
   }
 
-  async saveEntryTranslations(id: string, locale: string, sent: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+  async saveEntryTranslations(id: string, locale: string, sent: Readonly<Record<string, string>>, actor: Actor): Promise<EntityTranslations> {
     const { definition, entry } = await this.metaobjects.getEntry(id);
+    this.metaobjects.assertMayChange(entry, actor);
     const rich = new Set(definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => entryTranslationKey(key)));
     const values = Object.fromEntries(
       Object.entries(sent).map(([field, value]) => [

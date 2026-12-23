@@ -11,6 +11,8 @@
  * Layer: core.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { GuardableExecutor } from '../tenant-context/query-guard';
 
 export interface TableWrite {
@@ -84,4 +86,35 @@ export function watchWrites<T extends GuardableExecutor>(
       return value.bind(target);
     },
   });
+}
+
+/** No id is longer; the rest of a statement's parameters are what somebody wrote. */
+const LONGEST_ID = 64;
+
+/**
+ * Many writes told as one, for work that saves hundreds of records in a row.
+ *
+ * Told each time, a store's kept pages would be thrown away with every record,
+ * and no page would be kept until the last. They are told when the work ends,
+ * also when it fails, once for each table, naming every id any of them named.
+ */
+export function tellOnce(tell: (write: TableWrite) => void | Promise<void>) {
+  const waiting = new AsyncLocalStorage<Map<string, TableWrite>>();
+  return {
+    told(write: TableWrite): void | Promise<void> {
+      const held = waiting.getStore();
+      if (!held) return tell(write);
+      const key = `${write.table}|${write.inserts}`;
+      const ids = write.parameters.filter((value) => typeof value === 'string' && value.length <= LONGEST_ID);
+      held.set(key, { ...write, parameters: [...new Set([...(held.get(key)?.parameters ?? []), ...ids])] });
+    },
+    async once<T>(work: () => Promise<T>): Promise<T> {
+      const held = new Map<string, TableWrite>();
+      try {
+        return await waiting.run(held, work);
+      } finally {
+        for (const write of held.values()) await tell(write);
+      }
+    },
+  };
 }
