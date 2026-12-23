@@ -15,7 +15,7 @@ import { BlockStack, Box, Button, Card, Link, Text, useTranslate } from '@deserv
 export function StoreSuspended({ name, hasOthers }: { name: string; hasOthers: boolean }) {
   const t = useTranslate();
   return (
-    <Box padding="1200">
+    <Box padding="400">
       <Box maxWidth="480px" width="100%">
         <Card padding="1000">
           <BlockStack gap="500">
