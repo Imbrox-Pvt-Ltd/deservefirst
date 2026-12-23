@@ -670,6 +670,7 @@ html.df-scheme-light .df-shell {
 }
 
 .df-menutree__row {
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -689,10 +690,19 @@ html.df-scheme-light .df-shell {
 }
 
 .df-menutree__drop {
+  position: absolute;
+  inset-inline-end: 0;
   height: 3px;
-  margin-block: 3px;
   border-radius: 999px;
   background: #005bd3;
+}
+
+.df-menutree__drop--above {
+  top: -5px;
+}
+
+.df-menutree__drop--below {
+  bottom: -5px;
 }
 
 .df-menutree__handle {
