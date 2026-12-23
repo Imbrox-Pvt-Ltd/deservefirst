@@ -514,7 +514,7 @@ export function translatedData(
 }
 
 /** Core's shape, from the storefront's row. */
-function asRecord(row: ProductTranslationRow): TranslationRecord {
+export function asRecord(row: ProductTranslationRow): TranslationRecord {
   return {
     storeId: '' as never,
     resourceEntity: 'Product',

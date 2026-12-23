@@ -295,6 +295,13 @@ export function contentController(services: ContentServices): ModuleController {
     }),
 
     // --- menus ---------------------------------------------------------------
+    ...translationRoutes({
+      path: '/menus/:id/translations',
+      readPermission: 'content.read',
+      writePermission: 'content.manage',
+      read: (_request, id, locale) => services.menus.translationsFor(id, locale),
+      write: (_request, id, locale, values) => services.menus.saveTranslations(id, locale, values),
+    }),
     {
       method: 'GET',
       path: '/menus/:id/detail',

@@ -13,6 +13,7 @@ import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
 import { Query, as, col, compare, like, or } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
+import type { ProductTranslationRow } from '../api/storefront-ports';
 import { normaliseSearchTerm, SEARCH_LIMIT } from '../domain';
 
 export type MenuTargetType = 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy';
@@ -49,25 +50,47 @@ export class SqlMenuTargets {
     private readonly now: () => Date = () => new Date(),
   ) {
     this.query = new Query(executor, dialect, {
-      storeScopedTables: [...TYPES.map((type) => TABLES[type].table), 'menus'],
+      storeScopedTables: [...TYPES.map((type) => TABLES[type].table), 'menus', 'menus_translations'],
     });
   }
 
   /** Every menu of the store in context, whole. */
   async menus(): Promise<
-    readonly { readonly handle: string; readonly title: string; readonly items: unknown }[]
+    readonly {
+      readonly id: string;
+      readonly handle: string;
+      readonly title: string;
+      readonly items: unknown;
+    }[]
   > {
     const storeId = String(requireStoreContext('storefront.menus').storeId);
     if (!(await this.hasModule(storeId, 'content'))) return [];
     const rows = await this.query
       .table<Row>('menus')
-      .select('handle', 'title', 'items')
+      .select('id', 'handle', 'title', 'items')
       .whereNull('deleted_at')
       .get();
     return rows.map((row) => ({
+      id: String(row.id),
       handle: String(row.handle),
       title: String(row.title),
       items: typeof row.items === 'string' ? (JSON.parse(row.items) as unknown) : row.items,
+    }));
+  }
+
+  async translations(locales: readonly string[]): Promise<readonly ProductTranslationRow[]> {
+    const rows = await this.query
+      .table<Row>('menus_translations')
+      .select('owner_id', 'field', 'locale', 'value', 'status', 'outdated')
+      .whereIn('locale', [...locales])
+      .get();
+    return rows.map((row) => ({
+      ownerId: String(row.owner_id),
+      field: String(row.field),
+      locale: String(row.locale),
+      value: String(row.value ?? ''),
+      status: String(row.status),
+      outdated: Boolean(row.outdated),
     }));
   }
 

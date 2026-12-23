@@ -140,6 +140,7 @@ import {
   type ThemePreview,
   PageRenderer,
   linklistsScope,
+  type ReadingLanguage,
   isPathLive,
   translatedData,
   dataForSurface,
@@ -345,7 +346,7 @@ export interface StorefrontOptions {
   /** The id prefix a section's wrapper carries, so the preview can find one. */
   readonly sectionIdPrefix?: string;
   /** The store's menus, for `linklists`. Absent, a theme finds none. */
-  readonly linklists?: (path: string) => Promise<readonly LinklistRow[]>;
+  readonly linklists?: (path: string, language: ReadingLanguage) => Promise<readonly LinklistRow[]>;
   /** What a signed content preview link opens in this store, or null. */
   readonly openContentPreview?: (
     storeId: string,
@@ -2869,7 +2870,10 @@ export class StorefrontHandler {
         drops,
       ),
       linklists: linklistsScope(
-        (await this.options.linklists?.(canonicalPath(match))) ?? [],
+        (await this.options.linklists?.(canonicalPath(match), {
+          locale: activeLocale,
+          defaultLocale: localeState.languages?.defaultLocale ?? activeLocale,
+        })) ?? [],
         drops,
       ),
       all_products: lookupDrop(
