@@ -14,6 +14,7 @@ import {
 } from '../../../dist/storefront/domain/preview.js';
 // The shared definition, so this test fails if the two ever disagree.
 import { templateNameOf } from '../../../dist/storefront/domain/editor.js';
+import { documentKindOf } from '../../../dist/storefront/domain/editor-documents.js';
 
 test('fixed templates answer at their own path', () => {
   assert.equal(previewTargetFor('templates/index.json').path, '/');
@@ -63,6 +64,14 @@ test('a template for entries is shown on the entry, or the list, it is given', (
     assert.equal(previewTargetFor(path, '/pages/recipes/pie').path, '/pages/recipes/pie');
     // A handle alone says nothing of where the type is.
     assert.equal(previewTargetFor(path, 'pie').path, null);
+  }
+});
+
+test('a JSON template in the folder for entries has sections to arrange, and in no other folder', () => {
+  assert.equal(documentKindOf('templates/metaobject/recipe.json'), 'template');
+  assert.equal(documentKindOf('templates/metaobject-list/recipe.short.json'), 'template');
+  for (const path of ['templates/metaobject/recipe.liquid', 'templates/other/recipe.json', 'templates/metaobject/../page.json', 'templates/metaobject/a/b.json']) {
+    assert.equal(documentKindOf(path), null, path);
   }
 });
 

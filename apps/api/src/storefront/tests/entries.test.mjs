@@ -218,6 +218,12 @@ test('the newer kinds of value', async () => {
     stars: field('rating', { value: '4.5', scale_min: '1', scale_max: '5' }),
     more: field('link', { text: hostile, url: 'https://x.example/?a=1&b=2' }),
     bad: field('link', { text: 'x', url: 'javascript:alert(1)' }),
+    away: field('link', { text: '', url: '//evil.example' }),
+    out: field('url', '//evil.example'),
+    bare: field('link', { text: '', url: '/about' }),
+    // The first was stored before times said their zone.
+    old: field('date_time', '2026-06-30T22:30:00'),
+    at: field('date_time', '2026-06-30T22:30:00.000Z'),
     ink: field('color', '#ff0000'),
     odd: field('color', 'red;} body{'),
     items: field('list.single_line_text_field', ['Flour', hostile]),
@@ -231,6 +237,10 @@ test('the newer kinds of value', async () => {
   assert.equal(await show('{{ metaobject.stars.value.rating }}/{{ metaobject.stars.value.scale_max }} {{ metaobject.stars.value }} {{ metaobject.stars | metafield_tag }}'), '4.5/5 4.5 4.5 / 5');
   assert.equal(await show('{{ metaobject.more | metafield_tag }}'), `<a href="https://x.example/?a=1&amp;b=2">${safe}</a>`);
   assert.equal(await show('[{{ metaobject.bad.value.url }}{{ metaobject.bad | metafield_tag }}{{ metaobject.odd | metafield_tag }}]'), '[]');
+  assert.equal(await show('[{{ metaobject.away.value.url }}{{ metaobject.away | metafield_tag }}{{ metaobject.out.value }}{{ metaobject.out | metafield_tag }}]'), '[]');
+  assert.equal(await show('{{ metaobject.bare | metafield_tag }}'), '<a href="/about">/about</a>');
+  const paris = entryPageDrop(one, { ...drops, timeZone: 'Europe/Paris' });
+  assert.equal(await render('{{ metaobject.old.value }} {{ metaobject.at.value }}', { metaobject: paris }), '2026-07-01T00:30:00+02:00 2026-07-01T00:30:00+02:00');
   assert.equal(await show('{{ metaobject.ink.value }} {{ metaobject.ink.value.red }}'), '#ff0000 255');
   assert.equal(await show('{{ metaobject.items.value.count }} {{ metaobject.items | metafield_tag }}'), `2 <ul><li>Flour</li><li>${safe}</li></ul>`);
   assert.equal(await show('{{ metaobject.links | metafield_tag }}'), '<ul><li><a href="/a">Ok</a></li></ul>');
