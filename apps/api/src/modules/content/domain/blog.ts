@@ -95,7 +95,7 @@ export function assertPostValid(post: BlogPost): void {
     throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens', 'menu.error.handleInvalid');
   }
   if (post.blogId.trim().length === 0) {
-    throw new ContentInvariantError('blogId', 'a post must belong to a blog');
+    throw new ContentInvariantError('blogId', 'a post must belong to a blog', 'blogPost.blog.missing');
   }
 
   // No body is needed: a title is all a post must have, and one that is only a

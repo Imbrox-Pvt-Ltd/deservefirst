@@ -4323,7 +4323,11 @@ async function start(): Promise<void> {
         .status(422)
         .send(
           failure(
-            [apiError('validation_failed', 'Cannot sort or filter by that', message, rule.field)],
+            [
+              apiError('validation_failed', 'Cannot sort or filter by that', message, rule.field, 'error.listQuery', {
+                field: rule.field ?? '',
+              }),
+            ],
             { requestId },
           ),
         );

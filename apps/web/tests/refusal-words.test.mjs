@@ -70,9 +70,13 @@ test('every permission a store or an organisation can give has a name in both la
 });
 
 test('every refusal these areas can answer with has words in both languages', () => {
-  const area = /['`]((?:domains\.(?:error|check)|content\.error|store\.error|identity\.error|organization\.roles\.error)\.[\w-]+)['`]/g;
+  const area = /['`]((?:domains\.(?:error|check)|content\.error|store\.error|identity\.error|organization\.roles\.error|seo\.error|security\.error|themes\.error|files\.error|auth\.error|error\.code)\.[\w.-]+)['`]/g;
   const keys = files.flatMap((text) => [...text.matchAll(area)].map(([, key]) => key));
   const domains = readFileSync(join(API, 'storefront/domain/domains.ts'), 'utf8');
+  const themeRules = readFileSync(join(API, 'storefront/domain/editor.ts'), 'utf8');
+  for (const [, rule] of themeRules.matchAll(/throw refuse\('(\w+)'/g)) keys.push(`themes.error.setting.${rule}`);
+  const install = readFileSync(join(API, 'storefront/application/theme-install.ts'), 'utf8');
+  for (const [, code] of install.matchAll(/ThemeInstallError\(\s*'([\w-]+)'/g)) keys.push(`themes.error.install.${code}`);
   const rejections = [...domains.matchAll(/ok: false,\s*reason: '([\w-]+)'/g)].map(([, reason]) => `domains.error.${reason}`);
   assert.ok(keys.length > 50 && rejections.length >= 7, `found ${keys.length} and ${rejections.length}`);
   assert.deepEqual(wordless([...keys, ...rejections]), []);

@@ -126,6 +126,7 @@ export function assertPageValid(page: Page): void {
     throw new ContentInvariantError(
       'scheduledAt',
       'a page that is already published cannot also be waiting to publish',
+      'content.error.alreadyVisible',
     );
   }
 }
