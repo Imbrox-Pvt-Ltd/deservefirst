@@ -229,6 +229,10 @@ export class SqlMailMessageRepository implements MailMessageRepository {
     }));
   }
 
+  async remove(id: string): Promise<void> {
+    await this.table().where('id', id).delete();
+  }
+
   /** Recipients are personal data, so a finished message is not kept for ever. */
   async removeFinishedBefore(at: Date): Promise<number> {
     return this.table().where('finished_at', '<', at).delete();

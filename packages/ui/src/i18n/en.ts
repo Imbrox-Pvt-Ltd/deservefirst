@@ -221,10 +221,26 @@ export const EN: Catalogue = {
   'messages.column.status': 'Status',
   'messages.column.received': 'Received',
   'messages.filters.status': 'Status',
-  'messages.status.new': 'New',
+  'messages.status.new': 'Unread',
   'messages.status.read': 'Read',
   'messages.status.replied': 'Replied',
   'messages.status.spam': 'Spam',
+  // Contact messages: the menu row, one message, and what can be done with it
+  'nav.store.messages': 'Messages',
+  'nav.unread': '{count} unread',
+  'messages.detail.title': 'Message from {name}',
+  'messages.detail.page': 'Sent from the page {page}',
+  'messages.action.reply': 'Reply by email',
+  'messages.action.read': 'Mark as read',
+  'messages.action.unread': 'Mark as unread',
+  'messages.action.delete': 'Delete',
+  'messages.reply.subject': 'Re: your message',
+  'messages.delete.title': 'Delete this message?',
+  'messages.delete.body':
+    'This cannot be undone. The message and the sender’s details are erased here. An email you have already received stays in your mailbox.',
+  'messages.delete.cancel': 'Cancel',
+  'messages.failed': 'That change could not be saved. Try again.',
+  'messages.gone': 'This message has already been deleted.',
 
   // Discounts
   'discounts.title': 'Discounts',

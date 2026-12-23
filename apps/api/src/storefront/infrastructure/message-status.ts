@@ -1,6 +1,7 @@
 /**
  * Storefront · infrastructure/message-status.ts
- * Marking a contact message read, replied or spam.
+ * Marking a contact message read, replied or spam, counting the unread ones,
+ * and removing one for good.
  *
  * Small enough to sit here rather than behind a service: there is one field, no
  * invariant beyond the enum the controller already checks, and no event worth
@@ -11,7 +12,33 @@
 import { add, col, now, type Query } from '../../core/query';
 
 export class SqlMessageStatus {
-  constructor(private readonly query: Query) {}
+  constructor(
+    private readonly query: Query,
+    /** Takes back the email about a message, if it has not gone out. */
+    private readonly forgetEmail: (id: string) => Promise<void> = async () => {},
+  ) {}
+
+  unread(): Promise<number> {
+    return this.query.table('contact_messages').where('status', 'new').whereNull('deleted_at').count();
+  }
+
+  /** Stored since a moment, whatever became of them. */
+  storedSince(at: Date): Promise<number> {
+    return this.query.table('contact_messages').where('created_at', '>=', at).count();
+  }
+
+  /**
+   * The row goes, not a flag on it: this is what a person wrote, with their
+   * address. Looked up first, so an id from another store cannot take back its
+   * email; the email goes before the row, so a failure can be tried again.
+   */
+  async remove(id: string): Promise<{ id: string }> {
+    const mine = () => this.query.table('contact_messages').where('id', id);
+    if (!(await mine().select('id').first())) throw missing();
+    await this.forgetEmail(id);
+    await mine().delete();
+    return { id };
+  }
 
   async setStatus(id: string, status: string): Promise<{ id: string; status: string }> {
     /**
@@ -44,9 +71,11 @@ export class SqlMessageStatus {
      * which would let them probe for ids that exist elsewhere.
      */
     if (affected === 0) {
-      throw Object.assign(new Error('No message with that id in this store.'), { status: 404 });
+      throw missing();
     }
 
     return { id, status };
   }
 }
+
+const missing = () => Object.assign(new Error('No message with that id in this store.'), { status: 404 });

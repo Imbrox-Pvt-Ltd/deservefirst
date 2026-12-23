@@ -64,10 +64,9 @@ export const contactMessageResource: ResourceDefinition = {
   permissions: {
     read: 'store.messages.read',
     /**
-     * Triage is the only write, and there is no delete.
-     *
-     * A message a merchant believes is spam is MARKED spam rather than removed,
-     * so it can be found again when a customer says "but I did write to you".
+     * One permission for all three: whoever answers the messages also marks
+     * them and removes them. Spam can be marked instead of removed, so it can
+     * be found again when somebody says "but I did write to you".
      */
     write: 'store.messages.read',
     delete: 'store.messages.read',

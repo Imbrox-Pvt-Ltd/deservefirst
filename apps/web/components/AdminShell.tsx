@@ -41,6 +41,8 @@ export interface AdminShellProps {
   readonly permissions: readonly string[];
   /** What the store has; the rail and the Add menu offer nothing else. */
   readonly access: readonly StoreModuleAccess[];
+  /** What waits behind a menu row, by the row's id. */
+  readonly counts?: Readonly<Record<string, number>>;
   readonly children: ReactNode;
 }
 
@@ -60,6 +62,7 @@ function Shell({
   contributed,
   permissions,
   access,
+  counts,
   children,
 }: AdminShellProps) {
   const router = useRouter();
@@ -140,6 +143,7 @@ function Shell({
       brandName={branding.platformName}
       release={branding.release}
       sections={sections}
+      counts={counts}
       settingsPath={settingsPaths.general(handle)}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
       createOptions={createOptions}

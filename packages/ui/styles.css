@@ -520,6 +520,21 @@ html.df-scheme-light .df-shell {
   white-space: nowrap;
 }
 
+/* Unread messages, beside the row's words. */
+.df-navrow__count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #1f2429;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
 /* A section the reference shows but no module in this install provides. */
 .df-navrow__dot {
   flex: 0 0 auto;

@@ -35,6 +35,11 @@ export class MailDisabledError extends Error {
 }
 
 export interface SendMailInput {
+  /**
+   * The caller's own id for this message. It can be taken back with it, and a
+   * second message with the same one is refused as a duplicate.
+   */
+  readonly id?: string;
   readonly to: string | readonly string[];
   readonly subject: string;
   readonly html: string;

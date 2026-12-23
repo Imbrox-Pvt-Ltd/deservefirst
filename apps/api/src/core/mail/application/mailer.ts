@@ -30,6 +30,8 @@ export interface MailTransport {
   readonly mode: MailTransportMode;
   /** Resolves to the provider's message id, when it gives one. */
   send(input: SendMailInput, to: readonly string[], id: string): Promise<string | null>;
+  /** Takes back what has not gone out. Absent where nothing ever waits. */
+  forget?(id: string): Promise<void>;
 }
 
 export interface MailerPorts {
@@ -89,7 +91,7 @@ export class Mailer {
     const captured = this.transport.mode === 'memory';
 
     const base = {
-      id: this.ports.newId(),
+      id: input.id ?? this.ports.newId(),
       transport: this.transport.mode,
       to,
       subject: input.subject,
@@ -133,6 +135,16 @@ export class Mailer {
       this.record(delivery);
       throw error;
     }
+  }
+
+  /**
+   * Removes a message and everything kept about it. One already on its way to
+   * the mail server cannot be called back.
+   */
+  async forget(id: string): Promise<void> {
+    await this.transport.forget?.(id);
+    const at = this.deliveries.findIndex((delivery) => delivery.id === id);
+    if (at >= 0) this.deliveries.splice(at, 1);
   }
 
   /**

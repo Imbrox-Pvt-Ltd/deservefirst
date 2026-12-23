@@ -1,0 +1,48 @@
+/**
+ * Web · app/store/[handle]/messages/[id]/page.tsx
+ * One contact message in full. Opening the page changes nothing by itself: the
+ * screen marks the message read once somebody is looking at it.
+ * Layer: web.
+ */
+
+import { notFound } from 'next/navigation';
+
+import { ErrorState } from '../../../../../components/ErrorState';
+import { MessageDetail } from '../../../../../components/MessageDetail';
+import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
+import { storeClock } from '../../../../../lib/content-admin-read';
+import { messageTime, type MessageDto } from '../../../../../lib/messages';
+
+export default async function MessagePage({
+  params,
+}: {
+  params: Promise<{ handle: string; id: string }>;
+}) {
+  const { handle, id } = await params;
+
+  try {
+    const [{ data }, clock] = await Promise.all([
+      apiFetch<MessageDto>(`/storefront/contact-messages/${encodeURIComponent(id)}`),
+      storeClock(),
+    ]);
+    return (
+      <MessageDetail
+        key={data.id}
+        handle={handle}
+        message={data}
+        receivedAt={messageTime(data.createdAt, clock, true)}
+      />
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    return (
+      <ErrorState
+        pageTitle="error.page.messages"
+        backUrl={`/store/${handle}/messages`}
+        title="error.load"
+        resource="error.resource.messages"
+        {...refusal(error)}
+      />
+    );
+  }
+}

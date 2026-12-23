@@ -16,9 +16,10 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
-import { withMerchantDates } from '../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { currentSession, listQueryFrom } from '../../../../lib/stores';
+import { storeClock } from '../../../../lib/content-admin-read';
+import { messageStart, messageTime, type MessageDto } from '../../../../lib/messages';
+import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'email', label: 'messages.column.from', defaultVisible: true },
@@ -33,7 +34,7 @@ const COLUMNS = [
  * New first, and spam kept rather than hidden away.
  *
  * A merchant who thinks something was wrongly marked spam needs somewhere to
- * look — which is also why the platform never deletes one.
+ * look, so marking one is not the same as deleting it.
  */
 /**
  * How far a message has been dealt with. `spam` is the one worth having as a
@@ -94,25 +95,25 @@ export default async function MessagesPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
-  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
-    const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/storefront/contact-messages', query),
-    );
+    const [response, clock] = await Promise.all([
+      apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', query)),
+      storeClock(),
+    ]);
 
     // The store's own filter values (**B40-008**). A failure here costs the
     // chooser, not the list.
     const facets = await facetsFor('/storefront/contact-messages');
 
     const connection = {
-      // `EntityList` prints a date as the wire wrote it — an ISO timestamp
-      // in the Reçu le column. The route formats it in the reader's locale.
-      nodes: withMerchantDates(
-        response.data as ({ id: string } & Record<string, unknown>)[],
-        'createdAt',
-        locale,
-      ),
+      // `EntityList` prints a value as it is given: the whole message, and a
+      // date as the wire wrote it.
+      nodes: response.data.map((message) => ({
+        ...message,
+        body: messageStart(message.body),
+        createdAt: messageTime(message.createdAt, clock),
+      })),
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

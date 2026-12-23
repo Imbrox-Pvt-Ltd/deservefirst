@@ -279,7 +279,7 @@ export const storefrontManifest: ModuleManifest = {
     {
       key: 'store.messages.read',
       label: 'Read contact messages',
-      description: 'See what customers sent through the storefront contact form.',
+      description: 'See, mark and delete what visitors sent through the storefront contact form.',
       categories: ['store'],
     },
     {
@@ -376,6 +376,7 @@ export const storefrontManifest: ModuleManifest = {
     { path: '/store/:handle/redirects', screen: 'ListScreen', entity: 'UrlRedirect', permission: 'store.redirects.manage' },
     { path: '/store/:handle/preferences', screen: 'SettingsScreen', permission: 'store.preferences.manage' },
     { path: '/store/:handle/messages', screen: 'ListScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
+    { path: '/store/:handle/messages/:id', screen: 'DetailScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
     /**
      * Under `/settings/` rather than beside themes, matching the reference
      * product's own placement — a domain is a store-wide setting, and a

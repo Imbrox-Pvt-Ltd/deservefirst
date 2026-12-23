@@ -834,7 +834,11 @@ async function start(): Promise<void> {
     await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
-  app.addHook('onSend', async (_request, reply) => {
+  app.addHook('onSend', async (request, reply) => {
+    // People's names, addresses and messages: no proxy or browser keeps a copy.
+    if (request.url.startsWith(`/${API_VERSION}/`) && !reply.hasHeader('cache-control')) {
+      reply.header('cache-control', 'no-store');
+    }
     // Correlation ids propagate end to end so a log line can be traced to a
     // request and an event (§14.7).
     reply.header('x-api-version', API_VERSION);

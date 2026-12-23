@@ -1,9 +1,9 @@
 /**
  * Storefront · api/messages.controller.ts
- * Triaging contact messages.
+ * Triaging contact messages: a status, the unread count, and deleting one.
  *
- * One endpoint, because reading is already served by the generic surface from
- * the resource declaration. Writing a list endpoint here would be a second way
+ * Reading them is not here, because the generic surface serves that from the
+ * resource declaration. Writing a list endpoint here would be a second way
  * into the same rows, and the two would eventually disagree about filtering.
  *
  * Changing a status IS module-owned, though, and the reason is the transition
@@ -18,11 +18,25 @@ export type MessageStatus = 'new' | 'read' | 'replied' | 'spam';
 const STATUSES: readonly MessageStatus[] = ['new', 'read', 'replied', 'spam'];
 
 export interface MessageServices {
+  unread(): Promise<number>;
+  remove(id: string): Promise<{ id: string }>;
   setStatus(id: string, status: MessageStatus): Promise<{ id: string; status: MessageStatus }>;
 }
 
 export function messagesController(services: MessageServices): ModuleController {
   return controller('storefront', [
+    {
+      method: 'GET',
+      path: '/contact-messages/unread',
+      permission: 'store.messages.read',
+      handle: async () => ({ unread: await services.unread() }),
+    },
+    {
+      method: 'DELETE',
+      path: '/contact-messages/:id',
+      permission: 'store.messages.read',
+      handle: (request: RouteRequest) => services.remove(request.params.id as string),
+    },
     {
       method: 'PATCH',
       path: '/contact-messages/:id',

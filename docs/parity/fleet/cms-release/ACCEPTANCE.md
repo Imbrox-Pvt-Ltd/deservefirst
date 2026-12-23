@@ -188,6 +188,11 @@ Set up a store with Content and Files on and every commerce module off.
 | NV-15 | S | Redirects can be edited, searched, exported and bulk deleted. More than 50 can all be reached | REF; OURS for paging |
 | NV-16 | S | Reserved paths are refused with a reason | REF |
 | NV-17 | S | A seat with Menus permission only can edit menus but not posts, or the difference is recorded | REF |
+| NV-18 | S | Content ends with a Messages row and its unread count. SC has no such row: it only emails what the contact form sends. **Added on purpose**, so a message is not lost when an email is | OURS, a recorded difference |
+| NV-19 | B | A sent contact form is stored, listed under Messages, and emailed to the store's contact address, or to the owner when there is none. The visitor is in Reply-To and never in From | REF that it is emailed; OURS for the rest |
+| NV-20 | B | With email off or failing, the message is still stored and shown | OURS |
+| NV-21 | S | The same message sent twice within ten minutes is one. After ten messages in an hour, one notice replaces the single emails | OURS |
+| NV-22 | B | Deleting a message removes its row and any email still waiting. No store can read, change or delete another's | OURS |
 
 ## 10. media
 

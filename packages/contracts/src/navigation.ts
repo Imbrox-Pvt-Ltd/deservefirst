@@ -212,6 +212,8 @@ export function coreNavigation(handle: string): NavSection[] {
               alsoAt: [storePaths.blogs(handle), storePaths.comments(handle)],
               permission: 'content.read',
             },
+            // Ours: the reference only emails what visitors send, and has no row for it.
+            { id: 'messages', modules: ['storefront'], label: 'Messages', labelKey: 'nav.store.messages', path: `/store/${handle}/messages`, permission: 'store.messages.read' },
           ],
         },
         soon({ id: 'markets', label: 'Markets', labelKey: 'nav.store.markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),

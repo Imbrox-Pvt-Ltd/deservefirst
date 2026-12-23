@@ -60,6 +60,8 @@ export interface AdminFrameProps {
   /** Small pill beside the wordmark — the reference shows its release train. */
   readonly release?: string;
   readonly sections: readonly NavSection[];
+  /** Unread things behind a row, by the row's id. Shown on the parent while it is closed. */
+  readonly counts?: Readonly<Record<string, number>>;
   /** Where Settings goes. Absent draws no row: a shell without any has no such place. */
   readonly settingsPath?: string;
   readonly settingsSelected?: boolean;
@@ -117,6 +119,7 @@ export function AdminFrame({
   brandName,
   release,
   sections,
+  counts = {},
   settingsPath,
   settingsSelected = false,
   createOptions = [],
@@ -467,7 +470,12 @@ export function AdminFrame({
                   return (
                     <div key={item.id}>
                       <NavRow
-                        label={words(item)}
+                        label={
+                          <Counted
+                            words={words(item)}
+                            count={open ? 0 : (item.children ?? []).reduce((sum, { id }) => sum + (counts[id] ?? 0), 0)}
+                          />
+                        }
                         icon={item.icon}
                         selected={selected}
                         // The open section stays tinted while a child is
@@ -484,7 +492,7 @@ export function AdminFrame({
                           {item.children.map((child) => (
                             <NavRow
                               key={child.id}
-                              label={words(child)}
+                              label={<Counted words={words(child)} count={counts[child.id] ?? 0} />}
                               child
                               selected={isCurrent(child)}
                               unavailable={child.unavailable}
@@ -582,6 +590,21 @@ export function AdminFrame({
   );
 }
 
+/** A row's words, and how many unread things are behind it. */
+function Counted({ words, count }: { words: string; count: number }) {
+  const t = useTranslate();
+  if (count === 0) return words;
+  return (
+    <>
+      {words}{' '}
+      <span className="df-navrow__count">
+        <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
+        <span className="df-visually-hidden">{t('nav.unread', { count })}</span>
+      </span>
+    </>
+  );
+}
+
 function NavRow({
   label,
   icon,
@@ -591,7 +614,7 @@ function NavRow({
   unavailable = false,
   onClick,
 }: {
-  label: string;
+  label: ReactNode;
   icon?: string;
   selected?: boolean;
   open?: boolean;

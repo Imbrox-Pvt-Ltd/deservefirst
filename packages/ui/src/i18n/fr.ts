@@ -129,7 +129,7 @@ export const FR: Catalogue = {
   'messages.title': 'Messages',
   'messages.plural': 'messages',
   'messages.column.from': 'De',
-  'messages.status.new': 'Nouveau',
+  'messages.status.new': 'Non lu',
   'discounts.title': 'Réductions',
   'discounts.subtitle': 'Codes saisis par le client au paiement',
   'discounts.list.title': 'Vos codes',
@@ -2311,6 +2311,22 @@ export const FR: Catalogue = {
   'messages.status.read': 'Lu',
   'messages.status.replied': 'Répondu',
   'messages.status.spam': 'Indésirable',
+  // Messages de contact : la ligne du menu, un message, et ce qu’on peut en faire
+  'nav.store.messages': 'Messages',
+  'nav.unread': 'Non lus : {count}',
+  'messages.detail.title': 'Message de {name}',
+  'messages.detail.page': 'Envoyé depuis la page {page}',
+  'messages.action.reply': 'Répondre par e-mail',
+  'messages.action.read': 'Marquer comme lu',
+  'messages.action.unread': 'Marquer comme non lu',
+  'messages.action.delete': 'Supprimer',
+  'messages.reply.subject': 'Re : votre message',
+  'messages.delete.title': 'Supprimer ce message ?',
+  'messages.delete.body':
+    'Cette action est irréversible. Le message et les coordonnées de son auteur sont effacés ici. Un e-mail déjà reçu reste dans votre boîte.',
+  'messages.delete.cancel': 'Annuler',
+  'messages.failed': 'Cette modification n’a pas pu être enregistrée. Réessayez.',
+  'messages.gone': 'Ce message a déjà été supprimé.',
 
   // Commandes — l’absence de valeur dans une cellule
   'orders.column.empty': '—',
