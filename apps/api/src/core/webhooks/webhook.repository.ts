@@ -14,7 +14,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
-import { Query, now } from '../query';
+import { Query, col, compare, now } from '../query';
 import { requireStoreContext } from '../tenant-context';
 import type {
   WebhookDelivery,
@@ -229,6 +229,12 @@ interface DeliveryRow extends Record<string, unknown> {
   delivered_at: unknown;
 }
 
+/** Named, because the read that joins `stores` must not take its columns too. */
+const DELIVERY_COLUMNS = [
+  'id', 'store_id', 'subscription_id', 'event_id', 'event_type', 'payload', 'status',
+  'attempts', 'response_status', 'error', 'next_attempt_at', 'delivered_at',
+] as const;
+
 export class SqlWebhookDeliveryRepository implements WebhookDeliveryRepository {
   constructor(
     private readonly executor: QueryExecutor,
@@ -318,14 +324,43 @@ export class SqlWebhookDeliveryRepository implements WebhookDeliveryRepository {
     return row ? this.toDomain(row) : null;
   }
 
+  /**
+   * Suspended stores are left out HERE rather than after the read: theirs are
+   * the oldest rows, so a page full of them would hide every other store's.
+   */
   async due(at: Date, limit: number) {
-    const rows = await this.acrossStores()
-      .where('status', 'pending')
-      .where('next_attempt_at', '<=', at)
-      .orderBy('next_attempt_at', 'ASC')
+    const rows = await this.query
+      .table<DeliveryRow>('webhook_deliveries', { scope: 'none', alias: 'd' })
+      .select(...DELIVERY_COLUMNS.map((name) => `d.${name}`))
+      .join('stores', compare(col('s.id'), '=', col('d.store_id')), 's')
+      .where('d.status', 'pending')
+      .where('d.next_attempt_at', '<=', at)
+      .where('s.status', '<>', 'paused')
+      .orderBy('d.next_attempt_at', 'ASC')
       .limit(limit)
       .get();
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async overdue(storeId: StoreId, at: Date): Promise<readonly string[]> {
+    const rows = await this.query
+      .forStore(storeId as unknown as string)
+      .table<DeliveryRow>('webhook_deliveries')
+      .select('id')
+      .where('status', 'pending')
+      .where('next_attempt_at', '<=', at)
+      .orderBy('next_attempt_at', 'ASC')
+      .orderBy('id', 'ASC')
+      .get();
+    return rows.map((row) => row.id);
+  }
+
+  async reschedule(ids: readonly string[], at: Date): Promise<void> {
+    if (ids.length === 0) return;
+    await this.acrossStores()
+      .whereIn('id', ids)
+      .where('status', 'pending')
+      .update({ next_attempt_at: at, updated_at: now() });
   }
 
   /**

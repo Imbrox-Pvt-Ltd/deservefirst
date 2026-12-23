@@ -131,7 +131,7 @@ import { SqlOrganizationRepository } from './auth/infrastructure/organization.re
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
 import { InvitationService } from './auth/application/invitation-service';
 import { RoleService } from './auth/application/role-service';
-import { JobRunner } from './core/jobs';
+import { JobRunner, runInStores, type StoreWork } from './core/jobs';
 import type { QueryExecutor } from './core/list-engine';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
 import {
@@ -277,24 +277,19 @@ const JOB_WORK: Readonly<
       /** The adapter, so a job does not hand-build one and pick a dialect. */
       query: Query;
       pageService: PageService;
-    }) => Promise<void>
+    }) => StoreWork
   >
 > = {
-  'content.publish-scheduled': async ({ query, pageService }) => {
+  'content.publish-scheduled': ({ query, pageService }) => ({
     /**
      * Which stores have something due, asked once across the platform.
      *
      * The alternative — walking every store on every tick — is a query per
      * store per minute for a platform where almost no store has anything
-     * scheduled. This read is deliberately outside a store scope and says so;
-     * everything it leads to happens inside one.
+     * scheduled. `scope: 'none'` says it is platform-wide on purpose; the
+     * tenant arrives in `run`, which `runInStores` calls inside the store.
      */
-    const due = await withRequestContext(platformContext(), () =>
-      /**
-       * Platform-wide on purpose: the scheduler asks which STORES have a page
-       * due, and then does each store's publishing in that store's own context.
-       * `scope: 'none'` says so; the tenant arrives one line further down.
-       */
+    due: () =>
       query
         .table<{ store_id: string }>('pages', { scope: 'none' })
         .distinct()
@@ -304,14 +299,8 @@ const JOB_WORK: Readonly<
         .whereNotNull('scheduled_at')
         .where('scheduled_at', '<=', new Date())
         .get(),
-    );
-
-    for (const row of due) {
-      // Each store's publishing happens in that store's own context, so the
-      // tenant guard is satisfied by the same rule as a request.
-      await withRequestContext(jobContext(String(row.store_id)), () => pageService.publishDue());
-    }
-  },
+    run: () => pageService.publishDue(),
+  }),
 };
 
 export interface Platform {
@@ -659,9 +648,11 @@ export async function bootstrap(): Promise<Platform> {
    * store setting.
    */
   const tenancyRecords = new SqlPlatformTenancyRepository(query);
+  const isStoreSuspended = async (storeId: string) =>
+    (await tenancyRecords.storeStatus(storeId)) === 'paused';
 
   const access = new AccessEvaluator({
-    isStoreSuspended: async (storeId) => (await tenancyRecords.storeStatus(storeId)) === 'paused',
+    isStoreSuspended,
     isModuleEnabledGlobally: async (moduleId) =>
       // Two different questions, both platform-wide: did it load, and does the
       // operator permit it. Asking only the first made an incident kill switch
@@ -1303,6 +1294,7 @@ export async function bootstrap(): Promise<Platform> {
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
     transport: httpTransport(),
+    isStoreSuspended,
   });
 
   /** Event types already reported as unscoped, so each is said once. */
@@ -2109,7 +2101,15 @@ export async function bootstrap(): Promise<Platform> {
           'manifest contract exists to prevent.',
       );
     }
-    jobs.register({ ...item, run: () => work({ executor, query, pageService }) });
+    jobs.register({
+      ...item,
+      run: () =>
+        runInStores(work({ executor, query, pageService }), {
+          isSuspended: isStoreSuspended,
+          acrossStores: (task) => withRequestContext(platformContext(), task),
+          within: (storeId, task) => withRequestContext(jobContext(storeId), task),
+        }),
+    });
   }
 
   return {
@@ -2365,6 +2365,7 @@ export async function bootstrap(): Promise<Platform> {
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: (storeId) => storefront.forgetStore(storeId),
+      spaceOutWebhooks: (storeId) => webhooks.spaceOut(storeId as StoreId),
       audit: (event) => authPorts.audit(event),
       now: () => new Date(),
     }),

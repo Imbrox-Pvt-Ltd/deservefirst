@@ -311,6 +311,51 @@ describe('suspending a store', () => {
     assert.equal((await asApp(token, '/catalog/products')).status, 200);
   });
 
+  check('a store’s owner can neither lift a suspension nor cause one', async () => {
+    const statusNow = async () => (await operator.get(`/platform/stores/${store.id}`)).body.data.status;
+
+    // While open, the owner's own save ignores a status somebody adds to it.
+    const saved = await owner.patch('/auth/store-profile', { status: 'paused', contactPhone: '' });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(await statusNow(), 'active');
+
+    assert.equal((await setStore(true, 'Stopped.')).status, 200);
+    try {
+      const attempts = [
+        owner.patch('/auth/store-profile', { status: 'active' }),
+        owner.post(`/platform/stores/${store.id}/suspension`, { suspend: false, reason: 'Mine.' }),
+      ];
+      for (const refused of await Promise.all(attempts)) assert.equal(refused.status, 403);
+      // Leaving and coming back is allowed; it opens nothing.
+      await owner.post('/auth/switch-store', { storeId: store.id });
+      assert.equal((await owner.get('/content/pages')).status, 403);
+      assert.equal(await statusNow(), 'paused');
+    } finally {
+      await setStore(false, 'Restored.');
+    }
+  });
+
+  check('its uploaded files stop answering, and are still there afterwards', async () => {
+    const uploaded = await owner.post('/files/files', {
+      name: 'note.txt', mimeType: 'text/plain', contentBase64: Buffer.from('kept').toString('base64'),
+    });
+    assert.equal(uploaded.status, 201, JSON.stringify(uploaded.body));
+    const path = new URL(uploaded.body.data.url, BASE).pathname;
+    const fetchFile = () => fetch(`${BASE}${path}`);
+
+    assert.equal((await fetchFile()).status, 200);
+    try {
+      await setStore(true, 'Stopped.');
+      const stopped = await fetchFile();
+      assert.equal(stopped.status, 503);
+      assert.equal(stopped.headers.get('cache-control'), 'no-store');
+      assert.doesNotMatch(await stopped.text(), /kept/);
+    } finally {
+      await setStore(false, 'Restored.');
+    }
+    assert.equal(await (await fetchFile()).text(), 'kept');
+  });
+
   check('two operators at once make one decision and one record', async () => {
     const before = (await operator.get(`/platform/stores/${store.id}`)).body.data.history.length;
     const outcomes = await Promise.all([setStore(true, 'First.'), setStore(true, 'Second.')]);

@@ -3050,6 +3050,15 @@ async function start(): Promise<void> {
     const { storeId } = request.params as { storeId: string };
     const key = (request.params as Record<string, string>)['*'] ?? '';
 
+    // The files stay where they are; only the address stops answering. Not
+    // stored, or a shared cache would go on refusing after the store is back.
+    if (await platform.tenancy.isStoreSuspended(storeId)) {
+      return reply
+        .status(503)
+        .headers({ 'Cache-Control': 'no-store', 'Retry-After': '3600' })
+        .send({ error: 'Unavailable' });
+    }
+
     const body = await platform.storage.provider.get(storeId as StoreId, key);
     if (!body) return reply.status(404).send({ error: 'Not found' });
 

@@ -139,6 +139,8 @@ export interface PlatformTenancyPorts {
   isEntitled(storeId: StoreId, moduleId: string): Promise<boolean>;
   /** Drops everything this process has cached about how a store answers. */
   forgetStorefront(storeId: string): Promise<void>;
+  /** Keeps what a store had waiting to send from all leaving at once. */
+  spaceOutWebhooks(storeId: string): Promise<void>;
   audit(event: {
     action: string;
     userId: UserId | null;
@@ -238,6 +240,10 @@ export class PlatformTenancyService {
     await across(async () => {
       const current = await this.ports.repository.storeStatus(input.storeId);
       if (current === null) throw new PlatformRuleError('platform.refusal.storeNotFound');
+
+      // First, while the store is still held: once it is active the next drain
+      // may already be sending.
+      if (!input.suspend && current === from) await this.ports.spaceOutWebhooks(input.storeId);
 
       // The write decides, not the read above: two operators can both read
       // "active", and only one of them suspended the store.

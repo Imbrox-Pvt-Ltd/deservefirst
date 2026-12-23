@@ -19,7 +19,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CronError, JobRunner, parseCron } from '../../../dist/core/jobs/index.js';
+import { CronError, JobRunner, parseCron, runInStores } from '../../../dist/core/jobs/index.js';
 
 const ports = () => {
   const warnings = [];
@@ -177,4 +177,31 @@ test('a job that failed is tried again next minute', async () => {
   await runner.tick(at('2026-08-09T09:00:00Z'));
   await runner.tick(at('2026-08-09T09:01:00Z'));
   assert.equal(attempts, 2, 'a failure must not disable a job forever');
+});
+
+// ------------------------------------------------------------- store by store
+
+test('a suspended store is passed over, and its work is still due when it returns', async () => {
+  const waiting = new Set(['a', 'b', 'c']);
+  const suspended = new Set(['b']);
+  let inside = null;
+  const work = {
+    due: async () => [...waiting].map((store_id) => ({ store_id })),
+    run: async () => waiting.delete(inside),
+  };
+  const run = () =>
+    runInStores(work, {
+      isSuspended: async (storeId) => suspended.has(storeId),
+      acrossStores: (task) => task(),
+      within: async (storeId, task) => {
+        inside = storeId;
+        await task();
+      },
+    });
+
+  await run();
+  assert.deepEqual([...waiting], ['b']);
+  suspended.clear();
+  await run();
+  assert.deepEqual([...waiting], []);
 });

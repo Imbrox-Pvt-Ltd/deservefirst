@@ -7,6 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { platformListRequest, platformTenancyRoutes } from '../../../dist/auth/api/index.js';
@@ -17,7 +18,7 @@ import { authManifest } from '../../../dist/auth/auth.manifest.js';
 const refusal = (reason) => (error) => error.reason === reason;
 
 const service = (repository = {}, ports = {}) => {
-  const seen = { forgotten: [], audited: [] };
+  const seen = { forgotten: [], audited: [], spaced: [], changed: false };
   const tenancy = new PlatformTenancyService({
     repository: {
       storeStatus: async () => 'active',
@@ -27,7 +28,7 @@ const service = (repository = {}, ports = {}) => {
         id, name: 'S', handle: 's', domains: [], owner: null,
         moduleDecisions: { platform: new Set(['b', 'd']), store: new Set(['c']) },
       }),
-      changeStoreStatus: async () => true,
+      changeStoreStatus: async () => (seen.changed = true),
       ...repository,
     },
     modules: () => ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, label: id })),
@@ -36,6 +37,7 @@ const service = (repository = {}, ports = {}) => {
         ? { available: false, blockedBy: 'platform', reason: 'Broken.' }
         : { available: true },
     isEntitled: async (_store, id) => id !== 'e',
+    spaceOutWebhooks: async (id) => seen.spaced.push([id, seen.changed]),
     forgetStorefront: async (id) => seen.forgotten.push(id),
     audit: async (event) => seen.audited.push(event.action),
     now: () => new Date(0),
@@ -76,13 +78,41 @@ test('losing the race at the write is a conflict, with nothing audited or forgot
     tenancy.setStoreSuspended({ storeId: 's', suspend: true, reason: 'x', actorId: 'a' }),
     refusal('platform.refusal.storeStatus'),
   );
-  assert.deepEqual(seen, { forgotten: [], audited: [] });
+  assert.deepEqual([seen.forgotten, seen.audited], [[], []]);
 });
 
 test('a suspension forgets what the storefront had cached, before it answers', async () => {
   const { tenancy, seen } = service();
   await tenancy.setStoreSuspended({ storeId: 's', suspend: true, reason: 'x', actorId: 'a' });
-  assert.deepEqual(seen, { forgotten: ['s'], audited: ['platform.store.suspended'] });
+  assert.deepEqual([seen.forgotten, seen.audited], [['s'], ['platform.store.suspended']]);
+  assert.deepEqual(seen.spaced, [], 'nothing is rescheduled on the way in');
+});
+
+test('a reopening store has its waiting webhooks spaced out before it is active', async () => {
+  const { tenancy, seen } = service({ storeStatus: async () => 'paused' });
+  await tenancy.setStoreSuspended({ storeId: 's', suspend: false, reason: 'x', actorId: 'a' });
+  assert.deepEqual(seen.spaced, [['s', false]]);
+});
+
+test('only the operator’s repository writes a store’s status', () => {
+  /**
+   * `paused` is both the column's old value and what "suspended" is stored as.
+   * That is safe while nothing a merchant can reach writes it; the day a
+   * "pause my store" feature does, the two need separate columns.
+   */
+  const root = new URL('../../', import.meta.url);
+  const writers = readdirSync(root, { recursive: true })
+    .filter((file) => file.endsWith('.ts'))
+    .filter((file) => {
+      const text = readFileSync(new URL(file, root), 'utf8');
+      return [...text.matchAll(/'stores'[^;]*?\.(?:update|insert)\(([\s\S]*?)\);/g)].some((match) =>
+        /\bstatus\b/.test(match[1]),
+      ) || /UPDATE\s+`?stores`?\s/i.test(text) || /moveStatus\(\s*tx,\s*'stores'/.test(text);
+    });
+  assert.deepEqual(writers.sort(), [
+    'auth/infrastructure/identity.repository.ts', // creates a store, as `active`
+    'auth/infrastructure/platform-tenancy.repository.ts',
+  ]);
 });
 
 test('each module says which level decided it', async () => {
