@@ -2091,7 +2091,8 @@ test('the list vocabulary is in both catalogues, and reuses rather than repeats'
     'collections.type.automated',
     'companies.status.onHold',
     'messages.status.spam',
-    'articles.status.published',
+    // The pages list and the page editor say Visible with one key.
+    'page.visibility.visible',
     'orders.column.customer',
     'purchaseOrders.add',
     'companies.add',

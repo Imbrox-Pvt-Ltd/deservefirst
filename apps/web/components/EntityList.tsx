@@ -18,9 +18,11 @@ import { useMemo, type ReactNode } from 'react';
 import type { Connection, SavedView } from '@deservefirst/contracts';
 import {
   enumLabel,
+  listIsNarrowed,
   ListScreen,
   useListState,
   useTranslate,
+  type BulkAction,
   type ListColumn,
   type Translator,
 } from '@deservefirst/ui';
@@ -47,6 +49,8 @@ export interface DeclaredColumn {
   readonly field: string;
   readonly label: string;
   readonly defaultVisible: boolean;
+  /** Offers the heading as a sort. Only where the resource declares it sortable. */
+  readonly sortable?: boolean;
 }
 
 /**
@@ -100,6 +104,8 @@ export interface EntityListProps<T extends { id: string }> {
   readonly secondaryActions?: readonly { readonly label: string; readonly href: string }[];
   /** Per-entity overrides for fields that need more than a default renderer. */
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
+  /** What a selection can do. Absent means no selection column at all. */
+  readonly bulkActions?: readonly BulkAction[];
   /** Facet choosers for this entity — §3.10. Empty means search and tabs only. */
   readonly filters?: readonly DeclaredFilter[];
   /**
@@ -233,6 +239,7 @@ export function EntityList<T extends { id: string }>({
   createLabel,
   secondaryActions,
   renderers = {},
+  bulkActions,
   filters = [],
   facets,
   statusNamespaces = {},
@@ -253,6 +260,7 @@ export function EntityList<T extends { id: string }>({
     () =>
       columns.map((column) => ({
         id: column.field,
+        sortable: column.sortable,
         /**
          * Run through the translator, like the view tabs in `ListScreen`.
          *
@@ -323,7 +331,9 @@ export function EntityList<T extends { id: string }>({
   );
 
   /** Whether the merchant narrowed the list themselves — a search counts. */
-  const filtered = state.query.filters.length > 0 || state.query.text.trim() !== '';
+  const typed = state.query.filters.length > 0 || state.query.text.trim() !== '';
+  /** A tab narrows it too: an empty "Hidden" tab is not an empty store. */
+  const filtered = listIsNarrowed(state.query, views);
 
   const base = `/store/${handle}/${urlSegment}`;
 
@@ -353,8 +363,9 @@ export function EntityList<T extends { id: string }>({
         label: t(action.label),
         onAction: () => router.push(`/store/${handle}/${action.href}`),
       }))}
+      bulkActions={bulkActions}
       /**
-       * No bulk actions, because none of them existed.
+       * No bulk actions of its own, because none of them existed.
        *
        * Export, Bulk edit and Delete each wrote a value into the URL that
        * nothing read, so all three changed the address bar and did nothing
@@ -384,7 +395,7 @@ export function EntityList<T extends { id: string }>({
               {t('list.empty.filtered', { plural: named.plural })}
             </Text>
             <div>
-              <Button size="slim" onClick={() => state.clearFilters()}>
+              <Button size="slim" onClick={() => (typed ? state.clearFilters() : state.selectView(null))}>
                 {t('list.filters.clear')}
               </Button>
             </div>

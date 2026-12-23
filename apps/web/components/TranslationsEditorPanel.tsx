@@ -53,6 +53,8 @@ export interface TranslationsEditorPanelProps {
    * and on an article, which is how this was noticed.
    */
   readonly emptyKey?: string;
+  /** For somebody who may read the translations and not change them. */
+  readonly readOnly?: boolean;
 }
 
 export function TranslationsEditorPanel({
@@ -61,6 +63,7 @@ export function TranslationsEditorPanel({
   save,
   labelFor,
   emptyKey = 'product.translations.none',
+  readOnly = false,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
@@ -186,14 +189,17 @@ export function TranslationsEditorPanel({
           value: values[entry.field] ?? '',
           outdated: entry.outdated,
         }))}
+        disabled={readOnly}
         onLocaleChange={switchLocale}
         onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
       />
 
       <InlineStack gap="200" blockAlign="center">
-        <Button variant="primary" loading={pending} disabled={!dirty} onClick={commit}>
-          {t('product.translations.save')}
-        </Button>
+        {readOnly ? null : (
+          <Button variant="primary" loading={pending} disabled={!dirty} onClick={commit}>
+            {t('product.translations.save')}
+          </Button>
+        )}
         {note && !dirty ? (
           <Text as="span" tone="subdued" variant="bodySm">
             {note}

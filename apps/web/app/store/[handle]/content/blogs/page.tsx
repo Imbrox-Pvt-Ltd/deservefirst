@@ -18,7 +18,8 @@
 import { BlogsList } from '../../../../../components/BlogsList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
-import type { BlogDto } from '../../../../../lib/types';
+import type { BlogRecord } from '../../../../../lib/content-admin';
+import { contentRights } from '../../../../../lib/content-admin-read';
 
 export default async function BlogsPage({
   params,
@@ -28,9 +29,12 @@ export default async function BlogsPage({
   const { handle } = await params;
 
   try {
-    const response = await apiFetch<BlogDto[]>('/content/blogs');
+    const [response, rights] = await Promise.all([
+      apiFetch<BlogRecord[]>('/content/blogs?limit=250'),
+      contentRights(),
+    ]);
 
-    return <BlogsList handle={handle} blogs={response.data} />;
+    return <BlogsList handle={handle} blogs={response.data} canManage={rights.manage} now={Date.now()} />;
   } catch (error) {
     return (
       <ErrorState

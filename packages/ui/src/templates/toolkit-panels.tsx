@@ -212,12 +212,15 @@ export function TranslationsPanel({
   entries,
   onLocaleChange,
   onChange,
+  disabled = false,
 }: {
   locales: readonly { value: string; label: string }[];
   activeLocale: string;
   entries: readonly { field: string; label: string; source: string; value: string; outdated: boolean }[];
   onLocaleChange(locale: string): void;
   onChange(field: string, value: string): void;
+  /** The words cannot be changed. Another language can still be read. */
+  disabled?: boolean;
 }) {
   const t = useTranslate();
   return (
@@ -251,6 +254,7 @@ export function TranslationsPanel({
               labelHidden
               autoComplete="off"
               value={entry.value}
+              disabled={disabled}
               onChange={(value) => onChange(entry.field, value)}
             />
           </BlockStack>

@@ -71,6 +71,7 @@ test('the platform’s own video embeds are allowed', () => {
   // filter we ship.
   const frameSrc = directive(policy(), 'frame-src');
   assert.ok(frameSrc.includes('https://www.youtube.com'), frameSrc);
+  assert.ok(frameSrc.includes('https://www.youtube-nocookie.com'), frameSrc);
   assert.ok(frameSrc.includes('https://player.vimeo.com'), frameSrc);
 });
 

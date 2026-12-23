@@ -11,11 +11,11 @@ import { storePaths } from '@deservefirst/contracts';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
-import type {
-  BlogPostDto,
-  BlogPostSeoDto,
-  ProductTranslationsDto,
-} from '../../../../../../lib/types';
+import type { PostRecord, SavedRevision } from '../../../../../../lib/content-admin';
+import {
+  allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
+} from '../../../../../../lib/content-admin-read';
+import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function BlogPostDetail({
   params,
@@ -25,30 +25,34 @@ export default async function BlogPostDetail({
   const { handle, id } = await params;
 
   try {
-    const response = await apiFetch<BlogPostDto>(`/content/blog_posts/${id}/detail`);
-    /**
-     * The search listing, read separately: the detail endpoint does not carry
-     * it, and this read is also where the server-built preview comes from. A
-     * failure leaves the editor working without the panel rather than turning
-     * the whole screen into an error.
-     */
-    const seo = await apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`).catch(() => null);
-    /**
-     * The store's languages and this post's text in the first of them
-     * (**B54-005**), on the same terms as the listing above.
-     */
-    const translations = await apiFetch<ProductTranslationsDto>(
-      `/content/blog_posts/${id}/translations`,
-    )
-      .then((result) => result.data)
-      .catch(() => null);
+    const { data: post } = await apiFetch<PostRecord>(`/content/blog_posts/${id}/detail`);
+    // The rest costs its own control when it fails, never the screen.
+    const [seo, translations, revisions, blogs, authors, tags, templates, clock, rights] = await Promise.all([
+      apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`).then((r) => r.data).catch(() => null),
+      apiFetch<ProductTranslationsDto>(`/content/blog_posts/${id}/translations`)
+        .then((r) => r.data)
+        .catch(() => null),
+      apiFetch<readonly SavedRevision[]>(`/content/blog_posts/${id}/revisions`)
+        .then((r) => r.data)
+        .catch(() => []),
+      allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
+      contentRights(),
+    ]);
 
     return (
       <BlogPostEditor
+        key={id}
         handle={handle}
-        post={response.data}
-        seo={seo?.data ?? null}
+        post={post}
+        seo={seo}
         translations={translations}
+        blogs={blogs}
+        authors={authors}
+        tags={tags}
+        templates={templates}
+        clock={clock}
+        rights={rights}
+        revisions={revisions}
       />
     );
   } catch (error) {

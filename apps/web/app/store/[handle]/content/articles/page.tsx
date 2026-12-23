@@ -6,41 +6,28 @@
  * Layer: web.
  */
 
-import type { Connection, SavedView } from '@deservefirst/contracts';
+import type { SavedView } from '@deservefirst/contracts';
 
-import { EntityList } from '../../../../../components/EntityList';
+import { ContentIndex, type ContentRow } from '../../../../../components/content/ContentIndex';
+import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { withMerchantDates } from '../../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
-import { currentSession, listQueryFrom } from '../../../../../lib/stores';
+import { allBlogs, contentRights, storeClock, usedTags } from '../../../../../lib/content-admin-read';
+import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'title', label: 'articles.column.title', defaultVisible: true },
+  { field: 'image', label: 'cms.column.image', defaultVisible: true },
+  { field: 'title', label: 'articles.column.title', defaultVisible: true, sortable: true },
+  { field: 'blogId', label: 'cms.blog.label', defaultVisible: true },
+  { field: 'authorName', label: 'cms.author.label', defaultVisible: true },
   { field: 'status', label: 'articles.filters.status', defaultVisible: true },
-  { field: 'publishedAt', label: 'articles.column.published', defaultVisible: true },
-];
-
-/**
- * Whether an article is live. The resource declares it filterable, and it is
- * the only question a writer scans this list for.
- */
-const FILTERS = [
-  {
-    field: 'status',
-    label: 'articles.filters.status',
-    options: [
-      { label: 'articles.status.published', value: 'published' },
-      { label: 'articles.status.draft', value: 'draft' },
-    ],
-  },
+  { field: 'updatedAt', label: 'cms.column.updated', defaultVisible: true, sortable: true },
 ];
 
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'BlogPost', name: 'articles.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'published', entity: 'BlogPost', name: 'articles.status.published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
-  // `Drafts`, not `Draft` — a tab names the SET, so this one does not reuse the
-  // status word the way the one above it does.
-  { id: 'draft', entity: 'BlogPost', name: 'articles.views.draft', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'visible', entity: 'BlogPost', name: 'articles.visibility.visible', query: 'visibility:visible', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'hidden', entity: 'BlogPost', name: 'articles.visibility.hidden', query: 'visibility:hidden', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function BlogPostsPage({
@@ -52,65 +39,51 @@ export default async function BlogPostsPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
-  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
-    const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/content/blog_posts', query),
-    );
-
-    /**
-     * The store's own filter values (**B40-008**).
-     *
-     * Asked for separately, and a failure here costs the chooser rather than
-     * the list — `facetsFor` returns `{}` and the screen falls back to the
-     * options it declares.
-     */
-    const facets = await facetsFor('/content/blog_posts');
-
-    const connection = {
-      nodes: withMerchantDates(
-        response.data as ({ id: string } & Record<string, unknown>)[],
-        'publishedAt',
-        locale,
-      ),
-      pageInfo: response.meta.pagination ?? {
-        hasNextPage: false,
-        hasPreviousPage: false,
-        startCursor: null,
-        endCursor: null,
+    const [response, facets, blogs, tags, clock, rights] = await Promise.all([
+      apiFetch<ContentRow[]>(withSearch('/content/blog_posts', query)),
+      facetsFor('/content/blog_posts'),
+      allBlogs(), usedTags(), storeClock(), contentRights(),
+    ]);
+    const plain = (values: readonly string[] = []) => values.map((value) => ({ value, label: value }));
+    const filters: DeclaredFilter[] = [
+      {
+        field: 'visibility',
+        label: 'articles.filters.status',
+        options: [
+          { label: 'articles.visibility.visible', value: 'visible' },
+          { label: 'articles.visibility.hidden', value: 'hidden' },
+          { label: 'cms.visibility.scheduled', value: 'scheduled' },
+        ],
       },
-    } satisfies Connection<{ id: string } & Record<string, unknown>>;
+      { field: 'tag', label: 'cms.tags.one', options: plain(tags) },
+      {
+        field: 'blogId',
+        label: 'cms.blog.label',
+        options: blogs.map((blog) => ({ value: blog.id, label: blog.title })),
+      },
+      { field: 'author', label: 'cms.author.label', options: plain(facets.author) },
+    ];
 
     return (
-      <EntityList
-        title="articles.title"
+      <ContentIndex
+        kind="post"
         handle={handle}
-        urlSegment="content/articles"
-        resourceName={{ singular: 'articles.singular', plural: 'articles.plural' }}
         columns={COLUMNS}
-        filters={FILTERS}
-        facets={facets}
-        connection={connection}
+        filters={filters}
         views={VIEWS}
-        createLabel="articles.add"
-        /**
-         * Where a merchant renames or translates the blog these posts are
-         * filed under (**B55-005**).
-         *
-         * Here rather than in the nav, deliberately: the captured nav says
-         * "Blog posts" and `blogResource` declares no screens for that reason.
-         * A secondary action on the posts list is how the reference reaches
-         * blog management, and it adds nothing to the rail.
-         */
-        secondaryActions={[
-          { label: 'blogs.manage', href: 'content/blogs' },
-          // Nothing to moderate before the first post, so no way in either.
-          ...(connection.nodes.length > 0 || query.get('query')
-            ? [{ label: 'comments.manage', href: 'content/comments' }]
-            : []),
-        ]}
-        statusNamespaces={{ status: 'articles.status' }}
+        blogs={blogs}
+        tags={tags}
+        clock={clock}
+        now={Date.now()}
+        rights={rights}
+        connection={{
+          nodes: response.data,
+          pageInfo: response.meta.pagination ?? {
+            hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null,
+          },
+        }}
       />
     );
   } catch (error) {

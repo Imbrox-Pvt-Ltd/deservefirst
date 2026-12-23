@@ -231,4 +231,7 @@ test('a store without a catalogue still pages its sitemap and serves its feed', 
   assert.deepEqual(await shopless.feedArticles('b', 5), ['post']);
 
   assert.deepEqual(await dataForSurface(source, { ...on, content: false }).feedArticles('b', 5), []);
+  // A draft's signed link outlives the module it was made in.
+  const drafts = { ...source, savedContent: async () => ({ kind: 'page' }) };
+  assert.equal(await dataForSurface(drafts, { ...on, content: false }).savedContent('page', 'g1'), null);
 });

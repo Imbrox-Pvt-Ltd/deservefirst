@@ -156,6 +156,7 @@ const EN: Catalogue = {
   'storefront.comment.field.body': 'Comment',
   'storefront.comment.field.form': 'Form',
   'storefront.error.previewExpired': 'This preview link has expired. Open the preview again from the admin.',
+  'storefront.error.contentPreviewRefused': 'This preview link has expired or is not valid. Open a new preview from the admin.',
 };
 
 const FR: Catalogue = {
@@ -280,6 +281,7 @@ const FR: Catalogue = {
   'storefront.comment.field.form': 'Formulaire',
   'storefront.error.previewExpired':
     'Ce lien d’aperçu a expiré. Ouvrez de nouveau l’aperçu depuis l’interface d’administration.',
+  'storefront.error.contentPreviewRefused': 'Ce lien d’aperçu a expiré ou n’est pas valide. Ouvrez un nouvel aperçu depuis l’administration.',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

@@ -4123,7 +4123,16 @@ async function start(): Promise<void> {
       if (typeof retryAfter === 'number') reply.header('retry-after', String(Math.ceil(retryAfter)));
       return reply
         .status(429)
-        .send(failure([apiError('rate_limited', 'Too many requests', message)], { requestId }));
+        .send(
+          failure(
+            [
+              apiError('rate_limited', 'Too many requests', message, undefined, 'error.rateLimited', {
+                seconds: Math.max(1, Math.ceil(retryAfter ?? 1)),
+              }),
+            ],
+            { requestId },
+          ),
+        );
     }
 
     if (name === 'InvalidTokenError') {

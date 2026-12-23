@@ -23,6 +23,9 @@ import { billingManifest } from './billing/billing.manifest';
 import { resolveFromInstall } from './core/install-root';
 import { storefrontManifest } from './storefront/storefront.manifest';
 import {
+  CONTENT_PREVIEW_PARAM,
+  openContentPreview,
+  signContentPreview,
   previewTargetFor,
   previewUrlFor,
   resolveCompatMap,
@@ -2384,6 +2387,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // customer must never see.
       explainFailures: config.env !== 'production',
       linklists: (path) => loadLinklists(menuTargets, path),
+      openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
        * A CSP, report-only until it has been measured.
@@ -3147,6 +3151,21 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          * frame uses, so the two cannot point at different origins.
          */
         storefrontUrlFor,
+        previewLinkFor: async (storeId, { kind, id, path }) => {
+          const row = await storeRow<{ handle: string }>(storeId, 'handle');
+          if (!row) return null;
+          const { token, expiresAt } = signContentPreview(sessionSecret, { storeId, kind, id });
+          const origin = storefrontOriginFor({
+            handle: String(row.handle),
+            storefrontHost: storefrontHostSuffix,
+            scheme: storefrontScheme,
+            port: storefrontPort,
+          });
+          return {
+            url: `${origin}${path}?${CONTENT_PREVIEW_PARAM}=${token}`,
+            expiresAt: expiresAt.toISOString(),
+          };
+        },
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
         /**
          * The legal pages. The table, the resource and the storefront's reader

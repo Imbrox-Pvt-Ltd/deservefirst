@@ -100,7 +100,8 @@ export class RateLimitedError extends Error {
     readonly scope: string,
     readonly decision: RateLimitDecision,
   ) {
-    super(`Rate limit exceeded for ${scope}. Retry in ${decision.retryAfterSeconds}s.`);
+    // Read by whoever was refused, so never the scope: it names a session or an address.
+    super(`Too many requests. Try again in ${decision.retryAfterSeconds}s.`);
     this.name = 'RateLimitedError';
   }
 }

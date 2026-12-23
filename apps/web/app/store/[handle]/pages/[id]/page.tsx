@@ -7,18 +7,11 @@
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
-import {
-  PageEditor,
-  type PageHistoryEntry,
-  type PageRevisionEntry,
-} from '../../../../../components/PageEditor';
+import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
-import type {
-  FileDto,
-  PageDto,
-  PageSeoDto,
-  ProductTranslationsDto,
-} from '../../../../../lib/types';
+import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
+import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
+import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 
 export default async function PageDetail({
   params,
@@ -26,79 +19,34 @@ export default async function PageDetail({
   params: Promise<{ handle: string; id: string }>;
 }) {
   const { handle, id } = await params;
+  /** Worth showing, never worth blocking an edit for. */
+  const orElse = <T,>(path: string, fallback: T): Promise<T> =>
+    apiFetch<T>(`/content/pages/${id}/${path}`).then((result) => result.data).catch(() => fallback);
 
   try {
-    const response = await apiFetch<PageDto>(`/content/pages/${id}/detail`);
-
-    /**
-     * The store's images, for the body's image picker.
-     *
-     * A failure here must not stop the page opening: the editor works without
-     * a picker, and a media library that is down is not a reason a merchant
-     * cannot fix a typo.
-     */
-    let images: FileDto[] = [];
-    try {
-      const files = await apiFetch<FileDto[]>('/files/files?status=ready');
-      images = files.data.filter((file) => file.mimeType.startsWith('image/'));
-    } catch {
-      images = [];
-    }
-
-    /**
-     * The search listing. A failure here must not stop the page opening — the
-     * editor works without the panel, and a merchant fixing a typo should not
-     * be blocked by it.
-     */
-    let seo: PageSeoDto | undefined;
-    try {
-      seo = (await apiFetch<PageSeoDto>(`/content/pages/${id}/seo`)).data;
-    } catch {
-      seo = undefined;
-    }
-
-    /**
-     * The page's recorded edits. Same rule as the two reads above: history is
-     * worth showing and never worth blocking an edit for.
-     */
-    let history: PageHistoryEntry[] = [];
-    try {
-      history = [...(await apiFetch<PageHistoryEntry[]>(`/content/pages/${id}/history`)).data];
-    } catch {
-      history = [];
-    }
-
-    /** Saved versions. Same rule again: worth showing, never worth blocking an edit for. */
-    let revisions: PageRevisionEntry[] = [];
-    try {
-      revisions = [...(await apiFetch<PageRevisionEntry[]>(`/content/pages/${id}/revisions`)).data];
-    } catch {
-      revisions = [];
-    }
-
-    /**
-     * The store's languages and this page's text in the first of them
-     * (**B54-005**). Same rule as the reads above: worth showing, never worth
-     * blocking an edit for.
-     */
-    let translations: ProductTranslationsDto | null = null;
-    try {
-      translations = (
-        await apiFetch<ProductTranslationsDto>(`/content/pages/${id}/translations`)
-      ).data;
-    } catch {
-      translations = null;
-    }
+    const { data: page } = await apiFetch<PageDto>(`/content/pages/${id}/detail`);
+    const [seo, history, revisions, translations, templates, clock, rights] = await Promise.all([
+      orElse<PageSeoDto | null>('seo', null),
+      orElse<readonly PageHistoryEntry[]>('history', []),
+      orElse<readonly SavedRevision[]>('revisions', []),
+      orElse<ProductTranslationsDto | null>('translations', null),
+      alternateTemplates('page'),
+      storeClock(),
+      contentRights(),
+    ]);
 
     return (
       <PageEditor
+        key={id}
         handle={handle}
-        page={response.data}
-        images={images}
+        page={page}
         seo={seo}
         history={history}
         revisions={revisions}
         translations={translations}
+        templates={templates}
+        clock={clock}
+        rights={rights}
       />
     );
   } catch (error) {

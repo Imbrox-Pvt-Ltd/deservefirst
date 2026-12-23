@@ -111,16 +111,12 @@ test('an unknown locale still renders English rather than keys', () => {
  * catalogues directly and never call the translator.
  */
 
-const ENGLISH_ONLY = new Set([
-  /**
-   * Orphaned: no component asks for this key, so there is no call site that
-   * says what `{visibility}` carries. Translating `reste {visibility}` would be
-   * guessing whether the value arrives translated or as platform English, which
-   * is the **B58-005** seam. Left in English on purpose, and listed so the next
-   * pack argues with the reason rather than rediscovering it.
-   */
-  'page.versions.note',
-]);
+/**
+ * Empty. `page.versions.note` was the one entry, excused because nothing asked
+ * for it and so nothing said what `{visibility}` carried. The page editor asks
+ * for it now, and hands over a word already in the reader's language.
+ */
+const ENGLISH_ONLY = new Set([]);
 
 test('every English key has a French entry, and the exceptions are named', () => {
   const missing = Object.keys(EN).filter(
@@ -140,7 +136,7 @@ test('the English-only list does not quietly grow', () => {
    * it disappears from the test above. Pinned by count AND by membership, so a
    * key cannot be parked here to make a red suite green.
    */
-  assert.equal(ENGLISH_ONLY.size, 1, 'a new English-only key needs a recorded reason, not an entry');
+  assert.equal(ENGLISH_ONLY.size, 0, 'a new English-only key needs a recorded reason, not an entry');
 
   for (const key of ENGLISH_ONLY) {
     assert.ok(Object.hasOwn(EN, key), `${key} is excused from French but has no English entry either`);

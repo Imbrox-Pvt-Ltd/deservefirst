@@ -975,7 +975,7 @@ function identity(post: BlogPost): Record<string, unknown> {
 
 /** An excerpt is rich text a theme prints unescaped, so it is cleaned like one. */
 function cleanExcerpt(raw: string | null | undefined): string | null {
-  const html = sanitiseRichText(raw ?? '').html.trim();
+  const html = sanitiseRichText(raw ?? '', 'staffContent').html.trim();
   return html === '' ? null : html;
 }
 

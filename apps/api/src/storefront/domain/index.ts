@@ -47,6 +47,12 @@ export * from './request-session';
 export * from './object-reference';
 export * from './unit-pricing';
 export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview';
+export {
+  CONTENT_PREVIEW_LIFETIME_MS,
+  CONTENT_PREVIEW_PARAM,
+  openContentPreview,
+  signContentPreview,
+} from './content-preview';
 export type { PreviewTarget, ResourceKind } from './preview';
 export { defaultsOf, schemaOf, withDefaults, NO_DEFAULTS } from './section-defaults';
 export type { SectionDefaults } from './section-defaults';

@@ -1,0 +1,355 @@
+'use server';
+
+/**
+ * Web · app/actions/content-admin.ts
+ * Every write the blog and page screens make.
+ *
+ * Each answers with the refusal's own key, its values and the field it is
+ * about, so a form can say what to fix, beside the thing to fix, in the
+ * reader's language. A save that takes two requests returns the record as it
+ * then stood even when the second is refused: the version has moved, and a
+ * retry that did not know that would be told somebody else changed it.
+ *
+ * None of them revalidates a path. That would draw the route the form is on
+ * again, in the same answer: a dozen reads, and an error page in place of the
+ * form if one failed. The screens ask for what changed instead.
+ * Layer: web/actions.
+ */
+
+import { ApiError, apiFetch } from '../../lib/api';
+import type {
+  BlogRecord, ContentResult, ListingForm, PageHistoryEntry, PostRecord, SavedRevision,
+} from '../../lib/content-admin';
+import { currentSession } from '../../lib/stores';
+import type { PageDto, ProductTranslationsDto } from '../../lib/types';
+
+/** An ended session is answered like a store that was never chosen, so ask. */
+async function signedOut(error: ApiError): Promise<boolean> {
+  if (error.status === 401) return true;
+  if (error.code !== 'validation_failed' || error.reason || error.pointer) return false;
+  return apiFetch<unknown>('/auth/session').then(({ data }) => data === null, () => false);
+}
+
+async function refused(error: unknown): Promise<ContentResult<never>> {
+  // Not the API's envelope: it could not be reached, or something in between answered.
+  if (!(error instanceof ApiError)) return { ok: false, reason: 'cms.save.unreachable' };
+  const reason =
+    error.reason ??
+    ((await signedOut(error)) ? 'cms.save.signedOut' : error.status >= 500 ? 'cms.save.serverError' : undefined);
+  return {
+    ok: false,
+    error: error.message,
+    reason,
+    params: error.params,
+    field: error.pointer,
+    conflict: error.code === 'conflict',
+  };
+}
+
+/**
+ * A new record goes to the store the session is on, and signing in again in
+ * another tab can change which one that is. Creating is refused until they agree.
+ */
+async function otherStore(handle: string): Promise<ContentResult<never> | null> {
+  const session = await currentSession();
+  const current = session?.stores.find((store) => store.id === session.storeId);
+  return current && current.handle !== handle ? { ok: false, reason: 'cms.save.otherStore' } : null;
+}
+
+async function send<T>(path: string, method: string, body?: unknown): Promise<T> {
+  const response = await apiFetch<T>(path, {
+    method,
+    // An empty JSON body is refused by the API; a write with nothing to say sends `{}`.
+    body: JSON.stringify(body ?? {}),
+  });
+  return response.data;
+}
+
+const orNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
+
+const listingBody = (listing: ListingForm) => ({
+  title: orNull(listing.title),
+  description: orNull(listing.description),
+  canonicalUrl: orNull(listing.canonicalUrl),
+  noIndex: listing.noIndex,
+  noFollow: listing.noFollow,
+});
+
+/** The record, then its listing. The listing never costs the record. */
+async function withListing<T extends { readonly id: string }>(
+  saved: T,
+  path: string,
+  listing: ListingForm | null,
+): Promise<ContentResult<T>> {
+  if (!listing) return { ok: true, data: saved };
+  try {
+    await send(`${path}/${saved.id}/seo`, 'PATCH', listingBody(listing));
+    return { ok: true, data: saved };
+  } catch (error) {
+    const refusal = await refused(error);
+    return { ...refusal, field: refusal.field ? `seo.${refusal.field}` : 'seo', data: saved };
+  }
+}
+
+// --- posts -------------------------------------------------------------------
+
+export async function savePost(
+  handle: string,
+  target: { readonly id: string; readonly version: number } | null,
+  patch: Readonly<Record<string, unknown>>,
+  listing: ListingForm | null,
+): Promise<ContentResult<PostRecord>> {
+  const elsewhere = target ? null : await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  try {
+    const saved = target
+      ? await send<PostRecord>(`/content/blog_posts/${target.id}`, 'PATCH', {
+          version: target.version,
+          ...patch,
+        })
+      : await send<PostRecord>('/content/blog_posts', 'POST', patch);
+    return await withListing(saved, '/content/blog_posts', listing);
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+export async function duplicatePost(id: string): Promise<ContentResult<PostRecord>> {
+  try {
+    const data = await send<PostRecord>(`/content/blog_posts/${id}/duplicate`, 'POST');
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+export async function deletePost(id: string): Promise<ContentResult<true>> {
+  try {
+    await send(`/content/blog_posts/${id}`, 'DELETE');
+    return { ok: true, data: true };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The server decides what comes back: never the address, the visibility or the date. */
+export async function restorePost(
+  id: string,
+  revisionId: string,
+): Promise<ContentResult<PostRecord>> {
+  try {
+    const data = await send<PostRecord>(
+      `/content/blog_posts/${id}/revisions/${revisionId}/restore`,
+      'POST',
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+export interface BulkOutcome {
+  readonly succeeded: readonly string[];
+  readonly failed: readonly { readonly id: string; readonly reason: string | null; readonly message: string }[];
+}
+
+export async function bulkPosts(
+  action: 'publish' | 'unpublish' | 'delete' | 'add_tags' | 'remove_tags',
+  ids: readonly string[],
+  tags: readonly string[] = [],
+): Promise<ContentResult<BulkOutcome>> {
+  try {
+    const data = await send<BulkOutcome>('/content/blog_posts/bulk', 'POST', { action, ids, tags });
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+// --- blogs -------------------------------------------------------------------
+
+export async function saveBlog(
+  handle: string,
+  target: { readonly id: string; readonly version: number } | null,
+  patch: Readonly<Record<string, unknown>>,
+  listing: ListingForm | null,
+): Promise<ContentResult<BlogRecord>> {
+  const elsewhere = target ? null : await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  try {
+    const saved = target
+      ? await send<BlogRecord>(`/content/blogs/${target.id}`, 'PATCH', {
+          version: target.version,
+          ...patch,
+        })
+      : await send<BlogRecord>('/content/blogs', 'POST', patch);
+    return await withListing(saved, '/content/blogs', listing);
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** `moveTo` files the posts under another blog first; without it they block the delete. */
+export async function deleteBlog(
+  id: string,
+  moveTo?: string,
+): Promise<ContentResult<true>> {
+  try {
+    const query = moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : '';
+    await send(`/content/blogs/${id}${query}`, 'DELETE');
+    return { ok: true, data: true };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+// --- pages -------------------------------------------------------------------
+
+/** What to do about who can see a page, after its content is saved. */
+export type PageVisibilityChange =
+  | { readonly kind: 'visible' }
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'scheduled'; readonly at: string };
+
+type SavedPage = PageDto & { readonly removedFromBody?: readonly string[] };
+
+export async function savePageRecord(
+  handle: string,
+  target: { readonly id: string; readonly version: number } | null,
+  patch: Readonly<Record<string, unknown>>,
+  listing: ListingForm | null,
+  visibility: PageVisibilityChange | null,
+): Promise<ContentResult<SavedPage>> {
+  const elsewhere = target ? null : await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  let saved: SavedPage | undefined;
+  try {
+    let current = target;
+    if (!current) {
+      saved = await send<SavedPage>('/content/pages', 'POST', patch);
+      current = saved;
+    }
+    // Creating reads the title, body and address; the template is a second write.
+    if (target || patch.templateSuffix) {
+      const next = await send<SavedPage>(`/content/pages/${current.id}`, 'PATCH', {
+        version: current.version,
+        ...(target ? patch : { templateSuffix: patch.templateSuffix }),
+      });
+      saved = { ...next, removedFromBody: next.removedFromBody ?? saved?.removedFromBody };
+    }
+
+    const removedFromBody = saved?.removedFromBody;
+    const keep = (page: PageDto): SavedPage => ({ ...page, removedFromBody });
+    const step = async (path: string, body: Record<string, unknown>) => {
+      saved = keep(
+        await send<PageDto>(`/content/pages/${saved!.id}/${path}`, 'POST', {
+          version: saved!.version,
+          ...body,
+        }),
+      );
+    };
+
+    if (visibility?.kind === 'visible' && saved!.status !== 'published') {
+      await step('status', { status: 'published' });
+    } else if (visibility && visibility.kind !== 'visible') {
+      if (saved!.status === 'published') await step('status', { status: 'draft' });
+      if (visibility.kind === 'scheduled') await step('schedule', { scheduledAt: visibility.at });
+      else if (saved!.scheduledAt) await step('schedule', { scheduledAt: null });
+    }
+
+    return await withListing(saved!, '/content/pages', listing);
+  } catch (error) {
+    return { ...(await refused(error)), data: saved };
+  }
+}
+
+export async function duplicatePage(id: string): Promise<ContentResult<PageDto>> {
+  try {
+    return { ok: true, data: await send<PageDto>(`/content/pages/${id}/duplicate`, 'POST') };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The server decides what comes back: never the address, the visibility or the date. */
+export async function restorePage(id: string, revisionId: string): Promise<ContentResult<PageDto>> {
+  try {
+    const data = await send<PageDto>(`/content/pages/${id}/revisions/${revisionId}/restore`, 'POST');
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+export async function deletePage(id: string): Promise<ContentResult<true>> {
+  try {
+    await send(`/content/pages/${id}`, 'DELETE');
+    return { ok: true, data: true };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+export async function bulkPages(
+  action: 'publish' | 'unpublish' | 'delete',
+  ids: readonly string[],
+): Promise<ContentResult<BulkOutcome>> {
+  try {
+    const data = await send<BulkOutcome>('/content/pages/bulk', 'POST', { action, ids });
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+// --- after a save ------------------------------------------------------------
+
+/** What a save changes on the screen besides the form itself. */
+export interface AfterSave {
+  readonly previewUrl?: string | null;
+  readonly revisions?: readonly SavedRevision[];
+  readonly history?: readonly PageHistoryEntry[];
+}
+
+export async function readAfterSave(
+  kind: 'pages' | 'blog_posts',
+  id: string,
+  link: boolean,
+): Promise<ContentResult<AfterSave>> {
+  const path = `/content/${kind}/${id}`;
+  try {
+    const [revisions, history, record] = await Promise.all([
+      apiFetch<readonly SavedRevision[]>(`${path}/revisions`),
+      kind === 'pages' ? apiFetch<readonly PageHistoryEntry[]>(`${path}/history`) : null,
+      link ? apiFetch<{ previewUrl?: string | null }>(`${path}/detail`) : null,
+    ]);
+    return {
+      ok: true,
+      data: {
+        revisions: revisions.data,
+        ...(history ? { history: history.data } : {}),
+        ...(record ? { previewUrl: record.data.previewUrl ?? null } : {}),
+      },
+    };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** One record in another of the store's languages, saved beside a form that may be unsaved. */
+export async function saveTranslations(
+  kind: 'pages' | 'blog_posts' | 'blogs',
+  id: string,
+  locale: string,
+  values: Record<string, string>,
+): Promise<ContentResult<ProductTranslationsDto>> {
+  try {
+    const data = await send<ProductTranslationsDto>(`/content/${kind}/${id}/translations`, 'PATCH', {
+      locale,
+      values,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}

@@ -210,6 +210,13 @@ export interface StorefrontData {
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 
+  /**
+   * One page or post as it was last saved, published or not, with the path it
+   * would answer on. Only for a request that carried a valid signed link: every
+   * other reader here is published-only, and this is the single exception.
+   */
+  savedContent?(kind: 'page' | 'article', id: string): Promise<SavedContent | null>;
+
   /** Relations, for the drop loaders. Synchronous: they run inside a render. */
   variantsOfProduct(productId: string): readonly VariantRow[];
 
@@ -428,6 +435,10 @@ export interface StorefrontComments {
     readonly elapsedMs?: number | null;
   }): Promise<{ readonly status: string } | null>;
 }
+
+export type SavedContent =
+  | { readonly kind: 'page'; readonly path: string; readonly row: PageRow }
+  | { readonly kind: 'article'; readonly path: string; readonly blogHandle: string; readonly row: ArticleRow };
 
 export interface ResolvedStore {
   readonly storeId: string;

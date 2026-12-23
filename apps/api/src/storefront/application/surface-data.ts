@@ -65,6 +65,8 @@ const NO_CONTENT: Partial<StorefrontData> = {
   adjacentArticles: async () => ({ previous: null, next: null }),
   policies: async () => ({}),
   policyByHandle: none,
+  // A signed preview link outlives the module it was made in.
+  savedContent: none,
 };
 
 /** Returns the source itself when nothing is missing, so a full shop pays nothing. */

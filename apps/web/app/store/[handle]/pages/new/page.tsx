@@ -1,12 +1,38 @@
 /**
  * Web · app/store/[handle]/pages/new/page.tsx
- * Add page — draft-on-enter into the full page editor (§3.11 / B17-001).
+ * Add page: the editor with nothing in it. No record exists until Save.
  * Layer: web.
  */
 
-import { BeginCreate } from '../../../../../components/BeginCreate';
+import { storePaths } from '@deservefirst/contracts';
 
-export default async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
+import { ErrorState } from '../../../../../components/ErrorState';
+import { PageEditor } from '../../../../../components/PageEditor';
+import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
+
+export default async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  return <BeginCreate kind="page" handle={handle} />;
+  const rights = await contentRights();
+  if (!rights.manage) {
+    return (
+      <ErrorState
+        pageTitle="pages.add"
+        title="cms.readOnly.title"
+        message="access.denied.permissionMissing"
+        messageValues={{ permission: 'content.manage' }}
+        backUrl={storePaths.pages(handle)}
+      />
+    );
+  }
+  const [templates, clock] = await Promise.all([alternateTemplates('page'), storeClock()]);
+  return (
+    <PageEditor
+      key="new"
+      handle={handle}
+      page={null}
+      templates={templates}
+      clock={clock}
+      rights={rights}
+    />
+  );
 }

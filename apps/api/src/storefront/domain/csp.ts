@@ -73,7 +73,11 @@ export function cspHeaderName(reportOnly: boolean): string {
  * produces these iframes — `external_video_tag` writes a YouTube embed, so a
  * policy that blocked it would break a filter we ship.
  */
-const PLATFORM_FRAME_HOSTS = ['https://www.youtube.com', 'https://player.vimeo.com'];
+const PLATFORM_FRAME_HOSTS = [
+  'https://www.youtube.com',
+  'https://www.youtube-nocookie.com',
+  'https://player.vimeo.com',
+];
 
 export function buildCsp(options: CspOptions): string {
   const assets = [...new Set(options.assetHosts)].filter((host) => host !== '');

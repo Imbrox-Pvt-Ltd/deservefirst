@@ -18,7 +18,7 @@ import type {
   PolicyService,
 } from '../application';
 import { acceptOnly, listOf, refusePageStatus } from './accept';
-import { blogRoutes, yesNo, type BlogServices } from './blog.routes';
+import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -30,7 +30,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { parseListQuery } from '@deservefirst/contracts';
+import { parseListQuery, storefrontPaths } from '@deservefirst/contracts';
 
 export interface ContentServices extends BlogServices {
   readonly pages: PageService;
@@ -115,6 +115,17 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
     {
+      method: 'POST',
+      path: '/pages/:id/preview-link',
+      permission: 'content.read',
+      handle: async (request) => {
+        const page = await pages.get(request.params.id!);
+        return previewLink(services, request, {
+          kind: 'page', id: page.id, path: storefrontPaths.page(page.handle),
+        });
+      },
+    },
+    {
       /**
        * A copy, as a draft. See `PageService.duplicate` for why it is never
        * published however the original stood.
@@ -185,10 +196,13 @@ export function contentController(services: ContentServices): ModuleController {
        * Its own route rather than a field on PATCH: scheduling is a decision
        * about visibility, like publishing, and folding it into the save that
        * carries the body would let a typo in an editor move a launch.
+       *
+       * And the same permission as publishing: a page promised for one minute
+       * from now is a page published by whoever made the promise.
        */
       method: 'POST',
       path: '/pages/:id/schedule',
-      permission: 'content.manage',
+      permission: 'content.publish',
       handle: async (request) => {
         const { body } = request;
         // A date with no offset is the shop's own clock, as it is for a post.

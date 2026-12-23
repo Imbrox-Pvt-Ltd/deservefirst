@@ -43,8 +43,24 @@ export interface BlogServices {
   readonly blogPosts: BlogPostService;
   readonly blogs: BlogService;
   readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
+  /** A signed, short-lived link to one record as it was last saved. */
+  readonly previewLinkFor?: (
+    storeId: string,
+    record: { readonly kind: 'page' | 'article'; readonly id: string; readonly path: string },
+  ) => Promise<{ readonly url: string; readonly expiresAt: string } | null>;
   /** The store's own zone, which a date sent without an offset is read in. */
   readonly timeZoneFor?: (storeId: string) => Promise<string>;
+}
+
+/** A link, or a refusal that says why: a null here would be a button that does nothing. */
+export async function previewLink(
+  services: BlogServices,
+  request: RouteRequest,
+  record: { readonly kind: 'page' | 'article'; readonly id: string; readonly path: string },
+) {
+  const link = await services.previewLinkFor?.(request.storeId as string, record);
+  if (!link) throw new ContentInvariantError('preview', 'this store has no storefront address yet');
+  return link;
 }
 
 const iso = (date: Date | null | undefined): string | null => date?.toISOString() ?? null;
@@ -332,6 +348,17 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
             actorOf(request),
           ),
         ),
+    },
+    {
+      /** Reading is enough: it shows what the reader can already read here. */
+      method: 'POST',
+      path: '/blog_posts/:id/preview-link',
+      permission: 'content.read',
+      handle: async (request) => {
+        const post = await blogPosts.get(request.params.id!);
+        const path = await blogPosts.storefrontPath(post);
+        return previewLink(services, request, { kind: 'article', id: post.id, path });
+      },
     },
     {
       method: 'GET',

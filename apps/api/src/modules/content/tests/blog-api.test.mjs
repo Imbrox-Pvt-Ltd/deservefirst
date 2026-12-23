@@ -244,3 +244,46 @@ test('deleting a page or a post is announced, drafts included', async () => {
     { type: 'content.page.deleted', payload: { pageId: 'g1', handle: 'about', wasVisible: false } },
   ]);
 });
+
+const LATER = new Date('2026-04-01T09:00:00Z');
+
+test('hiding a scheduled page takes its schedule away, and hiding a scheduled post does too', async () => {
+  const pages = table([row({ id: 'g1', scheduledAt: LATER, version: 3 }), row({ id: 'g2', scheduledAt: null })]);
+  const service = new PageService(pages, { emit: async () => {}, recordTimeline: async () => {}, now: () => NOW });
+  const result = await service.bulk('unpublish', ['g1', 'g2']);
+  assert.deepEqual([result.succeeded, result.failed], [['g1', 'g2'], []]);
+  assert.deepEqual([pages.held.get('g1').status, pages.held.get('g1').scheduledAt], ['draft', null]);
+  assert.equal(pages.held.get('g2').version, 1, 'a page with nothing to undo is not written');
+
+  // A scheduled post is `published` with a date to come; hidden, it keeps neither.
+  const { service: posts, posts: held } = build([row({ status: 'published', publishedAt: LATER })]);
+  await posts.bulk('unpublish', ['p1']);
+  assert.deepEqual([held.held.get('p1').status, held.held.get('p1').publishedAt], ['draft', null]);
+});
+
+test('restoring a version never publishes a post and never moves its date', async () => {
+  for (const [status, publishedAt] of [
+    ['draft', null],
+    ['published', LATER],
+    ['published', new Date('2026-01-01T00:00:00Z')],
+  ]) {
+    const { service, posts, versions } = build([row({ status, publishedAt, handle: 'kept' })]);
+    versions.push({ id: 'old', postId: 'p1', postVersion: 1, title: 'Before', body: '<p>before</p>', excerpt: null });
+    // Even somebody who may not publish may put wording back.
+    const restored = await service.restoreRevision('p1', 'old', { userId: 'u1', canPublish: false });
+    assert.equal(restored.title, 'Before');
+    const now = posts.held.get('p1');
+    assert.deepEqual([now.status, now.publishedAt, now.handle], [status, publishedAt, 'kept']);
+  }
+});
+
+test('an excerpt keeps what the editor offers it, and still nothing that runs', async () => {
+  const { service, posts } = build();
+  await service.save('p1', 1, {
+    excerpt: '<p style="text-align: center"><span style="color: #ff0000">a</span></p><script>x</script>',
+  });
+  assert.equal(
+    posts.held.get('p1').excerpt,
+    '<p style="text-align: center"><span style="color: #ff0000">a</span></p>',
+  );
+});

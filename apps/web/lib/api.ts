@@ -8,6 +8,7 @@
 
 import { cookies } from 'next/headers';
 
+import { withReadRetry } from './read-retry';
 import type { ApiResponse } from './types';
 
 const API_VERSION = '2026-01';
@@ -36,6 +37,8 @@ export class ApiError extends Error {
      */
     readonly reason?: string,
     readonly params: Readonly<Record<string, string | number>> = {},
+    /** The field the FIRST error is about, so a form can say it beside that field. */
+    readonly pointer?: string,
   ) {
     super(detail);
     this.name = 'ApiError';
@@ -75,17 +78,19 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ data: T; meta: ApiResponse<T>['meta'] }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}${path}`, {
+  const headers = {
+    'content-type': 'application/json',
+    ...(await sessionHeader()),
+    ...(init.headers ?? {}),
+  };
+  const response = await withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
     ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(await sessionHeader()),
-      ...(init.headers ?? {}),
-    },
+    headers,
+    ...(signal ? { signal } : {}),
     // The admin must always reflect current data; a cached product list is a
     // support ticket waiting to happen.
     cache: 'no-store',
-  });
+  }));
 
   const body = (await response.json()) as ApiResponse<T>;
 
@@ -100,6 +105,7 @@ export async function apiFetch<T>(
       body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
       error?.reason,
       error?.params ?? {},
+      error?.pointer,
     );
   }
 

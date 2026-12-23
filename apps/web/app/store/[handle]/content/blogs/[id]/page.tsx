@@ -10,7 +10,9 @@ import { notFound } from 'next/navigation';
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
-import type { BlogDto, ProductTranslationsDto } from '../../../../../../lib/types';
+import type { BlogRecord } from '../../../../../../lib/content-admin';
+import { allBlogs, alternateTemplates, contentRights } from '../../../../../../lib/content-admin-read';
+import type { PageSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function BlogDetailPage({
   params,
@@ -20,7 +22,7 @@ export default async function BlogDetailPage({
   const { handle, id } = await params;
 
   try {
-    const response = await apiFetch<BlogDto>(`/content/blogs/${id}`);
+    const response = await apiFetch<BlogRecord>(`/content/blogs/${id}`);
 
     /**
      * The store's languages and this blog's title in the first of them. A
@@ -33,8 +35,24 @@ export default async function BlogDetailPage({
       .then((result) => result.data)
       .catch(() => null);
 
+    const [seo, templates, blogs, rights] = await Promise.all([
+      apiFetch<PageSeoDto>(`/content/blogs/${id}/seo`).then((r) => r.data).catch(() => null),
+      alternateTemplates('blog'),
+      allBlogs(),
+      contentRights(),
+    ]);
+
     return (
-      <BlogDetail handle={handle} blog={response.data} translations={translations} />
+      <BlogDetail
+        key={id}
+        handle={handle}
+        blog={response.data}
+        seo={seo}
+        templates={templates}
+        others={blogs.filter((blog) => blog.id !== id)}
+        translations={translations}
+        rights={rights}
+      />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();
