@@ -9,13 +9,82 @@
  * Layer: contracts (pure functions).
  */
 
-/** Inside a tag. Quoted values are taken whole: an alt text may hold a `>`. */
-const INSIDE = `(?:[^>"']|"[^"]*"|'[^']*')`;
-const TAG = new RegExp(`<${INSIDE}*>`, 'g');
-/** A picture or a player with somewhere to load from. Without one it draws nothing. */
-const MEDIA = new RegExp(`<(?:img|iframe|video|audio)\\b${INSIDE}*?\\ssrc\\s*=\\s*["']?[^\\s"'>]`, 'i');
+/**
+ * Reads a tag from after its `<`, taking quoted values whole: an alt text may
+ * hold a `>`. Answers where it ends, or -1 when nothing closes it, or when
+ * `found` says there is no need to go on.
+ *
+ * `passed` is what makes this quick. From one place outside quotes the rest
+ * always reads the same, so a place that led nowhere once is not read again;
+ * as a pattern, a megabyte of `<a ` was, and froze the editor it was typed in.
+ */
+function readTag(html: string, from: number, passed: Uint8Array, found?: (at: number) => boolean): number {
+  for (let at = from; at < html.length && passed[at] === 0; at += 1) {
+    passed[at] = 1;
+    const char = html[at]!;
+    if (char === '>') return at;
+    if (found?.(at)) return -1;
+    if (char === '"' || char === "'") {
+      at = html.indexOf(char, at + 1);
+      if (at === -1) return -1;
+    }
+  }
+  return -1;
+}
+
+const SPACE = /\s/;
+/** Somewhere to load a picture or a player from. Without one it draws nothing. */
+const SOURCE = /\ssrc\s*=\s*["']?[^\s"'>]/iy;
+const ADDRESS = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/iy;
 const DRAWN = /<(?:td|th|hr)\b/i;
-const LINK = new RegExp(`<a\\b${INSIDE}*?\\shref\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'gi');
+
+function matchAt(pattern: RegExp, html: string, at: number): RegExpExecArray | null {
+  if (!SPACE.test(html[at]!)) return null;
+  pattern.lastIndex = at;
+  return pattern.exec(html);
+}
+
+function hasMedia(html: string): boolean {
+  const passed = new Uint8Array(html.length);
+  for (const start of html.matchAll(/<(?:img|iframe|video|audio)\b/gi)) {
+    let loads = false;
+    readTag(html, start.index + start[0].length, passed, (at) => (loads = matchAt(SOURCE, html, at) !== null));
+    if (loads) return true;
+  }
+  return false;
+}
+
+function linksToFile(html: string): boolean {
+  const passed = new Uint8Array(html.length);
+  let end = 0;
+  for (const start of html.matchAll(/<a\b/gi)) {
+    if (start.index < end) continue;
+    let link: RegExpExecArray | null = null;
+    readTag(html, start.index + 2, passed, (at) => (link = matchAt(ADDRESS, html, at)) !== null);
+    if (link === null) continue;
+    const [whole, double, single] = link as RegExpExecArray;
+    if (isFile(double ?? single ?? '')) return true;
+    end = (link as RegExpExecArray).index + whole.length;
+  }
+  return false;
+}
+
+function wordsOf(html: string): string {
+  const passed = new Uint8Array(html.length);
+  let words = '';
+  let from = 0;
+  for (let at = html.indexOf('<'); at !== -1; at = html.indexOf('<', at)) {
+    const end = readTag(html, at + 1, passed);
+    if (end === -1) {
+      at += 1;
+      continue;
+    }
+    words += html.slice(from, at);
+    at = from = end + 1;
+  }
+  return words + html.slice(from);
+}
+
 const UNSEEN = /&(?:nbsp|ensp|emsp|thinsp|zwnj|zwj|ZeroWidthSpace|#160|#xa0|#8203|#x200b);|[\u200b-\u200d\u2060\ufeff]/gi;
 
 /** The library's own address, or any address that ends in a file's name. */
@@ -26,10 +95,10 @@ const isFile = (href: string): boolean => {
 
 /** Nothing in it a reader would see: no words, picture, video, table, rule or file. */
 export const isRichTextBlank = (html: string): boolean =>
-  !MEDIA.test(html) &&
+  !hasMedia(html) &&
   !DRAWN.test(html) &&
-  ![...html.matchAll(LINK)].some(([, double, single]) => isFile(double ?? single ?? '')) &&
-  html.replace(TAG, '').replace(UNSEEN, ' ').trim() === '';
+  !linksToFile(html) &&
+  wordsOf(html).replace(UNSEEN, ' ').trim() === '';
 
 export interface ContentToShow {
   readonly body: string;

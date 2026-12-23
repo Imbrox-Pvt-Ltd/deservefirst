@@ -24,6 +24,8 @@ const KEYS: Readonly<Record<string, string>> = {
   not_allowed_here: 'themes.error.notHere',
   conflict: 'themes.editor.conflictBody',
   forbidden: 'themes.error.forbidden',
+  held: 'themes.editor.held',
+  too_large: 'error.requestTooLarge',
 };
 
 export function themeMessage(
