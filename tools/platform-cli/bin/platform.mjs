@@ -577,7 +577,7 @@ switch (command) {
         console.log(`\n${cyan('Module availability')}\n`);
         for (const state of states) {
           const label = state.enabled ? green('enabled ') : red('DISABLED');
-          const origin = state.decided ? '' : dim('  (no decision recorded — default on)');
+          const origin = state.decided ? '' : dim('  (no decision recorded)');
           console.log(`  ${label}  ${state.moduleId}${origin}`);
           if (state.reason) console.log(dim(`             ${state.reason}`));
         }
