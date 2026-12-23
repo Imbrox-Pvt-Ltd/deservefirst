@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId, railSections } from './rail-sections';
+import { StreamedContent } from './StreamedContent';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -588,7 +589,9 @@ export function AdminFrame({
           </div>
         </nav>
 
-        <main className="df-main">{children}</main>
+        <main className="df-main">
+          <StreamedContent>{children}</StreamedContent>
+        </main>
       </div>
     </div>
   );

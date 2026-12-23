@@ -27,6 +27,7 @@
 
 import type { ReactNode } from 'react';
 
+import { StreamedContent } from './StreamedContent';
 import { BlockStack, Box, Card, Text } from '../primitives';
 import { useTranslate } from '../i18n/provider';
 
@@ -147,7 +148,7 @@ export function AuthShell({
               ) : null}
             </BlockStack>
 
-            {children}
+            <StreamedContent>{children}</StreamedContent>
 
             {footer ? <Box>{footer}</Box> : null}
           </BlockStack>

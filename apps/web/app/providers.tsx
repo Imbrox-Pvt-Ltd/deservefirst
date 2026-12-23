@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import {
   ColorSchemeProvider,
   PendingProvider,
+  StreamedContent,
   TopProgress,
   TranslationProvider,
   cssVarsFor,
@@ -38,7 +39,7 @@ function ThemedRoot({ children }: { children: ReactNode }) {
     <div style={cssVarsFor(resolved)}>
       {/* Above every screen, so one indicator serves the whole app. */}
       <TopProgress />
-      {children}
+      <StreamedContent>{children}</StreamedContent>
     </div>
   );
 }
