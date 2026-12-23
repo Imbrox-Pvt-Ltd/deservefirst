@@ -279,7 +279,14 @@ export const storefrontManifest: ModuleManifest = {
     {
       key: 'store.messages.read',
       label: 'Read contact messages',
-      description: 'See, mark and delete what visitors sent through the storefront contact form.',
+      description: 'See what visitors sent through the storefront contact form, and mark it read or answered.',
+      categories: ['store'],
+    },
+    {
+      key: 'store.messages.manage',
+      label: 'Delete messages and export subscribers',
+      description:
+        'Delete contact messages for good, remove subscribers, and export the subscribers’ addresses as a file.',
       categories: ['store'],
     },
     {

@@ -10,8 +10,8 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { MessageDetail } from '../../../../../components/MessageDetail';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
-import { storeClock } from '../../../../../lib/store-clock';
-import { messageTime, type MessageDto } from '../../../../../lib/messages';
+import { screenSession, storeClock } from '../../../../../lib/store-clock';
+import { MANAGE_MESSAGES, messageTime, type MessageDto } from '../../../../../lib/messages';
 
 export default async function MessagePage({
   params,
@@ -21,9 +21,10 @@ export default async function MessagePage({
   const { handle, id } = await params;
 
   try {
-    const [{ data }, clock] = await Promise.all([
+    const [{ data }, clock, session] = await Promise.all([
       apiFetch<MessageDto>(`/storefront/contact-messages/${encodeURIComponent(id)}`),
       storeClock(),
+      screenSession(),
     ]);
     return (
       <MessageDetail
@@ -31,6 +32,7 @@ export default async function MessagePage({
         handle={handle}
         message={data}
         receivedAt={messageTime(data.createdAt, clock, true)}
+        canManage={session?.permissions.includes(MANAGE_MESSAGES) ?? false}
       />
     );
   } catch (error) {

@@ -20,8 +20,8 @@ import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { SubscribersNote } from '../../../../components/SubscribersNote';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
-import { storeClock } from '../../../../lib/store-clock';
-import { messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
+import { screenSession, storeClock } from '../../../../lib/store-clock';
+import { MANAGE_MESSAGES, messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -130,10 +130,11 @@ export default async function MessagesPage({
   query.set('query', `${query.get('query') ?? ''} status:${subscribers ? '' : '!'}subscribed`.trim());
 
   try {
-    const [response, clock, exported] = await Promise.all([
+    const [response, clock, exported, session] = await Promise.all([
       apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', withTotal(query))),
       storeClock(),
       subscribers ? lastExport() : null,
+      screenSession(),
     ]);
 
     // The store's own filter values (**B40-008**). A failure here costs the
@@ -172,7 +173,11 @@ export default async function MessagesPage({
             columns={SUBSCRIBER_COLUMNS}
             connection={connection}
             views={VIEWS}
-            secondaryActions={[{ label: 'subscribers.export', href: 'messages/export', download: true }]}
+            secondaryActions={
+              session?.permissions.includes(MANAGE_MESSAGES)
+                ? [{ label: 'subscribers.export', href: 'messages/export', download: true }]
+                : []
+            }
           />
         </SubscribersNote>
       );

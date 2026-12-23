@@ -23,10 +23,13 @@ export function MessageDetail({
   handle,
   message,
   receivedAt,
+  canManage,
 }: {
   handle: string;
   message: MessageDto;
   receivedAt: string;
+  /** Whether they may delete. The API decides again. */
+  canManage: boolean;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -118,9 +121,11 @@ export function MessageDetail({
                   {t('messages.action.unread')}
                 </Button>
               )}
-              <Button tone="critical" disabled={pending} onClick={() => setConfirming(true)}>
-                {t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete')}
-              </Button>
+              {canManage ? (
+                <Button tone="critical" disabled={pending} onClick={() => setConfirming(true)}>
+                  {t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete')}
+                </Button>
+              ) : null}
             </InlineStack>
           </BlockStack>
         </Card>

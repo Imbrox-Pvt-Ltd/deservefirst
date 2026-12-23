@@ -9,6 +9,9 @@
  *
  * Changing a status IS module-owned, though, and the reason is the transition
  * rules below rather than the update itself.
+ *
+ * Whoever reads messages also marks them. Deleting one, and taking the
+ * subscribers' addresses away as a file, need `store.messages.manage`.
  * Layer: api.
  */
 
@@ -51,7 +54,7 @@ export function messagesController(
     {
       method: 'GET',
       path: '/contact-messages/subscribers.csv',
-      permission: 'store.messages.read',
+      permission: 'store.messages.manage',
       handle: async (request: RouteRequest) =>
         new FileResult(
           'text/csv; charset=utf-8',
@@ -62,7 +65,7 @@ export function messagesController(
     {
       method: 'DELETE',
       path: '/contact-messages/:id',
-      permission: 'store.messages.read',
+      permission: 'store.messages.manage',
       handle: (request: RouteRequest) => services.remove(request.params.id as string),
     },
     {

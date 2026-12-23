@@ -196,6 +196,7 @@ Set up a store with Content and Files on and every commerce module off.
 | NV-23 | S | A theme's email sign-up is under Subscribers in Messages: once per address, with no email and no unread count. Sign-ups stored before are there too | OURS; SC makes a customer of each |
 | NV-24 | B | The subscribers export holds this store's addresses only, opens in a spreadsheet without running a cell, and is written in the store's history | OURS |
 | NV-25 | B | Removing a subscriber erases every sign-up of that address | OURS |
+| NV-26 | B | Deleting a message, removing a subscriber and exporting need `store.messages.manage`. Somebody who may only read gets 403 for all three and sees no button for them. The ready-made Blog author and Content editor roles see no messages at all | OURS |
 
 ## 10. media
 

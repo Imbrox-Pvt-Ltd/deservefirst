@@ -7,6 +7,9 @@
 /** `subscribed` is an address left in a sign-up form: a subscriber, not a message. */
 export type MessageStatus = 'new' | 'read' | 'replied' | 'spam' | 'subscribed';
 
+/** What deleting a message, removing a subscriber and the export need. */
+export const MANAGE_MESSAGES = 'store.messages.manage';
+
 /** The tab, and the address that opens it. */
 export const SUBSCRIBERS = 'subscribers';
 export const subscribersPath = (handle: string): string => `/store/${handle}/messages?savedViewId=${SUBSCRIBERS}`;

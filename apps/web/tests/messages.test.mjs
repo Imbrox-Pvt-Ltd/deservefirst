@@ -18,9 +18,10 @@ const message = {
   id: 'm1', email: 'ada@visitor.test', name: 'Ada', body: 'Hello\n<b>there</b>', status: 'new',
   sourcePath: '/pages/contact', createdAt: '2026-12-23T16:30:00.000Z',
 };
-const screen = (over = {}) =>
-  element(MessageDetail, { handle: 'journal', message: { ...message, ...over }, receivedAt: 'today' });
+const screen = (over = {}, canManage = true) =>
+  element(MessageDetail, { handle: 'journal', message: { ...message, ...over }, receivedAt: 'today', canManage });
 const button = (label) => one('Button', (props) => props.children === label);
+const labels = () => all('Button').map((props) => props.children);
 const writes = () => asked.filter(({ method }) => method !== 'GET').map(({ method, body }) => [method, body?.status]);
 
 let leave = async () => {};
@@ -67,6 +68,18 @@ test('a subscriber is an address to remove, with nothing to read or answer', asy
   await act(() => button('subscribers.action.delete').onClick());
   await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
   assert.equal(navigations.at(-1), 'push /store/journal/messages?savedViewId=subscribers');
+});
+
+test('somebody who may only read is offered no way to delete', async () => {
+  api(() => ({}));
+  leave = await mount(screen({ status: 'read' }, false));
+  assert.deepEqual(labels(), ['messages.action.reply', 'messages.action.unread']);
+  await leave();
+  leave = await mount(screen({ status: 'subscribed' }, false));
+  assert.deepEqual(labels(), []);
+
+  const page = readFileSync(new URL('../app/store/[handle]/messages/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /includes\(MANAGE_MESSAGES\)\s*\? \[\{ label: 'subscribers.export'/);
 });
 
 test('an answer goes to the visitor, whatever their address holds', () => {

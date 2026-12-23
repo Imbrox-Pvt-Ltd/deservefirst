@@ -23,6 +23,9 @@ import { createToolkitPorts } from '../../../dist/core/entity-toolkit/index.js';
 import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
 import { Query } from '../../../dist/core/query/index.js';
 import { storefrontContext, withRequestContext } from '../../../dist/core/tenant-context/index.js';
+import { narrowByPartnerRole, READY_MADE_ROLES } from '../../../dist/auth/domain/index.js';
+import { messagesController } from '../../../dist/storefront/api/messages.controller.js';
+import { contactMessageResource } from '../../../dist/storefront/contracts/index.js';
 import { CONTACT_EMAILS_PER_HOUR, sendContactNotice } from '../../../dist/storefront/application/index.js';
 import { SqlMessageStatus, SqlStorefrontSubmissions, SqlSubscribers } from '../../../dist/storefront/infrastructure/index.js';
 
@@ -310,6 +313,36 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     assert.deepEqual((await stored()).map((row) => row.id), ['d', 'e', 'f'], 'every sign-up of the address is erased');
   });
 
+  test('the migration lets whoever runs the store or the organisation go on deleting, and nobody else', async () => {
+    const READ = 'store.messages.read';
+    const MANAGE = 'store.messages.manage';
+    const roles = {
+      administrator: [READ, 'store.staff.manage'],
+      owner: ['organization.users.manage', READ],
+      reader: ['store.read', READ],
+      runsWithoutMessages: ['store.staff.manage'],
+      hasItAlready: [READ, 'store.staff.manage', MANAGE],
+    };
+    await pool.query("DELETE FROM roles WHERE organization_id = 'org_messages'");
+    for (const [name, permissions] of Object.entries(roles)) {
+      await pool.query('INSERT INTO roles (id, organization_id, name, permissions) VALUES (?,?,?,?)', [
+        `messages_${name}`, 'org_messages', name, JSON.stringify(permissions),
+      ]);
+    }
+    const sql = readFileSync(`${ROOT}/migrations/0019_contact_messages_manage.sql`, 'utf8').replace(/^--.*$/gm, '');
+    for (const statement of sql.split(';').filter((part) => part.trim())) await pool.query(statement);
+
+    const [rows] = await pool.query("SELECT name, permissions FROM roles WHERE organization_id = 'org_messages'");
+    const after = Object.fromEntries(
+      rows.map((row) => [row.name, typeof row.permissions === 'string' ? JSON.parse(row.permissions) : row.permissions]),
+    );
+    assert.deepEqual(after, {
+      ...roles,
+      administrator: [...roles.administrator, MANAGE],
+      owner: [...roles.owner, MANAGE],
+    });
+  });
+
   test('the export is this store’s, in pieces, safe in a spreadsheet and recorded first', async () => {
     const many = Array.from({ length: 1201 }, (_, n) => [
       `s${n}`, 'store_1', n === 0 ? '=cmd|x@y.test' : `p${n}@x.test`, 'x', 'subscribed', n === 1 ? '/a,"b"' : null, 1,
@@ -340,4 +373,24 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     const unrecorded = new SqlSubscribers(query, { recordTimeline: async () => { throw new Error('full'); } });
     await assert.rejects(inStore('store_1', () => unrecorded.export(storefrontContext('store_1'), 'en')), /full/);
   });
+});
+
+test('deleting and exporting need more than reading, and no ready-made role has either', () => {
+  const needs = Object.fromEntries(
+    messagesController({}, {}).routes.map((route) => [`${route.method} ${route.path}`, route.permission]),
+  );
+  assert.deepEqual(needs, {
+    'GET /contact-messages/unread': 'store.messages.read',
+    'GET /contact-messages/subscribers/last-export': 'store.messages.read',
+    'GET /contact-messages/subscribers.csv': 'store.messages.manage',
+    'DELETE /contact-messages/:id': 'store.messages.manage',
+    'PATCH /contact-messages/:id': 'store.messages.read',
+  });
+  assert.equal(contactMessageResource.permissions.write, 'store.messages.manage');
+  assert.equal(contactMessageResource.permissions.delete, 'store.messages.manage');
+
+  for (const role of READY_MADE_ROLES) {
+    assert.ok(!role.permissions.some((key) => key.startsWith('store.messages')), role.name);
+  }
+  assert.deepEqual(narrowByPartnerRole('member', ['store.messages.read', 'store.messages.manage']), ['store.messages.read']);
 });

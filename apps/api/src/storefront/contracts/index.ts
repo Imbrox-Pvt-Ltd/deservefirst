@@ -65,12 +65,11 @@ export const contactMessageResource: ResourceDefinition = {
   permissions: {
     read: 'store.messages.read',
     /**
-     * One permission for all three: whoever answers the messages also marks
-     * them and removes them. Spam can be marked instead of removed, so it can
-     * be found again when somebody says "but I did write to you".
+     * Erasing what a visitor wrote is not reading it. Marking a message read or
+     * as spam is part of reading: it can be undone, and has a route of its own.
      */
-    write: 'store.messages.read',
-    delete: 'store.messages.read',
+    write: 'store.messages.manage',
+    delete: 'store.messages.manage',
   },
 };
 

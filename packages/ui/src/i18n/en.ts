@@ -240,6 +240,7 @@ export const EN: Catalogue = {
   'messages.failed': 'That change could not be saved. Try again.',
   'messages.gone': 'This message has already been deleted.',
   // Addresses left in a theme's sign-up form
+  'permission.store.messages.manage': 'Delete messages and export subscribers',
   'subscribers.title': 'Subscribers',
   'subscribers.singular': 'subscriber',
   'subscribers.plural': 'subscribers',

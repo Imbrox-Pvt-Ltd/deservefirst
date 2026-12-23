@@ -2469,6 +2469,7 @@ export const FR: Catalogue = {
   'messages.failed': 'Cette modification n’a pas pu être enregistrée. Réessayez.',
   'messages.gone': 'Ce message a déjà été supprimé.',
   // Adresses laissées dans le formulaire d’inscription d’un thème
+  'permission.store.messages.manage': 'Supprimer les messages et exporter les abonnés',
   'subscribers.title': 'Abonnés',
   'subscribers.singular': 'abonné',
   'subscribers.plural': 'abonnés',
