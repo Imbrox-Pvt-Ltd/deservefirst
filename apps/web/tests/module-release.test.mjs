@@ -93,7 +93,9 @@ test('every sentence an impact can need exists in both languages', () => {
   }
 });
 
-test('a failed read reaches the screen as an error, not as an empty list', () => {
-  const page = readFileSync(new URL('../app/platform/modules/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /catch \(error\) \{\s*return \(\s*<PlatformLoadError/);
+test('a failed read reaches every operator screen as an error, not as an empty list', () => {
+  for (const screen of ['modules', 'apps', 'reviews', 'explorer']) {
+    const page = readFileSync(new URL(`../app/platform/${screen}/page.tsx`, import.meta.url), 'utf8');
+    assert.match(page, /catch \(error\) \{\s*return \(\s*<PlatformLoadError/, screen);
+  }
 });

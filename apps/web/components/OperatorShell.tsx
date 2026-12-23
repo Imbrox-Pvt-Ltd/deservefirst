@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
@@ -36,6 +36,8 @@ import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
  * the value is, and no detector has to be told about it.
  */
 const platformStoreName = (platformName: string) => `${platformName} platform`;
+
+const SEARCH_PATH = '/platform/search';
 
 /**
  * The rail's rows. The permission is what the frame's model asks for; the layout
@@ -67,6 +69,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
 function OperatorFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const leave = useLeave();
   const t = useTranslate();
   const go = (path: string) => leave(() => router.push(path));
@@ -86,7 +89,12 @@ function OperatorFrame({ children }: { children: ReactNode }) {
       store={{ handle: 'platform', name: platformStoreName(branding.platformName) }}
       stores={[]}
       onNavigate={go}
-      onSearch={() => {}}
+      // Only what the search page answers: a list's own `query` is its filter.
+      searchTerm={pathname === SEARCH_PATH ? (searchParams.get('query') ?? '') : ''}
+      onSearch={(term) => {
+        const query = term.trim();
+        if (query) go(`${SEARCH_PATH}?query=${encodeURIComponent(query)}`);
+      }}
       onSwitchStore={() => {}}
       onSignOut={() => leave(() => void signOut())}
     >

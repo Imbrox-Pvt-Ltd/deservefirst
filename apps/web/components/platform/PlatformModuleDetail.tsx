@@ -39,10 +39,12 @@ import {
   type ReleaseFailure,
   type StorePage,
 } from '../../app/actions/platform-modules';
+import type { ModuleHistoryResult } from '../../app/actions/platform-module-history';
 import { releaseImpact } from '../../lib/module-release';
 import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
 import { reachText } from '../PlatformModules';
 import { ImpactText } from './ImpactText';
+import { ModuleHistory } from './ModuleHistory';
 import { ModuleStorePicker, useModuleStores } from './ModuleStorePicker';
 import { ReleaseStateBadge } from './ReleaseStateBadge';
 import { ReleaseStateChooser } from './ReleaseStateChooser';
@@ -66,12 +68,17 @@ export function PlatformModuleDetail({
   modules,
   stores,
   storesError,
+  history,
+  locale,
 }: {
   readonly module: PlatformModuleStateDto;
   readonly modules: readonly PlatformModuleStateDto[];
   /** Null when the list could not be loaded; `storesError` then says why. */
   readonly stores: StorePage | null;
   readonly storesError: ReleaseFailure | null;
+  readonly history: ModuleHistoryResult;
+  /** The reader's BCP-47 locale, for the history's dates. */
+  readonly locale: string;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -286,6 +293,15 @@ export function PlatformModuleDetail({
               />
             </BlockStack>
           </Card>
+
+          {/* Started again when the newest entry changes, which is how a save
+              made on this page appears in it. */}
+          <ModuleHistory
+            key={history.ok ? (history.entries[0]?.id ?? 'empty') : 'failed'}
+            moduleId={module.moduleId}
+            first={history}
+            locale={locale}
+          />
         </BlockStack>
       </Page>
 

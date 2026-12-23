@@ -10,6 +10,10 @@
  * app — the rail, which calls the router — never fires that event, so the shell
  * sends those moves through `leave` and the question is asked here.
  *
+ * Back and Forward can be either. Between two documents they are the browser's
+ * again; between two screens of this one, only the Navigation API can hold them.
+ * A browser without it still guards every other way out.
+ *
  * The provider lives in the shell because the rail does. A screen says whether
  * it is dirty; it does not have to know what it is being left for.
  * Layer: web.
@@ -32,6 +36,15 @@ interface Guard {
   readonly setDirty: (dirty: boolean) => void;
   /** Runs `go` now, or after the operator agrees to lose the change. */
   readonly leave: (go: () => void) => void;
+}
+
+/** The part of the Navigation API used here; the compiler's DOM types predate it. */
+interface TraverseEvent extends Event {
+  readonly navigationType: string;
+  readonly destination: { readonly key: string; readonly sameDocument: boolean };
+}
+interface NavigationLike extends EventTarget {
+  traverseTo(key: string): unknown;
 }
 
 const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => go() });
@@ -57,6 +70,21 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  useEffect(() => {
+    const { navigation } = window as unknown as { readonly navigation?: NavigationLike };
+    if (!navigation) return;
+    const onNavigate = (raw: Event) => {
+      const event = raw as TraverseEvent;
+      if (!dirty.current || !event.cancelable) return;
+      if (event.navigationType !== 'traverse' || !event.destination.sameDocument) return;
+      event.preventDefault();
+      const { key } = event.destination;
+      setWaiting({ go: () => void navigation.traverseTo(key) });
+    };
+    navigation.addEventListener('navigate', onNavigate);
+    return () => navigation.removeEventListener('navigate', onNavigate);
   }, []);
 
   return (

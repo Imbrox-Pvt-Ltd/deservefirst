@@ -1,11 +1,13 @@
 /**
  * Web · app/platform/explorer/page.tsx
  * The API explorer, on the operator surface.
+ * A failed read is an error here, never an explorer with nothing in it.
  * Layer: web.
  */
 
 import { ApiExplorer, type ApiOperation } from '../../../components/ApiExplorer';
-import { apiFetch } from '../../../lib/api';
+import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { apiFetch, refusal } from '../../../lib/api';
 
 interface OpenApiDocument {
   readonly paths: Record<string, Record<string, {
@@ -16,7 +18,7 @@ interface OpenApiDocument {
 }
 
 export default async function ApiExplorerPage() {
-  let operations: ApiOperation[] = [];
+  let operations: ApiOperation[];
 
   try {
     // The generated document, served by the API rather than re-derived here —
@@ -33,8 +35,14 @@ export default async function ApiExplorerPage() {
         tag: operation.tags?.[0] ?? 'platform',
       })),
     );
-  } catch {
-    operations = [];
+  } catch (error) {
+    return (
+      <PlatformLoadError
+        titleKey="page.apiExplorer"
+        resourceKey="platform.resource.reference"
+        error={refusal(error)}
+      />
+    );
   }
 
   return <ApiExplorer operations={operations} />;
