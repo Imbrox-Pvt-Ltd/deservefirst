@@ -8,11 +8,12 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { entry, props } from './entry-form.mjs';
-import { act, all, element, mount, one, source, window } from './mount.mjs';
+import { definition, entry, props } from './entry-form.mjs';
+import { act, all, api, element, mount, one, source, window } from './mount.mjs';
 
 const { MetaobjectEntryForm } = source('components/MetaobjectEntryForm.tsx');
 const { DraftsOf } = source('components/platform/DeviceDraft.tsx');
+const { markOf } = source('lib/device-drafts.ts');
 
 let kept;
 const open = async (more = {}) => {
@@ -71,4 +72,37 @@ test('an entry published meanwhile offers its author the words to copy, never to
   assert.equal(navigator.clipboard.text, 'Anna\n\nPaints');
   assert.equal(name().value, 'Ann');
   await leave();
+});
+
+test('a reference put back is not called deleted, and has its name once saved', async () => {
+  const chef = { key: 'chef', name: 'Chef', type: 'metaobject_reference', contentTypeId: 'd', required: false, description: null };
+  const more = { definition: { ...definition, fields: [...definition.fields, chef] } };
+  const said = () => all('Text').map(({ children }) => children);
+  await crash();
+  // As a choice from the picker is kept: its id and nothing else.
+  for (const [key, text] of kept) {
+    const draft = JSON.parse(text);
+    draft.fields['values.chef'] = { was: markOf(null), now: 'bob' };
+    kept.set(key, JSON.stringify(draft));
+  }
+  api(({ method, body }) => (method === 'GET'
+    ? { definition: more.definition, entry, entries: [{ id: 'bob', name: 'Bob', status: 'published' }], files: [], records: [] }
+    : { ...entry, ...body, version: 4 }));
+  const leave = await open(more);
+  await act(() => button('unsaved.device.restore').onClick());
+  assert.ok(said().includes('customField.entry.nameToCome'));
+  assert.ok(!said().includes('customField.entry.gone'));
+  await act(() => one('ContextualSaveBar').saveAction.onAction());
+  assert.ok(said().includes('Bob'));
+  await leave();
+});
+
+test('a field that was emptied is kept as emptied', () => {
+  const { entryParts, withEntryParts } = source('lib/entry-draft.ts');
+  const saved = { values: { bio: 'B', name: 'Ann' }, listing: { title: '' }, handle: 'ann' };
+  const parts = entryParts({ ...saved, values: { name: 'Ann' } }, ['name', 'bio']);
+  assert.equal(parts['values.bio'], null);
+  assert.deepEqual(withEntryParts(saved, { 'values.bio': null, 'listing.title': 'T' }), {
+    values: { name: 'Ann' }, listing: { title: 'T' }, handle: 'ann',
+  });
 });

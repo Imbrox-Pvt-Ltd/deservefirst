@@ -4225,6 +4225,7 @@ export const FR: Catalogue = {
   'customField.file.unknown': 'Un fichier supprimé, ou que vous ne pouvez pas voir.',
   'customField.entry.noType':
     'Choisissez d’abord le type de contenu de ce champ, sur la page du type de contenu.',
+  'customField.entry.nameToCome': 'Choisi précédemment. Son nom s’affichera après l’enregistrement.',
   'customField.entry.gone': 'Un contenu supprimé',
   'customField.entry.up': 'Monter {name}',
   'customField.entry.down': 'Descendre {name}',

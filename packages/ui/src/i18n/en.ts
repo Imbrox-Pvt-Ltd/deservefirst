@@ -4416,6 +4416,7 @@ export const EN: Catalogue = {
   'customField.file.unknown': 'A file that was deleted, or that you cannot see.',
   'customField.entry.noType':
     'Choose this field’s content type first, on the content type’s own page.',
+  'customField.entry.nameToCome': 'Chosen earlier. Its name appears once you save.',
   'customField.entry.gone': 'Something that was deleted',
   'customField.entry.up': 'Move {name} up',
   'customField.entry.down': 'Move {name} down',

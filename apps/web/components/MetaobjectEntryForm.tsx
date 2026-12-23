@@ -33,7 +33,7 @@ import {
   type EntryNames, type FieldValues,
 } from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
-import { entryParts, valuePart, withEntryParts } from '../lib/entry-draft';
+import { entryParts, namesToCome, valuePart, withEntryParts } from '../lib/entry-draft';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -119,6 +119,8 @@ export function MetaobjectEntryForm({
   const [kept, setKept] = useState<readonly string[]>([]);
   /** Published by somebody else while this person, who may not publish, was writing. */
   const [wentLive, setWentLive] = useState(false);
+  /** Something put back is shown without its name until the API has said it. */
+  const [unnamed, setUnnamed] = useState(false);
   const [redirect, setRedirect] = useState(true);
   const [hiding, setHiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -142,7 +144,15 @@ export function MetaobjectEntryForm({
     ...parts,
     rich,
     locked: !may.manage,
-    onRestore: (typed) => setForm((current) => withEntryParts(current, typed)),
+    onRestore: (typed) => {
+      setForm((current) => withEntryParts(current, typed));
+      const toCome = namesToCome(definition.fields, typed, (id) => entryNames.has(id) || fileNames.has(id), t('customField.entry.nameToCome'));
+      if (toCome.entries.length + toCome.files.length === 0) return;
+      setUnnamed(true);
+      setNames((current) => ({
+        ...current, entries: [...current.entries, ...toCome.entries], files: [...current.files, ...toCome.files],
+      }));
+    },
   });
   const leave = useLeave();
   const set = (patch: Partial<EntryForm>) => setForm((current) => ({ ...current, ...patch }));
@@ -160,6 +170,13 @@ export function MetaobjectEntryForm({
     return typeof value === 'string' ? plainText(value) : '';
   };
   const title = wordsOf(settings.seoTitleKey) || wordsOf(definition.displayNameKey) || record?.displayName || '';
+
+  const readNames = async (id: string) => {
+    const now = await attempt(() => readEntryNames(id));
+    if (!now.data) return;
+    setNames(now.data);
+    setUnnamed(false);
+  };
 
   const save = () => {
     setHiding(false);
@@ -208,6 +225,7 @@ export function MetaobjectEntryForm({
       const shows = saved.visibility.state === 'visible';
       if (!shows) after.dropLink();
       void after.refresh(record.id, shows && (!live || moved));
+      if (unnamed) await readNames(record.id);
     });
   };
 
@@ -255,8 +273,7 @@ export function MetaobjectEntryForm({
         contentWasEdited();
         void after.refresh(record!.id, false);
         // What came back may point at things this screen has no name for.
-        const now = await attempt(() => readEntryNames(record!.id));
-        if (now.data) setNames(now.data);
+        await readNames(record!.id);
       }),
     );
 

@@ -224,7 +224,7 @@ test('somebody who manages types and may not publish leaves alone what visitors 
   const role = await ok(owner, 'POST', '/auth/organization/roles', {
     name: `Types ${run}`, permissions: ['store.read', 'content.read', 'content.manage', 'content.definitions.manage'],
   });
-  const people = { ask: (method, path, body, call) => ok(call, method, path, body), storeId: HERE, run, as: 'types' };
+  const people = { ask: (method, path, body, call) => ok(call, method, path, body), storeId: HERE, run, as: 'types', everywhere: true };
   const manager = await signIn((await inviteWith(owner, role.id, people)).email, HERE);
 
   const field = (key, more = {}) => ({ key, name: key, type: 'single_line_text', ...more });
