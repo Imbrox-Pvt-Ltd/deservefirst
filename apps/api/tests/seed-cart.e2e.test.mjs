@@ -110,7 +110,8 @@ before(async () => {
       if (productPath) {
         const page = await request(productPath);
         formId = /name="id"\s+value="([^"]+)"/.exec(page.text)?.[1] ?? null;
-        productTitle = /<title>([^<]*)<\/title>/.exec(page.text)?.[1]?.trim() || null;
+        // A theme may write the store's name after the product's.
+        productTitle = /<title>([^<]*)<\/title>/.exec(page.text)?.[1]?.split(' – ')[0].trim() || null;
       }
     }
   } catch {

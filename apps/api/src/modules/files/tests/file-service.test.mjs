@@ -9,8 +9,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FileDelivery, FileService, createServingGate } from '../../../../dist/modules/files/application/index.js';
+import { FileDelivery, FileService, createServingGate, withCurrentVersions } from '../../../../dist/modules/files/application/index.js';
 import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
+import { fileIdOfKey } from '../../../../dist/modules/files/domain/index.js';
 
 const png = (width, height, tail = '') => {
   const head = Buffer.alloc(33);
@@ -49,7 +50,7 @@ function setup({ quota = null, usage = [] } = {}) {
       return true;
     },
     async softDelete(id) { rows.delete(id); },
-    async list({ keys } = {}) { return [...rows.values()].filter((row) => !keys?.in || keys.in.includes(row.storageKey)); },
+    async list({ ids } = {}) { return [...rows.values()].filter((row) => !ids?.in || ids.in.includes(row.id)); },
     async totalBytes() { return [...rows.values()].reduce((sum, row) => sum + row.sizeBytes, 0); },
   };
   const service = new FileService('s1', files, storage,
@@ -100,17 +101,14 @@ test('a replacement of another type, or one that lost a race, changes nothing', 
   assert.equal(held(), original);
 });
 
-test('renaming moves the bytes, and undoes the move if the row does not follow', async () => {
-  const { service, objects, files } = setup();
+test('a rename changes the name and nothing an address depends on', async () => {
+  const { service, objects } = setup();
   const file = await service.upload({ name: 'a.png', body: png(1, 1) });
-  files.raced = true;
-  await assert.rejects(service.describe(file.id, { name: 'b' }), (error) => error.status === 409);
-  assert.deepEqual([...objects.keys()], [file.storageKey]);
-  files.raced = false;
   const renamed = await service.describe(file.id, { name: 'b' }, 1);
   assert.equal(renamed.name, 'b.png');
-  assert.deepEqual([...objects.keys()], ['files/id-1-b.png']);
-  assert.match(renamed.url, /id-1-b\.png/);
+  assert.equal(renamed.url, file.url);
+  assert.deepEqual([...objects.keys()], [file.storageKey]);
+  await assert.rejects(service.describe(file.id, { name: 'c' }, 1), (error) => error.status === 409);
 });
 
 test('the quota counts what a replacement gives back', async () => {
@@ -149,7 +147,7 @@ function delivering(engine, focal = null, gate = async () => 'open') {
   const { storage, objects } = setup();
   objects.set('files/a.png', png(100, 50));
   objects.set('files/a.svg', Buffer.from('<svg/>'));
-  return new FileDelivery(storage, engine, async () => focal, gate);
+  return new FileDelivery(storage, engine, async () => (focal ? { focalPoint: focal, mimeType: 'image/png', storageKey: 'files/a.png' } : null), gate);
 }
 
 test('every file is served as inert bytes', async () => {
@@ -226,6 +224,34 @@ test('a flood of sizes is bounded, and the overflow still gets a picture', async
   assert.equal(most, 2);
   assert.ok(answers.every((answer) => answer.status === 200));
   assert.ok(answers.some((answer) => answer.body.length === 33), 'the overflow is the original');
+});
+
+test('an address answers under any name, by the id in it, for this store only', async () => {
+  const id = 'aaaaaaaa-1111-4111-8111-111111111111';
+  const objects = new Map([[`files/${id}-new.png`, png(7, 7)]]);
+  const asked = [];
+  const delivery = new FileDelivery({ get: async (_store, key) => objects.get(key) ?? null }, null, async (store, key) => {
+    asked.push(key);
+    return store === 's1' && fileIdOfKey(key) === id ? { storageKey: `files/${id}-new.png`, mimeType: 'image/png' } : null;
+  }, async () => 'open');
+  assert.equal((await deliver(delivery, { key: `files/${id}-new.png` })).status, 200);
+  assert.equal(asked.length, 0, 'the ordinary case asks the database nothing');
+  const old = await deliver(delivery, { key: `files/${id}-old.png` });
+  assert.deepEqual([old.status, old.body.equals(png(7, 7))], [200, true]);
+  assert.equal((await deliver(delivery, { key: `files/${id}-old.png`, storeId: 's2' })).status, 404);
+});
+
+test('a page names the version each file has now, and nothing else in it changes', async () => {
+  const [one, two] = [1, 2].map((n) => `aaaaaaaa-1111-4111-8111-11111111111${n}`);
+  const link = (store, id, version) => `http://x/files/${store}/files/${id}-a.png${version}`;
+  const page = (version) =>
+    `<img src="${link('s1', one, version)}&amp;width=9">${link('s1', two, '?v=0000000000000000')}${link('s2', one, '?v=0000000000000000')}${link('s1', one, '')}`;
+  const asked = [];
+  const current = async (ids) => { asked.push(ids); return new Map([[one, 'ffffffffffffffff']]); };
+  assert.equal(await withCurrentVersions(page('?v=0000000000000000'), 's1', current), page('?v=ffffffffffffffff'));
+  assert.deepEqual(asked, [[one, two]]);
+  await withCurrentVersions('<p>no files</p>', 's1', current);
+  assert.equal(asked.length, 1, 'a page without files asks nothing');
 });
 
 test('a closed gate answers before storage is asked, and is never cached', async () => {

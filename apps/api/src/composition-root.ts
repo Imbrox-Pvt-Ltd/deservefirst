@@ -292,11 +292,20 @@ import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
-import { FileDelivery, FileService, createServingGate, type UsageSource } from './modules/files/application';
+import {
+  FileDelivery,
+  FileService,
+  createServingGate,
+  withCurrentVersions,
+  type UsageSource,
+} from './modules/files/application';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
   S3StorageProvider,
+  DiskSpool,
+  PREFERENCES_USAGE,
   SqlFileUsageSource,
   SqlFileRepository,
   createImageEngine,
@@ -637,6 +646,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     publicFileUrl(storageConfig, storeId, key, version);
   /** Filled once the modules and the theme store exist; read per request. */
   const fileUsageSources: UsageSource[] = [];
+  const uploadLimits = {
+    maxBytes: MAX_FILE_BYTES,
+    maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
+  };
+  const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -646,6 +660,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       {
         usage: fileUsageSources,
         quota: async () => storageConfig.quotaBytes ?? null,
+        limits: uploadLimits,
+        spool: uploadSpool,
         emit: async (type, payload) => {
           await events.emit(type, payload as never);
         },
@@ -805,8 +821,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const fileDelivery = new FileDelivery(
     storageProvider,
     createImageEngine(),
-    async (storeId, key) =>
-      (await new SqlFileRepository(executor, storeId, dialect).getByKey(key))?.focalPoint ?? null,
+    (storeId, key) => new SqlFileRepository(executor, storeId, dialect).getByAddress(key),
     createServingGate({
       enabledPlatformWide: () => moduleState.isEnabledPlatformWide('files'),
       enabledForStore: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'files'),
@@ -1356,7 +1371,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const file = await new SqlFileRepository(executor, storeId, dialect).get(fileId);
         if (!file || !file.mimeType.startsWith('image/')) return null;
         return {
-          url: storageUrlFor(storeId as StoreId, file.storageKey),
+          url: storageUrlFor(storeId as StoreId, file.storageKey, file.contentVersion),
           alt: file.alt,
           width: file.width,
           height: file.height,
@@ -1818,7 +1833,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ...usageSpecsFrom(
       registry.enabled().flatMap((entry) => entry.manifest.entities ?? []),
       registry.resources().map((entry) => entry.item),
-    ).map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
+    )
+      .concat(PREFERENCES_USAGE)
+      .map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
     new ThemeFileUsageSource(
       executor,
       dialect,
@@ -2507,6 +2524,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
+      currentFiles: (storeId, text) =>
+        withCurrentVersions(text, storeId, async (ids) => {
+          const files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
+          return new Map(files.flatMap((file) => (file.contentVersion ? [[file.id, file.contentVersion]] : [])));
+        }),
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
       /**
@@ -3225,6 +3247,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       filesController({
         fileServiceFor: makeFileService,
         resizesImages: fileDelivery.resizes,
+        limits: uploadLimits,
+        spool: uploadSpool,
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>

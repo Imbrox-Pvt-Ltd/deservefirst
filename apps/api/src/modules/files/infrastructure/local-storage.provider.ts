@@ -16,12 +16,13 @@
  */
 
 import { createHmac, randomUUID } from 'node:crypto';
-import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import type { Readable } from 'node:stream';
 
 import type { StoreId } from '@deservefirst/contracts';
 
-import type { StorageProvider, StoredObject } from '../../../core/adapters';
+import type { ByteRange, LocalFile, StorageProvider, StoredObject } from '../../../core/adapters';
 import { publicFileUrl, type StorageConfig } from '../config';
 import { ObjectPathError, objectPathFor } from '../domain';
 
@@ -72,20 +73,7 @@ export class LocalStorageProvider implements StorageProvider {
     body: Buffer,
     contentType: string,
   ): Promise<StoredObject> {
-    const full = this.pathFor(storeId, path);
-    await mkdir(dirname(full), { recursive: true });
-    if (!(await this.holds(storeId, dirname(full)))) throw new ObjectPathError();
-    // Beside, then renamed over: a reader during a replacement gets the old
-    // picture or the new one, never the first half of either.
-    const partial = `${full}.${randomUUID()}.partial`;
-    try {
-      await writeFile(partial, body);
-      await rename(partial, full);
-    } catch (error) {
-      await rm(partial, { force: true });
-      throw error;
-    }
-
+    await this.place(storeId, path, (partial) => writeFile(partial, body));
     return {
       key: path,
       size: body.byteLength,
@@ -94,10 +82,60 @@ export class LocalStorageProvider implements StorageProvider {
     };
   }
 
+  /**
+   * Beside, then renamed over: a reader during a replacement gets the old
+   * picture or the new one, never the first half of either.
+   */
+  private async place(storeId: StoreId, path: string, write: (partial: string) => Promise<void>): Promise<void> {
+    const full = this.pathFor(storeId, path);
+    await mkdir(dirname(full), { recursive: true });
+    if (!(await this.holds(storeId, dirname(full)))) throw new ObjectPathError();
+    const partial = `${full}.${randomUUID()}.partial`;
+    try {
+      await write(partial);
+      await rename(partial, full);
+    } catch (error) {
+      await rm(partial, { force: true });
+      throw error;
+    }
+  }
+
+  async putFile(storeId: StoreId, path: string, file: LocalFile): Promise<void> {
+    await this.place(storeId, path, async (partial) => {
+      try {
+        await rename(file.path, partial);
+      } catch (error) {
+        // Waiting on another disk, so it has to be copied across.
+        if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+        await copyFile(file.path, partial);
+      }
+    });
+  }
+
+  async sizeOf(storeId: StoreId, path: string): Promise<number | null> {
+    return this.ifThere(storeId, path, async (full) => {
+      const found = await stat(full);
+      return found.isFile() ? found.size : null;
+    });
+  }
+
+  async read(storeId: StoreId, path: string, { start, end }: ByteRange): Promise<Readable | null> {
+    // Opened first, so an absent file is an answer here and not an error later.
+    return this.ifThere(storeId, path, async (full) => (await open(full)).createReadStream({ start, end }));
+  }
+
   async get(storeId: StoreId, path: string): Promise<Buffer | null> {
+    return this.ifThere(storeId, path, (full) => readFile(full));
+  }
+
+  private async ifThere<T>(
+    storeId: StoreId,
+    path: string,
+    use: (full: string) => Promise<T | null>,
+  ): Promise<T | null> {
     try {
       const full = this.pathFor(storeId, path);
-      return (await this.holds(storeId, full)) ? await readFile(full) : null;
+      return (await this.holds(storeId, full)) ? await use(full) : null;
     } catch (error) {
       // Absent is an answer, not a failure — a deleted file being read by a
       // stale page should 404, not 500.

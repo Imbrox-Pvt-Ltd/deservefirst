@@ -14,7 +14,11 @@
  * Layer: config.
  */
 
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { resolveFromInstall } from '../../../core/install-root';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from '../domain/file';
 
 export interface StorageConfig {
   /** Which registered provider to use. Unknown names fail at boot, loudly. */
@@ -33,6 +37,10 @@ export interface StorageConfig {
   readonly sessionToken?: string | null;
   /** The most one store may keep, in bytes. Null is no limit. */
   readonly quotaBytes?: number | null;
+  /** The most one video may be, in bytes. */
+  readonly maxVideoBytes?: number;
+  /** Where a large upload waits until it is accepted. */
+  readonly spoolDir?: string;
   /** Origin that serves the bytes; the API itself in development. */
   readonly publicBaseUrl: string;
 }
@@ -50,6 +58,13 @@ export function storageConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Stor
     throw new Error('STORAGE_QUOTA_BYTES must be a whole number of bytes.');
   }
 
+  const video = env.STORAGE_MAX_VIDEO_BYTES?.trim() ?? '';
+  // The size column is a signed 32-bit number, and that is the ceiling.
+  const maxVideoBytes = video === '' ? DEFAULT_MAX_VIDEO_BYTES : Number(video);
+  if (!Number.isInteger(maxVideoBytes) || maxVideoBytes < MAX_FILE_BYTES || maxVideoBytes > 2 ** 31 - 1) {
+    throw new Error(`STORAGE_MAX_VIDEO_BYTES must be a whole number from ${MAX_FILE_BYTES} to ${2 ** 31 - 1}.`);
+  }
+
   return {
     provider: env.STORAGE_PROVIDER ?? 'local',
     // An absolute root is taken as given: somebody who wrote one meant it.
@@ -61,6 +76,8 @@ export function storageConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Stor
     accessKeyId: env.STORAGE_ACCESS_KEY_ID || null,
     secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY || null,
     sessionToken: env.STORAGE_SESSION_TOKEN || null,
+    maxVideoBytes,
+    spoolDir: env.STORAGE_SPOOL_DIR ? resolveFromInstall(env.STORAGE_SPOOL_DIR) : join(tmpdir(), 'deservefirst-uploads'),
     quotaBytes: quota === '' ? null : Number(quota),
     // Defaults to the API's own origin, which is what serves files in
     // development. Production points this at whatever fronts the bucket.

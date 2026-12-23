@@ -103,23 +103,20 @@
   },
   "forms": {
     "name": "Nom",
-    "email": "Adresse e-mail",
+    "email": "Adresse courriel",
     "message": "Message",
     "optional": "(facultatif)",
     "error_heading": "Veuillez vérifier les points suivants :",
     "errors": {
-      "email": "Saisissez une adresse e-mail valide.",
-      "author": "Saisissez votre nom.",
-      "body": "Rédigez un message.",
       "in_field": "{{ field }} : {{ message }}"
     },
     "contact": {
       "submit": "Envoyer le message",
-      "success": "Votre message a été envoyé. Nous vous répondrons par e-mail."
+      "success": "Votre message a été envoyé. Nous vous répondrons par courriel."
     }
   },
   "newsletter": {
-    "heading": "Recevez les nouveaux articles par e-mail",
+    "heading": "Recevez les nouveaux articles par courriel",
     "text": "Laissez votre adresse et nous vous écrirons dès qu’il y a du nouveau.",
     "placeholder": "vous@exemple.com",
     "submit": "S’abonner",

@@ -13,9 +13,15 @@
  * the key id, and this message travels to a browser. Layer: infrastructure.
  */
 
+import { createReadStream } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 import type { StoreId } from '@deservefirst/contracts';
 
-import type { StorageProvider, StoredObject } from '../../../core/adapters';
+import type { ByteRange, LocalFile, StorageProvider, StoredObject } from '../../../core/adapters';
 import { publicFileUrl, type StorageConfig } from '../config';
 import { objectPathFor } from '../domain';
 import { presignedUrl, sha256Hex, signedHeadersFor, type SigningKeys } from './sigv4';
@@ -72,11 +78,12 @@ export class S3StorageProvider implements StorageProvider {
   }
 
   private async send(
-    method: 'GET' | 'PUT' | 'DELETE',
+    method: 'GET' | 'HEAD' | 'PUT' | 'DELETE',
     storeId: StoreId,
     path: string,
     body?: Buffer,
     headers: Readonly<Record<string, string>> = {},
+    signal: AbortSignal = AbortSignal.timeout(TIMEOUT_MS),
   ): Promise<Response> {
     const url = this.urlFor(storeId, path);
     const { host: _host, ...signed } = signedHeadersFor({
@@ -94,8 +101,66 @@ export class S3StorageProvider implements StorageProvider {
       ...(body ? { body: new Uint8Array(body) } : {}),
       // A redirect would carry a signature made for another address.
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
+  }
+
+  /**
+   * One signed PUT from disk. Through `node:http` because the length must be
+   * stated up front, which `fetch` will not do for a body it is given in pieces.
+   * Timed by silence rather than in all: how long a gigabyte takes is not known.
+   */
+  async putFile(storeId: StoreId, path: string, file: LocalFile, contentType: string): Promise<void> {
+    const url = this.urlFor(storeId, path);
+    const { host: _host, ...headers } = signedHeadersFor({
+      method: 'PUT',
+      url,
+      headers: { 'content-type': contentType },
+      payloadHash: file.sha256,
+      region: this.region,
+      keys: this.keys,
+      at: this.clock(),
+    });
+    const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+    const request = send(url, { method: 'PUT', headers: { ...headers, 'content-length': file.size } });
+    request.setTimeout(TIMEOUT_MS, () => request.destroy(new ObjectStoreError('save that file', 504)));
+    const answered = new Promise<number>((resolve, reject) => {
+      request.on('response', (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 502);
+      });
+      request.on('error', reject);
+    });
+    // A refusal can arrive, and close the connection, before the body is sent.
+    const [status] = await Promise.all([
+      answered,
+      pipeline(createReadStream(file.path), request).catch(() => undefined),
+    ]);
+    if (status < 200 || status > 299) throw new ObjectStoreError('save that file', status);
+  }
+
+  async sizeOf(storeId: StoreId, path: string): Promise<number | null> {
+    const response = await this.send('HEAD', storeId, path);
+    if (response.ok) return Number(response.headers.get('content-length') ?? 0);
+    if (response.status === 404) return null;
+    throw new ObjectStoreError('read that file', response.status);
+  }
+
+  async read(storeId: StoreId, path: string, { start, end }: ByteRange): Promise<Readable | null> {
+    // The clock stops at the first byte; a viewer may take an hour over the rest.
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), TIMEOUT_MS);
+    try {
+      const response = await this.send(
+        'GET', storeId, path, undefined, { range: `bytes=${start}-${end}` }, giveUp.signal,
+      );
+      if (response.ok && response.body) return Readable.fromWeb(response.body as never);
+      await response.body?.cancel();
+      if (response.status === 404) return null;
+      throw new ObjectStoreError('read that file', response.status);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async put(storeId: StoreId, path: string, body: Buffer, contentType: string): Promise<StoredObject> {

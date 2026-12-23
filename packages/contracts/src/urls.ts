@@ -203,9 +203,8 @@ export const storePaths = {
   articles: (h: string) => `${store(h)}/content/articles`,
   articleNew: (h: string) => `${store(h)}/content/articles/new`,
   article: (h: string, id: string) => `${store(h)}/content/articles/${id}`,
-  blogPost: (h: string, blogId: string, postId: string) =>
-    `${store(h)}/content/articles/${blogId}/posts/${postId}`,
   blogs: (h: string) => `${store(h)}/content/blogs`,
+  blog: (h: string, id: string) => `${store(h)}/content/blogs/${id}`,
   comments: (h: string) => `${store(h)}/content/comments`,
   menus: (h: string) => `${store(h)}/content/menus`,
   menuNew: (h: string) => `${store(h)}/content/menus/new`,
@@ -224,7 +223,7 @@ export const storePaths = {
   redirects: (h: string) => `${store(h)}/redirects`,
   preferences: (h: string) => `${store(h)}/preferences`,
   themes: (h: string) => `${store(h)}/themes`,
-  themeEditor: (h: string, id: string) => `${store(h)}/themes/${id}/editor`,
+  themeEditor: (h: string, id: string) => `${store(h)}/themes/editor?theme=${encodeURIComponent(id)}`,
   /** AI-agent sales channel (PLAN/01 §5). */
   agentic: (h: string) => `${store(h)}/apps/agentic`,
 

@@ -7,6 +7,8 @@
  * Layer: core.
  */
 
+import type { Readable } from 'node:stream';
+
 import type { StoreId } from '@deservefirst/contracts';
 
 // --- storage ---------------------------------------------------------------
@@ -18,10 +20,27 @@ export interface StoredObject {
   readonly url: string;
 }
 
+export interface LocalFile {
+  readonly path: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+export interface ByteRange {
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface StorageProvider {
   /** Keys are always store-prefixed; an unscoped root is a cross-tenant leak. */
   put(storeId: StoreId, path: string, body: Buffer, contentType: string): Promise<StoredObject>;
   get(storeId: StoreId, path: string): Promise<Buffer | null>;
+  /** Stores a file already on this machine, without holding it in memory. May move it. */
+  putFile(storeId: StoreId, path: string, file: LocalFile, contentType: string): Promise<void>;
+  /** How large an object is, or null when there is none. */
+  sizeOf(storeId: StoreId, path: string): Promise<number | null>;
+  /** Part of an object, both ends included, a piece at a time. */
+  read(storeId: StoreId, path: string, range: ByteRange): Promise<Readable | null>;
   delete(storeId: StoreId, path: string): Promise<void>;
   signedUrl(storeId: StoreId, path: string, expiresInSeconds: number): Promise<string>;
 }

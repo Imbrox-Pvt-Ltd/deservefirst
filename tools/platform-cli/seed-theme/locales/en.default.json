@@ -89,11 +89,7 @@
     "email": "Email",
     "message": "Message",
     "submit": "Send message",
-    "success": "Your message was sent. Thank you.",
-    "errors": {
-      "email": "Enter a valid email address.",
-      "body": "Write a message."
-    }
+    "success": "Your message was sent. Thank you."
   },
   "not_found": {
     "title": "This page does not exist",
