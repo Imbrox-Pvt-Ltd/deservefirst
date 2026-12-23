@@ -52,6 +52,17 @@ for.
 **An unknown field on an entry is rejected, not ignored.** Silently dropping a
 value the merchant typed is worse than telling them the field does not exist.
 
+## Comments and spam
+
+A comment is checked before it is stored, by local rules that add up points
+(`domain/spam-score.ts`). At the threshold it goes to Spam; otherwise the blog's
+policy decides. Nothing is refused or deleted for looking like spam, and a
+moderator sees the reasons.
+
+**A known difference from the reference:** it shows a "pending" state while a
+remote check runs. Ours finishes, or gives up after half a second, before the
+comment exists, so there is no such state.
+
 ## Not yet built
 
 The page editor, the definition builder, entry forms generated from a definition,

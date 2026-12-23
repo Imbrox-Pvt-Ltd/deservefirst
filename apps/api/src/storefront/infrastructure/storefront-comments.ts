@@ -31,6 +31,8 @@ export interface CommentSource {
     readonly body: string;
     readonly ipHash: string | null;
     readonly userAgent: string | null;
+    readonly trapped?: boolean;
+    readonly elapsedMs?: number | null;
   }): Promise<{ readonly status: string } | null>;
 }
 

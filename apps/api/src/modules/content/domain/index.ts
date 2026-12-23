@@ -9,4 +9,5 @@ export * from './content';
 export * from './menu';
 export * from './blog';
 export * from './comment';
+export * from './spam-score';
 export * from './policy';

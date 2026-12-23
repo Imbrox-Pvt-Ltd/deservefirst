@@ -15,7 +15,7 @@ import type {
   CommentService,
   CommentSubject,
 } from '../application/comment-service';
-import { ContentInvariantError } from '../domain';
+import { ContentInvariantError, SPAM_THRESHOLD } from '../domain';
 import { COMMENT_ACTIONS, isCommentAction, type BlogComment, type CommentAction } from '../domain/comment';
 
 export interface CommentServices {
@@ -77,6 +77,7 @@ export function commentController(services: CommentServices): ModuleController {
         return {
           ...toDto(comment),
           userAgent: comment.userAgent,
+          spam: comment.spam ? { ...comment.spam, threshold: SPAM_THRESHOLD } : null,
           postTitle: subject?.postTitle ?? null,
           blogTitle: subject?.blogTitle ?? null,
           postUrl:

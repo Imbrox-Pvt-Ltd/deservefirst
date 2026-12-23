@@ -2,9 +2,9 @@
  * Storefront · api/comment-post.ts
  * A visitor posting a comment to `/blogs/{blog}/{post}/comments`.
  *
- * The order is the defence, as it is for every other storefront form: the
- * budget, then admission (origin and honeypot), then the post, then the
- * fields, then the write. The parts of the handler this needs are passed in, so
+ * The order is the defence, as it is for every other storefront form:
+ * admission (origin and honeypot), then the post, then the fields, then the
+ * visitor's budget, then the write. The parts of the handler this needs are passed in, so
  * rendering, languages and the limiter are the storefront's own and not copies.
  * Layer: api.
  */
@@ -14,7 +14,9 @@ import { shopperMessage } from '../application/shopper-messages';
 import {
   admitSubmission,
   commentFieldsOf,
+  elapsedSince,
   formStateFor,
+  RENDERED_AT_FIELD,
   validateSubmission,
   type ArticleRow,
 } from '../domain';
@@ -46,16 +48,6 @@ export async function postComment(
   input: StorefrontRequestInput,
   steps: CommentPostSteps,
 ): Promise<StorefrontResponse> {
-  if (steps.limit) {
-    const decision = await steps.limit();
-    if (!decision.allowed) {
-      return steps.refuse(429, 'storefront.error.tooMany', {
-        'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
-        'cache-control': 'no-store',
-      });
-    }
-  }
-
   const fields = commentFieldsOf(input.form ?? {});
   const say = (key: string, values?: Record<string, string | number>) =>
     shopperMessage(steps.locale, `storefront.comment.${key}`, values);
@@ -88,9 +80,13 @@ export async function postComment(
     hasSession: false,
     tokenValid: false,
   });
-  if (!admitted.ok) {
-    // Answered exactly like a success, so a bot learns nothing.
-    if (admitted.reason === 'honeypot') return steps.done();
+  /**
+   * A filled honeypot is kept, in Spam, rather than thrown away: browsers fill
+   * hidden fields too, and a moderator can rescue what they can see. Whatever
+   * happens next is answered exactly like a success, so a bot learns nothing.
+   */
+  const trapped = !admitted.ok && admitted.reason === 'honeypot';
+  if (!admitted.ok && !trapped) {
     return failWith([{ field: 'form', message: say('refused') }]);
   }
 
@@ -106,7 +102,18 @@ export async function postComment(
     if (!refused.has(field)) return [];
     return [{ field, message: say(value === '' ? `${field}.required` : `${field}.invalid`) }];
   });
-  if (errors.length > 0) return failWith(errors);
+  if (errors.length > 0) return trapped ? steps.done() : failWith(errors);
+
+  // After the fields, so correcting a mistake never uses up the budget.
+  if (steps.limit) {
+    const decision = await steps.limit();
+    if (!decision.allowed) {
+      return steps.refuse(429, 'storefront.error.tooMany', {
+        'retry-after': String(Math.max(1, decision.retryAfterSeconds)),
+        'cache-control': 'no-store',
+      });
+    }
+  }
 
   try {
     const accepted = await steps.comments?.submit({
@@ -117,8 +124,10 @@ export async function postComment(
       body: fields.body ?? '',
       clientIp: input.clientIp ?? null,
       userAgent: input.userAgent ?? null,
+      trapped,
+      elapsedMs: elapsedSince(fields[RENDERED_AT_FIELD], Date.now()),
     });
-    if (!accepted) return failWith([{ field: 'form', message: say('closed') }]);
+    if (!accepted && !trapped) return failWith([{ field: 'form', message: say('closed') }]);
   } catch (error) {
     // Logged for us, and never shown: the message may name a table.
     // eslint-disable-next-line no-console

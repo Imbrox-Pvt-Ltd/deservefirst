@@ -14,6 +14,7 @@
  * Layer: engine.
  */
 
+import { RENDERED_AT_FIELD } from '../../domain/comment-form';
 import { HONEYPOT_FIELD } from '../../domain/form-submission';
 import { attributes, escapeHtml } from '../markup';
 import { asLiteral, parseTagArgs, type BlockOpening, type TagDefinition } from './types';
@@ -295,6 +296,10 @@ const formTag: TagDefinition = {
           ? `<input type="hidden" name="return_to" value="${escapeHtml(
               String(context.get('form_return_to') ?? '/'),
             )}">`
+          : '') +
+        // Not on a form handed back with errors: correcting one word is quick.
+        (isComment && !(await context.get('form.errors'))
+          ? `<input type="hidden" name="${RENDERED_AT_FIELD}" value="${Date.now()}">`
           : '') +
         /**
          * The honeypot, emitted by the tag rather than left to themes.

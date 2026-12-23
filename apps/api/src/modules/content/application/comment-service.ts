@@ -29,6 +29,7 @@ import {
   type PostCommentCountPort,
 } from '../contracts/comments';
 import { ContentNotFoundError } from './index';
+import { checkWithin, type SpamCheckPort } from './spam-check';
 
 export interface CommentRepository {
   findById(id: string): Promise<BlogComment | null>;
@@ -74,6 +75,10 @@ export interface CommentSubmission {
   /** Already hashed: a raw address never enters this module. */
   readonly ipHash: string | null;
   readonly userAgent: string | null;
+  /** The hidden field was filled in. */
+  readonly trapped?: boolean;
+  /** How long the visitor had the form, when that is known. */
+  readonly elapsedMs?: number | null;
 }
 
 export interface BulkModerationResult {
@@ -92,6 +97,7 @@ export class CommentService implements PostCommentCountPort {
     private readonly comments: CommentRepository,
     private readonly policies: CommentPolicyPort,
     private readonly toolkit: ToolkitPorts,
+    private readonly spam?: SpamCheckPort,
   ) {}
 
   async get(id: string): Promise<BlogComment> {
@@ -122,36 +128,55 @@ export class CommentService implements PostCommentCountPort {
     if (policy === 'disabled') return null;
 
     const at = this.toolkit.now();
-    const status = statusOnArrival(policy);
-    const comment: BlogComment = {
+    const draft: BlogComment = {
       id: this.toolkit.newId(),
       postId: input.postId,
       blogId: input.blogId,
       authorName: cleanCommentText(input.authorName).replace(/\s+/g, ' '),
       authorEmail: cleanCommentText(input.authorEmail),
       body: cleanCommentText(input.body),
-      status,
+      status: 'pending',
       ipHash: input.ipHash,
       userAgent: input.userAgent
         ? cleanCommentText(input.userAgent).slice(0, COMMENT_LIMITS.userAgent)
         : null,
+      spam: null,
       createdAt: at,
-      publishedAt: status === 'published' ? at : null,
+      publishedAt: null,
       version: 1,
     };
-    assertCommentValid(comment);
+    assertCommentValid(draft);
 
-    if (comment.ipHash) {
+    if (draft.ipHash) {
       const recent = await this.comments.recentFrom(
-        comment.postId,
-        comment.ipHash,
+        draft.postId,
+        draft.ipHash,
         new Date(at.getTime() - DUPLICATE_WINDOW_MS),
       );
       const twin = recent.find(
-        (entry) => entry.body === comment.body && entry.authorEmail === comment.authorEmail,
+        (entry) => entry.body === draft.body && entry.authorEmail === draft.authorEmail,
       );
       if (twin) return twin;
     }
+
+    const spam = this.spam
+      ? await checkWithin(this.spam, {
+          postId: draft.postId,
+          authorName: draft.authorName,
+          body: draft.body,
+          ipHash: draft.ipHash,
+          trapped: input.trapped ?? false,
+          elapsedMs: input.elapsedMs ?? null,
+          at,
+        })
+      : null;
+    const status = spam?.spam ? 'spam' : statusOnArrival(policy);
+    const comment: BlogComment = {
+      ...draft,
+      spam,
+      status,
+      publishedAt: status === 'published' ? at : null,
+    };
 
     await this.comments.insert(comment);
     await this.record(comment.id, 'Comment submitted', null, status);

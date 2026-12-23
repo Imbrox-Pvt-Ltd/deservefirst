@@ -157,6 +157,7 @@ import { ordersMetrics } from './modules/orders/api/orders.metrics';
 import { contentController } from './modules/content/api/content.controller';
 import { commentController } from './modules/content/api/comment.controller';
 import { CommentService } from './modules/content/application/comment-service';
+import { LocalSpamCheck } from './modules/content/application/spam-check';
 import { customersController } from './modules/customers/api/customers.controller';
 import { inventoryController } from './modules/inventory/api/inventory.controller';
 import { ordersController } from './modules/orders/api/orders.controller';
@@ -919,8 +920,9 @@ export async function bootstrap(): Promise<Platform> {
    * Blog comments. `SqlCommentPolicy` is the only thing that knows where a
    * blog's policy lives; bind another `CommentPolicyPort` here to move it.
    */
+  const commentRecords = new SqlCommentRepository(executor, dialect);
   const commentService = new CommentService(
-    new SqlCommentRepository(executor, dialect),
+    commentRecords,
     new SqlCommentPolicy(executor, dialect),
     createToolkitPorts({
       executor,
@@ -929,6 +931,8 @@ export async function bootstrap(): Promise<Platform> {
       ownerEntity: 'BlogComment',
       ownerTable: 'blog_comments',
     }),
+    // Local rules only. A provider would be another `SpamCheckPort` here.
+    new LocalSpamCheck(commentRecords),
   );
   const hashCommentIp = commentIpHasher(sessionSecret);
 

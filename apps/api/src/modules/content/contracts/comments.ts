@@ -40,6 +40,10 @@ export const blogCommentResource: ResourceDefinition = {
     // A keyed hash, never an address. See `infrastructure/comment-ip-hash.ts`.
     { name: 'ipHash', type: 'string', visibility: 'internal' },
     { name: 'userAgent', type: 'string', visibility: 'internal' },
+    // What the automatic check found, and a digest for spotting repeated text.
+    { name: 'spamScore', type: 'integer', visibility: 'internal' },
+    { name: 'spamReasons', type: 'json', visibility: 'internal' },
+    { name: 'bodyHash', type: 'string', visibility: 'internal' },
     { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true },
     { name: 'createdAt', type: 'datetime', filterable: true, sortable: true },
     { name: 'updatedAt', type: 'datetime', sortable: true },

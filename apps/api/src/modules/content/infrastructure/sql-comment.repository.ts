@@ -7,6 +7,8 @@
  * Layer: infrastructure.
  */
 
+import { createHash } from 'node:crypto';
+
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
 import { parseJsonArray, SqlAggregateRepository } from '../../../core/database';
@@ -20,15 +22,32 @@ import type {
   CommentSubject,
 } from '../application/comment-service';
 import { blogCommentResource, type PostCommentCount } from '../contracts/comments';
+import type { SpamHistoryPort } from '../application/spam-check';
 import { readCommentPolicy, type BlogComment, type CommentPolicy } from '../domain/comment';
+import {
+  comparableText,
+  SPAM_THRESHOLD,
+  verdictFrom,
+  type SpamReason,
+  type SpamVerdict,
+} from '../domain/spam-score';
 
 type Row = Record<string, unknown>;
 
 const dateOrNull = (value: unknown): Date | null => (value ? new Date(value as string | Date) : null);
 
+/** Null for a deleted comment: a hash of erased words would outlive them. */
+const hashOfText = (body: string): string | null =>
+  body === '' ? null : createHash('sha256').update(comparableText(body)).digest('hex');
+
+const verdictOf = (row: Row): SpamVerdict | null =>
+  row.spam_score == null
+    ? null
+    : verdictFrom(parseJsonArray<SpamReason>(row.spam_reasons));
+
 export class SqlCommentRepository
   extends SqlAggregateRepository<BlogComment, Row>
-  implements CommentRepository
+  implements CommentRepository, SpamHistoryPort
 {
   protected readonly tableName = 'blog_comments';
   protected readonly resource: ResourceDefinition = blogCommentResource;
@@ -45,6 +64,7 @@ export class SqlCommentRepository
       status: row.status as BlogComment['status'],
       ipHash: (row.ip_hash as string | null) ?? null,
       userAgent: (row.user_agent as string | null) ?? null,
+      spam: verdictOf(row),
       createdAt: new Date(row.created_at as string | Date),
       publishedAt: dateOrNull(row.published_at),
       version: Number(row.version),
@@ -61,6 +81,9 @@ export class SqlCommentRepository
       status: entity.status,
       ip_hash: entity.ipHash,
       user_agent: entity.userAgent,
+      body_hash: hashOfText(entity.body),
+      spam_score: entity.spam?.score ?? null,
+      spam_reasons: entity.spam ? JSON.stringify(entity.spam.reasons) : null,
       created_at: entity.createdAt,
       published_at: entity.publishedAt,
     };
@@ -157,6 +180,31 @@ export class SqlCommentRepository
     return affected > 0;
   }
 
+  async otherPostsWithText(body: string, postId: string, since: Date): Promise<number> {
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .select('post_id')
+      .where('body_hash', hashOfText(body))
+      .where('created_at', '>=', since)
+      .whereNull('deleted_at')
+      .limit(50)
+      .get();
+    return new Set(rows.map((row) => String(row.post_id)).filter((id) => id !== postId)).size;
+  }
+
+  async spamMarkedByStaff(ipHash: string, since: Date): Promise<number> {
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .select('spam_score')
+      .where('ip_hash', ipHash)
+      .where('status', 'spam')
+      .where('created_at', '>=', since)
+      .whereNull('deleted_at')
+      .limit(50)
+      .get();
+    return rows.filter((row) => Number(row.spam_score ?? 0) < SPAM_THRESHOLD).length;
+  }
+
   async removeForPost(postId: string): Promise<void> {
     await this.adapter
       .table('blog_comments')
@@ -169,6 +217,7 @@ export class SqlCommentRepository
         body: '',
         ip_hash: null,
         user_agent: null,
+        body_hash: null,
         published_at: null,
         updated_at: now(),
         deleted_at: now(),

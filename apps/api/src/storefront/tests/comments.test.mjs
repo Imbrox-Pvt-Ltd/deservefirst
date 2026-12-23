@@ -132,9 +132,8 @@ test('a thank-you page is neither stored for others nor hidden by a stored page'
   assert.equal(mine.headers['cache-control'], 'no-store');
 });
 
-test('a bot, another site, a flood, a missing post and a closed blog store nothing', async () => {
+test('another site, a flood, a missing post and a closed blog store nothing', async () => {
   const { post, submitted } = shop();
-  assert.equal((await post({ 'contact[fax]': '1' })).headers.location, '/blogs/news/linen?posted=commented');
   assert.equal((await post({}, { origin: 'https://evil.test' })).status, 422);
   assert.equal((await post({}, { path: '/blogs/news/draft/comments' })).status, 404);
   assert.equal(submitted.length, 0);
@@ -146,4 +145,48 @@ test('a bot, another site, a flood, a missing post and a closed blog store nothi
   assert.equal(flood.submitted.length, 0);
 
   assert.equal((await shop({ policy: 'disabled' }).post()).status, 422);
+});
+
+test('a filled hidden field is passed on for the spam check, and answered as a success', async () => {
+  const { post, submitted } = shop();
+  assert.equal((await post({ 'contact[fax]': '1' })).headers.location, '/blogs/news/linen?posted=commented');
+  assert.equal(submitted[0].trapped, true);
+  // With nothing usable in it there is nothing to keep, and still nothing to learn.
+  assert.equal((await post({ 'contact[fax]': '1', 'comment[email]': '' })).status, 303);
+  assert.equal(submitted.length, 1);
+  assert.equal((await shop({ policy: 'disabled' }).post({ 'contact[fax]': '1' })).status, 303);
+});
+
+test('the form says when it was shown, except when it is handed back to correct', async () => {
+  const { get, post, submitted } = shop();
+  const shown = /name="form_rendered_at" value="(\d{13})"/.exec(String((await get()).body))[1];
+  await post({ form_rendered_at: String(Number(shown) - 60_000) });
+  assert.ok(submitted[0].elapsedMs >= 60_000);
+  await post({ form_rendered_at: 'soon' });
+  assert.equal(submitted[1].elapsedMs, null);
+  assert.doesNotMatch(String((await post({ 'comment[email]': 'nope' })).body), /form_rendered_at/);
+});
+
+test('correcting a comment does not use up the budget', async () => {
+  let asked = 0;
+  const { post, submitted } = shop({
+    limit: async () => ({ allowed: ++asked <= 1, retryAfterSeconds: 30 }),
+  });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await post({ 'comment[email]': 'nope' })).status, 422);
+  }
+  assert.equal((await post()).status, 303);
+  assert.equal((await post()).status, 429);
+  assert.equal(submitted.length, 1);
+});
+
+test('a refused flood is told so in the language it was reading', async () => {
+  const { post } = shop({
+    locales: ['en', 'fr'],
+    limit: async () => ({ allowed: false, retryAfterSeconds: 30 }),
+  });
+  const refused = await post({}, { path: '/fr/blogs/news/linen/comments' });
+  assert.match(String(refused.body), /Trop de tentatives/);
+  const contact = await post({ form_type: 'contact', email: 'a@b.co', body: 'x' }, { path: '/fr/contact' });
+  assert.notEqual(contact.status, 429, 'commenting never uses up the contact budget');
 });

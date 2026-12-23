@@ -57,3 +57,18 @@ export function visitorTextToHtml(value: string): string {
     .map((paragraph) => `<p>${escapeVisitorText(paragraph).replace(/\n/g, '<br>')}</p>`)
     .join('');
 }
+
+/**
+ * When the page holding the form was rendered, in milliseconds.
+ *
+ * A hint and nothing more. A cached page carries the time it was cached, which
+ * can only make a visitor look slower, and a bot may send any number it likes.
+ */
+export const RENDERED_AT_FIELD = 'form_rendered_at';
+
+/** How long the visitor had the form, or null when that cannot be known. */
+export function elapsedSince(renderedAt: string | undefined, now: number): number | null {
+  if (!renderedAt || !/^\d{13}$/.test(renderedAt)) return null;
+  const elapsed = now - Number(renderedAt);
+  return elapsed >= 0 ? elapsed : null;
+}

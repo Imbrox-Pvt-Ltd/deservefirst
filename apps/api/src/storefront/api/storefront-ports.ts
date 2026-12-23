@@ -403,6 +403,10 @@ export interface StorefrontComments {
     readonly body: string;
     readonly clientIp: string | null;
     readonly userAgent: string | null;
+    /** The hidden field was filled in. */
+    readonly trapped?: boolean;
+    /** How long the visitor had the form, when that is known. */
+    readonly elapsedMs?: number | null;
   }): Promise<{ readonly status: string } | null>;
 }
 

@@ -11,6 +11,7 @@
 
 import { COMMENT_LIMITS } from '../contracts/comments';
 import { ContentInvariantError } from './content';
+import type { SpamVerdict } from './spam-score';
 
 /**
  * `pending` is the one waiting for a moderator, which the admin calls
@@ -29,6 +30,8 @@ export interface BlogComment {
   readonly status: CommentStatus;
   readonly ipHash: string | null;
   readonly userAgent: string | null;
+  /** What the automatic check found; null when it did not run. */
+  readonly spam: SpamVerdict | null;
   readonly createdAt: Date;
   readonly publishedAt: Date | null;
   readonly version: number;
