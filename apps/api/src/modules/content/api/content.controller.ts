@@ -17,6 +17,7 @@ import type {
   PageService,
   PolicyService,
 } from '../application';
+import { acceptOnly, listOf, refusePageStatus } from './accept';
 import { blogRoutes, yesNo, type BlogServices } from './blog.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
@@ -78,6 +79,9 @@ const toEntryDto = (definition: MetaobjectDefinition, entry: MetaobjectEntry) =>
   displayName: entryDisplayName(definition, entry),
   version: entry.version,
 });
+
+const PAGE_FIELDS = ['title', 'body', 'handle', 'templateSuffix'];
+const MENU_FIELDS = ['title', 'handle', 'items'];
 
 const expectedVersion = (request: RouteRequest): number => Number(request.body.version ?? -1);
 
@@ -290,10 +294,11 @@ export function contentController(services: ContentServices): ModuleController {
       status: 201,
       handle: async (request) => {
         const { body } = request;
+        acceptOnly(body, MENU_FIELDS);
         return services.menus.create({
           title: String(body.title ?? ''),
           handle: String(body.handle ?? ''),
-          items: Array.isArray(body.items) ? (body.items as never) : [],
+          items: listOf(body.items, 'items') as never,
         });
       },
     },
@@ -303,9 +308,11 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
+        // A menu's handle is the name a theme asks for it by, and is not moved here.
+        acceptOnly(body, ['version', ...MENU_FIELDS.filter((field) => field !== 'handle')]);
         return services.menus.save(request.params.id!, Number(body.version ?? 0), {
           title: body.title === undefined ? undefined : String(body.title),
-          items: Array.isArray(body.items) ? (body.items as never) : undefined,
+          items: listOf(body.items, 'items') as never,
         });
       },
     },
@@ -319,12 +326,15 @@ export function contentController(services: ContentServices): ModuleController {
       status: 201,
       handle: async (request) => {
         const { body } = request;
+        refusePageStatus(body);
+        acceptOnly(body, PAGE_FIELDS);
         return toPageDto(
           await pages.create(
             {
               title: String(body.title ?? ''),
               body: body.body === undefined ? undefined : String(body.body),
               handle: body.handle === undefined ? undefined : String(body.handle),
+              templateSuffix: cleanTemplateSuffix(body.templateSuffix),
             },
             request.context.userId,
           ),
@@ -337,6 +347,8 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
+        refusePageStatus(body);
+        acceptOnly(body, ['version', ...PAGE_FIELDS, 'createRedirect']);
         const saved = await pages.update(
           request.params.id!,
           expectedVersion(request),
@@ -397,14 +409,20 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'POST',
       path: '/pages/:id/status',
       permission: 'content.publish',
-      handle: async (request) =>
-        toPageDto(
-          await pages.setStatus(
-            request.params.id!,
-            expectedVersion(request),
-            request.body.status === 'published' ? 'published' : 'draft',
-          ),
-        ),
+      handle: async (request) => {
+        const { status } = request.body;
+        // Anything else used to mean hidden, so a typo took a live page down.
+        if (status !== 'published' && status !== 'draft') {
+          throw new ContentInvariantError(
+            'status',
+            'must be draft or published',
+            'content.pageStatus.invalid',
+          );
+        }
+        return toPageDto(
+          await pages.setStatus(request.params.id!, expectedVersion(request), status),
+        );
+      },
     },
 
     // --- content types ---------------------------------------------------------

@@ -325,7 +325,7 @@ export class PageService {
   }
 
   async create(
-    input: { title: string; body?: string; handle?: string },
+    input: { title: string; body?: string; handle?: string; templateSuffix?: string | null },
     author: string | null = null,
   ): Promise<Page> {
     const base = this.toolkit.slugify(input.handle ?? input.title);
@@ -347,7 +347,7 @@ export class PageService {
       // New pages start as drafts. Publishing on create would put a half-written
       // page live the moment someone names it.
       status: 'draft',
-      templateSuffix: null,
+      templateSuffix: input.templateSuffix ?? null,
       publishedAt: null,
       scheduledAt: null,
       version: 1,

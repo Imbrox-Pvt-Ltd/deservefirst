@@ -37,6 +37,7 @@ import {
   publishMoment,
   type Blog,
 } from '../domain';
+import { acceptOnly } from './accept';
 
 export interface BlogServices {
   readonly blogPosts: BlogPostService;
@@ -97,9 +98,20 @@ const textOr = (value: unknown): string | null | undefined =>
 const text = (value: unknown): string | undefined =>
   value === undefined || value === null ? undefined : String(value);
 
+const POST_FIELDS = [
+  'blogId', 'title', 'handle', 'body', 'excerpt', 'author', 'authorName', 'authorUserId', 'tags',
+  'image', 'status', 'publishedAt', 'templateSuffix', 'seo',
+];
+const BLOG_FIELDS = ['title', 'handle', 'commentPolicy', 'templateSuffix', 'seo'];
+
 function listingFrom(value: unknown): BlogInput['seo'] {
-  if (typeof value !== 'object' || value === null) return undefined;
+  if (value === undefined) return undefined;
+  if (typeof value !== 'object' || value === null) {
+    throw new ContentInvariantError('seo', 'must hold a title and a description', 'content.field.unknown', { field: 'seo' });
+  }
   const seo = value as Record<string, unknown>;
+  // The canonical address and indexing are saved at `/seo`, which reads them.
+  acceptOnly(seo, ['title', 'description'], 'seo.');
   return { title: textOr(seo.title), description: textOr(seo.description) };
 }
 
@@ -124,8 +136,9 @@ export function yesNo(body: Record<string, unknown>, field: string): boolean | u
 export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
   const { blogPosts, blogs } = services;
 
-  const postInput = async (request: RouteRequest): Promise<BlogPostInput> => {
+  const postInput = async (request: RouteRequest, more: readonly string[] = []): Promise<BlogPostInput> => {
     const { body } = request;
+    acceptOnly(body, [...POST_FIELDS, ...more]);
     if (body.status !== undefined && body.status !== 'draft' && body.status !== 'published') {
       throw invalid('status', 'must be draft or published');
     }
@@ -136,6 +149,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
     if (image !== undefined && image !== null && typeof image !== 'object') {
       throw invalid('image', 'must be an image from the library, or null');
     }
+    // `url` is what a read answers with; the file decides it, so it may come back.
+    if (image) acceptOnly(image, ['fileId', 'alt', 'url'], 'image.');
 
     return {
       blogId: text(body.blogId),
@@ -161,18 +176,21 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
     };
   };
 
-  const blogInput = (request: RouteRequest): BlogInput => ({
-    title: text(request.body.title),
-    handle: text(request.body.handle),
-    commentPolicy:
-      request.body.commentPolicy === undefined
-        ? undefined
-        : commentPolicyFrom(request.body.commentPolicy),
-    templateSuffix: textOr(request.body.templateSuffix),
-    seo: listingFrom(request.body.seo),
-    createRedirect: yesNo(request.body, 'createRedirect'),
-    createPostRedirects: yesNo(request.body, 'createPostRedirects'),
-  });
+  const blogInput = (request: RouteRequest, more: readonly string[] = []): BlogInput => {
+    acceptOnly(request.body, [...BLOG_FIELDS, ...more]);
+    return {
+      title: text(request.body.title),
+      handle: text(request.body.handle),
+      commentPolicy:
+        request.body.commentPolicy === undefined
+          ? undefined
+          : commentPolicyFrom(request.body.commentPolicy),
+      templateSuffix: textOr(request.body.templateSuffix),
+      seo: listingFrom(request.body.seo),
+      createRedirect: yesNo(request.body, 'createRedirect'),
+      createPostRedirects: yesNo(request.body, 'createPostRedirects'),
+    };
+  };
 
   const blogDto = async (blog: Blog) => toBlogDto(blog, await blogs.seoFor(blog.id));
 
@@ -286,7 +304,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
         const saved = await blogPosts.save(
           request.params.id!,
           versionOf(request),
-          await postInput(request),
+          await postInput(request, ['version', 'createRedirect']),
           actorOf(request),
         );
         return { ...toPostDto(saved), removedFromBody: saved.removedFromBody };
@@ -399,7 +417,13 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       path: '/blogs/:id',
       permission: 'content.manage',
       handle: async (request) =>
-        blogDto(await blogs.update(request.params.id!, versionOf(request), blogInput(request))),
+        blogDto(
+          await blogs.update(
+            request.params.id!,
+            versionOf(request),
+            blogInput(request, ['version', 'createRedirect', 'createPostRedirects']),
+          ),
+        ),
     },
     {
       /**
