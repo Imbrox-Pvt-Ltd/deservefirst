@@ -846,7 +846,7 @@ export const SETTINGS_NAV: readonly SettingsNavRow[] = [
   { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields', modules: ['content'], permissions: ['content.definitions.manage'] },
   { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages', permissions: ['store.settings.read'] },
   { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy', permissions: ['store.settings.read'] },
-  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'], permissions: ['content.publish'] },
+  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'], permissions: ['content.manage'] },
 ];
 
 /** The two organisation-scoped rows the overlay draws above the store's. */

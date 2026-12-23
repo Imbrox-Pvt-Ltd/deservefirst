@@ -121,6 +121,11 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
+      {canManage ? null : (
+        <Banner tone="info" title={t('cms.readOnly.title')}>
+          {t('content.live.always')}
+        </Banner>
+      )}
 
       <SettingsCard title={t('settings.policies.title')}>
         <BlockStack gap="400">
@@ -195,11 +200,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                           {t('settings.policies.save')}
                         </Button>
                       </InlineStack>
-                    ) : (
-                      <Text as="p" tone="subdued" variant="bodySm">
-                        {t('settings.policies.readOnly')}
-                      </Text>
-                    )}
+                    ) : null}
 
                     {/**
                       * This policy in the store's other languages (**B56-004**).

@@ -2763,7 +2763,6 @@ export const EN: Catalogue = {
   'settings.policies.body.help':
     'Plain text or simple HTML. Emptying this removes the link from your storefront.',
   'settings.policies.save': 'Save',
-  'settings.policies.readOnly': 'Your seat can read policies but not change them.',
 
   // The two residuals the analyst named.
   'organization.noEntity': 'No entity',

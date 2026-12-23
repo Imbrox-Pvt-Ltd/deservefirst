@@ -2322,8 +2322,6 @@ export const FR: Catalogue = {
   'settings.policies.body.help':
     'Texte simple ou HTML basique. Vider ce champ retire le lien de votre boutique en ligne.',
   'settings.policies.save': 'Enregistrer',
-  'settings.policies.readOnly':
-    'Votre accès permet de lire les politiques mais pas de les modifier.',
 
   'organization.noEntity': 'Aucune entité',
 
