@@ -383,7 +383,11 @@ export function EntityList<T extends { id: string }>({
        */
       {...(rowsOpen
         ? {
-            rowHref: (row: T) => `${base}/${row.id}`,
+            // A screen that draws its own cells puts its own link in one, and a
+            // link inside a link is two answers to one click.
+            rowHref: columns.some((column) => renderers[column.field])
+              ? undefined
+              : (row: T) => `${base}/${row.id}`,
             onRowClick: (row: T) => router.push(`${base}/${row.id}`),
           }
         : {})}

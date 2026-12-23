@@ -121,6 +121,8 @@ function recorder(name) {
 const say = (key, params) => (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
 const kit = {
   useTranslate: () => say,
+  useLocale: () => 'fr-CA',
+  useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
@@ -137,6 +139,7 @@ const standIns = {
     useRouter: () => router,
     useParams: () => ({ handle: 'shop' }),
     usePathname: () => '/store/shop/here',
+    useSearchParams: () => new URLSearchParams(),
     notFound() { throw new Error('notFound'); },
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },

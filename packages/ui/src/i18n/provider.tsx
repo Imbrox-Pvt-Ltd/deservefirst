@@ -26,6 +26,7 @@ import { FR } from './fr';
 export const CATALOGUES: Catalogues = { en: EN, fr: FR };
 
 const TranslationContext = createContext<Translator>(createTranslator(CATALOGUES, BASE_LOCALE));
+const LocaleContext = createContext<string>(BASE_LOCALE);
 
 export function TranslationProvider({
   locale,
@@ -38,9 +39,18 @@ export function TranslationProvider({
   readonly children: ReactNode;
 }) {
   const translate = useMemo(() => createTranslator(catalogues, locale), [catalogues, locale]);
-  return <TranslationContext.Provider value={translate}>{children}</TranslationContext.Provider>;
+  return (
+    <LocaleContext.Provider value={locale}>
+      <TranslationContext.Provider value={translate}>{children}</TranslationContext.Provider>
+    </LocaleContext.Provider>
+  );
 }
 
 export function useTranslate(): Translator {
   return useContext(TranslationContext);
+}
+
+/** The reader's own locale, for what `Intl` names: a browser's may be another. */
+export function useLocale(): string {
+  return useContext(LocaleContext);
 }

@@ -26,6 +26,7 @@ import {
   InlineStack,
   Text,
   TranslationsPanel,
+  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 import { useState } from 'react';
@@ -68,6 +69,7 @@ export function TranslationsEditorPanel({
   readOnly = false,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
+  const reader = useLocale();
   const [languages, setLanguages] = useState(translations);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
@@ -171,7 +173,7 @@ export function TranslationsEditorPanel({
             {t('product.translations.title')}
           </Text>
           <Text as="p" tone="subdued" variant="bodySm">
-            {t(emptyKey, { language: localeName(languages.locales[0] ?? '') })}
+            {t(emptyKey, { language: localeName(languages.locales[0] ?? '', reader) })}
           </Text>
         </BlockStack>
       </Card>
@@ -187,7 +189,7 @@ export function TranslationsEditorPanel({
       ) : null}
 
       <TranslationsPanel
-        locales={languages.translatable.map((value) => ({ value, label: localeName(value) }))}
+        locales={languages.translatable.map((value) => ({ value, label: localeName(value, reader) }))}
         activeLocale={languages.locale}
         entries={languages.entries.map((entry) => ({
           field: entry.field,
@@ -224,10 +226,10 @@ export function TranslationsEditorPanel({
  * locales an install offers, and a second list of what to CALL them would be a
  * translation of its own to maintain. The code itself is the fallback.
  */
-export function localeName(locale: string): string {
+export function localeName(locale: string, reader: string): string {
   if (locale === '') return '';
   try {
-    return new Intl.DisplayNames(undefined, { type: 'language' }).of(locale) ?? locale;
+    return new Intl.DisplayNames(reader, { type: 'language', languageDisplay: 'standard' }).of(locale) ?? locale;
   } catch {
     return locale;
   }

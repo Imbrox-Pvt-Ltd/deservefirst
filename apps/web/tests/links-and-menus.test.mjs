@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
-import { act, element, mount, source, text } from './mount.mjs';
+import { act, element, mount, one, source, text } from './mount.mjs';
 
 const require = createRequire(import.meta.url);
 const kit = (path) => source(`../../packages/ui/src/${path}`);
@@ -85,6 +85,23 @@ test('a list whose rows have no screen offers no link, and one reached from else
     backAction: { content: 'Posts', url: '/posts' },
   }));
   assert.deepEqual(hrefs(markup), ['/posts']);
+});
+
+test('a screen that draws its own cells keeps its own link; the others are given one', async () => {
+  const { EntityList } = source('components/EntityList.tsx');
+  const list = (more) => element(EntityList, {
+    title: 'x', handle: 'shop', urlSegment: 'things', resourceName: { singular: 'a', plural: 'b' }, views: [],
+    columns: [{ field: 'title', label: 'Title' }], connection: { nodes: [], pageInfo: {} }, ...more,
+  });
+  const href = async (more) => {
+    unmount = await mount(list(more));
+    const { rowHref, onRowClick } = one('ListScreen');
+    await unmount();
+    return [rowHref?.({ id: '1' }), typeof onRowClick];
+  };
+  assert.deepEqual(await href({}), ['/store/shop/things/1', 'function']);
+  assert.deepEqual(await href({ renderers: { title: () => null } }), [undefined, 'function']);
+  assert.deepEqual(await href({ rowsOpen: false }), [undefined, 'undefined']);
 });
 
 test('the buttons of a menu item take a second line rather than leave the screen', () => {

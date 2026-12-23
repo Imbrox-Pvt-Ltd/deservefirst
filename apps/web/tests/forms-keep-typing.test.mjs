@@ -220,6 +220,12 @@ test('translations: another language can be read without losing the first', asyn
   assert.equal(panel().entries[0].value, 'Avant');
 });
 
+test('translations: a language is named in the words of the reader', () => {
+  const { localeName } = source('components/TranslationsEditorPanel.tsx');
+  assert.equal(localeName('en-US', 'fr-CA'), 'anglais (États-Unis)');
+  assert.equal(localeName('en-US', 'en'), 'English (United States)');
+});
+
 test('a form that goes clean does not speak for the one beside it', async () => {
   const { useUnsavedChanges } = source('components/platform/UnsavedGuard.tsx');
   const Form = ({ dirty }) => { useUnsavedChanges(dirty); return null; };
