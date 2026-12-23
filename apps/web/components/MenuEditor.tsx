@@ -43,9 +43,9 @@ import {
   type MenuStep,
 } from '../lib/menu-tree';
 import type { MenuDetailDto, MenuItemDto, MenuLinkDto } from '../lib/types';
-import { mayLeave, useUnsavedGuard } from '../lib/unsaved-guard';
 import { MenuItemDialog } from './MenuItemDialog';
 import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
+import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 
 export interface MenuEditorProps {
   readonly handle: string;
@@ -92,6 +92,7 @@ function scrollNearEdge(inside: HTMLElement | null, y: number): void {
 
 export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const router = useRouter();
+  const leave = useLeave();
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [stored, setStored] = useState(menu);
@@ -113,7 +114,7 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
     () => JSON.stringify(draft) !== JSON.stringify(draftOf(stored)),
     [draft, stored],
   );
-  useUnsavedGuard(dirty, t('menu.unsavedLeave'));
+  useUnsavedChanges(dirty);
 
   const change = (patch: Partial<Draft>) => {
     setSaved(false);
@@ -263,9 +264,7 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
         title={stored ? stored.title : t('menus.add')}
         backAction={{
           content: t('nav.store.menus'),
-          onAction: () => {
-            if (mayLeave()) router.push(storePaths.menus(handle));
-          },
+          onAction: () => leave(() => router.push(storePaths.menus(handle))),
         }}
         secondaryActions={
           stored && !stored.isDefault && canManage

@@ -30,8 +30,8 @@ import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deserve
 import { CREATE_FORMS } from '../lib/create-forms';
 
 import type { NavigationDto } from '../lib/types';
-import { mayLeave } from '../lib/unsaved-guard';
 import { NotForThisStore } from './NotForThisStore';
+import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
 
 export interface AdminShellProps {
   readonly handle: string;
@@ -44,7 +44,16 @@ export interface AdminShellProps {
   readonly children: ReactNode;
 }
 
-export function AdminShell({
+/** The guard sits outside the shell because the rail is one of the ways out. */
+export function AdminShell(props: AdminShellProps) {
+  return (
+    <UnsavedGuardProvider>
+      <Shell {...props} />
+    </UnsavedGuardProvider>
+  );
+}
+
+function Shell({
   handle,
   storeName,
   stores,
@@ -54,6 +63,7 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const router = useRouter();
+  const leave = useLeave();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -121,10 +131,8 @@ export function AdminShell({
 
   /** Every way out through the chrome, so unsaved work is asked about once. */
   const go = useCallback(
-    (path: string) => {
-      if (mayLeave()) router.push(path);
-    },
-    [router],
+    (path: string) => leave(() => router.push(path)),
+    [leave, router],
   );
 
   return (
@@ -167,12 +175,13 @@ export function AdminShell({
         go(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
       }}
       onSignOut={() => {
-        if (!mayLeave()) return;
         // Revoked server-side, not merely forgotten locally: a cookie the
         // client drops is a session that still works for anyone holding it.
-        void signOut().then(() => {
-          router.push('/login');
-          router.refresh();
+        leave(() => {
+          void signOut().then(() => {
+            router.push('/login');
+            router.refresh();
+          });
         });
       }}
     >
