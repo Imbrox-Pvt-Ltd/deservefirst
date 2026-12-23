@@ -10,7 +10,6 @@
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { apiSearchOf, usedInChoices, viewFrom, type FileLimitsDto, type FilePageDto } from '../../../../../lib/media';
 import { moduleAccess } from '../../../../../lib/module-access';
-import { readStoreAccess } from '../../../../../lib/store-access';
 import { currentSession } from '../../../../../lib/stores';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { FilesLibrary } from '../../../../../components/FilesLibrary';
@@ -26,12 +25,11 @@ export default async function FilesPage({
   const view = viewFrom(await searchParams);
 
   try {
-    const [files, limits, session, access, storeAccess] = await Promise.all([
+    const [files, limits, session, access] = await Promise.all([
       apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view)}`),
       apiFetch<FileLimitsDto>('/files/limits'),
       currentSession(),
       moduleAccess(),
-      readStoreAccess(),
     ]);
 
     return (
@@ -44,7 +42,6 @@ export default async function FilesPage({
         usedInChoices={usedInChoices(access)}
         // From the session the server issued, never guessed in the browser.
         canManage={(session?.permissions ?? []).includes('files.write')}
-        storeIsPrivate={storeAccess?.state === 'private'}
       />
     );
   } catch (error) {
