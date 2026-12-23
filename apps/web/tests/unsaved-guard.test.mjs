@@ -159,7 +159,7 @@ test('agreeing to leave is told to the form, and staying is not', async () => {
   const onLost = () => { lost += 1; };
   function Losing() {
     leave = useLeave();
-    useUnsavedChanges(true, onLost);
+    useUnsavedChanges(true, { onLost });
     return null;
   }
   unmount = await mount(element(UnsavedGuardProvider, null, element(Losing)));
@@ -169,4 +169,47 @@ test('agreeing to leave is told to the form, and staying is not', async () => {
   await act(() => leave(() => {}));
   await act(() => questions()[0].primaryAction.onAction());
   assert.equal(lost, 1);
+});
+
+/** A form that saves by itself, as the theme editor does. */
+async function openSettling(settle) {
+  function Settling() {
+    leave = useLeave();
+    useUnsavedChanges(true, { settle });
+    return null;
+  }
+  unmount = await mount(element(UnsavedGuardProvider, null, element(Settling)));
+}
+
+test('a form that can finish by itself is finished before the screen is left, and nobody is asked', async () => {
+  const order = [];
+  await openSettling(async () => { order.push('sent'); return true; });
+  await act(() => leave(() => order.push('left')));
+  assert.deepEqual(order, ['sent', 'left']);
+  assert.equal(questions().length, 0);
+});
+
+test('Back waits for it too', async () => {
+  const list = await mount(element(UnsavedGuardProvider, null, null));
+  goTo('/list');
+  goTo('/form');
+  await list();
+  const during = [];
+  await openSettling(async () => { during.push(entries[index].url, ...routed); return true; });
+  routed.length = 0;
+  await travel(-1);
+  await act(() => {});
+  assert.equal(during[0], '/form', 'still on the form while it is sent');
+  assert.deepEqual(routed, ['/list']);
+});
+
+test('when it cannot finish, the question is asked', async () => {
+  for (const settle of [async () => false, async () => { throw new Error('offline'); }]) {
+    await openSettling(settle);
+    await act(() => leave(() => { left += 1; }));
+    assert.equal(questions().length, 1);
+    assert.equal(left, 0);
+    await unmount();
+  }
+  await openSettling(async () => true);
 });

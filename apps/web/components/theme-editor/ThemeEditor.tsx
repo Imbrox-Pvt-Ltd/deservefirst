@@ -131,7 +131,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const editor = useThemeDocuments(props.themeId, props.documents, props.unsaved.length > 0);
   const { documents, undo, redo } = editor;
   const leave = useLeave();
-  useUnsavedChanges(editor.held.length > 0);
+  useUnsavedChanges(editor.held.length > 0 || editor.unsent, { settle: editor.settle });
 
   const [tab, setTab] = useState<'sections' | 'settings'>('sections');
   const [selection, setSelection] = useState<Selection | null>(null);

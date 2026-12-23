@@ -115,7 +115,7 @@ export function useDeviceDraft<T extends object>({
   }, []);
 
   const dirty = useMemo(() => Object.keys(changedFields(base, form)).length > 0, [base, form]);
-  useUnsavedChanges(dirty, forget);
+  useUnsavedChanges(dirty, { onLost: forget });
 
   useEffect(() => {
     if (!place) return;
