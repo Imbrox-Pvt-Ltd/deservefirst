@@ -235,9 +235,11 @@ export function Toolbar(props: ToolbarProps) {
 
       {colors && !source ? (
         <div className="df-rte__panel">
-          {(['color', 'background-color'] as const).map((property) => (
-            <div key={property} role="group" aria-label={t(`richtext.${property}`)} className="df-rte__swatches">
-              <span className="df-rte__note" aria-hidden="true">{t(`richtext.${property}`)}</span>
+          {(['color', 'background-color'] as const)
+            .map((property) => ({ property, name: t(`richtext.${property}`) }))
+            .map(({ property, name }) => (
+            <div key={property} role="group" aria-label={name} className="df-rte__swatches">
+              <span className="df-rte__note" aria-hidden="true">{name}</span>
               {SWATCHES[property].map((value) => (
                 <button
                   key={value}

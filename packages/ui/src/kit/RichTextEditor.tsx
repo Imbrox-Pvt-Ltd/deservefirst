@@ -35,7 +35,7 @@ import {
   type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
 } from './rich-text/dom';
 import {
-  ImageDialog, LinkDialog, TableDialog, VideoDialog, escapeAttribute, linkAddress,
+  ImageDialog, LinkDialog, TableDialog, VideoDialog, linkAddress, markup,
 } from './rich-text/dialogs';
 import { EditHistory } from './rich-text/history';
 import { CLIPBOARD_MARK, cleanPastedHtml, htmlFromText } from './rich-text/paste';
@@ -713,7 +713,7 @@ export function RichTextEditor({
             onClose: closeDialog,
             onSelect: (chosen) =>
               afterDialog(() =>
-                insert(`<img src="${escapeAttribute(chosen.url)}" alt="${escapeAttribute(chosen.alt)}">`),
+                insert(markup('img', { src: chosen.url, alt: chosen.alt })),
               ),
           })
         : null}

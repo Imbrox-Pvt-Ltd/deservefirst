@@ -1,0 +1,54 @@
+/**
+ * Web · lib/content-admin-read.ts
+ * What the blog and page routes read besides the record itself.
+ *
+ * Every one of these costs its own control and never the screen: a writer who
+ * may not read themes still gets to fix a typo.
+ * Layer: web/lib (server).
+ */
+
+import { usableTimeZone } from '@deservefirst/contracts';
+
+import { apiFetch } from './api';
+import type { BlogRecord, PostAuthor, StoreClock } from './content-admin';
+import { currentSession } from './stores';
+
+async function orElse<T>(path: string, fallback: T): Promise<T> {
+  try {
+    return (await apiFetch<T>(path)).data ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * The store's clock.
+ *
+ * Falls back to UTC when this person may not read the store's settings. Every
+ * screen names the zone it used, so the time shown is still the true one.
+ */
+export async function storeClock(): Promise<StoreClock> {
+  const [session, profile] = await Promise.all([
+    currentSession(),
+    orElse<{ timeZone?: string } | null>('/auth/store-profile', null),
+  ]);
+  return { timeZone: usableTimeZone(profile?.timeZone), locale: session?.locale ?? 'en' };
+}
+
+/** The live theme's other templates for one kind of page: `templates/page.about.json` → `about`. */
+export async function alternateTemplates(kind: 'article' | 'blog' | 'page'): Promise<readonly string[]> {
+  const editor = await orElse<{ templates?: readonly string[] } | null>('/storefront/editor', null);
+  const pattern = new RegExp(`^templates/${kind}\\.([A-Za-z0-9_-]+)\\.(?:json|liquid)$`);
+  const found = (editor?.templates ?? []).flatMap((path) => pattern.exec(path)?.[1] ?? []);
+  return [...new Set(found)].sort();
+}
+
+/** Store staff. A byline that is only a name on old posts is not a person to pick. */
+export async function staffAuthors(): Promise<readonly PostAuthor[]> {
+  const all = await orElse<readonly PostAuthor[]>('/content/blog_posts/authors', []);
+  return all.filter((author) => author.authorUserId !== null);
+}
+
+export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tags', []);
+
+export const allBlogs = () => orElse<readonly BlogRecord[]>('/content/blogs?limit=250', []);

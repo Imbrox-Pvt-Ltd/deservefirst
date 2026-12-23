@@ -1,0 +1,195 @@
+/**
+ * Web · lib/content-admin.ts
+ * What the blog and page screens share: records, visibility, search listing.
+ *
+ * Pure, so the rules a merchant would notice being wrong — which moment a
+ * schedule means, what an unchanged date sends — can be tested without a page.
+ * Layer: web/lib.
+ */
+
+import { instantFromStoreTime, storeTimeFrom } from '@deservefirst/contracts';
+
+export interface PostImage {
+  readonly fileId: string;
+  readonly url: string;
+  readonly alt: string;
+}
+
+export interface Listing {
+  readonly title: string | null;
+  readonly description: string | null;
+}
+
+export interface PostRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly handle: string;
+  readonly body: string;
+  readonly excerpt: string | null;
+  readonly blogId: string;
+  readonly authorName: string | null;
+  readonly authorUserId: string | null;
+  readonly tags: readonly string[];
+  readonly image: PostImage | null;
+  readonly status: 'draft' | 'published';
+  readonly publishedAt: string | null;
+  readonly templateSuffix: string | null;
+  readonly seo: Listing;
+  readonly version: number;
+  readonly updatedAt?: string | null;
+  readonly previewUrl?: string | null;
+  readonly removedFromBody?: readonly string[];
+}
+
+export interface BlogRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly handle: string;
+  readonly commentPolicy: 'disabled' | 'moderated' | 'open';
+  readonly templateSuffix: string | null;
+  readonly seo: Listing;
+  readonly version: number;
+}
+
+export interface PostAuthor {
+  readonly authorName: string;
+  readonly authorUserId: string | null;
+}
+
+/** The store's clock and the reader's language, for every date on a screen. */
+export interface StoreClock {
+  readonly timeZone: string;
+  readonly locale: string;
+}
+
+/** What a write answered. `data` with `ok: false` means part of it was saved. */
+export interface ContentResult<T> {
+  readonly ok: boolean;
+  readonly data?: T;
+  readonly error?: string;
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+  readonly field?: string;
+  readonly conflict?: boolean;
+}
+
+// --- redirects ---------------------------------------------------------------
+
+/**
+ * Whether the API reads `createRedirect` and `createPostRedirects`.
+ *
+ * Off until it does: today every changed address leaves a redirect whatever is
+ * sent, so a checkbox would be a control that changes nothing. The screens say
+ * that in a sentence instead. Turning this on shows the choices and sends them.
+ */
+export const REDIRECT_CHOICE_READY = false;
+
+// --- visibility --------------------------------------------------------------
+
+/**
+ * Visible or hidden, and the moment beside it on the STORE's clock.
+ *
+ * A date in the future sits beside Hidden, because that is what a reader gets
+ * until it arrives.
+ */
+export interface VisibilityValue {
+  readonly state: 'visible' | 'hidden';
+  readonly at: string;
+}
+
+export function postVisibility(
+  post: { readonly status: 'draft' | 'published'; readonly publishedAt: string | null },
+  timeZone: string,
+  now: number,
+): VisibilityValue {
+  if (post.status !== 'published') return { state: 'hidden', at: '' };
+  const at = storeTimeFrom(post.publishedAt, timeZone);
+  const future = post.publishedAt !== null && new Date(post.publishedAt).getTime() > now;
+  return { state: future ? 'hidden' : 'visible', at };
+}
+
+export function pageVisibility(
+  page: { readonly status: 'draft' | 'published'; readonly scheduledAt?: string | null },
+  timeZone: string,
+): VisibilityValue {
+  if (page.status === 'published') return { state: 'visible', at: '' };
+  return { state: 'hidden', at: storeTimeFrom(page.scheduledAt, timeZone) };
+}
+
+const same = (a: VisibilityValue, b: VisibilityValue) => a.state === b.state && a.at === b.at;
+
+/**
+ * The part of a post's save that touches who can see it.
+ *
+ * Empty when nothing about it changed. A field shows minutes and the stored
+ * moment has seconds, so sending an untouched date back would move it.
+ */
+export function postVisibilityPatch(
+  before: VisibilityValue | null,
+  next: VisibilityValue,
+  timeZone: string,
+): { status?: 'draft' | 'published'; publishedAt?: string | null } {
+  if (before && same(before, next)) return {};
+  if (next.at !== '') {
+    return { status: 'published', publishedAt: instantFromStoreTime(next.at, timeZone) };
+  }
+  if (next.state === 'hidden') return { status: 'draft' };
+  // Null asks the server for its own "now", which is what replaces a schedule.
+  return before && before.at !== ''
+    ? { status: 'published', publishedAt: null }
+    : { status: 'published' };
+}
+
+// --- search listing ----------------------------------------------------------
+
+export interface ListingForm {
+  readonly title: string;
+  readonly description: string;
+  readonly canonicalUrl: string;
+  readonly noIndex: boolean;
+  readonly noFollow: boolean;
+}
+
+export const EMPTY_LISTING: ListingForm = {
+  title: '', description: '', canonicalUrl: '', noIndex: false, noFollow: false,
+};
+
+export function listingForm(
+  seo: Partial<{ title: string | null; description: string | null; canonicalUrl: string | null; noIndex: boolean; noFollow: boolean }> | null | undefined,
+): ListingForm {
+  return {
+    title: seo?.title ?? '',
+    description: seo?.description ?? '',
+    canonicalUrl: seo?.canonicalUrl ?? '',
+    noIndex: seo?.noIndex ?? false,
+    noFollow: seo?.noFollow ?? false,
+  };
+}
+
+/** The words a reader would see, without the markup, for a preview. */
+export function plainText(html: string, limit = 320): string {
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, '’')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+/** An address as the platform will store it, so the preview does not lie. */
+export function handleFrom(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export const isBlank = (html: string): boolean =>
+  plainText(html) === '' && !/<(img|iframe|hr|table|video)\b/i.test(html);

@@ -25,6 +25,12 @@ import type { LinkValue } from './dom';
 export const escapeAttribute = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+/** One opening tag, with every value escaped. A blank value is still written. */
+export const markup = (tag: string, attributes: Readonly<Record<string, string>>): string =>
+  `<${tag}${Object.entries(attributes)
+    .map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`)
+    .join('')}>`;
+
 /** The address as it will be stored, or null when it would not be. */
 export function linkAddress(input: string): string | null {
   const typed = input.trim();
@@ -123,7 +129,7 @@ export function VideoDialog({
     const src = videoEmbedFrom(address);
     if (!src) return setError(t('richtext.video.invalid'));
     const name = title.trim() || t('richtext.video');
-    onSubmit(`<iframe src="${escapeAttribute(src)}" title="${escapeAttribute(name)}"></iframe>`);
+    onSubmit(`${markup('iframe', { src, title: name })}</iframe>`);
   };
   return (
     <Ask

@@ -2,235 +2,526 @@
 
 /**
  * Web · components/BlogPostEditor.tsx
- * Writing a post, publishing it, or scheduling it.
+ * Writing a post: one form, one Save.
+ *
+ * Everything about the post is in one form because a writer decides it all at
+ * once, and because Discard has to mean all of it. Only what changed is sent:
+ * a save that repeated an untouched date would move it, and one that repeated
+ * an untouched body would run it through the sanitiser for nothing.
  *
  * Scheduling is not a third status. A scheduled post is `published` with a date
- * in the future, and the storefront asks `isVisible` rather than reading the
- * status — so this screen has to make the difference between "live" and "will
- * go live" obvious from the badge alone. A merchant who thinks a post is out
- * when it is not will find out from whoever was waiting for it.
+ * in the future, and a reader cannot see it, so it says Hidden with the date
+ * beside it. A post that has never been saved has no record: opening this form
+ * and leaving creates nothing.
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { useMemo, useState, useTransition } from 'react';
 
-import { storePaths } from '@deservefirst/contracts';
+import { storefrontPaths, storePaths } from '@deservefirst/contracts';
 import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  InlineStack,
-  Page,
-  Text,
-  TextField,
-  useTranslate,
+  Badge, BlockStack, Box, Button, Card, InlineStack, Layout, Modal, Page, RichTextEditor, Select,
+  Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
 import {
-  readArticleTranslations,
-  saveArticleTranslations,
-  saveBlogPost,
-  saveBlogPostSeo,
-} from '../app/actions/content-editing';
-import { SeoEditorPanel } from './SeoEditorPanel';
+  deletePost, duplicatePost, saveBlog, savePost,
+} from '../app/actions/content-admin';
+import { readArticleTranslations, saveArticleTranslations } from '../app/actions/content-editing';
+import {
+  isBlank, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  type BlogRecord, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
+  type StoreClock, type VisibilityValue,
+} from '../lib/content-admin';
+import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
+import { ConfirmDelete } from './content/ConfirmDelete';
+import { ImageChooser } from './content/ImageChooser';
+import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
+import { SearchListingCard } from './content/SearchListingCard';
+import { TagsField } from './content/TagsField';
+import { TemplateCard } from './content/TemplateCard';
+import { useUnsavedGuard } from './content/use-unsaved-guard';
+import { VisibilityCard } from './content/VisibilityCard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
-import type { BlogPostDto, BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 
-/** `datetime-local` wants `YYYY-MM-DDTHH:mm`, without the zone or seconds. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  return new Date(iso).toISOString().slice(0, 16);
+const TITLE_MAX = 255;
+const DESCRIPTION_ADVICE = 320;
+const NEW_BLOG = '+new';
+
+interface PostForm {
+  readonly title: string;
+  readonly body: string;
+  readonly excerpt: string;
+  readonly handle: string;
+  readonly blogId: string;
+  readonly authorUserId: string;
+  readonly tags: readonly string[];
+  readonly image: PostImage | null;
+  readonly templateSuffix: string;
+  readonly visibility: VisibilityValue;
+  readonly listing: ListingForm;
 }
+
+function formOf(
+  post: PostRecord | null,
+  listing: ListingForm,
+  timeZone: string,
+  defaults: { readonly blogId: string; readonly authorUserId: string },
+): PostForm {
+  return {
+    title: post?.title ?? '',
+    body: post?.body ?? '',
+    excerpt: post?.excerpt ?? '',
+    handle: post?.handle ?? '',
+    blogId: post?.blogId ?? defaults.blogId,
+    authorUserId: post ? (post.authorUserId ?? '') : defaults.authorUserId,
+    tags: post?.tags ?? [],
+    image: post?.image ?? null,
+    templateSuffix: post?.templateSuffix ?? '',
+    visibility: post
+      ? postVisibility(post, timeZone, Date.now())
+      : { state: 'hidden', at: '' },
+    listing,
+  };
+}
+
+const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
 export function BlogPostEditor({
   handle,
   post,
   seo,
   translations,
+  blogs: givenBlogs,
+  authors,
+  tags,
+  templates,
+  clock,
+  viewerId,
 }: {
   handle: string;
-  post: BlogPostDto;
-  /**
-   * The stored search listing (**B42-003**), or null when it could not be read.
-   *
-   * An article is the entity a merchant is most likely to write a meta
-   * description for on purpose — its title is a headline, and the snippet is
-   * what decides whether anybody clicks. It had no panel at all until this
-   * batch, which was at least honest; a panel that saved nowhere would not
-   * have been.
-   */
+  /** Null for a post nobody has saved yet. */
+  post: PostRecord | null;
+  /** The full listing, canonical address and indexing included, when it could be read. */
   seo?: BlogPostSeoDto | null;
-  /**
-   * The store's languages and this post's text in the first of them
-   * (**B54-005**), or null when they could not be read.
-   */
   translations?: ProductTranslationsDto | null;
+  blogs: readonly BlogRecord[];
+  authors: readonly PostAuthor[];
+  tags: readonly string[];
+  templates: readonly string[];
+  clock: StoreClock;
+  viewerId?: string;
 }) {
   const t = useTranslate();
   const router = useRouter();
+  const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
-  const [title, setTitle] = useState(post.title);
-  const [body, setBody] = useState(post.body);
-  const [publishedAt, setPublishedAt] = useState(toLocalInput(post.publishedAt));
-  const [error, setError] = useState<string | null>(null);
 
-  const scheduled =
-    post.status === 'published' &&
-    post.publishedAt !== null &&
-    new Date(post.publishedAt).getTime() > Date.now();
+  const [record, setRecord] = useState(post);
+  const [blogs, setBlogs] = useState(givenBlogs);
+  const [base, setBase] = useState<PostForm>(() =>
+    formOf(post, listingForm(seo ?? post?.seo), clock.timeZone, {
+      blogId: givenBlogs[0]?.id ?? '',
+      authorUserId: authors.some((author) => author.authorUserId === viewerId) ? viewerId! : '',
+    }),
+  );
+  const [form, setForm] = useState(base);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [removed, setRemoved] = useState<readonly string[]>([]);
+  const [redirect, setRedirect] = useState(true);
+  const [excerptOpen, setExcerptOpen] = useState(base.excerpt !== '');
+  const [choosing, setChoosing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [newBlog, setNewBlog] = useState<string | null>(null);
+  const [blogProblem, setBlogProblem] = useState<string | undefined>();
 
-  const live = post.status === 'published' && !scheduled;
-  const dirty =
-    title !== post.title || body !== post.body || publishedAt !== toLocalInput(post.publishedAt);
+  const dirty = useMemo(() => differs(form, base), [form, base]);
+  const guard = useUnsavedGuard(dirty);
+  const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const run = (patch: Parameters<typeof saveBlogPost>[3]) =>
+  const errorFor = (field: string): string | undefined => {
+    if (!refusal?.field || refusal.conflict) return undefined;
+    // The API names the date; the control that sets it is the visibility card.
+    const named = refusal.field === 'publishedAt' || refusal.field === 'status' ? 'visibility' : refusal.field;
+    return named === field ? refusalText(refusal) : undefined;
+  };
+
+  const blogHandle = blogs.find((blog) => blog.id === form.blogId)?.handle ?? '';
+  const live = record?.status === 'published' && base.visibility.state === 'visible';
+
+  const save = () => {
+    // Said here in the reader's language, before a round trip that would say it in English.
+    if (form.title.trim() === '') {
+      return setRefusal({ field: 'title', reason: 'cms.title.required' });
+    }
+    const goesLive = form.visibility.state === 'visible' || form.visibility.at !== '';
+    if (goesLive && isBlank(form.body)) {
+      return setRefusal({ field: 'body', reason: 'cms.body.required' });
+    }
+
+    const changed = <K extends keyof PostForm>(key: K) => !record || differs(form[key], base[key]);
+    const listingChanged = differs(form.listing, base.listing);
+    const extra =
+      form.listing.canonicalUrl !== base.listing.canonicalUrl ||
+      form.listing.noIndex !== base.listing.noIndex ||
+      form.listing.noFollow !== base.listing.noFollow;
+    const moved = record !== null && form.handle.trim() !== base.handle;
+
+    const patch: Record<string, unknown> = {
+      ...(changed('title') ? { title: form.title.trim() } : {}),
+      ...(changed('body') ? { body: form.body } : {}),
+      ...(changed('excerpt') ? { excerpt: isBlank(form.excerpt) ? null : form.excerpt } : {}),
+      ...(record ? (moved ? { handle: form.handle.trim() } : {}) : form.handle.trim() ? { handle: form.handle.trim() } : {}),
+      ...(form.blogId && changed('blogId') ? { blogId: form.blogId } : {}),
+      ...(record
+        ? changed('authorUserId') ? { authorUserId: form.authorUserId || null } : {}
+        : form.authorUserId ? { authorUserId: form.authorUserId } : {}),
+      ...(changed('tags') ? { tags: form.tags } : {}),
+      ...(changed('image')
+        ? { image: form.image ? { fileId: form.image.fileId, alt: form.image.alt } : null }
+        : {}),
+      ...(changed('templateSuffix') ? { templateSuffix: form.templateSuffix || null } : {}),
+      ...(listingChanged
+        ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
+        : {}),
+      ...postVisibilityPatch(record ? base.visibility : null, form.visibility, clock.timeZone),
+      ...(REDIRECT_CHOICE_READY && moved && live ? { createRedirect: redirect } : {}),
+    };
+
     startTransition(async () => {
-      setError(null);
-      const result = await saveBlogPost(handle, post.id, post.version, patch);
-      if (!result.ok) {
-        setError(result.error ?? t('state.saveFailed'));
-        return;
-      }
-      router.refresh();
+      const result = await savePost(
+        handle,
+        record ? { id: record.id, version: record.version } : null,
+        patch,
+        extra ? form.listing : null,
+      );
+      if (result.data) setRecord(result.data);
+      if (!result.ok || !result.data) return setRefusal(result);
+
+      const saved = formOf(
+        result.data,
+        { ...form.listing, ...{ title: result.data.seo.title ?? '', description: result.data.seo.description ?? '' } },
+        clock.timeZone,
+        { blogId: '', authorUserId: '' },
+      );
+      guard.release();
+      setRefusal(null);
+      setRemoved(result.data.removedFromBody ?? []);
+      setRedirect(true);
+      setBase(saved);
+      setForm(saved);
+      if (!post) router.replace(storePaths.article(handle, result.data.id));
+      else router.refresh();
     });
+  };
+
+  const discard = () => {
+    setForm(base);
+    setRefusal(null);
+    setRedirect(true);
+    setExcerptOpen(base.excerpt !== '');
+  };
+
+  const duplicate = () =>
+    guard.leave(() =>
+      startTransition(async () => {
+        const result = await duplicatePost(handle, record!.id);
+        if (!result.ok || !result.data) return setRefusal(result);
+        guard.release();
+        router.push(storePaths.article(handle, result.data.id));
+      }),
+    );
+
+  const createBlog = () =>
+    startTransition(async () => {
+      const title = (newBlog ?? '').trim();
+      if (title === '') return setBlogProblem(t('cms.title.required'));
+      const result = await saveBlog(handle, null, { title }, null);
+      if (!result.ok || !result.data) return setBlogProblem(refusalText(result));
+      setBlogs([...blogs, result.data]);
+      set({ blogId: result.data.id });
+      setNewBlog(null);
+    });
+
+  // A byline that is not a current member of staff stays offered until it is changed.
+  const former =
+    record?.authorName && !authors.some((author) => author.authorUserId === (record.authorUserId ?? ''))
+      ? [{ value: record.authorUserId ?? '', label: record.authorName }]
+      : [];
+  const authorOptions = [
+    ...(former.some((option) => option.value === '') ? [] : [{ value: '', label: t('cms.author.none') }]),
+    ...former,
+    ...authors.map((author) => ({ value: author.authorUserId!, label: author.authorName })),
+  ];
+
+  const picker = ({ onSelect, onClose }: { onSelect(image: { url: string; alt: string }): void; onClose(): void }) => (
+    <ImageChooser handle={handle} onSelect={onSelect} onClose={onClose} />
+  );
+
+  const previewUrl = post?.id === record?.id ? post?.previewUrl : null;
 
   return (
     <Page
-      title={post.title}
-      backAction={{ content: 'Blog posts', url: storePaths.articles(handle) }}
+      title={record ? record.title : t('articles.add')}
+      titleMetadata={
+        <Badge tone={live ? 'success' : 'info'}>
+          {t(`page.visibility.${live ? 'visible' : 'hidden'}`)}
+        </Badge>
+      }
+      backAction={{ content: t('articles.title'), url: storePaths.articles(handle) }}
+      secondaryActions={
+        record
+          ? [
+              ...(previewUrl
+                ? [{ content: t('page.viewOnStore'), url: previewUrl, external: true }]
+                : []),
+              { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
+              { content: t('cms.post.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
+            ]
+          : []
+      }
     >
-      <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('state.saveFailed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
+      <SaveFrame
+        dirty={dirty}
+        saving={pending}
+        refusal={refusal}
+        removed={removed}
+        onSave={save}
+        onDiscard={discard}
+        onReload={() => {
+          guard.release();
+          window.location.reload();
+        }}
+      >
+        <Layout>
+          <Layout.Section>
+            <BlockStack gap="400">
+              <Card>
+                <BlockStack gap="400">
+                  <TextField
+                    label={t('article.field.title')}
+                    value={form.title}
+                    maxLength={TITLE_MAX}
+                    autoComplete="off"
+                    disabled={pending}
+                    onChange={(title) => set({ title })}
+                    error={errorFor('title')}
+                  />
+                  <RichTextEditor
+                    label={t('article.field.content')}
+                    value={form.body}
+                    disabled={pending}
+                    onChange={(body) => set({ body })}
+                    error={errorFor('body')}
+                    renderImagePicker={picker}
+                  />
+                </BlockStack>
+              </Card>
 
-        <Card>
-          <BlockStack gap="300">
-            <InlineStack gap="200" blockAlign="center">
-              {/*
-                * Three states from two fields. "Scheduled" is the one that gets
-                * mistaken for live, so it says the date rather than just a word.
-                */}
-              <Badge tone={live ? 'success' : scheduled ? 'attention' : undefined}>
-                {live ? 'Live' : scheduled ? 'Scheduled' : 'Draft'}
-              </Badge>
-              {scheduled && post.publishedAt ? (
-                <Text as="span" tone="subdued" variant="bodySm">
-                  Goes live {new Date(post.publishedAt).toLocaleString()} — not visible yet
-                </Text>
+              <Card>
+                {excerptOpen ? (
+                  <RichTextEditor
+                    label={t('article.field.excerpt')}
+                    value={form.excerpt}
+                    disabled={pending}
+                    onChange={(excerpt) => set({ excerpt })}
+                    helpText={t('cms.excerpt.help')}
+                    error={errorFor('excerpt')}
+                    renderImagePicker={picker}
+                  />
+                ) : (
+                  <InlineStack align="space-between" blockAlign="center">
+                    <Text as="h2" variant="headingSm">
+                      {t('article.field.excerpt')}
+                    </Text>
+                    <Button size="slim" onClick={() => setExcerptOpen(true)}>
+                      {t('cms.excerpt.add')}
+                    </Button>
+                  </InlineStack>
+                )}
+              </Card>
+
+              <SearchListingCard
+                value={form.listing}
+                onChange={(listing) => set({ listing })}
+                address={form.handle}
+                onAddress={(next) => set({ handle: next })}
+                savedAddress={record ? base.handle : ''}
+                wasLive={live}
+                path={storefrontPaths.blogPost(blogHandle || '…', '')}
+                fallbackTitle={form.title}
+                fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
+                descriptionAdvice={DESCRIPTION_ADVICE}
+                redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+                disabled={pending}
+                errorFor={errorFor}
+              />
+
+              {translations ? (
+                <TranslationsEditorPanel
+                  translations={translations}
+                  emptyKey="article.translations.none"
+                  labelFor={(field) => t(`article.field.${field}`)}
+                  read={(locale) => readArticleTranslations(record!.id, locale)}
+                  save={(locale, values) => saveArticleTranslations(handle, record!.id, locale, values)}
+                />
               ) : null}
-            </InlineStack>
+            </BlockStack>
+          </Layout.Section>
 
-            <TextField label={t('article.field.title')} value={title} onChange={setTitle} autoComplete="off" />
-            <TextField
-              label={t('article.field.content')}
-              value={body}
-              onChange={setBody}
-              autoComplete="off"
-              multiline={10}
-              helpText={t('article.field.content.help')}
-            />
-          </BlockStack>
-        </Card>
+          <Layout.Section variant="oneThird">
+            <BlockStack gap="400">
+              <VisibilityCard
+                allowPast
+                value={form.visibility}
+                onChange={(visibility) => set({ visibility })}
+                clock={clock}
+                disabled={pending}
+                error={errorFor('visibility')}
+              />
 
-        {translations ? (
-          /**
-           * This post in the store's other languages (**B54-005**).
-           *
-           * An article is the entity most worth translating — it is all copy —
-           * and the API has served this pair since Batch 54 with no screen able
-           * to reach it.
-           */
-          <TranslationsEditorPanel
-            translations={translations}
-            emptyKey="article.translations.none"
-            labelFor={(field) => t(`article.field.${field}`)}
-            read={(locale) => readArticleTranslations(post.id, locale)}
-            save={(locale, values) => saveArticleTranslations(handle, post.id, locale, values)}
-          />
-        ) : null}
+              <Card>
+                <BlockStack gap="300">
+                  <Text as="h2" variant="headingSm">
+                    {t('cms.image.title')}
+                  </Text>
+                  {form.image ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={form.image.url}
+                        alt={form.image.alt}
+                        data-featured-image
+                        style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
+                      />
+                      <TextField
+                        label={t('cms.image.alt')}
+                        value={form.image.alt}
+                        autoComplete="off"
+                        disabled={pending}
+                        onChange={(alt) => set({ image: { ...form.image!, alt } })}
+                        helpText={t('cms.image.alt.help')}
+                      />
+                      <InlineStack gap="200">
+                        <Button size="slim" disabled={pending} onClick={() => setChoosing(true)}>
+                          {t('cms.image.change')}
+                        </Button>
+                        <Button size="slim" disabled={pending} onClick={() => set({ image: null })}>
+                          {t('cms.image.remove')}
+                        </Button>
+                      </InlineStack>
+                    </>
+                  ) : (
+                    <div>
+                      <Button disabled={pending} onClick={() => setChoosing(true)}>
+                        {t('cms.image.add')}
+                      </Button>
+                    </div>
+                  )}
+                  {errorFor('image') ? (
+                    <Text as="p" tone="critical" variant="bodySm">
+                      {errorFor('image')}
+                    </Text>
+                  ) : null}
+                </BlockStack>
+              </Card>
 
-        {seo ? (
-          /**
-           * Absent rather than disabled when the listing could not be read: a
-           * form somebody can type into and cannot save is the shape this
-           * batch exists to remove.
-           */
-          <SeoEditorPanel
-            seo={seo}
-            untitled="Untitled post"
-            titleLabelKey="article.seo.fieldTitle"
-            save={(fields) => saveBlogPostSeo(handle, post.id, fields)}
-          />
-        ) : null}
+              <Card>
+                <BlockStack gap="300">
+                  <Text as="h2" variant="headingSm">
+                    {t('cms.organization')}
+                  </Text>
+                  <Select
+                    label={t('cms.author.label')}
+                    value={form.authorUserId}
+                    options={authorOptions}
+                    disabled={pending}
+                    onChange={(authorUserId) => set({ authorUserId })}
+                    error={errorFor('authorUserId')}
+                  />
+                  <Select
+                    label={t('cms.blog.label')}
+                    value={form.blogId}
+                    options={[
+                      ...(form.blogId === '' ? [{ value: '', label: t('cms.blog.first') }] : []),
+                      ...blogs.map((blog) => ({ value: blog.id, label: blog.title })),
+                      { value: NEW_BLOG, label: t('cms.blog.create') },
+                    ]}
+                    disabled={pending}
+                    onChange={(blogId) => {
+                      if (blogId !== NEW_BLOG) return set({ blogId });
+                      setBlogProblem(undefined);
+                      setNewBlog('');
+                    }}
+                    error={errorFor('blogId')}
+                  />
+                  <TagsField
+                    value={form.tags}
+                    onChange={(next) => set({ tags: next })}
+                    used={tags}
+                    disabled={pending}
+                    error={errorFor('tags')}
+                  />
+                </BlockStack>
+              </Card>
 
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              Visibility
-            </Text>
+              <TemplateCard
+                value={form.templateSuffix}
+                onChange={(templateSuffix) => set({ templateSuffix })}
+                options={templates}
+                disabled={pending}
+                error={errorFor('templateSuffix')}
+              />
+            </BlockStack>
+          </Layout.Section>
+        </Layout>
+        <Box paddingBlockStart="400" />
+      </SaveFrame>
 
-            <TextField
-              label={t('article.field.publishDate')}
-              type="datetime-local"
-              value={publishedAt}
-              onChange={setPublishedAt}
-              autoComplete="off"
-              helpText={t('article.field.publishDate.help')}
-            />
+      {choosing ? (
+        <ImageChooser
+          handle={handle}
+          onClose={() => setChoosing(false)}
+          onSelect={(image) => {
+            set({ image });
+            setChoosing(false);
+          }}
+        />
+      ) : null}
 
-            <InlineStack gap="200">
-              {post.status === 'draft' ? (
-                <Button
-                  variant="primary"
-                  disabled={pending || !body.trim()}
-                  onClick={() =>
-                    run({
-                      title,
-                      body,
-                      status: 'published',
-                      publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
-                    })
-                  }
-                >
-                  {publishedAt && new Date(publishedAt).getTime() > Date.now()
-                    ? 'Schedule'
-                    : 'Publish now'}
-                </Button>
-              ) : (
-                <Button
-                  disabled={pending}
-                  onClick={() => run({ title, body, status: 'draft' })}
-                >
-                  Revert to draft
-                </Button>
-              )}
+      <Modal
+        open={newBlog !== null}
+        title={t('cms.blog.create')}
+        onClose={() => setNewBlog(null)}
+        primaryAction={{ content: t('cms.blog.createAction'), loading: pending, onAction: createBlog }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setNewBlog(null) }}
+      >
+        <TextField
+          label={t('blogs.field.title')}
+          value={newBlog ?? ''}
+          maxLength={TITLE_MAX}
+          autoComplete="off"
+          onChange={(next) => {
+            setNewBlog(next);
+            setBlogProblem(undefined);
+          }}
+          error={blogProblem}
+        />
+      </Modal>
 
-              <Button
-                disabled={pending || !dirty}
-                onClick={() =>
-                  run({
-                    title,
-                    body,
-                    // Only sent when it changed, so saving text on a live post
-                    // does not quietly move its publish date.
-                    ...(publishedAt !== toLocalInput(post.publishedAt)
-                      ? { publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null }
-                      : {}),
-                  })
-                }
-              >
-                Save
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-      </BlockStack>
+      <ConfirmDelete
+        open={deleting}
+        title={t('cms.post.delete.title', { title: record?.title ?? '' })}
+        body={t('cms.post.delete.body')}
+        run={() => deletePost(handle, record!.id)}
+        onClose={() => setDeleting(false)}
+        onDone={() => {
+          guard.release();
+          router.push(storePaths.articles(handle));
+        }}
+      />
+      {guard.dialog}
     </Page>
   );
 }

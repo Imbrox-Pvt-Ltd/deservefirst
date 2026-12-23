@@ -1,0 +1,237 @@
+'use client';
+
+/**
+ * Web · components/content/ContentIndex.tsx
+ * The posts list and the pages list: what a row shows and what a selection can do.
+ *
+ * Built on `EntityList` like every other list. What is here is the part only
+ * content has — a thumbnail, a visibility that may be a promise, and actions
+ * over several rows. Each row succeeds or fails alone, so the answer counts
+ * both instead of claiming everything worked.
+ * Layer: web.
+ */
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+
+import { formatStoreTime, type Connection, type SavedView } from '@deservefirst/contracts';
+import { Badge, Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui';
+
+import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
+import type { BlogRecord, ContentResult, StoreClock } from '../../lib/content-admin';
+import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
+import { useRefusalText } from './SaveFrame';
+import { TagsField } from './TagsField';
+
+export type ContentRow = { readonly id: string } & Readonly<Record<string, unknown>>;
+
+type Action = 'publish' | 'unpublish' | 'delete' | 'add_tags' | 'remove_tags';
+
+export function ContentIndex({
+  kind,
+  handle,
+  connection,
+  columns,
+  filters,
+  views,
+  blogs = [],
+  tags = [],
+  clock,
+  now,
+}: {
+  kind: 'post' | 'page';
+  handle: string;
+  connection: Connection<ContentRow>;
+  columns: readonly DeclaredColumn[];
+  filters: readonly DeclaredFilter[];
+  views: readonly SavedView[];
+  blogs?: readonly BlogRecord[];
+  tags?: readonly string[];
+  clock: StoreClock;
+  /** When the server drew this, so a row reads the same before and after hydration. */
+  now: number;
+}) {
+  const t = useTranslate();
+  const router = useRouter();
+  const refusalText = useRefusalText();
+  const [pending, startTransition] = useTransition();
+  const [asking, setAsking] = useState<{ action: Action; ids: readonly string[] } | null>(null);
+  const [chosenTags, setChosenTags] = useState<readonly string[]>([]);
+  const [note, setNote] = useState<{ tone: 'success' | 'warning' | 'critical'; text: string; details: readonly string[] } | null>(null);
+  /** Changing it starts the list again with nothing ticked. */
+  const [round, setRound] = useState(0);
+
+  const noun = kind === 'post' ? 'articles' : 'pages';
+  const base = kind === 'post' ? `/store/${handle}/content/articles` : `/store/${handle}/pages`;
+
+  const run = (action: Action, ids: readonly string[], words: readonly string[] = []) =>
+    startTransition(async () => {
+      const result: ContentResult<BulkOutcome> =
+        kind === 'post'
+          ? await bulkPosts(handle, action, ids, words)
+          : await bulkPages(handle, action as 'publish' | 'unpublish' | 'delete', ids);
+      setAsking(null);
+      setChosenTags([]);
+      if (!result.ok || !result.data) {
+        return setNote({ tone: 'critical', text: refusalText(result), details: [] });
+      }
+      const { succeeded, failed } = result.data;
+      const nameOf = (id: string) =>
+        String(connection.nodes.find((row) => row.id === id)?.title ?? id);
+      setNote({
+        tone: failed.length === 0 ? 'success' : succeeded.length === 0 ? 'critical' : 'warning',
+        text: t(failed.length === 0 ? 'cms.bulk.done' : 'cms.bulk.partial', {
+          done: succeeded.length,
+          failed: failed.length,
+        }),
+        details: failed.map(
+          (entry) => `${nameOf(entry.id)}: ${entry.reason ? t(entry.reason) : entry.message}`,
+        ),
+      });
+      setRound((current) => current + 1);
+      router.refresh();
+    });
+
+  const ask = (action: Action) => (ids: readonly string[]) => {
+    if (ids.length > 0) setAsking({ action, ids });
+  };
+  const immediately = (action: Action) => (ids: readonly string[]) => {
+    if (ids.length > 0) run(action, ids);
+  };
+
+  const date = (value: unknown, withTime = false) =>
+    formatStoreTime(value as string | null, { ...clock, withTime }) ?? '—';
+
+  const renderers = {
+    image: (row: ContentRow) => {
+      const image = row.image as { url: string; alt: string } | null | undefined;
+      return image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image.url}
+          alt={image.alt}
+          loading="lazy"
+          style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, display: 'block' }}
+        />
+      ) : null;
+    },
+    title: (row: ContentRow) => (
+      <Link
+        href={`${base}/${row.id}`}
+        onClick={(event) => event.stopPropagation()}
+        style={{ color: 'inherit', fontWeight: 600 }}
+      >
+        {String(row.title)}
+      </Link>
+    ),
+    blogId: (row: ContentRow) => blogs.find((blog) => blog.id === row.blogId)?.title ?? '—',
+    authorName: (row: ContentRow) => String(row.authorName ?? row.author ?? '') || '—',
+    status: (row: ContentRow) => {
+      const promised = (kind === 'post' ? row.publishedAt : row.scheduledAt) as string | null;
+      const future = Boolean(promised) && new Date(promised!).getTime() > now;
+      const visible = row.status === 'published' && !(kind === 'post' && future);
+      const scheduled = kind === 'post' ? row.status === 'published' && future : !visible && future;
+      return (
+        <BlockStack gap="50">
+          <div>
+            <Badge tone={visible ? 'success' : 'info'}>
+              {t(`page.visibility.${visible ? 'visible' : 'hidden'}`)}
+            </Badge>
+          </div>
+          {scheduled ? (
+            <Text as="span" tone="subdued" variant="bodySm">
+              {t('cms.schedule.until', { date: date(promised, true) })}
+            </Text>
+          ) : null}
+        </BlockStack>
+      );
+    },
+    publishedAt: (row: ContentRow) => date(row.publishedAt),
+    updatedAt: (row: ContentRow) => date(row.updatedAt),
+  };
+
+  const tagging = asking?.action === 'add_tags' || asking?.action === 'remove_tags';
+
+  return (
+    <>
+      <div role="status" style={note ? { padding: '16px 16px 0' } : undefined}>
+        {note ? (
+          <Banner tone={note.tone} title={note.text} onDismiss={() => setNote(null)}>
+            {note.details.map((line) => (
+              <Text key={line} as="p">
+                {line}
+              </Text>
+            ))}
+          </Banner>
+        ) : null}
+      </div>
+
+      <EntityList<ContentRow>
+        key={round}
+        title={`${noun}.title`}
+        handle={handle}
+        urlSegment={kind === 'post' ? 'content/articles' : 'pages'}
+        resourceName={{ singular: `${noun}.singular`, plural: `${noun}.plural` }}
+        columns={columns}
+        filters={filters}
+        connection={connection}
+        views={views}
+        createLabel={`${noun}.add`}
+        secondaryActions={kind === 'post' ? [{ label: 'blogs.manage', href: 'content/blogs' }] : []}
+        renderers={renderers}
+        bulkActions={[
+          { id: 'publish', label: t('cms.bulk.visible'), onAction: immediately('publish') },
+          { id: 'unpublish', label: t('cms.bulk.hidden'), onAction: immediately('unpublish') },
+          ...(kind === 'post'
+            ? [
+                { id: 'add_tags', label: t('cms.bulk.addTags'), onAction: ask('add_tags') },
+                { id: 'remove_tags', label: t('cms.bulk.removeTags'), onAction: ask('remove_tags') },
+              ]
+            : []),
+          { id: 'delete', label: t('cms.bulk.delete'), destructive: true, onAction: ask('delete') },
+        ]}
+      />
+
+      <Modal
+        open={asking?.action === 'delete'}
+        destructive
+        title={t('cms.bulk.delete.title', { count: asking?.ids.length ?? 0 })}
+        onClose={() => setAsking(null)}
+        primaryAction={{
+          content: t('cms.delete.confirm'),
+          loading: pending,
+          disabled: pending,
+          onAction: () => asking && run('delete', asking.ids),
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setAsking(null) }}
+      >
+        <Text as="p">{t('cms.bulk.delete.body')}</Text>
+      </Modal>
+
+      <Modal
+        open={tagging}
+        title={t(asking?.action === 'remove_tags' ? 'cms.bulk.removeTags' : 'cms.bulk.addTags')}
+        onClose={() => {
+          setAsking(null);
+          setChosenTags([]);
+        }}
+        primaryAction={{
+          content: t('cms.bulk.apply'),
+          loading: pending,
+          disabled: pending || chosenTags.length === 0,
+          onAction: () => asking && run(asking.action, asking.ids, chosenTags),
+        }}
+        secondaryAction={{
+          content: t('cms.cancel'),
+          onAction: () => {
+            setAsking(null);
+            setChosenTags([]);
+          },
+        }}
+      >
+        <TagsField value={chosenTags} onChange={setChosenTags} used={tags} disabled={pending} />
+      </Modal>
+    </>
+  );
+}

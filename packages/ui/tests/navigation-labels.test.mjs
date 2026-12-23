@@ -2089,7 +2089,8 @@ test('the list vocabulary is in both catalogues, and reuses rather than repeats'
     'collections.type.automated',
     'companies.status.onHold',
     'messages.status.spam',
-    'articles.status.published',
+    // Posts and pages both say Visible, in the words the editor uses.
+    'page.visibility.visible',
     'orders.column.customer',
     'purchaseOrders.add',
     'companies.add',

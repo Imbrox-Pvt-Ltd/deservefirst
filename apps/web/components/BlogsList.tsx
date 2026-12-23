@@ -29,13 +29,17 @@ import { storefrontPaths } from '@deservefirst/contracts';
 
 import { BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
-import type { BlogDto } from '../lib/types';
+import type { BlogRecord } from '../lib/content-admin';
 
-export function BlogsList({ handle, blogs }: { handle: string; blogs: readonly BlogDto[] }) {
+export function BlogsList({ handle, blogs }: { handle: string; blogs: readonly BlogRecord[] }) {
   const t = useTranslate();
 
   return (
-    <Page title={t('blogs.title')} backAction={{ url: `/store/${handle}/content/articles` }}>
+    <Page
+      title={t('blogs.title')}
+      backAction={{ content: t('articles.title'), url: `/store/${handle}/content/articles` }}
+      primaryAction={{ content: t('cms.blogs.add'), url: `/store/${handle}/content/blogs/new` }}
+    >
       <BlockStack gap="300">
         <Text as="p" tone="subdued" variant="bodySm">
           {t('blogs.subtitle')}
@@ -52,14 +56,16 @@ export function BlogsList({ handle, blogs }: { handle: string; blogs: readonly B
                   <Text as="h2" variant="headingSm">
                     {blog.title}
                   </Text>
-                  {/* The address, shown and not editable — moving it is a URL
-                      change and its own decision (§37.6). Built from the
+                  {/* The address, changed on the blog itself. Built from the
                       contract rather than spelled here, so it stays true if
                       the storefront's routing ever moves. */}
                   <Text as="p" tone="subdued" variant="bodySm">
                     {storefrontPaths.blog(blog.handle)}
                   </Text>
                 </BlockStack>
+                <Text as="span" tone="subdued" variant="bodySm">
+                  {t(`cms.comments.${blog.commentPolicy}`)}
+                </Text>
               </InlineStack>
             </Link>
           </Card>

@@ -36,6 +36,8 @@ export class ApiError extends Error {
      */
     readonly reason?: string,
     readonly params: Readonly<Record<string, string | number>> = {},
+    /** The field the FIRST error is about, so a form can say it beside that field. */
+    readonly pointer?: string,
   ) {
     super(detail);
     this.name = 'ApiError';
@@ -100,6 +102,7 @@ export async function apiFetch<T>(
       body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
       error?.reason,
       error?.params ?? {},
+      error?.pointer,
     );
   }
 
