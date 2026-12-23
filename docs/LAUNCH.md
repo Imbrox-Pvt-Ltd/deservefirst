@@ -368,6 +368,10 @@ P operator:create you@example.com --name="Your Name"
    to Visible and save.
 5. A new blog is private. **Online Store, Preferences, Open store** lets everybody in.
 
+Every blog starts with the theme Folio. For another, use **Online Store, Themes,
+Upload ZIP file**. The file must be smaller than 50 MB. Unpacked, it may hold
+100 MB and 5,000 files, none over 20 MB.
+
 *See:* open the blog's address in a private window, where you are not signed in.
 The post is there with its picture, and the address bar shows a lock.
 
