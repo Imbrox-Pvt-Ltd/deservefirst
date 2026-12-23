@@ -95,6 +95,12 @@ export function RichTextEditor({
   const [source, setSource] = useState(false);
   const [empty, setEmpty] = useState(value === '');
   const [notice, setNotice] = useState('');
+  /**
+   * Not editable until this code is running. A browser shows the server's page
+   * before its scripts arrive, and words typed into it then were thrown away.
+   */
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   const embedLabel = useCallback(
     (title: string) => (title ? t('richtext.video.named', { title }) : t('richtext.video')),
@@ -282,11 +288,14 @@ export function RichTextEditor({
   handlers.current = { mark, step };
 
   useEffect(() => {
+    // Without this Enter makes a `<div>`, which reads as no paragraph at all.
+    // Firefox takes it only while something on the page can be edited.
+    if (ready && !disabled) document.execCommand('defaultParagraphSeparator', false, 'p');
+  }, [ready, disabled]);
+
+  useEffect(() => {
     const root = surface.current;
     if (!root) return;
-    // Without this Enter makes a `<div>`, which reads as no paragraph at all.
-    document.execCommand('defaultParagraphSeparator', false, 'p');
-
     const applyPending = (nodes: readonly Node[]) => {
       const asked = pending.current;
       pending.current = {};
@@ -666,7 +675,7 @@ export function RichTextEditor({
           aria-describedby={describedBy || undefined}
           aria-invalid={error ? true : undefined}
           aria-disabled={disabled || undefined}
-          contentEditable={!disabled}
+          contentEditable={ready && !disabled}
           suppressContentEditableWarning
           spellCheck
           hidden={source}
