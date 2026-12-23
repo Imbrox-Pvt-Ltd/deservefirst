@@ -17,6 +17,7 @@ export const NEVER_ON_A_SHARED_PAGE: Readonly<Record<string, string>> = {
   sessions: 'who is signed in to the admin',
   login_flows: 'a sign-in under way',
   verification_tokens: 'an emailed link',
+  mail_messages: 'an email waiting to go, written again at every try',
   users: 'an account; a post keeps the name of its author itself',
   memberships: 'who works where',
   role_assignments: 'who may do what',

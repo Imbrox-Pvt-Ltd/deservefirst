@@ -107,6 +107,17 @@ test('anything not named clears pages, a table invented tomorrow included', () =
 });
 
 /**
+ * The mail queue writes by message id, outside any store's request. A write
+ * that names no store clears every store, so one password reset would have
+ * emptied every cache, once for each step of its delivery.
+ */
+test('sending an email clears nobody\u2019s pages', () => {
+  const step = { table: 'mail_messages', inserts: false, parameters: ['msg_1'] };
+  assert.deepEqual(storesChangedBy(step, null, () => false), []);
+  assert.equal(storesChangedBy({ ...step, table: 'invented' }, null, () => false), 'all');
+});
+
+/**
  * Read by the storefront and exempt all the same. Each is read only for the
  * visitor it belongs to, or only by a preview, and neither is ever kept.
  * Adding a line here is a claim that no shared page prints the table.
