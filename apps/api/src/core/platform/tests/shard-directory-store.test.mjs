@@ -1,7 +1,8 @@
 /**
  * Core · platform/tests/shard-directory-store.test.mjs
  * The durable half of lazy provisioning: a resolve leaves `platform_settings`
- * untouched, and the first use writes exactly one directory row.
+ * untouched, and the first use writes exactly one directory row. After a
+ * restart, resolve reloads `provisioned: true` from that stored row.
  *
  * Skips when DATABASE_URL is unset, for the same reason the MySQL integration
  * suite does: a suite that writes must be told where.
@@ -41,7 +42,7 @@ test('mysql directory writes no row on resolve and one row on use', { skip: !url
   try {
     await executor.execute('DELETE FROM `platform_settings` WHERE `handle` = ?', [handle]);
 
-    const placement = resolveShard(STORE);
+    const placement = await resolveShard(STORE);
     assert.equal(placement.shardKey, STAGE1_SHARD);
     assert.equal(placement.provisioned, false);
 
@@ -67,6 +68,17 @@ test('mysql directory writes no row on resolve and one row on use', { skip: !url
       [handle],
     );
     assert.equal(again.length, 1, 'use is idempotent');
+
+    // Restart: memory is empty, the MySQL row is not. Resolve reloads it.
+    resetShardDirectory();
+    const reloaded = await resolveShard(STORE);
+    assert.equal(reloaded.provisioned, true);
+    assert.equal(reloaded.shardKey, STAGE1_SHARD);
+    const afterReload = await executor.query(
+      'SELECT `handle` FROM `platform_settings` WHERE `handle` = ?',
+      [handle],
+    );
+    assert.equal(afterReload.length, 1, 'reload must not write a second row');
   } finally {
     try {
       await executor.execute('DELETE FROM `platform_settings` WHERE `handle` = ?', [handle]);

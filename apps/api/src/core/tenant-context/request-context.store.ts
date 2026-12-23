@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { RequestContext, StoreRequestContext } from '@deservefirst/contracts';
 
-import { provisionShard, resolveShard, withResolvedShardKey } from './shard-directory';
+import { placementInMemory, provisionShard, withResolvedShardKey } from './shard-directory';
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
@@ -135,7 +135,7 @@ export function jobContext(storeId: string): RequestContext {
     ...platformContext(),
     storeId: storeId as RequestContext['storeId'],
     actorType: 'system',
-    shardKey: resolveShard(storeId).shardKey,
+    shardKey: placementInMemory(storeId).shardKey,
   };
 }
 
@@ -158,6 +158,6 @@ export function storefrontContext(storeId: string): RequestContext {
     ...platformContext(),
     storeId: storeId as RequestContext['storeId'],
     accessType: 'storefront',
-    shardKey: resolveShard(storeId).shardKey,
+    shardKey: placementInMemory(storeId).shardKey,
   };
 }
