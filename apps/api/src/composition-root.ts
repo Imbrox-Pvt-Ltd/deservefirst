@@ -2363,6 +2363,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       pageByHandle: (handle) => source.pageByHandle(handle),
       blogByHandle: (handle) => source.blogByHandle(handle),
       articleByHandle: (blog, handle) => source.articleByHandle(blog, handle),
+      contentTypeAt: (address) => source.contentTypeAt(address),
+      entryAt: (typeId, handle) => source.entryAt(typeId, handle),
     });
     return {
       ...lookup(data),

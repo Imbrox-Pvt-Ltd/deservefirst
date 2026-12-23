@@ -24,7 +24,15 @@ export interface EntryRow {
   readonly type: string;
   /** What the entry is called: the field its type names, or its handle. */
   readonly name: string;
+  /** The field that names it, when one does. */
+  readonly nameKey: string | null;
   readonly fields: Readonly<Record<string, MetafieldRow>>;
+  /** The address of its type. Null when the type has no pages. */
+  readonly typeAddress: string | null;
+  /** Its own page, without a language in front. Null when it has none. */
+  readonly url: string | null;
+  /** Whether what is stored in another language may be shown. */
+  readonly translatable: boolean;
 }
 
 export interface LibraryFileRow {
@@ -64,6 +72,9 @@ function entryDrop(entry: EntryRow, context: DropContext, depth: number): Record
   built.system = entrySystemDrop(entry, context);
   return Object.freeze(Object.defineProperty(built, 'toString', { value: () => entry.name }));
 }
+
+/** The entry whose own page this is. */
+export const entryPageDrop = (entry: EntryRow, context: DropContext) => entryDrop(entry, context, 0);
 
 const entriesIn = (rows: readonly EntryRow[], context: DropContext, depth: number) =>
   dropList((entry: EntryRow) => entryDrop(entry, context, depth), rows, context);

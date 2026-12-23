@@ -196,6 +196,9 @@ export const SITEMAP_KINDS: readonly string[] = [
   'page',
   'article',
   'blog',
+  /** The entries of content types with pages, and the lists of them. */
+  'entry',
+  'content-type',
 ];
 
 export const DEFAULT_PRIORITY: Readonly<Record<string, number>> = {
@@ -205,5 +208,7 @@ export const DEFAULT_PRIORITY: Readonly<Record<string, number>> = {
   page: 0.5,
   article: 0.6,
   blog: 0.5,
+  entry: 0.6,
+  'content-type': 0.5,
   policy: 0.3,
 };

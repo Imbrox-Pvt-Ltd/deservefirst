@@ -42,6 +42,8 @@ export interface PageRequest {
   readonly pageType: PageType;
   /** The merchant's template suffix for this record, if any. */
   readonly suffix?: string | null;
+  /** The content type an entry's page or a list is about. */
+  readonly type?: string | null;
   /** Drops and globals the page is rendered against. */
   readonly scope: Record<string, unknown>;
 }
@@ -199,7 +201,7 @@ export class PageRenderer {
   async render(request: PageRequest): Promise<RenderedPage> {
     const available = await this.source.manifest();
     const choice = resolveTemplate(
-      { pageType: request.pageType, suffix: request.suffix ?? null },
+      { pageType: request.pageType, suffix: request.suffix ?? null, type: request.type ?? null },
       available,
     );
 

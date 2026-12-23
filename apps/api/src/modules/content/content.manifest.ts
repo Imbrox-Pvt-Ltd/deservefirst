@@ -201,7 +201,7 @@ export const contentManifest: ModuleManifest = {
       ],
       /**
        * Not the whole list. An entry's fields are the merchant's, and each is
-       * translated under its own key in the same table.
+       * translated in the same table, under `entryTranslationKey`.
        */
       translatableFields: ['handle'],
     },

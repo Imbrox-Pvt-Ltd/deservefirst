@@ -31,17 +31,22 @@
  */
 
 import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
+import { entryPath, entryTranslationKey } from '@deservefirst/contracts';
 import type { TranslationRecord } from '../../core/entity-toolkit/translations';
 import type {
   ArticleRow,
   BlogRow,
   PolicyRow,
   CollectionRow,
+  ContentTypeRow,
+  EntryRow,
   PageRow,
   ProductRow,
   SearchResults,
 } from '../domain';
 import type { ProductTranslationRow, StorefrontData } from '../api/storefront-ports';
+import { fieldTypeOf } from '../../modules/content/contracts';
+import { shownValue } from '../infrastructure/sql-custom-data';
 
 /**
  * Wraps a store's data so every product it hands out speaks `locale`.
@@ -246,6 +251,39 @@ export function translatedData(
   ): Promise<TRow | null> =>
     row === null ? null : ((await translateRows(table, [row], fields))[0] ?? row);
 
+  /**
+   * An entry in this language: its words, its name and its address.
+   *
+   * Its fields are the merchant's own, so each is stored under its own key. A
+   * type switched off for translation keeps its original words, whatever was
+   * written while it was on.
+   */
+  const translateEntries = async <TEntry extends EntryRow>(entries: readonly TEntry[]): Promise<readonly TEntry[]> => {
+    const wanted = entries.filter((entry) => entry.translatable);
+    if (wanted.length === 0 || !data.translationsOfEntity) return entries;
+    const records = await data.translationsOfEntity(
+      'metaobject_entries_translations',
+      [...new Set(wanted.map((entry) => entry.id))],
+      chain,
+    );
+    if (records.length === 0) return entries;
+    return entries.map((entry) => {
+      const held = entry.translatable ? records.filter((record) => record.ownerId === entry.id).map(asRecord) : [];
+      return held.length === 0 ? entry : entryIn(entry, (field, source) => resolveTranslation(held, field, chain, source).value);
+    });
+  };
+
+  const translateEntry = async <TEntry extends EntryRow>(entry: TEntry | null): Promise<TEntry | null> =>
+    entry && ((await translateEntries([entry]))[0] ?? entry);
+
+  const translateType = async (type: ContentTypeRow | null): Promise<ContentTypeRow | null> => {
+    if (!type || type.settings.listTitle === null || !data.translationsOfEntity) return type;
+    const held = (await data.translationsOfEntity('metaobject_definitions_translations', [type.id], chain)).map(asRecord);
+    if (held.length === 0) return type;
+    const listTitle = resolveTranslation(held, 'listTitle', chain, type.settings.listTitle).value;
+    return { ...type, settings: { ...type.settings, listTitle } };
+  };
+
   return {
     ...data,
 
@@ -312,6 +350,7 @@ export function translatedData(
         articles: await translateRows('blog_posts_translations', results.articles, [
           ...ARTICLE_FIELDS,
         ]),
+        entries: await translateEntries(results.entries ?? []),
       };
     },
 
@@ -510,10 +549,48 @@ export function translatedData(
         (await data.feedArticles?.(blogId, limit)) ?? [],
         [...ARTICLE_FIELDS],
       ),
+
+    contentTypeAt: async (address) => translateType((await data.contentTypeAt?.(address)) ?? null),
+    contentTypeNamed: async (type) => translateType((await data.contentTypeNamed?.(type)) ?? null),
+    publishedEntries: async (ids) => translateEntries((await data.publishedEntries?.(ids)) ?? []),
+    entriesOf: async (typeId, slice) => {
+      const found = await data.entriesOf(typeId, slice);
+      return { ...found, entries: await translateEntries(found.entries) };
+    },
+    entryAt: async (typeId, handle) =>
+      translateEntry(
+        (await data.entryAt(typeId, handle)) ??
+          (await data.entryByTranslatedHandle?.(typeId, handle, chain)) ??
+          null,
+      ),
   };
 }
 
 /** Core's shape, from the storefront's row. */
+/** The kinds of field that hold words. A number or a date is the same in every language. */
+const WORDS = new Set(['single_line_text', 'multi_line_text', 'rich_text']);
+
+function entryIn<TEntry extends EntryRow>(entry: TEntry, say: (field: string, source: string) => string): TEntry {
+  const handle = say('handle', entry.handle);
+  const fields = Object.fromEntries(
+    Object.entries(entry.fields).map(([key, field]) => {
+      const type = fieldTypeOf(field.type);
+      if (type === null || !WORDS.has(type)) return [key, field];
+      const said = say(entryTranslationKey(key), typeof field.value === 'string' ? field.value : '');
+      // Cleaned as its original was: somebody else may have written it.
+      return [key, said === '' ? field : { ...field, value: shownValue(type, said) }];
+    }),
+  );
+  const named = entry.nameKey === null ? null : fields[entry.nameKey]?.value;
+  return {
+    ...entry,
+    handle,
+    fields,
+    name: typeof named === 'string' && named.trim() !== '' ? named : entry.name === entry.handle ? handle : entry.name,
+    url: entry.typeAddress === null ? null : entryPath(entry.typeAddress, handle),
+  };
+}
+
 export function asRecord(row: ProductTranslationRow): TranslationRecord {
   return {
     storeId: '' as never,

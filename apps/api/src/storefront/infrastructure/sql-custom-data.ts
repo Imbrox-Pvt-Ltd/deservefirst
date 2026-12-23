@@ -10,9 +10,9 @@
  * Layer: infrastructure.
  */
 
-import { sanitiseRichText } from '@deservefirst/contracts';
+import { entryPath, sanitiseRichText } from '@deservefirst/contracts';
 
-import { and, as, col, compare, isNull, now, or, type Condition, type Query } from '../../core/query';
+import { and, as, col, compare, isNotNull, isNull, now, or, type Condition, type Query } from '../../core/query';
 import { canNameEntry, valueTypeOf, type MetaobjectFieldDefinition } from '../../modules/content/contracts';
 import { safeUrl, type EntryRow, type LibraryFileRow, type MetafieldRow } from '../domain';
 
@@ -30,7 +30,11 @@ function parsed(value: unknown): unknown {
   }
 }
 
-function shown(type: MetaobjectFieldDefinition['type'], value: unknown): unknown {
+/** Null is from before the switch, when everything was on. */
+export const onUnlessOff = (value: unknown): boolean => value === null || value === undefined || Boolean(value);
+
+/** One value as a page may print it, whichever language it is in. */
+export function shownValue(type: MetaobjectFieldDefinition['type'], value: unknown): unknown {
   if (value === null || value === undefined) return null;
   if (type === 'rich_text') return sanitiseRichText(String(value), 'staffContent').html;
   if (type === 'url') return safeUrl(String(value));
@@ -44,13 +48,14 @@ export function toEntry(row: Row): EntryRow {
   const handle = String(row.handle ?? '');
   const naming = definitions.find(({ key, type: kind }) => key === row.display_name_key && canNameEntry(kind));
   const named = naming && values[naming.key];
+  const typeAddress = row.has_pages && onUnlessOff(row.on_storefront) && row.address ? String(row.address) : null;
   const fields: Record<string, MetafieldRow> = {};
   for (const field of definitions) {
     fields[field.key] = {
       namespace: type,
       key: field.key,
       type: valueTypeOf(field.type),
-      value: shown(field.type, values[field.key]),
+      value: shownValue(field.type, values[field.key]),
     };
   }
   return {
@@ -58,17 +63,52 @@ export function toEntry(row: Row): EntryRow {
     handle,
     type,
     name: typeof named === 'string' && named.trim() !== '' ? named : handle,
+    nameKey: naming?.key ?? null,
     fields,
+    typeAddress,
+    url: typeAddress !== null && handle !== '' ? entryPath(typeAddress, handle) : null,
+    translatable: onUnlessOff(row.translatable),
   };
 }
 
-/** Entry `e` of type `d` is one a visitor may see: visible, its date come, its type open to themes. */
-export const LIVE_ENTRY = (): Condition =>
+/** What `toEntry` reads, of entry `e` and its type `d`. */
+export const ENTRY_COLUMNS = () => [
+  as(col('e.id'), 'id'),
+  as(col('e.handle'), 'handle'),
+  as(col('e.values'), 'entry_values'),
+  as(col('d.type'), 'type'),
+  as(col('d.fields'), 'entry_fields'),
+  as(col('d.display_name_key'), 'display_name_key'),
+  as(col('d.has_pages'), 'has_pages'),
+  as(col('d.address'), 'address'),
+  as(col('d.on_storefront'), 'on_storefront'),
+  as(col('d.translatable'), 'translatable'),
+];
+
+/** The type an entry is of, joined as `d`. */
+export const TYPE_OF_ENTRY = (): Condition =>
   and(
-    compare(col('e.status'), '=', 'published'),
-    or(isNull(col('e.published_at')), compare(col('e.published_at'), '<=', now())),
+    compare(col('d.store_id'), '=', col('e.store_id')),
+    compare(col('d.id'), '=', col('e.definition_id')),
+    isNull(col('d.deleted_at')),
+  );
+
+/** Entry `e` of type `d` is one a visitor may see: visible, its date come, its type open to themes. */
+export const LIVE_ENTRY = (entry = 'e'): Condition =>
+  and(
+    compare(col(`${entry}.status`), '=', 'published'),
+    or(isNull(col(`${entry}.published_at`)), compare(col(`${entry}.published_at`), '<=', now())),
     or(isNull(col('d.on_storefront')), compare(col('d.on_storefront'), '=', true)),
-    isNull(col('e.deleted_at')),
+    isNull(col(`${entry}.deleted_at`)),
+  );
+
+/** A type whose pages visitors can open. The same rule as `publishesPages`. */
+export const PAGES_OF_TYPE = (type: string): Condition =>
+  and(
+    compare(col(`${type}.has_pages`), '=', true),
+    isNotNull(col(`${type}.address`)),
+    or(isNull(col(`${type}.on_storefront`)), compare(col(`${type}.on_storefront`), '=', true)),
+    isNull(col(`${type}.deleted_at`)),
   );
 
 export async function publishedEntries(
@@ -79,23 +119,8 @@ export async function publishedEntries(
   if (ids.length === 0) return [];
   const rows = await query
     .table<Row>('metaobject_entries', { scope: 'none', alias: 'e' })
-    .select(
-      as(col('e.id'), 'id'),
-      as(col('e.handle'), 'handle'),
-      as(col('e.values'), 'entry_values'),
-      as(col('d.type'), 'type'),
-      as(col('d.fields'), 'entry_fields'),
-      as(col('d.display_name_key'), 'display_name_key'),
-    )
-    .join(
-      'metaobject_definitions',
-      and(
-        compare(col('d.store_id'), '=', col('e.store_id')),
-        compare(col('d.id'), '=', col('e.definition_id')),
-        isNull(col('d.deleted_at')),
-      ),
-      'd',
-    )
+    .select(...ENTRY_COLUMNS())
+    .join('metaobject_definitions', TYPE_OF_ENTRY(), 'd')
     .where('e.store_id', storeId)
     .whereCondition(LIVE_ENTRY())
     .whereIn('e.id', ids)

@@ -95,6 +95,7 @@ export {
 } from './localization';
 
 export {
+  entryPageDrop,
   entrySystemDrop,
   genericFileDrop,
   ownFields,
