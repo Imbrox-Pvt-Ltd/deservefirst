@@ -6,5 +6,6 @@
  */
 
 export * from './local-storage.provider';
+export * from './object-path';
 export * from './sql-file.repository';
 export * from './storage-registry';
