@@ -475,6 +475,8 @@ export const EN: Catalogue = {
     'Nothing at that address exists in this store. It may belong to another store in your organisation.',
   'session.unreadable': 'This page could not be opened',
   'error.resource.session': 'your account',
+  'error.resource.partners': 'your partner accounts',
+  'error.unreachable': 'The server did not answer. Try again in a moment.',
   'error.unknown': 'Something failed without saying what.',
   'error.hint.temporary': 'This is usually temporary. Try again in a moment.',
   'error.hint.noPublishedTheme': 'Does this store have a published theme?',

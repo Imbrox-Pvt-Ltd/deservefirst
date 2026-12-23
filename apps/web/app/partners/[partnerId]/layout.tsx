@@ -11,7 +11,8 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { apiFetch } from '../../../lib/api';
+import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { apiFetch, isUnauthenticated } from '../../../lib/api';
 import { PartnerShell } from '../../../components/PartnerShell';
 import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
 
@@ -27,8 +28,12 @@ export default async function PartnerLayout({
   let partners: PartnerSummaryDto[] = [];
   try {
     partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
-  } catch {
-    partners = [];
+  } catch (error) {
+    // Not an empty list: these screens would offer to create an account, or say
+    // this one is not theirs. A 401 is sent to sign-in by the page above.
+    if (!isUnauthenticated(error)) {
+      return <SessionUnreadable error={error} resourceKey="error.resource.partners" />;
+    }
   }
 
   const active = partners.find((partner) => partner.id === partnerId);

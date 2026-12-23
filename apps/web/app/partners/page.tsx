@@ -4,7 +4,8 @@
  * Layer: web.
  */
 
-import { apiFetch } from '../../lib/api';
+import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { apiFetch, isUnauthenticated } from '../../lib/api';
 import { PartnerPicker } from '../../components/PartnerPicker';
 import type { PartnerSummaryDto } from '../../lib/types';
 
@@ -12,10 +13,12 @@ export default async function PartnersPage() {
   let partners: PartnerSummaryDto[] = [];
   try {
     partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
-  } catch {
-    // Signed in but the API is unreachable. An empty picker still lets somebody
-    // create an account once it is back, which beats a stack trace.
-    partners = [];
+  } catch (error) {
+    // Not an empty list: these screens would offer to create an account, or say
+    // this one is not theirs. A 401 is sent to sign-in by the page above.
+    if (!isUnauthenticated(error)) {
+      return <SessionUnreadable error={error} resourceKey="error.resource.partners" />;
+    }
   }
 
   return <PartnerPicker partners={partners} />;

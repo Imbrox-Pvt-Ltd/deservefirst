@@ -18,11 +18,13 @@ import { redirect } from 'next/navigation';
 import { AccountSecurityScreen } from '../../../components/account/AccountSecurityScreen';
 import { apiFetch } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
-import { currentSession } from '../../../lib/stores';
+import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { readSession } from '../../../lib/stores';
 
 export default async function AccountSecurityPage() {
-  const session = await currentSession();
-  if (!session) redirect(signInUrl('/account/security'));
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl('/account/security'));
 
   /**
    * Read fresh rather than from the session summary. Whether two-step is on is

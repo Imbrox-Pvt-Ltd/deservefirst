@@ -15,7 +15,8 @@ import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { apiFetch } from '../../../../../lib/api';
 import { moduleAccess } from '../../../../../lib/module-access';
-import { currentSession } from '../../../../../lib/stores';
+import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import { readSession } from '../../../../../lib/stores';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
   PaymentMethodDto,
@@ -45,8 +46,10 @@ export default async function SettingsPage({
   const { handle, section } = await params;
   const active = section?.[0] ?? 'general';
 
-  const session = await currentSession();
-  if (!session) redirect(signInUrl());
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl());
+  const { session } = read;
 
   const store = session.stores.find((entry) => entry.handle === handle);
   // A handle this operator has no membership for is a 404 to them, not a

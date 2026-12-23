@@ -12,11 +12,13 @@ import { redirect } from 'next/navigation';
 import { signInUrl } from '../../../../lib/auth-entry';
 
 import { CreateOrganization } from '../../../../components/partners/CreateOrganization';
-import { currentSession } from '../../../../lib/stores';
+import { SessionUnreadable } from '../../../../components/SessionUnreadable';
+import { readSession } from '../../../../lib/stores';
 
 export default async function CreateOrganizationPage() {
-  const session = await currentSession();
-  if (!session) {
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') {
     redirect(
       signInUrl('/partners/signup/create-organization', 'partner'),
     );

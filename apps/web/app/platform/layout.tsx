@@ -13,22 +13,13 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { OperatorShell } from '../../components/OperatorShell';
-import { PlatformLoadError } from '../../components/platform/PlatformLoadError';
-import { refusal } from '../../lib/api';
+import { SessionUnreadable } from '../../components/SessionUnreadable';
 import { signInUrl } from '../../lib/auth-entry';
 import { readSession } from '../../lib/stores';
 
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const read = await readSession();
-  if (read.kind === 'failed') {
-    return (
-      <PlatformLoadError
-        titleKey="session.unreadable"
-        resourceKey="error.resource.session"
-        error={refusal(read.error)}
-      />
-    );
-  }
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/platform'));
   const { session } = read;
 

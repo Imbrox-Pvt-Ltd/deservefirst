@@ -7,6 +7,7 @@
  */
 
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
@@ -15,7 +16,8 @@ import { colorSchemeBootScript } from '@deservefirst/ui';
 import '@deservefirst/ui/styles.css';
 
 import { Providers } from './providers';
-import { currentSession } from '../lib/stores';
+import { readSession } from '../lib/stores';
+import { browserLocale } from '../lib/unreachable';
 
 export const metadata: Metadata = {
   title: branding.platformName,
@@ -28,10 +30,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
    *
    * Read here rather than per screen so a component never has to know how to
    * find it — and `en` when nobody is signed in, which is the sign-in screen's
-   * only sensible answer.
+   * only sensible answer. When nobody could say who this is, the browser's
+   * language is the best there is for the sentence that explains it.
    */
-  const session = await currentSession().catch(() => null);
-  const locale = session?.locale ?? 'en';
+  const read = await readSession();
+  const locale =
+    read.kind === 'session'
+      ? (read.session.locale ?? 'en')
+      : read.kind === 'failed'
+        ? browserLocale((await headers()).get('accept-language'))
+        : 'en';
 
   return (
     <html lang={locale} suppressHydrationWarning>

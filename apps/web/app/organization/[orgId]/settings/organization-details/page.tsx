@@ -16,7 +16,8 @@ import {
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
-import { currentSession } from '../../../../../lib/stores';
+import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import { readSession } from '../../../../../lib/stores';
 
 export default async function OrganizationDetailsPage({
   params,
@@ -25,8 +26,10 @@ export default async function OrganizationDetailsPage({
 }) {
   const { orgId } = await params;
 
-  const session = await currentSession();
-  if (!session) redirect(signInUrl());
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl());
+  const { session } = read;
 
   let profile: OrganizationProfileDto;
   try {

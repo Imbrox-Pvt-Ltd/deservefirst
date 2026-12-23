@@ -14,7 +14,8 @@ import { redirect } from 'next/navigation';
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { apiFetch, refusal } from '../../../../../lib/api';
-import { currentSession } from '../../../../../lib/stores';
+import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import { readSession } from '../../../../../lib/stores';
 import { AppConsent } from '../../../../../components/AppConsent';
 import { ErrorState } from '../../../../../components/ErrorState';
 import type { AppConsentDto } from '../../../../../lib/types';
@@ -33,8 +34,9 @@ export default async function AuthorizePage({
     return typeof value === 'string' ? value : Array.isArray(value) ? (value[0] ?? null) : null;
   };
 
-  const session = await currentSession();
-  if (!session) {
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') {
     // Returns them here afterwards, with the whole query intact — losing it
     // would drop the state and challenge and break the app's flow silently.
     const query = new URLSearchParams(
@@ -46,6 +48,7 @@ export default async function AuthorizePage({
       signInUrl(`/store/${handle}/oauth/authorize?${query.toString()}`),
     );
   }
+  const { session } = read;
 
   const clientId = one('client_id');
   const redirectUri = one('redirect_uri');

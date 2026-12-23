@@ -16,10 +16,10 @@ import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
-import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
-import { apiFetch, refusal } from '../../../lib/api';
+import { apiFetch } from '../../../lib/api';
 import { moduleAccess } from '../../../lib/module-access';
 import { readSession } from '../../../lib/stores';
 import type { NavigationDto } from '../../../lib/types';
@@ -33,15 +33,7 @@ export default async function StoreLayout({
 }) {
   const { handle } = await params;
   const read = await readSession();
-  if (read.kind === 'failed') {
-    return (
-      <PlatformLoadError
-        titleKey="session.unreadable"
-        resourceKey="error.resource.session"
-        error={refusal(read.error)}
-      />
-    );
-  }
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
 
   /**
    * The middleware owns the return path, because it is the only layer that can

@@ -13,18 +13,21 @@ import { redirect } from 'next/navigation';
 import { NoStores } from '../components/stores/NoStores';
 import { StorePicker } from '../components/StorePicker';
 import { safeReturnPath, signInUrl, storeHandleOf } from '../lib/auth-entry';
-import { currentSession } from '../lib/stores';
+import { SessionUnreadable } from '../components/SessionUnreadable';
+import { readSession } from '../lib/stores';
 
 export default async function StoreEntry({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await currentSession();
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   const raw = (await searchParams).returnPath;
   const returnPath = safeReturnPath(typeof raw === 'string' ? raw : null);
 
-  if (!session) redirect(signInUrl(returnPath));
+  if (read.kind === 'signedOut') redirect(signInUrl(returnPath));
+  const { session } = read;
 
   /**
    * Somebody on their way somewhere specific does not need to be asked.

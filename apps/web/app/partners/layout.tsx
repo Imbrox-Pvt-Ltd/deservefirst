@@ -13,10 +13,12 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { signInUrl } from '../../lib/auth-entry';
-import { currentSession } from '../../lib/stores';
+import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { readSession } from '../../lib/stores';
 
 export default async function PartnersLayout({ children }: { children: ReactNode }) {
-  const session = await currentSession();
-  if (!session) redirect(signInUrl('/partners'));
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl('/partners'));
   return <>{children}</>;
 }

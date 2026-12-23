@@ -6,10 +6,13 @@
  * Layer: web/lib.
  */
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+
+import { EN, FR, createTranslator } from '@deservefirst/ui';
 
 import { withReadRetry } from './read-retry';
 import type { ApiResponse } from './types';
+import { UnreachableError, answerOf, browserLocale } from './unreachable';
 
 const API_VERSION = '2026-01';
 const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
@@ -51,9 +54,8 @@ export class ApiError extends Error {
  * Spread into the component — `<ErrorState … {...refusal(error)} />` — so a
  * screen never has to know whether the API answered with a key or with a
  * runtime diagnostic. When the envelope carries `reason`, that key and its
- * values are what a merchant reads; when it does not, the runtime's own words
- * pass through untranslated, which is Batch 77's decision for `fetch failed`
- * and friends.
+ * values are what a merchant reads. No answer at all has a key of its own, so
+ * the runtime's `fetch failed` is never what somebody reads.
  */
 export function refusal(error: unknown): {
   message: string;
@@ -62,6 +64,7 @@ export function refusal(error: unknown): {
   if (error instanceof ApiError && error.reason) {
     return { message: error.reason, messageValues: error.params };
   }
+  if (error instanceof UnreachableError) return { message: error.reason };
   if (error instanceof Error && error.message !== '') return { message: error.message };
   return { message: 'error.unknown' };
 }
@@ -78,21 +81,19 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ data: T; meta: ApiResponse<T>['meta'] }> {
-  const headers = {
+  const sent = {
     'content-type': 'application/json',
     ...(await sessionHeader()),
     ...(init.headers ?? {}),
   };
-  const response = await withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
+  const { response, body } = await answerOf<ApiResponse<T>>(() => withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
     ...init,
-    headers,
+    headers: sent,
     ...(signal ? { signal } : {}),
     // The admin must always reflect current data; a cached product list is a
     // support ticket waiting to happen.
     cache: 'no-store',
-  }));
-
-  const body = (await response.json()) as ApiResponse<T>;
+  })), unreachableText);
 
   if (!response.ok || body.errors.length > 0) {
     const error = body.errors[0];
@@ -110,6 +111,12 @@ export async function apiFetch<T>(
   }
 
   return { data: body.data as T, meta: body.meta };
+}
+
+/** In the browser's language: whose session this is, is what could not be asked. */
+async function unreachableText(): Promise<string> {
+  const accepted = await headers().then((entries) => entries.get('accept-language'), () => null);
+  return createTranslator({ en: EN, fr: FR }, browserLocale(accepted))('error.unreachable');
 }
 
 /** Passes the caller's URL search params straight through — list state is the URL. */

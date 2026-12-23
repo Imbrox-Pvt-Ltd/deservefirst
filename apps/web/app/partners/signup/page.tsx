@@ -14,13 +14,15 @@ import { redirect } from 'next/navigation';
 import { signInUrl } from '../../../lib/auth-entry';
 
 import { PartnerStart } from '../../../components/partners/PartnerStart';
-import { currentSession } from '../../../lib/stores';
+import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { readSession } from '../../../lib/stores';
 
 export default async function PartnerSignupPage() {
-  const session = await currentSession();
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
 
   // Back here afterwards, so the round trip through sign-in is invisible.
-  if (!session) redirect(signInUrl('/partners/signup', 'partner'));
+  if (read.kind === 'signedOut') redirect(signInUrl('/partners/signup', 'partner'));
 
   /**
    * The session summary carries no email today. Rather than widen it for one
