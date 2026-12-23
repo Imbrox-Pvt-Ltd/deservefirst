@@ -20,7 +20,8 @@ import { useRouter } from 'next/navigation';
 
 import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { decideScope } from '../app/actions/platform';
+import { decideScope, type OperatorResult } from '../app/actions/platform';
+import { unansweredKey } from '../lib/content-attempt';
 import type { ScopeReviewDto } from '../lib/types';
 
 export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }) {
@@ -34,7 +35,9 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
     startTransition(async () => {
       setError(null);
       const key = `${appId}:${scope}`;
-      const result = await decideScope(appId, { scope, approve, reason: reasons[key] ?? '' });
+      const result = await decideScope(appId, { scope, approve, reason: reasons[key] ?? '' }).catch(
+        (cause: unknown): OperatorResult => ({ ok: false, error: { message: unansweredKey(cause) } }),
+      );
       if (!result.ok) {
         setError(
           result.error

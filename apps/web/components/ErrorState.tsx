@@ -13,6 +13,11 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
+import { SectionNotAvailable } from './SectionNotAvailable';
+
+/** The two refusals that mean a module is switched off, for everybody or here. */
+const MODULE_OFF = new Set(['access.denied.moduleDisabledPlatform', 'access.denied.moduleDisabledStore']);
+
 export function ErrorState({
   title,
   pageTitle,
@@ -75,6 +80,9 @@ export function ErrorState({
    * language. The same shape `sectionTitle` uses for settings pages.
    */
   const text = (value: string) => (resource ? t(value, { resource: t(resource) }) : t(value));
+
+  // Nothing failed and nothing is wrong with the link, so it is not drawn as an error.
+  if (MODULE_OFF.has(message)) return <SectionNotAvailable titleKey={pageTitle} />;
 
   return (
     <Page
