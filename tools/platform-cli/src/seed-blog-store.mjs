@@ -74,7 +74,8 @@ const BLOGS = [
 
 const PAGES = [
   ['about', 'About', '<p>We write about making things.</p>'],
-  ['contact', 'Contact', '<p>Write to us. We read everything.</p>'],
+  // The template that has the form.
+  ['contact', 'Contact', '<p>Write to us. We read everything.</p>', 'contact'],
 ];
 
 const POLICIES = [
@@ -117,6 +118,8 @@ export async function seedBlogStore(root, options = {}) {
     for (const table of [
       'themes', 'store_domains', 'store_module_states', 'menus', 'blog_comments', 'blog_posts', 'blogs', 'pages', 'policies',
       'product_variants', 'products', 'collections', 'contact_messages', 'storefront_access',
+      // The records come back with the same ids, and would find their old words.
+      'menus_translations', 'pages_translations', 'policies_translations', 'blogs_translations', 'blog_posts_translations',
     ]) {
       await executor.query(`DELETE FROM \`${table}\` WHERE \`store_id\` = ?`, [store]);
     }
@@ -193,10 +196,10 @@ export async function seedBlogStore(root, options = {}) {
         articles += 1;
       }
     }
-    for (const [pageHandle, title, body] of PAGES) {
+    for (const [pageHandle, title, body, template = null] of PAGES) {
       await insert('pages', {
         id: `seed-blog-page-${pageHandle}`, store_id: store, handle: pageHandle, title, body,
-        status: 'published', published_at: now, version: 1,
+        template_suffix: template, status: 'published', published_at: now, version: 1,
       });
     }
     // The two menus every theme names, as a newly created store gets them.

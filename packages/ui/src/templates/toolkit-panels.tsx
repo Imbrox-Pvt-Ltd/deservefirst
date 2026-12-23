@@ -6,7 +6,7 @@
  * Layer: ui.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useTranslate } from '../i18n/provider';
 
@@ -213,6 +213,7 @@ export function TranslationsPanel({
   onLocaleChange,
   onChange,
   disabled = false,
+  children,
 }: {
   locales: readonly { value: string; label: string }[];
   activeLocale: string;
@@ -221,6 +222,8 @@ export function TranslationsPanel({
   onChange(field: string, value: string): void;
   /** The words cannot be changed. Another language can still be read. */
   disabled?: boolean;
+  /** Said under the fields. */
+  children?: ReactNode;
 }) {
   const t = useTranslate();
   return (
@@ -231,7 +234,7 @@ export function TranslationsPanel({
             {t('panel.translations')}
           </Text>
           <Box minWidth="180px">
-            <Select label="" labelHidden options={[...locales]} value={activeLocale} onChange={onLocaleChange} />
+            <Select label={t('panel.translations.language')} labelHidden options={[...locales]} value={activeLocale} onChange={onLocaleChange} />
           </Box>
         </InlineStack>
 
@@ -259,6 +262,7 @@ export function TranslationsPanel({
             />
           </BlockStack>
         ))}
+        {children}
       </BlockStack>
     </Card>
   );
