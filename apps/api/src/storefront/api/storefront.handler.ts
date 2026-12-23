@@ -128,6 +128,7 @@ import {
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  asSent,
   type LinklistRow,
   type PageType,
   type RouteMatch,
@@ -148,6 +149,7 @@ import {
   type ForeignNames,
   PageRenderer,
   linklistsScope,
+  type ReadingLanguage,
   isPathLive,
   translatedData,
   dataForSurface,
@@ -167,6 +169,7 @@ import {
   defaultContext,
   resolveColorSettings,
   type RenderContext,
+  imageUrl,
 } from '../engine';
 import { resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
@@ -371,7 +374,7 @@ export interface StorefrontOptions {
   /** The id prefix a section's wrapper carries, so the preview can find one. */
   readonly sectionIdPrefix?: string;
   /** The store's menus, for `linklists`. Absent, a theme finds none. */
-  readonly linklists?: (path: string) => Promise<readonly LinklistRow[]>;
+  readonly linklists?: (path: string, language: ReadingLanguage) => Promise<readonly LinklistRow[]>;
   /** What a signed content preview link opens in this store, or null. */
   readonly openContentPreview?: (
     storeId: string,
@@ -1086,7 +1089,6 @@ export class StorefrontHandler {
         ),
       locale,
       host: normaliseHost(input.host),
-      refuse: (status, key, headers) => this.said(store, locale, status, key, headers),
       render,
       done: () => this.redirectAfterPost(address, 'commented'),
     });
@@ -1565,6 +1567,7 @@ export class StorefrontHandler {
     }
 
     if (path === '/robots.txt') return this.robots(store);
+    if (path === '/favicon.ico') return this.favicon(store, input);
     if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
@@ -1648,7 +1651,31 @@ export class StorefrontHandler {
       };
     }
 
+    if (path === '/contact') return this.contactPage(store, route);
     return page;
+  }
+
+  /**
+   * Where a visitor finds the contact form.
+   *
+   * `/contact` is where the form is SENT, so it is what the address bar says
+   * above a refused message. Opening that address again was a 404; it is now
+   * the page with the form, or the home page of a site that has none.
+   */
+  private async contactPage(store: ResolvedStore, route: LocaleRoute): Promise<StorefrontResponse> {
+    const { defaultLocale } = await this.languagesOf(store);
+    const data = translatedData(store.data, route.locale || defaultLocale, defaultLocale);
+    const page = await data.pageByHandle((await store.data.contactPageHandle?.()) ?? 'contact');
+    return {
+      status: 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        location: asSent(`${route.prefix}${page ? `/pages/${page.handle}` : '/'}`),
+        'cache-control': 'no-store',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   /**
@@ -1745,12 +1772,22 @@ export class StorefrontHandler {
      * must still be able to send the corrected one. What a flood of invalid
      * posts costs is bounded by the per-address storefront limit in `main.ts`.
      */
-    const busy = await this.overBudget(
-      store,
-      locale,
+    const decision = await this.options.submissionLimit?.(
       `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
     );
-    if (busy) return busy;
+    if (decision && !decision.allowed) {
+      // On the page, with the message still in the box: nothing was sent, and
+      // a reload sends it once there is room again.
+      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      const page = await this.rerenderWithErrors(
+        store,
+        input,
+        path,
+        [{ field: 'form', message: shopperMessage(spoken, 'storefront.error.tooMany') }],
+        429,
+      );
+      return withHeader(page, 'retry-after', String(Math.max(1, decision.retryAfterSeconds)));
+    }
 
     try {
       return await this.perform(store, admitted.formType, admitted.fields, path);
@@ -1900,6 +1937,8 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     path: string,
     errors: readonly { field: string; message: string }[],
+    /** 422: understood, and not acted on. */
+    status = 422,
   ): Promise<StorefrontResponse> {
     const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
     const route = languages ? resolveLocalePath(path, languages) : undefined;
@@ -1913,9 +1952,8 @@ export class StorefrontHandler {
 
     return {
       ...page,
-      // 422: understood, and not acted on. And never cached — it holds one
-      // person's typing.
-      status: 422,
+      // Never cached: it holds one person's typing.
+      status,
       headers: { ...page.headers, 'cache-control': 'no-store' },
       cacheKey: null,
     };
@@ -3047,7 +3085,12 @@ export class StorefrontHandler {
       ),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
-        (store.closed ? null : await this.options.linklists?.(canonicalPath(match))) ?? [],
+        (store.closed
+          ? null
+          : await this.options.linklists?.(canonicalPath(match), {
+              locale: activeLocale,
+              defaultLocale: localeState.languages?.defaultLocale ?? activeLocale,
+            })) ?? [],
         drops,
       ),
       all_products: lookupDrop(
@@ -4336,6 +4379,29 @@ export class StorefrontHandler {
     return isNotModified(input, { etag, lastModified })
       ? { status: 304, headers, body: '', cacheKey: null }
       : { status: 200, headers, body, cacheKey: null };
+  }
+
+  /**
+   * The icon a browser asks for by itself, on every site, link tag or not.
+   *
+   * The theme's own `favicon` setting, or nothing: an empty answer rather than
+   * a missing page, so a site without one has no error in its console.
+   */
+  private async favicon(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
+    const { favicon } = await this.settingsFor(store);
+    const origin = originOf(input, (await store.data.shop()).domain);
+    const location = asSent(imageUrl(assetBases(origin).cdnBaseUrl, favicon, { width: 96 }));
+    return {
+      status: location === '' ? 204 : 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        ...(location === '' ? {} : { location }),
+        // Asked for by every page, and changed about once.
+        'cache-control': 'public, max-age=300',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   private async robots(store: ResolvedStore): Promise<StorefrontResponse> {

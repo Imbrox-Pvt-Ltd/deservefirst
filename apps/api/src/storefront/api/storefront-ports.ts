@@ -208,6 +208,8 @@ export interface StorefrontData {
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly ProductTranslationRow[]>;
+  /** The oldest published page made with the theme's contact template. */
+  contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 

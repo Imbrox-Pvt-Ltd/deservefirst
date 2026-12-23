@@ -42,6 +42,7 @@ import {
   DEFAULT_MENUS,
   isDefaultMenu,
   linkReports,
+  menuLabels,
   subjectsOf,
   withResolvedLinks,
   type Blog,
@@ -85,6 +86,8 @@ export interface MenuPorts {
   /** Told after every write, so a cached storefront page stops showing the old menu. */
   readonly changed: () => Promise<void>;
   readonly remove: (menu: Menu) => Promise<void>;
+  readonly translations?: TranslationPort;
+  readonly storeLocales?: StoreLocalesPort;
 }
 
 /** A menu for the editor: what each item leads to now, and what may change. */
@@ -164,6 +167,33 @@ export class MenuService {
     await this.ports?.changed();
   }
 
+  /** The menu's title and every item's label, in one of the store's other languages. */
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    return readTranslations(this.translationSubject(await this.get(id)), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const saved = await writeTranslations(this.translationSubject(await this.get(id)), id, locale, values);
+    await this.ports?.changed();
+    return saved;
+  }
+
+  private translationSubject(menu: Menu): TranslationSubject {
+    const labels = menuLabels(menu);
+    return {
+      port: this.ports?.translations,
+      storeLocales: this.ports?.storeLocales,
+      // Top to bottom, as the menu reads.
+      fields: [...labels.keys()],
+      source: (field) => labels.get(field) ?? '',
+      entity: 'menus',
+    };
+  }
+
   private async resolved(items: Menu['items'], before: Menu['items']): Promise<Menu['items']> {
     if (!this.ports) return items;
     return withResolvedLinks(items, before, await this.ports.targets.resolve(subjectsOf(items)));
@@ -219,6 +249,13 @@ export class MenuService {
     // The repository decides the outcome from affected rows and throws its own
     // stale-write error, which the transport already maps to a 409.
     const saved = await this.menus.update(next, version);
+    const before = menuLabels(current);
+    const changed = [...menuLabels(saved)].filter(([field, label]) => before.has(field) && before.get(field) !== label);
+    await markTranslationsOutdated(
+      { port: this.ports?.translations, fields: changed.map(([field]) => field) },
+      id,
+      changed.map(([field]) => field),
+    );
     await this.ports?.changed();
     return saved;
   }

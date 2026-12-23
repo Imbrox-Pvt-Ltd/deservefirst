@@ -234,7 +234,7 @@ export function redirectPathSpellings(path: string): readonly string[] {
 }
 
 /** An address as a header may carry it: anything beyond plain ASCII encoded. */
-function asSent(target: string): string {
+export function asSent(target: string): string {
   // Half of a pair names no character, and encoding it would throw.
   return target
     .replace(/[\ud800-\udfff]/gu, '\ufffd')
