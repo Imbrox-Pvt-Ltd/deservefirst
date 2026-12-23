@@ -1845,23 +1845,29 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     templatePath: string,
     resource?: string,
     designMode = true,
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
 
     let path = target.path;
+    let hidden = false;
+    let contentToken: string | null = null;
     if (path === null && target.needs) {
-      // An empty term lists what there is; the first published record is as good
-      // a sample as any, and the merchant can navigate inside the frame.
-      const matches = await new SqlEditorResources(executor, dialect).search(
+      // One a visitor could open when there is one. A draft or a scheduled post
+      // is shown through a signed link, as it would be from its own editor.
+      const sample = await new SqlEditorResources(executor, dialect).sample(
         target.needs as never,
-        '',
+        resource,
       );
-      // One a visitor could open; a draft would preview as a missing page.
-      const sample = resource ?? matches.find((match) => match.published)?.handle ?? null;
-      const resolved = previewTargetFor(templatePath, sample);
+      const resolved = previewTargetFor(templatePath, sample?.handle ?? null);
       path = resolved.path;
+      if (sample && !sample.published) {
+        hidden = true;
+        if (target.needs === 'page' || target.needs === 'article') {
+          contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
+        }
+      }
       if (path === null) return { url: null, needs: target.needs, previewable: true };
     }
     if (path === null) return { url: null, needs: null, previewable: false };
@@ -1881,11 +1887,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         path,
         themeId,
         token: themeWorkbench.previewToken(storeId, themeId),
+        contentToken,
         suffix: suffixOf(templatePath),
         designMode,
       }),
       needs: null,
       previewable: true,
+      hidden,
     };
   };
 

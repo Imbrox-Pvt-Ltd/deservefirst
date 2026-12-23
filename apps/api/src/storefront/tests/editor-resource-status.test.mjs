@@ -94,3 +94,35 @@ test('the projection never writes a value into the statement text', async () => 
   assert.ok(!/'[^']*'/.test(sql), `a quoted literal reached the SQL: ${sql}`);
   assert.deepEqual(parameters.slice(0, 3), ['', 1, STORE], parameters);
 });
+
+/** What `sample` asks, and what it makes of the rows it is given. */
+async function sampleOf(rows, ...args) {
+  const seen = [];
+  const executor = { query: async (sql, parameters) => (seen.push({ sql, parameters }), rows) };
+  const answer = await withRequestContext(storefrontContext(STORE), () =>
+    new SqlEditorResources(executor, mysqlDialect).sample(...args),
+  );
+  return { answer, ...seen[0] };
+}
+
+test('a post with a date still to come does not count as published', async () => {
+  const { sql } = await statementFor('article');
+  assert.match(sql, /published_at` <= (UTC_TIMESTAMP|NOW|CURRENT_TIMESTAMP)/i, sql);
+});
+
+test('the preview shows a live record first, and any other when there is none', async () => {
+  const row = { id: 'a1', handle: 'soon', blog_handle: 'news', title: 'Soon', context: 'News', published: 0 };
+  const { answer, sql, parameters } = await sampleOf([row], 'article');
+  assert.deepEqual(answer, { id: 'a1', handle: 'news/soon', published: false });
+  assert.match(sql, /ORDER BY `published` DESC, .*LIMIT/s, sql);
+  assert.ok(parameters.includes(STORE), 'only this store’s posts');
+  assert.equal((await sampleOf([], 'article')).answer, null);
+});
+
+test('a post asked for by name is that post, in that blog', async () => {
+  const rows = ['notes', 'news'].map((blog) => ({
+    id: blog, handle: 'same', blog_handle: blog, title: 'Same', context: blog, published: 1,
+  }));
+  assert.equal((await sampleOf(rows, 'article', 'news/same')).answer.id, 'news');
+  assert.equal((await sampleOf(rows, 'article', 'gone/same')).answer, null);
+});

@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import { EmptyState, RADIUS, Spinner, color, useTranslate } from '@deservefirst/ui';
+import { EmptyState, RADIUS, Spinner, Text, color, useTranslate } from '@deservefirst/ui';
 
 import type { Selection } from './types';
 
@@ -19,12 +19,15 @@ export interface PreviewTarget {
   readonly url: string | null;
   readonly needs: string | null;
   readonly previewable: boolean;
+  /** Visitors cannot open the record shown: a draft, or a post still to come. */
+  readonly hidden?: boolean;
 }
 
 const PHONE_WIDTH = 390;
 
 export function PreviewPane({
   preview,
+  createUrl,
   revision,
   device,
   busy,
@@ -32,6 +35,8 @@ export function PreviewPane({
   onPick,
 }: {
   readonly preview: PreviewTarget;
+  /** Where the first record of the missing kind is made, when that is here. */
+  readonly createUrl: string | null;
   /** A new number loads the page again. */
   readonly revision: number;
   readonly device: 'desktop' | 'mobile';
@@ -78,6 +83,7 @@ export function PreviewPane({
       <EmptyState
         heading={t('themes.editor.needs.title')}
         description={t(`themes.editor.needs.${preview.needs}`)}
+        action={createUrl ? { content: t('themes.editor.needs.create'), url: createUrl } : undefined}
       />
     ) : (
       <EmptyState
@@ -88,7 +94,14 @@ export function PreviewPane({
   }
 
   return (
-    <div style={{ position: 'relative', height: '100%' }}>
+    <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {preview.hidden ? (
+        <p role="note" style={{ margin: 0, padding: '4px 4px 8px', textAlign: 'center' }}>
+          <Text as="span" variant="bodySm">
+            {t('themes.editor.hiddenSample')}
+          </Text>
+        </p>
+      ) : null}
       {busy ? (
         <div style={{ position: 'absolute', top: 12, insetInlineEnd: 12, zIndex: 2 }}>
           <Spinner accessibilityLabel={t('themes.editor.updatingPreview')} size="small" />
@@ -104,7 +117,8 @@ export function PreviewPane({
           boxSizing: 'border-box',
           width: '100%',
           maxWidth: device === 'mobile' ? PHONE_WIDTH : undefined,
-          height: '100%',
+          flex: '1 1 0',
+          minHeight: 0,
           margin: '0 auto',
           border: `1px solid ${color('border')}`,
           borderRadius: RADIUS['200'],

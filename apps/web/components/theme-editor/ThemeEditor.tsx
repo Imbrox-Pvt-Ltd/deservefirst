@@ -112,6 +112,17 @@ function useTopOffset() {
   return columns;
 }
 
+const NEW_RECORD: Readonly<Record<string, string>> = {
+  article: 'content/articles/new',
+  blog: 'content/blogs/new',
+  page: 'pages/new',
+};
+
+function newRecordUrl(storeHandle: string, kind: string | null): string | null {
+  const path = kind === null ? undefined : NEW_RECORD[kind];
+  return path ? `/store/${storeHandle}/${path}` : null;
+}
+
 export function ThemeEditor(props: ThemeEditorProps) {
   const t = useTranslate();
   const router = useRouter();
@@ -409,6 +420,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <div className="theme-editor__preview">
           <PreviewPane
             preview={props.preview}
+            createUrl={newRecordUrl(props.storeHandle, props.preview.needs)}
             revision={editor.revision}
             device={device}
             busy={editor.busy}

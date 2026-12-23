@@ -166,6 +166,7 @@ import type {
   PageCache,
   ResolvedStore,
   StorefrontComments,
+  SavedContent,
   StorefrontData,
   StoreResolver,
 } from './storefront-ports';
@@ -986,9 +987,15 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     preview: ThemePreview,
   ): Promise<StorefrontResponse> {
+    // The editor may show a post nobody can read yet, by the same signed link.
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    const opened = proof ? (this.options.openContentPreview?.(store.storeId, proof) ?? null) : null;
+    const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+
     const response = await this.serve(
       {
         ...store,
+        ...(saved ? { data: showingSaved(store.data, saved) } : {}),
         theme: preview.theme,
         themeVersion: preview.versionRef,
         // A site that has not opened yet is exactly when a theme is previewed.
@@ -1014,6 +1021,7 @@ export class StorefrontHandler {
         ...(location ? { location: keepInPreview(location, preview) } : {}),
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex, nofollow',
+        ...(proof ? { 'referrer-policy': 'no-referrer' } : {}),
       },
       body: isPage
         ? withPreviewScript(
@@ -1057,19 +1065,11 @@ export class StorefrontHandler {
       return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
     }
 
-    // Inherits every other reader, so the rest of the page is the public site.
-    const data: StorefrontData = Object.assign(
-      Object.create(store.data) as StorefrontData,
-      saved.kind === 'page'
-        ? { pageByHandle: async (handle: string) =>
-            handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
-        : { articleByHandle: async (blog: string, handle: string) =>
-            blog === saved.blogHandle && handle === saved.row.handle
-              ? saved.row
-              : store.data.articleByHandle(blog, handle) },
-    );
     // A site that has not opened yet is exactly when its pages are being written.
-    const response = await this.serve({ ...store, data, closed: false }, input);
+    const response = await this.serve(
+      { ...store, data: showingSaved(store.data, saved), closed: false },
+      input,
+    );
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
   }
 
@@ -4556,4 +4556,23 @@ function buildStructuredData(
       available: product.available ?? false,
     }),
   ];
+}
+
+/** One store's readers, answering with a record as saved instead of as published. */
+function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
+  // Inherits every other reader, so the rest of the page is the public site.
+  return Object.assign(
+    Object.create(live) as StorefrontData,
+    saved.kind === 'page'
+      ? {
+          pageByHandle: async (handle: string) =>
+            handle === saved.row.handle ? saved.row : live.pageByHandle(handle),
+        }
+      : {
+          articleByHandle: async (blog: string, handle: string) =>
+            blog === saved.blogHandle && handle === saved.row.handle
+              ? saved.row
+              : live.articleByHandle(blog, handle),
+        },
+  );
 }
