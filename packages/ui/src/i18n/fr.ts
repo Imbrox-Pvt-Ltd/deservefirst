@@ -676,7 +676,7 @@ export const FR: Catalogue = {
   'metaobject.displayName.help':
     'La valeur de ce champ identifie une entrée dans les listes.',
   'metaobject.locked.note':
-    'Un champ existant ne peut pas changer de format, et un nouveau champ ne peut pas être obligatoire dès le départ : des entrées deviendraient impossibles à enregistrer. Ajoutez-le facultatif, remplissez-le, puis rendez-le obligatoire.',
+    'Un champ ne peut changer de format que si toutes les valeurs déjà enregistrées conviennent au nouveau. Un nouveau champ ne peut pas être obligatoire dès le départ, car des entrées deviendraient impossibles à enregistrer : ajoutez-le facultatif, remplissez-le, puis rendez-le obligatoire.',
   'metaobject.fields': 'Champs',
   'metaobject.field.add': 'Ajouter un champ',
   'metaobject.field.name': 'Nom',
@@ -4368,6 +4368,7 @@ export const FR: Catalogue = {
   'content.error.fieldLimit': 'Un type de contenu peut avoir {max} champs.',
   'content.error.typeInUse': 'Ce type compte maintenant {count} entrées. Rechargez la page pour les voir avant de le supprimer.',
   'content.error.fieldTypeInUse': 'Le format de « {field} » ne peut pas changer : ce type a encore des entrées ({count}).',
+  'content.error.fieldValuesDoNotFit': 'Rien n’a été modifié. Entrées dont la valeur dans « {field} » ne convient pas au nouveau format : {count}.',
   'content.error.fieldRequiredLate': '« {field} » ne peut pas encore être obligatoire : des entrées existent sans ce champ ({count}). Ajoutez-le comme facultatif, remplissez-le, puis rendez-le obligatoire.',
   'content.error.valueRequired': 'Remplissez « {field} ».',
   'content.error.wholeNumber': '« {field} » doit être un nombre entier.',

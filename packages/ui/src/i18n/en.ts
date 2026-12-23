@@ -865,7 +865,7 @@ export const EN: Catalogue = {
   'metaobject.displayName': 'Entries are named by',
   'metaobject.displayName.help': 'Which field’s value identifies an entry in lists.',
   'metaobject.locked.note':
-    'Existing fields cannot be retyped, and a new field cannot start out required — that would leave entries nobody can save. Add it optional, fill it in, then require it.',
+    'A field can change kind only when every value entries already hold fits the new one. A new field cannot start out required, because that would leave entries nobody can save: add it optional, fill it in, then require it.',
   'metaobject.fields': 'Fields',
   'metaobject.field.add': 'Add field',
   'metaobject.field.name': 'Name',
@@ -4560,6 +4560,7 @@ export const EN: Catalogue = {
   'content.error.fieldLimit': 'A content type can have {max} fields.',
   'content.error.typeInUse': 'This type now has {count} entries. Reload the page to see them before you delete it.',
   'content.error.fieldTypeInUse': 'The kind of “{field}” cannot change: this type still has entries ({count}).',
+  'content.error.fieldValuesDoNotFit': 'Nothing was changed. Entries with a value in “{field}” that does not fit the new kind: {count}.',
   'content.error.fieldRequiredLate': '“{field}” cannot be required yet: entries exist without it ({count}). Add it as optional, fill it in, then require it.',
   'content.error.valueRequired': 'Fill in “{field}”.',
   'content.error.wholeNumber': '“{field}” must be a whole number.',

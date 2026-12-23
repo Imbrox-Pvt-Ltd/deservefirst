@@ -82,6 +82,8 @@ import {
   entryDisplayName,
   type MetaobjectDefinition,
   type MetaobjectEntry,
+  fieldTypeChanges,
+  type FieldTypeChange,
   type MetaobjectFieldDefinition,
   type Page,
 } from '../domain';
@@ -139,8 +141,18 @@ export interface EntryRepository {
   countHolding(definitionId: string, key: string): Promise<number>;
   /** Takes the key out of every entry of the type, and out of their saved versions. */
   eraseValues(definitionId: string, key: string): Promise<void>;
-  insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
-  update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
+  /** `checkedAgainst` is the fields the values were checked by. Refused as stale when a kind has changed since. */
+  insert(entry: MetaobjectEntry, checkedAgainst: readonly MetaobjectFieldDefinition[]): Promise<MetaobjectEntry>;
+  update(entry: MetaobjectEntry, expectedVersion: number, checkedAgainst: readonly MetaobjectFieldDefinition[]): Promise<MetaobjectEntry>;
+  /**
+   * Saves the type with its new kinds of field, and every entry's values as
+   * those keep them. Answers with what does not fit, and then nothing is saved.
+   */
+  changeFieldTypes(
+    next: MetaobjectDefinition,
+    expectedVersion: number,
+    changes: readonly FieldTypeChange[],
+  ): Promise<{ readonly key: string; readonly count: number } | null>;
   softDelete(id: string): Promise<void>;
 }
 
@@ -1187,10 +1199,12 @@ export class MetaobjectService {
     const fields = patch.fields ?? current.fields;
     const gone = current.fields.filter(({ key }) => !fields.some((field) => field.key === key));
     let hiddenFields = current.hiddenFields;
+    let retyped: readonly FieldTypeChange[] = [];
     if (patch.fields) {
       assertFieldCount(patch.fields, current.fields.length);
       const entryCount = await this.entries.countFor(id);
       if (entryCount > 0) assertFieldsCompatible([...current.fields, ...hiddenFields], patch.fields, entryCount);
+      if (entryCount > 0) retyped = fieldTypeChanges([...current.fields, ...hiddenFields], patch.fields);
       hiddenFields =
         entryCount > 0 ? [...hiddenFields.filter(({ key }) => !fields.some((field) => field.key === key)), ...gone] : [];
     }
@@ -1210,7 +1224,7 @@ export class MetaobjectService {
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
-    const saved = await this.definitions.update(next, expectedVersion);
+    const saved = retyped.length > 0 ? await this.retype(next, expectedVersion, retyped) : await this.definitions.update(next, expectedVersion);
     await this.extras.index.typeChanged(id);
     if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
@@ -1221,6 +1235,22 @@ export class MetaobjectService {
       createRedirects: patch.createRedirects !== false,
     });
     return saved;
+  }
+
+  private async retype(
+    next: MetaobjectDefinition,
+    expectedVersion: number,
+    changes: readonly FieldTypeChange[],
+  ): Promise<MetaobjectDefinition> {
+    const misfits = await this.entries.changeFieldTypes(next, expectedVersion, changes);
+    if (!misfits) return next;
+    const field = next.fields.find(({ key }) => key === misfits.key)?.name ?? misfits.key;
+    throw new ContentInvariantError(
+      'fields',
+      `"${field}" holds a value that does not fit the new kind in ${misfits.count} entries, so nothing was changed`,
+      'content.error.fieldValuesDoNotFit',
+      { field, count: misfits.count },
+    );
   }
 
   /** Fields taken off a type, and how many entries still hold a value in each. */
@@ -1403,7 +1433,7 @@ export class MetaobjectService {
       handle: await this.freeEntryHandle(definition, input.handle ?? entryDisplayName(definition, draft)),
     });
 
-    const saved = await this.store(definition, entry, () => this.entries.insert(entry));
+    const saved = await this.store(definition, entry, () => this.entries.insert(entry, definition.fields));
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
     return saved;
@@ -1443,7 +1473,7 @@ export class MetaobjectService {
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
+    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion, definition.fields));
 
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
@@ -1576,10 +1606,8 @@ function assertFieldsCompatible(
     const replacement = now.get(field.key);
 
     if (!replacement) continue;
-    if (
-      replacement.type !== field.type ||
-      (field.contentTypeId && replacement.contentTypeId !== field.contentTypeId)
-    ) {
+    // Another kind is allowed where every stored value fits it; see `retype`.
+    if (field.contentTypeId && holdsEntries(replacement.type) && replacement.contentTypeId !== field.contentTypeId) {
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot change type while ${records} still use this type`,

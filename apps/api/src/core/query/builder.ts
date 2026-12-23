@@ -91,6 +91,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
   private distinctRows = false;
+  private sharedLock = false;
   /** The tenant this query is confined to, if its table is scoped. */
   private scope: { readonly column: string; readonly value: string } | null = null;
 
@@ -263,6 +264,16 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return this;
   }
 
+  /**
+   * Holds the rows as they are read until the transaction ends: others may read
+   * them and hold them too, and nobody may change them. Reads what is committed
+   * now, even where the transaction began by reading something older.
+   */
+  lockForShare(): this {
+    this.sharedLock = true;
+    return this;
+  }
+
   // --- compiling ----------------------------------------------------------
 
   /**
@@ -355,6 +366,8 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      */
     if (this.limitTo !== null) sql += ` LIMIT ${context.bind.add(this.limitTo)}`;
     if (this.offsetBy !== null) sql += ` OFFSET ${context.bind.add(this.offsetBy)}`;
+    // MariaDB has no FOR SHARE; MySQL keeps the older words for it.
+    if (this.sharedLock) sql += this.dialect.name === 'mysql' ? ' LOCK IN SHARE MODE' : ' FOR SHARE';
 
     return sql;
   }
