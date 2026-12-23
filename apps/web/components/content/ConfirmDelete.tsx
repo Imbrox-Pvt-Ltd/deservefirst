@@ -15,7 +15,9 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui';
 
 import type { ContentResult } from '../../lib/content-admin';
+import { attempt } from '../../lib/content-attempt';
 import { useRefusalText, type Refusal } from './SaveFrame';
+import { contentWasEdited } from './use-fresh-list';
 
 export function ConfirmDelete({
   open,
@@ -57,8 +59,11 @@ export function ConfirmDelete({
         disabled: pending,
         onAction: () =>
           startTransition(async () => {
-            const result = await run();
-            if (result.ok) return onDone();
+            const result = await attempt(run);
+            if (result.ok) {
+              contentWasEdited();
+              return onDone();
+            }
             setRefusal(result);
           }),
       }}

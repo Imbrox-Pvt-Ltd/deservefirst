@@ -20,21 +20,24 @@ import {
   Badge, BlockStack, Card, Layout, Page, RichTextEditor, TextField, useTranslate,
 } from '@deservefirst/ui';
 
+import { readPageTranslations } from '../app/actions/content';
 import {
-  duplicatePage, readPageTranslations, restorePageRevision, savePageTranslations,
-} from '../app/actions/content';
-import { deletePage, savePageRecord, type PageVisibilityChange } from '../app/actions/content-admin';
+  deletePage, duplicatePage, restorePage, savePageRecord, saveTranslations, type PageVisibilityChange,
+} from '../app/actions/content-admin';
 import {
   isBlank, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
-  type ContentRights, type ListingForm, type StoreClock, type VisibilityValue,
+  type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
+import { attempt } from '../lib/content-attempt';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
-import { PageHistory, type PageHistoryEntry, type PageRevisionEntry } from './content/PageHistory';
+import { PageHistory } from './content/PageHistory';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
+import { useAfterSave } from './content/use-after-save';
+import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
@@ -78,8 +81,8 @@ export function PageEditor({
   templates,
   clock,
   rights,
-  history = [],
-  revisions = [],
+  history,
+  revisions,
 }: {
   handle: string;
   /** Null for a page nobody has saved yet. */
@@ -90,13 +93,14 @@ export function PageEditor({
   clock: StoreClock;
   rights: ContentRights;
   history?: readonly PageHistoryEntry[];
-  revisions?: readonly PageRevisionEntry[];
+  revisions?: readonly SavedRevision[];
 }) {
   const t = useTranslate();
   const router = useRouter();
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [record, setRecord] = useState(page);
+  const after = useAfterSave('pages', { previewUrl: page?.previewUrl, history, revisions });
   const [base, setBase] = useState(() => formOf(page, listingForm(seo), clock.timeZone));
   const [form, setForm] = useState(base);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -144,28 +148,33 @@ export function PageEditor({
     };
 
     startTransition(async () => {
-      const result = await savePageRecord(
+      const result = await attempt(() => savePageRecord(
         handle,
         record ? { id: record.id, version: record.version } : null,
         patch,
         differs(form.listing, base.listing) ? form.listing : null,
         visibilityChange(base.visibility, form.visibility, clock.timeZone),
-      );
+      ));
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
       setRemoved(result.data.removedFromBody ?? []);
       settle(formOf(result.data, form.listing, clock.timeZone));
-      if (!page) router.replace(storePaths.page(handle, result.data.id));
-      else router.refresh();
+      contentWasEdited();
+      // Still pending until the saved page's own screen is there, so nothing is typed into this one.
+      if (!record) return startTransition(() => router.replace(storePaths.page(handle, result.data!.id)));
+      const shows = result.data.status === 'published';
+      if (!shows) after.dropLink();
+      void after.refresh(record.id, shows && (!live || moved));
     });
   };
 
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await duplicatePage(handle, record!.id);
-        if (!result.ok || !result.data) return setRefusal(result);
+        const result = await attempt(() => duplicatePage(record!.id));
+        if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
+        contentWasEdited();
         router.push(storePaths.page(handle, result.data.id));
       }),
     );
@@ -173,11 +182,14 @@ export function PageEditor({
   const restore = (revisionId: string) =>
     leave(() =>
       startTransition(async () => {
-        const result = await restorePageRevision(handle, record!.id, revisionId);
-        if (!result.ok || !result.data) return setRefusal(result);
+        const result = await attempt(() => restorePage(record!.id, revisionId));
+        if (!result.ok || !result.data) {
+          return setRefusal({ ...result, again: () => restore(revisionId) });
+        }
         setRecord(result.data);
         settle(formOf(result.data, base.listing, clock.timeZone));
-        router.refresh();
+        contentWasEdited();
+        void after.refresh(record!.id, false);
       }),
     );
 
@@ -193,8 +205,8 @@ export function PageEditor({
       secondaryActions={
         record
           ? [
-              ...(live && page?.previewUrl
-                ? [{ content: t('page.viewOnStore'), url: page.previewUrl, external: true }]
+              ...(live && after.shown.previewUrl
+                ? [{ content: t('page.viewOnStore'), url: after.shown.previewUrl, external: true }]
                 : []),
               ...(live
                 ? []
@@ -217,6 +229,7 @@ export function PageEditor({
         dirty={dirty}
         saving={pending}
         refusal={refusal}
+        outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
         onSave={save}
@@ -281,8 +294,8 @@ export function PageEditor({
                   emptyKey="page.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`page.field.${field}`)}
-                  read={(locale) => readPageTranslations(record!.id, locale)}
-                  save={(locale, values) => savePageTranslations(handle, record!.id, locale, values)}
+                  read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
+                  save={(locale, values) => attempt(() => saveTranslations('pages', record!.id, locale, values))}
                 />
               ) : null}
             </BlockStack>
@@ -309,8 +322,8 @@ export function PageEditor({
               {record ? (
                 <PageHistory
                   page={record}
-                  revisions={revisions}
-                  history={history}
+                  revisions={after.shown.revisions ?? []}
+                  history={after.shown.history ?? []}
                   clock={clock}
                   pending={pending}
                   onRestore={rights.manage ? restore : undefined}
@@ -325,7 +338,7 @@ export function PageEditor({
         open={deleting}
         title={t('cms.page.delete.title', { title: record?.title ?? '' })}
         body={t('cms.page.delete.body')}
-        run={() => deletePage(handle, record!.id)}
+        run={() => deletePage(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
           router.push(storePaths.pages(handle));

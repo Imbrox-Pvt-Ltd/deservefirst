@@ -19,16 +19,18 @@ import {
   BlockStack, Card, Layout, Page, Select, TextField, useTranslate,
 } from '@deservefirst/ui';
 
-import { deleteBlog, saveBlog } from '../app/actions/content-admin';
-import { readBlogTranslations, saveBlogTranslations } from '../app/actions/content-editing';
+import { deleteBlog, saveBlog, saveTranslations } from '../app/actions/content-admin';
+import { readBlogTranslations } from '../app/actions/content-editing';
 import {
   listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
 } from '../lib/content-admin';
+import { attempt } from '../lib/content-attempt';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
+import { contentWasEdited } from './content/use-fresh-list';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -106,12 +108,12 @@ export function BlogDetail({
     const listing = JSON.stringify(form.listing) !== JSON.stringify(base.listing) ? form.listing : null;
 
     startTransition(async () => {
-      const result = await saveBlog(
+      const result = await attempt(() => saveBlog(
         handle,
         record ? { id: record.id, version: record.version } : null,
         patch,
         listing,
-      );
+      ));
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -120,8 +122,9 @@ export function BlogDetail({
       setRedirects({ blog: false, posts: false });
       setBase(saved);
       setForm(saved);
-      if (!blog) router.replace(`${list}/${result.data.id}`);
-      else router.refresh();
+      contentWasEdited();
+      // Still pending until the saved blog's own screen is there, so nothing is typed into this one.
+      if (!record) startTransition(() => router.replace(`${list}/${result.data!.id}`));
     });
   };
 
@@ -190,8 +193,8 @@ export function BlogDetail({
                   emptyKey="blog.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`blogs.field.${field}`)}
-                  read={(locale) => readBlogTranslations(record!.id, locale)}
-                  save={(locale, values) => saveBlogTranslations(handle, record!.id, locale, values)}
+                  read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
+                  save={(locale, values) => attempt(() => saveTranslations('blogs', record!.id, locale, values))}
                 />
               ) : null}
             </BlockStack>
@@ -228,7 +231,7 @@ export function BlogDetail({
         open={deleting}
         title={t('cms.blogs.delete.title', { title: record?.title ?? '' })}
         body={t('cms.blogs.delete.body')}
-        run={() => deleteBlog(handle, record!.id, moveTo || undefined)}
+        run={() => deleteBlog(record!.id, moveTo || undefined)}
         remedy={(refused) =>
           refused.reason === 'blog.delete.hasPosts' && others.length > 0 ? (
             <Select

@@ -7,9 +7,9 @@
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
-import type { PageHistoryEntry, PageRevisionEntry } from '../../../../../components/content/PageHistory';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
+import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
 import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 
@@ -28,7 +28,7 @@ export default async function PageDetail({
     const [seo, history, revisions, translations, templates, clock, rights] = await Promise.all([
       orElse<PageSeoDto | null>('seo', null),
       orElse<readonly PageHistoryEntry[]>('history', []),
-      orElse<readonly PageRevisionEntry[]>('revisions', []),
+      orElse<readonly SavedRevision[]>('revisions', []),
       orElse<ProductTranslationsDto | null>('translations', null),
       alternateTemplates('page'),
       storeClock(),

@@ -53,23 +53,13 @@ export async function storeClock(): Promise<StoreClock> {
 export const contentRights = async (): Promise<ContentRights> =>
   contentRightsFrom((await session())?.permissions);
 
-/**
- * The live theme's other templates for one kind of record.
- *
- * Asked by kind first. An API without that question is asked for every template
- * instead: `templates/page.about.json` is `about` for a page.
- */
+/** The live theme's other templates for one kind of record. */
 export async function alternateTemplates(kind: 'article' | 'blog' | 'page'): Promise<readonly string[]> {
   const asked = await orElse<{ suffixes?: readonly string[] } | null>(
     `/storefront/editor/templates?type=${kind}`,
     null,
   );
-  if (asked?.suffixes) return [...asked.suffixes].sort();
-
-  const editor = await orElse<{ templates?: readonly string[] } | null>('/storefront/editor', null);
-  const pattern = new RegExp(`^templates/${kind}\\.([A-Za-z0-9_-]+)\\.(?:json|liquid)$`);
-  const found = (editor?.templates ?? []).flatMap((path) => pattern.exec(path)?.[1] ?? []);
-  return [...new Set(found)].sort();
+  return [...(asked?.suffixes ?? [])].sort();
 }
 
 /** Store staff. A byline that is only a name on old posts is not a person to pick. */

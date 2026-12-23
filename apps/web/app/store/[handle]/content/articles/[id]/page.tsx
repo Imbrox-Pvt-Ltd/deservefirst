@@ -11,7 +11,7 @@ import { storePaths } from '@deservefirst/contracts';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
-import type { PostRecord, PostRevision } from '../../../../../../lib/content-admin';
+import type { PostRecord, SavedRevision } from '../../../../../../lib/content-admin';
 import {
   allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
 } from '../../../../../../lib/content-admin-read';
@@ -32,7 +32,7 @@ export default async function BlogPostDetail({
       apiFetch<ProductTranslationsDto>(`/content/blog_posts/${id}/translations`)
         .then((r) => r.data)
         .catch(() => null),
-      apiFetch<readonly PostRevision[]>(`/content/blog_posts/${id}/revisions`)
+      apiFetch<readonly SavedRevision[]>(`/content/blog_posts/${id}/revisions`)
         .then((r) => r.data)
         .catch(() => []),
       allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),

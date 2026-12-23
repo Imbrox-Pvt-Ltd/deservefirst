@@ -30,17 +30,22 @@ import { storefrontPaths } from '@deservefirst/contracts';
 import { BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import type { BlogRecord } from '../lib/content-admin';
+import { useFreshList } from './content/use-fresh-list';
 
 export function BlogsList({
   handle,
   blogs,
   canManage,
+  now,
 }: {
   handle: string;
   blogs: readonly BlogRecord[];
   canManage: boolean;
+  /** When the server drew this. */
+  now: number;
 }) {
   const t = useTranslate();
+  useFreshList(now);
 
   return (
     <Page

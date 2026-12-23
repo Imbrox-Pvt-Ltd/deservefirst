@@ -12,28 +12,9 @@
 import { formatStoreTime } from '@deservefirst/contracts';
 import { BlockStack, Card, Text, useTranslate } from '@deservefirst/ui';
 
-import type { StoreClock } from '../../lib/content-admin';
+import type { PageHistoryEntry, SavedRevision, StoreClock } from '../../lib/content-admin';
 import type { PageDto } from '../../lib/types';
 import { VersionsCard } from './VersionsCard';
-
-/** One saved version of the page's content. */
-export interface PageRevisionEntry {
-  readonly id: string;
-  readonly pageVersion: number;
-  readonly title: string;
-  readonly body: string;
-  readonly authorName: string | null;
-  readonly reason: 'saved' | 'restored';
-  readonly restoredFromVersion: number | null;
-  readonly createdAt: string;
-}
-
-export interface PageHistoryEntry {
-  readonly id: string;
-  readonly message: string;
-  readonly at: string;
-  readonly changes: readonly { field: string }[];
-}
 
 export function PageHistory({
   page,
@@ -44,7 +25,7 @@ export function PageHistory({
   onRestore,
 }: {
   page: PageDto;
-  revisions: readonly PageRevisionEntry[];
+  revisions: readonly SavedRevision[];
   history: readonly PageHistoryEntry[];
   clock: StoreClock;
   pending: boolean;
@@ -58,7 +39,7 @@ export function PageHistory({
     <BlockStack gap="400">
       <VersionsCard
         current={page}
-        versions={revisions.map((revision) => ({ ...revision, number: revision.pageVersion }))}
+        versions={revisions}
         note={t('page.versions.note', {
           visibility: t(`page.visibility.${page.status === 'published' ? 'visible' : 'hidden'}`).toLowerCase(),
         })}

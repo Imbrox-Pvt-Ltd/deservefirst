@@ -154,17 +154,26 @@ export const contentRightsFrom = (permissions: readonly string[] = []): ContentR
   return { manage, publish: manage && permissions.includes('content.publish') };
 };
 
-/** One saved version of a post's content. */
-export interface PostRevision {
+/** One saved version of a page's or a post's content. */
+export interface SavedRevision {
   readonly id: string;
-  readonly postVersion: number;
+  /** The record's version it was saved at, under the name its kind gives it. */
+  readonly postVersion?: number;
+  readonly pageVersion?: number;
   readonly title: string;
   readonly body: string;
-  readonly excerpt: string | null;
+  readonly excerpt?: string | null;
   readonly authorName: string | null;
   readonly reason: 'saved' | 'restored';
   readonly restoredFromVersion: number | null;
   readonly createdAt: string;
+}
+
+export interface PageHistoryEntry {
+  readonly id: string;
+  readonly message: string;
+  readonly at: string;
+  readonly changes: readonly { readonly field: string }[];
 }
 
 // --- search listing ----------------------------------------------------------

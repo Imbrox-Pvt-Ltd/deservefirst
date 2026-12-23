@@ -14,20 +14,9 @@ import { useState } from 'react';
 import { formatStoreTime } from '@deservefirst/contracts';
 import { Badge, BlockStack, Box, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
-import type { StoreClock } from '../../lib/content-admin';
+import type { SavedRevision, StoreClock } from '../../lib/content-admin';
 
-/** One saved version of the content, whichever kind of record it belongs to. */
-export interface SavedVersion {
-  readonly id: string;
-  readonly number: number;
-  readonly title: string;
-  readonly body: string;
-  readonly excerpt?: string | null;
-  readonly authorName: string | null;
-  readonly reason: 'saved' | 'restored';
-  readonly restoredFromVersion: number | null;
-  readonly createdAt: string;
-}
+const numberOf = (version: SavedRevision): number => version.postVersion ?? version.pageVersion ?? 0;
 
 export function VersionsCard({
   current,
@@ -42,7 +31,7 @@ export function VersionsCard({
    * hiding or scheduling moves that number and leaves no version behind.
    */
   current: { readonly title: string; readonly body: string; readonly excerpt?: string | null };
-  versions: readonly SavedVersion[];
+  versions: readonly SavedRevision[];
   /** What a restore does not touch, said before it is pressed. */
   note: string;
   clock: StoreClock;
@@ -68,11 +57,11 @@ export function VersionsCard({
           <Text as="p" tone="subdued" variant="bodySm">{t('page.versions.empty')}</Text>
         ) : null}
         {versions.map((version) => (
-          <div key={version.id} data-version={version.number}>
+          <div key={version.id} data-version={numberOf(version)}>
             <BlockStack gap="100">
               <InlineStack gap="200" blockAlign="center">
                 <Text as="span" variant="bodySm">
-                  {t('page.versions.version', { number: version.number })}
+                  {t('page.versions.version', { number: numberOf(version) })}
                 </Text>
                 {version === held ? (
                   <Badge tone="success">{t('page.versions.current')}</Badge>

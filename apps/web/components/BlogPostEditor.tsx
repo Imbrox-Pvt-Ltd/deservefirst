@@ -26,15 +26,16 @@ import {
 } from '@deservefirst/ui';
 
 import {
-  deletePost, duplicatePost, restorePost, saveBlog, savePost,
+  deletePost, duplicatePost, restorePost, saveBlog, savePost, saveTranslations,
 } from '../app/actions/content-admin';
-import { readArticleTranslations, saveArticleTranslations } from '../app/actions/content-editing';
+import { readArticleTranslations } from '../app/actions/content-editing';
 import {
   isBlank, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
-  type PostRevision,
+  type SavedRevision,
   type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
+import { attempt } from '../lib/content-attempt';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
@@ -43,6 +44,8 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
+import { useAfterSave } from './content/use-after-save';
+import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
@@ -101,7 +104,7 @@ export function BlogPostEditor({
   templates,
   clock,
   rights,
-  revisions = [],
+  revisions,
   viewerId,
 }: {
   handle: string;
@@ -116,7 +119,7 @@ export function BlogPostEditor({
   templates: readonly string[];
   clock: StoreClock;
   rights: ContentRights;
-  revisions?: readonly PostRevision[];
+  revisions?: readonly SavedRevision[];
   viewerId?: string;
 }) {
   const t = useTranslate();
@@ -125,6 +128,7 @@ export function BlogPostEditor({
   const [pending, startTransition] = useTransition();
 
   const [record, setRecord] = useState(post);
+  const after = useAfterSave('blog_posts', { previewUrl: post?.previewUrl, revisions });
   const [blogs, setBlogs] = useState(givenBlogs);
   const [base, setBase] = useState<PostForm>(() =>
     formOf(post, listingForm(seo ?? post?.seo), clock.timeZone, {
@@ -198,12 +202,12 @@ export function BlogPostEditor({
     };
 
     startTransition(async () => {
-      const result = await savePost(
+      const result = await attempt(() => savePost(
         handle,
         record ? { id: record.id, version: record.version } : null,
         patch,
         extra ? form.listing : null,
-      );
+      ));
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -218,8 +222,12 @@ export function BlogPostEditor({
       setRedirect(true);
       setBase(saved);
       setForm(saved);
-      if (!post) router.replace(storePaths.article(handle, result.data.id));
-      else router.refresh();
+      contentWasEdited();
+      // Still pending until the saved post's own screen is there, so nothing is typed into this one.
+      if (!record) return startTransition(() => router.replace(storePaths.article(handle, result.data!.id)));
+      const shows = saved.visibility.state === 'visible';
+      if (!shows) after.dropLink();
+      void after.refresh(record.id, shows && (!live || moved || patch.blogId !== undefined));
     });
   };
 
@@ -233,8 +241,9 @@ export function BlogPostEditor({
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await duplicatePost(handle, record!.id);
-        if (!result.ok || !result.data) return setRefusal(result);
+        const result = await attempt(() => duplicatePost(record!.id));
+        if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
+        contentWasEdited();
         router.push(storePaths.article(handle, result.data.id));
       }),
     );
@@ -242,8 +251,10 @@ export function BlogPostEditor({
   const restore = (revisionId: string) =>
     leave(() =>
       startTransition(async () => {
-        const result = await restorePost(handle, record!.id, revisionId);
-        if (!result.ok || !result.data) return setRefusal(result);
+        const result = await attempt(() => restorePost(record!.id, revisionId));
+        if (!result.ok || !result.data) {
+          return setRefusal({ ...result, again: () => restore(revisionId) });
+        }
         const saved = formOf(result.data, base.listing, clock.timeZone, { blogId: '', authorUserId: '' });
         setRecord(result.data);
         setRefusal(null);
@@ -251,7 +262,8 @@ export function BlogPostEditor({
         setExcerptOpen(saved.excerpt !== '');
         setBase(saved);
         setForm(saved);
-        router.refresh();
+        contentWasEdited();
+        void after.refresh(record!.id, false);
       }),
     );
 
@@ -259,7 +271,7 @@ export function BlogPostEditor({
     startTransition(async () => {
       const title = (newBlog ?? '').trim();
       if (title === '') return setBlogProblem(t('cms.title.required'));
-      const result = await saveBlog(handle, null, { title }, null);
+      const result = await attempt(() => saveBlog(handle, null, { title }, null));
       if (!result.ok || !result.data) return setBlogProblem(refusalText(result));
       setBlogs([...blogs, result.data]);
       set({ blogId: result.data.id });
@@ -281,7 +293,7 @@ export function BlogPostEditor({
     <ImageChooser onSelect={onSelect} onClose={onClose} />
   );
 
-  const previewUrl = post?.id === record?.id ? post?.previewUrl : null;
+  const { previewUrl } = after.shown;
 
   return (
     <Page
@@ -316,6 +328,7 @@ export function BlogPostEditor({
         dirty={dirty}
         saving={pending}
         refusal={refusal}
+        outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
         onSave={save}
@@ -399,8 +412,8 @@ export function BlogPostEditor({
                   emptyKey="article.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`article.field.${field}`)}
-                  read={(locale) => readArticleTranslations(record!.id, locale)}
-                  save={(locale, values) => saveArticleTranslations(handle, record!.id, locale, values)}
+                  read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
+                  save={(locale, values) => attempt(() => saveTranslations('blog_posts', record!.id, locale, values))}
                 />
               ) : null}
             </BlockStack>
@@ -500,7 +513,7 @@ export function BlogPostEditor({
                   <TagsField
                     value={form.tags}
                     onChange={(next) => set({ tags: next })}
-                    used={tags}
+                    used={[...new Set([...tags, ...base.tags])]}
                     disabled={locked}
                     error={errorFor('tags')}
                   />
@@ -517,7 +530,7 @@ export function BlogPostEditor({
               {record ? (
                 <VersionsCard
                   current={record}
-                  versions={revisions.map((revision) => ({ ...revision, number: revision.postVersion }))}
+                  versions={after.shown.revisions ?? []}
                   note={t('article.versions.note')}
                   clock={clock}
                   pending={pending}
@@ -564,7 +577,7 @@ export function BlogPostEditor({
         open={deleting}
         title={t('cms.post.delete.title', { title: record?.title ?? '' })}
         body={t('cms.post.delete.body')}
-        run={() => deletePost(handle, record!.id)}
+        run={() => deletePost(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
           router.push(storePaths.articles(handle));

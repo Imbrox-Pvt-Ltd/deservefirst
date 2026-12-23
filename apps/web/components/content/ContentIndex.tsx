@@ -20,9 +20,11 @@ import { Badge, Banner, BlockStack, Modal, Text, useTranslate } from '@deservefi
 
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
 import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
+import { attempt } from '../../lib/content-attempt';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
 import { useRefusalText } from './SaveFrame';
 import { TagsField } from './TagsField';
+import { useFreshList } from './use-fresh-list';
 
 export type ContentRow = { readonly id: string } & Readonly<Record<string, unknown>>;
 
@@ -56,6 +58,7 @@ export function ContentIndex({
 }) {
   const t = useTranslate();
   const router = useRouter();
+  useFreshList(now);
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [asking, setAsking] = useState<{ action: Action; ids: readonly string[] } | null>(null);
@@ -71,8 +74,8 @@ export function ContentIndex({
     startTransition(async () => {
       const result: ContentResult<BulkOutcome> =
         kind === 'post'
-          ? await bulkPosts(handle, action, ids, words)
-          : await bulkPages(handle, action as 'publish' | 'unpublish' | 'delete', ids);
+          ? await attempt(() => bulkPosts(action, ids, words))
+          : await attempt(() => bulkPages(action as 'publish' | 'unpublish' | 'delete', ids));
       setAsking(null);
       setChosenTags([]);
       if (!result.ok || !result.data) {

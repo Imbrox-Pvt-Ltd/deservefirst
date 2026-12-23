@@ -8,6 +8,7 @@
 
 import { cookies } from 'next/headers';
 
+import { withReadRetry } from './read-retry';
 import type { ApiResponse } from './types';
 
 const API_VERSION = '2026-01';
@@ -77,17 +78,19 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ data: T; meta: ApiResponse<T>['meta'] }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}${path}`, {
+  const headers = {
+    'content-type': 'application/json',
+    ...(await sessionHeader()),
+    ...(init.headers ?? {}),
+  };
+  const response = await withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
     ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(await sessionHeader()),
-      ...(init.headers ?? {}),
-    },
+    headers,
+    ...(signal ? { signal } : {}),
     // The admin must always reflect current data; a cached product list is a
     // support ticket waiting to happen.
     cache: 'no-store',
-  });
+  }));
 
   const body = (await response.json()) as ApiResponse<T>;
 
