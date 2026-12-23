@@ -433,14 +433,16 @@ function InvitationRow({
       </Text>
       {onResend ? (
         <InlineStack gap="200" blockAlign="end">
-          <TextField
-            label={t('organization.invitations.email')}
-            type="email"
-            value={email}
-            autoComplete="off"
-            disabled={disabled}
-            onChange={setEmail}
-          />
+          <div style={{ flex: '1 1 260px', maxWidth: 420 }}>
+            <TextField
+              label={t('organization.invitations.email')}
+              type="email"
+              value={email}
+              autoComplete="off"
+              disabled={disabled}
+              onChange={setEmail}
+            />
+          </div>
           <Button size="slim" disabled={disabled || email.trim() === ''} onClick={() => onResend(email.trim())}>
             {t('organization.invitations.correct')}
           </Button>

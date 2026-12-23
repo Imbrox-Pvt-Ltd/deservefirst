@@ -131,12 +131,16 @@ export function MetaobjectEntryForm({
     const keys = definition.fields.map(({ key }) => key);
     return { base: entryParts(base, keys), form: entryParts(form, keys) };
   }, [definition.fields, base, form]);
+  const rich = useMemo(
+    () => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
+    [definition.fields],
+  );
   const { offer } = useDeviceDraft<Record<string, unknown>>({
     kind: 'entry',
     // A new entry has no id, and its text is only right for its own type.
     record: record?.id ?? `new ${definition.id}`,
     ...parts,
-    rich: definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
+    rich,
     locked: !may.manage,
     onRestore: (typed) => setForm((current) => withEntryParts(current, typed)),
   });

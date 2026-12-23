@@ -86,6 +86,15 @@ platform-wide switch applies at once, a store's own within ten seconds.
 for up to a year by browsers and any CDN, and turning a store off does not recall
 them. Purge the CDN when that matters.
 
+## When a file is deleted
+
+Its address stops at once, whether or not storage removed the bytes. The row is
+marked `removing` first, and the gate carries the addresses of such files, so a
+picture costs no question of its own. When storage refuses, the log says so and
+`files.remove-left-behind` tries again every ten minutes; `removed` means gone.
+Files deleted before this was recorded are tried once too. With several API
+processes, another one may serve a refused file for up to ten seconds.
+
 ## Sized copies
 
 `image_url` and `image_tag` write `width`, `height`, `crop`, `format` and

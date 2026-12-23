@@ -556,6 +556,8 @@ names the setting that is wrong. `Refused a POST` in the admin's log means
 - [ ] `http://` leads to `https://`.
 - [ ] "Forgot password" sends an email that arrives, and its link works.
 - [ ] A comment appears, or waits for you, as the blog's settings say.
+- [ ] Your privacy page says it, if posts show pictures or videos from other sites:
+      those sites see who reads the post, and can change what is shown.
 - [ ] `https://static.example-shops.com/` answers 404.
 - [ ] From another machine, `http://203.0.113.20:4000` and `:5200` do not answer.
 - [ ] After `sudo reboot`, everything comes back by itself.

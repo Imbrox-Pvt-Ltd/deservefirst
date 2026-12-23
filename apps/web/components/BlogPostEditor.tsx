@@ -48,6 +48,7 @@ import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useDeviceDraft } from './platform/DeviceDraft';
@@ -401,6 +402,7 @@ export function BlogPostEditor({
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 </BlockStack>
               </Card>
@@ -415,6 +417,7 @@ export function BlogPostEditor({
                     helpText={t('cms.excerpt.help')}
                     error={errorFor('excerpt')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 ) : (
                   <InlineStack align="space-between" blockAlign="center">

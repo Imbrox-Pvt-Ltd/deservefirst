@@ -11,12 +11,16 @@
  * and after a week. Only forms that hand their fields over are kept, and none of
  * those has a password or a token in it.
  *
- * Storage can be full, or refused by the browser. Then nothing is kept, and the
- * form works as it would without this.
+ * Storage can be full, or refused by the browser. When it is full the oldest kept
+ * text makes room. When that is not enough nothing is kept, and the form works
+ * as it would without this. Nobody is told that their text is being kept, so
+ * nobody relies on a copy that could not be made.
  * Layer: web/lib.
  */
 
 const PREFIX = 'df.unsaved.v1';
+/** When somebody last signed out here, for the tabs still open. */
+const FORGOTTEN = `${PREFIX}.forgotten`;
 export const DRAFT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface DraftOwner {
@@ -85,8 +89,6 @@ export function removeDraft(key: string): void {
   storage()?.removeItem(key);
 }
 
-export const draftExists = (key: string): boolean => storage()?.getItem(key) != null;
-
 /** The changed fields of a form, or nothing when it says what was saved. */
 export function changedFields(base: object, form: object): DeviceDraft['fields'] {
   const before = base as Record<string, unknown>;
@@ -99,27 +101,65 @@ export function changedFields(base: object, form: object): DeviceDraft['fields']
 
 export function writeDraft(key: string, fields: DeviceDraft['fields']): void {
   if (Object.keys(fields).length === 0) return removeDraft(key);
-  try {
-    storage()?.setItem(key, JSON.stringify({ at: new Date().toISOString(), fields }));
-  } catch {
-    // Full. What was kept a moment ago is better than nothing, so it stays.
+  const text = JSON.stringify({ at: new Date().toISOString(), fields });
+  const oldest = () => allDrafts().filter((draft) => draft.key !== key).at(-1);
+  // Browsers give a whole site about five million characters.
+  for (let spare = oldest(); ; spare = oldest()) {
+    try {
+      storage()?.setItem(key, text);
+      return;
+    } catch {
+      // Alone and still too long: what was kept a moment ago stays.
+      if (!spare) return;
+      removeDraft(spare.key);
+    }
   }
 }
 
 /** Newest first. Whatever is too old or cannot be read is deleted on the way. */
-export function draftsIn(place: string): FoundDraft[] {
+function allDrafts(): FoundDraft[] {
   const found: FoundDraft[] = [];
   for (const key of keysUnder(`${PREFIX}|`)) {
     const draft = read(key);
     if (!draft) removeDraft(key);
-    else if (key.startsWith(place)) found.push(draft);
+    else found.push(draft);
   }
   return found.sort((a, b) => b.at.localeCompare(a.at));
 }
 
+export const draftsIn = (place: string): FoundDraft[] =>
+  allDrafts().filter((draft) => draft.key.startsWith(place));
+
 /** For signing out: the next person at this computer finds nothing. */
 export function forgetDrafts(): void {
   for (const key of keysUnder(`${PREFIX}|`)) removeDraft(key);
+  try {
+    storage()?.setItem(FORGOTTEN, String(Date.now()));
+  } catch {
+    // Refused altogether: then there was nothing to forget.
+  }
+}
+
+/**
+ * Set by /logout, which runs on the server and cannot reach this storage; the
+ * screen it leads to then does. A cookie and not a word in the address, or a
+ * link on any other site could delete somebody's text.
+ */
+export const SIGNED_OUT_COOKIE = 'df_signed_out';
+
+export function forgetDraftsAfterSignOut(): void {
+  if (!document.cookie.split('; ').includes(`${SIGNED_OUT_COOKIE}=1`)) return;
+  forgetDrafts();
+  document.cookie = `${SIGNED_OUT_COOKIE}=; path=/; max-age=0`;
+}
+
+/** Whether somebody signed out, in any tab, after `time`. */
+export const forgottenSince = (time: number): boolean => Number(storage()?.getItem(FORGOTTEN) ?? 0) >= time;
+
+/** The same kind of value, so that a damaged copy cannot break the form. */
+function isLike(value: unknown, saved: unknown): boolean {
+  if (value === null || saved === null || saved === undefined) return typeof value !== 'function';
+  return typeof value === typeof saved && Array.isArray(value) === Array.isArray(saved);
 }
 
 export interface SortedDraft {
@@ -136,6 +176,7 @@ export function sortDraft({ fields }: DeviceDraft, base: object, form: object, l
   const safe: Record<string, unknown> = {};
   const behind: Record<string, unknown> = {};
   for (const [name, { was, now }] of Object.entries(fields)) {
+    if (!(name in saved) || !isLike(now, saved[name])) continue;
     const mark = markOf(now);
     // It got there after all, or was typed again.
     if (mark === markOf(typed[name])) continue;

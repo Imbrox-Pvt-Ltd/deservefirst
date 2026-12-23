@@ -7,8 +7,10 @@
  * Edits run one at a time, because each carries the version the last returned.
  * A setting changes on screen at once and is sent when typing pauses, so a
  * field never locks under the person using it; everything else waits for the
- * server, which owns what is allowed. Leaving sends what is still waiting, and
- * the browser asks first while any of it is on its way.
+ * server, which owns what is allowed. Leaving for another screen first sends what
+ * is waiting and stays until it has landed: once the router has moved on, an
+ * action is sent to the new screen's address and may be dropped. Leaving the page
+ * sends it too, and the browser asks while any of it is on its way.
  *
  * Undo sends the file as it was before, through the same check as any edit.
  *
@@ -58,6 +60,8 @@ export function useThemeDocuments(
     Object.fromEntries(initial.map((document) => [document.path, document])),
   );
   const [running, setRunning] = useState(0);
+  /** Typed, and waiting for the pause. */
+  const [pausing, setPausing] = useState(false);
   const [dirty, setDirty] = useState(startsDirty);
   const [conflict, setConflict] = useState(false);
   const [failure, setFailure] = useState<ThemeResult | null>(null);
@@ -181,14 +185,16 @@ export function useThemeDocuments(
     const change = typing.current;
     if (!change) return;
     typing.current = null;
+    setPausing(false);
     if (Object.keys(change.settings).length === 0) return;
     void enqueue(() => send(change.path, settingsEdit(change), 'edit', change)).catch(() => undefined);
   }, [enqueue, send]);
 
-  /** Sends what was being typed and waits for every edit to land. */
+  /** Sends what was being typed and waits for every edit to land. False when some was refused. */
   const settle = useCallback(async () => {
     flush();
     await queue.current;
+    return kept.current.length === 0;
   }, [flush]);
 
   const edit = useCallback(
@@ -216,6 +222,7 @@ export function useThemeDocuments(
       });
       // Said at the first keystroke: the pause is when a change is easiest to lose.
       setDirty(true);
+      setPausing(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, TYPING_PAUSE_MS);
     },
@@ -292,6 +299,8 @@ export function useThemeDocuments(
     held,
     forget,
     busy: running > 0,
+    /** Something on the screen is not on the server yet. */
+    unsent: pausing || running > 0,
     dirty,
     conflict,
     failure,

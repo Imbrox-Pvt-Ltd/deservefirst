@@ -417,7 +417,9 @@ export const EN: Catalogue = {
     'Nobody can visit your store. Set a password to let people you choose look around.',
   'access.also.open': 'Drafts and hidden pages stay hidden.',
   'access.also.private':
-    'Your feeds, sitemap and search are hidden too. Files open for anyone who has their direct link, and preview links you share work until they expire.',
+    'Your feeds, sitemap and search are hidden too. Preview links you share work until they expire.',
+  'access.files':
+    'A private store is closed to visitors, but anyone who has a file’s own address can open that file. Do not upload anything that must stay secret.',
   'access.open': 'Open store',
   'access.close': 'Make private',
   'access.save': 'Save password and message',
@@ -1314,6 +1316,12 @@ export const EN: Catalogue = {
   'richtext.video.invalid': 'That is not a YouTube or Vimeo video.',
   'richtext.video.title': 'Title',
   'richtext.video.title.help': 'Read aloud to people who cannot see the video.',
+  'richtext.video.file.choose': 'Choose from Files',
+  'richtext.video.file.remove': 'Use another video',
+  'richtext.video.file.unplayable': 'This browser cannot play the video, so some readers will not see it. An MP4 file plays almost everywhere.',
+  'richtext.video.cover.add': 'Add cover picture',
+  'richtext.video.cover.change': 'Change cover picture',
+  'richtext.video.cover.remove': 'Remove cover picture',
   'richtext.image.hint': 'Alt text, size and alignment. You can also double-click the image.',
   'richtext.image.edit': 'Image details',
   'richtext.image.remove': 'Remove image',

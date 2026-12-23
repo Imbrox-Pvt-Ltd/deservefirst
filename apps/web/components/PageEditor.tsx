@@ -40,6 +40,7 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useDeviceDraft } from './platform/DeviceDraft';
@@ -290,6 +291,7 @@ export function PageEditor({
                     disabled={locked}
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
+                    renderVideoPicker={chooseVideo}
                     renderImagePicker={({ onSelect, onClose }) => (
                       <ImageChooser onSelect={onSelect} onClose={onClose} />
                     )}

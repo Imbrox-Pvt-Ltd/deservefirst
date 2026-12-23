@@ -42,12 +42,24 @@ import { Modal, Text, useTranslate } from '@deservefirst/ui';
 
 import { arrived, historyPlace, screenAddress, watchHistory } from '../../lib/history-place';
 
+/** How long a form may take to finish by itself before the person is asked. */
+const SETTLE_MS = 5000;
+
+export interface FormWords {
+  /** Runs when the person agrees to lose the change. */
+  readonly onLost?: () => void;
+  /**
+   * For a form that saves as it is typed in: sends what is still waiting, and
+   * says whether everything is safe. Then there is nothing to ask.
+   */
+  readonly settle?: () => Promise<boolean>;
+}
+
 interface Guard {
   /**
    * One form's answer. A screen can hold several, and each speaks for itself.
-   * `onLost` runs when the person agrees to lose the change.
    */
-  readonly setDirty: (form: string, dirty: boolean, onLost?: () => void) => void;
+  readonly setDirty: (form: string, dirty: boolean, words?: FormWords) => void;
   /** Runs `go` now, or after the operator agrees to lose the change. */
   readonly leave: (go: () => void) => void;
 }
@@ -56,20 +68,28 @@ const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => g
 
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const t = useTranslate();
-  const dirty = useRef(new Map<string, (() => void) | undefined>());
+  const dirty = useRef(new Map<string, FormWords | undefined>());
   /** Where in the browser's history the edit is being made. */
   const editedAt = useRef({ place: 0, address: '' });
   const [waiting, setWaiting] = useState<{ readonly go: () => void } | null>(null);
 
-  const setDirty = useCallback((form: string, value: boolean, onLost?: () => void) => {
+  const setDirty = useCallback((form: string, value: boolean, words?: FormWords) => {
     if (value) {
       editedAt.current = { place: historyPlace(), address: screenAddress() };
-      dirty.current.set(form, onLost);
+      dirty.current.set(form, words);
     } else dirty.current.delete(form);
   }, []);
   const leave = useCallback((go: () => void) => {
-    if (dirty.current.size > 0) setWaiting({ go });
-    else go();
+    const askOrGo = () => (dirty.current.size > 0 ? setWaiting({ go }) : go());
+    const settling = [...dirty.current].flatMap(([form, words]) =>
+      words?.settle ? [{ form, settle: words.settle }] : []);
+    if (settling.length === 0) return askOrGo();
+    void Promise.all(settling.map(async ({ form, settle }) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<boolean>((done) => { timer = setTimeout(() => done(false), SETTLE_MS); });
+      if (await Promise.race([settle().catch(() => false), late])) dirty.current.delete(form);
+      clearTimeout(timer);
+    })).then(askOrGo);
   }, []);
   const stay = useCallback(() => setWaiting(null), []);
   const guard = useMemo(() => ({ setDirty, leave }), [setDirty, leave]);
@@ -84,29 +104,30 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     watchHistory();
-    /** Our own step back to this screen, which is nobody leaving. */
-    let returning = false;
+    /** Set during our own step back to this screen, which is nobody leaving. */
+    let returned: (() => void) | null = null;
 
     const onPopState = (event: PopStateEvent) => {
       const place = arrived(event.state);
-      if (returning) {
-        returning = false;
+      if (returned) {
         event.stopImmediatePropagation();
-        return;
+        const next = returned;
+        returned = null;
+        return next();
       }
       const moved = place - editedAt.current.place;
       if (dirty.current.size === 0 || moved === 0) return;
       // A jump within the page, or back from one: the form is still there.
       if (screenAddress() === editedAt.current.address) return;
       event.stopImmediatePropagation();
-      returning = true;
+      // Not before we are back: a second move made during the first is lost.
+      returned = () => leave(() => window.history.go(moved));
       window.history.go(-moved);
-      setWaiting({ go: () => window.history.go(moved) });
     };
     // Capture, so it is heard before the router's own listener.
     window.addEventListener('popstate', onPopState, true);
     return () => window.removeEventListener('popstate', onPopState, true);
-  }, []);
+  }, [leave]);
 
   return (
     <GuardContext.Provider value={guard}>
@@ -120,7 +141,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
         primaryAction={{
           content: t('platform.leave.confirm'),
           onAction: () => {
-            for (const onLost of dirty.current.values()) onLost?.();
+            for (const words of dirty.current.values()) words?.onLost?.();
             dirty.current.clear();
             waiting?.go();
             setWaiting(null);
@@ -145,11 +166,11 @@ export function useGuardedPush(): (path: string) => void {
 }
 
 /** Declares this screen dirty for as long as it is mounted and says so. */
-export function useUnsavedChanges(dirty: boolean, onLost?: () => void): void {
+export function useUnsavedChanges(dirty: boolean, { onLost, settle }: FormWords = {}): void {
   const { setDirty } = useContext(GuardContext);
   const form = useId();
   useEffect(() => {
-    setDirty(form, dirty, onLost);
+    setDirty(form, dirty, { onLost, settle });
     return () => setDirty(form, false);
-  }, [dirty, form, onLost, setDirty]);
+  }, [dirty, form, onLost, setDirty, settle]);
 }
