@@ -326,6 +326,54 @@ export const EN: Catalogue = {
     'That file has {count} rules and this import takes {max} at a time.',
   'redirect.failed': 'That did not work.',
 
+  'redirect.rule.circle':
+    'Together with a rule you already have, that would send visitors round in a circle.',
+  'redirect.rule.tooLong': 'Keep each path to {max} characters.',
+  'redirect.rule.reserved': 'The platform uses {from}, so it cannot be redirected.',
+  'redirect.rule.changed':
+    'Somebody else changed this redirect while you had it open. Reload the page to see their version.',
+  'redirect.stale.pathMissing': 'No page answers at that address.',
+  'redirect.export': 'Export',
+  'redirect.import.open': 'Import',
+  'redirect.import.file': 'Choose a CSV file',
+  'redirect.import.done': 'Close',
+  'redirect.cancel': 'Cancel',
+  'redirect.edit.heading': 'Edit redirect',
+  'redirect.edit.submit': 'Save redirect',
+  'redirect.row.edit': 'Edit',
+  'redirect.search.placeholder': 'Search redirects',
+  'redirect.search.none': 'No redirect matches that search.',
+  'redirect.delete.one': 'Delete this redirect?',
+  'redirect.delete.many': 'Delete {count} redirects?',
+  'redirect.delete.body':
+    'Anyone following an old link will see your “not found” page instead. This cannot be undone.',
+
+  // Online Store > Preferences.
+  'nav.store.onlineStorePreferences': 'Preferences',
+  'error.resource.preferences': 'online store preferences',
+  'preferences.page.title': 'Preferences',
+  'preferences.save': 'Save',
+  'preferences.cancel': 'Cancel',
+  'preferences.count': '{used} of {max} characters used',
+  'preferences.home.heading': 'Home page search listing',
+  'preferences.home.help':
+    'What a search engine can show for your home page. Leave the title blank to use your store name.',
+  'preferences.home.title': 'Home page title',
+  'preferences.home.description': 'Meta description',
+  'preferences.image.heading': 'Social sharing image',
+  'preferences.image.help':
+    'Shown when somebody shares a link to your store and the page has no picture of its own. 1200 × 628 pixels works well.',
+  'preferences.image.choose': 'Choose an image',
+  'preferences.image.change': 'Change image',
+  'preferences.image.remove': 'Remove',
+  'preferences.image.none': 'There are no images in your files yet. Upload one first.',
+  'preferences.error.titleTooLong': 'Keep the home page title to {max} characters.',
+  'preferences.error.descriptionTooLong': 'Keep the meta description to {max} characters.',
+  'preferences.error.changed':
+    'Somebody else changed these preferences while you had them open. Reload the page to see their version.',
+  'preferences.error.imageMissing': 'That image is no longer in your files.',
+  'preferences.error.imageNotImage': 'Choose a JPEG, PNG, GIF or WebP image.',
+
   /**
    * Why a rule no longer leads anywhere (**B41-003**, keyed in Batch 75).
    *
@@ -374,7 +422,7 @@ export const EN: Catalogue = {
     'Moving from another store? Paste a CSV of old and new paths — one rule per line, with a {from} and a {to} column. Bad rules are refused and named; the rest are saved.',
   'redirect.import.label': 'Redirect map',
   'redirect.import.submit': 'Import map',
-  'redirect.import.summary': '{created} saved · {refused} refused',
+  'redirect.import.summary': '{created} new · {updated} updated · {refused} incorrect',
   'redirect.import.row': 'Line {line} — {from}:',
   'redirect.import.blankPath': '(blank)',
   'redirect.empty.heading': 'No redirects yet',

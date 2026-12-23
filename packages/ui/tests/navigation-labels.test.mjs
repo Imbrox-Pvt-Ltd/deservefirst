@@ -668,6 +668,8 @@ const FINISHED_SCREENS = [
   // Batch 77 keyed the failure page it falls back to, so the route is done in
   // both directions — which is the bar for joining this list.
   'apps/web/app/store/[handle]/redirects/page.tsx',
+  'apps/web/components/OnlineStorePreferences.tsx',
+  'apps/web/app/store/[handle]/preferences/page.tsx',
   /**
    * **B82-038**, the three condition builders — and three screens rather than
    * nineteen on purpose.

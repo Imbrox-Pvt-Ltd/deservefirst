@@ -11,14 +11,21 @@ import {
   type RedirectDto,
   type StaleRedirectDto,
 } from '../../../../components/RedirectList';
-import { apiFetch, refusal } from '../../../../lib/api';
+import { apiFetch, refusal, withSearch } from '../../../../lib/api';
+import { listQueryFrom } from '../../../../lib/stores';
 
 export default async function RedirectsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
+  const query = listQueryFrom(await searchParams);
+  // Newest first: the rule a merchant is looking for is almost always the one
+  // that appeared because of what they just did.
+  if (!query.has('order')) query.set('order', 'createdAt desc');
 
   try {
     /**
@@ -29,9 +36,7 @@ export default async function RedirectsPage({
      * same question the moment one of them changed.
      */
     const response = await apiFetch<RedirectDto[]>(
-      // Newest first: the rule a merchant is looking for is almost always the
-      // one that appeared because of what they just did.
-      '/storefront/url-redirects?order=createdAt%20desc',
+      withSearch('/storefront/url-redirects', query),
     );
 
     /**
@@ -48,7 +53,13 @@ export default async function RedirectsPage({
     );
 
     return (
-      <RedirectList handle={handle} redirects={response.data} stale={stale?.data ?? []} />
+      <RedirectList
+        handle={handle}
+        redirects={response.data}
+        stale={stale?.data ?? []}
+        query={query.get('query') ?? ''}
+        pageInfo={response.meta.pagination ?? undefined}
+      />
     );
   } catch (error) {
     return (

@@ -149,12 +149,14 @@ export interface ProductImportReportDto {
 /** One line of an imported redirect map (**B17-009**). */
 export interface RedirectImportReportDto {
   readonly created: number;
+  /** Sources already here, which took the file's target. */
+  readonly updated: number;
   readonly refused: number;
   readonly rows: readonly {
     readonly line: number;
     readonly from: string;
     readonly to: string;
-    readonly status: 'created' | 'refused';
+    readonly status: 'created' | 'updated' | 'refused';
     /**
      * A catalogue KEY and its values, never a sentence (**B74-002**).
      *
