@@ -80,14 +80,22 @@ test('a self-redirect is refused', () => {
 
 test('an open redirect is refused', () => {
   /**
-   * A target on another host turns the merchant's domain into a phishing
-   * relay: a link that genuinely begins at their store and ends somewhere else,
-   * carrying their reputation with it.
+   * Staff may name another site in full. What is refused is an address that is
+   * not what it looks like.
    */
   for (const target of [
-    'https://evil.test/login',
     '//evil.test',
-    'http://evil.test',
+    'https:evil.test',
+    'https:///evil.test',
+    'https:/\\evil.test',
+    'https://shop.test\\@evil.test',
+    'https://shop.test@evil.test/',
+    'https://@evil.test/',
+    'https://evil.test/\tx',
+    'https://evil.test/\nLocation: x',
+    'data:text/html,x',
+    'JaVaScRiPt:alert(1)',
+    'ftp://evil.test',
     'javascript:alert(1)',
     '/\\evil.test',
     '/path\nLocation: https://evil.test',
@@ -95,6 +103,8 @@ test('an open redirect is refused', () => {
     assert.equal(isSafeRedirectTarget(target), false, `"${target}" should be refused`);
   }
 
+  assert.equal(isSafeRedirectTarget('https://partner.test/sale?x=1'), true);
+  assert.equal(isSafeRedirectTarget('http://partner.test'), true);
   assert.equal(isSafeRedirectTarget('/products/hat'), true);
   assert.equal(isSafeRedirectTarget('/collections/all?sort_by=price'), true);
 });
@@ -112,6 +122,29 @@ test('a redirect keeps the campaign parameters it was given', () => {
   // Dropping them loses the attribution the merchant is paying for.
   const { table } = compileRedirects([{ from: '/old', to: '/new' }]);
   assert.equal(redirectFor(table, '/old', 'utm_source=newsletter'), '/new?utm_source=newsletter');
+});
+
+test('nothing a visitor brings changes an address on another site', () => {
+  const { table } = compileRedirects([
+    { from: '/old', to: 'https://partner.test' },
+    { from: '/older', to: '/old' },
+  ]);
+  for (const query of ['x=1', '@evil.test', '.evil.test/', 'to=https://evil.test', '%0d%0aLocation:%20x']) {
+    assert.equal(redirectFor(table, '/old', query), 'https://partner.test/');
+    assert.equal(redirectFor(table, '/older', query), 'https://partner.test/');
+  }
+});
+
+test('a full address to this very store is a path, so its loop is still a loop', () => {
+  const rules = [
+    { from: '/a', to: 'https://shop.test/a' },
+    { from: '/b', to: 'https://SHOP.test/c?x=1' },
+    { from: '/d', to: 'https://shop.test//evil.test' },
+  ];
+  const { table } = compileRedirects(rules, ['shop.test']);
+  assert.equal(table.resolve('/a'), null);
+  assert.equal(table.resolve('/b'), '/c?x=1');
+  assert.equal(table.resolve('/d'), '/evil.test');
 });
 
 test('the target’s own parameters win over the incoming ones', () => {

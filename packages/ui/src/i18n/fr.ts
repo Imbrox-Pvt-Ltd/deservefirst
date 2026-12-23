@@ -146,7 +146,7 @@ export const FR: Catalogue = {
    * traduisant l’anglais mot à mot.
    */
   'redirect.rule.targetOffSite':
-    'Une redirection ne peut mener que vers cette boutique : la cible doit commencer par « / ».',
+    'La cible doit être un chemin commençant par « / », ou une adresse complète commençant par https:// ou http://.',
   'redirect.rule.fromNotPath': 'Le chemin redirigé doit commencer par « / ».',
   'redirect.rule.selfLoop':
     'Ce chemin y mène déjà — une règle ne peut pas pointer vers elle-même.',
@@ -242,7 +242,7 @@ export const FR: Catalogue = {
     'Les adresses qui n’existent plus, et où le visiteur est envoyé à la place',
   'redirect.form.heading': 'Ajouter une redirection',
   'redirect.form.help':
-    'Les deux sont des chemins de cette boutique, commençant par une barre oblique — une redirection ne peut envoyer quelqu’un qu’ailleurs sur votre propre vitrine.',
+    'Commencez les deux par une barre oblique. Pour envoyer les visiteurs vers un autre site, saisissez son adresse complète, commençant par https://.',
   'redirect.form.from': 'Rediriger depuis',
   'redirect.form.to': 'Rediriger vers',
   'redirect.form.submit': 'Ajouter la redirection',
@@ -268,6 +268,7 @@ export const FR: Catalogue = {
   'redirect.table.to': 'Vers',
   'redirect.table.created': 'Créée le',
   'redirect.badge.targetMissing': 'Cible introuvable',
+  'redirect.badge.external': 'Quitte votre boutique',
   'redirect.badge.automatic': 'Automatique',
   'redirect.badge.manual': 'Ajoutée par vous',
   'redirect.row.delete': 'Supprimer',

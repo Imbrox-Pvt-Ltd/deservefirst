@@ -90,9 +90,7 @@ export function redirectTargetOf(to: string): RedirectTarget {
   /**
    * A target on another host is somebody else's to keep working.
    *
-   * `assertRedirectValid` already refuses these at creation, so one in the
-   * table predates that check or arrived another way. Either way this cannot
-   * verify it, and saying so is more useful than calling it broken.
+   * This cannot verify it, and saying so is more useful than calling it broken.
    */
   if (/^[a-z][a-z0-9+.-]*:/i.test(to) || to.startsWith('//')) {
     return { kind: 'unverifiable', whyKey: 'redirect.stale.otherSite' };

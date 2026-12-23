@@ -51,6 +51,8 @@ import {
   formStateFor,
   collectionDrop,
   compileRedirects,
+  externalTargetOf,
+  type RedirectTable,
   createDropContext,
   createLookupBudget,
   MAX_LOOKUPS_PER_RENDER,
@@ -993,7 +995,7 @@ export class StorefrontHandler {
     const page = await this.renderPage(store, input, path, undefined, route);
     if (page.status !== 404) return page;
 
-    const { table } = compileRedirects(await store.data.redirects());
+    const table = await this.redirectsOf(store, input);
     /**
      * A rule written for THIS language first, then the shop's own (**B57-004**).
      *
@@ -1029,7 +1031,16 @@ export class StorefrontHandler {
            * written for `/fr-ca/…` and points at `/fr-ca/…` (**B57-004**), so
            * prefixing it again would produce `/fr-ca/fr-ca/…`.
            */
-          location: localised !== null ? destination : `${route.prefix}${destination}`,
+          location:
+            localised !== null || externalTargetOf(destination) !== null
+              ? destination
+              : `${route.prefix}${destination}`,
+          /**
+           * Asked about again each time. A 301 with no lifetime is one a
+           * browser may keep for good, so a rule the merchant deleted would go
+           * on sending every past visitor away.
+           */
+          'cache-control': 'public, max-age=0, must-revalidate',
         },
         body: '',
         // A permanent redirect is cacheable; the destination decides its own.
@@ -1605,8 +1616,8 @@ export class StorefrontHandler {
        * a French address that 404s.
        */
       (alternate) => {
-        if (!addressed) return `${canonicalPath(match)}${tagSuffix(match)}${pageSuffix}`;
-        return `${addressed.basePathIn(alternate)}/${addressed.handles[alternate] ?? addressed.sourceHandle}${tagSuffix(match)}${pageSuffix}`;
+        if (!addressed) return `${canonicalPath(match)}${pageSuffix}`;
+        return `${addressed.basePathIn(alternate)}/${addressed.handles[alternate] ?? addressed.sourceHandle}${pageSuffix}`;
       },
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
@@ -2245,7 +2256,7 @@ export class StorefrontHandler {
        * ENGLISH canonical: correct-looking code, one shape written and another
        * read, found by reading the rendered head rather than the diff.
        */
-      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}${tagSuffix(match)}${pageSuffixFor(match, page)}`,
+      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}${pageSuffixFor(match, page)}`,
       /**
        * Empty here and filled per page below, the same shape `page_title` has.
        *
@@ -3458,6 +3469,16 @@ export class StorefrontHandler {
     }
   }
 
+  /** This store's rules, knowing every host a full address could name it by. */
+  private async redirectsOf(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<RedirectTable> {
+    const [rules, shop] = await Promise.all([store.data.redirects(), store.data.shop()]);
+    const hosts = [normaliseHost(input.host), shop.domain, store.primaryHost ?? ''];
+    return compileRedirects(rules, hosts.filter((host) => host !== '')).table;
+  }
+
   /**
    * `/blogs/{blog}.atom`: the newest live posts, whole, with the excerpt as the
    * summary.
@@ -3479,7 +3500,7 @@ export class StorefrontHandler {
     const blog = await data.blogByHandle(match.handle ?? '');
     if (!blog) {
       const page = route.path.replace(/\.atom\/?$/i, '');
-      const { table } = compileRedirects(await store.data.redirects());
+      const table = await this.redirectsOf(store, input);
       const localised = route.prefix === '' ? null : table.resolve(`${route.prefix}${page}`);
       const moved = localised ?? table.resolve(page);
       // Only onto another blog. A rule sending an old blog to a page has no
@@ -3929,22 +3950,14 @@ function absoluteUrl(src: string | null | undefined, domain: string): string | n
 }
 
 /**
- * The part of a blog's canonical address that names a tag, or nothing.
- *
- * One tag is a page people look for. Several at once is a filter, one of a great
- * many subsets of a list already published, so it names the blog instead.
- */
-function tagSuffix(match: RouteMatch): string {
-  const [tag, ...others] = match.pageType === 'blog' ? (match.tags ?? []) : [];
-  // As the visitor typed it: still escaped when it needed to be.
-  return tag === undefined || others.length > 0 ? '' : `/tagged/${tag}`;
-}
-
-/**
  * Page two is its own page: naming page one as its canonical tells a search
  * engine that everything only linked from page two does not exist.
+ *
+ * Except on a blog narrowed to a tag, which names the blog itself: it is a
+ * selection from a list already published, whichever page of it this is.
  */
 function pageSuffixFor(match: RouteMatch, page: number): string {
+  if (match.pageType === 'blog' && match.tags?.length) return '';
   return page > 1 && (match.pageType === 'blog' || match.pageType === 'collection')
     ? `?page=${page}`
     : '';

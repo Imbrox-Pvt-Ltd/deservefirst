@@ -366,6 +366,12 @@ export function RedirectList({
                           * up — and a separate column would make an empty cell
                           * on every healthy row to carry a rare one.
                           */}
+                        {/^https?:/i.test(redirect.target) ? (
+                          // Said in words: a visitor leaves the store here.
+                          <InlineStack>
+                            <Badge tone="info">{t('redirect.badge.external')}</Badge>
+                          </InlineStack>
+                        ) : null}
                         {brokenById.has(redirect.id) ? (
                           <InlineStack gap="100" blockAlign="center">
                             <Badge tone="warning">{t('redirect.badge.targetMissing')}</Badge>

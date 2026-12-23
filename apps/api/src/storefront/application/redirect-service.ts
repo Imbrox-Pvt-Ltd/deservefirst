@@ -20,6 +20,8 @@ import { resolveLocalePath, type StoreLanguages } from '../domain/locale-path';
 import {
   assertRedirectValid,
   compileRedirects,
+  externalTargetOf,
+  normaliseRedirectTarget,
   MAX_REDIRECT_CHAIN,
   MAX_REDIRECT_PATH,
   isReservedPath,
@@ -151,6 +153,13 @@ export class RedirectService {
     return `${['Redirect from,Redirect to', ...rows].join('\r\n')}\r\n`;
   }
 
+  private hosts?: Promise<readonly string[]>;
+
+  /** Asked once per service, because an import checks every row. */
+  private ownHosts(): Promise<readonly string[]> {
+    return (this.hosts ??= this.storefront?.ownHosts?.() ?? Promise.resolve([]));
+  }
+
   /** What `create` and `update` both insist on. */
   private async checked(
     input: { from: string; to: string },
@@ -158,7 +167,7 @@ export class RedirectService {
     self?: string,
   ): Promise<{ from: string; to: string }> {
     const from = normaliseRedirectPath(input.from ?? '');
-    const to = String(input.to ?? '').trim();
+    const to = normaliseRedirectTarget(input.to, await this.ownHosts());
 
     if (from === '/' || from === '') {
       /**
@@ -234,6 +243,8 @@ export class RedirectService {
      */
     let next: string | null = to;
     for (let hop = 0; next !== null && hop < MAX_REDIRECT_CHAIN; hop += 1) {
+      // Another site is the end of the walk.
+      if (externalTargetOf(next) !== null) break;
       const rule = await this.redirects.findByPath(normaliseRedirectPath(next));
       next = rule && rule.id !== self ? rule.to : null;
       if (next !== null && normaliseRedirectPath(next) === from) {
@@ -380,12 +391,13 @@ export class RedirectService {
 
     const results: StaleRedirect[] = [];
     const rules = await this.redirects.list();
-    const { table } = compileRedirects(rules);
+    const { table } = compileRedirects(rules, await this.ownHosts());
     const languages = await this.storefront.languages?.();
     for (const rule of rules) {
       // Where a visitor ends up, which is the end of the chain and not the
       // next rule along.
       const end = table.resolve(rule.from) ?? rule.to;
+      if (externalTargetOf(end) !== null) continue;
       const path = end.split(/[?#]/)[0] ?? end;
       const locale = languages ? resolveLocalePath(path, languages) : null;
       const target = redirectTargetOf(locale?.path ?? end);
@@ -471,6 +483,8 @@ export interface StaleRedirect {
  * shape is what it is FOR.
  */
 export interface RedirectTargetLookup {
+  /** Every host this store answers on, so a full address to itself is a path. */
+  ownHosts?(): Promise<readonly string[]>;
   /** The store's languages, so `/fr-ca/pages/x` is read as a page. */
   languages?(): Promise<StoreLanguages>;
   /** The same lookups, by the handles records have in that language. */

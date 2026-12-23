@@ -310,7 +310,7 @@ export const EN: Catalogue = {
    * (**B58-005**).
    */
   'redirect.rule.targetOffSite':
-    'A redirect can only point somewhere on this store, so the target has to start with “/”.',
+    'The target has to be a path that starts with “/”, or a full address that starts with https:// or http://.',
   'redirect.rule.fromNotPath': 'The path being redirected has to start with “/”.',
   'redirect.rule.selfLoop': 'That path already leads there — a rule cannot point at itself.',
   'redirect.rule.homePage':
@@ -413,7 +413,7 @@ export const EN: Catalogue = {
   'redirect.page.subtitle': 'Addresses that no longer exist, and where a visitor goes instead',
   'redirect.form.heading': 'Add a redirect',
   'redirect.form.help':
-    'Both are paths on this store, starting with a slash — a redirect can only send someone somewhere else on your own storefront.',
+    'Start both with a slash. To send visitors to another site, enter its full address, starting with https://.',
   'redirect.form.from': 'Redirect from',
   'redirect.form.to': 'Redirect to',
   'redirect.form.submit': 'Add redirect',
@@ -439,6 +439,7 @@ export const EN: Catalogue = {
   'redirect.table.to': 'To',
   'redirect.table.created': 'Created',
   'redirect.badge.targetMissing': 'Target missing',
+  'redirect.badge.external': 'Leaves your store',
   'redirect.badge.automatic': 'Automatic',
   'redirect.badge.manual': 'Added by you',
   'redirect.row.delete': 'Delete',

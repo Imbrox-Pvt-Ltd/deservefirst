@@ -169,9 +169,9 @@ test('a second tab cannot overwrite the first one’s edit', async () => {
   assert.equal((await service.update('1', input, { from: '/a', to: '/new' })).to, '/mine');
 });
 
-test('no rule leaves the store, and none takes an address the platform keeps', async () => {
+test('no target is in disguise, and no rule takes an address the platform keeps', async () => {
   const service = new RedirectService(table([]));
-  for (const to of ['https://evil.test', '//evil.test', '/\\evil.test', 'javascript:alert(1)']) {
+  for (const to of ['https://a.test@evil.test', '//evil.test', '/\\evil.test', 'javascript:alert(1)']) {
     await assert.rejects(service.create({ from: '/a', to }), undefined, to);
   }
   await assert.rejects(service.create({ from: '/cart/x', to: '/' }), reason('redirect.rule.reserved'));

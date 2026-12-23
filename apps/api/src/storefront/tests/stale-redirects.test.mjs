@@ -73,8 +73,7 @@ test('a path no page can answer is a broken target', () => {
 
 test('a target on another site is named as unverifiable, not as broken', () => {
   /**
-   * `assertRedirectValid` refuses these at creation, so one in the table
-   * predates that rule. It still is not this platform's to declare broken.
+   * It is not this platform's to declare broken.
    */
   assert.equal(redirectTargetOf('https://example.com/x').kind, 'unverifiable');
   assert.equal(redirectTargetOf('//example.com/x').kind, 'unverifiable');
@@ -187,7 +186,7 @@ test('a redirect map imports rule by rule, and every refusal keeps its reason', 
       '/taken,/b',
       '/,/collections/all',
       '/loop,/loop',
-      '/offsite,https://example.com/x',
+      '/offsite,//example.com/x',
     ].join('\n'),
   );
 

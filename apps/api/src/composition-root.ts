@@ -1834,6 +1834,13 @@ export async function bootstrap(): Promise<Platform> {
     return {
       ...lookup(data),
       languages,
+      ownHosts: async () => {
+        const [shop, domains] = await Promise.all([
+          data.shop(),
+          new SqlDomainRepository(executor, dialect, () => `dom_${randomUUID()}`).all(),
+        ]);
+        return [shop.domain, ...domains.map((domain) => domain.host)];
+      },
       inLocale: (locale, defaultLocale) => lookup(translatedData(data, locale, defaultLocale)),
     };
   };
