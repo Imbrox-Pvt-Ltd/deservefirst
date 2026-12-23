@@ -12,7 +12,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
@@ -23,6 +23,8 @@ import type {
   MetaobjectFieldDto,
   MetaobjectFieldType,
 } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /**
  * The field types this definition can hold, as KEYS (**B82-038**).
@@ -74,18 +76,20 @@ export function MetaobjectDefinitionDetail({
   entries,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
+  const go = useGuardedPush();
   const [fields, setFields] = useState<MetaobjectFieldDto[]>([...definition.fields]);
   const t = useTranslate();
   const [name, setName] = useState(definition.name);
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const locked = entries.length > 0;
   const dirty =
     name !== definition.name ||
     displayKey !== (definition.displayNameKey ?? '') ||
     JSON.stringify(fields) !== JSON.stringify(definition.fields);
+  useUnsavedChanges(dirty);
 
   const save = () =>
     startTransition(async () => {
@@ -127,7 +131,7 @@ export function MetaobjectDefinitionDetail({
       titleMetadata={<Badge>{definition.type}</Badge>}
       backAction={{
         content: t('nav.store.metaobjects'),
-        onAction: () => router.push(`/store/${handle}/content/metaobjects`),
+        onAction: () => go(`/store/${handle}/content/metaobjects`),
       }}
       primaryAction={{
         content: t('kit.save'),
@@ -139,7 +143,7 @@ export function MetaobjectDefinitionDetail({
         {
           content: t('metaobject.entry.add'),
           onAction: () =>
-            router.push(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
+            go(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
         },
       ]}
     >
@@ -274,7 +278,7 @@ export function MetaobjectDefinitionDetail({
                     <Button
                       variant="tertiary"
                       onClick={() =>
-                        router.push(
+                        go(
                           `/store/${handle}/content/metaobjects/${definition.id}/entries/${entry.id}`,
                         )
                       }

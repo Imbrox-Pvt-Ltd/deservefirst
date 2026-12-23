@@ -20,8 +20,7 @@ import {
   Text,
   TextField,
 } from '@deservefirst/ui';
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { DetailScreen, useTranslate, type DetailSection } from '@deservefirst/ui';
 
@@ -35,6 +34,8 @@ import {
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { SeoEditorPanel } from './SeoEditorPanel';
 import type { CollectionDto, CollectionSeoDto, ConditionDto, ProductTranslationsDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /**
  * The vocabularies this builder offers, as KEYS rather than as words
@@ -122,21 +123,22 @@ export function CollectionDetail({
   translations?: ProductTranslationsDto | null;
 }) {
   const t = useTranslate();
-  const router = useRouter();
+  const go = useGuardedPush();
   const [saved, setSaved] = useState(collection);
   const [title, setTitle] = useState(collection.title);
   const [description, setDescription] = useState(collection.description);
   const [match, setMatch] = useState(collection.match);
   const [conditions, setConditions] = useState<ConditionDto[]>([...collection.conditions]);
   const [exclusions, setExclusions] = useState<ConditionDto[]>([...collection.exclusions]);
-  const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
+  const [pending, startTransition] = useFormWork((message) => setBanner({ tone: 'critical', message }));
 
   const detailsDirty = title !== saved.title || description !== saved.description;
   const rulesDirty =
     match !== saved.match ||
     JSON.stringify(conditions) !== JSON.stringify(saved.conditions) ||
     JSON.stringify(exclusions) !== JSON.stringify(saved.exclusions);
+  useUnsavedChanges(detailsDirty || rulesDirty);
 
   const apply = (result: { ok: boolean; data?: CollectionDto; error?: string; conflict?: boolean }, message: string) => {
     if (result.ok && result.data) {
@@ -349,7 +351,7 @@ export function CollectionDetail({
     <DetailScreen
       title={saved.title}
       subtitle={t('page.handleVersion.sub', { handle: saved.handle, version: saved.version })}
-      backAction={{ onAction: () => router.push(`/store/${handle}/collections`) }}
+      backAction={{ onAction: () => go(`/store/${handle}/collections`) }}
       sections={sections}
       dirty={detailsDirty || rulesDirty}
       saving={pending}

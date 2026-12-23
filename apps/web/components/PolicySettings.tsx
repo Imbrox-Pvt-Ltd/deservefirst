@@ -28,7 +28,7 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   readPolicyTranslations,
@@ -37,6 +37,8 @@ import {
 } from '../app/actions/policies';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import type { ProductTranslationsDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface PolicyDto {
   readonly id: string;
@@ -57,12 +59,15 @@ export interface PolicySettingsProps {
 
 export function PolicySettings({ handle, policies, canManage }: PolicySettingsProps) {
   const [open, setOpen] = useState<string | null>(null);
+  /** Opened once, kept since: closing a policy hides what was typed, not more. */
+  const [opened, setOpened] = useState<readonly string[]>([]);
   const [bodies, setBodies] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const bodyOf = (policy: PolicyDto) => bodies[policy.policyType] ?? policy.body;
+  useUnsavedChanges(policies.some((policy) => bodyOf(policy) !== policy.body));
 
   /**
    * The store's languages and this policy's text in the first of them
@@ -78,6 +83,9 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   const open_ = (policy: PolicyDto) =>
     startTransition(async () => {
       setOpen(policy.policyType);
+      setOpened((current) =>
+        current.includes(policy.policyType) ? current : [...current, policy.policyType],
+      );
       if (translations[policy.policyType] || !policy.published) return;
 
       const result = await readPolicyTranslations(policy.policyType);
@@ -158,7 +166,8 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                   </Button>
                 </InlineStack>
 
-                {editing ? (
+                {opened.includes(policy.policyType) ? (
+                  <div hidden={!editing}>
                   <BlockStack gap="200">
                     <TextField
                       label={t('settings.policies.bodyLabel', { policy: policy.title })}
@@ -211,6 +220,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       />
                     ) : null}
                   </BlockStack>
+                  </div>
                 ) : null}
               </BlockStack>
             );

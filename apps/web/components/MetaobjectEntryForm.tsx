@@ -12,12 +12,14 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createEntry, saveEntry } from '../app/actions/content';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
@@ -28,15 +30,18 @@ export interface MetaobjectEntryFormProps {
 
 export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEntryFormProps) {
   const router = useRouter();
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(
-      definition.fields.map((field) => [field.key, entry?.values[field.key] ?? defaultFor(field)]),
-    ),
+  const go = useGuardedPush();
+  const stored = Object.fromEntries(
+    definition.fields.map((field) => [field.key, entry?.values[field.key] ?? defaultFor(field)]),
+  );
+  const [values, setValues] = useState<Record<string, unknown>>(stored);
+  useUnsavedChanges(
+    definition.fields.some((field) => (values[field.key] ?? '') !== (stored[field.key] ?? '')),
   );
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
   const [conflict, setConflict] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const backPath = `/store/${handle}/content/metaobjects/${definition.id}`;
 
@@ -77,7 +82,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
           </Badge>
         ) : undefined
       }
-      backAction={{ content: definition.name, onAction: () => router.push(backPath) }}
+      backAction={{ content: definition.name, onAction: () => go(backPath) }}
       primaryAction={{ content: entry ? 'Save' : 'Create', loading: pending, onAction: submit }}
       secondaryActions={
         entry

@@ -31,10 +31,12 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { saveStoreProfile } from '../app/actions/store-profile';
 import type { StoreAddressDto, StoreProfileDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface StoreProfileSettingsProps {
   readonly handle: string;
@@ -64,10 +66,23 @@ export function StoreProfileSettings({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const set = (key: keyof StoreProfileDto, value: string) =>
     setDraft((current) => ({ ...current, [key]: value }));
+
+  /**
+   * What the store now holds, and only the saved card's own fields with it.
+   * The other cards may hold typing that nobody has saved yet.
+   */
+  const adopt = (stored: StoreProfileDto, keys: readonly (keyof StoreProfileDto)[]) => {
+    setSaved(stored);
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(keys.map((key) => [key, stored[key]])),
+    }));
+    setNote(t('state.saved'));
+  };
 
   const dirty = (keys: readonly (keyof StoreProfileDto)[]) =>
     keys.some((key) => (draft[key] ?? '') !== (saved[key] ?? ''));
@@ -90,9 +105,7 @@ export function StoreProfileSettings({
         setError(result.error ?? t('settings.general.saveFailed'));
         return;
       }
-      setSaved(result.data);
-      setDraft(result.data);
-      setNote(t('state.saved'));
+      adopt(result.data, keys);
     });
 
   const value = (key: keyof StoreProfileDto) => (draft[key] ?? '') as string;
@@ -122,10 +135,8 @@ export function StoreProfileSettings({
         setError(result.error ?? t('settings.general.addressSaveFailed'));
         return;
       }
-      setSaved(result.data);
-      setDraft(result.data);
+      adopt(result.data, []);
       setAddress(result.data.address);
-      setNote(t('state.saved'));
     });
 
   /**
@@ -155,18 +166,16 @@ export function StoreProfileSettings({
         setError(result.error ?? t('settings.general.saveFailed'));
         return;
       }
-      setSaved(result.data);
-      setDraft(result.data);
+      adopt(result.data, []);
       // From the response: the API folds the default language in and orders the
       // list, so what the card shows next is what the store actually publishes.
       setLocales(result.data.locales);
-      setNote(t('state.saved'));
     });
 
   const DETAILS = ['name', 'contactEmail', 'contactPhone'] as const;
-
-
   const DEFAULTS = ['timeZone', 'defaultLocale', 'baseCurrency'] as const;
+
+  useUnsavedChanges(dirty(DETAILS) || dirty(DEFAULTS) || addressDirty || localesDirty);
 
   return (
     <>

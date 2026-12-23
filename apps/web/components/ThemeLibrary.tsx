@@ -10,7 +10,7 @@
  * Layer: web.
  */
 
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   Badge,
@@ -40,6 +40,7 @@ import { installTheme } from '../app/actions/themes';
 import { themeMessage } from '../lib/theme-messages';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
+import { useFormWork } from './platform/use-form-work';
 
 export interface ThemeDto {
   readonly id: string;
@@ -76,7 +77,13 @@ export function ThemeLibrary({ handle, locale, themes }: ThemeLibraryProps) {
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
-  const [pending, startTransition] = useTransition();
+  /** A refused name is said beside the name, which stays where it was typed. */
+  const refuse = (said: Notice) => {
+    if (dialog?.kind === 'rename') return setNameError(said.text);
+    setDialog(null);
+    setNotice(said);
+  };
+  const [pending, startTransition] = useFormWork((text) => refuse({ tone: 'critical', text }));
   const fileInput = useRef<HTMLInputElement>(null);
 
   const live = themes.find((theme) => theme.role === 'main');
@@ -95,9 +102,9 @@ export function ThemeLibrary({ handle, locale, themes }: ThemeLibraryProps) {
     setNotice(null);
     startTransition(async () => {
       const result = await work();
+      if (!result.ok) return refuse(refused(result));
       setDialog(null);
-      if (!result.ok) setNotice(refused(result));
-      else if (done) setNotice({ tone: 'success', text: done });
+      if (done) setNotice({ tone: 'success', text: done });
     });
   };
 

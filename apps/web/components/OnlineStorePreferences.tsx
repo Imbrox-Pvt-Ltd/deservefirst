@@ -19,9 +19,11 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { saveOnlineStorePreferences } from '../app/actions/online-store-preferences';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 const TITLE_MAX = 70;
 const DESCRIPTION_MAX = 320;
@@ -50,17 +52,19 @@ export function OnlineStorePreferences({
 }: OnlineStorePreferencesProps) {
   const t = useTranslate();
   const router = useRouter();
+  const go = useGuardedPush();
   const [title, setTitle] = useState(preferences.homeTitle ?? '');
   const [description, setDescription] = useState(preferences.homeDescription ?? '');
   const [image, setImage] = useState<PreferenceImage | null>(preferences.socialImage);
   const [choosing, setChoosing] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'critical'; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork((text) => setNotice({ tone: 'critical', text }));
 
   const dirty =
     title !== (preferences.homeTitle ?? '') ||
     description !== (preferences.homeDescription ?? '') ||
     (image?.fileId ?? null) !== (preferences.socialImage?.fileId ?? null);
+  useUnsavedChanges(dirty);
 
   const save = () =>
     startTransition(async () => {
@@ -172,7 +176,7 @@ export function OnlineStorePreferences({
           <BlockStack gap="200">
             <Text as="p">{t('preferences.image.none')}</Text>
             <InlineStack>
-              <Button onClick={() => router.push(`/store/${handle}/content/files`)}>
+              <Button onClick={() => go(`/store/${handle}/content/files`)}>
                 {t('nav.store.files')}
               </Button>
             </InlineStack>

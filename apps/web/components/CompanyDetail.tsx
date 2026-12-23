@@ -12,12 +12,14 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, enumLabel, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveCompanyContacts, saveCompanyLocations, setCompanyStatus } from '../app/actions/companies';
 import type { CompanyContactDto, CompanyDto, CompanyLocationDto, CustomerDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 const TERMS = [
   { labelKey: 'company.terms.dueOnReceipt', value: 'due-on-receipt' },
@@ -44,11 +46,12 @@ export interface CompanyDetailProps {
 
 export function CompanyDetail({ handle, company, customers }: CompanyDetailProps) {
   const router = useRouter();
+  const go = useGuardedPush();
   const [locations, setLocations] = useState<CompanyLocationDto[]>([...company.locations]);
   const [contacts, setContacts] = useState<CompanyContactDto[]>([...company.contacts]);
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const nameOf = (customerId: string) =>
     customers.find((customer) => customer.id === customerId)?.displayName ?? customerId;
@@ -67,6 +70,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
 
   const locationsDirty = JSON.stringify(locations) !== JSON.stringify(company.locations);
   const contactsDirty = JSON.stringify(contacts) !== JSON.stringify(company.contacts);
+  useUnsavedChanges(locationsDirty || contactsDirty);
 
   return (
     <Page
@@ -81,7 +85,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
       subtitle={
         company.externalId ? t('company.theirReference', { reference: company.externalId }) : undefined
       }
-      backAction={{ content: t('nav.store.companies'), onAction: () => router.push(`/store/${handle}/companies`) }}
+      backAction={{ content: t('nav.store.companies'), onAction: () => go(`/store/${handle}/companies`) }}
       secondaryActions={
         company.status === 'closed'
           ? []
@@ -313,7 +317,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     variant="tertiary"
                     disabled={pending}
                     onClick={() =>
-                      router.push(`/store/${handle}/customers/${contact.customerId}`)
+                      go(`/store/${handle}/customers/${contact.customerId}`)
                     }
                   >
                     {t('company.contacts.open', { name: nameOf(contact.customerId) })}

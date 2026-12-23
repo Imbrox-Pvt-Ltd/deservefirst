@@ -20,10 +20,11 @@ import {
   type ListColumn,
 } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { moderateComments } from '../app/actions/comments';
 import { COMMENT_TONE, type CommentAction, type CommentPostDto, type CommentRow } from '../lib/comments';
+import { useFormWork } from './platform/use-form-work';
 
 /** Enough to decide on most comments without opening them. */
 const PREVIEW_LENGTH = 140;
@@ -57,7 +58,10 @@ export function CommentsList({
 
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<readonly string[] | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork((sentence) => {
+    setDeleting(null);
+    setError(sentence);
+  });
   // Remounts the list after a decision, so nothing already handled stays ticked.
   const [round, setRound] = useState(0);
 

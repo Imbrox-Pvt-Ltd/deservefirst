@@ -12,7 +12,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -31,6 +31,8 @@ import {
 
 import { decidePartnerAccess } from '../app/actions/partners';
 import type { PartnerAccessDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface PartnerAccessSettingsProps {
   readonly handle: string;
@@ -53,8 +55,8 @@ export function PartnerAccessSettings({
   canManage,
 }: PartnerAccessSettingsProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
 
   /**
@@ -71,6 +73,7 @@ export function PartnerAccessSettings({
   const [answering, setAnswering] = useState<string | null>(null);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [reason, setReason] = useState('');
+  useUnsavedChanges(answering !== null && (chosen.length > 0 || reason.trim() !== ''));
 
   const run = (action: () => Promise<{ ok: boolean; error?: string }>) =>
     startTransition(async () => {

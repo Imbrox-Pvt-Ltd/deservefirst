@@ -17,7 +17,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   Badge,
@@ -35,6 +35,8 @@ import {
 } from '@deservefirst/ui';
 
 import { createDiscount, setDiscountStatus } from '../app/actions/discounts';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface DiscountDto {
   readonly id: string;
@@ -77,7 +79,8 @@ export function DiscountsList({
   const [limit, setLimit] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(code !== '' || value !== '' || minimum !== '' || limit !== '' || endsAt !== '');
 
   /**
    * A refusal in the merchant's own language (§4.9.4 / §9.24, **B66-005**).

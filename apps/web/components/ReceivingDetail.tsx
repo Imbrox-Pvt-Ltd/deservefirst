@@ -13,7 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, ButtonGroup, Card, enumLabel, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
@@ -26,6 +26,8 @@ import {
 import { DraftLines, type DraftLine } from './DraftLines';
 import type { ReceivingLine } from '../lib/receiving';
 import type { LocationDto, PurchaseOrderDto, TransferDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 type Status = PurchaseOrderDto['status'] | TransferDto['status'];
 
@@ -86,13 +88,17 @@ export interface ReceivingDetailProps {
 
 export function ReceivingDetail(props: ReceivingDetailProps) {
   const router = useRouter();
+  const go = useGuardedPush();
   const [received, setReceived] = useState<Record<string, string>>(
     Object.fromEntries(props.lines.map((line) => [line.id, String(line.received)])),
+  );
+  useUnsavedChanges(
+    props.lines.some((line) => (received[line.id] ?? String(line.received)) !== String(line.received)),
   );
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
   const [conflict, setConflict] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const canReceive = props.kind === 'purchase-order'
     ? props.status === 'ordered' || props.status === 'partial'
@@ -162,7 +168,7 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
       titleMetadata={
         <Badge tone={TONE[props.status]}>{enumLabel(t, 'receiving.status', props.status)}</Badge>
       }
-      backAction={{ onAction: () => router.push(props.backPath) }}
+      backAction={{ onAction: () => go(props.backPath) }}
       primaryAction={
         advance.when
           ? { content: advance.label, loading: pending, onAction: () => run(advance.action) }

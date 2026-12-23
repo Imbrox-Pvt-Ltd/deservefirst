@@ -10,7 +10,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 
 import type {
@@ -56,6 +56,8 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import type { Translator } from '@deservefirst/ui';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface StoreSettingsProps {
   readonly handle: string;
@@ -202,9 +204,12 @@ export function StoreSettings({
 }: StoreSettingsProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
   const [values, setValues] = useState<Record<string, string | boolean>>({});
+  // Leaving the field is what saves it, so a save on its way is not a loss.
+  useUnsavedChanges(Object.keys(values).length > 0 && !pending);
+  const go = useGuardedPush();
 
   // Core fields first, then whatever modules contributed into the same group —
   // a module extends an existing group rather than adding a page of its own.
@@ -278,8 +283,8 @@ export function StoreSettings({
       storeDomain={storeDomain}
       hiddenSections={hiddenSections}
       // Closing returns to the admin behind the overlay, not to a blank page.
-      onClose={() => router.push(`/store/${handle}`)}
-      onNavigate={(next) => router.push(`/store/${handle}/settings/${next}`)}
+      onClose={() => go(`/store/${handle}`)}
+      onNavigate={(next) => go(`/store/${handle}/settings/${next}`)}
     >
       {error ? (
         <Banner tone="critical" title={t('settings.saveFailed.title')}>

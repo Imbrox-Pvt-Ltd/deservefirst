@@ -50,6 +50,10 @@ export interface MediaFailure {
 
 export type MediaResult<T> = { readonly ok: true; readonly data: T } | MediaFailure;
 
+/** A call to the library that says so when nothing answered, and never throws. */
+export const answered = <T>(work: Promise<MediaResult<T>>): Promise<MediaResult<T>> =>
+  work.catch(() => ({ ok: false, error: '', reason: 'cms.save.unreachable' }));
+
 type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string;
 
 /** A refusal in the reader's language, or the server's own words for one without a key. */

@@ -13,7 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
 import {
@@ -46,6 +46,7 @@ import type { MenuDetailDto, MenuItemDto, MenuLinkDto } from '../lib/types';
 import { MenuItemDialog } from './MenuItemDialog';
 import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface MenuEditorProps {
   readonly handle: string;
@@ -94,8 +95,7 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const router = useRouter();
   const leave = useLeave();
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
-  const [stored, setStored] = useState(menu);
+    const [stored, setStored] = useState(menu);
   const [draft, setDraft] = useState<Draft>(() => draftOf(menu));
   const [links, setLinks] = useState(() => linksOf(menu));
   const [handleTyped, setHandleTyped] = useState(menu !== null);
@@ -103,6 +103,10 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const [removing, setRemoving] = useState<MenuItemDto | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork((sentence) => {
+    setDeleting(false);
+    setFailure(sentence);
+  });
   const [saved, setSaved] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [drag, setDrag] = useState<{ id: string; to: number; depth: number } | null>(null);

@@ -28,10 +28,12 @@ import {
   TranslationsPanel,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface TranslationsEditorPanelProps {
   readonly translations: ProductTranslationsDto;
@@ -66,7 +68,6 @@ export function TranslationsEditorPanel({
   readOnly = false,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
   const [languages, setLanguages] = useState(translations);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
@@ -75,17 +76,21 @@ export function TranslationsEditorPanel({
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
   );
   const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork(setError);
   const [note, setNote] = useState<string | null>(null);
 
   const dirty = languages.entries.some(
     (entry) => (values[entry.field] ?? '') !== (saved[entry.field] ?? ''),
   );
+  /** Typing left behind in another language, put back when it is chosen again. */
+  const [waiting, setWaiting] = useState<Readonly<Record<string, Record<string, string>>>>({});
+  useUnsavedChanges(dirty || Object.keys(waiting).length > 0);
 
   /** From the response every time: what was STORED is what the panel shows next. */
-  const adopt = (next: ProductTranslationsDto) => {
+  const adopt = (next: ProductTranslationsDto, typed: Record<string, string> = {}) => {
     setLanguages(next);
     const stored = Object.fromEntries(next.entries.map((entry) => [entry.field, entry.value]));
-    setValues(stored);
+    setValues({ ...stored, ...typed });
     setSaved(stored);
   };
 
@@ -110,7 +115,9 @@ export function TranslationsEditorPanel({
         setError(explain(result));
         return;
       }
-      adopt(result.data);
+      const { [next]: typed, ...others } = waiting;
+      setWaiting(dirty && languages.locale ? { ...others, [languages.locale]: values } : others);
+      adopt(result.data, typed);
     });
 
   const commit = () =>

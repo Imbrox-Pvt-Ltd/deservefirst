@@ -12,12 +12,14 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Banner, BlockStack, Box, Card, Layout, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createRecord } from '../app/actions/create';
 import { CREATE_FORMS, type CreateField, type CreateKind } from '../lib/create-forms';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface CreateFormProps {
   readonly kind: CreateKind;
@@ -31,17 +33,18 @@ export interface CreateFormProps {
 export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: CreateFormProps) {
   const spec = CREATE_FORMS[kind];
   const router = useRouter();
+  const go = useGuardedPush();
 
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    const start: Record<string, string> = {};
-    for (const field of spec.fields) {
-      start[field.name] = initialValue(field, sources, start);
-    }
-    return start;
+  const [start] = useState(() => {
+    const first: Record<string, string> = {};
+    for (const field of spec.fields) first[field.name] = initialValue(field, sources, first);
+    return first;
   });
+  const [values, setValues] = useState(start);
+  useUnsavedChanges(spec.fields.some((field) => values[field.name] !== start[field.name]));
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const optionsFor = (field: CreateField) =>
     field.optionsFrom ? (sources[field.optionsFrom] ?? []) : (field.options ?? []);
@@ -72,7 +75,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
   return (
     <Page
       title={spec.title}
-      backAction={{ onAction: () => router.push(spec.listPath(handle)) }}
+      backAction={{ onAction: () => go(spec.listPath(handle)) }}
       primaryAction={{
         content: spec.submitLabel,
         // Associated with the form below, so Enter in any field saves. The
@@ -84,7 +87,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
         disabled: missing.length > 0,
         onAction: submit,
       }}
-      secondaryActions={[{ content: 'Cancel', onAction: () => router.push(spec.listPath(handle)) }]}
+      secondaryActions={[{ content: 'Cancel', onAction: () => go(spec.listPath(handle)) }]}
     >
       <Layout>
         <Layout.Section>

@@ -10,7 +10,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   archiveProduct,
@@ -51,6 +51,8 @@ import {
   type DetailSection,
   useTranslate,
 } from '@deservefirst/ui';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** Panels this entity earned, in the order detailPanelsFor() returns them. */
 const PANELS = ['tags', 'metafields', 'seo', 'translations', 'timeline'] as const;
@@ -108,11 +110,12 @@ export function ProductDetail({
 }) {
   const t = useTranslate();
   const router = useRouter();
+  const go = useGuardedPush();
 
   const [saved, setSaved] = useState(product);
   const [draft, setDraft] = useState(product);
-  const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
+  const [pending, startTransition] = useFormWork((message) => setBanner({ tone: 'critical', message }));
   const [tags, setTags] = useState<readonly string[]>([]);
   /**
    * The search listing, seeded from what the server already sent.
@@ -237,6 +240,7 @@ export function ProductDetail({
     () => JSON.stringify(draft) !== JSON.stringify(saved) || tags.length > 0,
     [draft, saved, tags],
   );
+  useUnsavedChanges(dirty || seoDirty || customDirty);
 
   const commit = () =>
     startTransition(async () => {
@@ -401,7 +405,7 @@ export function ProductDetail({
     <DetailScreen
       title={draft.title}
       subtitle={t('page.currencyVersion.sub', { currency: draft.price.currency, version: saved.version })}
-      backAction={{ onAction: () => router.push(`/store/${handle}/products`) }}
+      backAction={{ onAction: () => go(`/store/${handle}/products`) }}
       sections={sections}
       dirty={dirty}
       saving={pending}

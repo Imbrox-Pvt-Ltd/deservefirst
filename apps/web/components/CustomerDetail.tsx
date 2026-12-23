@@ -9,13 +9,14 @@
  */
 
 import { Badge, Banner, BlockStack, Button, Card, Checkbox, enumLabel, InlineStack, Text, TextField, useTranslate } from '@deservefirst/ui';
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { DetailScreen, type DetailSection } from '@deservefirst/ui';
 
 import { changeConsent, saveCustomer } from '../app/actions/customers';
 import { formatMoney, type CustomerDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 const CONSENT_TONE: Record<string, 'success' | 'attention' | undefined> = {
   subscribed: 'success',
@@ -25,21 +26,22 @@ const CONSENT_TONE: Record<string, 'success' | 'attention' | undefined> = {
 };
 
 export function CustomerDetail({ handle, customer }: { handle: string; customer: CustomerDto }) {
-  const router = useRouter();
+  const go = useGuardedPush();
   const t = useTranslate();
   const [saved, setSaved] = useState(customer);
   const [firstName, setFirstName] = useState(customer.firstName ?? '');
   const [lastName, setLastName] = useState(customer.lastName ?? '');
   const [phone, setPhone] = useState(customer.phone ?? '');
   const [taxExempt, setTaxExempt] = useState(customer.taxExempt);
-  const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
+  const [pending, startTransition] = useFormWork((message) => setBanner({ tone: 'critical', message }));
 
   const dirty =
     firstName !== (saved.firstName ?? '') ||
     lastName !== (saved.lastName ?? '') ||
     phone !== (saved.phone ?? '') ||
     taxExempt !== saved.taxExempt;
+  useUnsavedChanges(dirty);
 
   const apply = (result: { ok: boolean; data?: CustomerDto; error?: string; conflict?: boolean }, message: string) => {
     if (result.ok && result.data) {
@@ -154,7 +156,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
     <DetailScreen
       title={saved.displayName}
       subtitle={saved.email ?? saved.phone ?? t('customers.noContact')}
-      backAction={{ onAction: () => router.push(`/store/${handle}/customers`) }}
+      backAction={{ onAction: () => go(`/store/${handle}/customers`) }}
       sections={sections}
       dirty={dirty}
       saving={pending}

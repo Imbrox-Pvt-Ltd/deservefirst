@@ -32,7 +32,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   addBusinessEntity,
@@ -45,6 +45,8 @@ import {
   revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** A role this organisation can hand out. */
 export interface RoleDto {
@@ -147,7 +149,7 @@ export function OrganizationDetails({
   const [entityType, setEntityType] = useState('');
   const [entityTax, setEntityTax] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState(roles[0]?.id ?? '');
   const [invited, setInvited] = useState<string | null>(null);
@@ -157,6 +159,15 @@ export function OrganizationDetails({
 
   /** Which role the one form is currently editing, or null when creating. */
   const [editing, setEditing] = useState<string | null>(null);
+
+  const edited = orgRoles.find((role) => role.id === editing);
+  useUnsavedChanges(
+    name !== profile.name ||
+      (adding && [entityName, entityType, entityTax].some((typed) => typed !== '')) ||
+      inviteEmail !== '' ||
+      roleName !== (edited?.name ?? '') ||
+      [...rolePermissions].sort().join() !== [...(edited?.permissions ?? [])].sort().join(),
+  );
 
   const startEdit = (role: RoleDto) => {
     setEditing(role.id);

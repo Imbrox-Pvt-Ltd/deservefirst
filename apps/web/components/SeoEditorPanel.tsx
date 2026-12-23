@@ -40,9 +40,11 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import type { PageSeoDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** Core's advisory limits, shown as a counter rather than enforced. */
 const TITLE_MAX = 60;
@@ -91,7 +93,7 @@ export function SeoEditorPanel({
   const [noIndex, setNoIndex] = useState(initial.noIndex);
   const [noFollow, setNoFollow] = useState(initial.noFollow);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty =
     title !== (seo.title ?? '') ||
@@ -99,6 +101,7 @@ export function SeoEditorPanel({
     canonicalUrl !== (seo.canonicalUrl ?? '') ||
     noIndex !== seo.noIndex ||
     noFollow !== seo.noFollow;
+  useUnsavedChanges(dirty);
 
   const save = () => {
     setError(null);

@@ -18,7 +18,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   Badge,
@@ -41,6 +41,8 @@ import {
   makeDomainPrimary,
   verifyDomain,
 } from '../app/actions/domains';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 interface DnsRecord {
   readonly type: string;
@@ -69,7 +71,8 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
   const [notices, setNotices] = useState<Record<string, string>>({});
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(host.trim() !== '');
   const t = useTranslate();
 
   const run = (work: () => Promise<{ ok: boolean; error?: string; message?: string }>, id?: string) =>
