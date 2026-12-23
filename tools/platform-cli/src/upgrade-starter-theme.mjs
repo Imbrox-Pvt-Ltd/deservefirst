@@ -268,7 +268,7 @@ export async function upgradeStarterTheme(root, options = {}) {
       if (plan.showsComments && plan.replaced.length > 0) {
         result.commentBlogs = await executor.query(
           `SELECT title, handle, comment_policy AS policy FROM blogs
-            WHERE store_id = ? AND deleted_at IS NULL AND comment_policy <> 'closed' ORDER BY title, id`,
+            WHERE store_id = ? AND deleted_at IS NULL AND comment_policy IN ('open', 'moderated') ORDER BY title, id`,
           [entry.storeId],
         );
       }
