@@ -1370,3 +1370,75 @@ html.df-scheme-dark .dfp-main .df-card {
   font-weight: 500;
   letter-spacing: 0;
 }
+
+/* === operator console =======================================================
+   The rail is hidden below 900px, which left an operator on a phone with no way
+   between screens. This strip is the same destinations, shown only there. */
+.df-opnav {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .df-opnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 12px 20px 0;
+  }
+}
+
+.df-oprows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.df-oprows > li {
+  padding-block: 12px;
+  border-block-start: 1px solid var(--df-border);
+}
+
+.df-oprow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+}
+
+@media (max-width: 489px) {
+  .df-oprow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.df-opchoice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.df-opchoice label {
+  display: flex;
+  gap: 8px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+.df-opchoice input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--df-brand);
+}
+
+/* Announced, never drawn: what a press in the store picker just did. */
+.df-opsaid {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
