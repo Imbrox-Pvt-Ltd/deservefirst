@@ -12,6 +12,9 @@ import { Button, Text, useTranslate } from '@deservefirst/ui';
 
 import { useCalendarDate, useStoreTime } from '../StoreTime';
 
+/** Takes the room there is beside buttons, and a row of its own where there is none. */
+export const GROWS = { flex: '1 1 200px', minWidth: 0 } as const;
+
 /** Up, down and remove, for one of several. */
 export function ItemButtons({
   name, at, items, disabled, onChange,
