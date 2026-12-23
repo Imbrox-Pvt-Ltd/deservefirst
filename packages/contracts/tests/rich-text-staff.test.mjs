@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { sanitiseRichText } from '../dist/rich-text.js';
-import { videoEmbedFrom } from '../dist/rich-text-staff.js';
+import { imageStyleFor, readImageLayout, videoEmbedFrom } from '../dist/rich-text-staff.js';
 
 const staff = (input) => sanitiseRichText(input, 'staffContent').html;
 const VIDEO = 'https://www.youtube.com/embed/dQw4w9WgXcQ';
@@ -170,5 +170,70 @@ test('the addresses people actually paste become an embed', () => {
   assert.equal(videoEmbedFrom(`<iframe width="1" src="${VIDEO}"></iframe>`), VIDEO);
   for (const no of ['https://evil.test/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ', 'hello', '']) {
     assert.equal(videoEmbedFrom(no), null, no);
+  }
+});
+
+// --- heading 1 and image layout ----------------------------------------------
+
+test('a first-level heading is for staff; the default profile still unwraps it', () => {
+  assert.equal(staff('<h1 onclick="x()">A</h1>'), '<h1>A</h1>');
+  const plain = sanitiseRichText('<h1>A</h1>');
+  assert.equal(plain.html, 'A');
+  assert.deepEqual(plain.removed, ['h1']);
+});
+
+test('the default profile still strips every image style', () => {
+  const result = sanitiseRichText('<img src="/a.png" style="float: left; margin: 10px">');
+  assert.equal(result.html, '<img src="/a.png">');
+  assert.deepEqual(result.removed, ['style']);
+});
+
+const img = (css) => sanitiseRichText(`<img src="/a.png" style="${css}">`, 'staffContent');
+
+test('image layout is rebuilt in one spelling, and a second pass changes nothing', () => {
+  for (const [css, kept] of [
+    ['FLOAT:Left;margin:10px', 'float: left; margin: 10px'],
+    ['display:block;margin-left:auto;margin-right:auto', 'display: block; margin: 0 auto'],
+    ['margin: 4px 8px 4px 8px', 'margin: 4px 8px'],
+    ['margin: 1px 2px 3px', 'margin: 1px 2px 3px'],
+    ['margin: 1px 2px 3px 4px', 'margin: 1px 2px 3px 4px'],
+    ['float: right; display: block', 'float: right'],
+  ]) {
+    const once = img(css);
+    assert.equal(once.html, `<img src="/a.png" style="${kept}">`, css);
+    assert.deepEqual(once.removed, [], css);
+    assert.equal(staff(once.html), once.html, css);
+  }
+});
+
+test('no other image property or value gets through', () => {
+  for (const css of [
+    'position: fixed', 'position:absolute;top:0;left:0', 'width: 100vw', 'height: 9999px', 'z-index: 99',
+    'margin: -10px', 'margin-top: -999px', 'margin: 201px', 'margin: 9999px', 'margin: 10em', 'margin: 5%',
+    'margin: calc(1px)', 'margin: var(--x)', 'margin: 1px 2px 3px 4px 5px', 'margin: 10px !important',
+    'margin: 1\\30 px', 'margin: 10px/**/', 'mar\\67 in: 10px', 'margin-inline: 10px', 'margin: 1e2px',
+    'float: inline-start', 'float: left !important', 'float: url(x)', 'display: none', 'display: flex',
+    'background: url(https://evil.test/x)', 'content: url(https://evil.test/x)', 'color: #ffffff',
+    'text-align: center', 'transform: scale(99)', 'margin&#58; 10px', 'margin',
+  ]) {
+    const result = img(css);
+    assert.equal(result.html, '<img src="/a.png">', css);
+    assert.ok(result.removed.includes('style'), css);
+  }
+  // And layout belongs to pictures: text cannot float over the page around it.
+  assert.equal(staff('<p style="float: left; margin: 10px; display: block">A</p>'), '<p>A</p>');
+});
+
+test('every layout the editor can set survives the save and reads back as it was set', () => {
+  for (const align of [null, 'left', 'center', 'right']) {
+    for (const wrap of align === 'left' || align === 'right' ? [false, true] : [false]) {
+      for (const spacing of [0, 12, 200]) {
+        const layout = { align, wrap, spacing };
+        const css = imageStyleFor(layout);
+        const stored = css === '' ? '<img src="/a.png">' : `<img src="/a.png" style="${css}">`;
+        assert.equal(staff(stored), stored);
+        assert.deepEqual(readImageLayout(css), layout, css);
+      }
+    }
   }
 });

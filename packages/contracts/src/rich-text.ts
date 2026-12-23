@@ -27,12 +27,12 @@
  *
  * Two profiles. The DEFAULT is the strict one and is what every caller gets
  * without asking. `staffContent` is asked for by name, for post and page bodies
- * written by the store's own staff, and adds colour, alignment and video embeds
- * (see `rich-text-staff.ts`). Never pass it text a visitor can submit.
+ * written by the store's own staff, and adds a first-level heading, colour,
+ * alignment, image layout and video embeds (see `rich-text-staff.ts`). Never pass it text a visitor can submit.
  * Layer: contracts (pure).
  */
 
-import { buildVideoEmbed, rebuildStaffStyle } from './rich-text-staff';
+import { buildVideoEmbed, rebuildImageStyle, rebuildStaffStyle } from './rich-text-staff';
 
 /** `default` is the strict grammar; `staffContent` must be asked for by name. */
 export type RichTextProfile = 'default' | 'staffContent';
@@ -48,6 +48,9 @@ const ALLOWED_TAGS = new Set([
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'span', 'div',
 ]);
+
+/** Allowed to staff only: a visitor's words never outrank the page's own title. */
+const STAFF_TAGS = new Set(['h1']);
 
 /** Tags whose CONTENT is dropped too, not just their markup. */
 const DROP_WITH_CONTENT = new Set([
@@ -311,7 +314,7 @@ export function sanitiseRichText(
       continue;
     }
 
-    if (!ALLOWED_TAGS.has(tag)) {
+    if (!ALLOWED_TAGS.has(tag) && !(staff && STAFF_TAGS.has(tag))) {
       // Unwrapped, not dropped: the text a merchant wrote inside an unknown
       // tag is still their content.
       removed.add(tag);
@@ -334,8 +337,8 @@ export function sanitiseRichText(
     let target = false;
 
     for (const attribute of parseAttributes(inside)) {
-      if (staff && attribute.name === 'style' && !VOID_TAGS.has(tag)) {
-        const style = rebuildStaffStyle(attribute.value);
+      if (staff && attribute.name === 'style' && (tag === 'img' || !VOID_TAGS.has(tag))) {
+        const style = (tag === 'img' ? rebuildImageStyle : rebuildStaffStyle)(attribute.value);
         if (style.dropped) removed.add('style');
         // The first `style` wins, which is also how a browser reads a repeat.
         if (style.css !== '' && !kept.some((entry) => entry.startsWith('style='))) {

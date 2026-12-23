@@ -1,7 +1,7 @@
 /**
  * Contracts · rich-text-staff.ts
- * The three things a store's own staff may put in a body that nobody else may:
- * a text colour, an alignment, and a video from a known host.
+ * What a store's own staff may put in a body that nobody else may: a text
+ * colour, an alignment, where a picture sits, and a video from a known host.
  *
  * Used only by the `staffContent` profile of `sanitiseRichText`. The default
  * profile never reaches this file, so a comment, a policy or a form body is
@@ -76,6 +76,115 @@ export function rebuildStaffStyle(source: string): StaffStyle {
     .join('; ');
   return { css, dropped };
 }
+
+// --- where a picture sits ------------------------------------------------------
+
+/** The most space a picture may keep on one side. Enough for any layout. */
+export const IMAGE_SPACING_MAX = 200;
+
+export interface ImageLayout {
+  readonly align: 'left' | 'center' | 'right' | null;
+  /** Whether text flows beside the picture. A centred one has no side to flow on. */
+  readonly wrap: boolean;
+  /** Pixels on each side. */
+  readonly spacing: number;
+}
+
+type Space = number | 'auto';
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+/** `auto` and whole pixels up to the limit. Nothing negative: it would cover its neighbours. */
+function spaceOf(token: string): Space | null {
+  if (token === 'auto' || token === '0') return token === '0' ? 0 : 'auto';
+  const pixels = /^(\d{1,3})px$/.exec(token);
+  return pixels && Number(pixels[1]) <= IMAGE_SPACING_MAX ? Number(pixels[1]) : null;
+}
+
+const spelt = (space: Space): string => (space === 0 || space === 'auto' ? String(space) : `${space}px`);
+
+/** Four sides in the shortest form that says the same thing. */
+function marginFrom([top, right, bottom, left]: readonly Space[]): string {
+  const sides = [top!, right!, bottom!, left!].map(spelt);
+  if (sides[1] !== sides[3]) return sides.join(' ');
+  if (sides[0] !== sides[2]) return sides.slice(0, 3).join(' ');
+  return sides[0] === sides[1] ? sides[0]! : sides.slice(0, 2).join(' ');
+}
+
+interface ImageBox {
+  readonly float: 'left' | 'right' | null;
+  readonly block: boolean;
+  readonly margin: readonly Space[] | null;
+  readonly dropped: boolean;
+}
+
+function readImageBox(source: string): ImageBox {
+  let float: 'left' | 'right' | null = null;
+  let block = false;
+  let margin: Space[] | null = null;
+  let dropped = false;
+
+  for (const declaration of source.split(';')) {
+    if (declaration.trim() === '') continue;
+    const colon = declaration.indexOf(':');
+    const property = declaration.slice(0, Math.max(colon, 0)).trim().toLowerCase();
+    const value = declaration.slice(colon + 1).trim().toLowerCase();
+    const side = SIDES.findIndex((name) => property === `margin-${name}`);
+
+    if (property === 'float' && (value === 'left' || value === 'right')) float = value;
+    else if (property === 'display' && value === 'block') block = true;
+    else if (property === 'margin') {
+      const spaces = value.split(/ +/).map(spaceOf);
+      if (spaces.length > 4 || spaces.includes(null)) dropped = true;
+      else {
+        const [top, right = top, bottom = top, left = right] = spaces as Space[];
+        margin = [top!, right!, bottom!, left!];
+      }
+    } else if (side !== -1 && spaceOf(value) !== null) {
+      margin ??= [0, 0, 0, 0];
+      margin[side] = spaceOf(value)!;
+    } else dropped = true;
+  }
+  return { float, block, margin, dropped };
+}
+
+/**
+ * Rebuilds an image's `style`: `float`, `display: block` and `margin`, and
+ * nothing else. The four `margin-*` spellings are read and come out as one.
+ */
+export function rebuildImageStyle(source: string): StaffStyle {
+  const { float, block, margin, dropped } = readImageBox(source);
+  const css = [
+    // A floated picture is a block already.
+    float ? `float: ${float}` : block ? 'display: block' : '',
+    margin?.some((space) => space !== 0) ? `margin: ${marginFrom(margin)}` : '',
+  ].filter(Boolean).join('; ');
+  return { css, dropped };
+}
+
+/** The layout a stored picture has, as the person who set it would describe it. */
+export function readImageLayout(style: string): ImageLayout {
+  const { float, block, margin } = readImageBox(style);
+  const [, right = 0, , left = 0] = margin ?? [];
+  const spacing = Math.max(0, ...(margin ?? []).map((space) => (space === 'auto' ? 0 : space)));
+  if (float) return { align: float, wrap: true, spacing };
+  if (!block) return { align: null, wrap: false, spacing };
+  const align = left === 'auto' ? (right === 'auto' ? 'center' : 'right') : 'left';
+  return { align, wrap: false, spacing };
+}
+
+/** The `style` for a layout, already in the spelling the save keeps. */
+export function imageStyleFor({ align, wrap, spacing }: ImageLayout): string {
+  if (align !== null && align !== 'center' && wrap) {
+    return rebuildImageStyle(`float: ${align}; margin: ${spacing}px`).css;
+  }
+  if (align === null) return rebuildImageStyle(`margin: ${spacing}px`).css;
+  const side = (free: boolean) => (free ? 'auto' : `${spacing}px`);
+  return rebuildImageStyle(
+    `display: block; margin: ${spacing}px ${side(align !== 'right')} ${spacing}px ${side(align !== 'left')}`,
+  ).css;
+}
+
+// --- video ---------------------------------------------------------------------
 
 /**
  * The embed addresses this platform will frame.
