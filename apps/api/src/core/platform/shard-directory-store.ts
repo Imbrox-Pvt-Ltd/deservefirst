@@ -17,7 +17,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { createMysqlPool, MysqlExecutor } from '../database/mysql-executor';
+import { createMysqlPool, DIRECTORY_CONNECTIONS, MysqlExecutor } from '../database/mysql-executor';
 import { mysqlDialect } from '../list-engine/dialect';
 import { Query } from '../query';
 import type { ShardDirectoryStore, ShardPlacement } from '../tenant-context/shard-directory';
@@ -38,7 +38,7 @@ interface SettingRow extends Record<string, unknown> {
 export async function openMysqlShardDirectoryStore(
   url: string,
 ): Promise<{ store: ShardDirectoryStore; close: () => Promise<void> }> {
-  const pool = await createMysqlPool(url);
+  const pool = await createMysqlPool(url, DIRECTORY_CONNECTIONS);
   const executor = new MysqlExecutor({ pool });
   const query = new Query(executor, mysqlDialect, { storeScopedTables: [] });
 

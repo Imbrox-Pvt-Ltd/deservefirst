@@ -145,7 +145,9 @@ import {
   cacheTags,
   DashboardService,
   composeApiRoutes,
+  API_CONNECTIONS,
   createMysqlPool,
+  RENDER_THREAD_CONNECTIONS,
   EntitlementsService,
   EventBus,
   CORE_HOOK_KEYS,
@@ -596,7 +598,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   //    configuration change (ADR 0002).
   const dialectName = config.database.url.startsWith('postgres') ? 'postgres' : 'mysql';
   const dialect = dialectFor(dialectName);
-  const pool = await createMysqlPool(config.database.url);
+  const pool = await createMysqlPool(
+    config.database.url,
+    options.renderWatch ? RENDER_THREAD_CONNECTIONS : API_CONNECTIONS,
+  );
 
   // 3. Every statement passes the guard. Applied at the executor so no
   //    repository can bypass it; enforcing only where the database cannot.
