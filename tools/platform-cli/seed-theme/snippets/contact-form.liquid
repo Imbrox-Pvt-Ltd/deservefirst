@@ -1,0 +1,16 @@
+{% comment %}
+  Starter theme · snippets/contact-form.liquid
+  Name, email and a message, sent to the site's inbox. Parameters: form.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- form 'contact', class: 'contact-form' %}
+  {%- if form.type == 'contact' %}{% render 'form-messages', form: form %}{% endif %}
+  <p><label for="contact-name">{{ 'contact.name' | t }}</label>
+    <input id="contact-name" name="name" type="text" autocomplete="name" value="{{ form.name | escape_once }}"></p>
+  <p><label for="contact-email">{{ 'contact.email' | t }}</label>
+    <input id="contact-email" name="email" type="email" autocomplete="email" required value="{{ form.email | escape_once }}"></p>
+  <p><label for="contact-body">{{ 'contact.message' | t }}</label>
+    <textarea id="contact-body" name="body" rows="7" required>{{ form.body | escape_once }}</textarea></p>
+  <button type="submit">{{ 'contact.submit' | t }}</button>
+{%- endform %}
