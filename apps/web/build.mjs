@@ -109,7 +109,12 @@ if (uiHash !== '') {
 const child = spawn(
   process.execPath,
   [join(here, 'node_modules', 'next', 'dist', 'bin', 'next'), 'build'],
-  { cwd: here, stdio: 'inherit', env: process.env },
+  /*
+   * Always production. Developers export NODE_ENV=development for the servers
+   * they run, and `next build` under it fails on its own error pages with a
+   * message about something else.
+   */
+  { cwd: here, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production' } },
 );
 
 child.on('exit', (code) => process.exit(code ?? 0));
