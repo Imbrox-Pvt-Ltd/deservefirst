@@ -41,7 +41,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 [hidden] { display: none !important; }
 .wrap { width: min(100% - 2.5rem, var(--page-width)); margin-inline: auto; }
 .wrap--text { padding-inline-start: var(--line); }
-.wrap--text > *, .article__header h1, .article__content, .article__tags, .article__share { max-width: 40rem; }
+.wrap--text > *, .article__header h1, .article__content, .article__tags, .article__share, .custom-field { max-width: 40rem; }
 .section { padding-block: clamp(1.5rem, 3vw, 2.25rem); }
 .section--main { padding-block-start: clamp(2.25rem, 5vw, 4rem); }
 .section--rule > .wrap { border-block-start: 1px solid var(--rule); padding-block-start: clamp(1.75rem, 4vw, 3rem); }
@@ -167,6 +167,9 @@ textarea { resize: vertical; }
 .article__image img { width: 100%; max-height: 85vh; object-fit: cover; border-radius: 2px; }
 .article__content { font-size: 1.06em; line-height: 1.68; }
 .article__tags { padding-block: 2rem 0; }
+.custom-field { padding-block: 1.5rem 0; }
+.custom-field__heading { margin-block: 0 0.5rem; font-size: 1.1rem; }
+.custom-field img { max-width: 100%; height: auto; }
 .article__share { margin-block-start: 1.5rem; border-block-start: 1px solid var(--rule); }
 @media (min-width: 750px) {
   .article__header { grid-template-columns: var(--margin) minmax(0, 1fr); }

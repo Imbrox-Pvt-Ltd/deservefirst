@@ -35,7 +35,8 @@
     "image": "Featured image",
     "content": "Content",
     "tags": "Tags",
-    "share": "Share links"
+    "share": "Share links",
+    "custom_field": "Custom field"
   },
   "settings": {
     "contact_list_info": "Addresses are kept under Messages, Subscribers. No email is sent to them automatically.",
@@ -79,7 +80,9 @@
     "results_per_page": "Results per page",
     "masthead": "Large site name on the home page",
     "tagline": "Tagline",
-    "tagline_info": "A line under the large name. Shows the store description when empty."
+    "tagline_info": "A line under the large name. Shows the store description when empty.",
+    "custom_field": "Field",
+    "custom_field_info": "Its namespace and key, such as custom.reading_time. Find them in Settings, Metafields and metaobjects."
   },
   "options": {
     "left": "Left",

@@ -1,0 +1,27 @@
+{% comment %}
+  Folio · snippets/custom-field.liquid
+  One of the store's own fields, on the post or page that holds it.
+  Prints nothing when the field is empty or private; says so only in the theme
+  editor. Parameters: metafields, block.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign path = block.settings.field | strip | split: '.' -%}
+{%- assign field = metafields[path[0]][path[1]] -%}
+{%- capture words -%}
+  {%- if field.type == 'boolean' -%}
+    {%- if field.value == true -%}{{ 'custom_field.yes' | t }}{%- else -%}{{ 'custom_field.no' | t }}{%- endif -%}
+  {%- elsif field.type == 'date' -%}
+    {%- render 'date', date: field.value -%}
+  {%- else -%}
+    {{ field | metafield_tag }}
+  {%- endif -%}
+{%- endcapture -%}
+{%- assign words = words | strip -%}
+{%- if field and words != blank %}
+<div class="custom-field" {{ block.editor_attributes }}>
+  {%- if block.settings.heading != blank %}<h2 class="custom-field__heading" dir="auto">{{ block.settings.heading | escape }}</h2>{% endif %}
+  <div class="rte" dir="auto">{{ words }}</div>
+</div>
+{%- elsif request.design_mode %}
+<p class="custom-field field__hint" {{ block.editor_attributes }}>{{ 'custom_field.empty' | t }}</p>
+{%- endif -%}

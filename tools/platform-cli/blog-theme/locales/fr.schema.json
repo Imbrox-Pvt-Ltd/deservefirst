@@ -35,7 +35,8 @@
     "image": "Image à la une",
     "content": "Contenu",
     "tags": "Étiquettes",
-    "share": "Liens de partage"
+    "share": "Liens de partage",
+    "custom_field": "Champ personnalisé"
   },
   "settings": {
     "contact_list_info": "Les adresses sont conservées sous Messages, Abonnés. Aucun courriel ne leur est envoyé automatiquement.",
@@ -79,7 +80,9 @@
     "results_per_page": "Résultats par page",
     "masthead": "Grand nom du site sur la page d’accueil",
     "tagline": "Accroche",
-    "tagline_info": "Une ligne sous le grand nom. Affiche la description de la boutique si ce champ est vide."
+    "tagline_info": "Une ligne sous le grand nom. Affiche la description de la boutique si ce champ est vide.",
+    "custom_field": "Champ",
+    "custom_field_info": "Son espace de noms et sa clé, par exemple custom.reading_time. Vous les trouverez dans Paramètres, Métachamps et métaobjets."
   },
   "options": {
     "left": "Gauche",

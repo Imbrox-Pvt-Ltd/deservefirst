@@ -305,7 +305,7 @@ Found by reading code, not by running it. "Blocker" means the release goal fails
 | G40 | themes | No code editor, app embeds, market menu or inspector parity | `apps/web/components/theme-editor/ThemeEditor.tsx` |
 | G41 | blog-api | A published post must have a body. SC states only the title is required | `apps/api/src/modules/content/domain/blog.ts` |
 
-Our additions to keep, not gaps: page version history, translations beside the text, the broken-redirect report, canonical and noindex controls.
+Our additions to keep, not gaps: page version history, translations beside the text, the broken-redirect report, canonical and noindex controls, Folio's "Custom field" block on posts and pages (SC connects a field to a setting in the theme editor instead). The seed theme has no sections or blocks, so it cannot show a field without a change to the theme.
 
 ## 16. Decisions needed from a person
 
