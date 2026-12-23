@@ -79,8 +79,6 @@ function OperatorFrame({ children }: { children: ReactNode }) {
       brandName={branding.platformName}
       release={branding.release}
       sections={SECTIONS}
-      settingsPath="/platform/modules"
-      settingsSelected={false}
       pathname={pathname}
       homePath="/platform"
       // The platform stands where a store would. It is the thing being

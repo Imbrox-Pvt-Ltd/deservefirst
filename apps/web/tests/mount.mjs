@@ -139,6 +139,7 @@ const standIns = {
     useRouter: () => router,
     useParams: () => ({ handle: 'shop' }),
     usePathname: () => '/store/shop/here',
+    useSearchParams: () => new URLSearchParams(),
     notFound() { throw new Error('notFound'); },
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
