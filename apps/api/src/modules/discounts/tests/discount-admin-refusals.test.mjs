@@ -100,6 +100,12 @@ test('every validation branch answers with a catalogue key and its field', () =>
       {},
     ],
     [
+      valid({ kind: 'fixed', value: 500, currency: 'DOLLARS' }),
+      'currency',
+      'discount.rule.currencyInvalid',
+      {},
+    ],
+    [
       valid({
         startsAt: new Date('2026-09-01T00:00:00Z'),
         endsAt: new Date('2026-08-01T00:00:00Z'),
@@ -154,6 +160,9 @@ test('a valid discount is still valid', () => {
   assert.doesNotThrow(() => assertDiscountValid(valid({ code: 'save-10' })));
   assert.doesNotThrow(() =>
     assertDiscountValid(valid({ kind: 'fixed', value: 500, currency: 'USD' })),
+  );
+  assert.doesNotThrow(() =>
+    assertDiscountValid(valid({ kind: 'fixed', value: 500, currency: 'usd' })),
   );
   assert.doesNotThrow(() =>
     assertDiscountValid(
@@ -277,7 +286,7 @@ test('every key in the union renders in BOTH languages', () => {
   const values = { max: 64, min: 1, code: 'TENOFF', ends: '2026-08-01' };
 
   const keys = declaredRefusals();
-  assert.ok(keys.length >= 15, `expected the whole union, found ${keys.length}`);
+  assert.ok(keys.length >= 16, `expected the whole union, found ${keys.length}`);
 
   for (const key of keys) {
     assert.notEqual(en(key, values), key, `${key} has no English entry`);

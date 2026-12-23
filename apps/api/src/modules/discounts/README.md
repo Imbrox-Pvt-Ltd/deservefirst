@@ -23,6 +23,9 @@ the question a checkout asks — and the answer changes a total.
   negative total is not a refund; it is a bug that reaches a payment provider.
 - **A fixed amount needs a currency**, and refuses a basket in another one.
   Converting would be inventing a rate.
+- **Currencies are upper-cased.** `usd` and `USD` are the same currency to the
+  shop; storing them as two spellings made checkout refuse a code the merchant
+  had just created.
 - **Codes are upper-cased.** `SAVE10` and `save10` are the same code to the
   person reading it off an email.
 - **Refusals name the rule.** "That code ended on 3 August" is actionable;

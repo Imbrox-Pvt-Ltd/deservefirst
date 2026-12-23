@@ -124,6 +124,8 @@ export const FR: Catalogue = {
   'discount.rule.valueWhole': 'Le montant doit être un nombre entier supérieur à zéro.',
   'discount.rule.percentageTooHigh': 'Un pourcentage ne peut pas dépasser {max}.',
   'discount.rule.currencyRequired': 'Un montant fixe doit indiquer sa devise.',
+  'discount.rule.currencyInvalid':
+    'Un montant fixe doit utiliser un code de devise à trois lettres, par exemple USD.',
   'discount.rule.endBeforeStart': 'La date de fin doit être postérieure à la date de début.',
   'discount.rule.minimumNegative': 'Un panier minimum ne peut pas être négatif.',
   'discount.rule.usageLimitWhole':

@@ -24,6 +24,7 @@ import {
   DiscountRuleError,
   evaluate,
   normaliseCode,
+  normaliseCurrency,
 } from '../../../../dist/modules/discounts/domain/index.js';
 
 const discount = (over = {}) => ({
@@ -80,6 +81,26 @@ test('a fixed amount refuses a basket in another currency', () => {
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'discount.currencyMismatch');
   assert.deepEqual(result.params, { expected: 'GBP', basket: 'USD' });
+});
+
+test('a fixed amount treats usd and USD as the same currency', () => {
+  /**
+   * Checkout stores the basket as `USD`. A code stored as `usd` used to refuse
+   * with "That code is in usd, and this basket is in USD" — the same currency,
+   * spelled two ways, and the shopper could not use a code the merchant had
+   * just created.
+   */
+  const storedLower = evaluate(
+    discount({ kind: 'fixed', value: 500, currency: 'usd' }),
+    basket({ currency: 'USD', subtotalMinor: 2500 }),
+  );
+  assert.deepEqual(storedLower, { ok: true, amountMinor: 500 });
+
+  const basketLower = evaluate(
+    discount({ kind: 'fixed', value: 500, currency: 'USD' }),
+    basket({ currency: 'usd', subtotalMinor: 2500 }),
+  );
+  assert.deepEqual(basketLower, { ok: true, amountMinor: 500 });
 });
 
 // ------------------------------------------------------------- when it applies
@@ -141,6 +162,10 @@ test('a code is upper-cased and trimmed', () => {
   assert.equal(normaliseCode('  save10 '), 'SAVE10');
 });
 
+test('a currency is upper-cased and trimmed', () => {
+  assert.equal(normaliseCurrency('  usd '), 'USD');
+});
+
 test('a code with a space is refused', () => {
   assert.throws(
     () => assertDiscountValid({ code: 'BAD CODE', kind: 'percentage', value: 10, currency: null, startsAt: null, endsAt: null, minimumSubtotalMinor: null, usageLimit: null }),
@@ -160,6 +185,41 @@ test('a fixed amount without a currency is refused', () => {
   assert.throws(
     () => assertDiscountValid({ code: 'FIVE', kind: 'fixed', value: 500, currency: null, startsAt: null, endsAt: null, minimumSubtotalMinor: null, usageLimit: null }),
     (error) => error instanceof DiscountRuleError && error.field === 'currency',
+  );
+});
+
+test('a fixed amount with a currency that is not three letters is refused', () => {
+  assert.throws(
+    () =>
+      assertDiscountValid({
+        code: 'FIVE',
+        kind: 'fixed',
+        value: 500,
+        currency: 'DOLLARS',
+        startsAt: null,
+        endsAt: null,
+        minimumSubtotalMinor: null,
+        usageLimit: null,
+      }),
+    (error) =>
+      error instanceof DiscountRuleError &&
+      error.field === 'currency' &&
+      error.reason === 'discount.rule.currencyInvalid',
+  );
+});
+
+test('a fixed amount whose currency is lowercase is still valid', () => {
+  assert.doesNotThrow(() =>
+    assertDiscountValid({
+      code: 'FIVE',
+      kind: 'fixed',
+      value: 500,
+      currency: 'usd',
+      startsAt: null,
+      endsAt: null,
+      minimumSubtotalMinor: null,
+      usageLimit: null,
+    }),
   );
 });
 
