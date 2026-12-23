@@ -24,13 +24,18 @@ export interface IndexedField {
 /**
  * `content_field_values` and `content_references`, kept with the records.
  *
- * `replace` is called after the record is written. It refuses a repeated value
- * of a unique field, so the caller must be told and not only the log.
+ * `saving` is handed the record's own write, so that a value somebody else has
+ * in a unique field is refused before anything is stored, and a write that
+ * fails leaves the index as it was.
  */
 export interface FieldIndex {
-  replace(owner: { readonly kind: ContentKind; readonly id: string }, fields: readonly IndexedField[]): Promise<void>;
+  saving<T>(
+    owner: { readonly kind: ContentKind; readonly id: string },
+    fields: readonly IndexedField[],
+    write: () => Promise<T>,
+  ): Promise<T>;
   clear(ownerIds: readonly string[]): Promise<void>;
-  /** The type's fields, switches or naming changed, so what is kept of its entries is stale. */
+  /** The type changed or is gone, so what is kept of its entries is stale. */
   typeChanged(definitionId: string): Promise<void>;
 }
 
@@ -55,7 +60,7 @@ export interface EntryExtras {
 const nothing = async (): Promise<void> => {};
 
 export const NO_EXTRAS: EntryExtras = {
-  index: { replace: nothing, clear: nothing, typeChanged: nothing },
+  index: { saving: (_owner, _fields, write) => write(), clear: nothing, typeChanged: nothing },
   history: { record: nothing },
   addresses: { takenBy: async () => null },
   now: () => new Date(),

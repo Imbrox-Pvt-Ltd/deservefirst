@@ -1213,6 +1213,7 @@ export class MetaobjectService {
     // The type first: without it no entry of it can be read, by anybody.
     await this.definitions.softDelete(id);
     await this.entries.softDeleteAllOf(id);
+    await this.extras.index.typeChanged(id);
     await this.toolkit.emit(CONTENT_EVENTS.definitionDeleted, {
       ...typeIdentity(definition),
       hadPages: publishesPages(definition.settings),
@@ -1340,8 +1341,7 @@ export class MetaobjectService {
       handle: this.toolkit.disambiguate(base, await this.entries.takenHandlesFor(definition.id, base)),
     });
 
-    const saved = await this.entries.insert(entry);
-    await this.afterEntry(definition, saved);
+    const saved = await this.store(definition, entry, () => this.entries.insert(entry));
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
     return saved;
@@ -1371,8 +1371,7 @@ export class MetaobjectService {
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.entries.update(next, expectedVersion);
-    await this.afterEntry(definition, saved);
+    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
 
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
@@ -1386,18 +1385,22 @@ export class MetaobjectService {
     return isEntryLive(entry, this.extras.now());
   }
 
-  private async afterEntry(definition: MetaobjectDefinition, entry: MetaobjectEntry): Promise<void> {
-    await this.extras.index.replace(
-      { kind: 'entry', id: entry.id },
-      definition.fields.map((field) => ({
-        fieldKey: entryFieldKey(definition.id, field.key),
-        type: field.type,
-        value: entry.values[field.key] ?? null,
-        filterable: field.filterable === true,
-        uniqueValues: field.uniqueValues === true,
-      })),
-    );
-    await this.extras.history.record(entry, 'saved', entry.authorName);
+  /** Every way an entry is stored: with its index, and then as a version. */
+  private async store(
+    definition: MetaobjectDefinition,
+    entry: MetaobjectEntry,
+    write: () => Promise<MetaobjectEntry>,
+  ): Promise<MetaobjectEntry> {
+    const fields = definition.fields.map((field) => ({
+      fieldKey: entryFieldKey(definition.id, field.key),
+      type: field.type,
+      value: entry.values[field.key] ?? null,
+      filterable: field.filterable === true,
+      uniqueValues: field.uniqueValues === true,
+    }));
+    const saved = await this.extras.index.saving({ kind: 'entry', id: entry.id }, fields, write);
+    await this.extras.history.record(saved, 'saved', saved.authorName);
+    return saved;
   }
 
   /**

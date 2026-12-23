@@ -131,11 +131,11 @@ travel as `settings`, long field text under `values`, both within the input limi
 |---|---|
 | Field rules (A) | `rules`, `filterable` and `uniqueValues` on an entry's field; `position`, `filterable` and `uniqueValues` on a post's. The API drops them until A reads them in `entryFieldsFrom` |
 | Erasing hidden values (A) | `hiddenFields` on the type. Removing a field hides it; erasing is a new confirmed route |
-| Indexes (B) | `FieldIndex` in `content-type-ports.ts`, called after every entry save and type change; `entry-index.routes.ts`. `typeChanged` also renames entries when the naming field moves |
+| Indexes (B) | `FieldIndex` in `content-type-ports.ts`, wrapped around every entry save (`saving`) and told of every type change and deletion; `entry-index.routes.ts`. `typeChanged` also renames entries when the naming field moves |
 | History (C) | `EntryHistory`, `entry-history.routes.ts` |
 | Addresses (D) | `TypeAddresses.takenBy`; `contentTypeAt`, `entryAt`, `entriesOf` in `storefront-ports.ts`. Announcing entries whose date has come |
 | Themes (E) | `contentTypeNamed`, `entriesOf`, `PublicEntry` in `storefront/domain/content-types.ts` |
-| Import (G) | `content_imports`, `content_import_rows`, `entry-import.routes.ts`. A file is streamed: it does not fit a text field |
+| Import (G) | `content_imports`, `content_import_rows`, `entry-import.routes.ts`. A `csv` field takes 1 MB; a larger file must be streamed |
 
 New kinds of value, each also as `list.…`: `date_time`, `link`, `color`, `rating`, `page_reference`,
 `article_reference`, `blog_reference` and `mixed_reference`. Rule names: `min`, `max`, `minLength`,

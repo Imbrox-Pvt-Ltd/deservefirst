@@ -97,7 +97,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
         ) : undefined
       }
       backAction={{ content: definition.name, onAction: () => go(backPath) }}
-      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, onAction: submit }}
+      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, disabled: !rights.manage, onAction: submit }}
       secondaryActions={
         entry
           ? [
@@ -108,6 +108,11 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
       }
     >
       <BlockStack gap="400">
+        {rights.manage ? null : (
+          <Banner tone="info" title={t('cms.readOnly.title')}>
+            <Text as="p">{t('cms.readOnly.body')}</Text>
+          </Banner>
+        )}
         {refusal ? (
           <Banner
             tone={refusal.conflict ? 'warning' : 'critical'}
@@ -137,7 +142,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
                   value={values[field.key]}
                   entries={entryNames}
                   files={fileNames}
-                  disabled={pending}
+                  disabled={pending || !rights.manage}
                   error={refusal?.field === `values.${field.key}` && !refusal.conflict ? refusalText(refusal) : undefined}
                   onPicked={({ entry: chosen, file }) =>
                     setPicked((current) => ({

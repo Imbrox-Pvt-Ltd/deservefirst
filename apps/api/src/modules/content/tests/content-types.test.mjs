@@ -20,7 +20,7 @@ const EDITOR = { userId: 'editor', canPublish: true };
 
 const text = (key, more = {}) => ({ key, name: key, type: 'single_line_text', required: false, description: null, ...more });
 
-function shop({ taken = null } = {}) {
+function shop({ taken = null, index = NO_EXTRAS.index } = {}) {
   const types = new Map();
   const rows = new Map();
   const events = [];
@@ -48,7 +48,7 @@ function shop({ taken = null } = {}) {
     },
     { newId: () => `id${++made}`, slugify: (word) => word.toLowerCase(), disambiguate: (base) => base, emit: async (name) => void events.push(name) },
     async () => true,
-    { ...NO_EXTRAS, now: () => NOW, addresses: { takenBy: async () => taken } },
+    { ...NO_EXTRAS, index, now: () => NOW, addresses: { takenBy: async () => taken } },
   );
   const type = (more = {}) => service.createDefinition({ type: `t${made}`, name: 'Recipe', fields: [text('name'), text('note')], ...more });
   return { service, type, types, rows, events };
@@ -146,4 +146,27 @@ test('settings are only ones there are, each of its own kind', () => {
     assert.throws(() => settingsFrom(sent), { reason: 'content.error.setting' });
   }
   assert.equal(NEW_CONTENT_TYPE.hasPages, false);
+});
+
+test('the index is given every save to wrap, and what it refuses is not stored', async () => {
+  const wrapped = [];
+  let refusing = false;
+  const { service, type, rows, events } = shop({
+    index: {
+      ...NO_EXTRAS.index,
+      saving: async (owner, fields, write) => {
+        wrapped.push([owner.kind, fields.map(({ fieldKey, value }) => [fieldKey.split('.')[1], value])]);
+        if (refusing) throw new Error('taken');
+        return write();
+      },
+    },
+  });
+  const { id: definitionId } = await type();
+  const entry = await service.createEntry({ definitionId, values: { name: 'Pie' } });
+  assert.deepEqual(wrapped, [['entry', [['name', 'Pie'], ['note', null]]]]);
+  refusing = true;
+  const told = events.length;
+  await assert.rejects(service.updateEntry(entry.id, 1, { values: { name: 'Cake' } }), /taken/);
+  assert.equal(rows.get(entry.id).values.name, 'Pie');
+  assert.equal(events.length, told);
 });
