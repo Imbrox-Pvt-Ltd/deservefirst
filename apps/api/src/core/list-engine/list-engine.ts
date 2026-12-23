@@ -64,9 +64,12 @@ export class ListEngine {
     const rows = await this.executor.query<T>(compiled.sql, compiled.parameters);
 
     // We asked for one more row than the page size; its presence is how we know
-    // there is a next page without a second round trip.
+    // there is another page without a second round trip.
     const hasExtra = rows.length === compiled.limit;
-    const nodes = hasExtra ? rows.slice(0, -1) : rows;
+    const page = hasExtra ? rows.slice(0, -1) : rows;
+    // Going back, they came nearest first. A list always reads the same way.
+    const backward = compiled.paging === 'backward';
+    const nodes = backward ? [...page].reverse() : page;
 
     const first = nodes[0];
     const last = nodes[nodes.length - 1];
@@ -88,10 +91,10 @@ export class ListEngine {
     return {
       nodes,
       pageInfo: {
-        // The extra row we fetched is the only evidence a next page exists.
-        hasNextPage: hasExtra,
-        // Being past the first page — in either direction — means one exists behind us.
-        hasPreviousPage: Boolean(request.query.cursor) || Boolean(request.query.before),
+        // The extra row is the only evidence of more in the direction we went.
+        // The other way is where the cursor came from.
+        hasNextPage: backward || hasExtra,
+        hasPreviousPage: backward ? hasExtra : compiled.paging === 'forward',
         startCursor: first ? cursorFor(first, sortField) : null,
         endCursor: last ? cursorFor(last, sortField) : null,
       },

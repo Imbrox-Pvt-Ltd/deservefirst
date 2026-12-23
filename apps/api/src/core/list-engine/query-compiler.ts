@@ -80,6 +80,13 @@ export interface CompiledQuery {
    */
   readonly sortColumn: string;
   readonly selectedColumns: readonly string[];
+  /**
+   * Which way the cursor pages; null on a first page.
+   *
+   * `backward` rows arrive nearest-the-cursor first, so whoever runs this has
+   * to turn them round. A cursor nobody can read pages nowhere, and is null.
+   */
+  readonly paging: 'forward' | 'backward' | null;
 }
 
 export class UnknownFilterFieldError extends Error {
@@ -165,6 +172,7 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
   readonly sort: SortSpec;
   readonly sortColumn: string;
   readonly emptyLast: boolean;
+  readonly paging: CompiledQuery['paging'];
 } {
   const { resource, query } = options;
   const conditions: Condition[] = [];
@@ -225,11 +233,13 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
 
   // 6. Cursor, as keyset rather than offset.
   const cursorValue = query.cursor ?? query.before;
+  let paging: CompiledQuery['paging'] = null;
   if (cursorValue) {
     const position = decodeCursor(cursorValue);
     if (position) {
       const ascending = sort.direction === 'asc';
       const goingForward = Boolean(query.cursor);
+      paging = goingForward ? 'forward' : 'backward';
       const beyond = goingForward === ascending ? '>' : '<';
 
       const column = col(sortColumn);
@@ -258,7 +268,7 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
     }
   }
 
-  return { conditions, sort, sortColumn, emptyLast };
+  return { conditions, sort, sortColumn, emptyLast, paging };
 }
 
 /** The columns a page projects, in the order the old compiler chose them. */
@@ -281,16 +291,22 @@ function projectionFor(options: CompileOptions, sortColumn: string): string[] {
 
 export function compileListQuery(options: CompileOptions): CompiledQuery {
   const dialect = options.dialect ?? postgresDialect;
-  const { conditions, sort, sortColumn, emptyLast } = conditionsFor(options, dialect);
+  const { conditions, sort, sortColumn, emptyLast, paging } = conditionsFor(options, dialect);
   const columns = projectionFor(options, sortColumn);
   const limit = Math.min(options.query.limit, MAX_PAGE_SIZE) + 1;
-  const direction = sort.direction === 'asc' ? 'ASC' : 'DESC';
+  /**
+   * Going back, the whole order is reversed. The page before a row is the rows
+   * NEAREST to it, and a limit on the list's own order keeps the farthest: it
+   * answered page one to everybody who pressed Previous.
+   */
+  const backward = paging === 'backward';
+  const direction = (sort.direction === 'asc') !== backward ? 'ASC' : 'DESC';
 
   const builder = new Query(COMPILE_ONLY, dialect, { storeScopedTables: [] })
     .table(safeIdentifier(options.tableName), { scope: 'none' })
     .select(...columns);
   // False sorts before true on both engines, whichever way the values run.
-  if (emptyLast) builder.orderByExpression(isNull(col(sortColumn)), 'ASC');
+  if (emptyLast) builder.orderByExpression(isNull(col(sortColumn)), backward ? 'DESC' : 'ASC');
   builder.orderBy(sortColumn, direction).orderBy('id', direction).limit(limit);
 
   for (const condition of conditions) builder.whereCondition(condition);
@@ -303,6 +319,7 @@ export function compileListQuery(options: CompileOptions): CompiledQuery {
     sort,
     sortColumn,
     selectedColumns: columns,
+    paging,
   };
 }
 
