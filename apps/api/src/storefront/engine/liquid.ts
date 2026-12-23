@@ -180,8 +180,15 @@ const DEFAULT_TIMEOUT_MS = (() => {
  * what was allocated, so the number is sized from a measurement of real pages
  * rather than converted from a memory figure.
  *
- * The measurement is in `tests/render-allocation.test.mjs` and recorded in the
- * handoff. `0` or a non-finite value means no ceiling.
+ * Measured on this seed, Broadcast, store `acme-us`, with the ceiling off so a
+ * complete page could finish: `/collections/all` charged **1,568,233** in its
+ * heaviest render and **1,697,100** across the page; `/collections/snowboards`
+ * 685,058 / 700,720; `/collections/sale` 16,199 / 31,755; the homepage
+ * 45,086 / 664,218. The default of 50,000,000 is roughly twenty-nine times the
+ * heaviest of those pages. Under that default the same collection pages still
+ * rendered in full, and the second request was a cache hit. The cases are in
+ * `tests/render-allocation.test.mjs`. `0` or a non-finite value means no
+ * ceiling.
  */
 const DEFAULT_MEMORY_LIMIT = (() => {
   const raw = Number(process.env.DF_RENDER_MEMORY_LIMIT ?? 50_000_000);
@@ -364,10 +371,11 @@ export interface EngineOptions {
    * second property under `timeoutMs`, which says exactly why.
    *
    * Counted in liquidjs's own charge units: an element of an array it builds, a
-   * character of a string a built-in filter produces. Cumulative across one
-   * page, carried into `{% section %}` rather than restarted, and checked
-   * BEFORE the allocation happens, which is what makes it a refusal rather than
-   * a recovery. Omitted, it falls back to `DF_RENDER_MEMORY_LIMIT`; `0` or a
+   * character of a string a built-in filter produces. Carried into `{% section %}`
+   * rather than restarted, and checked BEFORE the allocation happens, which is
+   * what makes it a refusal rather than a recovery. `PageRenderer` stops the
+   * rest of the page on the first refusal, the same way it does for the time
+   * ceiling. Omitted, it falls back to `DF_RENDER_MEMORY_LIMIT`; `0` or a
    * non-finite value means no ceiling.
    *
    * What it does NOT bound, stated so nobody mistakes it for complete: only
