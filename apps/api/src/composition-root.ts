@@ -1038,10 +1038,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
     remove: (menu) => menuRecords.remove(menu),
   });
-  // A new store starts with the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
-    await withRequestContext(jobContext(storeId), () => menuService.ensureDefaults());
+    await withRequestContext(jobContext(storeId), async () =>
+      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+    );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);

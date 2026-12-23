@@ -135,17 +135,24 @@ export class MenuService {
     return (await Promise.all(offered.map((type) => targets.search(type, term)))).flat();
   }
 
-  /** Gives the store in context the two menus every theme names. Safe to repeat. */
-  async ensureDefaults(): Promise<void> {
+  /**
+   * Gives the store in context the two menus every theme names. Safe to repeat.
+   *
+   * With a blog, the main menu leads to it: a new site whose first post nobody
+   * can reach from the home page looks unpublished.
+   */
+  async ensureDefaults(blog?: Pick<Blog, 'id' | 'handle'>): Promise<void> {
+    const toBlog: Menu['items'] = blog
+      ? [{ id: 'mi-blog', title: 'Blog', target: 'blog', url: `/blogs/${blog.handle}`, subjectId: blog.id, children: [] }]
+      : [];
     for (const menu of DEFAULT_MENUS) {
       if ((await this.menus.takenHandles(menu.handle)).has(menu.handle)) continue;
       await this.create({
         ...menu,
-        items: [
+        items:
           menu.handle === 'main-menu'
-            ? { id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }
-            : { id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] },
-        ],
+            ? [{ id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }, ...toBlog]
+            : [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] }],
       });
     }
   }

@@ -198,13 +198,16 @@ export async function seedBlogStore(root, options = {}) {
       });
     }
     // The two menus every theme names, as a newly created store gets them.
-    for (const [menuHandle, title, item] of [
-      ['main-menu', 'Main menu', { id: 'mi-home', title: 'Home', target: 'home', url: '/' }],
-      ['footer', 'Footer menu', { id: 'mi-search', title: 'Search', target: 'search', url: '/search' }],
+    for (const [menuHandle, title, items] of [
+      ['main-menu', 'Main menu', [
+        { id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null },
+        { id: 'mi-blog', title: 'Blog', target: 'blog', url: '/blogs/news', subjectId: 'seed-blog-news' },
+      ]],
+      ['footer', 'Footer menu', [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null }]],
     ]) {
       await insert('menus', {
         id: `seed-blog-menu-${menuHandle}`, store_id: store, handle: menuHandle, title,
-        items: JSON.stringify([{ ...item, subjectId: null, children: [] }]), version: 1,
+        items: JSON.stringify(items.map((item) => ({ ...item, children: [] }))), version: 1,
       });
     }
     for (const [kind, policyHandle, title, body] of POLICIES) {
