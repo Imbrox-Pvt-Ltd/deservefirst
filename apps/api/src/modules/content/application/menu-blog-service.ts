@@ -191,6 +191,12 @@ export interface BlogInput {
   readonly commentPolicy?: Blog['commentPolicy'];
   readonly templateSuffix?: string | null;
   readonly seo?: { readonly title?: string | null; readonly description?: string | null };
+  /**
+   * Whether a moved handle leaves redirects: for the blog's own address, and
+   * separately for its posts. Neither is on unless it is asked for.
+   */
+  readonly createRedirect?: boolean;
+  readonly createPostRedirects?: boolean;
 }
 
 /** The posts underneath a blog, as far as deleting that blog is concerned. */
@@ -332,17 +338,18 @@ export class BlogService {
   /**
    * Saves a blog.
    *
-   * Its handle is a segment of every address underneath it, so moving it leaves
-   * a redirect for the index and one for each live post — the same fan-out a
-   * translated handle does, reported the same way. Unlike a new blog's, a
-   * handle asked for here is refused when it is taken: `news-2` is not what
-   * somebody who typed `news` into an existing blog meant.
+   * Its handle is a segment of every address underneath it. The redirects are
+   * written by whoever listens to `content.blog.updated`, which carries both
+   * handles and what the merchant chose; writing them here too would be two
+   * writers for one rule. Unlike a new blog's, a handle asked for here is
+   * refused when it is taken: `news-2` is not what somebody who typed `news`
+   * into an existing blog meant.
    */
   async update(
     id: string,
     version: number,
     patch: BlogInput,
-  ): Promise<Blog & { readonly addressFanOut?: BlogAddressFanOut }> {
+  ): Promise<Blog> {
     const current = await this.get(id);
     const listing = patch.seo
       ? mergeListing(await readSeo(this.extras.seo, id), patch.seo)
@@ -388,12 +395,8 @@ export class BlogService {
       ],
     );
 
-    const addressFanOut =
-      current.handle === saved.handle
-        ? undefined
-        : await this.fanOut('', current.handle, saved.handle, id);
-    await this.changed(current, saved);
-    return addressFanOut ? { ...saved, addressFanOut } : saved;
+    await this.changed(current, saved, patch);
+    return saved;
   }
 
   /**
@@ -435,11 +438,13 @@ export class BlogService {
     });
   }
 
-  private async changed(before: Blog, after: Blog): Promise<void> {
+  private async changed(before: Blog, after: Blog, choice: BlogInput = {}): Promise<void> {
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogUpdated, {
       blogId: after.id,
       handle: after.handle,
       previousHandle: before.handle,
+      createRedirect: choice.createRedirect === true,
+      createPostRedirects: choice.createPostRedirects === true,
     });
   }
 
@@ -490,6 +495,7 @@ export class BlogService {
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
     const saved = await writeTranslations(this.translationSubject(blog), id, locale, values);
+    await this.changed(blog, blog);
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
@@ -507,7 +513,7 @@ export class BlogService {
     was: string,
     now: string,
     id: string,
-    locale = '',
+    locale: string,
   ): Promise<BlogAddressFanOut> {
     const root = prefix === '' ? '' : `/${prefix}`;
     const addresses = this.postAddresses ? await this.postAddresses(id, locale) : [];

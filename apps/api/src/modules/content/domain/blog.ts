@@ -98,15 +98,10 @@ export function assertPostValid(post: BlogPost): void {
     throw new ContentInvariantError('blogId', 'a post must belong to a blog');
   }
 
-  if (post.status === 'published') {
-    // Publishing something empty is almost always a mis-click, and the place it
-    // is noticed is the storefront.
-    if (post.body.trim().length === 0) {
-      throw new ContentInvariantError('body', 'a published post needs a body');
-    }
-    if (post.publishedAt === null) {
-      throw new ContentInvariantError('publishedAt', 'a published post needs a date');
-    }
+  // No body is needed: a title is all a post must have, and one that is only a
+  // title and an image is a thing people publish.
+  if (post.status === 'published' && post.publishedAt === null) {
+    throw new ContentInvariantError('publishedAt', 'a published post needs a date');
   }
 }
 

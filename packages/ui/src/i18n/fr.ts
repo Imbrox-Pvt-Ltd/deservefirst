@@ -1236,6 +1236,7 @@ export const FR: Catalogue = {
   'blog.delete.hasPosts': 'Ce blog contient encore {count} articles. Déplacez-les vers un autre blog ou supprimez-les d’abord.',
   'blog.conflict': 'Une autre personne a modifié ce blog. Rechargez-le avant d’enregistrer à nouveau.',
   'blogPost.conflict': 'Une autre personne a modifié cet article. Rechargez-le avant d’enregistrer à nouveau.',
+  'content.choice.invalid': 'Répondez par oui ou par non.',
   'content.templateSuffix.invalid': 'Un nom de modèle ne peut contenir que des lettres, des chiffres, des traits d’union et des traits de soulignement.',
   'content.publishDate.invalid': 'Cette date est illisible. Choisissez une date et une heure.',
   'blogPost.blog.missing': 'Ce blog n’existe plus. Choisissez-en un autre.',

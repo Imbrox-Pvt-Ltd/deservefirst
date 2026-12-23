@@ -14,6 +14,8 @@
  * Layer: application.
  */
 
+import { cleanTranslatedBody } from './body';
+import { eachOf, type BulkResult } from './bulk';
 import { randomUUID } from 'node:crypto';
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
@@ -40,7 +42,6 @@ import { blogPostResource } from '../contracts';
 import {
   assertBlogValid,
   assertPostValid,
-  BULK_MAX,
   cleanTags,
   cleanTemplateSuffix,
   ContentInvariantError,
@@ -144,6 +145,8 @@ export interface BlogPostInput {
   readonly publishedAt?: Date | null;
   readonly templateSuffix?: string | null;
   readonly seo?: { readonly title?: string | null; readonly description?: string | null };
+  /** `false` leaves no redirect behind a moved address. Absent leaves one. */
+  readonly createRedirect?: boolean;
 }
 
 export interface Actor {
@@ -178,11 +181,6 @@ export class BlogPostConflictError extends Error {
 
 export const BULK_ACTIONS = ['publish', 'unpublish', 'delete', 'add_tags', 'remove_tags'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
-
-export interface BulkResult {
-  readonly succeeded: readonly string[];
-  readonly failed: readonly { id: string; reason: string | null; message: string }[];
-}
 
 /**
  * The fields a BlogPost may be translated in (**B53-005**), from the resource.
@@ -257,7 +255,12 @@ export class BlogPostService {
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
-    const saved = await writeTranslations(this.translationSubject(post), id, locale, values);
+    const saved = await writeTranslations(this.translationSubject(post), id, locale, {
+      ...values,
+      ...cleanTranslatedBody(values),
+      ...(values.excerpt === undefined ? {} : { excerpt: cleanExcerpt(values.excerpt) ?? '' }),
+    });
+    await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
@@ -321,8 +324,11 @@ export class BlogPostService {
    * working on.
    */
   async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.get(id);
-    return writeSeo(this.seo, id, fields, 'blog posts');
+    const post = await this.get(id);
+    const saved = await writeSeo(this.seo, id, fields, 'blog posts');
+    // The listing is printed in the page's head, so a cached page is now wrong.
+    await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
+    return saved;
   }
 
   /**
@@ -357,7 +363,8 @@ export class BlogPostService {
       id: randomUUID(),
       title: 'News',
       handle: 'news',
-      commentPolicy: 'moderated',
+      // Comments stay off until a merchant turns them on.
+      commentPolicy: 'closed',
       version: 1,
     };
     assertBlogValid(blog);
@@ -459,7 +466,7 @@ export class BlogPostService {
       title: input.title.trim(),
       handle,
       // Sanitised on the way in: a theme renders both of these unescaped.
-      body: sanitiseRichText(input.body ?? '').html,
+      body: sanitiseRichText(input.body ?? '', 'staffContent').html,
       excerpt: cleanExcerpt(input.excerpt),
       author: byline.author,
       authorUserId: byline.authorUserId,
@@ -507,7 +514,7 @@ export class BlogPostService {
       handle = disambiguateHandle(asked, await this.posts.takenHandles(asked));
     }
 
-    const cleaned = patch.body === undefined ? null : sanitiseRichText(patch.body);
+    const cleaned = patch.body === undefined ? null : sanitiseRichText(patch.body, 'staffContent');
     const byline =
       patch.author === undefined && patch.authorUserId === undefined
         ? {}
@@ -519,7 +526,12 @@ export class BlogPostService {
         blogId: patch.blogId,
         title: patch.title?.trim(),
         body: cleaned?.html,
-        excerpt: patch.excerpt === undefined ? undefined : cleanExcerpt(patch.excerpt),
+        // Sent back as it was read, it is already clean — and cleaning it again
+        // would escape its `&` a second time.
+        excerpt:
+          patch.excerpt === undefined || patch.excerpt === current.excerpt
+            ? undefined
+            : cleanExcerpt(patch.excerpt),
         templateSuffix:
           patch.templateSuffix === undefined
             ? undefined
@@ -544,7 +556,7 @@ export class BlogPostService {
     const saved = await this.write(next, version);
     if (tags) await this.extras.tags!.replace(id, tags);
     if (listing) await writeSeo(this.seo, id, listing, 'blog posts');
-    await this.afterSave(current, saved, 'saved', null, actor);
+    await this.afterSave(current, saved, 'saved', null, actor, patch.createRedirect !== false);
 
     return { ...(await this.record(id)), removedFromBody: cleaned?.removed ?? [] };
   }
@@ -615,15 +627,6 @@ export class BlogPostService {
     tags: readonly unknown[] = [],
     actor: Actor = NOBODY,
   ): Promise<BulkResult> {
-    const chosen = [...new Set(ids)];
-    if (chosen.length === 0 || chosen.length > BULK_MAX) {
-      throw new ContentInvariantError(
-        'ids',
-        `choose between 1 and ${BULK_MAX} posts`,
-        'blogPost.bulk.size',
-        { max: BULK_MAX },
-      );
-    }
     const words = cleanTags(tags);
     if (action === 'add_tags' || action === 'remove_tags') {
       this.requireTags();
@@ -632,20 +635,7 @@ export class BlogPostService {
       }
     }
 
-    const succeeded: string[] = [];
-    const failed: { id: string; reason: string | null; message: string }[] = [];
-    for (const id of chosen) {
-      try {
-        await this.applyBulk(action, id, words, actor);
-        succeeded.push(id);
-      } catch (error) {
-        const refusal = error as { status?: number; reason?: string; message?: string };
-        // Only a refusal is a row's answer. A broken database is everyone's.
-        if (!refusal.status && (error as Error).name !== 'StaleWriteError') throw error;
-        failed.push({ id, reason: refusal.reason ?? null, message: String(refusal.message) });
-      }
-    }
-    return { succeeded, failed };
+    return eachOf(ids, (id) => this.applyBulk(action, id, words, actor));
   }
 
   private async applyBulk(
@@ -713,7 +703,8 @@ export class BlogPostService {
     const next: BlogPost = {
       ...current,
       title: revision.title,
-      body: revision.body,
+      // A version may be older than today's rules for what a body may hold.
+      body: sanitiseRichText(revision.body, 'staffContent').html,
       excerpt: revision.excerpt,
       version: current.version + 1,
     };
@@ -782,12 +773,7 @@ export class BlogPostService {
       (after.status === 'published' &&
         before.publishedAt?.getTime() !== after.publishedAt?.getTime());
     if (!moved) return;
-    throw Object.assign(new Error('This action needs "content.publish".'), {
-      status: 403,
-      code: 'forbidden',
-      reason: 'access.denied.permissionMissing',
-      params: { permission: 'content.publish' },
-    });
+    throw publishNotAllowed();
   }
 
   private async requireBlog(blogId: string): Promise<Blog> {
@@ -891,6 +877,7 @@ export class BlogPostService {
     reason: 'saved' | 'restored',
     restoredFrom: number | null,
     actor: Actor,
+    createRedirect = true,
   ): Promise<void> {
     const moved = (['title', 'body', 'excerpt', 'handle', 'blogId', 'status'] as const).filter(
       (field) => before[field] !== after[field],
@@ -918,16 +905,10 @@ export class BlogPostService {
     );
 
     const wasVisible = this.isLive(before);
-    const payload: BlogPostUpdatedPayload = {
-      postId: after.id,
-      handle: after.handle,
-      previousHandle: before.handle,
-      blogId: after.blogId,
-      previousBlogId: before.blogId,
-      status: after.status,
-      wasVisible,
-    };
-    await this.emit(CONTENT_EVENTS.blogPostUpdated, payload);
+    await this.emit(
+      CONTENT_EVENTS.blogPostUpdated,
+      updated(before, after, wasVisible, createRedirect),
+    );
     if (!wasVisible && this.isLive(after)) {
       await this.emit(CONTENT_EVENTS.blogPostPublished, identity(after));
     }
@@ -995,3 +976,29 @@ function unavailable(what: string): Error {
 function handleFrom(raw: string): string {
   return slugifyHandle(raw) || 'post';
 }
+
+/** The one shape every change is announced in; see `BlogPostUpdatedPayload`. */
+const updated = (
+  before: BlogPost,
+  after: BlogPost,
+  wasVisible: boolean,
+  createRedirect = true,
+): BlogPostUpdatedPayload => ({
+  postId: after.id,
+  handle: after.handle,
+  previousHandle: before.handle,
+  blogId: after.blogId,
+  previousBlogId: before.blogId,
+  status: after.status,
+  wasVisible,
+  createRedirect,
+});
+
+/** The refusal the platform's own permission check gives, for a check made here. */
+export const publishNotAllowed = (): Error =>
+  Object.assign(new Error('This action needs "content.publish".'), {
+    status: 403,
+    code: 'forbidden',
+    reason: 'access.denied.permissionMissing',
+    params: { permission: 'content.publish' },
+  });

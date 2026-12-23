@@ -1588,6 +1588,7 @@ export const EN: Catalogue = {
   'blog.delete.hasPosts': 'This blog still has {count} posts. Move them to another blog or delete them first.',
   'blog.conflict': 'Someone else changed this blog. Reload it before saving again.',
   'blogPost.conflict': 'Someone else changed this post. Reload it before saving again.',
+  'content.choice.invalid': 'Answer yes or no.',
   'content.templateSuffix.invalid': 'A template name may only contain letters, digits, hyphens and underscores.',
   'content.publishDate.invalid': 'That date could not be read. Choose a date and a time.',
   'blogPost.blog.missing': 'That blog no longer exists. Choose another one.',

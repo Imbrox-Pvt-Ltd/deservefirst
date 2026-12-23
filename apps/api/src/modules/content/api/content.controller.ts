@@ -17,9 +17,11 @@ import type {
   PageService,
   PolicyService,
 } from '../application';
-import { blogRoutes, type BlogServices } from './blog.routes';
+import { blogRoutes, yesNo, type BlogServices } from './blog.routes';
+import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
+  ContentInvariantError,
   publishMoment,
   isPolicyKind,
   entryDisplayName,
@@ -346,6 +348,7 @@ export function contentController(services: ContentServices): ModuleController {
               body.templateSuffix === undefined
                 ? undefined
                 : cleanTemplateSuffix(body.templateSuffix),
+            createRedirect: yesNo(body, 'createRedirect'),
           },
           request.context.userId,
         );
@@ -358,6 +361,27 @@ export function contentController(services: ContentServices): ModuleController {
          * their embed is gone, not to have the edit refused.
          */
         return { ...toPageDto(saved), removedFromBody: saved.removedFromBody ?? [] };
+      },
+    },
+    {
+      /** Publishing is its own permission for one page, so it is for many. */
+      method: 'POST',
+      path: '/pages/bulk',
+      permission: 'content.manage',
+      handle: async (request) => {
+        const action = request.body.action as PageBulkAction;
+        if (!PAGE_BULK_ACTIONS.includes(action)) {
+          throw new ContentInvariantError(
+            'action',
+            `must be one of ${PAGE_BULK_ACTIONS.join(', ')}`,
+            'blogPost.bulk.action',
+          );
+        }
+        if (action !== 'delete' && !request.context.permissions.includes('content.publish')) {
+          throw publishNotAllowed();
+        }
+        const { ids } = request.body;
+        return pages.bulk(action, Array.isArray(ids) ? ids.map(String) : []);
       },
     },
     {

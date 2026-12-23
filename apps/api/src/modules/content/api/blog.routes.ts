@@ -110,6 +110,16 @@ const versionOf = (request: RouteRequest): number => {
 
 const invalid = (field: string, detail: string) => new ContentInvariantError(field, detail);
 
+/** A choice, or nothing said. `"false"` is a string, and would read as yes. */
+export function yesNo(body: Record<string, unknown>, field: string): boolean | undefined {
+  const value = body[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') {
+    throw new ContentInvariantError(field, 'must be true or false', 'content.choice.invalid');
+  }
+  return value;
+}
+
 export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
   const { blogPosts, blogs } = services;
 
@@ -146,6 +156,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
             ),
       templateSuffix: textOr(body.templateSuffix),
       seo: listingFrom(body.seo),
+      createRedirect: yesNo(body, 'createRedirect'),
     };
   };
 
@@ -158,6 +169,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
         : commentPolicyFrom(request.body.commentPolicy),
     templateSuffix: textOr(request.body.templateSuffix),
     seo: listingFrom(request.body.seo),
+    createRedirect: yesNo(request.body, 'createRedirect'),
+    createPostRedirects: yesNo(request.body, 'createPostRedirects'),
   });
 
   const blogDto = async (blog: Blog) => toBlogDto(blog, await blogs.seoFor(blog.id));
@@ -381,21 +394,11 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       },
     },
     {
-      /** A moved handle answers with how many old addresses still lead here. */
       method: 'PATCH',
       path: '/blogs/:id',
       permission: 'content.manage',
-      handle: async (request) => {
-        const saved = await blogs.update(
-          request.params.id!,
-          versionOf(request),
-          blogInput(request),
-        );
-        return {
-          ...(await blogDto(saved)),
-          ...(saved.addressFanOut ? { addressFanOut: saved.addressFanOut } : {}),
-        };
-      },
+      handle: async (request) =>
+        blogDto(await blogs.update(request.params.id!, versionOf(request), blogInput(request))),
     },
     {
       /**

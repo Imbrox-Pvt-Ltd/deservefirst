@@ -37,6 +37,8 @@ export interface BlogPostUpdatedPayload extends Record<string, unknown> {
   readonly status: 'draft' | 'published';
   /** Whether the old address was being served, so a link to it can exist. */
   readonly wasVisible: boolean;
+  /** False when the merchant asked for no redirect; a subscriber must not write one. */
+  readonly createRedirect: boolean;
 }
 
 export type ContentEventType = (typeof CONTENT_EVENTS)[keyof typeof CONTENT_EVENTS];

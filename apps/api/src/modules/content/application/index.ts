@@ -49,6 +49,13 @@ import {
 } from '../domain';
 
 import { CONTENT_EVENTS } from '../events';
+import { cleanTranslatedBody } from './body';
+import { eachOf, type BulkResult } from './bulk';
+
+export { type BulkResult } from './bulk';
+
+export const PAGE_BULK_ACTIONS = ['publish', 'unpublish', 'delete'] as const;
+export type PageBulkAction = (typeof PAGE_BULK_ACTIONS)[number];
 
 export interface PageRepository {
   findById(id: string): Promise<Page | null>;
@@ -254,7 +261,11 @@ export class PageService {
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
-    const saved = await writeTranslations(this.translationSubject(page), id, locale, values);
+    const saved = await writeTranslations(this.translationSubject(page), id, locale, {
+      ...values,
+      ...cleanTranslatedBody(values),
+    });
+    await this.announceEdit(page);
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
@@ -332,7 +343,7 @@ export class PageService {
        * write means every reader (theme, API, export) is safe without having to
        * remember; cleaning on read would make the one that forgot the hole.
        */
-      body: sanitiseRichText(input.body ?? '').html,
+      body: sanitiseRichText(input.body ?? '', 'staffContent').html,
       // New pages start as drafts. Publishing on create would put a half-written
       // page live the moment someone names it.
       status: 'draft',
@@ -410,7 +421,14 @@ export class PageService {
   async update(
     id: string,
     expectedVersion: number,
-    patch: { title?: string; body?: string; handle?: string; templateSuffix?: string | null },
+    patch: {
+      title?: string;
+      body?: string;
+      handle?: string;
+      templateSuffix?: string | null;
+      /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
+      createRedirect?: boolean;
+    },
     author: string | null = null,
   ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
@@ -422,7 +440,7 @@ export class PageService {
      * save failed. Saying "we removed an iframe" is the difference between a
      * platform that edited their work and one that hid the edit.
      */
-    const cleaned = sanitiseRichText(patch.body ?? '');
+    const cleaned = sanitiseRichText(patch.body ?? '', 'staffContent');
 
     let handle = current.handle;
     if (patch.handle !== undefined && patch.handle !== current.handle) {
@@ -453,7 +471,7 @@ export class PageService {
      * renamed it has no way to know. The storefront has read `url_redirects`
      * since it was built; this is the write that was missing.
      */
-    if (this.redirects) {
+    if (this.redirects && patch.createRedirect !== false) {
       const redirect = redirectForHandleChange(
         '' as never,
         'pages',
@@ -567,7 +585,8 @@ export class PageService {
     const next: Page = {
       ...page,
       title: revision.title,
-      body: revision.body,
+      // A version may be older than today's rules for what a body may hold.
+      body: sanitiseRichText(revision.body, 'staffContent').html,
       version: page.version + 1,
     };
 
@@ -725,6 +744,16 @@ export class PageService {
     if (page.status === 'published') {
       await this.toolkit.emit(CONTENT_EVENTS.pageUnpublished, { pageId: id, handle: page.handle });
     }
+  }
+
+  /** One action over many pages, answered per page as it is for posts. */
+  async bulk(action: PageBulkAction, ids: readonly string[]): Promise<BulkResult> {
+    return eachOf(ids, async (id) => {
+      if (action === 'delete') return this.delete(id);
+      const page = await this.get(id);
+      const status = action === 'publish' ? 'published' : 'draft';
+      if (page.status !== status) await this.setStatus(id, page.version, status);
+    });
   }
 }
 

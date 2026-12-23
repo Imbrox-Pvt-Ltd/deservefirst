@@ -41,6 +41,7 @@ export type ContentRefusal =
   | 'blog.handle.taken'
   | 'blog.commentPolicy.unknown'
   | 'blog.move.sameBlog'
+  | 'content.choice.invalid'
   | 'content.templateSuffix.invalid'
   | 'content.publishDate.invalid'
   | 'blogPost.blog.missing'
