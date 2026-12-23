@@ -23,6 +23,7 @@ import {
   Page,
   Text,
   useTranslate,
+  type Translator,
 } from '@deservefirst/ui';
 
 import type { DashboardWidgetDto } from '../lib/types';
@@ -72,10 +73,9 @@ export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey }:
           <Card>
             <Box padding="500">
               <BlockStack gap="200">
-                <Text as="h2" variant="headingMd">Nothing to show yet</Text>
+                <Text as="h2" variant="headingMd">{t('dashboard.empty.title')}</Text>
                 <Text as="p" tone="subdued">
-                  Cards here come from the modules this store has enabled. Enable one, or ask an
-                  administrator for the permissions to see its numbers.
+                  {t('dashboard.empty.body')}
                 </Text>
               </BlockStack>
             </Box>
@@ -126,6 +126,7 @@ function SetupGuide({
   widget: DashboardWidgetDto;
   onOpen: (href: string) => void;
 }) {
+  const t = useTranslate();
   const steps = widget.steps ?? [];
   const done = steps.filter((step) => step.done).length;
 
@@ -137,9 +138,11 @@ function SetupGuide({
       <Box padding="400">
         <BlockStack gap="300">
           <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">{widget.label}</Text>
+            <Text as="h2" variant="headingMd">{t(widget.label)}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {widget.unavailable ?? `${done} of ${steps.length} done. ${widget.description ?? ''}`}
+              {widget.unavailable
+                ? t('dashboard.unavailable')
+                : t('setup.progress', { done, total: steps.length })}
             </Text>
           </BlockStack>
 
@@ -158,14 +161,14 @@ function SetupGuide({
                   <Text as="span" variant="bodyMd" tone={step.done ? 'subdued' : undefined}>
                     {step.href && !step.done ? (
                       <button type="button" className="df-widget-link" onClick={() => onOpen(step.href!)}>
-                        {step.label}
+                        {t(step.label)}
                       </button>
                     ) : (
-                      step.label
+                      t(step.label)
                     )}
                   </Text>
                   {step.description ? (
-                    <Text as="span" tone="subdued" variant="bodySm">{step.description}</Text>
+                    <Text as="span" tone="subdued" variant="bodySm">{t(step.description)}</Text>
                   ) : null}
                 </BlockStack>
               </InlineStack>
@@ -177,17 +180,28 @@ function SetupGuide({
   );
 }
 
+/**
+ * A card's words, found by its id. A card the catalogue has never heard of, from
+ * an app for instance, keeps the words it was declared with.
+ */
+function cardWords(t: Translator, widget: DashboardWidgetDto, part: 'label' | 'description'): string {
+  const key = `dashboard.${widget.id}.${part}`;
+  const words = t(key);
+  return words === key ? (widget[part] ?? '') : words;
+}
+
 function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () => void }) {
+  const t = useTranslate();
   return (
     <Card>
       <Box padding="400">
         <BlockStack gap="200">
-          <Text as="h3" variant="headingSm" tone="subdued">{widget.label}</Text>
+          <Text as="h3" variant="headingSm" tone="subdued">{cardWords(t, widget, 'label')}</Text>
 
           {widget.unavailable ? (
             // Saying a number could not be produced beats showing a zero that
             // reads as fact. One failing metric must not quietly become "0".
-            <Text as="p" tone="critical" variant="bodySm">{widget.unavailable}</Text>
+            <Text as="p" tone="critical" variant="bodySm">{t('dashboard.unavailable')}</Text>
           ) : (
             <InlineStack gap="200" blockAlign="baseline">
               <Text as="p" variant="heading2xl">{format(widget)}</Text>
@@ -195,14 +209,14 @@ function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () =>
           )}
 
           {widget.description ? (
-            <Text as="p" tone="subdued" variant="bodySm">{widget.description}</Text>
+            <Text as="p" tone="subdued" variant="bodySm">{cardWords(t, widget, 'description')}</Text>
           ) : null}
 
           {onOpen ? (
             <Box paddingBlockStart="100">
               <Text as="span" variant="bodySm">
                 <button type="button" className="df-widget-link" onClick={onOpen}>
-                  View
+                  {t('dashboard.view')}
                 </button>
               </Text>
             </Box>

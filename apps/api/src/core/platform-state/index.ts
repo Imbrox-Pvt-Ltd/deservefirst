@@ -10,3 +10,4 @@ export * from './module-release';
 export * from './module-release.controller';
 export * from './module-state.service';
 export * from './settings.service';
+export * from './module-access';

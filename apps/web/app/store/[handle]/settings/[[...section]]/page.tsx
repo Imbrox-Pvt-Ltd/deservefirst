@@ -9,9 +9,12 @@
 import { branding } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
+import { SETTINGS_NAV, availableModuleIds } from '@deservefirst/contracts';
+
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { apiFetch } from '../../../../../lib/api';
+import { moduleAccess } from '../../../../../lib/module-access';
 import { currentSession } from '../../../../../lib/stores';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
@@ -63,6 +66,11 @@ export default async function SettingsPage({
   } catch {
     profile = null;
   }
+
+  const available = availableModuleIds(await moduleAccess());
+  const hiddenSections = SETTINGS_NAV.filter(
+    (row) => row.modules && !row.modules.some((id) => available.has(id)),
+  ).map((row) => row.id);
 
   let contributed: SettingDto[] = [];
   let effective: ResolvedSettingDto[] = [];
@@ -227,6 +235,7 @@ export default async function SettingsPage({
     <StoreSettings
       handle={handle}
       storeName={profile?.name ?? store.name}
+      hiddenSections={hiddenSections}
       // From the organisation record, not a literal. The hardcoded value
       // happened to match the seed data, which is exactly why it survived.
       organizationName={profile?.organizationName ?? ''}

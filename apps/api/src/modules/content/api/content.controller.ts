@@ -285,7 +285,23 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'GET',
       path: '/menus/:id/detail',
       permission: 'content.read',
-      handle: async (request) => services.menus.get(request.params.id!),
+      handle: async (request) => services.menus.detail(request.params.id!),
+    },
+    {
+      /** Records a menu item can point at, for the link picker. */
+      method: 'GET',
+      path: '/menu_link_targets',
+      permission: 'content.read',
+      handle: async (request) => services.menus.searchTargets(request.query.get('q') ?? ''),
+    },
+    {
+      method: 'DELETE',
+      path: '/menus/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await services.menus.remove(request.params.id!);
+        return { id: request.params.id! };
+      },
     },
     {
       method: 'POST',
@@ -308,10 +324,10 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
-        // A menu's handle is the name a theme asks for it by, and is not moved here.
-        acceptOnly(body, ['version', ...MENU_FIELDS.filter((field) => field !== 'handle')]);
+        acceptOnly(body, ['version', ...MENU_FIELDS]);
         return services.menus.save(request.params.id!, Number(body.version ?? 0), {
           title: body.title === undefined ? undefined : String(body.title),
+          handle: body.handle === undefined ? undefined : String(body.handle),
           items: listOf(body.items, 'items') as never,
         });
       },

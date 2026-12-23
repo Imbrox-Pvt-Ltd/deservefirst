@@ -205,6 +205,8 @@ export const storePaths = {
   article: (h: string, id: string) => `${store(h)}/content/articles/${id}`,
   blogPost: (h: string, blogId: string, postId: string) =>
     `${store(h)}/content/articles/${blogId}/posts/${postId}`,
+  blogs: (h: string) => `${store(h)}/content/blogs`,
+  comments: (h: string) => `${store(h)}/content/comments`,
   menus: (h: string) => `${store(h)}/content/menus`,
   menuNew: (h: string) => `${store(h)}/content/menus/new`,
   menu: (h: string, id: string) => `${store(h)}/content/menus/${id}`,
@@ -220,6 +222,7 @@ export const storePaths = {
    * only some of them are content.
    */
   redirects: (h: string) => `${store(h)}/redirects`,
+  preferences: (h: string) => `${store(h)}/preferences`,
   themes: (h: string) => `${store(h)}/themes`,
   themeEditor: (h: string, id: string) => `${store(h)}/themes/${id}/editor`,
   /** AI-agent sales channel (PLAN/01 §5). */

@@ -136,6 +136,10 @@ export function AdminFrame({
 }: AdminFrameProps) {
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  // On a narrow screen the rail is a drawer; on a wide one this changes nothing.
+  const [railOpen, setRailOpen] = useState(false);
+  const railRef = useRef<HTMLElement>(null);
+  const railButtonRef = useRef<HTMLButtonElement>(null);
   const { preference, setPreference } = useColorScheme();
 
   /**
@@ -167,6 +171,21 @@ export function AdminFrame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Arriving anywhere is the end of using the drawer.
+  useEffect(() => setRailOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!railOpen) return undefined;
+    railRef.current?.querySelector('button')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setRailOpen(false);
+      railButtonRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [railOpen]);
+
   // Reflects an externally-changed term (back/forward, or a link carrying a
   // query) without fighting the user while they type.
   useEffect(() => setTerm(searchTerm), [searchTerm]);
@@ -187,10 +206,27 @@ export function AdminFrame({
     [pathname, storeRoot],
   );
 
+  /** A row is current on its own screens and on those opened from them. */
+  const isCurrent = (row: { path: string; alsoAt?: readonly string[] }) =>
+    [row.path, ...(row.alsoAt ?? [])].some(isWithin);
+
   return (
     <div className="df-shell">
       <header className="df-topbar">
         <div className="df-topbar__brand">
+          <button
+            type="button"
+            ref={railButtonRef}
+            className="df-iconbutton df-menubutton"
+            aria-label={t(railOpen ? 'chrome.closeMenu' : 'chrome.openMenu')}
+            aria-expanded={railOpen}
+            aria-controls="df-rail"
+            onClick={() => setRailOpen((open) => !open)}
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
           <button
             type="button"
             className="df-brand"
@@ -363,7 +399,13 @@ export function AdminFrame({
       </header>
 
       <div className="df-body">
-        <nav className="df-nav" aria-label={t('chrome.navMain')}>
+        {railOpen ? <div className="df-nav__scrim" onClick={() => setRailOpen(false)} /> : null}
+        <nav
+          id="df-rail"
+          ref={railRef}
+          className={railOpen ? 'df-nav df-nav--open' : 'df-nav'}
+          aria-label={t('chrome.navMain')}
+        >
           <div className="df-nav__scroll">
             {railSections(sections).map((section) => (
               /**
@@ -417,7 +459,7 @@ export function AdminFrame({
                   // `/content/…`). Parent "selected" only when its exact path
                   // matches and no child does — otherwise the parent would
                   // steal the selected state and collapse the open cue.
-                  const childActive = (item.children ?? []).some((c) => isWithin(c.path));
+                  const childActive = (item.children ?? []).some(isCurrent);
                   const open = isWithin(item.path) || childActive;
                   const selected = isSelected(item.path) && !childActive;
 
@@ -443,7 +485,7 @@ export function AdminFrame({
                               key={child.id}
                               label={words(child)}
                               child
-                              selected={isWithin(child.path)}
+                              selected={isCurrent(child)}
                               unavailable={child.unavailable}
                               onClick={() => onNavigate(child.path)}
                             />

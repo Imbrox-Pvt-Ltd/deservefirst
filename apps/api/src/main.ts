@@ -20,6 +20,7 @@ import {
   failure,
   GenericReader,
   PagedResult,
+  moduleAccessFor,
   paginated,
   ModuleReleaseController,
   modulesBehind,
@@ -75,6 +76,7 @@ import {
   type StoreId,
   type UserId,
   describeNavigation,
+  availableModuleIds,
 } from '@deservefirst/contracts';
 
 /**
@@ -2949,6 +2951,17 @@ async function start(): Promise<void> {
     success(platform.routes, { requestId: (await contextFor(request as never)).requestId }),
   );
 
+  /** What a store has: released, switched on, and in its plan. */
+  const moduleAccess = (storeId: StoreId) =>
+    moduleAccessFor(
+      platform.registry,
+      storeId,
+      async (id, moduleId) =>
+        (await platform.moduleState.isEnabledForStore(id, moduleId)) &&
+        (await platform.entitlements.isModuleEnabled(id, moduleId)),
+    );
+
+
   /**
    * The composed admin navigation — manifests first, then hooks (**B-HOOK-001**).
    *
@@ -3019,7 +3032,13 @@ async function start(): Promise<void> {
      * completeness **B82-007** was fixed to give it.
      */
     const handle = (request.query as Record<string, string> | undefined)?.handle;
-    const core = handle ? describeNavigation(handle, held) : null;
+    const core = handle
+      ? describeNavigation(
+          handle,
+          held,
+          context.storeId ? availableModuleIds(await moduleAccess(context.storeId)) : undefined,
+        )
+      : null;
 
     /**
      * The filter still sees the contributed ARRAY it has always seen. A handler
@@ -3717,6 +3736,15 @@ async function start(): Promise<void> {
     }),
   );
 
+  app.get(`/${API_VERSION}/platform/module-access`, async (request, reply) =>
+    withStore(request as never, reply as never, 'store.read', async (storeId, context) =>
+      success(
+        await moduleAccess(storeId),
+        { requestId: context.requestId },
+      ),
+    ),
+  );
+
   app.put(`/${API_VERSION}/platform/store-modules/:moduleId`, async (request, reply) =>
     withStore(request as never, reply as never, 'store.settings.manage', async (storeId, context) => {
       const { moduleId } = request.params as { moduleId: string };
@@ -4319,9 +4347,14 @@ async function start(): Promise<void> {
     }
 
     if (name === 'HandleTakenError') {
+      const refused = error as { reason?: string; params?: Record<string, string | number> };
       return reply
         .status(409)
-        .send(failure([apiError('conflict', 'Already exists', message)], { requestId }));
+        .send(
+          failure([apiError('conflict', 'Already exists', message, 'handle', refused.reason, refused.params)], {
+            requestId,
+          }),
+        );
     }
 
     /**

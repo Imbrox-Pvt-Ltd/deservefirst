@@ -89,18 +89,24 @@ export async function setupSteps(
   executor: QueryExecutor,
   dialect: SqlDialect,
   handle: string,
+  /** Whether the store has a module; a step for one it lacks is not offered. */
+  has: (moduleId: string) => Promise<boolean> = async () => true,
 ): Promise<readonly SetupStep[]> {
   const store = await storeRow(executor, dialect);
 
-  const [products, pages, domains, providers] = await Promise.all([
-    countFor(executor, dialect, 'products'),
-    countFor(executor, dialect, 'pages'),
-    countFor(executor, dialect, 'store_domains'),
+  const count = async (moduleId: string, table: string, where?: Readonly<Record<string, string>>) =>
+    (await has(moduleId)) ? countFor(executor, dialect, table, where) : null;
+
+  const [products, posts, pages, domains, providers] = await Promise.all([
+    count('catalog', 'products'),
+    count('content', 'blog_posts'),
+    count('content', 'pages'),
+    count('storefront', 'store_domains'),
     // `active`, not `status` — the column this table actually has. Asking for a
     // column that does not exist made the question unanswerable and quietly
     // dropped the step, which is the failure mode `countFor` returning null is
     // designed to make visible rather than to hide.
-    countFor(executor, dialect, 'payment_providers', { active: '1' }),
+    count('payments', 'payment_providers', { active: '1' }),
   ]);
 
   const base = `/store/${handle}`;
@@ -113,17 +119,27 @@ export async function setupSteps(
   const step = (count: number | null, entry: Omit<SetupStep, 'done'>): SetupStep | null =>
     count === null ? null : { ...entry, done: count > 0 };
 
+  // Words travel as catalogue keys; the home page says them in its own language.
   return [
     step(products, {
       id: 'add-product',
-      label: 'Add your first product',
-      description: 'A title and a price are enough to start — the rest can come later.',
+      label: 'setup.addProduct.label',
+      description: 'setup.addProduct.description',
       href: `${base}/products/new`,
     }),
+    // A shop starts with a product; a site without one starts with a post.
+    products === null
+      ? step(posts, {
+          id: 'write-post',
+          label: 'setup.writePost.label',
+          description: 'setup.writePost.description',
+          href: `${base}/content/articles/new`,
+        })
+      : null,
     {
       id: 'name-store',
-      label: 'Name your store',
-      description: 'Customers see this on your storefront, in emails and at checkout.',
+      label: 'setup.nameStore.label',
+      description: 'setup.nameStore.description',
       /**
        * A handle-shaped name is not a name. Stores are created with their
        * handle as a placeholder, so comparing to it is what distinguishes a
@@ -134,20 +150,20 @@ export async function setupSteps(
     },
     step(providers, {
       id: 'set-up-payments',
-      label: 'Set up payments',
-      description: 'Choose how customers pay you before you open.',
+      label: 'setup.payments.label',
+      description: 'setup.payments.description',
       href: `${base}/settings/payments`,
     }),
     step(domains, {
       id: 'add-domain',
-      label: 'Add a custom domain',
-      description: 'A branded address customers can recognise and trust.',
+      label: 'setup.domain.label',
+      description: 'setup.domain.description',
       href: `${base}/settings/domains`,
     }),
     step(pages, {
       id: 'write-page',
-      label: 'Write an About page',
-      description: 'The page shoppers look for before they buy from somebody new.',
+      label: 'setup.writePage.label',
+      description: 'setup.writePage.description',
       href: `${base}/pages/new`,
     }),
   ].filter((entry): entry is SetupStep => entry !== null);

@@ -1,0 +1,128 @@
+/**
+ * Content · tests/menu-links.test.mjs
+ * A menu follows the records it links to, and the default menus are protected.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { HandleTakenError, MenuService } from '../../../../dist/modules/content/application/index.js';
+
+function world({ offered = ['page', 'blog', 'article', 'policy'] } = {}) {
+  const rows = new Map();
+  const records = new Map([
+    ['page:p1', { type: 'page', id: 'p1', title: 'About', url: '/pages/about', visible: true }],
+  ]);
+  let changes = 0;
+  const service = new MenuService(
+    {
+      findById: async (id) => rows.get(id) ?? null,
+      insert: async (menu) => (rows.set(menu.id, menu), menu),
+      update: async (menu) => (rows.set(menu.id, menu), menu),
+      takenHandles: async (base) =>
+        new Set([...rows.values()].map((menu) => menu.handle).filter((handle) => handle.startsWith(base))),
+    },
+    {
+      targets: {
+        offered: async () => offered,
+        resolve: async () => records,
+        search: async (type) => [...records.values()].filter((record) => record.type === type),
+      },
+      changed: async () => { changes += 1; },
+      remove: async (menu) => { rows.delete(menu.id); },
+    },
+  );
+  return { service, rows, records, changes: () => changes };
+}
+
+const link = (id, extra = {}) => ({
+  id, title: id, target: 'page', url: '/pages/typed-by-hand', subjectId: 'p1', children: [], ...extra,
+});
+const reason = (key) => (error) => error.reason === key;
+
+test('the address comes from the record, and follows a rename', async () => {
+  const { service, records } = world();
+  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  assert.equal(menu.items[0].url, '/pages/about');
+
+  records.set('page:p1', { ...records.get('page:p1'), title: 'Our story', url: '/pages/our-story' });
+  const [report] = (await service.detail(menu.id)).links;
+  assert.deepEqual(report, { itemId: 'a', state: 'ok', subjectTitle: 'Our story', url: '/pages/our-story' });
+});
+
+test('an unpublished, deleted or unavailable target is reported', async () => {
+  const { service, records } = world();
+  const { id } = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  const state = async () => (await service.detail(id)).links[0].state;
+
+  records.set('page:p1', { ...records.get('page:p1'), visible: false });
+  assert.equal(await state(), 'unpublished');
+  records.clear();
+  assert.equal(await state(), 'deleted');
+
+  const none = world({ offered: [] });
+  const other = await none.service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  assert.equal((await none.service.detail(other.id)).links[0].state, 'unavailable');
+});
+
+test('a dead link already in the menu can be saved; a new one is refused', async () => {
+  const { service, records } = world();
+  const menu = await service.create({ title: 'M', handle: 'm', items: [link('a')] });
+  records.clear();
+  const saved = await service.save(menu.id, 1, { title: 'Renamed', items: menu.items });
+  assert.equal(saved.items[0].url, '/pages/about');
+  await assert.rejects(
+    service.save(menu.id, 2, { items: [link('b', { subjectId: 'someone-elses' })] }),
+    reason('menu.error.targetMissing'),
+  );
+});
+
+test('the default menus keep their handle and cannot be deleted', async () => {
+  const { service, rows } = world();
+  await service.ensureDefaults();
+  await service.ensureDefaults();
+  assert.deepEqual([...rows.values()].map((menu) => menu.handle), ['main-menu', 'footer']);
+
+  const [main] = rows.values();
+  await assert.rejects(service.remove(main.id), reason('menu.error.deleteProtected'));
+  await assert.rejects(service.save(main.id, 1, { handle: 'other' }), reason('menu.error.handleProtected'));
+  assert.equal((await service.save(main.id, 1, { title: 'Top' })).title, 'Top');
+});
+
+test('another menu may change its handle, but not to one in use', async () => {
+  const { service, rows, changes } = world();
+  await service.create({ title: 'A', handle: 'a-menu' });
+  const menu = await service.create({ title: 'B', handle: 'b-menu' });
+  await assert.rejects(service.save(menu.id, 1, { handle: 'a-menu' }), HandleTakenError);
+  assert.equal((await service.save(menu.id, 1, { handle: 'c-menu' })).handle, 'c-menu');
+  await service.remove(menu.id);
+  assert.equal(rows.size, 1);
+  assert.equal(changes(), 4, 'every write retires the cached pages');
+});
+
+test('a heading, an email and a web address are links; a script is not', async () => {
+  const { service } = world();
+  for (const [index, url] of ['#', 'mailto:hi@example.com', 'https://example.com'].entries()) {
+    await service.create({ title: 'M', handle: `m-${index}`, items: [link('a', { target: 'http', url, subjectId: null })] });
+  }
+  await assert.rejects(service.create({
+    title: 'M', handle: 'bad', items: [link('a', { target: 'http', url: 'javascript:alert(1)', subjectId: null })],
+  }));
+});
+
+test('a menu nested too deep, or with a bad link, is refused by key', async () => {
+  const { service } = world();
+  const free = (id, children = [], url = '#') => link(id, { target: 'http', url, subjectId: null, children });
+  const four = free('a', [free('b', [free('c', [free('d')])])]);
+  await assert.rejects(
+    service.create({ title: 'M', handle: 'deep', items: [four] }),
+    (error) => error.reason === 'menu.error.tooDeep' && error.params.levels === 3,
+  );
+  for (const url of ['javascript:alert(1)', 'not a link']) {
+    await assert.rejects(
+      service.create({ title: 'M', handle: 'bad', items: [free('a', [], url)] }),
+      (error) => error.reason === 'menu.error.badLink' && error.params.url === url,
+    );
+  }
+});

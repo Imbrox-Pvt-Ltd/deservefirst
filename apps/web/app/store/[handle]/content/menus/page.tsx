@@ -9,7 +9,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
-import { listQueryFrom } from '../../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'menus.column.title', defaultVisible: true },
@@ -31,6 +31,7 @@ export default async function MenusPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
+  const permissions = (await currentSession())?.permissions ?? [];
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
@@ -56,7 +57,13 @@ export default async function MenusPage({
         columns={COLUMNS}
         connection={connection}
         views={VIEWS}
-        createLabel="menus.add"
+        createLabel={permissions.includes('content.manage') ? 'menus.add' : undefined}
+        // The reference opens redirects from here rather than from the rail.
+        secondaryActions={
+          permissions.includes('store.redirects.manage')
+            ? [{ label: 'nav.store.urlRedirects', href: 'redirects' }]
+            : []
+        }
       />
     );
   } catch (error) {

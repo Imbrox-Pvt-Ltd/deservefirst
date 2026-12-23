@@ -8,11 +8,9 @@ screen too — this document does not promise anything the product does not do.
 
 ## 1. The idea in one paragraph
 
-The admin has one left rail. The rail's shape never changes between stores — the same sections in
-the same order, every time — but what each store can *open* depends on which modules the store has
-and what the signed-in person is allowed to see. A section that no module provides still appears,
-and tells you plainly that it is not part of your install. Nothing is hidden to make the menu look
-tidier, because a menu that changes shape is a menu nobody learns.
+The admin has one left rail. The order of its sections is the same in every store. Which sections a
+store sees depends on the modules it has and on what the signed-in person may open. A store without
+a module never sees its entries, and a section with nothing left in it is not drawn.
 
 ---
 
@@ -29,17 +27,17 @@ tidier, because a menu that changes shape is a menu nobody learns.
 | **Customers** | *Segments · Companies* (Companies is your business-to-business customer records) | yes |
 | **Growth** | Dashboards built from whatever your modules contribute | yes |
 | **Discounts** | Discount codes and automatic discounts | not yet |
-| **Content** | *Pages · Metaobjects · Menus · Blog posts* | yes |
-| | *Files* | not yet |
+| **Content** | *Metaobjects · Files · Menus · Blog posts* | yes |
 | **Markets** | Selling into more than one country or currency | not yet |
 | **Finance** | Money in and out | not yet |
 | **Analytics** | Reports | yes |
-| **Online Store** | Your public storefront — grouped under *Sales channels* | not yet |
+| **Online Store** | *Themes · Pages · Preferences* — grouped under *Sales channels* | Themes and Pages |
 | **Agentic** | Assistant and AI shopping surfaces — grouped under *Sales channels* | not yet |
 | **Apps** | Apps you have installed, each adding its own entry here | yes |
 
-Every row marked *not yet* still appears in the rail and says so when you open it. The shape of the
-admin is the full list above; what your store can open is the right-hand column.
+Rows marked *not yet* are not drawn. **Manage blogs** is a button on Blog posts, and **URL
+redirects** is a button on Menus; neither has a row of its own. On a phone the rail opens from the
+menu button at the top left.
 
 Below those, pinned to the bottom and always in the same place:
 
@@ -54,9 +52,8 @@ is a permission or a module, not a bug — the same two reasons anything else is
 
 ### Two things worth knowing
 
-**A section that is not part of your install still appears.** Open it and it says so, and names
-what would provide it. It is not broken and it is not a dead link — your store simply does not have
-that module. Ask your administrator to enable it.
+**An old link can lead to a section your store does not have.** The page says it is not available
+for this store. Nothing is broken and no data is lost: ask your administrator to turn it on.
 
 **A section you cannot see is a permission, not a fault.** Staff accounts only show what their role
 allows. If a colleague can see Finance and you cannot, that is your role, and your administrator
@@ -65,7 +62,7 @@ can change it.
 ### Settings
 
 Settings opens as a layer over the admin with its own searchable list of sections — twenty-one rows,
-in this order. Your organisation comes first, because it contains the store rather than the other
+in this order, less the ones whose module your store does not have. Your organisation comes first, because it contains the store rather than the other
 way round: **Organization** and **Users**. Then the store's own: General, Plan, Billing, Payments,
 Checkout, Customer accounts, Shipping and delivery, Taxes and duties, Locations, Markets, Apps,
 Sales channels, Domains, Customer events, Notifications, Metafields and metaobjects, Languages,
@@ -103,7 +100,7 @@ Addresses that moved are redirected rather than broken. We treat a dead link as 
 
 | Guarantee | What it means for you |
 |---|---|
-| Fixed order | The rail is the same shape in every store. Position is never a surprise. |
+| Fixed order | Sections keep their order in every store. A missing one leaves no gap. |
 | Permission per entry | Each entry declares the permission it needs. No entry is decorative. |
 | Honest emptiness | Nothing links to a feature that is not installed. |
 | Translated at the edge | Entries carry a translation key, so the rail is in the reader's language. |
@@ -133,38 +130,23 @@ an answerable question.
 
 ### What to expect when you disable a module
 
-The entry does not merely grey out. The routes stop being served, and the section resolves to the
-same honest placeholder a never-installed module shows. A merchant mid-task gets a clear screen,
-not an error.
+The entry leaves the rail, its settings row and its search results go with it, and the routes stop
+being served. A merchant who opens one of its addresses is told it is not available for this store.
 
 ### Answering "what can this user see?"
 
-Two endpoints answer it without signing in as anybody, using your own session:
+Three endpoints answer it without signing in as anybody, using your own session:
 
 | | |
 |---|---|
 | `GET /platform/navigation?shell=store` | Every module's navigation entry, each with `permitted` — whether the calling seat may open it |
+| `GET /platform/navigation?handle=<store>` | The same, plus the core rail. Each core row also says whether the store has a module for it (`available`) |
+| `GET /platform/module-access` | Every module, whether this store has it, and the admin addresses it owns |
 | `GET /platform/permissions` | The permission vocabulary the platform declares, the grants this seat holds, and `undeclared`: anything held that nothing declares |
 
 `undeclared` should normally be empty. It exists because the opposite mistake is the quiet one: a
 permission string that matches nothing fails closed and silently, so a control simply never appears
 for anybody and no error is logged anywhere.
-
-### What the navigation endpoint does not answer
-
-The core rail's own rows — Home, Orders, Products, Customers, Growth, Discounts, Content, Markets,
-Finance, Analytics, and the Sales channels and Apps groups — are **not** in that response, and so
-carry no `permitted`. They are declared by the admin itself rather than by a module, in the shared
-interface package the admin is built from, and the API does not load that package. So the endpoint
-answers for every entry a *module* contributes and for nothing else — which leaves out the twelve
-rows a store owner looks at most.
-
-That is a real boundary and it is stated here rather than papered over. `GET /platform/permissions`
-still answers the half of the question that does not depend on the rail: the vocabulary, this
-seat's grants, and `undeclared`. What it cannot tell you is which rail row a given grant opens.
-Closing the gap means the rail's data moving into the package both sides already share, and until
-that happens this limit stands — so a support answer about a core row still comes from the rail
-itself, not from an endpoint.
 
 ### The administrative interface
 
@@ -178,7 +160,7 @@ module for every store" is an action whose blast radius somebody should see befo
 
 Three commitments, in plain terms:
 
-1. **The shape does not change.** Sections keep their names, their order and their addresses. If
+1. **The order does not change.** Sections keep their names, their order and their addresses. If
    one must move, the old address redirects — permanently, not for a grace period.
 2. **Nothing is decorative.** A control that cannot do anything is not shown. A button that saves
    nothing is a defect, not a placeholder, and we treat it as one.

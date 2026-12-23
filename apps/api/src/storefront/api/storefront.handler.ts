@@ -124,6 +124,7 @@ import {
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  type LinklistRow,
   type PageType,
   type RouteMatch,
 } from '../domain';
@@ -133,6 +134,7 @@ import {
   withPreviewScript,
   type ThemePreview,
   PageRenderer,
+  linklistsScope,
   translatedData,
   dataForSurface,
   renderContentForHeader,
@@ -332,6 +334,8 @@ export interface StorefrontOptions {
   ) => Promise<ThemePreview | 'expired' | null>;
   /** The id prefix a section's wrapper carries, so the preview can find one. */
   readonly sectionIdPrefix?: string;
+  /** The store's menus, for `linklists`. Absent, a theme finds none. */
+  readonly linklists?: (path: string) => Promise<readonly LinklistRow[]>;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -2746,6 +2750,10 @@ export class StorefrontHandler {
           factory: articleDrop,
           budget,
         },
+        drops,
+      ),
+      linklists: linklistsScope(
+        (await this.options.linklists?.(canonicalPath(match))) ?? [],
         drops,
       ),
       all_products: lookupDrop(

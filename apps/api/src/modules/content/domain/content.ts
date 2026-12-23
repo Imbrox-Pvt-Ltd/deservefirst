@@ -55,7 +55,17 @@ export type ContentRefusal =
   | 'blogPost.tags.tooMany'
   | 'blogPost.bulk.action'
   | 'blogPost.bulk.size'
-  | 'blogPost.visibility.unknown';
+  | 'blogPost.visibility.unknown'
+  | 'menu.error.targetMissing'
+  | 'menu.error.titleRequired'
+  | 'menu.error.handleInvalid'
+  | 'menu.error.tooDeep'
+  | 'menu.error.labelRequired'
+  | 'menu.error.repeated'
+  | 'menu.error.badLink'
+  | 'menu.error.handleProtected'
+  | 'menu.error.deleteProtected'
+  | 'menu.error.handleTaken';
 
 /** Values a catalogue interpolates into the message for a refusal. */
 export type ContentRefusalParams = Readonly<Record<string, string | number>>;

@@ -31,6 +31,8 @@ export interface SettingsScreenProps {
    * them.
    */
   readonly storeDomain?: string;
+  /** Rows whose module this store does not have. */
+  readonly hiddenSections?: readonly string[];
   readonly children: ReactNode;
   onNavigate(sectionId: string): void;
   onClose(): void;
@@ -43,6 +45,7 @@ export function SettingsScreen({
   storeCount,
   organizationName,
   storeDomain,
+  hiddenSections = [],
   children,
   onNavigate,
   onClose,
@@ -70,7 +73,9 @@ export function SettingsScreen({
   const t = useTranslate();
   const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
   const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const sections = SETTINGS_NAV.filter((section) => matches(words(section)));
+  const sections = SETTINGS_NAV.filter(
+    (section) => !hiddenSections.includes(section.id) && matches(words(section)),
+  );
 
   return (
     <Page fullWidth title={title} backAction={{ content: t('chrome.close'), onAction: onClose }}>

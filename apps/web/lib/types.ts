@@ -830,7 +830,7 @@ export interface MenuItemDto {
   readonly id: string;
   readonly title: string;
   readonly target:
-    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'policy' | 'search' | 'http';
+    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'search' | 'http';
   readonly url: string;
   readonly subjectId: string | null;
   readonly children: readonly MenuItemDto[];
@@ -842,6 +842,28 @@ export interface MenuDto {
   readonly handle: string;
   readonly items: readonly MenuItemDto[];
   readonly version: number;
+}
+
+export interface MenuLinkTargetDto {
+  readonly type: MenuItemDto['target'];
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly visible: boolean;
+}
+
+/** Where one item leads now, judged by the platform against the live record. */
+export interface MenuLinkDto {
+  readonly itemId: string;
+  readonly state: 'ok' | 'unpublished' | 'deleted' | 'unavailable';
+  readonly subjectTitle: string | null;
+  readonly url: string;
+}
+
+export interface MenuDetailDto extends MenuDto {
+  /** The two menus every theme names: fixed handle, never deleted. */
+  readonly isDefault: boolean;
+  readonly links: readonly MenuLinkDto[];
 }
 
 export interface BlogPostDto {

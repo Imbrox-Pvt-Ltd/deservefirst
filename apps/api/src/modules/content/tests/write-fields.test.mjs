@@ -64,12 +64,6 @@ for (const [method, path, body, field] of REFUSED) {
   });
 }
 
-test('a menu patch keeps a handle it does not move out of the answer', async () => {
-  const { calls, service } = recorder();
-  await assert.rejects(call('PATCH', '/menus/:id', { version: 1, handle: 'b' }, everything(service)), { field: 'handle' });
-  assert.deepEqual(calls, []);
-});
-
 test('everything each write does read still gets through', async () => {
   const post = { blogId: 'b', title: 'A', handle: 'a', body: '', excerpt: null, author: 'A', authorName: 'A', authorUserId: null, tags: [], image: { fileId: 'f', alt: '', url: '/f' }, status: 'draft', publishedAt: null, templateSuffix: null, seo: { title: null, description: null } };
   const blog = { title: 'A', handle: 'a', commentPolicy: 'open', templateSuffix: null, seo: {} };
@@ -79,7 +73,7 @@ test('everything each write does read still gets through', async () => {
     ['POST', '/blogs', blog, 'create'],
     ['PATCH', '/blogs/:id', { ...blog, version: 1, createRedirect: true, createPostRedirects: true }, 'update'],
     ['POST', '/menus', { title: 'A', handle: 'a', items: [] }, 'create'],
-    ['PATCH', '/menus/:id', { version: 1, title: 'A', items: [] }, 'save'],
+    ['PATCH', '/menus/:id', { version: 1, title: 'A', handle: 'b', items: [] }, 'save'],
     ['PATCH', '/pages/:id', { version: 1, title: 'A', body: '', handle: 'a', templateSuffix: 'wide', createRedirect: true }, 'update'],
   ]) {
     const { calls, service } = recorder();

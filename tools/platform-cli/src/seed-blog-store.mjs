@@ -115,7 +115,7 @@ export async function seedBlogStore(root, options = {}) {
 
   try {
     for (const table of [
-      'themes', 'store_domains', 'store_module_states', 'blog_posts', 'blogs', 'pages', 'policies',
+      'themes', 'store_domains', 'store_module_states', 'menus', 'blog_comments', 'blog_posts', 'blogs', 'pages', 'policies',
       'product_variants', 'products', 'collections', 'contact_messages',
     ]) {
       await executor.query(`DELETE FROM \`${table}\` WHERE \`store_id\` = ?`, [store]);
@@ -195,6 +195,16 @@ export async function seedBlogStore(root, options = {}) {
       await insert('pages', {
         id: `seed-blog-page-${pageHandle}`, store_id: store, handle: pageHandle, title, body,
         status: 'published', published_at: now, version: 1,
+      });
+    }
+    // The two menus every theme names, as a newly created store gets them.
+    for (const [menuHandle, title, item] of [
+      ['main-menu', 'Main menu', { id: 'mi-home', title: 'Home', target: 'home', url: '/' }],
+      ['footer', 'Footer menu', { id: 'mi-search', title: 'Search', target: 'search', url: '/search' }],
+    ]) {
+      await insert('menus', {
+        id: `seed-blog-menu-${menuHandle}`, store_id: store, handle: menuHandle, title,
+        items: JSON.stringify([{ ...item, subjectId: null, children: [] }]), version: 1,
       });
     }
     for (const [kind, policyHandle, title, body] of POLICIES) {

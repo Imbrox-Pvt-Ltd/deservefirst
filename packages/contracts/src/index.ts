@@ -20,6 +20,7 @@ export * from './ui-extension';
 export * from './email';
 
 export * from './navigation';
+export * from './navigation-access';
 export * from './reference';
 export * from './rich-text';
 export * from './rich-text-staff';
