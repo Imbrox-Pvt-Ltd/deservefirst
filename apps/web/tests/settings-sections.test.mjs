@@ -11,7 +11,7 @@ import { SETTINGS_NAV, TIME_ZONES } from '../../../packages/contracts/dist/index
 import { act, all, api, element, mount, one, source } from './mount.mjs';
 
 const { availableSettings, hiddenSettingsSections, isSettingsSection } = source('lib/settings-sections.ts');
-const { localChoices, zoneChoices } = source('lib/local-choices.ts');
+const { countryChoices, localChoices, zoneChoices } = source('lib/local-choices.ts');
 
 const BLOG = new Set(['auth', 'content', 'files', 'storefront', 'platform']);
 const setting = (moduleId, key, group = 'general') => ({ moduleId, key, group, section: 'x', label: key, kind: 'text' });
@@ -59,6 +59,13 @@ test('languages, currencies and countries are named in the reader’s language',
   }, 'fr-CA');
   assert.deepEqual(locales.map((entry) => entry.label), ['Anglais', 'Français (France)']);
   assert.deepEqual([currencies[0].label, countries[0].label], ['Euro (EUR)', 'Allemagne']);
+});
+
+test('countries follow the order of their names', () => {
+  const codes = ['ES', 'DE', 'US'].map((value) => ({ value, label: value }));
+  const said = (locale) => countryChoices(codes, locale).map((entry) => entry.label);
+  assert.deepEqual(said('fr-CA'), ['Allemagne', 'Espagne', 'États-Unis']);
+  assert.deepEqual(said('en'), ['Germany', 'Spain', 'United States']);
 });
 
 test('a zone is found by typing a city without its accents, and picked', async () => {

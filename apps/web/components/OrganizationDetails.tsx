@@ -75,6 +75,8 @@ export interface OrganizationEntityDto {
   readonly id: string;
   readonly name: string;
   readonly countryCode: string;
+  /** In the reader's language, worked out on the server. */
+  readonly countryName?: string;
   readonly companyType: string | null;
   readonly hasTaxRegistrationId?: boolean;
   readonly archivedAt: string | null;
@@ -351,7 +353,7 @@ export function OrganizationDetails({
                       <Text as="span" tone="subdued" variant="bodySm">
                         {[
                           entity.companyType,
-                          entity.countryCode,
+                          entity.countryName ?? entity.countryCode,
                           // The number itself is not served — see the repository.
                           // What a merchant needs here is confirmation that what
                           // they typed was kept.

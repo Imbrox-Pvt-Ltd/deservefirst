@@ -67,6 +67,14 @@ function named(
   });
 }
 
+/**
+ * Countries by name, in the order of those names. For any screen that lists or
+ * shows one: a browser's own list of names may be another edition of it, and
+ * drawing the page twice from two editions is an error.
+ */
+export const countryChoices = (choices: readonly Choice[], locale: string): Choice[] =>
+  named(choices, locale, 'region').sort((one, other) => one.label.localeCompare(other.label, locale));
+
 export function localChoices(
   { choices, defaultLocale }: Pick<StoreProfileDto, 'choices' | 'defaultLocale'>,
   locale: string,
@@ -80,8 +88,6 @@ export function localChoices(
     timeZones: zoneChoices(choices.timeZones, locale),
     locales: named(locales, locale, 'language'),
     currencies: named(choices.currencies, locale, 'currency'),
-    countries: named(choices.countries, locale, 'region').sort((one, other) =>
-      one.label.localeCompare(other.label, locale),
-    ),
+    countries: countryChoices(choices.countries, locale),
   };
 }

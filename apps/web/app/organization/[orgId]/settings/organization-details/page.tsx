@@ -17,6 +17,7 @@ import {
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import { countryChoices } from '../../../../../lib/local-choices';
 import { readSession } from '../../../../../lib/stores';
 
 export default async function OrganizationDetailsPage({
@@ -72,10 +73,11 @@ export default async function OrganizationDetailsPage({
    * it — one list, so a company and the stores under it cannot disagree about
    * which countries exist.
    */
+  const locale = session.locale ?? 'en';
   const countries = await apiFetch<{ choices: { countries: { value: string; label: string }[] } }>(
     '/auth/store-profile',
   )
-    .then((response) => response.data.choices.countries)
+    .then((response) => countryChoices(response.data.choices.countries, locale))
     .catch(() => []);
 
   const canSeeUsers = session.permissions.includes('organization.users.read');
@@ -140,7 +142,14 @@ export default async function OrganizationDetailsPage({
       roles={roles}
       canManageUsers={session.permissions.includes('organization.users.manage')}
       currentUserId={session.userId}
-      profile={profile}
+      profile={{
+        ...profile,
+        // A company may be in a country this install no longer offers.
+        entities: profile.entities.map((entity) => ({
+          ...entity,
+          countryName: countryChoices([{ value: entity.countryCode, label: entity.countryCode }], locale)[0]?.label,
+        })),
+      }}
       members={members}
       canManage={session.permissions.includes('organization.manage')}
       canSeeUsers={canSeeUsers}
