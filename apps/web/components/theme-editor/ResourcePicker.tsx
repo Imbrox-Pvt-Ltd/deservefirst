@@ -33,14 +33,20 @@ import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField, 
 
 import { searchThemeResources, type ResourceMatch } from '../../app/actions/theme-resources';
 
-/** What each type is called where a merchant will recognise it. */
-const NOUNS: Readonly<Record<string, string>> = {
-  product: 'themes.editor.noun.products',
-  collection: 'themes.editor.noun.collections',
-  page: 'themes.editor.noun.pages',
-  blog: 'themes.editor.noun.blogs',
-  article: 'themes.editor.noun.articles',
-  link_list: 'themes.editor.noun.menus',
+/**
+ * Each kind's own sentences.
+ *
+ * Whole sentences rather than a noun dropped into a template: gender, plural
+ * and article all change with the noun in French, and adding an "s" is not how
+ * even English makes every plural.
+ */
+export const PICKER_KEYS: Readonly<Record<string, string>> = {
+  product: 'themes.picker.product',
+  collection: 'themes.picker.collection',
+  page: 'themes.picker.page',
+  blog: 'themes.picker.blog',
+  article: 'themes.picker.article',
+  link_list: 'themes.picker.menu',
 };
 
 export interface ResourcePickerProps {
@@ -50,6 +56,8 @@ export interface ResourcePickerProps {
   readonly onChange: (handle: string) => void;
   readonly disabled?: boolean;
   readonly helpText?: string;
+  /** Choosing only: the handle is shown and not typed. */
+  readonly browseOnly?: boolean;
 }
 
 export function ResourcePicker({
@@ -59,6 +67,7 @@ export function ResourcePicker({
   onChange,
   disabled,
   helpText,
+  browseOnly,
 }: ResourcePickerProps) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
@@ -67,7 +76,7 @@ export function ResourcePicker({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const noun = t(NOUNS[type] ?? 'themes.editor.noun.records');
+  const keys = PICKER_KEYS[type] ?? 'themes.picker.page';
 
   const search = useCallback(
     (query: string) => {
@@ -102,12 +111,13 @@ export function ResourcePicker({
         disabled={disabled}
         autoComplete="off"
         helpText={helpText}
-        placeholder={`${noun} handle`}
+        placeholder={t(`${keys}.handle`)}
+        readOnly={browseOnly}
         // The merchant's own escape hatch: paste a handle and never open the
         // picker at all.
         connectedRight={
           <Button disabled={disabled} onClick={() => setOpen((current) => !current)}>
-            {open ? 'Close' : 'Browse'}
+            {t(open ? 'themes.picker.close' : 'themes.picker.browse')}
           </Button>
         }
       />
@@ -116,10 +126,10 @@ export function ResourcePicker({
         <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
-              label={t('themes.editor.search', { noun })}
+              label={t(`${keys}.search`)}
               labelHidden
               autoComplete="off"
-              placeholder={`Search ${noun}s by name or handle`}
+              placeholder={t(`${keys}.search`)}
               value={term}
               onChange={setTerm}
             />
@@ -128,22 +138,22 @@ export function ResourcePicker({
               <InlineStack gap="200" blockAlign="center">
                 <Spinner size="small" />
                 <Text as="span" variant="bodySm" tone="subdued">
-                  Searching…
+                  {t('themes.picker.searching')}
                 </Text>
               </InlineStack>
             )}
 
             {error && (
               <Text as="p" variant="bodySm" tone="critical">
-                {error} You can still type the handle above.
+                {t('themes.picker.typeInstead')}
               </Text>
             )}
 
             {!pending && !error && matches.length === 0 && (
               <Text as="p" variant="bodySm" tone="subdued">
                 {term === ''
-                  ? `This store has no ${noun}s yet.`
-                  : `No ${noun} matches “${term}”.`}
+                  ? t(`${keys}.none`)
+                  : t(`${keys}.noMatch`, { term })}
               </Text>
             )}
 
@@ -191,5 +201,5 @@ export function ResourcePicker({
 
 /** Whether this setting type picks a record the editor can search for. */
 export function isPickableType(type: string): boolean {
-  return type in NOUNS;
+  return type in PICKER_KEYS;
 }

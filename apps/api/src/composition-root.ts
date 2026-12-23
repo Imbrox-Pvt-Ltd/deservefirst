@@ -55,8 +55,16 @@ import {
   RedirectService,
   ThemeInstallService,
   ThemeSchemas,
+  baseVersionOf,
 } from './storefront/application';
-import { EditorError, PublishError, documentKindOf, suffixOf } from './storefront/domain';
+import {
+  EditorError,
+  PublishError,
+  TEMPLATE_MODULES,
+  documentKindOf,
+  suffixOf,
+  templatesInOrder,
+} from './storefront/domain';
 import {
   domainsController,
   editorController,
@@ -1597,6 +1605,23 @@ export async function bootstrap(): Promise<Platform> {
     };
   };
 
+  /**
+   * The page templates a merchant may open, in the order they are offered.
+   *
+   * A store with no catalogue has no product page to design, so those templates
+   * are left out rather than opened onto a page that answers 404.
+   */
+  const templatesFor = async (storeId: string, manifest: Iterable<string>) => {
+    const off = new Set<string>();
+    for (const moduleId of new Set(Object.values(TEMPLATE_MODULES))) {
+      const on =
+        (registry.get(moduleId)?.enabled ?? false) &&
+        (await moduleState.isEnabledForStore(storeId as never, moduleId));
+      if (!on) off.add(moduleId);
+    }
+    return templatesInOrder(manifest, (type) => !off.has(TEMPLATE_MODULES[type] ?? ''));
+  };
+
   const editorServices = {
     editor: editorService,
 
@@ -1629,11 +1654,11 @@ export async function bootstrap(): Promise<Platform> {
       );
 
       return {
-        session: { themeId: theme.id, source },
+        session: { themeId: theme.id, source, baseVersion: baseVersionOf(theme.versionRef) },
         schemas,
         theme: { name: theme.name, role: theme.role },
         groups,
-        templates: [...manifest].filter((path) => path.startsWith('templates/')).sort(),
+        templates: await templatesFor(storeId, manifest),
         /**
          * Where the preview frame points, for the template being edited.
          *
