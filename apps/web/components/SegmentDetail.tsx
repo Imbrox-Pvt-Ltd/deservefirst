@@ -12,12 +12,14 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveSegment } from '../app/actions/segments';
 import type { CustomerDto, SegmentConditionDto, SegmentDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /**
  * What a segment can ask about, as KEYS (**B82-038**).
@@ -62,17 +64,19 @@ export interface SegmentDetailProps {
 
 export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) {
   const router = useRouter();
+  const go = useGuardedPush();
   const t = useTranslate();
   const [name, setName] = useState(segment.name);
   const [match, setMatch] = useState<'all' | 'any'>(segment.match);
   const [conditions, setConditions] = useState<SegmentConditionDto[]>([...segment.conditions]);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty =
     name !== segment.name ||
     match !== segment.match ||
     JSON.stringify(conditions) !== JSON.stringify(segment.conditions);
+  useUnsavedChanges(dirty);
 
   const save = () =>
     startTransition(async () => {
@@ -121,7 +125,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
       }
       backAction={{
         content: t('nav.store.segments'),
-        onAction: () => router.push(`/store/${handle}/customers/segments`),
+        onAction: () => go(`/store/${handle}/customers/segments`),
       }}
       primaryAction={{
         content: t('kit.save'),
@@ -246,7 +250,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                 <InlineStack align="space-between" blockAlign="center">
                   <Button
                     variant="tertiary"
-                    onClick={() => router.push(`/store/${handle}/customers/${customer.id}`)}
+                    onClick={() => go(`/store/${handle}/customers/${customer.id}`)}
                   >
                     {customer.displayName}
                   </Button>

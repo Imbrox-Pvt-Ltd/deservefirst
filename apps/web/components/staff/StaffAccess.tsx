@@ -374,7 +374,7 @@ function InvitationRow({
   const waiting = invitation.status === 'pending';
   const facts = [
     invitation.roleName
-      ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset })
+      ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset, system: invitation.roleSystem })
       : null,
     invitation.wholeOrganization
       ? t('staff.wholeOrganization')

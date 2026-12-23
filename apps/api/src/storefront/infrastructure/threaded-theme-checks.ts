@@ -76,6 +76,7 @@ export function threadedThemeChecks(pool: RenderPool): ThemeChecks {
         throw Object.assign(new Error('The theme could not be checked just now. Try again in a moment.'), {
           status: 503,
           code: 'unreachable',
+          reason: 'themes.error.busy',
         });
       }) ?? null
     );

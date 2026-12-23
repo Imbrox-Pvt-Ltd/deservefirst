@@ -18,9 +18,11 @@
 import { Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { createCatalog } from '../app/actions/catalogs';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export function CatalogCreate({ orgId }: { orgId: string }) {
   const router = useRouter();
@@ -28,7 +30,8 @@ export function CatalogCreate({ orgId }: { orgId: string }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(name !== '' || description !== '');
 
   const submit = () => {
     setError(null);

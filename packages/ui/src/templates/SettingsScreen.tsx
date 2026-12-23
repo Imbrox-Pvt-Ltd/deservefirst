@@ -7,13 +7,14 @@
  * Layer: ui.
  */
 
-import { BlockStack, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
+import { BlockStack, Button, Box, Card, InlineStack, Layout, Page, Text } from '../primitives';
 import { TextField } from '../kit/TextField';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
+import { appLink } from '../components/app-link';
 import { Icon, isIconName } from '../components/icons';
 import { useTranslate } from '../i18n/provider';
 
@@ -31,9 +32,11 @@ export interface SettingsScreenProps {
    * them.
    */
   readonly storeDomain?: string;
-  /** Rows whose module this store does not have. */
+  /** Rows with nothing behind them for this store or this person. */
   readonly hiddenSections?: readonly string[];
   readonly children: ReactNode;
+  /** The address of a section, so its row can be opened in a tab of its own. */
+  sectionHref(sectionId: string): string;
   onNavigate(sectionId: string): void;
   onClose(): void;
 }
@@ -47,6 +50,7 @@ export function SettingsScreen({
   storeDomain,
   hiddenSections = [],
   children,
+  sectionHref,
   onNavigate,
   onClose,
 }: SettingsScreenProps) {
@@ -58,6 +62,9 @@ export function SettingsScreen({
    * link somebody shares carry somebody else's half-typed search.
    */
   const [filter, setFilter] = useState('');
+  /** On a narrow screen the rail stands in front of the section until asked for. */
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => setChoosing(false), [activeSection]);
   const term = filter.trim().toLowerCase();
 
   /**
@@ -73,14 +80,20 @@ export function SettingsScreen({
   const t = useTranslate();
   const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
   const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const sections = SETTINGS_NAV.filter(
-    (section) => !hiddenSections.includes(section.id) && matches(words(section)),
-  );
+  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && matches(words(row));
+  const sections = SETTINGS_NAV.filter(shown);
+  const organizationRows = SETTINGS_ORG_NAV.filter(shown);
 
   return (
     <Page fullWidth title={title} backAction={{ content: t('chrome.close'), onAction: onClose }}>
       <Layout>
         <Layout.Section variant="oneThird">
+          <div className="df-settings__all">
+            <Button fullWidth pressed={choosing} onClick={() => setChoosing(!choosing)}>
+              {t('chrome.allSettings')}
+            </Button>
+          </div>
+          <div className={choosing ? 'df-settings__rail df-settings__rail--open' : 'df-settings__rail'}>
           <Card>
             <BlockStack gap="300">
               {/* Organisation scope sits above the store, as in the reference. */}
@@ -115,12 +128,13 @@ export function SettingsScreen({
                 />
               </Box>
 
-              {SETTINGS_ORG_NAV.filter((entry) => matches(words(entry))).map((entry) => (
+              {organizationRows.map((entry) => (
                 <SettingsNavItem
                   key={entry.id}
                   label={words(entry)}
                   icon={entry.icon}
                   active={activeSection === entry.id}
+                  href={sectionHref(entry.id)}
                   onClick={() => onNavigate(entry.id)}
                 />
               ))}
@@ -142,6 +156,7 @@ export function SettingsScreen({
                   label={words(section)}
                   icon={section.icon}
                   active={activeSection === section.id}
+                  href={sectionHref(section.id)}
                   onClick={() => onNavigate(section.id)}
                 />
               ))}
@@ -156,7 +171,7 @@ export function SettingsScreen({
                 */}
               {term !== '' &&
               sections.length === 0 &&
-              !SETTINGS_ORG_NAV.some((entry) => matches(words(entry))) ? (
+              organizationRows.length === 0 ? (
                 <Box padding="200">
                   <Text as="p" tone="subdued" variant="bodySm">
                     {t('chrome.noSettingsMatch', { filter })}
@@ -165,6 +180,7 @@ export function SettingsScreen({
               ) : null}
             </BlockStack>
           </Card>
+          </div>
         </Layout.Section>
 
         <Layout.Section>
@@ -179,12 +195,14 @@ function SettingsNavItem({
   label,
   icon,
   active,
+  href,
   onClick,
 }: {
   label: string;
   /** Named from the kit's own set; an unknown name draws nothing. */
   icon?: string;
   active: boolean;
+  href: string;
   onClick(): void;
 }) {
   return (
@@ -195,16 +213,15 @@ function SettingsNavItem({
       background={active ? 'surfaceSelected' : undefined}
     >
       <InlineStack align="start">
-        <button
-          type="button"
-          onClick={onClick}
+        <a
+          {...appLink(href, onClick)}
           /**
            * The selected row said so with a background and a font weight and
            * nothing else — so a screen reader announced nineteen identical
-           * buttons, and no test could ask which section was open.
+           * links, and no test could ask which section was open.
            */
           aria-current={active ? 'page' : undefined}
-          style={{ all: 'unset', cursor: 'pointer', width: '100%' }}
+          style={{ color: 'inherit', textDecoration: 'none', width: '100%' }}
         >
           <InlineStack gap="200" blockAlign="center" wrap={false}>
             {/**
@@ -218,7 +235,7 @@ function SettingsNavItem({
               {label}
             </Text>
           </InlineStack>
-        </button>
+        </a>
       </InlineStack>
     </Box>
   );

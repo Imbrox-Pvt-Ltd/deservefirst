@@ -43,10 +43,36 @@ export interface ThemeLibraryServices {
   ): Promise<TemplateDocument>;
 }
 
-/** The answer each refusal deserves. A code travels so the admin can translate it. */
+/** What each code means, by catalogue key. */
+const REASONS: Readonly<Record<string, string>> = {
+  not_found: 'themes.error.notFound',
+  name_required: 'themes.error.nameRequired',
+  name_too_long: 'themes.error.nameTooLong',
+  theme_is_live: 'themes.error.isLive',
+  would_break: 'themes.error.wouldBreak',
+  nothing_to_publish: 'themes.error.nothingToSave',
+  no_rollback: 'themes.error.noRollback',
+  exists: 'themes.error.templateExists',
+  invalid: 'themes.error.invalid',
+  limit_reached: 'themes.error.limit',
+  not_allowed_here: 'themes.error.notHere',
+  conflict: 'themes.editor.conflictBody',
+};
+
+/**
+ * The answer each refusal deserves. The key travels as well as the code: only
+ * the platform's own closed set of codes reaches a client, so most of these
+ * arrived as a plain validation failure with an English sentence.
+ */
 export function themeFailure(error: unknown): unknown {
   const as = (status: number, code: string, extra: object = {}) =>
-    Object.assign(new Error((error as Error).message), { status, code, ...extra });
+    Object.assign(new Error((error as Error).message), {
+      status,
+      code,
+      reason: (error as { reason?: string }).reason ?? REASONS[code],
+      params: (error as { params?: object }).params,
+      ...extra,
+    });
 
   if (error instanceof ThemeLibraryError) {
     if (error.code === 'not_found') return as(404, error.code);

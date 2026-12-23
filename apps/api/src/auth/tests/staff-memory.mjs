@@ -27,10 +27,10 @@ export function staffMemory(over = {}) {
       { id: 'gil', email: 'gil@acme.test', name: null, password: 'hashed' },
     ],
     roles: [
-      { id: 'owner', name: 'Owner', preset: null, permissions: RUN_EVERYTHING },
-      { id: 'manager', name: 'Manager', preset: null, permissions: RUN_STORE },
-      { id: 'editor', name: 'Editor', preset: null, permissions: PUBLISH },
-      { id: 'author', name: 'Author', preset: null, permissions: WRITE },
+      { id: 'owner', name: 'Owner', preset: null, system: false, permissions: RUN_EVERYTHING },
+      { id: 'manager', name: 'Manager', preset: null, system: false, permissions: RUN_STORE },
+      { id: 'editor', name: 'Editor', preset: null, system: false, permissions: PUBLISH },
+      { id: 'author', name: 'Author', preset: null, system: false, permissions: WRITE },
     ],
     assignments: [
       { userId: 'ada', roleId: 'owner', storeId: null },

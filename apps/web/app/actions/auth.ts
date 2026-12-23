@@ -192,7 +192,7 @@ export async function previewInvitation(token: string): Promise<
 
 export interface InvitationOffer {
   readonly storeNames: readonly string[];
-  readonly role: { readonly name: string; readonly preset: string | null } | null;
+  readonly role: { readonly name: string; readonly preset: string | null; readonly system: boolean } | null;
   readonly wholeOrganization: boolean;
 }
 

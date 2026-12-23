@@ -31,7 +31,9 @@ function Section({ variant, children }: LayoutSectionProps) {
   return (
     <div
       style={{
-        flex: variant === 'oneThird' ? '0 1 300px' : variant === 'oneHalf' ? '1 1 45%' : '1 1 480px',
+        // Beside a main column the sidebar's share of the spare width is next to
+        // nothing. On a line of its own it is the only one asking, and fills it.
+        flex: variant === 'oneThird' ? '1 1 300px' : variant === 'oneHalf' ? '1 1 45%' : '999 1 480px',
         minWidth: 0,
       }}
     >

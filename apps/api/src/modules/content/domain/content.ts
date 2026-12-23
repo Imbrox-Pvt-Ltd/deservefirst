@@ -71,7 +71,8 @@ export type ContentRefusal =
   | 'menu.error.badLink'
   | 'menu.error.handleProtected'
   | 'menu.error.deleteProtected'
-  | 'menu.error.handleTaken';
+  | 'menu.error.handleTaken'
+  | `content.error.${string}`;
 
 /** Values a catalogue interpolates into the message for a refusal. */
 export type ContentRefusalParams = Readonly<Record<string, string | number>>;
@@ -106,13 +107,13 @@ export const PAGE_TITLE_MAX = 255;
 
 export function assertPageValid(page: Page): void {
   if (page.title.trim().length === 0) {
-    throw new ContentInvariantError('title', 'is required');
+    throw new ContentInvariantError('title', 'is required', 'content.error.titleRequired');
   }
   if (page.title.length > PAGE_TITLE_MAX) {
-    throw new ContentInvariantError('title', `must be ${PAGE_TITLE_MAX} characters or fewer`);
+    throw new ContentInvariantError('title', `must be ${PAGE_TITLE_MAX} characters or fewer`, 'blog.title.tooLong', { max: PAGE_TITLE_MAX });
   }
   if (page.handle.trim().length === 0) {
-    throw new ContentInvariantError('handle', 'is required');
+    throw new ContentInvariantError('handle', 'is required', 'content.error.handleRequired');
   }
   if (page.status === 'published' && page.publishedAt === null) {
     throw new ContentInvariantError('publishedAt', 'a published page needs a publication date');
@@ -130,6 +131,7 @@ export function assertPageValid(page: Page): void {
     throw new ContentInvariantError(
       'scheduledAt',
       'a page that is already published cannot also be waiting to publish',
+      'content.error.alreadyVisible',
     );
   }
 }
@@ -141,7 +143,7 @@ const RESERVED_PAGE_HANDLES = new Set([
 
 export function assertPageHandleAvailable(handle: string): void {
   if (RESERVED_PAGE_HANDLES.has(handle)) {
-    throw new ContentInvariantError('handle', `"${handle}" is reserved by the storefront`);
+    throw new ContentInvariantError('handle', `"${handle}" is reserved by the storefront`, 'content.error.handleReserved', { handle });
   }
 }
 
@@ -196,28 +198,28 @@ const IDENTIFIER = /^[a-z][a-z0-9_]*$/;
 
 export function assertDefinitionValid(definition: MetaobjectDefinition): void {
   if (!IDENTIFIER.test(definition.type)) {
-    throw new ContentInvariantError('type', 'must be lower_snake_case');
+    throw new ContentInvariantError('type', 'must be lower_snake_case', 'content.error.typeKey');
   }
   if (definition.name.trim().length === 0) {
-    throw new ContentInvariantError('name', 'is required');
+    throw new ContentInvariantError('name', 'is required', 'content.error.nameRequired');
   }
   if (definition.fields.length === 0) {
-    throw new ContentInvariantError('fields', 'a definition needs at least one field');
+    throw new ContentInvariantError('fields', 'a definition needs at least one field', 'content.error.noFields');
   }
 
   const keys = new Set<string>();
   for (const field of definition.fields) {
     if (!IDENTIFIER.test(field.key)) {
-      throw new ContentInvariantError('fields', `field key "${field.key}" must be lower_snake_case`);
+      throw new ContentInvariantError('fields', `field key "${field.key}" must be lower_snake_case`, 'content.error.fieldKey', { key: field.key });
     }
     if (keys.has(field.key)) {
-      throw new ContentInvariantError('fields', `duplicate field key "${field.key}"`);
+      throw new ContentInvariantError('fields', `duplicate field key "${field.key}"`, 'content.error.fieldRepeated', { key: field.key });
     }
     keys.add(field.key);
   }
 
   if (definition.displayNameKey && !keys.has(definition.displayNameKey)) {
-    throw new ContentInvariantError('displayNameKey', 'must name one of this definition\'s fields');
+    throw new ContentInvariantError('displayNameKey', 'must name one of this definition\'s fields', 'content.error.displayName');
   }
 }
 
@@ -234,7 +236,7 @@ export function assertEntryValid(
 
   for (const key of Object.keys(entry.values)) {
     if (!byKey.has(key)) {
-      throw new ContentInvariantError('values', `"${key}" is not a field on ${definition.type}`);
+      throw new ContentInvariantError('values', `"${key}" is not a field on ${definition.type}`, 'content.field.unknown', { field: key });
     }
   }
 
@@ -249,49 +251,49 @@ export function assertEntryValid(
       (typeof value === 'string' && value.trim() === '');
 
     if (field.required && missing) {
-      throw new ContentInvariantError('values', `"${field.name}" is required`);
+      throw new ContentInvariantError('values', `"${field.name}" is required`, 'content.error.valueRequired', { field: field.name });
     }
     if (missing) continue;
 
     switch (field.type) {
       case 'integer':
         if (!Number.isInteger(value)) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a whole number`);
+          throw new ContentInvariantError('values', `"${field.name}" must be a whole number`, 'content.error.wholeNumber', { field: field.name });
         }
         break;
       case 'decimal':
         if (typeof value !== 'number' || Number.isNaN(value)) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a number`);
+          throw new ContentInvariantError('values', `"${field.name}" must be a number`, 'content.error.number', { field: field.name });
         }
         break;
       case 'boolean':
         if (typeof value !== 'boolean') {
-          throw new ContentInvariantError('values', `"${field.name}" must be true or false`);
+          throw new ContentInvariantError('values', `"${field.name}" must be true or false`, 'content.error.yesNo', { field: field.name });
         }
         break;
       case 'date':
         if (Number.isNaN(new Date(String(value)).getTime())) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a valid date`);
+          throw new ContentInvariantError('values', `"${field.name}" must be a valid date`, 'content.error.date', { field: field.name });
         }
         break;
       case 'url':
         try {
           new URL(String(value));
         } catch {
-          throw new ContentInvariantError('values', `"${field.name}" must be a valid URL`);
+          throw new ContentInvariantError('values', `"${field.name}" must be a valid URL`, 'content.error.url', { field: field.name });
         }
         break;
       case 'single_line_text':
         if (typeof value !== 'string') {
-          throw new ContentInvariantError('values', `"${field.name}" must be text`);
+          throw new ContentInvariantError('values', `"${field.name}" must be text`, 'content.error.text', { field: field.name });
         }
         if (value.includes('\n')) {
-          throw new ContentInvariantError('values', `"${field.name}" is single-line`);
+          throw new ContentInvariantError('values', `"${field.name}" is single-line`, 'content.error.oneLine', { field: field.name });
         }
         break;
       default:
         if (typeof value !== 'string') {
-          throw new ContentInvariantError('values', `"${field.name}" must be text`);
+          throw new ContentInvariantError('values', `"${field.name}" must be text`, 'content.error.text', { field: field.name });
         }
     }
   }

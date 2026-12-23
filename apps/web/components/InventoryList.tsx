@@ -16,7 +16,7 @@
  */
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useState, useTransition, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import {
   Badge,
@@ -34,6 +34,8 @@ import {
 
 import { adjustStock, recountStock } from '../app/actions/inventory';
 import type { InventoryLevelDto, LocationDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface InventoryListProps {
   readonly handle: string;
@@ -138,9 +140,10 @@ function LevelRow({
   const t = useTranslate();
   const [count, setCount] = useState(String(level.onHand));
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty = count.trim() !== String(level.onHand);
+  useUnsavedChanges(dirty);
 
   const save = () => {
     const onHand = Number(count);
@@ -157,10 +160,7 @@ function LevelRow({
         variantId: level.variantId,
         onHand,
       });
-      if (!result.ok) {
-        setError(result.error ?? t('inventory.error.save'));
-        setCount(String(level.onHand));
-      }
+      if (!result.ok) setError(result.error ?? t('inventory.error.save'));
     });
   };
 

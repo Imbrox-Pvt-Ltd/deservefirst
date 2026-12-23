@@ -1173,9 +1173,9 @@ test('the same sentence is right for a masculine AND a feminine resource', () =>
 
   for (const plural of ['produits', 'commandes', 'redirections']) {
     assert.equal(fr('kit.selectAll', { plural }), `Sélectionner l’ensemble des ${plural}`);
-    assert.equal(fr('list.empty', { plural }), `Pas encore de ${plural}.`);
-    assert.equal(fr('list.empty.filtered', { plural }), `Pas de ${plural} correspondant à ces filtres.`);
-    assert.equal(fr('list.empty.search.title', { plural }), `Pas de ${plural} dans les résultats`);
+    assert.equal(fr('list.empty', { plural }), `La liste des ${plural} est vide.`);
+    assert.equal(fr('list.empty.filtered', { plural }), `Rien dans la liste des ${plural} ne correspond à ces filtres.`);
+    assert.equal(fr('list.empty.search.title', { plural }), `Aucun résultat parmi les ${plural}`);
     assert.equal(fr('list.selected.all', { count: 3, plural }), `Tout est sélectionné (3 ${plural})`);
   }
 
@@ -2105,9 +2105,9 @@ test('the list vocabulary is in both catalogues, and reuses rather than repeats'
   const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
   assert.equal(
     fr('list.empty', { plural: fr('purchaseOrders.plural') }),
-    'Pas encore de bons de commande.',
+    'La liste des bons de commande est vide.',
   );
-  assert.equal(fr('list.empty', { plural: fr('requests.plural') }), 'Pas encore de demandes.');
+  assert.equal(fr('list.empty', { plural: fr('requests.plural') }), 'La liste des demandes est vide.');
 });
 
 // --- the words a COMPONENT declares (B82-038) ---------------------------------

@@ -78,7 +78,7 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   if (headers.length * rest.length > Math.max(text.length * 2, 100_000)) {
     throw Object.assign(
       new Error('The first row of that file names far more columns than its rows have.'),
-      { status: 422, code: 'validation_failed' },
+      { status: 422, code: 'validation_failed', reason: 'error.csvColumns' },
     );
   }
   const rows = rest.map((line) => {

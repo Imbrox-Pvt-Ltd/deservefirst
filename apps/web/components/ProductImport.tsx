@@ -33,10 +33,12 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 
 import { importProducts } from '../app/actions/products';
 import type { ProductImportReportDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** What a file has to say for this import to read it. Shown, not assumed. */
 const EXAMPLE = `Handle,Title,Price,Status,Option1 Name,Option1 Value,Variant SKU,Image Src,Tags
@@ -52,7 +54,8 @@ export function ProductImport({ handle }: { handle: string }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [report, setReport] = useState<ProductImportReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(csv !== '' && report === null);
 
   /**
    * The file is read here, in the browser, and its TEXT is posted.

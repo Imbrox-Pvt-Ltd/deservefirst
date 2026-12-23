@@ -28,6 +28,7 @@ async function whole(archive: Buffer | AsyncIterable<Buffer>): Promise<Buffer> {
       throw Object.assign(new Error('A theme archive must be smaller than 50 MB.'), {
         status: 422,
         code: 'archive_too_large',
+        reason: 'themes.error.tooLarge',
       });
     }
     parts.push(part);
@@ -47,6 +48,7 @@ export async function installThemeArchive(
     throw Object.assign(new Error('Attach a theme archive to install.'), {
       status: 422,
       code: 'validation_failed',
+      reason: 'themes.error.install.none',
     });
   }
   try {
@@ -61,6 +63,8 @@ export async function installThemeArchive(
     throw Object.assign(new Error(error.message), {
       status: 422,
       code: 'validation_failed',
+      reason: `themes.error.install.${error.code}`,
+      params: { count: error.problems.length },
       problems: error.problems,
     });
   }

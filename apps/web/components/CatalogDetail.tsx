@@ -19,7 +19,7 @@
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   addCatalogItem,
@@ -30,6 +30,8 @@ import {
 } from '../app/actions/catalogs';
 import type { CatalogDto } from '../lib/types';
 import { useStoreTime } from './StoreTime';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /**
  * The same table the domain declares, mirrored for the buttons.
@@ -102,9 +104,10 @@ export function CatalogDetail({
   const [name, setName] = useState(catalog.name);
   const [description, setDescription] = useState(catalog.description);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty = name !== catalog.name || description !== catalog.description;
+  useUnsavedChanges(dirty || itemTitle !== '' || itemSku !== '' || itemAmount !== '');
 
   const run = (action: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) => {
     setError(null);

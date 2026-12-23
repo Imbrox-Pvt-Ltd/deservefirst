@@ -222,6 +222,7 @@ export function OrdersList({
           <Text as="p" tone="subdued">{t('list.empty', { plural: t('orders.plural') })}</Text>
         )
       }
+      rowHref={(row) => `/store/${handle}/orders/${row.id}`}
       onRowClick={(row) => router.push(`/store/${handle}/orders/${row.id}`)}
     />
   );

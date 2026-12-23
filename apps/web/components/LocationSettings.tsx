@@ -28,9 +28,11 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { createLocation, saveLocation, setLocationArchived } from '../app/actions/locations';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface LocationSettingsDto {
   readonly id: string;
@@ -51,6 +53,17 @@ export interface LocationSettingsProps {
 
 const BLANK = { name: '', address: '', countryCode: 'US', fulfilsOrders: true };
 
+/** A location as its form holds it. */
+const formOf = (location: LocationSettingsDto) => ({
+  name: location.name,
+  address: location.address ?? '',
+  countryCode: location.countryCode,
+  fulfilsOrders: location.fulfilsOrders,
+});
+
+const same = (one: typeof BLANK, other: typeof BLANK) =>
+  JSON.stringify(one) === JSON.stringify(other);
+
 export function LocationSettings({
   handle,
   locations,
@@ -62,8 +75,12 @@ export function LocationSettings({
   const [draft, setDraft] = useState(BLANK);
   const [editing, setEditing] = useState<string | null>(null);
   const [edit, setEdit] = useState(BLANK);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
+
+  const opened = locations.find((location) => location.id === editing);
+  const editDirty = opened !== undefined && !same(edit, formOf(opened));
+  useUnsavedChanges(editDirty || (adding && !same(draft, BLANK)));
 
   const live = locations.filter((location) => location.archivedAt === null);
 
@@ -80,12 +97,7 @@ export function LocationSettings({
 
   const startEdit = (location: LocationSettingsDto) => {
     setEditing(location.id);
-    setEdit({
-      name: location.name,
-      address: location.address ?? '',
-      countryCode: location.countryCode,
-      fulfilsOrders: location.fulfilsOrders,
-    });
+    setEdit(formOf(location));
   };
 
   return (
@@ -137,7 +149,9 @@ export function LocationSettings({
                     <InlineStack gap="200">
                       <Button
                         size="slim"
-                        disabled={pending}
+                        // One is edited at a time, and opening a second would
+                        // drop what was typed in the first.
+                        disabled={pending || (editDirty && editing !== location.id)}
                         onClick={() => (editing === location.id ? setEditing(null) : startEdit(location))}
                       >
                         {editing === location.id ? t('locations.close') : t('locations.edit')}

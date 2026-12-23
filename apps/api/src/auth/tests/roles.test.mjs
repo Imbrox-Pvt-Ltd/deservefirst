@@ -57,9 +57,9 @@ const build = (roles = [], over = {}) => {
 
 const EVERYTHING = ['content.read', 'content.manage', 'organization.users.manage'];
 
-test('the grantable list is organisation and store permissions only, one entry per key', () => {
+test('the grantable list is organisation and store permissions only, one entry per key', async () => {
   const { service } = build();
-  const keys = service.grantable().map((entry) => entry.key);
+  const keys = (await service.grantable('org-1')).map((entry) => entry.key);
 
   assert.ok(!keys.includes('platform.modules.manage'), 'a merchant role must not carry an operator’s');
   assert.equal(
@@ -220,4 +220,56 @@ test('a role people hold in one store cannot be edited into one for the whole or
   const inStores = build([held], { heldInStores: async () => true });
   await assert.rejects(change(inStores.service), (error) => error.reason === 'organization.roles.error.heldInStores');
   await change(build([held]).service);
+});
+
+// Two modules, and an organisation whose stores can only use one of them.
+const TWO_MODULES = {
+  grantable: () => [
+    { key: 'content.manage', label: 'Manage content', description: '', category: 'store', moduleId: 'content' },
+    { key: 'orders.read', label: 'View requests', description: '', category: 'store', moduleId: 'orders' },
+    { key: 'customers.read', label: 'View customers', description: '', category: 'store', moduleId: 'orders' },
+    { key: 'customers.read', label: 'View customers', description: '', category: 'store', moduleId: 'content' },
+  ],
+  availableModules: async () => new Set(['content']),
+};
+const HOLDING = ['content.manage', 'orders.read', 'customers.read'];
+const edit = (service, permissions, name = 'Writer') =>
+  service.update({
+    organizationId: 'org-1',
+    roleId: 'r1',
+    name,
+    description: null,
+    permissions,
+    actingPermissions: HOLDING,
+  });
+const writer = (permissions) => ({ id: 'r1', name: 'Writer', permissions, system: false, memberCount: 1 });
+
+test('a permission is offered when a module that declares it can be used', async () => {
+  const { service } = build([], TWO_MODULES);
+  const keys = (await service.grantable('org-1')).map((entry) => entry.key);
+  assert.deepEqual(keys, ['content.manage', 'customers.read']);
+});
+
+test('a permission of a switched-off module stays in a role that has it', async () => {
+  const { service, state } = build([writer(['content.manage', 'orders.read'])], TWO_MODULES);
+
+  await edit(service, ['customers.read']);
+  assert.deepEqual(state.roles[0].permissions, ['customers.read', 'orders.read'], 'a form that did not send it');
+
+  await edit(service, ['content.manage', 'orders.read']);
+  assert.deepEqual(state.roles[0].permissions, ['content.manage', 'orders.read'], 'a form that did');
+});
+
+test('a role left with nothing but switched-off permissions can still be renamed', async () => {
+  const { service, state } = build([writer(['orders.read'])], TWO_MODULES);
+  await edit(service, [], 'Orders desk');
+  assert.deepEqual([state.roles[0].name, state.roles[0].permissions], ['Orders desk', ['orders.read']]);
+});
+
+test('a permission of a switched-off module cannot be added', async () => {
+  const { service } = build([writer(['content.manage'])], TWO_MODULES);
+  await assert.rejects(
+    edit(service, ['content.manage', 'orders.read']),
+    (error) => error.reason === 'organization.roles.error.cannotGrant',
+  );
 });

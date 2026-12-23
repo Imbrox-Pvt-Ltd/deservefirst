@@ -66,6 +66,8 @@ export function assertSeoValid(fields: SeoFields): void {
       status: 422,
       code: 'validation_failed',
       pointer: 'title',
+      reason: 'seo.error.title',
+      params: { max: SEO_TITLE_MAX * 10 },
     });
   }
   if (tooLong(fields.description, SEO_DESCRIPTION_MAX * 10)) {
@@ -73,6 +75,8 @@ export function assertSeoValid(fields: SeoFields): void {
       status: 422,
       code: 'validation_failed',
       pointer: 'description',
+      reason: 'seo.error.description',
+      params: { max: SEO_DESCRIPTION_MAX * 10 },
     });
   }
   if (fields.canonicalUrl) {
@@ -84,6 +88,7 @@ export function assertSeoValid(fields: SeoFields): void {
         status: 422,
         code: 'validation_failed',
         pointer: 'canonicalUrl',
+        reason: 'seo.error.canonical',
       });
     }
   }
