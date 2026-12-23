@@ -354,7 +354,8 @@ P operator:create you@example.com --name="Your Name"
 1. The test email arrives. If it does not, the command says which setting to check.
 2. The second command prints a link that works once, for 30 minutes. Open it and
    choose a password. For a new link, run the command again. The name is what
-   readers see on your posts; you can change it at `/account`.
+   readers see on your posts. You can change it at `/account`; a post already
+   written keeps the old name until you choose its author again.
    Then decide who may create an account: at `/platform/users`, the button
    **New accounts: anyone** closes sign-up to everybody without an invitation.
    Invitations and `operator:create` keep working.

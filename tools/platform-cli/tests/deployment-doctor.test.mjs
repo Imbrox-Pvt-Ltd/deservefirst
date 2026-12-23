@@ -152,6 +152,9 @@ test('the database is read and left as it was', { skip: process.env.DATABASE_URL
   await migrate(ROOT, { url });
   assert.match(await says('Migrations'), /^ok All/);
   assert.match(await says('Operators'), /^warning None yet/);
+  assert.match(await says('New accounts'), /^warning Anyone /);
+  await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', ['set_1', 'auth.signup', 'auth.signup', '{"v":"invited"}']);
+  assert.match(await says('New accounts'), /^ok Invited people only/);
   assert.equal(await says('Accounts'), '');
   await pool.query("INSERT INTO `users` (`id`, `email`) VALUES ('u1', 'dev@acme.test')");
   assert.match(await says('Accounts'), /^problem /);
