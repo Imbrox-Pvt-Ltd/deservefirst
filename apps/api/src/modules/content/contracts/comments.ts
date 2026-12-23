@@ -64,3 +64,19 @@ export interface CommentEventPayload {
   readonly postId: string;
   readonly blogId: string;
 }
+
+/** How many comments one post has. `published` is the number readers see. */
+export interface PostCommentCount {
+  readonly published: number;
+  readonly pending: number;
+}
+
+/**
+ * Comment counts for a page of posts, in one read.
+ *
+ * Every id asked for is answered, with zeros when it has no comments, so a
+ * caller never has to tell "none" from "not found".
+ */
+export interface PostCommentCountPort {
+  countsForPosts(postIds: readonly string[]): Promise<ReadonlyMap<string, PostCommentCount>>;
+}

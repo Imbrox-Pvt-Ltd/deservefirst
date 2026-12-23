@@ -19,7 +19,7 @@ import type {
   CommentRepository,
   CommentSubject,
 } from '../application/comment-service';
-import { blogCommentResource } from '../contracts/comments';
+import { blogCommentResource, type PostCommentCount } from '../contracts/comments';
 import { readCommentPolicy, type BlogComment, type CommentPolicy } from '../domain/comment';
 
 type Row = Record<string, unknown>;
@@ -106,6 +106,26 @@ export class SqlCommentRepository
       .groupBy('c.post_id')
       .get();
     return new Map(rows.map((row) => [String(row.post_id), Number(row.total)]));
+  }
+
+  async countsForPosts(
+    postIds: readonly string[],
+  ): Promise<ReadonlyMap<string, PostCommentCount>> {
+    const counts = new Map(postIds.map((id) => [id, { published: 0, pending: 0 }]));
+    if (counts.size === 0) return counts;
+    const rows = await this.adapter
+      .table<Row>('blog_comments')
+      .select('post_id', 'status', as(count(), 'total'))
+      .whereIn('post_id', [...counts.keys()])
+      .whereIn('status', ['published', 'pending'])
+      .whereNull('deleted_at')
+      .groupBy('post_id', 'status')
+      .get();
+    for (const row of rows) {
+      const entry = counts.get(String(row.post_id));
+      if (entry) entry[row.status as 'published' | 'pending'] = Number(row.total);
+    }
+    return counts;
   }
 
   async recentFrom(postId: string, ipHash: string, since: Date): Promise<readonly BlogComment[]> {

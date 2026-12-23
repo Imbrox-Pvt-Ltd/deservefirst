@@ -26,8 +26,6 @@ export default async function CommentDetailPage({
     );
     return (
       <CommentDetail
-        // A fresh version is a fresh screen: no stale banner or status survives it.
-        key={data.version}
         handle={handle}
         comment={data}
         locale={session?.locale ?? 'en'}

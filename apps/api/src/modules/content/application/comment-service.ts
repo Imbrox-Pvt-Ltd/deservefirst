@@ -22,7 +22,12 @@ import {
 } from '../domain/comment';
 import { ContentInvariantError } from '../domain/content';
 import { CONTENT_EVENTS } from '../events';
-import { COMMENT_LIMITS, type CommentEventPayload } from '../contracts/comments';
+import {
+  COMMENT_LIMITS,
+  type CommentEventPayload,
+  type PostCommentCount,
+  type PostCommentCountPort,
+} from '../contracts/comments';
 import { ContentNotFoundError } from './index';
 
 export interface CommentRepository {
@@ -32,6 +37,7 @@ export interface CommentRepository {
   remove(tombstone: BlogComment, expectedVersion: number): Promise<boolean>;
   publishedForPost(postId: string, limit: number): Promise<readonly BlogComment[]>;
   publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>>;
+  countsForPosts(postIds: readonly string[]): Promise<ReadonlyMap<string, PostCommentCount>>;
   recentFrom(postId: string, ipHash: string, since: Date): Promise<readonly BlogComment[]>;
   removeForPost(postId: string): Promise<void>;
   refile(postId: string, blogId: string): Promise<void>;
@@ -81,7 +87,7 @@ const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 export const MAX_COMMENTS_PER_POST = 1000;
 export const MAX_BULK_COMMENTS = 100;
 
-export class CommentService {
+export class CommentService implements PostCommentCountPort {
   constructor(
     private readonly comments: CommentRepository,
     private readonly policies: CommentPolicyPort,
@@ -104,6 +110,10 @@ export class CommentService {
 
   publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>> {
     return this.comments.publishedCounts(blogId);
+  }
+
+  countsForPosts(postIds: readonly string[]): Promise<ReadonlyMap<string, PostCommentCount>> {
+    return this.comments.countsForPosts(postIds);
   }
 
   /** Null when the blog takes no comments; the policy is read here, at the write. */
