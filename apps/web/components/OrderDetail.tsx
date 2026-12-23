@@ -20,6 +20,7 @@
 import { Badge, BlockStack, Box, Button, Card, InlineGrid, InlineStack, Layout, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { formatMoney, type OrderDto, type OrderLineDto } from '../lib/types';
+import { useStoreTime } from './StoreTime';
 
 const PAYMENT_TONE: Record<string, 'success' | 'attention' | 'critical' | 'neutral'> = {
   paid: 'success',
@@ -59,19 +60,6 @@ const FULFILMENT_LABEL: Record<string, string> = {
   cancelled: 'orders.fulfilment.cancelled',
 };
 
-function placedAt(value: string | null, missing: string): string {
-  if (!value) return missing;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return missing;
-  return date.toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 /**
  * A card for something the model does not carry yet.
  *
@@ -107,11 +95,12 @@ export function OrderDetail({
   lines: readonly OrderLineDto[] | null;
 }) {
   const t = useTranslate();
+  const when = useStoreTime();
 
   return (
     <Page
       title={order.reference}
-      subtitle={placedAt(order.placedAt, t('order.placed.notRecorded'))}
+      subtitle={when(order.placedAt, { withTime: true }) || t('order.placed.notRecorded')}
       backAction={{ content: t('orders.title'), url: `/store/${handle}/orders` }}
       titleMetadata={
         <InlineStack gap="200">

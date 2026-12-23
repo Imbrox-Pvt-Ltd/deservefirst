@@ -23,6 +23,7 @@ import {
   publicName,
   sanitiseRichText,
   type Connection,
+  type ContentToShow,
   type ListQuery,
 } from '@deservefirst/contracts';
 
@@ -47,6 +48,7 @@ import {
 import { blogPostResource } from '../contracts';
 import {
   assertBlogValid,
+  assertHasContentToShow,
   assertPostValid,
   cleanTags,
   cleanTemplateSuffix,
@@ -506,6 +508,7 @@ export class BlogPostService {
     const listing = input.seo ? await this.listing(null, input.seo) : null;
     this.assertMayPublish(draft, post, actor);
     assertPostValid(post);
+    assertHasContentToShow(this.shown(post), null);
 
     const saved = await this.posts.insert(post);
     if (tags.length > 0) await this.extras.tags!.replace(saved.id, tags);
@@ -572,6 +575,7 @@ export class BlogPostService {
     const listing = patch.seo ? await this.listing(id, patch.seo) : null;
     this.assertMayPublish(current, next, actor);
     assertPostValid(next);
+    assertHasContentToShow(this.shown(next), this.shown(current));
 
     const saved = await this.write(next, version);
     if (tags) await this.extras.tags!.replace(id, tags);
@@ -729,6 +733,7 @@ export class BlogPostService {
       version: current.version + 1,
     };
     assertPostValid(next);
+    assertHasContentToShow(this.shown(next), this.shown(current));
     const saved = await this.write(next, current.version);
     await this.afterSave(current, saved, 'restored', revision.postVersion, actor);
     return this.record(id);
@@ -755,6 +760,14 @@ export class BlogPostService {
 
   private now(): Date {
     return this.extras.now?.() ?? new Date();
+  }
+
+  private shown(post: BlogPost): ContentToShow {
+    return {
+      body: post.body,
+      hasImage: Boolean(post.image),
+      visibility: this.isLive(post) ? 'visible' : post.status === 'published' ? 'scheduled' : 'hidden',
+    };
   }
 
   /**

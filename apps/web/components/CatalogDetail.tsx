@@ -29,6 +29,7 @@ import {
   setCatalogStatus,
 } from '../app/actions/catalogs';
 import type { CatalogDto } from '../lib/types';
+import { useStoreTime } from './StoreTime';
 
 /**
  * The same table the domain declares, mirrored for the buttons.
@@ -93,6 +94,7 @@ export function CatalogDetail({
 }: CatalogDetailProps) {
   const router = useRouter();
   const t = useTranslate();
+  const when = useStoreTime();
   const [itemTitle, setItemTitle] = useState('');
   const [itemSku, setItemSku] = useState('');
   const [itemAmount, setItemAmount] = useState('');
@@ -396,7 +398,7 @@ export function CatalogDetail({
                       <Text as="span" tone="subdued" variant="bodySm">
                         {`${adoption.createdCount} product${
                           adoption.createdCount === 1 ? '' : 's'
-                        } on ${new Date(adoption.adoptedAt).toLocaleDateString()}`}
+                        } on ${when(adoption.adoptedAt)}`}
                         {adoption.repricedCount > 0
                           ? ` · ${adoption.repricedCount} arrived without a price, quoted in another currency`
                           : ''}

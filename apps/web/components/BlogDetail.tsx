@@ -231,9 +231,10 @@ export function BlogDetail({
         open={deleting}
         title={t('cms.blogs.delete.title', { title: record?.title ?? '' })}
         body={t('cms.blogs.delete.body')}
+        linked={{ target: 'blog', id: record?.id }}
         run={() => deleteBlog(record!.id, moveTo || undefined)}
         remedy={(refused) =>
-          refused.reason === 'blog.delete.hasPosts' && others.length > 0 ? (
+          refused.reason?.startsWith('blog.delete.hasPost') && others.length > 0 ? (
             <Select
               label={t('cms.blogs.move')}
               value={moveTo}

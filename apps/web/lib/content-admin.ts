@@ -7,7 +7,7 @@
  * Layer: web/lib.
  */
 
-import { instantFromStoreTime, storeTimeFrom } from '@deservefirst/contracts';
+import { instantFromStoreTime, storeTimeFrom, type ContentToShow } from '@deservefirst/contracts';
 
 export interface PostImage {
   readonly fileId: string;
@@ -217,6 +217,16 @@ export function plainText(html: string, limit = 320): string {
   return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 }
 
+/** What a form holds, as the shared rule about showing it asks. */
+export const contentToShow = (
+  form: { readonly body: string; readonly visibility: VisibilityValue },
+  image: unknown = null,
+): ContentToShow => ({
+  body: form.body,
+  hasImage: Boolean(image),
+  visibility: form.visibility.state === 'visible' ? 'visible' : form.visibility.at ? 'scheduled' : 'hidden',
+});
+
 /** An address as the platform will store it, so the preview does not lie. */
 export function handleFrom(text: string): string {
   return text
@@ -226,6 +236,3 @@ export function handleFrom(text: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
-
-export const isBlank = (html: string): boolean =>
-  plainText(html) === '' && !/<(img|iframe|hr|table|video)\b/i.test(html);

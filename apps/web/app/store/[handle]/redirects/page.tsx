@@ -11,7 +11,7 @@ import {
   type RedirectDto,
   type StaleRedirectDto,
 } from '../../../../components/RedirectList';
-import { apiFetch, refusal, withSearch } from '../../../../lib/api';
+import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 export default async function RedirectsPage({
@@ -36,7 +36,7 @@ export default async function RedirectsPage({
      * same question the moment one of them changed.
      */
     const response = await apiFetch<RedirectDto[]>(
-      withSearch('/storefront/url-redirects', query),
+      withSearch('/storefront/url-redirects', withTotal(query)),
     );
 
     /**

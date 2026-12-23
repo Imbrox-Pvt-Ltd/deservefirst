@@ -107,6 +107,12 @@ const cellStyle = {
   verticalAlign: 'middle' as const,
 };
 
+/**
+ * The widest one value may be, so a long title or an address with no spaces
+ * wraps instead of pushing the columns after it off the card.
+ */
+const VALUE_WIDTH = 240;
+
 export function IndexTable({
   resourceName,
   itemCount,
@@ -358,16 +364,23 @@ export interface IndexTableCellProps {
 }
 
 function Cell({ alignment, asHeader, children }: IndexTableCellProps) {
-  const style = { ...cellStyle, textAlign: alignment === 'end' ? ('end' as const) : ('start' as const) };
+  const atEnd = alignment === 'end';
+  const style = { ...cellStyle, textAlign: atEnd ? ('end' as const) : ('start' as const) };
+  // On an element inside the cell: a table cell does not have to obey max-width.
+  const value = (
+    <div style={{ maxWidth: VALUE_WIDTH, overflowWrap: 'break-word', marginInlineStart: atEnd ? 'auto' : undefined }}>
+      {children}
+    </div>
+  );
 
   // `scope="row"` makes a screen reader repeat the product's name as you move
   // across its row, instead of reading bare values with no subject.
   return asHeader ? (
     <th scope="row" style={{ ...style, fontWeight: 500 }}>
-      {children}
+      {value}
     </th>
   ) : (
-    <td style={style}>{children}</td>
+    <td style={style}>{value}</td>
   );
 }
 

@@ -28,7 +28,6 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
     return (
       <ThemeLibrary
         handle={handle}
-        locale={session?.locale ?? 'en'}
         themes={response.data.themes}
         privacy={
           <PrivateStoreBanner

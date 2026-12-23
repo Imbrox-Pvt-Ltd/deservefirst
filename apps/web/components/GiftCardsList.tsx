@@ -47,6 +47,7 @@ import {
 
 import { adjustGiftCardBalance, issueGiftCard, setGiftCardDisabled } from '../app/actions/gift-cards';
 import { formatMoney } from '../lib/types';
+import { useCalendarDate } from './StoreTime';
 
 export interface GiftCardDto {
   readonly id: string;
@@ -286,6 +287,7 @@ function GiftCardRow({
   readonly act: (run: () => Promise<{ ok: boolean; error?: string }>) => void;
 }) {
   const t = useTranslate();
+  const day = useCalendarDate();
   const [balance, setBalance] = useState((card.balanceMinor / 100).toFixed(2));
 
   const dirty = Math.round(Number(balance) * 100) !== card.balanceMinor;
@@ -307,7 +309,7 @@ function GiftCardRow({
       {card.expiresAt || card.note ? (
         <Text as="span" tone="subdued" variant="bodySm">
           {card.expiresAt
-            ? t('giftCards.expiresOn', { date: new Date(card.expiresAt).toLocaleDateString() })
+            ? t('giftCards.expiresOn', { date: day(card.expiresAt) })
             : ''}
           {card.expiresAt && card.note ? ' · ' : ''}
           {card.note ?? ''}

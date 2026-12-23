@@ -16,6 +16,8 @@ import { Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui'
 
 import type { ContentResult } from '../../lib/content-admin';
 import { attempt } from '../../lib/content-attempt';
+import type { MenuLinkKind } from '../../lib/menu-items-to';
+import { MenuItemsTo } from './MenuItemsTo';
 import { useRefusalText, type Refusal } from './SaveFrame';
 import { contentWasEdited } from './use-fresh-list';
 
@@ -23,6 +25,7 @@ export function ConfirmDelete({
   open,
   title,
   body,
+  linked,
   run,
   onClose,
   onDone,
@@ -31,6 +34,8 @@ export function ConfirmDelete({
   open: boolean;
   title: string;
   body: string;
+  /** What is being deleted, so the question can name the menus that lead to it. */
+  linked?: { readonly target: MenuLinkKind; readonly id: string | undefined };
   run(): Promise<ContentResult<unknown>>;
   onClose(): void;
   onDone(): void;
@@ -78,6 +83,7 @@ export function ConfirmDelete({
           ) : null}
         </div>
         {refusal && remedy ? remedy(refusal) : <Text as="p">{body}</Text>}
+        {open && linked?.id ? <MenuItemsTo target={linked.target} ids={[linked.id]} /> : null}
       </BlockStack>
     </Modal>
   );

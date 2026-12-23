@@ -17,6 +17,7 @@ import {
   assertDefinitionValid,
   assertEntryValid,
   assertPageHandleAvailable,
+  assertHasContentToShow,
   assertPageValid,
   ContentInvariantError,
   entryDisplayName,
@@ -47,11 +48,11 @@ const page = (overrides = {}) => ({
   ...overrides,
 });
 
-test('a published page needs content and a date', () => {
+test('a published page needs a date, and only a draft can do without content', () => {
   assert.doesNotThrow(() => assertPageValid(page()));
   assert.throws(
-    () => assertPageValid(page({ status: 'published', body: '  ', publishedAt: new Date() })),
-    /a published page needs content/,
+    () => assertHasContentToShow({ body: '  ', hasImage: false, visibility: 'visible' }, null),
+    /add some content/,
   );
   assert.throws(
     () => assertPageValid(page({ status: 'published', publishedAt: null })),

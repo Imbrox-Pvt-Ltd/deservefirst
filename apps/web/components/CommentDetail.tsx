@@ -26,6 +26,7 @@ import { useState, useTransition } from 'react';
 
 import { moderateComment } from '../app/actions/comments';
 import { COMMENT_TONE, type CommentAction, type CommentDetailDto, type CommentStatus } from '../lib/comments';
+import { useStoreTime } from './StoreTime';
 
 /** There is no way back from approved to not approved: spam or delete it. */
 const OPEN_ACTIONS: Record<CommentStatus, readonly ('approve' | 'spam' | 'not_spam')[]> = {
@@ -50,12 +51,10 @@ function doneMessage(action: CommentAction, status: CommentStatus): string {
 export function CommentDetail({
   handle,
   comment,
-  locale,
   canManage,
 }: {
   handle: string;
   comment: CommentDetailDto;
-  locale: string;
   canManage: boolean;
 }) {
   const t = useTranslate();
@@ -67,10 +66,7 @@ export function CommentDetail({
 
   const list = `/store/${handle}/content/comments`;
   const statusLabel = (value: string) => enumLabel(t, 'comments.status', value);
-  const when = (value: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
-      new Date(value),
-    );
+  const when = useStoreTime();
 
   const run = (action: CommentAction) =>
     startTransition(async () => {
@@ -107,7 +103,7 @@ export function CommentDetail({
             <Text as="p" tone="subdued">
               {t('comments.author.withEmail', { name: comment.authorName, email: comment.authorEmail })}
               {' · '}
-              {when(comment.createdAt)}
+              {when(comment.createdAt, { withTime: true })}
             </Text>
             <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{comment.body}</div>
             {canManage ? (

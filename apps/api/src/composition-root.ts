@@ -499,7 +499,9 @@ export interface Platform {
   readonly sessionSecret: string;
   storesFor(
     userId: string,
-  ): Promise<readonly { id: string; handle: string; name: string; status: string }[]>;
+  ): Promise<
+    readonly { id: string; handle: string; name: string; status: string; timeZone: string }[]
+  >;
   readonly products: ProductRepositoryImpl;
   /** Built per request: the service is scoped to whichever store is active. */
   productServiceFor(storeId: string): ProductService;
@@ -3059,6 +3061,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           name: membership.store.name,
           // So the admin can say a store is suspended instead of rendering one.
           status: membership.store.status,
+          // The clock its schedules and dates are in. Whoever works here needs
+          // it, with or without the right to change the store's settings.
+          timeZone: membership.store.timeZone,
         }));
     },
 
