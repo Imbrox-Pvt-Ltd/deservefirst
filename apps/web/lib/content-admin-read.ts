@@ -42,7 +42,9 @@ export async function staffAuthors(): Promise<readonly PostAuthor[]> {
 
 export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tags', []);
 
-export const allBlogs = () => orElse<readonly BlogRecord[]>('/content/blogs?limit=250', []);
+/** The store's first blog first, which is where a new post goes, here and in the API. */
+export const allBlogs = () =>
+  orElse<readonly BlogRecord[]>('/content/blogs?limit=250&order=createdAt+asc', []);
 
 /** A fresh signed link to one record as it was last saved. Throws the refusal. */
 export async function previewUrl(kind: 'pages' | 'blog_posts', id: string): Promise<string> {

@@ -90,3 +90,17 @@ test('once only, not for a long wait, not without being told when, and never a w
   assert.deepEqual(await tries('PATCH', 429, '1'), [1]);
   assert.deepEqual(await tries('POST', 503, '1'), [1]);
 });
+
+test('a new post is offered the store’s first blog, as the API would choose', async () => {
+  const { BlogPostEditor } = source('components/BlogPostEditor.tsx');
+  const { all, element, mount } = await import('./mount.mjs');
+  const { allBlogs } = source('lib/content-admin-read.ts');
+  const blogs = [{ id: 'b1', title: 'News' }, { id: 'b2', title: 'Notes' }];
+  api(({ path }) => (/order=createdAt(\+|%20)asc/.test(path) ? blogs : [...blogs].reverse()));
+  const leave = await mount(element(BlogPostEditor, {
+    handle: 'shop', post: null, seo: null, blogs: await allBlogs(), authors: [], tags: [], templates: [], revisions: [],
+    clock: { timeZone: 'UTC', locale: 'en' }, rights: { manage: true, publish: true },
+  }));
+  assert.equal(all('Select', (props) => props.label === 'cms.blog.label')[0].value, 'b1');
+  await leave();
+});
