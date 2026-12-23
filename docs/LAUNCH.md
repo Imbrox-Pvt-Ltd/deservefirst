@@ -106,6 +106,10 @@ GRANT ALL ON blog_restore.* TO 'blog'@'127.0.0.1';
 (On a server with MySQL the programs are called `mysql` and `mysqldump`; with
 MariaDB, `mariadb` and `mariadb-dump`. Use the pair you have, in step 10 too.)
 
+The API keeps up to 50 connections to it: 10 of its own and 10 for each of the
+four threads that make pages. That fits the usual limit of 151. If yours allows
+fewer, set `DF_RENDER_THREADS=2`, which makes it 30.
+
 *See:* `mariadb -h 127.0.0.1 -u blog -p blog` asks for the password and opens.
 
 ## 5. The settings
