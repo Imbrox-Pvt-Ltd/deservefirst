@@ -48,8 +48,9 @@ const SECTIONS: NavSection[] = [
   {
     id: 'primary',
     label: null,
-    items: OPERATOR_DESTINATIONS.map(({ id, labelKey, path, permission }) => ({
+    items: OPERATOR_DESTINATIONS.map(({ id, icon, labelKey, path, permission }) => ({
       id,
+      icon,
       label: labelKey,
       labelKey,
       path,

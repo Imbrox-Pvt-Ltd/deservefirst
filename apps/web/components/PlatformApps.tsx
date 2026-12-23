@@ -53,7 +53,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
   const suspendingApp = apps.find((app) => app.id === suspending);
 
   return (
-    <Page title={t('nav.partner.apps')}>
+    <Page title={t('nav.section.apps')}>
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title={t('state.actionFailed')}>

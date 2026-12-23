@@ -47,6 +47,7 @@ interface PlatformStoreRow {
   readonly id: string;
   readonly name: string;
   readonly handle: string;
+  readonly organizationName: string | null;
 }
 
 function search(query: string, after: string | null): string {
@@ -122,7 +123,12 @@ export async function findPlatformStores(
     );
     return {
       ok: true,
-      stores: data.map(({ id, name, handle }) => ({ storeId: id, name, handle })),
+      stores: data.map(({ id, name, handle, organizationName }) => ({
+        storeId: id,
+        name,
+        handle,
+        organizationName,
+      })),
       after: nextPage(meta),
     };
   } catch (error) {

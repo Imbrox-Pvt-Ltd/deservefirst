@@ -88,20 +88,22 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
             />
 
             <BlockStack gap="100">
-              {shown.slice(0, 60).map((operation) => (
-                <InlineStack
-                  key={`${operation.method} ${operation.path}`}
-                  gap="200"
-                  blockAlign="center"
-                >
-                  <Button variant="tertiary" onClick={() => choose(operation)}>
-                    {operation.method} {operation.path}
-                  </Button>
-                  {operation.permission ? (
-                    <Badge>{operation.permission}</Badge>
-                  ) : null}
-                </InlineStack>
-              ))}
+              <ul className="df-oprows df-oprows--close" aria-label={t('explorer.field.area')}>
+                {shown.slice(0, 60).map((operation) => (
+                  <li key={`${operation.method} ${operation.path}`} className="df-oprow">
+                    <div>
+                      <Button variant="tertiary" onClick={() => choose(operation)}>
+                        {operation.method} {operation.path}
+                      </Button>
+                    </div>
+                    {operation.permission ? (
+                      <div>
+                        <Badge>{operation.permission}</Badge>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
               {shown.length > 60 ? (
                 <Text as="p" tone="subdued" variant="bodySm">
                   {t('explorer.truncated', { shown: 60, total: shown.length })}
