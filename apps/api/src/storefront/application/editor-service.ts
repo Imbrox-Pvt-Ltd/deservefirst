@@ -194,6 +194,20 @@ export interface DraftStore {
 export interface EditorSession {
   readonly themeId: string;
   readonly source: ThemeSource;
+  /**
+   * The version a file has before anybody edits it.
+   *
+   * It moves with the theme's own files, so a tab opened before somebody else
+   * saved holds a number that no longer matches. Restarting at one after every
+   * save would let that tab write over what it has never seen.
+   */
+  readonly baseVersion?: number;
+}
+
+/** A theme version as the number its unedited files answer to. */
+export function baseVersionOf(versionRef: string): number {
+  const digits = /^v_([0-9a-f]{7})/.exec(versionRef)?.[1];
+  return digits === undefined ? 1 : parseInt(digits, 16) + 1;
 }
 
 export class EditorService {
@@ -225,7 +239,7 @@ export class EditorService {
       throw new EditorError('not_found', `${templatePath} does not exist in this theme`);
     }
 
-    return { templatePath, ...openDocument(templatePath, source), version: 1 };
+    return { templatePath, ...openDocument(templatePath, source), version: session.baseVersion ?? 1 };
   }
 
   /**
@@ -256,7 +270,7 @@ export class EditorService {
     if (documentKindOf(base) !== 'template' || !base.startsWith(`templates/${input.type}.`)) {
       throw new EditorError('invalid', 'A template can only be based on one of the same kind.');
     }
-    const document = { ...(await this.open(session, base)), templatePath, version: 1 };
+    const document = { ...(await this.open(session, base)), templatePath, version: session.baseVersion ?? 1 };
     await this.drafts.write(session.themeId, document);
     return document;
   }

@@ -7,7 +7,7 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
-import { ThemeLibraryError, type ThemeLibraryService } from '../application';
+import { ThemeLibraryError, baseVersionOf, type ThemeLibraryService } from '../application';
 import {
   EditorError,
   PublishError,
@@ -114,7 +114,8 @@ export function themeLibraryController(services: ThemeLibraryServices): ModuleCo
       handle: (request) =>
         answer(async () => {
           const saved = await services.save(request.storeId, String(request.body.themeId ?? ''));
-          return { saved: true, versionRef: saved.versionRef };
+          // What an open editor now holds, so its next edit is not a conflict.
+          return { saved: true, documentVersion: baseVersionOf(saved.versionRef) };
         }),
     },
     {

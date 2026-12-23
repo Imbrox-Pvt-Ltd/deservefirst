@@ -178,11 +178,11 @@ for (const name of ['blog-theme', 'seed-theme']) {
     ];
     /** Numbers, dates, ids, choices from a list, and the theme's own words. */
     const FIXED = [
-      /^routes\.\w+$/, /^(forloop\.index|level|id|success|serif|sans|section\.id|variant\.id|comment\.id|part\.title)$/,
+      /^routes\.\w+$/, /^(forloop\.index|level|id|success|serif|sans|section\.id|comment\.created_at|variant\.id|comment\.id|part\.title)$/,
       /^(cart\.item_count|item\.quantity|search\.results_count|shop\.(products|collections)_count|shop\.currency)$/,
       /^(product\.price|cart\.total_price|item\.(final_)?line_price)( \| money)?$/, /^template\.name$/,
       /^request\.locale \| default: 'en'$/, /^language\.iso_code$/, /^heading \| default: 'h3'$/, /^block\.settings\.level$/,
-      /^settings\.(text_size|page_width|color_\w+) \| default: /, /^(date|'now') \| date: '[^']*'$/,
+      /^settings\.(text_size|page_width|color_\w+) \| default: /, /^(date|'now'|comment\.created_at) \| date: '[^']*'$/,
       /^'[\w.]+' \| (t|asset_url)$/, /^'[\w.]+' \| t: (count|page|day): ?[\w. ,:]+$/,
     ];
     const ESCAPED = /\| (escape|escape_once|handle|url_encode( \| replace: '\+', '%20')?)$/;
@@ -223,7 +223,7 @@ test('menus and comments print names as text, escaped once', async () => {
 
   // One name as a visitor wrote it, one the way the comments module hands it over.
   const comments = await engine.renderFile('sections/article-comments.liquid', {
-    article: { comments_enabled: true, comments: [
+    article: { comments_enabled: true, comments_count: 2, comments: [
       { id: '1', author: evil('reader'), content: '<p>Hi</p>' },
       { id: '2', author: 'O&#39;Brien', content: '<p>Hi</p>' },
     ] },

@@ -112,6 +112,43 @@ export function themeSettingsSchema(source: string | null): SectionSchema {
   return { name: 'theme', settings };
 }
 
+// --- the template list --------------------------------------------------------
+
+/** The kinds of page, in the order a merchant is offered them. */
+const TEMPLATE_ORDER = [
+  'index', 'product', 'collection', 'list-collections', 'gift_card', 'page', 'cart', 'blog',
+  'article', 'search', 'password', '404',
+];
+
+/** Kinds that only mean something while a module is on. The rest always do. */
+export const TEMPLATE_MODULES: Readonly<Record<string, string>> = {
+  product: 'catalog',
+  collection: 'catalog',
+  'list-collections': 'catalog',
+  cart: 'checkout',
+  gift_card: 'gift-cards',
+};
+
+/** A theme's page templates in that order, alternates after their default. */
+export function templatesInOrder(
+  paths: Iterable<string>,
+  offered: (type: string) => boolean = () => true,
+): readonly string[] {
+  const typeOf = (path: string) => /^templates\/(?:customers\/)?([\w-]+)\./.exec(path)?.[1] ?? '';
+  const rank = (path: string) => {
+    const at = TEMPLATE_ORDER.indexOf(typeOf(path));
+    return at === -1 ? TEMPLATE_ORDER.length : at;
+  };
+  return [...paths]
+    .filter((path) => path.startsWith('templates/') && offered(typeOf(path)))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        Number(suffixOf(a) !== null) - Number(suffixOf(b) !== null) ||
+        a.localeCompare(b),
+    );
+}
+
 // --- alternate templates ----------------------------------------------------
 
 /** The kinds of record that may choose between templates. */
