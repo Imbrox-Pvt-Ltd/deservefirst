@@ -10,7 +10,10 @@
  */
 
 import assert from 'node:assert/strict';
+import { rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 
 import { S3StorageProvider } from '../../../../dist/modules/files/infrastructure/s3-storage.provider.js';
@@ -69,9 +72,12 @@ before(async () => {
 
     if (failWith) return response.writeHead(failWith).end('<Error>secret-bucket-detail</Error>');
     if (request.headers.authorization !== expected) return response.writeHead(403).end();
+    if (request.method === 'HEAD') return response.writeHead(objects.has(url.pathname) ? 200 : 404, { 'content-length': objects.get(url.pathname)?.length ?? 0 }).end();
     if (request.method === 'PUT') { objects.set(url.pathname, body); return response.writeHead(200).end(); }
     if (request.method === 'DELETE') { objects.delete(url.pathname); return response.writeHead(204).end(); }
     const found = objects.get(url.pathname);
+    const [, from, to] = /bytes=(\d+)-(\d+)/.exec(request.headers.range ?? '') ?? [];
+    if (found && from) return response.writeHead(206).end(found.subarray(Number(from), Number(to) + 1));
     return found ? response.writeHead(200).end(found) : response.writeHead(404).end();
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -94,6 +100,26 @@ test('an object goes in, comes back, is replaced and is removed', async () => {
   assert.equal(await s3.get('store-b', 'files/x.png'), null);
   await s3.delete('store-a', 'files/x.png');
   assert.equal(await s3.get('store-a', 'files/x.png'), null);
+});
+
+test('a file on disk goes up with its length and signature, and comes back in part', async () => {
+  const s3 = new S3StorageProvider(config);
+  const path = join(tmpdir(), `df-s3-${process.pid}`);
+  const body = Buffer.alloc(300_000, 'abc');
+  await writeFile(path, body);
+  try {
+    const file = { path, size: body.length, sha256: sha256Hex(body) };
+    await s3.putFile('store-a', 'files/v.mp4', file, 'video/mp4');
+    assert.equal(requests.at(-1).headers['content-length'], '300000');
+    assert.equal(await s3.sizeOf('store-a', 'files/v.mp4'), 300_000);
+    assert.equal(await s3.sizeOf('store-a', 'files/none.mp4'), null);
+    const part = await s3.read('store-a', 'files/v.mp4', { start: 1, end: 3 });
+    assert.equal(String(Buffer.concat(await part.toArray())), 'bca');
+    assert.equal(await s3.read('store-a', 'files/none.mp4', { start: 0, end: 1 }), null);
+    await assert.rejects(s3.putFile('store-a', 'files/v.mp4', { ...file, sha256: sha256Hex('other') }, 'video/mp4'), /403/);
+  } finally {
+    await rm(path, { force: true });
+  }
 });
 
 test('the wrong secret is refused by the server, so the signature is really checked', async () => {

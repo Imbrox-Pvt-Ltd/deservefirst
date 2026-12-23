@@ -7,16 +7,24 @@
  * Layer: web/lib.
  */
 
-import { settingsPaths, storePaths } from '@deservefirst/contracts';
+import {
+  availableModuleIds,
+  settingsPaths,
+  storePaths,
+  type StoreModuleAccess,
+} from '@deservefirst/contracts';
 
 import type { FileDto } from './types';
 
-export type UsageKind = 'post' | 'page' | 'policy' | 'product' | 'collection' | 'theme' | 'other';
+export const USAGE_KINDS = [
+  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'other',
+] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export interface FileUsageDto {
   readonly kind: UsageKind;
   readonly id: string;
-  /** The blog a post is in. */
+  /** What the address needs besides the id: an entry's definition. */
   readonly parentId: string | null;
   readonly title: string;
 }
@@ -34,6 +42,7 @@ export interface FilePageDto {
 
 export interface FileLimitsDto {
   readonly maxBytes: number;
+  readonly maxVideoBytes: number;
   readonly types: readonly string[];
   readonly resizesImages: boolean;
   readonly usedBytes: number;
@@ -73,6 +82,22 @@ export const SIZES = {
 export const KINDS = ['image', 'video', 'document'] as const;
 export const SORTS = ['newest', 'oldest', 'name', 'name-desc', 'largest', 'smallest'] as const;
 export const USED_IN = ['any', 'none', 'post', 'page', 'product', 'collection', 'theme'] as const;
+
+/** Whose content each choice is about. The rest are the library's own. */
+const USED_IN_MODULE: Readonly<Record<string, string>> = {
+  post: 'content',
+  page: 'content',
+  product: 'catalog',
+  collection: 'catalog',
+  theme: 'storefront',
+};
+
+/** The places worth asking about: a store without products is not offered them. */
+export function usedInChoices(access: readonly StoreModuleAccess[]): readonly (typeof USED_IN)[number][] {
+  const available = availableModuleIds(access);
+  return USED_IN.filter((value) => !USED_IN_MODULE[value] || available.has(USED_IN_MODULE[value]));
+}
+
 export const ALTS = ['present', 'missing'] as const;
 
 export interface LibraryView {
@@ -131,17 +156,49 @@ export function apiSearchOf(view: LibraryView, pageSize?: number): string {
   return search.toString();
 }
 
+/**
+ * Why this file is not worth sending, or null. The server decides from the
+ * bytes; this only saves somebody the wait.
+ */
+export function sizeRefusal(
+  file: { readonly size: number; readonly type: string },
+  limits: Pick<FileLimitsDto, 'maxBytes' | 'maxVideoBytes'>,
+): Omit<MediaFailure, 'ok'> | null {
+  const limit = file.type.startsWith('video/') ? limits.maxVideoBytes : limits.maxBytes;
+  if (file.size <= limit) return null;
+  return { error: '', reason: 'files.error.tooLarge', params: { megabytes: Math.floor(limit / MB) } };
+}
+
+/** Which form a counted word takes. French treats 0 and 1.5 as one; English only 1. */
+export function pluralOf(count: number, locale: string): 'one' | 'many' {
+  return new Intl.PluralRules(locale, { maximumFractionDigits: 1 }).select(count) === 'one' ? 'one' : 'many';
+}
+
+const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+
+function measured(bytes: number): { readonly value: number; readonly unit: (typeof UNITS)[number]; readonly digits: number } {
+  const step = bytes < 1024 ? 0 : bytes < MB ? 1 : bytes < 1024 * MB ? 2 : 3;
+  const digits = step >= 2 ? 1 : 0;
+  return { value: Number((bytes / 1024 ** step).toFixed(digits)), unit: UNITS[step]!, digits };
+}
+
 /** A size in the reader's own units: "1.2 MB" in English, "1,2 Mo" in French. */
 export function sizeText(bytes: number, locale: string): string {
-  const [value, unit] =
-    bytes < 1024 ? [bytes, 'byte'] : bytes < MB ? [bytes / 1024, 'kilobyte'] : [bytes / MB, 'megabyte'];
+  const { value, unit, digits } = measured(bytes);
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
     unitDisplay: unit === 'byte' ? 'long' : 'short',
-    maximumFractionDigits: unit === 'megabyte' ? 1 : 0,
-  }).format(value);
+    maximumFractionDigits: digits,
+  })
+    .format(value)
+    // Browsers and the server disagree about which space French puts here, and
+    // a page that differs by one character is drawn twice.
+    .replace(/\s/g, '\u00a0');
 }
+
+/** The form of a word that agrees with a size as it is written. */
+export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(bytes).value, locale);
 
 /** Formats a browser draws that the server can also make a smaller copy of. */
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
@@ -166,7 +223,13 @@ export function isAccepted(mimeType: string, accept: string | undefined): boolea
 export function usagePath(handle: string, usage: FileUsageDto): string | null {
   switch (usage.kind) {
     case 'post':
-      return usage.parentId ? storePaths.blogPost(handle, usage.parentId, usage.id) : null;
+      return storePaths.article(handle, usage.id);
+    case 'blog':
+      return storePaths.blog(handle, usage.id);
+    case 'metaobject':
+      return usage.parentId ? storePaths.metaobjectEntry(handle, usage.parentId, usage.id) : null;
+    case 'preferences':
+      return storePaths.preferences(handle);
     case 'page':
       return storePaths.page(handle, usage.id);
     case 'policy':

@@ -2,15 +2,23 @@
  * Files · application/file-delivery.ts
  * Answering a public request for a file's bytes, sized if it asks to be.
  *
- * Anonymous and hot, so the original is served without the database: the key
- * says the type and the bytes say the version. Only a crop reads a row, for the
- * point the merchant chose, and only when one is about to be made.
+ * Anonymous and hot, so a picture is served without the database: the key says
+ * the type and the bytes say the version. A row is read for a crop's focal
+ * point, for a video, and for an address nothing is stored under.
+ *
+ * That last one keeps old links alive. The id in an address is the file; the
+ * name after it is decoration, and a file kept under another name is served
+ * from there.
+ *
+ * Video is passed through a piece at a time and never held.
  *
  * Making copies is bounded in three ways, because anybody may ask: two at a
  * time, a short queue behind them, and a fixed amount of memory for finished
  * ones. Past the queue the original is served — larger than asked for, and
  * still the right picture. Layer: application.
  */
+
+import type { Readable } from 'node:stream';
 
 import type { StoreId } from '@deservefirst/contracts';
 
@@ -19,12 +27,14 @@ import {
   assertObjectPath,
   contentTypeOf,
   isResizable,
+  isVideo,
   rangeOf,
   servingHeaders,
   variantFrom,
   versionOf,
   type FocalPoint,
   type ImageVariant,
+  type StoredFile,
   type VariantFormat,
 } from '../domain';
 import type { ImageEngine } from './ports';
@@ -46,7 +56,7 @@ export interface DeliveryRequest {
 export interface Delivery {
   readonly status: 200 | 206 | 304 | 404 | 416 | 503;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: Buffer | null;
+  readonly body: Buffer | Readable | null;
 }
 
 interface Copy {
@@ -64,7 +74,8 @@ export class FileDelivery {
   constructor(
     private readonly storage: StorageProvider,
     private readonly engine: ImageEngine | null,
-    private readonly focalPointOf: (storeId: string, key: string) => Promise<FocalPoint | null>,
+    /** The file an address names, by the id in it. */
+    private readonly fileAt: (storeId: string, key: string) => Promise<StoredFile | null>,
     private readonly gate: ServingGate,
   ) {}
 
@@ -85,14 +96,23 @@ export class FileDelivery {
       };
     }
 
-    const original = await this.storage.get(request.storeId as StoreId, request.key);
+    if (isVideo(contentTypeOf(request.key))) return this.video(request);
+
+    let key = request.key;
+    let original = await this.storage.get(request.storeId as StoreId, key);
     if (!original) {
-      // Briefly, so a deleted file that returns under a CDN is not gone for a year.
-      return { status: 404, headers: { 'Cache-Control': 'public, max-age=30' }, body: null };
+      const file = await this.fileAt(request.storeId, key);
+      // Never read whole, whatever extension the address was given.
+      if (file && isVideo(file.mimeType)) return this.video(request);
+      if (file && file.storageKey !== key) {
+        key = file.storageKey;
+        original = await this.storage.get(request.storeId as StoreId, key);
+      }
     }
+    if (!original) return NOT_HERE;
 
     const version = versionOf(original);
-    const originalType = contentTypeOf(request.key);
+    const originalType = contentTypeOf(key);
     let body = original;
     let contentType = originalType;
     let variantTag: string | undefined;
@@ -122,7 +142,7 @@ export class FileDelivery {
 
     const headers = {
       ...servingHeaders({
-        key: request.key,
+        key,
         contentType,
         version,
         requestedVersion: request.query.get('v'),
@@ -131,10 +151,7 @@ export class FileDelivery {
       }),
       ...extra,
     };
-    const validator = headers.ETag!;
-    if ((request.ifNoneMatch ?? '').split(',').some((tag) => tag.trim().replace(/^W\//, '') === validator)) {
-      return { status: 304, headers, body: null };
-    }
+    if (alreadyHeld(request, headers)) return { status: 304, headers, body: null };
 
     const range = rangeOf(request.range, body.byteLength);
     if (range === 'invalid') {
@@ -150,6 +167,42 @@ export class FileDelivery {
     return { status: 200, headers, body };
   }
 
+  /** The row says the version, because hashing a video for every request would be reading it. */
+  private async video(request: DeliveryRequest): Promise<Delivery> {
+    const storeId = request.storeId as StoreId;
+    const file = await this.fileAt(storeId, request.key);
+    const size = file ? await this.storage.sizeOf(storeId, file.storageKey) : null;
+    if (!file || size === null) return NOT_HERE;
+
+    const headers = servingHeaders({
+      key: file.storageKey,
+      contentType: contentTypeOf(file.storageKey),
+      version: file.contentVersion ?? `size-${size}`,
+      requestedVersion: request.query.get('v'),
+      // Mid-replacement the row and the bytes can disagree for a moment, and an
+      // answer from that moment must not be kept for a year.
+      revalidate: size !== file.sizeBytes,
+    });
+    if (alreadyHeld(request, headers)) return { status: 304, headers, body: null };
+
+    const range = rangeOf(request.range, size);
+    if (range === 'invalid') {
+      return { status: 416, headers: { 'Content-Range': `bytes */${size}` }, body: null };
+    }
+    const { start, end } = range ?? { start: 0, end: size - 1 };
+    const body = await this.storage.read(storeId, file.storageKey, { start, end });
+    if (!body) return NOT_HERE;
+    return {
+      status: range ? 206 : 200,
+      headers: {
+        ...headers,
+        'Content-Length': String(end - start + 1),
+        ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
+      },
+      body,
+    };
+  }
+
   private async copy(
     request: DeliveryRequest,
     original: Buffer,
@@ -158,7 +211,7 @@ export class FileDelivery {
     variant: ImageVariant & { readonly format: VariantFormat },
   ): Promise<Copy | null> {
     const focal = usesFocalPoint(variant)
-      ? await this.focalPointOf(request.storeId, request.key).catch(() => null)
+      ? ((await this.fileAt(request.storeId, request.key).catch(() => null))?.focalPoint ?? null)
       : null;
     const id = [request.storeId, request.key, version, tag, focal ? `${focal.x}.${focal.y}` : ''].join('|');
 
@@ -211,6 +264,12 @@ export class FileDelivery {
     }
   }
 }
+
+/** Briefly, so a deleted file that returns under a CDN is not gone for a year. */
+const NOT_HERE: Delivery = { status: 404, headers: { 'Cache-Control': 'public, max-age=30' }, body: null };
+
+const alreadyHeld = (request: DeliveryRequest, headers: Readonly<Record<string, string>>): boolean =>
+  (request.ifNoneMatch ?? '').split(',').some((tag) => tag.trim().replace(/^W\//, '') === headers.ETag);
 
 /** A centred crop to a fixed box: the merchant's point is the centre of it. */
 const usesFocalPoint = (variant: ImageVariant): boolean =>

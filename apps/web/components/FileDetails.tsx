@@ -5,9 +5,8 @@
  * One file, large: its picture, name, alt text, focal point, address and the
  * places it is used.
  *
- * Renaming changes the address, so a rename of a file in use is held at a
- * warning that lists those places until it is confirmed. Replacing keeps the
- * address, so it needs no such question.
+ * Neither renaming nor replacing changes the address, so every place that shows
+ * the file goes on showing it and neither has to be confirmed.
  * Layer: web.
  */
 
@@ -26,7 +25,16 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fileDetail, saveFileDetails, setFilesStatus } from '../app/actions/media-library';
-import { failureText, isPicture, isRaster, sizeText, type FileDetailDto, type MediaFailure } from '../lib/media';
+import {
+  failureText,
+  isPicture,
+  isRaster,
+  sizeRefusal,
+  sizeText,
+  type FileDetailDto,
+  type FileLimitsDto,
+  type MediaFailure,
+} from '../lib/media';
 import { uploadFileBytes } from '../lib/upload-file';
 import { CopyLink } from './CopyLink';
 import { UploadButton, UsageList } from './FileParts';
@@ -39,7 +47,7 @@ export function FileDetails({
   id,
   locale,
   canManage,
-  canSetFocalPoint,
+  limits,
   onClose,
   onChanged,
   onDelete,
@@ -48,8 +56,7 @@ export function FileDetails({
   readonly id: string;
   readonly locale: string;
   readonly canManage: boolean;
-  /** False when the server cannot crop, so a focal point would do nothing. */
-  readonly canSetFocalPoint: boolean;
+  readonly limits: FileLimitsDto;
   readonly onClose: () => void;
   readonly onChanged: () => void;
   readonly onDelete: (id: string) => void;
@@ -61,9 +68,10 @@ export function FileDetails({
   const [alt, setAlt] = useState('');
   const [focal, setFocal] = useState<Point | null>(null);
   const [busy, setBusy] = useState<'saving' | 'replacing' | 'status' | null>(null);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<'rename' | 'discard' | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const turn = useRef(0);
   const load = useCallback(async () => {
@@ -88,8 +96,7 @@ export function FileDetails({
 
   const save = async () => {
     if (!file) return;
-    if (renamed && file.usedIn.length > 0 && asking !== 'rename') return setAsking('rename');
-    setAsking(null);
+    setAsking(false);
     setBusy('saving');
     setError(null);
     const result = await saveFileDetails(handle, file.id, {
@@ -107,12 +114,16 @@ export function FileDetails({
 
   const replace = async (chosen: File | undefined) => {
     if (!file || !chosen) return;
+    const refused = sizeRefusal(chosen, limits);
+    if (refused) return setError(failureText(t, refused));
     setBusy('replacing');
+    setProgress(0);
     setError(null);
     const result = await uploadFileBytes({
       handle,
       file: chosen,
       replaces: { id: file.id, version: file.version },
+      onProgress: setProgress,
     });
     setBusy(null);
     if (!result.ok) return fail(result);
@@ -131,22 +142,23 @@ export function FileDetails({
     onClose();
   };
 
-  const picking = canManage && canSetFocalPoint && file !== null && isRaster(file.mimeType);
+  // A server that cannot crop would do nothing with a focal point.
+  const picking = canManage && limits.resizesImages && file !== null && isRaster(file.mimeType);
 
   return (
     <Modal
       open
       size="large"
       title={file?.name ?? t('files.details')}
-      onClose={() => (dirty && asking !== 'discard' ? setAsking('discard') : onClose())}
+      onClose={() => (dirty && !asking ? setAsking(true) : onClose())}
       secondaryAction={{
-        content: asking === 'discard' ? t('files.discard') : t('files.close'),
-        onAction: () => (dirty && asking !== 'discard' ? setAsking('discard') : onClose()),
+        content: asking ? t('files.discard') : t('files.close'),
+        onAction: () => (dirty && !asking ? setAsking(true) : onClose()),
       }}
       primaryAction={
         canManage
           ? {
-              content: asking === 'rename' ? t('files.rename.confirm') : t('files.save'),
+              content: t('files.save'),
               onAction: () => void save(),
               loading: busy === 'saving',
               disabled: !dirty || busy !== null || name.trim() === '',
@@ -157,13 +169,7 @@ export function FileDetails({
       <BlockStack gap="300">
         {error ? <Banner tone="critical">{error}</Banner> : null}
         {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
-        {asking === 'discard' && dirty ? <Banner tone="warning">{t('files.discard.body')}</Banner> : null}
-        {asking === 'rename' && file ? (
-          <Banner tone="warning" title={t('files.rename.title')}>
-            {t('files.rename.body')}
-            <UsageList handle={handle} usedIn={file.usedIn} />
-          </Banner>
-        ) : null}
+        {asking && dirty ? <Banner tone="warning">{t('files.discard.body')}</Banner> : null}
 
         {file === null ? (
           error ? null : (
@@ -206,7 +212,7 @@ export function FileDetails({
                       multiple={false}
                       accept={file.mimeType}
                       disabled={busy !== null || dirty}
-                      label={busy === 'replacing' ? t('files.replacing') : t('files.replace')}
+                      label={busy === 'replacing' ? `${t('files.replacing')} ${Math.round(progress * 100)}%` : t('files.replace')}
                       onFiles={(files) => void replace(files[0])}
                     />
                   ) : null}
@@ -224,10 +230,7 @@ export function FileDetails({
                 <TextField
                   label={t('files.name')}
                   value={name}
-                  onChange={(value) => {
-                    setName(value);
-                    setAsking(null);
-                  }}
+                  onChange={setName}
                   maxLength={255}
                   readOnly={!canManage}
                   helpText={t('files.name.help')}

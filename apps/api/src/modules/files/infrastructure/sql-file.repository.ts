@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { Query, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import type { FileFilter, FileStatus, FocalPoint, StoredFile } from '../domain';
+import { fileIdOfKey, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -31,19 +31,18 @@ export interface NewFileRow {
   readonly contentVersion: string;
 }
 
-/** What an edit may change. A new key means the bytes have already moved. */
+/** What an edit may change. Never the key: the address is for good. */
 export interface FileChanges {
   readonly name?: string;
   readonly alt?: string;
   readonly focalPoint?: FocalPoint | null;
-  readonly storageKey?: string;
   readonly contents?: Pick<NewFileRow, 'sizeBytes' | 'width' | 'height' | 'contentVersion'>;
 }
 
 /** The library's filter, plus what the usage question narrowed it to. */
 export interface FileQuery extends FileFilter {
-  /** Keys to keep, or to leave out — the answer to "used in". */
-  readonly keys?: { readonly in: readonly string[] } | { readonly notIn: readonly string[] };
+  /** Files to keep, or to leave out — the answer to "used in". */
+  readonly ids?: { readonly in: readonly string[] } | { readonly notIn: readonly string[] };
   readonly limit?: number;
   readonly offset?: number;
 }
@@ -148,11 +147,11 @@ export class SqlFileRepository {
       query.whereCondition(or(contains('name', term), contains('alt', term)));
     }
 
-    if (options.keys) {
-      const wanted = 'in' in options.keys;
-      const keys = 'in' in options.keys ? options.keys.in : options.keys.notIn;
-      if (keys.length > 0) {
-        const listed = inList(col('storage_key'), keys);
+    if (options.ids) {
+      const wanted = 'in' in options.ids;
+      const ids = 'in' in options.ids ? options.ids.in : options.ids.notIn;
+      if (ids.length > 0) {
+        const listed = inList(col('id'), ids);
         query.whereCondition(wanted ? listed : not(listed));
       } else if (wanted) {
         query.whereCondition(never());
@@ -167,7 +166,13 @@ export class SqlFileRepository {
     return Number(row?.total ?? 0);
   }
 
-  async getByKey(key: string): Promise<StoredFile | null> {
+  /**
+   * The file an address names. By the id in it, because a file renamed before
+   * addresses were permanent is kept under another name than the one asked for.
+   */
+  async getByAddress(key: string): Promise<StoredFile | null> {
+    const id = fileIdOfKey(key);
+    if (id) return this.get(id);
     const row = await this.files().where('storage_key', key).whereNull('deleted_at').first();
     return row ? this.toFile(row) : null;
   }
@@ -219,9 +224,6 @@ export class SqlFileRepository {
         ...(changes.focalPoint === undefined
           ? {}
           : { focal_x: changes.focalPoint?.x ?? null, focal_y: changes.focalPoint?.y ?? null }),
-        ...(changes.storageKey === undefined
-          ? {}
-          : { storage_key: changes.storageKey, handle: changes.storageKey }),
         ...(changes.contents === undefined
           ? {}
           : {

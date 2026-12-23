@@ -853,11 +853,14 @@ export class BlogPostService {
     input: { readonly fileId: string; readonly alt?: string | null },
     held: PostImage | null = null,
   ): Promise<PostImage> {
-    // Saving a post must not fail because its picture was archived since.
-    if (held && held.fileId === input.fileId) {
-      return { ...held, alt: input.alt === undefined ? held.alt : (input.alt ?? '').trim() };
-    }
     const file = input.fileId ? await this.extras.imageOf?.(input.fileId) : null;
+    // Asked for again even when it is the same file: what the post holds is a
+    // copy of its address and size, and both may have moved on. Kept as it was
+    // only when the library no longer has it, so the post can still be saved.
+    if (held && held.fileId === input.fileId) {
+      const alt = input.alt === undefined ? held.alt : (input.alt ?? '').trim();
+      return file ? { fileId: held.fileId, url: file.url, alt, width: file.width, height: file.height } : { ...held, alt };
+    }
     if (!file) {
       throw new ContentInvariantError(
         'image',

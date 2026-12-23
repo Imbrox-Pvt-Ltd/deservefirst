@@ -419,6 +419,8 @@ export interface StorefrontOptions {
    * the result, not a page from thirty seconds ago.
    */
   readonly pageCache?: PageCache;
+  /** The same text, with each file address naming the bytes the file has now. */
+  readonly currentFiles?: (storeId: string, text: string) => Promise<string>;
   /** Seconds a cached page stays usable. */
   readonly pageCacheTtlSeconds?: number;
   /**
@@ -1471,7 +1473,13 @@ export class StorefrontHandler {
     return squeezed;
   }
 
-  private async serve(
+  private async serve(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
+    const response = await this.answer(store, input);
+    if (typeof response.body !== 'string' || !this.options.currentFiles) return response;
+    return { ...response, body: await this.options.currentFiles(store.storeId, response.body) };
+  }
+
+  private async answer(
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
