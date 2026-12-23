@@ -942,6 +942,10 @@ export const EN: Catalogue = {
   'kit.saveBar.unsaved': 'Unsaved changes',
   'kit.save': 'Save',
   'kit.discard': 'Discard',
+  'kit.discard.title': 'Discard your changes?',
+  'kit.discard.body': 'Everything you changed since the last save will be lost.',
+  'kit.discard.confirm': 'Discard changes',
+  'kit.discard.keep': 'Keep editing',
   'kit.back': 'Back',
   // Named for what pressing it DOES, and it changes with the state.
   'kit.password.show': 'Show password',

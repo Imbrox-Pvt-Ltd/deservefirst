@@ -148,7 +148,12 @@ const standIns = {
 };
 
 const load = Module._load;
-Module._load = (request, ...rest) => standIns[request] ?? load(request, ...rest);
+/** A part of the kit can be mounted too: its neighbours are then the stand-ins. */
+const besideKit = (request, parent) =>
+  parent?.filename?.includes('/packages/ui/src/') && /^\.\.?\/(?!.*system\/)/.test(request);
+Module._load = (request, parent, ...rest) =>
+  standIns[request] ??
+  (besideKit(request, parent) ? standIns['@deservefirst/ui'] : load(request, parent, ...rest));
 for (const extension of ['.ts', '.tsx']) {
   Module._extensions[extension] = (module, filename) => {
     const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
