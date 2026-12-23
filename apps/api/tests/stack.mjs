@@ -100,8 +100,10 @@ function migratedTables() {
  * `suffix` gives a suite a schema to itself. A suite that BOOTS the platform
  * needs one: booting re-syncs every system role, which rewrites the roles
  * another suite is asserting on in the same moment.
+ *
+ * `empty` gives it one with nothing in it, for a suite that makes the tables.
  */
-export async function worktreeDatabase(suffix = '') {
+export async function worktreeDatabase(suffix = '', { empty = false } = {}) {
   const explicit = trimmed(process.env.DF_TEST_DATABASE_URL);
   if (explicit && suffix === '') return explicit;
 
@@ -117,10 +119,12 @@ export async function worktreeDatabase(suffix = '') {
   // about to create. `mysql` always exists and needs no privileges to open.
   const admin = await createMysqlPool(urlWithDatabase(server, 'mysql'));
   try {
+    if (empty) await dropWorktreeDatabase(suffix);
     await admin.query(`CREATE DATABASE IF NOT EXISTS \`${schema}\` CHARACTER SET utf8mb4`);
   } finally {
     await admin.end();
   }
+  if (empty) return target;
 
   /**
    * Provisioned when a table is missing, not on the strength of a flag.
