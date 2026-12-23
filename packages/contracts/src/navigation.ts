@@ -487,8 +487,8 @@ export function describeNavigation(
 ): DescribedNavSection[] {
   const available = (item: Omit<NavItem, 'children'>): boolean =>
     availableModules === undefined ||
-    !item.modules ||
-    item.modules.some((id) => availableModules.has(id));
+    // A row no module claims and nobody has built is not something a store has.
+    (item.modules?.some((id) => availableModules.has(id)) ?? !item.unavailable);
 
   // `children` is destructured out rather than spread: the source type carries
   // plain children and the result carries described ones, so spreading the

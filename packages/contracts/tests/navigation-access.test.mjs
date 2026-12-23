@@ -13,6 +13,7 @@ import {
   availableModuleIds,
   composeNavigation,
   coreNavigation,
+  describeNavigation,
   unavailableScreen,
 } from '../dist/index.js';
 
@@ -94,4 +95,9 @@ test('settings rows a blog-only store cannot use are owned by a module', () => {
   const owned = SETTINGS_NAV.filter((entry) => entry.modules).map((entry) => entry.id);
   for (const id of ['payments', 'checkout', 'shipping', 'taxes', 'locations']) assert.ok(owned.includes(id), id);
   assert.ok(!owned.includes('general'));
+});
+
+test('the described rail says which core rows the store has', () => {
+  const rows = describeNavigation('acme', GRANTS, new Set(['content'])).flatMap((section) => section.items);
+  assert.deepEqual(rows.filter((entry) => entry.available).map((entry) => entry.id), ['home', 'content', 'online-store']);
 });
