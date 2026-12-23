@@ -33,7 +33,7 @@ export const MARK_TAGS: Readonly<Record<Mark, readonly string[]>> = {
   underline: ['U'],
 };
 export type InlineStyle = 'color' | 'background-color';
-export type BlockTag = 'p' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'pre';
+export type BlockTag = 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'pre';
 export type Alignment = 'left' | 'center' | 'right' | 'justify';
 export type ListTag = 'ul' | 'ol';
 
@@ -673,7 +673,7 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
   return withBracket(root, cleared, ({ start, end }) => {
     const content = parse(root, html);
     for (const child of childrenOf(content)) {
-      if (isText(child) && child.data.trim() === '' && content.querySelector('p,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,div,hr')) {
+      if (isText(child) && child.data.trim() === '' && content.querySelector('p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,div,hr')) {
         child.remove();
       }
     }
@@ -856,7 +856,7 @@ export function readState(root: HTMLElement, range: Range): EditorState {
   }
 
   const block = closestBlock(node, root);
-  const plain = closest(node, root, ['P', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE']);
+  const plain = closest(node, root, ['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE']);
   const anchor = closest(node, root, ['A']);
   const list = closest(node, root, LISTS);
   const align = block?.style.textAlign ?? '';

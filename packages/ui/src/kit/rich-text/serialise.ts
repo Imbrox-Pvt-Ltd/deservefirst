@@ -59,6 +59,8 @@ export function fromEditable(root: HTMLElement): string {
  */
 export function stripBrowserStyles(root: HTMLElement): void {
   for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style]'))) {
+    // A picture's style is its layout, which this editor wrote.
+    if (element.tagName === 'IMG') continue;
     const foreign = Array.from(element.style).some(
       (property) => !['color', 'background-color', 'text-align'].includes(property),
     );

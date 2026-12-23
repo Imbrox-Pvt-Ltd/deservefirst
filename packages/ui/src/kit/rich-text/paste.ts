@@ -124,12 +124,6 @@ export function cleanPastedHtml(source: string): PasteResult {
     next.append(...Array.from(element.childNodes));
     element.replaceWith(next);
   }
-  // The page or post title is the one first-level heading on the storefront.
-  for (const heading of Array.from(body.querySelectorAll('h1'))) {
-    const next = page.createElement('h2');
-    next.append(...Array.from(heading.childNodes));
-    heading.replaceWith(next);
-  }
   for (const element of Array.from(body.querySelectorAll('div,section,article,main,header,footer,figure,figcaption')).reverse()) {
     if (element.querySelector(BLOCKS) || (element.textContent ?? '').trim() === '') {
       unwrap(element);
@@ -157,7 +151,7 @@ export function cleanPastedHtml(source: string): PasteResult {
     const text = texts.currentNode as Text;
     if (!text.parentElement?.closest('pre')) text.data = text.data.replace(/[\r\n\t ]+/g, ' ');
   }
-  for (const paragraph of Array.from(body.querySelectorAll('p,h2,h3,h4,h5,h6'))) {
+  for (const paragraph of Array.from(body.querySelectorAll('p,h1,h2,h3,h4,h5,h6'))) {
     if ((paragraph.textContent ?? '').trim() === '' && !paragraph.querySelector('img')) paragraph.remove();
   }
   body.normalize();

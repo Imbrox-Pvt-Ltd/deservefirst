@@ -13,11 +13,14 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { sanitiseRichText, videoEmbedFrom } from '@deservefirst/contracts';
+import {
+  IMAGE_SPACING_MAX, sanitiseRichText, videoEmbedFrom, type ImageLayout,
+} from '@deservefirst/contracts';
 
 import { useTranslate } from '../../i18n/provider';
 import { Checkbox } from '../Checkbox';
 import { Modal, type ModalAction } from '../Modal';
+import { Select } from '../Select';
 import { BlockStack } from '../Stack';
 import { TextField } from '../TextField';
 import type { LinkValue } from './dom';
@@ -187,6 +190,7 @@ export function TableDialog({
 export interface ImageDetails {
   readonly alt: string;
   readonly width: string;
+  readonly layout: ImageLayout;
 }
 
 export function ImageDialog({
@@ -200,14 +204,33 @@ export function ImageDialog({
   const t = useTranslate();
   const [alt, setAlt] = useState(initial.alt);
   const [width, setWidth] = useState(initial.width);
-  const valid = width.trim() === '' || /^[1-9]\d{0,3}$/.test(width.trim());
+  const [align, setAlign] = useState(initial.layout.align ?? '');
+  const [wrap, setWrap] = useState(initial.layout.wrap);
+  const [spacing, setSpacing] = useState(initial.layout.spacing === 0 ? '' : String(initial.layout.spacing));
+  const widthValid = width.trim() === '' || /^[1-9]\d{0,3}$/.test(width.trim());
+  const spacingValid = /^\d{0,3}$/.test(spacing.trim()) && Number(spacing.trim()) <= IMAGE_SPACING_MAX;
+  const valid = widthValid && spacingValid;
+  // Text can only flow beside a picture that stands to one side.
+  const canWrap = align === 'left' || align === 'right';
+  const submit = () => {
+    if (!valid) return;
+    onSubmit({
+      alt: alt.trim(),
+      width: width.trim(),
+      layout: {
+        align: (align || null) as ImageLayout['align'],
+        wrap: canWrap && wrap,
+        spacing: Number(spacing.trim()),
+      },
+    });
+  };
   return (
     <Ask
       title={t('richtext.image.edit')} onClose={onClose}
       primary={{
         content: t('richtext.apply'),
         disabled: !valid,
-        onAction: () => (valid ? onSubmit({ alt: alt.trim(), width: width.trim() }) : undefined),
+        onAction: submit,
       }}
       secondary={{ content: t('richtext.image.remove'), onAction: onRemove }}
     >
@@ -218,7 +241,23 @@ export function ImageDialog({
       <TextField
         label={t('richtext.image.width')} value={width} onChange={setWidth} inputMode="numeric"
         autoComplete="off" helpText={t('richtext.image.width.help')}
-        error={valid ? undefined : t('richtext.image.width.invalid')}
+        error={widthValid ? undefined : t('richtext.image.width.invalid')}
+      />
+      <TextField
+        label={t('richtext.image.spacing')} value={spacing} onChange={setSpacing} inputMode="numeric"
+        autoComplete="off" helpText={t('richtext.image.spacing.help')}
+        error={spacingValid ? undefined : t('richtext.image.spacing.invalid', { max: IMAGE_SPACING_MAX })}
+      />
+      <Select
+        label={t('richtext.image.align')} value={align} onChange={(next) => setAlign(next as typeof align)}
+        options={(['', 'left', 'center', 'right'] as const).map((value) => ({
+          value,
+          label: t(`richtext.image.align.${value || 'none'}`),
+        }))}
+      />
+      <Checkbox
+        label={t('richtext.image.wrap')} checked={canWrap && wrap} disabled={!canWrap} onChange={setWrap}
+        helpText={canWrap ? undefined : t('richtext.image.wrap.help')}
       />
     </Ask>
   );

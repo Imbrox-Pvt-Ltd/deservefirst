@@ -41,7 +41,7 @@ export interface ToolbarProps {
   readonly onTable: (edit: TableEdit) => void;
 }
 
-const BLOCK_OPTIONS: readonly BlockTag[] = ['p', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'];
+const BLOCK_OPTIONS: readonly BlockTag[] = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'];
 const ALIGNMENTS: readonly Alignment[] = ['left', 'center', 'right', 'justify'];
 const TABLE_EDITS: readonly TableEdit[] = [
   'rowAfter', 'columnAfter', 'rowDelete', 'columnDelete', 'tableDelete',

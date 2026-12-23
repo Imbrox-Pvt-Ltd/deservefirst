@@ -36,6 +36,7 @@ export const FR: Catalogue = {
   'richtext.placeholder': 'Écrivez votre texte…',
   'richtext.style': 'Style de texte',
   'richtext.style.p': 'Paragraphe',
+  'richtext.style.h1': 'Titre 1',
   'richtext.style.h2': 'Titre 2',
   'richtext.style.h3': 'Titre 3',
   'richtext.style.h4': 'Titre 4',

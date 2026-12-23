@@ -22,7 +22,7 @@ import {
   type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react';
 
-import { sanitiseRichText } from '@deservefirst/contracts';
+import { imageStyleFor, readImageLayout, sanitiseRichText } from '@deservefirst/contracts';
 
 import { useTranslate } from '../i18n/provider';
 import { BlockStack } from './Stack';
@@ -422,7 +422,7 @@ export function RichTextEditor({
         action();
       };
       if (altKey) {
-        const digit = /^Digit([02-6])$/.exec(code)?.[1];
+        const digit = /^Digit([0-6])$/.exec(code)?.[1];
         if (digit) run(() => edit((bracket) => setBlock(bracket, (digit === '0' ? 'p' : `h${digit}`) as BlockTag)));
         return;
       }
@@ -719,11 +719,18 @@ export function RichTextEditor({
         : null}
       {dialog === 'image-details' && image.current ? (
         <ImageDialog
-          initial={{ alt: image.current.alt, width: image.current.getAttribute('width') ?? '' }}
+          initial={{
+            alt: image.current.alt,
+            width: image.current.getAttribute('width') ?? '',
+            layout: readImageLayout(image.current.getAttribute('style') ?? ''),
+          }}
           onClose={closeDialog}
-          onSubmit={({ alt, width }) => {
+          onSubmit={({ alt, width, layout }) => {
             const node = image.current;
             node?.setAttribute('alt', alt);
+            const style = imageStyleFor(layout);
+            if (style === '') node?.removeAttribute('style');
+            else node?.setAttribute('style', style);
             if (width !== (node?.getAttribute('width') ?? '')) {
               if (width === '') node?.removeAttribute('width');
               else node?.setAttribute('width', width);
