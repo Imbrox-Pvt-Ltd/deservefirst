@@ -35,6 +35,8 @@ export const NEVER_ON_A_SHARED_PAGE: Readonly<Record<string, string>> = {
   content_references: 'worked out from a record, whose own write is the news',
   content_imports: 'an import’s progress; the entries it writes are the news',
   content_import_rows: 'what an import did, kept so it can be undone',
+  content_index_runs: 'how far an index is built; no page prints it',
+  content_address_moves: 'how far a move is; the redirects it writes are the news',
   theme_drafts: 'unsaved edits, shown only in a preview, which is never kept',
   contact_messages: 'read by the merchant only',
   requests: 'one visitor\u2019s cart or quote; a page showing one is never kept',
