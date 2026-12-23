@@ -19,14 +19,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
-import { ROOT, apiBaseUrl, skipNote, worktreeDatabase } from './stack.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { ROOT, skipNote } from './stack.mjs';
 
-const WANTED = apiBaseUrl() !== null && Boolean(process.env.DATABASE_URL);
 let BASE = null;
 let DATABASE = null;
 let api = null;
@@ -95,65 +93,22 @@ async function releaseTo(moduleId, ...stores) {
   ok(await release(moduleId, 'selected'));
 }
 
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const probe = createServer().once('error', reject);
-    probe.listen(0, () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
-
-/** The API as it is deployed, not the composition root: `main` is half the wiring. */
-async function startApi() {
-  DATABASE = await worktreeDatabase('_release');
-  const { seed } = await import(join(ROOT, 'tools/platform-cli/src/seed.mjs'));
-  await seed(ROOT, { url: DATABASE });
-
-  const port = await freePort();
-  let output = '';
-  api = spawn(process.execPath, [join(ROOT, 'apps/api/dist/main.js')], {
-    cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: DATABASE, API_PORT: String(port), DF_STOREFRONT_PORT: String(port) },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  for (const stream of [api.stdout, api.stderr]) {
-    stream.on('data', (chunk) => { output = `${output}${chunk}`.slice(-4000); });
-  }
-  const url = `http://127.0.0.1:${port}`;
-  for (const deadline = Date.now() + 60_000; ; await new Promise((r) => setTimeout(r, 250))) {
-    if (api.exitCode !== null || Date.now() > deadline) throw new Error(`The API did not start:\n${output}`);
-    if (await fetch(`${url}/health`).then((response) => response.ok, () => false)) break;
-  }
-  BASE = url;
-}
-
-async function stopApi() {
-  if (!api || api.exitCode !== null) return;
-  const gone = new Promise((resolve) => api.once('exit', resolve));
-  api.kill();
-  // Asked first. A test run must end even when the answer is slow.
-  const force = setTimeout(() => api.kill('SIGKILL'), 10_000);
-  await gone;
-  clearTimeout(force);
-}
-
-// Whatever ends this process takes the API with it.
-process.once('exit', () => api?.kill('SIGKILL'));
-after(stopApi);
+after(() => api?.stop());
 
 before(async () => {
-  if (!WANTED) {
-    console.log(skipNote('running API', 'API_TEST_URL and DATABASE_URL'));
+  if (!OWN_API_WANTED) {
+    console.log(skipNote('running API', OWN_API_NEEDS));
     return;
   }
-  await startApi();
+  api = await startOwnApi('_release');
+  BASE = api.url;
+  DATABASE = api.database;
   operator = await signIn('operator@deservefirst.test');
   us = await signIn('dev@acme.test', US);
   india = await signIn('dev@acme.test', IN);
 });
 
-const suite = (name, body) => describe(name, { skip: !WANTED }, body);
+const suite = (name, body) => describe(name, { skip: !OWN_API_WANTED }, body);
 
 suite('a module release over HTTP', () => {
   beforeEach(reset);

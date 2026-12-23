@@ -7,6 +7,7 @@
  * Layer: transport.
  */
 
+import { discardRest } from './core/http';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -63,7 +64,6 @@ import { partnerPermissionsFor, sentenceFor } from './auth/domain';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
-import { contentTypeOf } from './modules/files/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -297,6 +297,20 @@ async function start(): Promise<void> {
       done(null, fields);
     },
   );
+
+  /**
+   * A file sent as the request itself, for the routes that declared they take
+   * one. Handed on unread: permission is checked before a byte is accepted.
+   * Everywhere else it stays the unsupported type it always was.
+   */
+  app.addContentTypeParser('application/octet-stream', (request, payload, done) => {
+    if ((request.routeOptions.config as { streams?: boolean }).streams === true) return done(null, payload);
+    done(Object.assign(new Error('This address does not take a file.'), { status: 415, code: 'validation_failed' }));
+  });
+  // Whatever refused it, an upload not read to its end must not block the connection.
+  app.addHook('onSend', async (request) => {
+    if (request.headers['content-type'] === 'application/octet-stream') discardRest(request.raw);
+  });
 
   /**
    * Establishes the request context (§5.6) from the SESSION, and only from the
@@ -3054,27 +3068,23 @@ async function start(): Promise<void> {
    * one — and that the store id is part of the path the provider resolves
    * under, so a key from one store cannot address another's object even if
    * somebody rewrote the URL. The provider itself refuses any path that climbs
-   * out of the store's own directory.
+   * out of the store's own directory. What the bytes may do once they arrive is
+   * decided by the headers they carry (`files/domain/serving.ts`).
    *
    * In production this route is what a CDN sits in front of; `STORAGE_PUBLIC_URL`
    * is how the URLs stop pointing here.
    */
   app.get('/files/:storeId/*', async (request, reply) => {
-    const { storeId } = request.params as { storeId: string };
-    const key = (request.params as Record<string, string>)['*'] ?? '';
-
-    const body = await platform.storage.provider.get(storeId as StoreId, key);
-    if (!body) return reply.status(404).send({ error: 'Not found' });
-
-    return reply
-      // Immutable because the bytes never change: an upload gets a new id, so
-      // a URL that resolved once resolves to the same thing forever.
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
-      .header('Content-Type', contentTypeOf(key))
-      // Stops a browser from deciding an uploaded .txt is really HTML and
-      // running it on our origin.
-      .header('X-Content-Type-Options', 'nosniff')
-      .send(body);
+    const params = request.params as Record<string, string>;
+    const answer = await platform.storage.delivery.deliver({
+      storeId: params.storeId ?? '',
+      key: params['*'] ?? '',
+      query: new URL(request.url, 'http://internal').searchParams,
+      accept: request.headers.accept,
+      ifNoneMatch: request.headers['if-none-match'],
+      range: request.headers.range,
+    });
+    return reply.status(answer.status).headers(answer.headers).send(answer.body ?? undefined);
   });
 
   /**
@@ -3985,7 +3995,8 @@ async function start(): Promise<void> {
         return withRequestContext(context, async () => {
           const payload = await route.handle({
             params: (request.params ?? {}) as Record<string, string>,
-            body: (request.body ?? {}) as Record<string, unknown>,
+            body: (route.streams ? {} : (request.body ?? {})) as Record<string, unknown>,
+            ...(route.streams ? { stream: (request.body ?? []) as AsyncIterable<Buffer> } : {}),
             query: new URL(request.url, 'http://internal').searchParams,
             context,
             storeId: context.storeId as StoreId,
@@ -4003,7 +4014,10 @@ async function start(): Promise<void> {
 
       // Only a route that says it receives a file gets a larger body; the
       // rest keep Fastify's own default, which is the point of asking.
-      const options = route.bodyLimit ? { bodyLimit: route.bodyLimit } : {};
+      const options = {
+        ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
+        ...(route.streams ? { config: { streams: true } } : {}),
+      };
 
       switch (route.method) {
         case 'GET':

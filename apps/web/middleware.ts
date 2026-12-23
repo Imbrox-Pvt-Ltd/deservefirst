@@ -118,6 +118,9 @@ export const config = {
    * Matching broadly and deciding in code keeps the list of protected prefixes
    * in one readable place; a matcher clever enough to encode them would be a
    * second source of truth written in a pattern language.
+   *
+   * `uploads/` is out because the framework keeps only the first ten megabytes
+   * of a body middleware has seen. That route makes its own session check.
    */
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|brand/|assets/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|brand/|assets/|uploads/).*)'],
 };

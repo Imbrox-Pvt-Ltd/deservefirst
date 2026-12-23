@@ -15,3 +15,4 @@ export * from './seo-routes';
 export * from './translation-routes';
 
 export * from './store-header';
+export * from './discard-rest';

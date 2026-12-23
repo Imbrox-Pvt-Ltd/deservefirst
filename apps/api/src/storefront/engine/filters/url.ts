@@ -76,7 +76,8 @@ function imageUrl(base: string, value: unknown, named: Readonly<Record<string, u
   }
 
   const query = params.toString();
-  return query === '' ? url : `${url}?${query}`;
+  // A stored file's address already carries its version.
+  return query === '' ? url : `${url}${url.includes('?') ? '&' : '?'}${query}`;
 }
 
 export const urlFilters: FilterGroup = {
