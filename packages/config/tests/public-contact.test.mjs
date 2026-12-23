@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { publicContact } from '../dist/index.js';
+import { publicContact, storeAddress } from '../dist/index.js';
 
 test('nothing set means no link, not an example of one', () => {
   assert.deepEqual(publicContact({}), { site: null, support: null });
@@ -28,4 +28,10 @@ test('what cannot be a link is left out', () => {
   for (const support of ['help', '@notes.test', 'a@b@c.test', 'a b@c.test', 'help@anything.example', '"><b>@c.test']) {
     assert.equal(publicContact({ DF_SUPPORT_EMAIL: support }).support, null, support);
   }
+});
+
+test('a store’s address follows the configured host, and is never the example', () => {
+  assert.equal(storeAddress('journal', { DF_STOREFRONT_HOST: 'Shops.test' }), 'journal.shops.test');
+  assert.equal(storeAddress('journal', { DF_STOREFRONT_HOST: 'localhost', DF_STOREFRONT_PORT: '6107' }), 'journal.localhost:6107');
+  assert.equal(storeAddress('journal', {}), null);
 });

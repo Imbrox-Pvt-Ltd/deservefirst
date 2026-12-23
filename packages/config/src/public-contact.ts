@@ -1,6 +1,7 @@
 /**
  * Config · public-contact.ts
- * Where a stranger may be sent: the operator's own site and support address.
+ * Where a person may be sent: the operator's own site and support address, and
+ * the address every store has from the start.
  *
  * `branding` holds examples until somebody replaces them, and an example is a
  * link that cannot work. So each is null unless it was set, here or there, and
@@ -41,4 +42,16 @@ export function publicContact(env: Env): PublicContact {
     site: publicSite(env.DF_PUBLIC_SITE_URL) ?? publicSite(`https://${branding.domains.marketing}`),
     support: supportAddress(env.DF_SUPPORT_EMAIL) ?? supportAddress(branding.supportEmail),
   };
+}
+
+/**
+ * A store's own address as a person types it, or null while the operator has
+ * not said where stores live. The admin and the API must be given the same
+ * settings: the API is what answers there.
+ */
+export function storeAddress(handle: string, env: Env): string | null {
+  const host = (env.DF_STOREFRONT_HOST?.trim() || branding.domains.storefront).toLowerCase();
+  if (isExample(host)) return null;
+  const port = env.DF_STOREFRONT_PORT?.trim();
+  return `${handle}.${host}${port ? `:${port}` : ''}`;
 }

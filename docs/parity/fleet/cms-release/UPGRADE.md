@@ -181,6 +181,16 @@ the API. A machine used for development now has to say so: `run dev` does.
   admin then receives. The admin checks the origin of every write, so this is a
   second wall and not the only one. Stores still share a domain with each other
   and can set cookies there, unless you add it to the Public Suffix List.
+- **The addresses people are shown.** Until these are set, nothing is shown in
+  their place. Give the API and the admin the same values; `P doctor` warns
+  about each one that is missing.
+  - `DF_STOREFRONT_HOST` is also the address under Settings and Settings, Domains.
+  - `DF_PUBLIC_SITE_URL=https://example.com` is your own site, linked from the
+    page of an address with no store.
+  - `DF_SUPPORT_EMAIL=help@example.com` is who that page, and the one in place of
+    a suspended store's admin, say to write to.
+  - `DF_DOMAIN_CNAME` and `DF_DOMAIN_IPV4` are what somebody connecting their own
+    domain is told to point it at.
 - **The admin's address.** Set `WEB_PUBLIC_URL` to the admin as a browser
   reaches it. A write from a page at any other address is refused. If saving
   fails, look for `Refused a POST` in the admin's log.
