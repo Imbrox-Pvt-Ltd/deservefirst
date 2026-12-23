@@ -47,6 +47,7 @@
   {%- if request.page_type == 'article' and article.image %}
   <meta property="og:image" content="{{ article.image | image_url: width: 1200 | escape }}">
   {%- endif %}
+  <link rel="icon" href="{% if settings.favicon != blank %}{{ settings.favicon | image_url: width: 96 | escape }}{% else %}data:,{% endif %}">
   <meta name="theme-color" content="{{ settings.color_background | default: '#ffffff' | escape }}">
   {% render 'theme-styles' %}
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">

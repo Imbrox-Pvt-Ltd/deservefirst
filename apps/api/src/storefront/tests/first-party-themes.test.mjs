@@ -110,3 +110,24 @@ test('a comment that is too long is told so, in both languages', async () => {
   assert.match((await send('/blogs/news/december-15/comments', '')).html, /Comment: Write a comment before posting\./);
   assert.match((await send('/fr/blogs/news/december-15/comments', 'x'.repeat(5001))).html, /Commentaire\s: Utilisez 5000 caractères au maximum\./);
 });
+
+test('a refused message to the site keeps the name that was typed', async () => {
+  const { post } = siteOn('blog-theme');
+  const { status, html } = await post('/contact', {
+    form_type: 'contact', name: 'Ana <b>', email: 'nope', body: 'Hello', return_to: '/pages/contact',
+  });
+  assert.equal(status, 422);
+  assert.match(html, /name="name"[^>]*value="Ana &lt;b&gt;"/);
+});
+
+test('Folio says how big a picture is, leaves direction to the text, and asks for no missing icon', async () => {
+  const { get } = siteOn('blog-theme');
+  for (const path of ['/blogs/news', '/blogs/news/december-15']) {
+    const { html } = await get(path);
+    assert.match(html, /<img[^>]*width="1600"[^>]*height="1000"/, path);
+    assert.match(html, /<h[12][^>]*dir="auto"/, path);
+    assert.match(html, /<link rel="icon" href="data:,">/, path);
+    // Without the script the menu must already be open.
+    assert.match(html, /<details class="site-nav" data-site-nav open>/, path);
+  }
+});

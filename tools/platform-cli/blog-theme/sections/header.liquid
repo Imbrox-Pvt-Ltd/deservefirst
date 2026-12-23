@@ -13,7 +13,7 @@
       {%- endif -%}
     </a>
   </p>
-  <details class="site-nav" data-site-nav>
+  <details class="site-nav" data-site-nav open>
     <summary class="site-nav__toggle">{{ 'general.menu.toggle' | t }}</summary>
     <nav aria-label="{{ 'general.menu.main' | t }}">
       {% render 'site-menu', menu: section.settings.menu, blog: section.settings.blog, id: 'header' %}

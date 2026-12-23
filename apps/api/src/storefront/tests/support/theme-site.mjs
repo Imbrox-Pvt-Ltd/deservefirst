@@ -69,7 +69,7 @@ export function siteOn(theme, { posts = POSTS, blogs = [blog], shop = {}, data =
         withRequestContext(storefrontContext('store_1'), () => sql.adjacentArticles(blogId, id)),
       tagsOfBlog: () => ['Workshop'],
       policies: async () => ({}),
-      image: (id) => (id === 'i' ? { id, url: 'https://cdn.test/a.jpg', alt: 'A bench', width: 1600, height: 1000 } : null),
+      image: (id) => (id === 'i' ? { id, src: 'https://cdn.test/a.jpg', alt: 'A bench', width: 1600, height: 1000 } : null),
       redirects: async () => [],
       search: async () => ({ products: [], collections: [], pages: [], articles: posts, queries: [] }),
       ...data,

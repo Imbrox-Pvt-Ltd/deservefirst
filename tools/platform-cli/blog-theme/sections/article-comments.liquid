@@ -13,7 +13,7 @@
     {%- for comment in article.comments %}
     <li id="comment-{{ comment.id }}">
       <p class="comments__meta"><strong>{{ comment.author | escape_once }}</strong> {% render 'date', date: comment.created_at %}</p>
-      <div class="rte">{{ comment.content }}</div>
+      <div class="rte" dir="auto">{{ comment.content }}</div>
     </li>
     {%- endfor %}
   </ol>

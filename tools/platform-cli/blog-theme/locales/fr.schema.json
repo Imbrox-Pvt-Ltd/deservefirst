@@ -98,6 +98,9 @@
     "body_font": "Police du texte",
     "text_size": "Taille du texte",
     "layout": "Mise en page",
-    "page_width": "Largeur de la page"
+    "page_width": "Largeur de la page",
+    "icon": "Icône du navigateur",
+    "favicon": "Image de l’icône",
+    "favicon_info": "Carrée, 96 pixels au minimum. Affichée dans l’onglet du navigateur."
   }
 }

@@ -98,6 +98,9 @@
     "body_font": "Body font",
     "text_size": "Text size",
     "layout": "Layout",
-    "page_width": "Page width"
+    "page_width": "Page width",
+    "icon": "Browser icon",
+    "favicon": "Icon image",
+    "favicon_info": "Square, at least 96 pixels. Shown in the browser tab."
   }
 }
