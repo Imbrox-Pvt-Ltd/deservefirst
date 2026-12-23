@@ -732,7 +732,6 @@ export const EN: Catalogue = {
   'state.import.drafts.many': 'Imported {count} products as drafts.',
   'state.email.invalid': 'Enter a valid email address.',
   'state.password.required': 'Enter your password.',
-  'state.password.tooShort': 'Your password must be at least {min} characters.',
   'state.password.mismatch': 'Those two passwords are not the same.',
   'state.code.sixDigits': 'Enter the six-digit code.',
   'state.code.recovery': 'Enter a recovery code.',
@@ -2490,8 +2489,6 @@ export const EN: Catalogue = {
     'That invitation is no longer waiting for an answer. Reload the page.',
   'organization.roles.error.heldInStores':
     'People hold this role in particular stores, so it cannot reach the whole organization. Create another role for that.',
-  'invitation.error.passwordWeak':
-    'That password is too easy to guess. Use at least 12 characters, and avoid common words and your email address.',
   'invitation.opens.stores':
     'You will be able to enter {stores} as: {role}.',
   'invitation.opens.organization':
@@ -3560,7 +3557,7 @@ export const EN: Catalogue = {
   'auth.field.password.confirm': 'Confirm password',
   'auth.field.password.new': 'New password',
   'auth.field.password.create': 'Create a password',
-  'auth.field.password.help': 'At least 12 characters, and not your email address.',
+  'auth.field.password.help': 'At least {min} characters, and not your email address.',
   'auth.field.firstName': 'First name',
   'auth.field.lastName': 'Last name',
   'auth.field.recovery': 'Recovery code',
@@ -4259,7 +4256,7 @@ export const EN: Catalogue = {
   'store.error.country': 'Choose the country this address is in.',
   'identity.error.email': 'Enter a valid email address.',
   'identity.error.emailTaken': 'That email already has an account. Log in instead.',
-  'identity.error.password': 'Use at least 12 characters, without a common password or your email address.',
+  'identity.error.password': 'Use at least {min} characters, without a common password or your email address.',
   'identity.error.handle': 'A store address holds 3 to 63 lowercase letters, digits and hyphens, and does not start or end with a hyphen.',
   'identity.error.handleTaken': 'That store address is not available. Try another.',
   'identity.error.noSuchStore': 'No store found at that address. Check it with the merchant and try again.',
@@ -4314,4 +4311,11 @@ export const EN: Catalogue = {
   'domains.disconnect.verified': 'Visitors who use this address will no longer reach your store. Its other addresses keep working.',
   'domains.disconnect.pending': 'This address does not lead to your store yet, so nothing changes for visitors.',
   'domains.disconnect.again': 'To connect it again, you will have to add a new DNS record.',
+
+  // --- why a password is refused ---
+  'password.error.tooShort': 'Your password must be at least {min} characters.',
+  'password.error.tooLong': 'Your password can be {max} characters at most.',
+  'password.error.common':
+    'That is one of the most used passwords, so it is the first one tried. Choose another: a few words together work well.',
+  'password.error.email': 'Your password cannot contain your email address.',
 };

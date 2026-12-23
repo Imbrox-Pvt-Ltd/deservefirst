@@ -16,6 +16,8 @@
  * Layer: domain.
  */
 
+import { passwordReason } from './credentials';
+
 /**
  * Keyed `field:detail`, matching how the rules are declared.
  *
@@ -26,7 +28,6 @@
 const SENTENCES: Readonly<Record<string, string>> = {
   'email:is not a valid address': 'Enter a valid email address.',
   'email:is already registered': 'That email already has an account. Log in instead.',
-  'password:is too short': 'Your password must be at least 8 characters.',
   'handle:is reserved': 'That store address is not available. Try another.',
   'handle:is not a valid store handle':
     'Store addresses can use lowercase letters, numbers and hyphens.',
@@ -70,7 +71,7 @@ export function sentenceFor(field: string, detail: string): string {
   if (exact) return exact;
 
   /**
-   * Password policy problems arrive joined with "; " from the policy checker,
+   * Password policy problems come from the policy checker in its own words,
    * so they never match a key. They are already written for a reader, and they
    * are the one case where the detail is worth showing.
    */
@@ -95,7 +96,7 @@ const REASONS: Readonly<Record<string, string>> = {
 export function reasonFor(field: string, detail: string): string {
   const exact = REASONS[`${field}:${detail}`];
   if (exact) return exact;
-  if (field === 'password') return 'identity.error.password';
+  if (field === 'password') return passwordReason(detail);
   if (field === 'handle') {
     return /is already taken$|is reserved/.test(detail)
       ? 'identity.error.handleTaken'

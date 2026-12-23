@@ -214,6 +214,36 @@ describe('email, reset and the developer mailbox', () => {
     assert.ok(sent.links[0]?.startsWith('http'), 'the confirmation must carry an absolute link');
   });
 
+  test('sign-up and reset refuse the same passwords, and say why', async (t) => {
+    if (!reachable) return t.skip();
+    const refused = [['elevenchars', 'tooShort'], ['password1234', 'common']];
+
+    const email = fresh();
+    const { data: flow } = await (await post('/auth/login', { email })).json();
+    for (const [password, why] of refused) {
+      const { errors } = await (await post('/auth/login', { rid: flow.rid, newPassword: password })).json();
+      assert.equal(errors[0]?.reason, `password.error.${why}`, `sign-up with ${password}`);
+    }
+    const created = await (
+      await post('/auth/login', { rid: flow.rid, newPassword: 'a-perfectly-fine-passphrase' })
+    ).json();
+    assert.deepEqual(created.errors, [], 'the same sign-up can still be finished');
+
+    await post('/auth/forgot-password', { email });
+    const mail = await (await get('/dev/mail?limit=5')).json();
+    if (mail.errors?.length) return t.skip('mailbox unavailable');
+    const link = mail.data.messages.find(
+      (message) => message.to.includes(email) && message.metadata.kind === 'password-reset',
+    ).links[0];
+    const token = new URL(link).searchParams.get('token');
+    for (const [password, why] of refused) {
+      const { errors } = await (await post('/auth/reset-password', { token, password })).json();
+      assert.equal(errors[0]?.reason, `password.error.${why}`, `reset with ${password}`);
+    }
+    const reset = await (await post('/auth/reset-password', { token, password: 'a-second-fine-passphrase' })).json();
+    assert.deepEqual(reset.errors, [], 'a refused password does not spend the link');
+  });
+
   test('a reset link works once and then does not', async (t) => {
     if (!reachable) return t.skip();
 

@@ -19,6 +19,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
+import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
 import { AuthShell, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { joinByInvitation, type InvitationOffer } from '../app/actions/auth';
@@ -57,8 +58,8 @@ export function AcceptInvitation({
 
   /**
    * Checked here as well as on the server, because this one cannot be checked
-   * on the server: the confirmation field never leaves the browser. The
-   * strength rules are the server's and are not duplicated.
+   * on the server: the confirmation field never leaves the browser. What a
+   * password must be is the server's rule, read from the same place.
    */
   const mismatch = needsPassword && confirm !== '' && password !== confirm;
 
@@ -67,6 +68,11 @@ export function AcceptInvitation({
       form.clear();
       if (needsPassword && password !== confirm) {
         form.refuse('state.password.mismatch');
+        return;
+      }
+      const problem = needsPassword ? passwordProblem(password, { email: email ?? undefined }) : null;
+      if (problem) {
+        form.refuse(`password.error.${problem}`, PASSWORD_LIMITS);
         return;
       }
 
@@ -129,7 +135,7 @@ export function AcceptInvitation({
               autoComplete="new-password"
               disabled={pending}
               onChange={setPassword}
-              helpText={t('auth.field.password.help')}
+              helpText={t('auth.field.password.help', PASSWORD_LIMITS)}
             />
             <TextField
               label={t('auth.field.password.confirm')}

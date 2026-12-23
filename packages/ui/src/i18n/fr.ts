@@ -575,7 +575,6 @@ export const FR: Catalogue = {
   'state.import.drafts.many': '{count} produits importés comme brouillons.',
   'state.email.invalid': 'Saisissez une adresse courriel valide.',
   'state.password.required': 'Saisissez votre mot de passe.',
-  'state.password.tooShort': 'Votre mot de passe doit compter au moins {min} caractères.',
   'state.password.mismatch': 'Les deux mots de passe ne sont pas identiques.',
   'state.code.sixDigits': 'Saisissez le code à six chiffres.',
   'state.code.recovery': 'Saisissez un code de récupération.',
@@ -2079,8 +2078,6 @@ export const FR: Catalogue = {
     'Cette invitation n’attend plus de réponse. Rechargez la page.',
   'organization.roles.error.heldInStores':
     'Ce rôle est donné dans certaines boutiques : il ne peut pas couvrir toute l’organisation. Créez un autre rôle pour cela.',
-  'invitation.error.passwordWeak':
-    'Ce mot de passe est trop facile à deviner. Utilisez au moins 12 caractères, sans mot courant ni votre adresse e-mail.',
   'invitation.opens.stores':
     'Vous pourrez entrer dans {stores} avec le rôle : {role}.',
   'invitation.opens.organization':
@@ -3350,7 +3347,7 @@ export const FR: Catalogue = {
   'auth.field.password.confirm': 'Confirmer le mot de passe',
   'auth.field.password.new': 'Nouveau mot de passe',
   'auth.field.password.create': 'Créer un mot de passe',
-  'auth.field.password.help': 'Au moins 12 caractères, et différent de votre adresse courriel.',
+  'auth.field.password.help': 'Au moins {min} caractères, et différent de votre adresse e-mail.',
   'auth.field.firstName': 'Prénom',
   'auth.field.lastName': 'Nom',
   'auth.field.recovery': 'Code de récupération',
@@ -4067,7 +4064,7 @@ export const FR: Catalogue = {
   'store.error.country': 'Choisissez le pays de cette adresse.',
   'identity.error.email': 'Saisissez une adresse e-mail valide.',
   'identity.error.emailTaken': 'Cette adresse e-mail a déjà un compte. Connectez-vous plutôt.',
-  'identity.error.password': 'Utilisez au moins 12 caractères, sans mot de passe courant ni votre adresse e-mail.',
+  'identity.error.password': 'Utilisez au moins {min} caractères, sans mot de passe courant ni votre adresse e-mail.',
   'identity.error.handle': 'Une adresse de boutique contient de 3 à 63 lettres minuscules, chiffres et tirets, sans tiret au début ni à la fin.',
   'identity.error.handleTaken': 'Cette adresse de boutique n’est pas disponible. Essayez-en une autre.',
   'identity.error.noSuchStore': 'Aucune boutique à cette adresse. Vérifiez-la avec le marchand, puis réessayez.',
@@ -4122,4 +4119,11 @@ export const FR: Catalogue = {
   'domains.disconnect.verified': 'Les visiteurs qui utilisent cette adresse n’atteindront plus votre boutique. Ses autres adresses continuent de fonctionner.',
   'domains.disconnect.pending': 'Cette adresse ne mène pas encore à votre boutique : rien ne change pour les visiteurs.',
   'domains.disconnect.again': 'Pour la reconnecter, vous devrez ajouter un nouvel enregistrement DNS.',
+
+  // --- why a password is refused ---
+  'password.error.tooShort': 'Votre mot de passe doit compter au moins {min} caractères.',
+  'password.error.tooLong': 'Votre mot de passe peut compter {max} caractères au maximum.',
+  'password.error.common':
+    'C’est l’un des mots de passe les plus utilisés, donc l’un des premiers essayés. Choisissez-en un autre : quelques mots à la suite conviennent bien.',
+  'password.error.email': 'Votre mot de passe ne peut pas contenir votre adresse e-mail.',
 };

@@ -10,6 +10,8 @@
  */
 
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem, type PasswordProblem } from '@deservefirst/contracts';
 import { promisify } from 'node:util';
 
 const scryptAsync = promisify(scrypt) as (
@@ -75,47 +77,30 @@ export function needsRehash(stored: string): boolean {
 
 // --- password policy --------------------------------------------------------
 
+/** The rule itself is in `@deservefirst/contracts`, which the forms read too. */
+const PROBLEMS: Readonly<Record<PasswordProblem, string>> = {
+  tooShort: `must be at least ${PASSWORD_MIN_LENGTH} characters`,
+  tooLong: `must be ${PASSWORD_MAX_LENGTH} characters or fewer`,
+  common: 'is one of the most commonly used passwords',
+  email: 'cannot contain your email address',
+};
+
 export interface PasswordPolicyResult {
   readonly ok: boolean;
+  readonly problem: PasswordProblem | null;
+  /** The same in English, for a log and for the command line. */
   readonly problems: readonly string[];
 }
 
-export const PASSWORD_MIN_LENGTH = 12;
-
-/**
- * Length first, composition rules barely at all. Mandatory symbol-and-digit
- * rules push people toward "Password1!" — measurably worse than a longer
- * passphrase. We check length and screen the obvious reuses.
- */
-const COMMON_PASSWORDS = new Set([
-  'password', 'password1', 'passw0rd', '123456', '12345678', '123456789',
-  'qwerty', 'letmein', 'welcome', 'admin', 'iloveyou', 'monkey', 'dragon',
-  'football', 'baseball', 'abc123', 'changeme', 'password123',
-]);
-
 export function checkPasswordPolicy(password: string, context: { email?: string } = {}): PasswordPolicyResult {
-  const problems: string[] = [];
+  const problem = passwordProblem(password, context);
+  return { ok: problem === null, problem, problems: problem ? [PROBLEMS[problem]] : [] };
+}
 
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    problems.push(`must be at least ${PASSWORD_MIN_LENGTH} characters`);
-  }
-  if (password.length > 200) {
-    // Unbounded input into a deliberately slow KDF is a cheap denial of service.
-    problems.push('must be 200 characters or fewer');
-  }
-  if (COMMON_PASSWORDS.has(password.toLowerCase())) {
-    problems.push('is one of the most commonly used passwords');
-  }
-  if (/^(.)\1+$/.test(password)) {
-    problems.push('cannot be a single repeated character');
-  }
-
-  const localPart = context.email?.split('@')[0]?.toLowerCase();
-  if (localPart && localPart.length >= 3 && password.toLowerCase().includes(localPart)) {
-    problems.push('cannot contain your email address');
-  }
-
-  return { ok: problems.length === 0, problems };
+/** The catalogue key for what is wrong, by the sentence the rule gave. */
+export function passwordReason(detail: string): string {
+  const problem = Object.entries(PROBLEMS).find(([, sentence]) => sentence === detail)?.[0];
+  return problem ? `password.error.${problem}` : 'identity.error.password';
 }
 
 // --- tokens -----------------------------------------------------------------

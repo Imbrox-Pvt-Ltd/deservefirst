@@ -30,7 +30,7 @@
  */
 
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
-import { isValidEmail } from '@deservefirst/contracts';
+import { PASSWORD_LIMITS, isValidEmail } from '@deservefirst/contracts';
 
 import { invitationTemplate, mailLanguage, type Mailer } from '../../core/mail';
 import {
@@ -360,7 +360,8 @@ export class InvitationService {
         throw new InvitationError(
           'password',
           policy.problems.join('; '),
-          'invitation.error.passwordWeak',
+          `password.error.${policy.problem}`,
+          PASSWORD_LIMITS,
         );
       }
       account = {
