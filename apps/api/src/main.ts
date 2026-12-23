@@ -1665,6 +1665,7 @@ async function start(): Promise<void> {
     const store = await withRequestContext(context, () =>
       platform.storeProvisioning.create({
         organizationId,
+        foundsOrganization: isFirstStore,
         createdByUserId: context.userId as UserId,
         handle: String(body.handle ?? ''),
         name: String(body.name ?? ''),

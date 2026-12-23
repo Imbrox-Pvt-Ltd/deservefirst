@@ -2960,6 +2960,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .permissions()
           .filter((entry) => isStoreGrantable(entry.item))
           .map((entry) => entry.item.key),
+      ownerPermissions: () =>
+        registry
+          .permissions()
+          .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
+          .map((entry) => entry.item.key),
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
       },
