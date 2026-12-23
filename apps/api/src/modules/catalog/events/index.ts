@@ -10,6 +10,14 @@ export const CATALOG_EVENTS = {
   productUpdated: 'catalog.product.updated',
   productPublished: 'catalog.product.published',
   productArchived: 'catalog.product.archived',
+  /**
+   * A collection's members, rules, listing or address changed.
+   *
+   * The storefront caches collection pages. Product writes already retire that
+   * cache; a merchant replacing Staff picks' members did not, so the shop
+   * kept serving yesterday's grid until the TTL ran out.
+   */
+  collectionUpdated: 'catalog.collection.updated',
 } as const;
 
 export type CatalogEventType = (typeof CATALOG_EVENTS)[keyof typeof CATALOG_EVENTS];

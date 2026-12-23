@@ -29,6 +29,7 @@ import {
   type Condition,
   type ConditionMatch,
 } from '../domain';
+import { CATALOG_EVENTS } from '../events';
 import type { ToolkitPorts } from './product-service';
 
 export interface CollectionRepository {
@@ -155,6 +156,7 @@ export class CollectionService {
       : {};
 
     const saved = await writeTranslations(this.translationSubject(collection), id, locale, values);
+    await this.announce(collection);
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
@@ -201,8 +203,10 @@ export class CollectionService {
    * silently rewrite a meta description somebody tuned for search.
    */
   async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.get(id);
-    return writeSeo(this.seo, id, fields, 'collections');
+    const collection = await this.get(id);
+    const saved = await writeSeo(this.seo, id, fields, 'collections');
+    await this.announce(collection);
+    return saved;
   }
 
   async list(query: ListQuery): Promise<Connection<Collection>> {
@@ -248,6 +252,7 @@ export class CollectionService {
     assertCollectionValid(seeded);
     const saved = await this.repository.insert(seeded);
     await this.toolkit.recordTimeline({ ownerId: saved.id, message: 'created this collection', changes: [] });
+    await this.announce(saved);
     return saved;
   }
 
@@ -287,6 +292,7 @@ export class CollectionService {
       ],
     );
 
+    await this.announce(saved);
     return saved;
   }
 
@@ -333,6 +339,7 @@ export class CollectionService {
           : `set ${input.conditions.length} condition(s) and ${input.exclusions.length} exclusion(s)`,
       changes: [],
     });
+    await this.announce(saved);
     return saved;
   }
 
@@ -395,12 +402,34 @@ export class CollectionService {
       version: existing.version + 1,
     };
     assertCollectionValid(next);
-    return this.repository.update(next, input.expectedVersion);
+    const saved = await this.repository.update(next, input.expectedVersion);
+    await this.toolkit.recordTimeline({
+      ownerId: saved.id,
+      message: `set ${saved.productIds.length} product(s)`,
+      changes: [],
+    });
+    await this.announce(saved);
+    return saved;
   }
 
   async delete(id: string): Promise<void> {
-    await this.get(id);
+    const existing = await this.get(id);
     await this.repository.softDelete(id);
+    await this.announce(existing);
+  }
+
+  /**
+   * Tell the rest of the platform this collection changed.
+   *
+   * The storefront caches `/collections/{handle}`. Product writes already
+   * retire that cache; collection writes did not, so Staff picks kept serving
+   * the empty grid after a merchant saved its members.
+   */
+  private async announce(collection: Collection): Promise<void> {
+    await this.toolkit.emit(CATALOG_EVENTS.collectionUpdated, {
+      collectionId: collection.id,
+      handle: collection.handle,
+    });
   }
 
   get scope(): StoreId {

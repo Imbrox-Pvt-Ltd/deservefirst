@@ -42,6 +42,7 @@ admin screens are derived. Nothing else in this module is importable.
 | `catalog.product.updated` | 1 | emits | A product's fields changed; carries the previous handle so SEO can record a redirect. |
 | `catalog.product.published` | 1 | emits | A product became visible on one or more channels. |
 | `catalog.product.archived` | 1 | emits | A product was archived and pulled from every channel. |
+| `catalog.collection.updated` | 1 | emits | A collection's members, rules, listing or address changed. |
 
 ## What the declaration buys
 
