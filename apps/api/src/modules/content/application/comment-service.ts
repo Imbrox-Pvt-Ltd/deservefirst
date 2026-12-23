@@ -32,11 +32,15 @@ export interface CommentRepository {
   publishedForPost(postId: string, limit: number): Promise<readonly BlogComment[]>;
   publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>>;
   recentFrom(postId: string, ipHash: string, since: Date): Promise<readonly BlogComment[]>;
+  removeForPost(postId: string): Promise<void>;
+  refile(postId: string, blogId: string): Promise<void>;
 }
 
 /** Where a blog's policy comes from. An unknown blog answers `disabled`. */
 export interface CommentPolicyPort {
   policyOf(blogId: string): Promise<CommentPolicy>;
+  /** By post, because a post can be moved to another blog after it was commented on. */
+  policyForPost(postId: string): Promise<CommentPolicy>;
 }
 
 export interface CommentSubject {
@@ -147,7 +151,9 @@ export class CommentService {
 
   async moderate(id: string, action: CommentAction): Promise<BlogComment> {
     const current = await this.get(id);
-    const next = moderated(current, action, this.toolkit.now());
+    const policy =
+      action === 'not_spam' ? await this.policies.policyForPost(current.postId) : 'moderated';
+    const next = moderated(current, action, policy, this.toolkit.now());
     // Already there. No write, and no audit line claiming something happened.
     if (next === current) return current;
 
@@ -193,6 +199,16 @@ export class CommentService {
       }
     }
     return { succeeded, failed };
+  }
+
+  /** A deleted post takes its comments with it, erased as if each were deleted. */
+  removeForPost(postId: string): Promise<void> {
+    return this.comments.removeForPost(postId);
+  }
+
+  /** Keeps the blog filter true when a post moves to another blog. */
+  refile(postId: string, blogId: string): Promise<void> {
+    return this.comments.refile(postId, blogId);
   }
 
   /** Statuses only: the audit trail never quotes the visitor. */

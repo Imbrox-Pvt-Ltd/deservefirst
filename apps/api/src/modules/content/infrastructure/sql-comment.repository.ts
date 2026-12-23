@@ -12,7 +12,7 @@ import type { ResourceDefinition } from '@deservefirst/contracts';
 import { parseJsonArray, SqlAggregateRepository } from '../../../core/database';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { as, col, count, now, Query } from '../../../core/query';
+import { and, as, col, compare, count, now, Query } from '../../../core/query';
 import type {
   CommentHistoryEntry,
   CommentPolicyPort,
@@ -20,7 +20,7 @@ import type {
   CommentSubject,
 } from '../application/comment-service';
 import { blogCommentResource } from '../contracts/comments';
-import { commentPolicyFrom, type BlogComment, type CommentPolicy } from '../domain/comment';
+import { readCommentPolicy, type BlogComment, type CommentPolicy } from '../domain/comment';
 
 type Row = Record<string, unknown>;
 
@@ -80,15 +80,30 @@ export class SqlCommentRepository
     return rows.map((row) => this.toDomain(row));
   }
 
-  /** One grouped read for a whole blog, so a list of posts is not a query each. */
+  /**
+   * One grouped read for a whole blog, so a list of posts is not a query each.
+   * Through the posts rather than `blog_id` here, so a post that moved still
+   * counts under the blog it is in now.
+   */
   async publishedCounts(blogId: string): Promise<ReadonlyMap<string, number>> {
-    const rows = await this.adapter
-      .table<Row>('blog_comments')
-      .select('post_id', as(count(), 'total'))
-      .where('blog_id', blogId)
-      .where('status', 'published')
-      .whereNull('deleted_at')
-      .groupBy('post_id')
+    const rows = await new Query(this.executor, this.dialect, {
+      storeScopedTables: ['blog_comments', 'blog_posts'],
+    })
+      .table<Row>('blog_comments', { alias: 'c' })
+      .select(col('c.post_id'), as(count(), 'total'))
+      .join(
+        'blog_posts',
+        and(
+          compare(col('p.store_id'), '=', col('c.store_id')),
+          compare(col('p.id'), '=', col('c.post_id')),
+        ),
+        'p',
+      )
+      .where('p.blog_id', blogId)
+      .where('c.status', 'published')
+      .whereNull('c.deleted_at')
+      .whereNull('p.deleted_at')
+      .groupBy('c.post_id')
       .get();
     return new Map(rows.map((row) => [String(row.post_id), Number(row.total)]));
   }
@@ -120,6 +135,28 @@ export class SqlCommentRepository
         deleted_at: now(),
       });
     return affected > 0;
+  }
+
+  async removeForPost(postId: string): Promise<void> {
+    await this.adapter
+      .table('blog_comments')
+      .where('post_id', postId)
+      .whereNull('deleted_at')
+      .update({
+        status: 'removed',
+        author_name: '',
+        author_email: '',
+        body: '',
+        ip_hash: null,
+        user_agent: null,
+        published_at: null,
+        updated_at: now(),
+        deleted_at: now(),
+      });
+  }
+
+  async refile(postId: string, blogId: string): Promise<void> {
+    await this.adapter.table('blog_comments').where('post_id', postId).update({ blog_id: blogId });
   }
 }
 
@@ -192,7 +229,7 @@ export class SqlCommentPolicy implements CommentPolicyPort {
   private readonly query: Query;
 
   constructor(executor: QueryExecutor, dialect: SqlDialect = postgresDialect) {
-    this.query = new Query(executor, dialect, { storeScopedTables: ['blogs'] });
+    this.query = new Query(executor, dialect, { storeScopedTables: ['blogs', 'blog_posts'] });
   }
 
   async policyOf(blogId: string): Promise<CommentPolicy> {
@@ -202,6 +239,16 @@ export class SqlCommentPolicy implements CommentPolicyPort {
       .where('id', blogId)
       .whereNull('deleted_at')
       .first();
-    return commentPolicyFrom(row?.comment_policy);
+    return readCommentPolicy(row?.comment_policy);
+  }
+
+  async policyForPost(postId: string): Promise<CommentPolicy> {
+    const post = await this.query
+      .table<Row>('blog_posts')
+      .select('blog_id')
+      .where('id', postId)
+      .whereNull('deleted_at')
+      .first();
+    return post ? this.policyOf(String(post.blog_id)) : 'disabled';
   }
 }

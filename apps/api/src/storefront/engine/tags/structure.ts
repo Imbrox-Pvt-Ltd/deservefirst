@@ -70,7 +70,7 @@ const paginateTag: TagDefinition = {
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
-        [expression]: items.slice(offset, offset + pageSize),
+        ...(await shadowed(expression, items.slice(offset, offset + pageSize), context)),
         paginate: buildPaginate({
           currentPage,
           currentOffset: offset,
@@ -82,6 +82,37 @@ const paginateTag: TagDefinition = {
     };
   },
 };
+
+/**
+ * A scope in which `expression` answers `value` and everything else is as it was.
+ *
+ * A dotted name cannot simply be a key: the body reads `article.comments` as a
+ * property of `article`, so a variable CALLED "article.comments" is never found
+ * and every page shows the whole list. The root is shadowed by an object with
+ * the same properties and one of them replaced. Properties are copied as
+ * descriptors, so a lazy one stays unread until the body reads it.
+ */
+async function shadowed(
+  expression: string,
+  value: unknown,
+  context: { get(path: string): unknown },
+): Promise<Record<string, unknown>> {
+  const parts = expression.split('.');
+  let held: unknown = value;
+  for (let depth = parts.length - 1; depth > 0; depth--) {
+    const owner = await context.get(parts.slice(0, depth).join('.'));
+    if (owner === null || typeof owner !== 'object') return { [expression]: value };
+    const properties = Object.getOwnPropertyDescriptors(owner) as Record<string, PropertyDescriptor>;
+    properties[parts[depth] as string] = {
+      value: held,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    };
+    held = Object.defineProperties({}, properties);
+  }
+  return { [parts[0] as string]: held };
+}
 
 /**
  * The page size, whether the theme wrote a number or named a setting.

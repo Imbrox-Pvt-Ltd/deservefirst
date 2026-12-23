@@ -12,6 +12,10 @@
 import { COMMENT_LIMITS } from '../contracts/comments';
 import { ContentInvariantError } from './content';
 
+/**
+ * `pending` is the one waiting for a moderator, which the admin calls
+ * "Not approved"; `published` is "Approved".
+ */
 export type CommentStatus = 'pending' | 'published' | 'spam' | 'removed';
 export type CommentPolicy = 'disabled' | 'moderated' | 'open';
 
@@ -37,7 +41,7 @@ export interface BlogComment {
  * `disabled`. Both mean no comments, and so does anything unrecognised: a typo
  * must never open a public write surface.
  */
-export function commentPolicyFrom(stored: unknown): CommentPolicy {
+export function readCommentPolicy(stored: unknown): CommentPolicy {
   return stored === 'moderated' || stored === 'open' ? stored : 'disabled';
 }
 
@@ -55,11 +59,16 @@ export function isCommentAction(value: unknown): value is CommentAction {
 /**
  * Where an action takes a comment.
  *
- * `not_spam` publishes, matching the reference: unmarking spam approves it. On
- * a comment that is not spam it changes nothing, so a stale screen cannot
- * publish a comment that is still waiting for a decision.
+ * `not_spam` puts a comment where it would have arrived: published on an open
+ * blog, waiting for approval on any other, so clearing the spam flag never
+ * makes something public that nobody reviewed. On a comment that is not spam it
+ * changes nothing.
  */
-export function statusAfter(action: CommentAction, current: CommentStatus): CommentStatus {
+export function statusAfter(
+  action: CommentAction,
+  current: CommentStatus,
+  policy: CommentPolicy,
+): CommentStatus {
   if (current === 'removed') return 'removed';
   switch (action) {
     case 'approve':
@@ -67,15 +76,21 @@ export function statusAfter(action: CommentAction, current: CommentStatus): Comm
     case 'spam':
       return 'spam';
     case 'not_spam':
-      return current === 'spam' ? 'published' : current;
+      if (current !== 'spam') return current;
+      return policy === 'open' ? 'published' : 'pending';
     case 'delete':
       return 'removed';
   }
 }
 
 /** The comment after an action; the SAME object when nothing changes. */
-export function moderated(comment: BlogComment, action: CommentAction, now: Date): BlogComment {
-  const status = statusAfter(action, comment.status);
+export function moderated(
+  comment: BlogComment,
+  action: CommentAction,
+  policy: CommentPolicy,
+  now: Date,
+): BlogComment {
+  const status = statusAfter(action, comment.status, policy);
   if (status === comment.status) return comment;
   const next = {
     ...comment,

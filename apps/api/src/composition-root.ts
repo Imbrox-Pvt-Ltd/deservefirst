@@ -1793,6 +1793,22 @@ export async function bootstrap(): Promise<Platform> {
     CONTENT_EVENTS.commentHidden,
   ] as const;
 
+  /**
+   * Comments follow their post: gone with it, and refiled when it moves.
+   *
+   * By name rather than constant until the blog API's events are in this
+   * branch; the payload is `{ postId, blogId }`.
+   */
+  for (const [eventType, follow] of [
+    ['content.blog_post.deleted', (postId: string) => commentService.removeForPost(postId)],
+    ['content.blog_post.updated', (postId: string, blogId: string) => commentService.refile(postId, blogId)],
+  ] as const) {
+    events.subscribe('content', eventType, async (envelope) => {
+      const { postId, blogId } = envelope.payload as { postId?: unknown; blogId?: unknown };
+      if (typeof postId === 'string' && typeof blogId === 'string') await follow(postId, blogId);
+    });
+  }
+
   for (const eventType of INVALIDATES_A_STOREFRONT) {
     events.subscribe('storefront', eventType, async (envelope) => {
       // A platform-scoped event has no store to clear, and clearing every

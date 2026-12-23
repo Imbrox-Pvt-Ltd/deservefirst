@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { CommentService } from '../../../../dist/modules/content/application/comment-service.js';
 import {
   cleanCommentText,
-  commentPolicyFrom,
+  readCommentPolicy,
   moderated,
 } from '../../../../dist/modules/content/domain/index.js';
 import { commentIpHasher } from '../../../../dist/modules/content/infrastructure/index.js';
@@ -35,7 +35,7 @@ function setup(policy = 'moderated') {
           (row) => row.postId === postId && row.ipHash === ipHash && row.createdAt >= since,
         ),
     },
-    { policyOf: async () => policy },
+    { policyOf: async () => policy, policyForPost: async () => policy },
     {
       newId: () => `c${++ids}`,
       now: () => clock.now,
@@ -52,10 +52,10 @@ const INPUT = {
 };
 
 test('only the two open policies admit a comment; anything else is disabled', () => {
-  assert.equal(commentPolicyFrom('open'), 'open');
-  assert.equal(commentPolicyFrom('moderated'), 'moderated');
+  assert.equal(readCommentPolicy('open'), 'open');
+  assert.equal(readCommentPolicy('moderated'), 'moderated');
   for (const value of ['closed', 'disabled', 'Open', '', null, undefined]) {
-    assert.equal(commentPolicyFrom(value), 'disabled');
+    assert.equal(readCommentPolicy(value), 'disabled');
   }
 });
 
@@ -94,12 +94,16 @@ test('control and direction-override characters are removed; markup is kept as t
   assert.equal(cleanCommentText(' a\u0000\u202eb\r\nc <b> '), 'ab\nc <b>');
 });
 
-test('not spam publishes spam, and leaves a pending comment waiting', async () => {
+test('clearing the spam flag publishes only where nothing needs approval', async () => {
+  for (const [policy, expected] of [['open', 'published'], ['moderated', 'pending']]) {
+    const { service } = setup(policy);
+    const { id } = await service.submit(INPUT);
+    await service.moderate(id, 'spam');
+    assert.equal((await service.moderate(id, 'not_spam')).status, expected, policy);
+  }
   const { service } = setup();
   const { id } = await service.submit(INPUT);
   assert.equal((await service.moderate(id, 'not_spam')).status, 'pending');
-  await service.moderate(id, 'spam');
-  assert.equal((await service.moderate(id, 'not_spam')).status, 'published');
 });
 
 test('every change is audited once, without quoting the visitor', async () => {
@@ -121,7 +125,7 @@ test('hiding a published comment announces it, so the page cache is retired', as
 test('deleting erases who wrote it', async () => {
   const { service } = setup();
   const comment = await service.submit(INPUT);
-  const gone = moderated(comment, 'delete', new Date());
+  const gone = moderated(comment, 'delete', 'moderated', new Date());
   assert.deepEqual(
     [gone.status, gone.authorName, gone.authorEmail, gone.body, gone.ipHash, gone.userAgent],
     ['removed', '', '', '', null, null],
