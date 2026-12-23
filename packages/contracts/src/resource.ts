@@ -10,6 +10,8 @@
 
 export type FieldType =
   | 'id' | 'string' | 'text' | 'richtext' | 'integer' | 'decimal'
+  /** Any number somebody may type into a field of their own: 20 digits either side of the point. */
+  | 'wide_decimal'
   | 'boolean' | 'date' | 'datetime' | 'money' | 'enum' | 'json'
   | 'reference' | 'file' | 'handle';
 

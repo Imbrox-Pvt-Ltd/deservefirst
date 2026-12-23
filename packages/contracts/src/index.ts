@@ -29,3 +29,4 @@ export * from './rich-text-staff';
 export * from './store-time';
 export * from './public-name';
 export * from './custom-fields';
+export * from './content-types';

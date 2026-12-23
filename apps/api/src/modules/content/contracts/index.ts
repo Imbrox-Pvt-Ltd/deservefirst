@@ -4,7 +4,7 @@
  * Layer: contracts (pure types).
  */
 
-import type { ResourceDefinition } from '@deservefirst/contracts';
+import { ENTRY_ORDERS, type ResourceDefinition } from '@deservefirst/contracts';
 
 export interface PageSummary {
   readonly id: string;
@@ -199,7 +199,21 @@ export const metaobjectDefinitionResource: ResourceDefinition = {
     { name: 'description', type: 'text' },
     { name: 'fields', type: 'json' },
     { name: 'displayNameKey', type: 'string' },
+    /** Fields taken off the type. Kept, with what entries hold in them, until somebody erases them. */
+    { name: 'hiddenFields', type: 'json' },
+    // What a type switches on: `ContentTypeSettings` in the shared contracts.
+    { name: 'hasPages', type: 'boolean', filterable: true },
+    { name: 'address', type: 'string', filterable: true },
+    { name: 'listTitle', type: 'string', translatable: true },
+    { name: 'entryOrder', type: 'enum', values: ENTRY_ORDERS },
+    { name: 'listTemplateSuffix', type: 'string' },
+    { name: 'seoTitleKey', type: 'string' },
+    { name: 'seoDescriptionKey', type: 'string' },
+    { name: 'thumbnailKey', type: 'string' },
+    { name: 'onStorefront', type: 'boolean' },
+    { name: 'translatable', type: 'boolean' },
     { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'public' },
   screens: ['list', 'detail', 'create'],
@@ -217,11 +231,46 @@ export const metaobjectEntryResource: ResourceDefinition = {
     { name: 'handle', type: 'handle', indexed: true, filterable: true, searchable: true },
     { name: 'values', type: 'json' },
     { name: 'status', type: 'enum', values: ['draft', 'published'], filterable: true },
+    /** What the entry is called, kept beside its values so a list can sort by it. */
+    { name: 'displayName', type: 'string', filterable: true, sortable: true, searchable: true, emptyLast: true },
+    /** Its text without markup, which is what a search looks through. */
+    { name: 'searchText', type: 'text', searchable: true, visibility: 'internal' },
+    /** As a post's: `published` with a date still to come is scheduled. */
+    { name: 'publishedAt', type: 'datetime', filterable: true, sortable: true, emptyLast: true },
+    /** When the entry was announced as visible, so a scheduled one is announced once. */
+    { name: 'announcedAt', type: 'datetime', visibility: 'internal' },
+    { name: 'authorUserId', type: 'reference', references: 'User', visibility: 'private' },
+    { name: 'authorName', type: 'string' },
+    { name: 'templateSuffix', type: 'string' },
     { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'public' },
   screens: ['list', 'detail', 'create'],
   permissions: { read: 'content.read', write: 'content.manage' },
+};
+
+/** An entry as it stood at one save. Its address, dates and visibility are not in it. */
+export const metaobjectEntryRevisionResource: ResourceDefinition = {
+  name: 'MetaobjectEntryRevision',
+  entity: 'MetaobjectEntryRevision',
+  pluralName: 'MetaobjectEntryRevisions',
+  urlSegment: 'metaobject-revisions',
+  fields: [
+    { name: 'id', type: 'id' },
+    { name: 'entryId', type: 'reference', references: 'MetaobjectEntry', required: true },
+    { name: 'entryVersion', type: 'integer', required: true, sortable: true },
+    { name: 'displayName', type: 'string' },
+    { name: 'values', type: 'json' },
+    { name: 'authorName', type: 'string' },
+    { name: 'reason', type: 'enum', values: ['saved', 'restored'], required: true },
+    { name: 'restoredFromVersion', type: 'integer' },
+    { name: 'createdAt', type: 'datetime', sortable: true },
+    { name: 'updatedAt', type: 'datetime', sortable: true },
+  ],
+  api: { graphql: false, rest: false, visibility: 'internal' },
+  screens: [],
+  permissions: { read: 'content.read', write: 'content.manage', delete: 'content.manage' },
 };
 
 /**

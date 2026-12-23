@@ -35,8 +35,10 @@ test('the migrations and the manifests have the same indexes', () => {
     .filter((name) => name.endsWith('.sql'))
     .map((name) => readFileSync(join(ROOT, 'migrations', name), 'utf8'))
     .join('\n');
-  const added = [...migrations.matchAll(/^\s*(?:CREATE (?:UNIQUE )?INDEX|(?:UNIQUE )?KEY)\s+`?(\w+)`?/gim)].map((m) => m[1]);
-  assert.ok(added.length > 100, 'the migrations were read');
+  const dropped = new Set([...migrations.matchAll(/^\s*(?:ALTER TABLE \S+ DROP|DROP) INDEX\s+`?(\w+)`?/gim)].map((m) => m[1]));
+  const created = [...migrations.matchAll(/^\s*(?:CREATE (?:UNIQUE )?INDEX|(?:UNIQUE )?KEY)\s+`?(\w+)`?/gim)].map((m) => m[1]);
+  assert.ok(created.length > 100, 'the migrations were read');
+  const added = created.filter((name) => !dropped.has(name));
   assert.deepEqual(added.filter((name) => !declared.has(name)), [], 'only in a migration');
   assert.deepEqual([...declared].filter((name) => !added.includes(name)), [], 'only in a manifest');
 });
@@ -47,6 +49,29 @@ test('a declared index starts with the tenant and refuses a column that is not t
   const { indexes } = buildEntityDdl(mysqlDialect, entity, syntheticResource({ ...entity, fields }));
   assert.equal(indexes.at(-1).sql, 'CREATE INDEX idx_rows_kind ON `rows` (`store_id`, `kind_of`)');
   assert.throws(() => buildEntityDdl(mysqlDialect, entity, syntheticResource({ ...entity, fields: [] })), /kind_of/);
+});
+
+test('a handle can be unique within another field, and an index can be unique', () => {
+  const entity = {
+    name: 'Row', tableName: 'rows', handleWithin: 'kindOf',
+    indexes: [{ name: 'address', fields: ['address'], unique: true }],
+  };
+  const fields = [{ name: 'kindOf', type: 'id' }, { name: 'address', type: 'string' }];
+  const ddl = buildEntityDdl(mysqlDialect, entity, syntheticResource({ ...entity, fields }));
+  const sql = ddl.indexes.map((index) => index.sql);
+  assert.ok(sql.includes('CREATE UNIQUE INDEX uq_rows_kind_of_handle ON `rows` (`store_id`, `kind_of`, `handle`)'));
+  assert.ok(sql.includes('CREATE UNIQUE INDEX uq_rows_address ON `rows` (`store_id`, `address`)'));
+  assert.deepEqual(ddl.superseded, ['uq_rows_scope_handle']);
+  assert.ok(!sql.some((line) => line.includes('uq_rows_scope_handle')));
+});
+
+test('a derived table has the tenant, its own columns and its own indexes, and must declare one', () => {
+  const entity = { name: 'Row', tableName: 'rows', derived: true, toolkit: { softDelete: false }, indexes: [{ name: 'kind', fields: ['kindOf'] }] };
+  const fields = [{ name: 'kindOf', type: 'string' }];
+  const ddl = buildEntityDdl(mysqlDialect, entity, syntheticResource({ ...entity, fields }));
+  assert.deepEqual(ddl.columns.map((column) => column.name), ['id', 'store_id', 'created_at', 'kind_of']);
+  assert.deepEqual(ddl.indexes.map((index) => index.name), ['idx_rows_kind']);
+  assert.throws(() => buildEntityDdl(mysqlDialect, { ...entity, indexes: [] }, syntheticResource({ ...entity, fields })), /declares none/);
 });
 
 test('no boolean on Postgres defaults to a number', () => {

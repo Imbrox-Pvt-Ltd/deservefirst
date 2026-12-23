@@ -10,11 +10,12 @@
  * Layer: manifest (declaration only; no logic).
  */
 
-import type { ModuleManifest } from '@deservefirst/contracts';
+import { CONTENT_KINDS, type ContentImportState, type ModuleManifest } from '@deservefirst/contracts';
 
 import {
   metaobjectDefinitionResource,
   metaobjectEntryResource,
+  metaobjectEntryRevisionResource,
   pageResource,
   pageRevisionResource,
   policyResource,
@@ -24,6 +25,20 @@ import {
   blogPostRevisionResource,
   blogCommentResource,
 } from './contracts';
+
+/** A table with no page, list or history of its own. */
+const NO_TOOLKIT = {
+  metafields: false,
+  tags: false,
+  timeline: false,
+  savedViews: false,
+  seo: false,
+  importExport: false,
+} as const;
+
+const IMPORT_STATES: readonly ContentImportState[] = [
+  'preview', 'queued', 'running', 'done', 'failed', 'cancelled', 'undoing', 'undone',
+];
 
 export const contentManifest: ModuleManifest = {
   id: 'content',
@@ -164,13 +179,128 @@ export const contentManifest: ModuleManifest = {
     {
       name: 'MetaobjectDefinition',
       tableName: 'metaobject_definitions',
-      toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
+      // SEO is for the page that lists a type's entries.
+      toolkit: { metafields: false, tags: false, savedViews: false, seo: true, importExport: false },
+      // Two types cannot answer one address. A type without one has none here.
+      indexes: [{ name: 'address', fields: ['address'], unique: true }],
+      translatableFields: ['listTitle'],
     },
     {
       name: 'MetaobjectEntry',
       tableName: 'metaobject_entries',
-      toolkit: { metafields: false, seo: false },
+      toolkit: { metafields: false, seo: true },
+      handleWithin: 'definitionId',
+      indexes: [
+        // What readers see of a type, newest first, and the same type by name.
+        { name: 'shown', fields: ['definitionId', 'status', 'publishedAt', 'id'] },
+        { name: 'named', fields: ['definitionId', 'displayName', 'id'] },
+        // The admin's list opens on what was changed last.
+        { name: 'changed', fields: ['definitionId', 'updatedAt', 'id'] },
+        // Scheduled entries whose moment has come.
+        { name: 'due', fields: ['status', 'announcedAt', 'publishedAt'] },
+      ],
+      /**
+       * Not the whole list. An entry's fields are the merchant's, and each is
+       * translated under its own key in the same table.
+       */
       translatableFields: ['handle'],
+    },
+    {
+      name: 'MetaobjectEntryRevision',
+      tableName: 'metaobject_entry_revisions',
+      indexes: [{ name: 'entry', fields: ['entryId', 'entryVersion'] }],
+      toolkit: NO_TOOLKIT,
+    },
+    {
+      /**
+       * What posts, pages, blogs and entries hold in fields a list may be
+       * filtered or sorted by: one row a value. The values themselves are in
+       * the records; this is rebuilt from them.
+       */
+      name: 'ContentFieldValue',
+      tableName: 'content_field_values',
+      derived: true,
+      toolkit: { ...NO_TOOLKIT, softDelete: false },
+      fields: [
+        { name: 'ownerKind', type: 'enum', values: CONTENT_KINDS, required: true },
+        { name: 'ownerId', type: 'reference', required: true },
+        { name: 'fieldKey', type: 'string', required: true },
+        { name: 'position', type: 'integer', required: true },
+        { name: 'textValue', type: 'string' },
+        { name: 'numberValue', type: 'wide_decimal' },
+        { name: 'dateValue', type: 'datetime' },
+        /** Set only for a field whose values must differ, so the database settles who was first. */
+        { name: 'uniqueValue', type: 'string' },
+      ],
+      indexes: [
+        { name: 'text', fields: ['fieldKey', 'textValue', 'ownerId'] },
+        { name: 'number', fields: ['fieldKey', 'numberValue', 'ownerId'] },
+        { name: 'date', fields: ['fieldKey', 'dateValue', 'ownerId'] },
+        { name: 'owner', fields: ['ownerId'] },
+        { name: 'once', fields: ['fieldKey', 'uniqueValue'], unique: true },
+      ],
+    },
+    {
+      /** What each record's fields point at, which answers "used in" from the other end. */
+      name: 'ContentReference',
+      tableName: 'content_references',
+      derived: true,
+      toolkit: { ...NO_TOOLKIT, softDelete: false },
+      fields: [
+        { name: 'ownerKind', type: 'enum', values: CONTENT_KINDS, required: true },
+        { name: 'ownerId', type: 'reference', required: true },
+        { name: 'fieldKey', type: 'string', required: true },
+        { name: 'position', type: 'integer', required: true },
+        { name: 'targetKind', type: 'enum', values: [...CONTENT_KINDS, 'file'], required: true },
+        { name: 'targetId', type: 'reference', required: true },
+      ],
+      indexes: [
+        { name: 'target', fields: ['targetKind', 'targetId'] },
+        { name: 'owner', fields: ['ownerId'] },
+      ],
+    },
+    {
+      /** One file of entries: what it would do, whether somebody said yes, and how it went. */
+      name: 'ContentImport',
+      tableName: 'content_imports',
+      indexes: [{ name: 'state', fields: ['state', 'createdAt'] }],
+      toolkit: NO_TOOLKIT,
+      fields: [
+        { name: 'definitionId', type: 'reference', references: 'MetaobjectDefinition', required: true },
+        { name: 'fileName', type: 'string', required: true },
+        { name: 'state', type: 'enum', values: IMPORT_STATES, required: true },
+        { name: 'source', type: 'text' },
+        { name: 'columnMap', type: 'json' },
+        { name: 'totalRows', type: 'integer' },
+        { name: 'createdRows', type: 'integer' },
+        { name: 'updatedRows', type: 'integer' },
+        { name: 'failedRows', type: 'integer' },
+        { name: 'problems', type: 'json' },
+        { name: 'userId', type: 'reference', references: 'User' },
+        { name: 'userName', type: 'string' },
+        { name: 'confirmedAt', type: 'datetime' },
+        { name: 'finishedAt', type: 'datetime' },
+      ],
+    },
+    {
+      /**
+       * What one import did to one entry. The version it left behind says
+       * whether anybody has touched the entry since, and so whether undoing is
+       * still safe.
+       */
+      name: 'ContentImportRow',
+      tableName: 'content_import_rows',
+      derived: true,
+      toolkit: { ...NO_TOOLKIT, softDelete: false },
+      fields: [
+        { name: 'importId', type: 'reference', references: 'ContentImport', required: true },
+        { name: 'rowNumber', type: 'integer', required: true },
+        { name: 'entryId', type: 'reference', references: 'MetaobjectEntry', required: true },
+        { name: 'action', type: 'enum', values: ['created', 'updated'], required: true },
+        { name: 'entryVersion', type: 'integer', required: true },
+        { name: 'previous', type: 'json' },
+      ],
+      indexes: [{ name: 'run', fields: ['importId', 'rowNumber'], unique: true }],
     },
   ],
 
@@ -185,6 +315,7 @@ export const contentManifest: ModuleManifest = {
     blogCommentResource,
     metaobjectDefinitionResource,
     metaobjectEntryResource,
+    metaobjectEntryRevisionResource,
   ],
 
   routes: [

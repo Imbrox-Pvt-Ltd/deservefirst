@@ -415,7 +415,25 @@ export interface EntityDeclaration {
    * its schema from this and production from that, and an index in only one of
    * them is a query that is fast where nobody is waiting.
    */
-  readonly indexes?: readonly { readonly name: string; readonly fields: readonly string[] }[];
+  readonly indexes?: readonly {
+    readonly name: string;
+    readonly fields: readonly string[];
+    /** Two rows of one store may not agree on all of these. Empty is not a value. */
+    readonly unique?: boolean;
+  }[];
+  /**
+   * The field a handle is unique within, where one per store is too strict: a
+   * recipe and an event may both be called `summer`.
+   */
+  readonly handleWithin?: string;
+  /**
+   * Rows worked out from other rows, to be searched and nothing else.
+   *
+   * They get the tenant, the declared fields and the declared indexes. There are
+   * many of them and they are never read on their own, so a handle, a version
+   * and the three indexes every record has would only make each write slower.
+   */
+  readonly derived?: boolean;
 }
 
 /**

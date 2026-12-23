@@ -42,6 +42,8 @@ function columnType(dialect: SqlDialect, fieldType: string): string {
       return mysql ? 'INT' : 'INTEGER';
     case 'decimal':
       return mysql ? 'DECIMAL(18,4)' : 'NUMERIC(18,4)';
+    case 'wide_decimal':
+      return mysql ? 'DECIMAL(40,20)' : 'NUMERIC(40,20)';
     case 'boolean':
       return mysql ? 'TINYINT(1)' : 'BOOLEAN';
     case 'date':
@@ -121,6 +123,8 @@ export interface TableDdl {
    * hundreds of lines away from the declaration that was supposed to create it.
    */
   readonly columns: readonly { name: string; definition: string }[];
+  /** Indexes an earlier shape of this table had, and this one must not. */
+  readonly superseded?: readonly string[];
 }
 
 export function buildEntityDdl(
@@ -164,12 +168,16 @@ export function buildEntityDdl(
 
   // createdAt / updatedAt are base columns; drop any duplicate declaration.
   const scope = entity.scope ?? 'store';
-  const base = baseColumns(dialect, toolkit.softDelete, scope);
+  const everyRecord = baseColumns(dialect, toolkit.softDelete, scope);
+  const DERIVED_KEEPS = ['id', 'store_id', 'organization_id', 'created_at'];
+  const base = entity.derived
+    ? everyRecord.filter((column) => DERIVED_KEEPS.includes(column.name))
+    : everyRecord;
   const baseNames = new Set(base.map((column) => column.name));
   const columns = [...base, ...declared.filter((column) => !baseNames.has(column.name))];
 
   // published_channels is modelled on the aggregate but has no scalar field.
-  if (!columns.some((column) => column.name === 'published_channels')) {
+  if (!entity.derived && !columns.some((column) => column.name === 'published_channels')) {
     columns.push({
       name: 'published_channels',
       type: dialect.name === 'mysql' ? 'JSON' : 'JSONB',
@@ -190,7 +198,19 @@ export function buildEntityDdl(
   // Every store-scoped table gets its tenant index whether the author remembered
   // or not — a missing one degrades every tenant on the shard, not just this one.
   const boundary = scope === 'store' ? 'store_id' : scope === 'organization' ? 'organization_id' : null;
-  const indexes = boundary
+  const within = entity.handleWithin;
+  const uniqueHandle = within
+    ? {
+        name: `uq_${entity.tableName}_${snake(within)}_handle`,
+        sql: `CREATE UNIQUE INDEX uq_${entity.tableName}_${snake(within)}_handle ON ${quote(entity.tableName)} (${[boundary, snake(within), 'handle'].filter((name) => name !== null).map(quote).join(', ')})`,
+      }
+    : null;
+  if (entity.derived && (entity.indexes ?? []).length === 0) {
+    throw new Error(`${entity.tableName}: a derived table has only the indexes it declares, and declares none`);
+  }
+  const indexes = entity.derived
+    ? []
+    : boundary
     ? [
         {
           name: `idx_${entity.tableName}_scope`,
@@ -200,7 +220,7 @@ export function buildEntityDdl(
           name: `idx_${entity.tableName}_scope_created`,
           sql: `CREATE INDEX idx_${entity.tableName}_scope_created ON ${quote(entity.tableName)} (${quote(boundary)}, ${quote('created_at')}, ${quote('id')})`,
         },
-        {
+        uniqueHandle ?? {
           name: `uq_${entity.tableName}_scope_handle`,
           sql: `CREATE UNIQUE INDEX uq_${entity.tableName}_scope_handle ON ${quote(entity.tableName)} (${quote(boundary)}, ${quote('handle')})`,
         },
@@ -218,12 +238,18 @@ export function buildEntityDdl(
     if (missing) {
       throw new Error(`${entity.tableName}: index "${index.name}" names "${missing}", which is not a column`);
     }
-    const name = `idx_${entity.tableName}_${index.name}`;
+    const name = `${index.unique ? 'uq' : 'idx'}_${entity.tableName}_${index.name}`;
     const over = [...(boundary ? [boundary] : []), ...fields].map(quote).join(', ');
-    indexes.push({ name, sql: `CREATE INDEX ${name} ON ${quote(entity.tableName)} (${over})` });
+    indexes.push({ name, sql: `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${name} ON ${quote(entity.tableName)} (${over})` });
   }
 
-  return { table: entity.tableName, createTable, indexes, columns: specs };
+  return {
+    table: entity.tableName,
+    createTable,
+    indexes,
+    columns: specs,
+    ...(within ? { superseded: [`uq_${entity.tableName}_scope_handle`] } : {}),
+  };
 }
 
 /** `\`price\` DECIMAL(19,4) NULL DEFAULT 0` — one column, as CREATE and ALTER both want it. */

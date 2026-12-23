@@ -88,6 +88,8 @@ function coerceField(
     case 'text':
     case 'richtext':
     case 'handle':
+    // As text: a number this wide loses its last digits on the way through one.
+    case 'wide_decimal':
       return String(raw);
 
     case 'integer':
