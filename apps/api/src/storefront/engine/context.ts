@@ -85,6 +85,13 @@ export interface RenderContext {
    * product title does not, because nothing on the platform did.
    */
   readonly nonce?: string | null;
+
+  /**
+   * Areas this store does not have, for the filters that build links into them
+   * (§36.2). A tag or an account link then prints as its label, because the
+   * page behind it would be a 404.
+   */
+  readonly missing?: { readonly catalog?: boolean; readonly accounts?: boolean };
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   previewUrlFor,
   resolveCompatMap,
   storefrontOriginFor,
+  surfaceFrom,
 } from './storefront/domain';
 import { STOREFRONT_EVENTS } from './storefront/events';
 import { CATALOG_EVENTS } from './modules/catalog/events';
@@ -434,12 +435,22 @@ export interface Platform {
   shutdown(): Promise<void>;
 }
 
-export async function bootstrap(): Promise<Platform> {
+export interface BootstrapOptions {
+  /**
+   * Modules to leave out, by id, as if this install did not ship them.
+   *
+   * The registry still validates what remains, so leaving out something another
+   * module requires refuses to boot.
+   */
+  readonly without?: readonly string[];
+}
+
+export async function bootstrap(options: BootstrapOptions = {}): Promise<Platform> {
   const config = loadPlatformConfig();
 
   // 1. Discover and validate. Registration throws on an invalid manifest, and
   //    sealing throws on an unmet required dependency or a route collision.
-  const registry = new ModuleRegistry();
+  const registry = new ModuleRegistry(options.without);
   // Core's own entities and permissions, declared like a module's so the schema
   // builder and the permission catalogue see them the same way.
   registry.register(platformManifest);
@@ -635,6 +646,17 @@ export async function bootstrap(): Promise<Platform> {
     cache,
     known: () => registry.all().map((entry) => entry.manifest.id),
   });
+
+  /**
+   * Which areas one store's storefront has: the module loaded, and nobody
+   * turned it off for this store or for the platform.
+   */
+  const storefrontSurfaceFor = (storeId: string) =>
+    surfaceFrom(
+      async (moduleId) =>
+        (registry.get(moduleId)?.enabled ?? false) &&
+        moduleState.isEnabledForStore(storeId as never, moduleId),
+    );
 
   const settings = new SettingsService({
     executor,
@@ -1431,7 +1453,17 @@ export async function bootstrap(): Promise<Platform> {
        * store, and a service constructed outside that scope would look one up
        * in whichever store happened to build it.
        */
-      new CustomerService(customerRecords, customerToolkit, storeId as never),
+      {
+        identify: async (input) => {
+          // The enquiry is still sent; it just names no customer record.
+          if (!(await storefrontSurfaceFor(storeId)).accounts) {
+            throw new Error('the customers module is not available for this store');
+          }
+          return new CustomerService(customerRecords, customerToolkit, storeId as never).identify(
+            input,
+          );
+        },
+      },
       executor,
       () => randomUUID(),
       currency,
@@ -1972,6 +2004,7 @@ export async function bootstrap(): Promise<Platform> {
         "'self'",
       ],
 
+      surfaceFor: storefrontSurfaceFor,
       pageCache,
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 

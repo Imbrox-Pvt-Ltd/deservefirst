@@ -28,6 +28,7 @@ import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
 import { RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
+import { withoutUnavailableLinks, type StorefrontSurface } from '../domain/storefront-surface';
 import {
   defaultsOf,
   NO_DEFAULTS,
@@ -76,6 +77,8 @@ export interface PageRendererOptions {
    * unknown scheme and do nothing when a customer clicks them.
    */
   readonly linkSchemes?: readonly string[];
+  /** Which areas this store has; links into the others are blanked (§36.2). */
+  readonly surface?: StorefrontSurface;
 }
 
 export class PageRenderer {
@@ -145,10 +148,13 @@ export class PageRenderer {
   }
 
   private resolveSettings(settings: Record<string, unknown>): Record<string, unknown> {
-    return resolveLinkSettings(
+    const resolved = resolveLinkSettings(
       resolveColorSettings(resolveFontSettings(settings)),
       this.options.linkSchemes ?? [],
     );
+    return this.options.surface
+      ? withoutUnavailableLinks(resolved, this.options.surface)
+      : resolved;
   }
 
   async render(request: PageRequest): Promise<RenderedPage> {

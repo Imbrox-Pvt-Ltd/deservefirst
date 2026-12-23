@@ -96,6 +96,13 @@ import {
   type SeoOwnerTable,
   SITEMAP_KINDS,
   shopDrop,
+  FULL_SURFACE,
+  servesPath,
+  servesRoute,
+  servesSitemapKind,
+  surfaceKey,
+  withoutUnavailableLinks,
+  type StorefrontSurface,
   templateDrop,
   validateSubmission,
   type PageType,
@@ -104,6 +111,7 @@ import {
 import {
   PageRenderer,
   translatedData,
+  dataForSurface,
   renderContentForHeader,
   money,
   renderCheckoutPage,
@@ -270,6 +278,14 @@ export interface StorefrontRequestInput {
 }
 
 export interface StorefrontOptions {
+  /**
+   * Which areas a store has, from the state of its modules (§36.2).
+   *
+   * Asked on EVERY request, before the page cache is consulted, because turning
+   * a module off has to be true of the next page and not of the next one to
+   * expire. Absent means everything is on.
+   */
+  readonly surfaceFor?: (storeId: string) => Promise<StorefrontSurface>;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -525,6 +541,20 @@ function canonicalPathOf(path: string): string {
   return index === -1 ? path : path.slice(0, index);
 }
 
+/** The areas this request may see; everything, until something narrowed it. */
+function surfaceOf(store: ResolvedStore): StorefrontSurface {
+  return store.surface ?? FULL_SURFACE;
+}
+
+/** The same, as the areas a link must not lead into. */
+function missingFrom(surface: StorefrontSurface): {
+  catalog: boolean;
+  cart: boolean;
+  accounts: boolean;
+} {
+  return { catalog: !surface.catalog, cart: !surface.cart, accounts: !surface.accounts };
+}
+
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -656,48 +686,86 @@ export class StorefrontHandler {
     }
 
     return withRequestContext(storefrontContext(store.storeId), async () => {
-      if (input.method !== 'POST') return this.serveCached(store, input);
-
-      /**
-       * A POST from a translated page carries the language in its action
-       * (**B52-005**).
-       *
-       * `routes.cart_url` is `/fr-ca/cart` on a French page — deliberately, so
-       * the shopper stays in French — and this branch matched `/cart` exactly.
-       * Without stripping it here, a French shopper adding to their cart landed
-       * in the generic form handler and was told their form was not one this
-       * store accepts.
-       */
-      const posted = canonicalPathOf(input.path);
-      const languages = looksLocalised(posted) ? await this.languagesOf(store) : null;
-      const route = languages
-        ? resolveLocalePath(posted, languages)
-        : ({ locale: '', prefix: '', path: posted, redirectTo: null } as LocaleRoute);
-
-      if (route.path.startsWith('/checkout')) {
-        /**
-         * The STRIPPED path, so the token is parsed from `/checkout/{token}`
-         * whichever language the shopper is in (**B66-003**). Reading the raw
-         * path here made `checkout` itself the token on a prefixed URL, and a
-         * mis-parsed token updates nothing and refuses nothing — a French
-         * shopper's discount code vanished with no message at all.
-         */
-        return this.checkoutPost(store, { ...input, path: route.path }, route.locale, route.prefix);
-      }
-
-      /**
-       * `/cart` itself as well as `/cart/…`. The exact path is where every
-       * theme's cart form posts, and matching only the prefix with a slash sent
-       * it to the generic form handler, which refused it for carrying no
-       * `form_type` — "that form is not one this store accepts", on the store's
-       * own cart form.
-       */
-      if (route.path === '/cart' || route.path.startsWith('/cart/')) {
-        return this.mutateRequest(store, input, route.path, route.prefix, route.locale);
-      }
-
-      return this.submit(store, input, route.locale);
+      const present = await this.withSurface(store);
+      return input.method === 'POST' ? this.post(present, input) : this.serveCached(present, input);
     });
+  }
+
+  /**
+   * The store as this request may see it.
+   *
+   * Everything below reads the store it is handed, so narrowing it here is the
+   * one place an area is taken away. A store with every module on passes
+   * through unchanged.
+   */
+  private async withSurface(store: ResolvedStore): Promise<ResolvedStore> {
+    const surface = (await this.options.surfaceFor?.(store.storeId)) ?? FULL_SURFACE;
+    return {
+      ...store,
+      surface,
+      data: dataForSurface(store.data, surface),
+      checkout: surface.checkout ? store.checkout : undefined,
+    };
+  }
+
+  /** Everything a storefront accepts by POST. */
+  private async post(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    /**
+     * A POST from a translated page carries the language in its action
+     * (**B52-005**).
+     *
+     * `routes.cart_url` is `/fr-ca/cart` on a French page — deliberately, so
+     * the shopper stays in French — and this branch matched `/cart` exactly.
+     * Without stripping it here, a French shopper adding to their cart landed
+     * in the generic form handler and was told their form was not one this
+     * store accepts.
+     */
+    const posted = canonicalPathOf(input.path);
+    const languages = looksLocalised(posted) ? await this.languagesOf(store) : null;
+    const route = languages
+      ? resolveLocalePath(posted, languages)
+      : ({ locale: '', prefix: '', path: posted, redirectTo: null } as LocaleRoute);
+
+    /**
+     * An area the store does not have refuses a write the way it refuses a
+     * read: with the theme's 404, and before anything is parsed.
+     */
+    if (!servesPath(route.path, surfaceOf(store))) {
+      return this.renderPage(
+        store,
+        { ...input, method: 'GET', form: undefined },
+        route.path,
+        undefined,
+        route,
+      );
+    }
+
+    if (route.path.startsWith('/checkout')) {
+      /**
+       * The STRIPPED path, so the token is parsed from `/checkout/{token}`
+       * whichever language the shopper is in (**B66-003**). Reading the raw
+       * path here made `checkout` itself the token on a prefixed URL, and a
+       * mis-parsed token updates nothing and refuses nothing — a French
+       * shopper's discount code vanished with no message at all.
+       */
+      return this.checkoutPost(store, { ...input, path: route.path }, route.locale, route.prefix);
+    }
+
+    /**
+     * `/cart` itself as well as `/cart/…`. The exact path is where every
+     * theme's cart form posts, and matching only the prefix with a slash sent
+     * it to the generic form handler, which refused it for carrying no
+     * `form_type` — "that form is not one this store accepts", on the store's
+     * own cart form.
+     */
+    if (route.path === '/cart' || route.path.startsWith('/cart/')) {
+      return this.mutateRequest(store, input, route.path, route.prefix, route.locale);
+    }
+
+    return this.submit(store, input, route.locale, route);
   }
 
   /**
@@ -740,7 +808,14 @@ export class StorefrontHandler {
      */
     const published = cache.epochFor(store.storeId);
     const themeKey = await store.theme.reuseKey?.();
-    const epoch = themeKey === undefined ? published : `${published}@${themeKey}`;
+    const themed = themeKey === undefined ? published : `${published}@${themeKey}`;
+    /**
+     * And the areas the store has. A page rendered while the catalogue was on
+     * is filed under a different generation from the one a store without it
+     * looks in, so turning a module off stops serving it on the next request.
+     */
+    const missing = surfaceKey(surfaceOf(store));
+    const epoch = missing === '' ? themed : `${themed}!${missing}`;
 
     /**
      * Whether this visitor arrived with a basket (**B82-022**).
@@ -758,7 +833,9 @@ export class StorefrontHandler {
      * basket was empty. The cookie is the thing that decides whether a page
      * belongs to somebody.
      */
-    const hasCart = requestTokenFrom(input.cookies) !== null;
+    // A leftover cookie on a store with no cart names nothing, so it must not
+    // keep that visitor out of the cache.
+    const hasCart = surfaceOf(store).cart && requestTokenFrom(input.cookies) !== null;
 
     /**
      * Two lookups, both O(1): what this path varies on, then the page itself.
@@ -921,7 +998,8 @@ export class StorefrontHandler {
      * Before routing, because `/recommendations/products` is not a page and
      * `matchRoute` would spend a lookup deciding it is not a product either.
      */
-    if (path === '/recommendations/products') {
+    const surface = surfaceOf(store);
+    if (surface.catalog && path === '/recommendations/products') {
       return this.recommendations(store, input, route);
     }
 
@@ -935,7 +1013,7 @@ export class StorefrontHandler {
       return this.suggest(store, input, route);
     }
 
-    if (path.startsWith('/checkout/')) {
+    if (surface.checkout && path.startsWith('/checkout/')) {
       return this.checkoutPage(store, path, route.prefix, route.locale);
     }
 
@@ -947,7 +1025,7 @@ export class StorefrontHandler {
      * of the product.
      */
     const variantMatch = /^\/variants\/([A-Za-z0-9_-]+)\/?$/.exec(path);
-    if (variantMatch) {
+    if (surface.catalog && variantMatch) {
       return this.variantSection(store, input, variantMatch[1] as string, route);
     }
 
@@ -1025,9 +1103,21 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     /** The language this shopper is reading in (**B68-006**). */
     locale = '',
+    /** The same, resolved, so a refused form comes back in its own language. */
+    route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
-    const path = input.path.split('?')[0] ?? '/';
     const fields = input.form ?? {};
+    const posted = input.path.split('?')[0] ?? '/';
+    /**
+     * Where the visitor was, which is not always where the form posts.
+     *
+     * The contact forms post to `/contact`. Nothing renders there, so both a
+     * sent message and a refused one used to answer with a 404 page.
+     */
+    const path =
+      canonicalPathOf(route?.path ?? posted) === '/contact'
+        ? (safeReturnPath(fields.return_to, '/').split('?')[0] ?? '/')
+        : posted;
 
     /**
      * The budget, keyed by visitor AND store.
@@ -1090,6 +1180,13 @@ export class StorefrontHandler {
       // pretending it worked, which would lose a customer's enquiry silently.
       return this.rerenderWithErrors(store, input, path, [
         { field: 'form', message: 'This store is not accepting messages at the moment.' },
+      ]);
+    }
+
+    // A quote names a product, so it needs the same modules a cart does.
+    if ((admitted.formType === 'product' || admitted.formType === 'cart') && !surfaceOf(store).cart) {
+      return this.rerenderWithErrors(store, input, path, [
+        { field: 'form', message: 'That is not available on this store yet.' },
       ]);
     }
 
@@ -1242,11 +1339,14 @@ export class StorefrontHandler {
     path: string,
     errors: readonly { field: string; message: string }[],
   ): Promise<StorefrontResponse> {
+    const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
+    const route = languages ? resolveLocalePath(path, languages) : undefined;
     const page = await this.renderPage(
       store,
-      { ...input, method: 'GET', form: undefined },
-      path,
+      { ...input, path, method: 'GET', form: undefined },
+      route?.path ?? path,
       formStateFor(String(input.form?.form_type ?? ''), input.form ?? {}, errors),
+      route,
     );
 
     return {
@@ -1274,7 +1374,11 @@ export class StorefrontHandler {
      */
     route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
-    const match = store.closed ? ({ pageType: 'password' } as RouteMatch) : matchRoute(path);
+    const surface = surfaceOf(store);
+    const asked = store.closed ? ({ pageType: 'password' } as RouteMatch) : matchRoute(path);
+    // An area the store does not have is a page that does not exist, so it is
+    // the theme's own 404 and not a message about modules.
+    const match = servesRoute(asked, surface) ? asked : ({ pageType: '404' } as RouteMatch);
 
     // An account path is served by the platform, not by a theme template.
     if (match.account) return text(404, 'Not found');
@@ -1335,6 +1439,7 @@ export class StorefrontHandler {
       // (**B53-005**).
       rootPath: prefix,
       nonce,
+      missing: missingFrom(surface),
     });
 
     /**
@@ -1517,6 +1622,7 @@ export class StorefrontHandler {
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
+      surface: surfaceOf(store),
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -2073,7 +2179,7 @@ export class StorefrontHandler {
        * and said the theme source reads it, which nothing did. A store-level
        * override belongs in that port when there is one; there is not yet.
        */
-      settings: await this.settingsFor(store),
+      settings: withoutUnavailableLinks(await this.settingsFor(store), surfaceOf(store)),
       template: templateDrop({ name: match.pageType }, drops),
       request: requestDrop(
         {
@@ -2140,7 +2246,10 @@ export class StorefrontHandler {
        * documented for exactly this, and was never set — so a French page's
        * cart, search and collection links all pointed back into English.
        */
-      routes: routesDrop({ root: localeState.prefix }, drops),
+      routes: routesDrop(
+        { root: localeState.prefix, missing: missingFrom(surfaceOf(store)) },
+        drops,
+      ),
       /**
        * The language picker's own data (**B52-005**).
        *
@@ -2183,7 +2292,7 @@ export class StorefrontHandler {
          * lets the page be cached at all (**B82-022**); marking it when a
          * cookie IS present would be the worst bug this platform could ship.
          */
-        const token = requestTokenFrom(input.cookies);
+        const token = surfaceOf(store).cart ? requestTokenFrom(input.cookies) : null;
         return personal.watch(
           cartDrop(
             (await data.draftRequest?.(token)) ?? {
@@ -2581,8 +2690,8 @@ export class StorefrontHandler {
 
     const scope: Record<string, unknown> = {
       shop: shopDrop(shop, drops),
-      settings: await this.settingsFor(store),
-      routes: routesDrop({}, drops),
+      settings: withoutUnavailableLinks(await this.settingsFor(store), surfaceOf(store)),
+      routes: routesDrop({ missing: missingFrom(surfaceOf(store)) }, drops),
       /**
        * `performed: true` is the whole point of the request.
        *
@@ -2597,6 +2706,7 @@ export class StorefrontHandler {
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
+      surface: surfaceOf(store),
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -2668,8 +2778,8 @@ export class StorefrontHandler {
      */
     const scope: Record<string, unknown> = {
       shop: shopDrop(shop, drops),
-      settings: await this.settingsFor(store),
-      routes: routesDrop({}, drops),
+      settings: withoutUnavailableLinks(await this.settingsFor(store), surfaceOf(store)),
+      routes: routesDrop({ missing: missingFrom(surfaceOf(store)) }, drops),
       product_variant: variantDrop({ id: variantId, productId: '' }, drops),
     };
 
@@ -2677,6 +2787,7 @@ export class StorefrontHandler {
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
+      surface: surfaceOf(store),
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -2765,8 +2876,8 @@ export class StorefrontHandler {
 
     const scope: Record<string, unknown> = {
       shop: shopDrop(shop, drops),
-      settings: await this.settingsFor(store),
-      routes: routesDrop({}, drops),
+      settings: withoutUnavailableLinks(await this.settingsFor(store), surfaceOf(store)),
+      routes: routesDrop({ missing: missingFrom(surfaceOf(store)) }, drops),
       predictive_search: predictiveSearchDrop(found, drops),
     };
 
@@ -2774,6 +2885,7 @@ export class StorefrontHandler {
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
+      surface: surfaceOf(store),
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
@@ -3091,7 +3203,13 @@ export class StorefrontHandler {
       };
     }
 
-    return this.privatePage(renderCheckoutPage({ ...view, rootPath, locale, error: null }));
+    return this.privatePage(renderCheckoutPage({
+        ...view,
+        rootPath,
+        locale,
+        giftCardsOffered: surfaceOf(store).giftCards,
+        error: null,
+      }));
   }
 
   /**
@@ -3167,6 +3285,26 @@ export class StorefrontHandler {
     if (token === '') return said(404, 'checkout.error.noSuchCheckout');
 
     if (tail === 'place') {
+      /**
+       * A card applied before gift cards were turned off may not be spent, and
+       * is not dropped silently either: that would raise what the shopper pays
+       * between the page they read and the button they pressed.
+       */
+      const applied = surfaceOf(store).giftCards ? null : await checkout.view(token);
+      if (applied && applied.giftCardMinor > 0) {
+        const spoken = await spokenLocale();
+        return this.privatePage(
+          renderCheckoutPage({
+            ...applied,
+            rootPath,
+            locale: spoken,
+            giftCardsOffered: false,
+            error: shopperMessage(spoken, 'checkout.error.giftCardsOff'),
+          }),
+          422,
+        );
+      }
+
       try {
         await checkout.place(token);
       } catch (error) {
@@ -3181,6 +3319,7 @@ export class StorefrontHandler {
         return this.privatePage(
           renderCheckoutPage({
             ...view,
+            giftCardsOffered: surfaceOf(store).giftCards,
             rootPath,
             locale: await spokenLocale(),
             error: error instanceof Error ? error.message : 'That did not work.',
@@ -3197,7 +3336,13 @@ export class StorefrontHandler {
       };
     }
 
-    const refusal = await checkout.update(token, fields);
+    // Taking a card off stays possible when gift cards are off; adding one does not.
+    const { gift_card_code: giftCard, ...others } = fields;
+    const accepted =
+      surfaceOf(store).giftCards || giftCard === undefined || giftCard.trim() === ''
+        ? fields
+        : others;
+    const refusal = await checkout.update(token, accepted);
 
     /**
      * A refusal re-renders the page carrying its reason, rather than
@@ -3237,6 +3382,7 @@ export class StorefrontHandler {
       return this.privatePage(
         renderCheckoutPage({
           ...view,
+          giftCardsOffered: surfaceOf(store).giftCards,
           rootPath,
           locale: spoken,
           error: shopperMessage(spoken, refusal.code, values, refusal.message),
@@ -3295,7 +3441,7 @@ export class StorefrontHandler {
     const origin = `https://${normaliseHost(host)}`;
 
     const body = renderSitemapIndex(
-      SITEMAP_KINDS.map((kind) => ({ loc: `${origin}/sitemap_${kind}_1.xml` })),
+      SITEMAP_KINDS.filter((kind) => servesSitemapKind(kind, surfaceOf(store))).map((kind) => ({ loc: `${origin}/sitemap_${kind}_1.xml` })),
     );
     return text(200, body, { 'content-type': 'application/xml; charset=utf-8' }, '/sitemap.xml');
   }
@@ -3319,7 +3465,9 @@ export class StorefrontHandler {
      * Checked against the same list the INDEX advertises, so the two cannot
      * disagree — an index entry with no handler is what B40-002 was.
      */
-    if (!kind || !SITEMAP_KINDS.includes(kind)) return text(404, 'Not found');
+    if (!kind || !SITEMAP_KINDS.includes(kind) || !servesSitemapKind(kind, surfaceOf(store))) {
+      return text(404, 'Not found');
+    }
 
     /**
      * Page 1 is the only page, and every other number is a 404.

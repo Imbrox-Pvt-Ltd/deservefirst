@@ -106,6 +106,8 @@ const EN: Catalogue = {
   'checkout.error.nothingToCheckOut': 'There is nothing to check out.',
   'checkout.error.noSuchCheckout': 'No such checkout.',
   'checkout.error.noSuchOrder': 'No such order.',
+  'checkout.error.giftCardsOff':
+    'This store is not accepting gift cards. Remove the card to place this order.',
 
   // --- the page on a host with no shop behind it ------------------------------
   'store.notFound.title': 'Store not available',
@@ -207,6 +209,8 @@ const FR: Catalogue = {
   'checkout.error.nothingToCheckOut': 'Il n’y a rien à commander.',
   'checkout.error.noSuchCheckout': 'Cette commande est introuvable.',
   'checkout.error.noSuchOrder': 'Cette commande est introuvable.',
+  'checkout.error.giftCardsOff':
+    'Cette boutique n’accepte pas les cartes-cadeaux. Retirez la carte pour passer la commande.',
 
   'store.notFound.title': 'Boutique indisponible',
   'store.notFound.heading': 'Il n’y a aucune boutique à cette adresse',

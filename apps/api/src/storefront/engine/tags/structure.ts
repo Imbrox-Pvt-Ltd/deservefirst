@@ -234,9 +234,11 @@ const formTag: TagDefinition = {
          * Emitted by the tag for the same reason `form_type` and the honeypot
          * are: a theme that forgot it would post a language change with no idea
          * which page the shopper was on, and every switch would land on the
-         * home page. Only for `localization` — no other form navigates.
+         * home page. The contact forms carry it too: they post to `/contact`,
+         * which is an endpoint and not a page, so without it a sent message
+         * answered with the theme's 404.
          */
-        (type === 'localization'
+        (type === 'localization' || type === 'contact' || type === 'customer'
           ? `<input type="hidden" name="return_to" value="${escapeHtml(
               String(context.get('form_return_to') ?? '/'),
             )}">`

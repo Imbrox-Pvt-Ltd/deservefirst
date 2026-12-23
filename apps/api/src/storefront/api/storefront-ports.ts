@@ -31,6 +31,7 @@ import type {
   ShopRow,
   SitemapEntry,
   StoreAvailabilityRow,
+  StorefrontSurface,
   ThemeSource,
   SeoOwnerTable,
   VariantRow,
@@ -58,6 +59,9 @@ export type TranslationTable =
   | 'blog_posts_translations'
   | 'blogs_translations'
   | 'policies_translations';
+
+/** The kinds of record a storefront search can find. */
+export type SearchKind = 'products' | 'collections' | 'pages' | 'articles';
 
 /** One field of one product in one language, as stored (**B52-005**). */
 export interface ProductTranslationRow {
@@ -370,7 +374,12 @@ export interface StorefrontData {
    * One call for every kind of result, because a search box fetches once per
    * keystroke and five round trips per letter is not a search box.
    */
-  search(terms: string, limit: number): Promise<SearchResults>;
+  search(
+    terms: string,
+    limit: number,
+    /** Only these kinds are looked for. Absent means all of them. */
+    kinds?: readonly SearchKind[],
+  ): Promise<SearchResults>;
 
   redirects(): Promise<readonly RedirectRule[]>;
   /** URLs for the sitemap, by kind. */
@@ -393,6 +402,14 @@ export interface ResolvedStore {
    * depending on.
    */
   readonly checkout?: StorefrontCheckout;
+
+  /**
+   * Which areas this store has, settled per request by the handler.
+   *
+   * Never set by a resolver: resolutions are cached for seconds, and a module
+   * turned off has to be gone on the next request.
+   */
+  readonly surface?: StorefrontSurface;
 
   /**
    * A store not yet open. Renders the password page and disallows crawling.
