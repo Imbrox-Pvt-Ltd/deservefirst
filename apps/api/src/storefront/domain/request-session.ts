@@ -55,7 +55,11 @@ export function cookieValue(header: string | null | undefined, name: string): st
     const index = part.indexOf('=');
     if (index === -1) continue;
     if (part.slice(0, index).trim() !== name) continue;
-    return decodeURIComponent(part.slice(index + 1).trim());
+    try {
+      return decodeURIComponent(part.slice(index + 1).trim());
+    } catch {
+      return null; // Not one of ours: ours are encoded.
+    }
   }
   return null;
 }

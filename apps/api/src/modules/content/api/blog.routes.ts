@@ -12,7 +12,7 @@
  * Layer: api.
  */
 
-import { parseListQuery } from '@deservefirst/contracts';
+import { parseListQuery, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 import {
   pagedResult,
@@ -289,6 +289,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
     {
       method: 'POST',
       path: '/blog_posts',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       status: 201,
       handle: async (request) => {
@@ -322,6 +323,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
     {
       method: 'PATCH',
       path: '/blog_posts/:id',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       handle: async (request) => {
         const saved = await blogPosts.save(

@@ -21,6 +21,7 @@ import { saveEntryForm } from '../app/actions/custom-fields';
 import type { ContentRights } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
+import { saveLongText } from '../lib/save-long-text';
 import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -67,7 +68,9 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
   const target = entry ? { id: entry.id, version: entry.version } : null;
   const submit = () =>
     startTransition(async () => {
-      const result = await attempt(() => saveEntryForm(target, target ? { values } : { definitionId: definition.id, values }));
+      const result = await attempt(() =>
+        saveLongText(handle, 'entryForm', target, target ? { values } : { definitionId: definition.id, values }),
+      );
       setRefusal(result.ok ? null : result);
       if (!result.ok) return;
       router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);

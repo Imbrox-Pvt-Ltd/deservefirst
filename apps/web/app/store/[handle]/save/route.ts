@@ -1,0 +1,66 @@
+/**
+ * Web · app/store/[handle]/save/route.ts
+ * Saves what may be too long for a server action.
+ *
+ * The framework has one size limit for every action, and one megabyte is less
+ * than a long post in Japanese needs once it is encoded. Raising it would raise
+ * it for every form there is. So these few come here instead: the same
+ * functions, behind the same middleware, with a limit of their own.
+ * Layer: web.
+ */
+
+import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+
+import { savePageRecord, savePost, saveTranslations } from '../../../actions/content-admin';
+import { saveEntryForm } from '../../../actions/custom-fields';
+import { savePolicy, savePolicyTranslations } from '../../../actions/policies';
+
+const saves = () => ({
+  post: savePost,
+  page: savePageRecord,
+  policy: savePolicy,
+  policyTranslations: savePolicyTranslations,
+  entryForm: (_handle: string, ...rest: Parameters<typeof saveEntryForm>) => saveEntryForm(...rest),
+  translations: (_handle: string, ...rest: Parameters<typeof saveTranslations>) => saveTranslations(...rest),
+});
+export type LongSaves = ReturnType<typeof saves>;
+
+const answer = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+/** Stopped at the limit, whatever length was declared. */
+async function textOf(request: Request): Promise<string | null> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  for (let next = await reader?.read(); next && !next.done; next = await reader?.read()) {
+    size += next.value.byteLength;
+    if (size > RICH_TEXT_REQUEST_BYTES) {
+      await reader?.cancel();
+      return null;
+    }
+    chunks.push(next.value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ handle: string }> },
+): Promise<Response> {
+  const text = await textOf(request);
+  if (text === null) return answer({ ok: false, reason: 'error.requestTooLarge' }, 413);
+  let asked: { save?: unknown; args?: unknown };
+  try {
+    asked = JSON.parse(text) ?? {};
+  } catch {
+    return answer({ ok: false }, 400);
+  }
+  const { save, args } = asked;
+  const known = saves();
+  if (typeof save !== 'string' || !Object.hasOwn(known, save) || !Array.isArray(args)) {
+    return answer({ ok: false }, 400);
+  }
+  const run = known[save as keyof LongSaves] as (...all: unknown[]) => Promise<unknown>;
+  return answer(await run((await params).handle, ...args));
+}

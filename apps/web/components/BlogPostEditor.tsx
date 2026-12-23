@@ -26,7 +26,7 @@ import {
 } from '@deservefirst/ui';
 
 import {
-  deletePost, duplicatePost, restorePost, saveBlog, savePost, saveTranslations,
+  deletePost, duplicatePost, restorePost, saveBlog,
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
@@ -37,6 +37,7 @@ import {
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
+import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
@@ -211,8 +212,9 @@ export function BlogPostEditor({
     };
 
     startTransition(async () => {
-      const result = await attempt(() => savePost(
+      const result = await attempt(() => saveLongText(
         handle,
+        'post',
         record ? { id: record.id, version: record.version } : null,
         patch,
         extra ? form.listing : null,
@@ -444,7 +446,7 @@ export function BlogPostEditor({
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`article.field.${field}`)}
                   read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveTranslations('blog_posts', record!.id, locale, values))}
+                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values))}
                 />
               ) : null}
             </BlockStack>

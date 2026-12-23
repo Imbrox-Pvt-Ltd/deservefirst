@@ -28,14 +28,12 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  readPolicyTranslations,
-  savePolicy,
-  savePolicyTranslations,
-} from '../app/actions/policies';
+import { readPolicyTranslations } from '../app/actions/policies';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -59,6 +57,7 @@ export interface PolicySettingsProps {
 }
 
 export function PolicySettings({ handle, policies, canManage }: PolicySettingsProps) {
+  const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   /** Opened once, kept since: closing a policy hides what was typed, not more. */
   const [opened, setOpened] = useState<readonly string[]>([]);
@@ -100,11 +99,13 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   const save = (policy: PolicyDto) =>
     startTransition(async () => {
       setError(null);
-      const result = await savePolicy(handle, policy.policyType, { body: bodyOf(policy) });
+      const result = await saveLongText(handle, 'policy', policy.policyType, { body: bodyOf(policy) });
       if (!result.ok) {
-        setError(result.error ?? t('settings.policies.saveFailed'));
+        setError(result.reason ? t(result.reason, result.params) : (result.error ?? t('settings.policies.saveFailed')));
         return;
       }
+      // The badge is the server's to say, and only an action's answer brings it along.
+      router.refresh();
       setOpen(null);
       setBodies((current) => {
         const next = { ...current };
@@ -217,7 +218,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                         labelFor={(field) => t(`settings.policies.field.${field}`)}
                         read={(locale) => readPolicyTranslations(policy.policyType, locale)}
                         save={(locale, values) =>
-                          savePolicyTranslations(handle, policy.policyType, locale, values)
+                          saveLongText(handle, 'policyTranslations', policy.policyType, locale, values)
                         }
                       />
                     ) : null}
