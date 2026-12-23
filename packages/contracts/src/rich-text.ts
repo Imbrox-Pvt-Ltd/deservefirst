@@ -49,8 +49,8 @@ const ALLOWED_TAGS = new Set([
   'span', 'div',
 ]);
 
-/** Allowed to staff only: a visitor's words never outrank the page's own title. */
-const STAFF_TAGS = new Set(['h1']);
+/** Allowed to staff only: a visitor's words never outrank the page's own title, and hold no picture with a caption. */
+const STAFF_TAGS = new Set(['h1', 'figure', 'figcaption']);
 
 /** Tags whose CONTENT is dropped too, not just their markup. */
 const DROP_WITH_CONTENT = new Set([
