@@ -19,7 +19,7 @@ export function StoreSuspended({ name, support, hasOthers }: { name: string; sup
         <Card padding="1000">
           <BlockStack gap="500">
             <Text as="h1" variant="headingXl">{t('store.suspended.title', { name })}</Text>
-            <Text as="p">{t('store.suspended.body')}</Text>
+            <Text as="p">{t(support ? 'store.suspended.body' : 'store.suspended.bodyNoAddress')}</Text>
             {support ? <Link url={`mailto:${support}`}>{support}</Link> : null}
             {hasOthers ? <Button url="/">{t('store.suspended.others')}</Button> : null}
           </BlockStack>
