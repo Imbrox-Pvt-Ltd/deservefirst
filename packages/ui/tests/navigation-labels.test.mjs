@@ -1553,6 +1553,12 @@ const ENUM_VOCABULARIES = {
   'stores.type': ['live', 'development', 'client_transfer', 'password_protected'],
   'stores.status': ['active', 'paused', 'closed'],
   'members.status': ['active', 'pending', 'revoked'],
+  /**
+   * A segment's match mode is a platform enum, not a merchant's word.
+   * The chips already resolved `segments.match.*`; the cell did not, so a
+   * French seat read `all` beside « Toutes les conditions ».
+   */
+  'segments.match': ['all', 'any'],
 };
 
 test('every value of every enum vocabulary is in both catalogues', () => {
