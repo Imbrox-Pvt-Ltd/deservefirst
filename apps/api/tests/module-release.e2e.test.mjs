@@ -240,6 +240,20 @@ suite('a module release over HTTP', () => {
     assert.deepEqual(refused.body.errors[0].params, { module: 'apps', dependents: 'functions' });
   });
 
+  test('a store never reads why the operator turned a module off', async () => {
+    const note = 'Customer X is suing us over this';
+    ok(await release('ads', 'off', note));
+    const answer = await us.get('/platform/store-modules');
+    const ads = ok(answer).find((entry) => entry.moduleId === 'ads');
+    assert.deepEqual([ads.available, ads.blockedBy], [false, 'platform']);
+    assert.ok(!JSON.stringify(answer.body).includes(note));
+    for (const path of ['/platform/module-access', '/platform/navigation?shell=store']) {
+      assert.ok(!JSON.stringify((await us.get(path)).body).includes(note), path);
+    }
+    const onStorePage = ok(await operator.get(`/platform/stores/${US}`)).modules.find((entry) => entry.moduleId === 'ads');
+    assert.equal(onStorePage.reason, note, 'the operator still does');
+  });
+
   test('the terminal keeps the same rules, and a closed library gives up no image', async () => {
     const { setModuleState } = await import(join(ROOT, 'tools/platform-cli/src/module-state.mjs'));
     const files = { moduleId: 'files', enabled: false, url: DATABASE };

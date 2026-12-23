@@ -23,6 +23,7 @@ import {
   failure,
   GenericReader,
   PagedResult,
+  availabilityForStore,
   moduleAccessFor,
   partnerModuleAccess,
   paginated,
@@ -3794,7 +3795,7 @@ async function start(): Promise<void> {
         platform.registry.all().map(async (entry) => ({
           moduleId: entry.manifest.id,
           label: entry.manifest.label,
-          ...(await platform.moduleState.availability(storeId, entry.manifest.id)),
+          ...availabilityForStore(await platform.moduleState.availability(storeId, entry.manifest.id)),
         })),
       );
       return success(states, { requestId: context.requestId });
@@ -3815,7 +3816,7 @@ async function start(): Promise<void> {
       const { moduleId } = request.params as { moduleId: string };
       const body = request.body as Record<string, unknown>;
       await platform.moduleState.setStoreState(storeId, moduleId, body.enabled === true);
-      return success(await platform.moduleState.availability(storeId, moduleId), {
+      return success(availabilityForStore(await platform.moduleState.availability(storeId, moduleId)), {
         requestId: context.requestId,
       });
     }),

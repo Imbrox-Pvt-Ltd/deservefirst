@@ -12,6 +12,7 @@
 import type { PartnerModuleAccess, StoreId } from '@deservefirst/contracts';
 
 import type { ModuleRegistry } from '../module-registry/registry';
+import type { ModuleAvailability } from './module-state.service';
 
 export interface ModuleAccess {
   readonly id: string;
@@ -35,6 +36,18 @@ export async function moduleAccessFor(
         .filter((path) => path.startsWith('/store/:handle')),
     })),
   );
+}
+
+/**
+ * An availability as the store itself may read it.
+ *
+ * What an operator wrote when they turned a module off is a note to other
+ * operators: an incident, a customer, a date nobody has announced. The store is
+ * told that the module is not there, and at which level, and no more.
+ */
+export function availabilityForStore(answer: ModuleAvailability): ModuleAvailability {
+  if (answer.available || answer.blockedBy === 'store') return answer;
+  return { ...answer, reason: 'Not available to this store.' };
 }
 
 const PARTNER_SCREENS = ['/partners/:partnerId/', '/dashboard/:orgId/'];
