@@ -19,7 +19,7 @@ import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Pagina
 import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
-import { settingsPatch } from '../lib/content-type-form';
+import { isSavedRow, newRow, rulePlace, savedRow, settingPlace, settingsPatch, type FieldRow } from '../lib/content-type-form';
 import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
@@ -49,14 +49,6 @@ import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
  * never in question.
  */
 const seedFieldName = (position: number) => `Field ${position}`;
-
-/** A field on this screen. One that is stored is known by its key, which cannot change. */
-interface Row {
-  readonly row: string;
-  readonly field: MetaobjectFieldDto;
-}
-const SAVED = 'saved:';
-const savedRow = (field: MetaobjectFieldDto): Row => ({ row: SAVED + field.key, field });
 
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
@@ -88,7 +80,7 @@ export function MetaobjectDefinitionDetail({
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const go = useGuardedPush();
-  const [rows, setRows] = useState<readonly Row[]>(() => definition.fields.map(savedRow));
+  const [rows, setRows] = useState<readonly FieldRow[]>(() => definition.fields.map(savedRow));
   const fields = rows.map(({ field }) => field);
   /** How many fields were added here, so that each row keeps its identity while its key is typed. */
   const made = useRef(0);
@@ -113,7 +105,7 @@ export function MetaobjectDefinitionDetail({
   /** Said beside what it is about, as well as at the top. */
   const errorAt = (place: string) => (refusal?.field === place && !refusal.conflict ? refusalText(refusal) : undefined);
   /** Saved fields that will be gone from the form once this is saved. */
-  const removed = definition.fields.filter(({ key }) => !rows.some(({ row }) => row === SAVED + key));
+  const removed = definition.fields.filter(({ key }) => !rows.some((one) => isSavedRow(one, key)));
 
   const save = () =>
     startTransition(async () => {
@@ -137,7 +129,7 @@ export function MetaobjectDefinitionDetail({
     setRows((current) => [
       ...current,
       {
-        row: `new:${(made.current += 1)}`,
+        ...newRow((made.current += 1)),
         field: {
           key: `field_${at}`,
           name: seedFieldName(at),
@@ -152,7 +144,7 @@ export function MetaobjectDefinitionDetail({
   };
   const putBack = (field: MetaobjectFieldDto) => setRows((current) => [...current, savedRow(field)]);
   const patchField = (row: string, patch: Partial<MetaobjectFieldDto>) =>
-    setRows((current) => current.map((one) => (one.row === row ? { row, field: { ...one.field, ...patch } } : one)));
+    setRows((current) => current.map((one) => (one.row === row ? { ...one, field: { ...one.field, ...patch } } : one)));
   const move = (from: number, to: number) =>
     setRows((current) => {
       const next = [...current];
@@ -234,7 +226,7 @@ export function MetaobjectDefinitionDetail({
           value={settings}
           disabled={fixed}
           onChange={setSettings}
-          errorFor={(name) => errorAt(`settings.${name}`)}
+          errorFor={(setting) => errorAt(settingPlace(setting))}
         />
 
         <Card padding="0">
@@ -251,17 +243,17 @@ export function MetaobjectDefinitionDetail({
             <Box key={field.key} padding="300" borderBlockEndWidth="025" borderColor="border">
               <InlineStack align="space-between" blockAlign="center" gap="200">
                 <Text as="span">{t('contentType.field.removed', { name: field.name })}</Text>
-                <Button size="slim" disabled={fixed} accessibilityLabel={`${t('hiddenField.back')}: ${field.name}`} onClick={() => putBack(field)}>
+                <Button size="slim" disabled={fixed} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => putBack(field)}>
                   {t('hiddenField.back')}
                 </Button>
               </InlineStack>
             </Box>
           ))}
-          {rows.map(({ row, field }, index) => (
+          {rows.map(({ row, saved, field }, index) => (
             <TypeFieldRow
               key={row}
               field={field}
-              saved={row.startsWith(SAVED)}
+              saved={saved}
               locked={locked}
               disabled={fixed}
               first={index === 0}
@@ -270,7 +262,7 @@ export function MetaobjectDefinitionDetail({
               onChange={(patch) => patchField(row, patch)}
               onMove={(by) => move(index, index + by)}
               onRemove={() => setRows((current) => current.filter((one) => one.row !== row))}
-              errorFor={(rule) => errorAt(`fields.${field.key}.rules.${rule}`)}
+              errorFor={(rule) => errorAt(rulePlace(field.key, rule))}
             />
           ))}
         </Card>

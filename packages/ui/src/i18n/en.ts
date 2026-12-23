@@ -4311,6 +4311,7 @@ export const EN: Catalogue = {
   'readyMade.field.subtitle': 'Subtitle',
   'readyMade.field.reading_time': 'Reading time (minutes)',
   'readyMade.field.sources': 'Sources',
+  'hiddenField.back.named': 'Put back: {name}',
   'customField.title': 'Custom fields',
   'customField.lead': 'Fields you add here appear on the form of every post, page or blog.',
   'customField.owner.article': 'Blog posts',

@@ -42,6 +42,8 @@ export function RuleInputs({
     onChange(empty ? rest : { ...rest, [name]: next });
   };
 
+  const say = (rule: string, more = '', params?: Readonly<Record<string, number>>) => t(`fieldRule.${rule}${more}`, params);
+
   const line = (name: FieldRuleName) => {
     const text = value[name] === undefined ? '' : String(value[name]);
     const dated = name === 'min' || name === 'max' ? kind : '';
@@ -66,25 +68,25 @@ export function RuleInputs({
     return <TextField {...common} type={dated === 'date' ? 'date' : 'number'} value={text} onChange={(next) => set(name, next)} />;
   };
 
-  const lines = (name: 'choices' | 'hosts') => (
+  const lines = (rule: 'choices' | 'hosts') => (
     <TextField
-      label={t(`fieldRule.${name}`)}
-      helpText={t(`fieldRule.${name}.help`, { max: FIELD_RULE_LIMITS[name] })}
-      value={taken(name).join('\n')}
+      label={say(rule)}
+      helpText={say(rule, '.help', { max: FIELD_RULE_LIMITS[rule] })}
+      value={taken(rule).join('\n')}
       multiline={4}
       autoComplete="off"
       disabled={disabled}
-      error={errorFor(name)}
-      onChange={(next) => set(name, next === '' ? [] : next.split('\n'))}
+      error={errorFor(rule)}
+      onChange={(next) => set(rule, next === '' ? [] : next.split('\n'))}
     />
   );
 
-  const boxes = (name: 'fileKinds' | 'kinds' | 'contentTypeIds', options: readonly { readonly value: string; readonly label: string }[]) => {
-    const held = taken(name);
+  const boxes = (rule: 'fileKinds' | 'kinds' | 'contentTypeIds', options: readonly { readonly value: string; readonly label: string }[]) => {
+    const held = taken(rule);
     return (
-      <div role="group" aria-label={t(`fieldRule.${name}`)}>
+      <div role="group" aria-label={say(rule)}>
         <BlockStack gap="100">
-          <Text as="p">{t(`fieldRule.${name}`)}</Text>
+          <Text as="p">{say(rule)}</Text>
           <Text as="p" tone="subdued" variant="bodySm">{t('fieldRule.anyHelp')}</Text>
           {options.map((option) => (
             <Checkbox
@@ -92,11 +94,11 @@ export function RuleInputs({
               label={option.label}
               checked={held.includes(option.value)}
               disabled={disabled}
-              onChange={(on) => set(name, on ? [...held, option.value] : held.filter((one) => one !== option.value))}
+              onChange={(on) => set(rule, on ? [...held, option.value] : held.filter((one) => one !== option.value))}
             />
           ))}
           <div role="alert">
-            {errorFor(name) ? <Text as="p" tone="critical" variant="bodySm">{errorFor(name)}</Text> : null}
+            {errorFor(rule) ? <Text as="p" tone="critical" variant="bodySm">{errorFor(rule)}</Text> : null}
           </div>
         </BlockStack>
       </div>

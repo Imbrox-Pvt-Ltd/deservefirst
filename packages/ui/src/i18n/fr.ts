@@ -4119,6 +4119,7 @@ export const FR: Catalogue = {
   'readyMade.field.subtitle': 'Sous-titre',
   'readyMade.field.reading_time': 'Temps de lecture (minutes)',
   'readyMade.field.sources': 'Sources',
+  'hiddenField.back.named': 'Remettre : {name}',
   'customField.title': 'Champs personnalisés',
   'customField.lead': 'Les champs que vous ajoutez ici apparaissent sur le formulaire de chaque article, page ou blog.',
   'customField.owner.article': 'Articles de blog',
