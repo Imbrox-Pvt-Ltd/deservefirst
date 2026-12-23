@@ -40,13 +40,13 @@ const railOf = (modules, contributed = [FILES, ...COMMERCE], grants = GRANTS) =>
 test('a blog-only store has a complete rail with no commerce in it', () => {
   assert.deepEqual(railOf(['content', 'storefront', 'files']), [
     ['home'],
-    ['content', 'metaobjects', 'files', 'menus', 'blog-posts'],
+    ['content', 'metaobjects', 'files', 'menus', 'blog-posts', 'messages'],
     ['online-store', 'themes', 'pages'],
   ]);
 });
 
 test('a parent goes with its last child, and opens its first one until then', () => {
-  assert.deepEqual(railOf(['storefront']), [['home'], ['online-store', 'themes']]);
+  assert.deepEqual(railOf(['storefront']), [['home'], ['content', 'messages'], ['online-store', 'themes']]);
   assert.deepEqual(railOf(['files']), [['home'], ['content', 'files']]);
   const [, sales] = composeNavigation('acme', [], GRANTS, new Set(['content']));
   assert.equal(sales.items[0].path, '/store/acme/pages', 'no themes, so it opens Pages');
