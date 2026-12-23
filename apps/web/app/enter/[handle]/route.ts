@@ -30,6 +30,10 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ handle: string }> },
 ) {
+  // A link to here is fetched as soon as it is on the screen. Looking at a list
+  // of stores must not open one, and a click asks again without this header.
+  if (request.headers.has('next-router-prefetch')) return new Response(null, { status: 204 });
+
   const { handle } = await params;
   const read = await readSession();
   // No answer is not "signed out"; the store's own frame offers Try again.

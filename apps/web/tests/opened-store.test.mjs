@@ -104,3 +104,15 @@ test('the refusal is in the reader’s language, on screens that show only a sen
   assert.equal(answer.ok, false);
   assert.match(answer.error, /ouverte sur shop.*Rien n’a été fait/);
 });
+
+test('a link to a store that is only on the screen does not open it', async () => {
+  const headers = listen(answers);
+  const { GET } = source('app/enter/[handle]/route.ts');
+  const ask = (entries) => GET(
+    new Request('http://localhost/enter/shop', { headers: entries }), { params: Promise.resolve({ handle: 'shop' }) },
+  );
+  assert.equal((await ask({ 'next-router-prefetch': '1' })).status, 204);
+  assert.equal(headers.length, 0, 'nothing was asked, so nothing moved');
+  await ask({}).catch(() => {}); // Ends in a redirect, which `mount.mjs` has no stand-in for.
+  assert.ok(asked.some((call) => call.path === '/auth/switch-store'), 'a click still enters');
+});
