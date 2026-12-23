@@ -142,7 +142,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     const switched = await call('/auth/switch-store', { storeId: 'seed-store-us' }, signedIn.cookie);
     const cookie = switched.cookie ?? signedIn.cookie;
     assert.equal(switched.status, 200, 'the seeded owner opens a store');
-    const roleId = (await call('/auth/organization/invitations', undefined, cookie)).body.data.roles[0].id;
+    const roleId = (await call('/auth/organization/users', undefined, cookie)).body.data.roles[0].id;
 
     const email = mine('guest');
     assert.equal((await call('/auth/organization/invitations', { email, roleId }, cookie)).status, 201);
@@ -153,7 +153,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     smtp.on = { rcpt: '550 5.1.1 no such user' };
     assert.equal((await call('/auth/organization/invitations', { email: refused, roleId }, cookie)).status, 201);
     await until('withdrawn', async () => {
-      const { invitations } = (await call('/auth/organization/invitations', undefined, cookie)).body.data;
+      const { invitations } = (await call('/auth/organization/users', undefined, cookie)).body.data;
       return invitations.find((entry) => entry.email === refused)?.status === 'revoked';
     });
     smtp.on = {};

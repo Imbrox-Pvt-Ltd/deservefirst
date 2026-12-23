@@ -92,7 +92,8 @@ describe('who may create an account', { skip: OWN_API_WANTED ? false : `set ${OW
     const known = fresh('known');
     await signUp(known);
     // Reached the sign-up step while it was open.
-    const waiting = (await login({ email: fresh('waiting') })).data.rid;
+    const [early, unknown] = [fresh('waiting'), fresh('unknown')];
+    const waiting = (await login({ email: early })).data.rid;
     assert.equal((await choose('invited')).data.policy, 'invited');
 
     const late = await login({ rid: waiting, newPassword: PASSWORD, firstName: 'Late' });
@@ -100,7 +101,7 @@ describe('who may create an account', { skip: OWN_API_WANTED ? false : `set ${OW
     assert.equal(late.errors[0].reason, 'auth.error.invitedOnly');
 
     const seen = [];
-    for (const email of [known, fresh('unknown')]) {
+    for (const email of [known, unknown]) {
       const looked = await login({ email });
       const flow = await call(`/auth/flow/${looked.data.rid}`, { method: 'GET' });
       const created = await login({ rid: looked.data.rid, newPassword: PASSWORD, firstName: 'Sly' });
@@ -113,7 +114,7 @@ describe('who may create an account', { skip: OWN_API_WANTED ? false : `set ${OW
     }
     assert.deepEqual(seen[0], seen[1]);
     assert.ok(seen[0].includes('"password"'));
-    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM `users` WHERE `email` LIKE 'unknown-%' OR `email` LIKE 'waiting-%'");
+    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM `users` WHERE `email` IN (?, ?)", [unknown, early]);
     assert.equal(Number(n), 0);
     assert.ok(await signIn(known), 'somebody with an account still signs in');
   });
