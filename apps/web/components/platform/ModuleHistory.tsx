@@ -15,6 +15,7 @@
 
 import { useState } from 'react';
 
+import { formatStoreTime } from '@deservefirst/contracts';
 import {
   BlockStack,
   Button,
@@ -89,12 +90,6 @@ export function ModuleHistory({
     setEntries((shown) => [...shown, ...page.entries]);
   });
 
-  const when = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  });
-
   return (
     <Card>
       <BlockStack gap="300">
@@ -125,7 +120,7 @@ export function ModuleHistory({
                   <Text as="p" tone="subdued" variant="bodySm">
                     {entry.actorName ?? t('platform.history.actor.unknown')}
                     {' · '}
-                    <time dateTime={entry.at}>{when.format(new Date(entry.at))}</time>
+                    <time dateTime={entry.at}>{formatStoreTime(entry.at, { timeZone: 'UTC', locale, withTime: true })}</time>
                   </Text>
                 </BlockStack>
               </li>

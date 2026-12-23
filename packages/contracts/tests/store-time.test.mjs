@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -64,4 +65,22 @@ test('a listed date is the store day, not the UTC day', () => {
   const late = '2027-01-15T20:00:00.000Z';
   assert.equal(formatStoreTime(late, { timeZone: 'Asia/Kolkata', locale: 'en' }), 'Jan 16, 2027');
   assert.equal(formatStoreTime(late, { timeZone: 'UTC', locale: 'fr' }), '15 janv. 2027');
+});
+
+test('a date is written the same by every engine, in each language', () => {
+  const at = (locale, withTime = true) =>
+    formatStoreTime('2026-09-07T04:05:00.000Z', { timeZone: 'UTC', locale, withTime });
+  assert.deepEqual(
+    ['en', 'en-US', 'en-GB', 'fr-FR', 'fr-CA', 'de-DE', 'hi-IN', 'xx'].map((locale) => at(locale)),
+    [
+      'Sep 7, 2026, 4:05 AM', 'Sep 7, 2026, 4:05 AM', '7 Sep 2026, 4:05', '7 sept. 2026, 4:05',
+      '7 sept. 2026, 4 h 05', '7. Sept. 2026, 4:05', '7 सित॰ 2026, 4:05 AM', 'Sep 7, 2026, 4:05 AM',
+    ],
+  );
+  assert.equal(
+    formatStoreTime('2026-12-07T12:00:00.000Z', { timeZone: 'UTC', locale: 'en', withTime: true }),
+    'Dec 7, 2026, 12:00 PM',
+  );
+  const asked = readFileSync(new URL('../src/written-date.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(asked, /Intl\.|toLocale/);
 });

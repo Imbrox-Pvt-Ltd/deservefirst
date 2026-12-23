@@ -14,6 +14,8 @@
  * Layer: contracts (pure functions).
  */
 
+import { writtenDate } from './written-date';
+
 const LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 const DAY = 86_400_000;
 
@@ -89,11 +91,6 @@ export function formatStoreTime(
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(options.locale, {
-    timeZone: usableTimeZone(options.timeZone),
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    ...(options.withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
-  }).format(date);
+  const wall = new Date(wallClock(date.getTime(), usableTimeZone(options.timeZone)));
+  return writtenDate(wall, options.locale, options.withTime ?? false);
 }
