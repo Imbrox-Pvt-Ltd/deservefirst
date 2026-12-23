@@ -58,7 +58,8 @@ export interface PlatformStoreRecord extends PlatformStoreRow {
   };
 }
 
-export type ModuleDecider = 'platform' | 'store' | 'plan' | 'default';
+/** `default` is on, `undecided` is off, and neither has a decision on file. */
+export type ModuleDecider = 'platform' | 'store' | 'plan' | 'default' | 'undecided';
 
 export interface PlatformStoreModule {
   readonly moduleId: string;
@@ -182,7 +183,9 @@ export class PlatformTenancyService {
    *
    * `off` is whatever the state service says blocked it, so this cannot
    * disagree with the gate. `on` names the nearest explicit decision, and
-   * `default` when nobody has made one.
+   * `default` when nobody has made one. A module the platform withholds with
+   * nothing on file is `undecided`: "blocked by the platform" would send
+   * support looking for an operator's reason that was never written.
    */
   private async moduleFor(
     storeId: StoreId,
@@ -192,6 +195,9 @@ export class PlatformTenancyService {
     const base = { moduleId: module.id, label: module.label };
     const state = await this.ports.moduleAvailability(storeId, module.id);
     if (!state.available) {
+      if (state.blockedBy === 'platform' && !decisions.platform.has(module.id)) {
+        return { ...base, available: false, decidedBy: 'undecided', reason: null };
+      }
       return { ...base, available: false, decidedBy: state.blockedBy, reason: state.reason };
     }
     if (!(await this.ports.isEntitled(storeId, module.id))) {

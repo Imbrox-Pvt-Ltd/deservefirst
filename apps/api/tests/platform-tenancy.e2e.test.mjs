@@ -43,6 +43,7 @@ const seat = (cookie) => {
     get: (path) => fetch(`${BASE}/${V}${path}`, { headers }).then(read),
     post: (path, body) => send('POST', path, body),
     patch: (path, body) => send('PATCH', path, body),
+    put: (path, body) => send('PUT', path, body),
   };
 };
 
@@ -182,7 +183,31 @@ describe('finding stores and people', () => {
     assert.equal(data.owner.email, ownerEmail);
     assert.equal(data.plan, null);
     assert.ok(data.modules.length > 10);
-    assert.ok(data.modules.every((entry) => ['platform', 'store', 'plan', 'default'].includes(entry.decidedBy)));
+    assert.ok(data.modules.every((entry) => ['platform', 'store', 'plan', 'default', 'undecided'].includes(entry.decidedBy)));
+  });
+
+  check('a module that is off names the level that turned it off', async () => {
+    const id = 'gift-cards';
+    const seen = async () => {
+      const { data } = (await operator.get(`/platform/stores/${store.id}`)).body;
+      const { available, decidedBy, reason } = data.modules.find((entry) => entry.moduleId === id);
+      return { available, decidedBy, reason };
+    };
+    const platformSwitch = (enabled) =>
+      operator.put(`/platform/module-states/${id}`, { enabled, reason: enabled ? undefined : 'Under repair.' });
+
+    assert.equal((await owner.put(`/platform/store-modules/${id}`, { enabled: false })).status, 200);
+    const off = await seen();
+    assert.deepEqual([off.available, off.decidedBy], [false, 'store']);
+
+    try {
+      assert.equal((await platformSwitch(false)).status, 200);
+      assert.deepEqual(await seen(), { available: false, decidedBy: 'platform', reason: 'Under repair.' });
+    } finally {
+      assert.equal((await platformSwitch(true)).status, 200);
+    }
+    assert.equal((await owner.put(`/platform/store-modules/${id}`, { enabled: true })).status, 200);
+    assert.equal((await seen()).available, true);
   });
 });
 

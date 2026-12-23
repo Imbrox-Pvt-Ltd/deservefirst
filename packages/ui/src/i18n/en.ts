@@ -2632,6 +2632,7 @@ export const EN: Catalogue = {
   'platform.decidedBy.store': 'Store',
   'platform.decidedBy.plan': 'Plan',
   'platform.decidedBy.default': 'Default',
+  'platform.decidedBy.undecided': 'Never decided',
   'platform.stores.modules': 'Modules',
   'platform.stores.summary': 'Summary',
   'platform.stores.owner': 'Owner',

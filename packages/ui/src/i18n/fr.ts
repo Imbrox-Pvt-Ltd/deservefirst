@@ -2425,6 +2425,7 @@ export const FR: Catalogue = {
   'platform.decidedBy.store': 'Boutique',
   'platform.decidedBy.plan': 'Forfait',
   'platform.decidedBy.default': 'Par défaut',
+  'platform.decidedBy.undecided': 'Jamais décidé',
   'platform.stores.modules': 'Modules',
   'platform.stores.summary': 'Résumé',
   'platform.stores.owner': 'Propriétaire',

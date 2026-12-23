@@ -25,14 +25,16 @@ const service = (repository = {}, ports = {}) => {
       history: async () => [],
       findStore: async (id) => ({
         id, name: 'S', handle: 's', domains: [], owner: null,
-        moduleDecisions: { platform: new Set(['b']), store: new Set(['c']) },
+        moduleDecisions: { platform: new Set(['b', 'd']), store: new Set(['c']) },
       }),
       changeStoreStatus: async () => true,
       ...repository,
     },
-    modules: () => ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id })),
+    modules: () => ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, label: id })),
     moduleAvailability: async (_store, id) =>
-      id === 'd' ? { available: false, blockedBy: 'platform', reason: 'Broken.' } : { available: true },
+      id === 'd' || id === 'f'
+        ? { available: false, blockedBy: 'platform', reason: 'Broken.' }
+        : { available: true },
     isEntitled: async (_store, id) => id !== 'e',
     forgetStorefront: async (id) => seen.forgotten.push(id),
     audit: async (event) => seen.audited.push(event.action),
@@ -87,8 +89,9 @@ test('each module says which level decided it', async () => {
   const { modules } = await service().tenancy.store('s');
   assert.deepEqual(
     modules.map((entry) => [entry.moduleId, entry.available, entry.decidedBy]),
-    [['a', true, 'default'], ['b', true, 'platform'], ['c', true, 'store'], ['d', false, 'platform'], ['e', false, 'plan']],
+    [['a', true, 'default'], ['b', true, 'platform'], ['c', true, 'store'], ['d', false, 'platform'], ['e', false, 'plan'], ['f', false, 'undecided']],
   );
+  assert.equal(modules.at(-1).reason, null, 'nobody wrote a reason, so none is shown');
 });
 
 test('every route asks for a permission only an operator can hold', () => {

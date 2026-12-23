@@ -31,7 +31,7 @@ export interface PlatformStoreDetailDto extends PlatformStoreDto {
     readonly moduleId: string;
     readonly label: string;
     readonly available: boolean;
-    readonly decidedBy: 'platform' | 'store' | 'plan' | 'default';
+    readonly decidedBy: 'platform' | 'store' | 'plan' | 'default' | 'undecided';
     readonly reason: string | null;
   }[];
   readonly history: readonly {
