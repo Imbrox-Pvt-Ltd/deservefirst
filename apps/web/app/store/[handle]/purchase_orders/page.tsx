@@ -9,8 +9,9 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { withMerchantDates } from '../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { listQueryFrom } from '../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'reference', label: 'purchaseOrders.column.reference', defaultVisible: true },
@@ -64,6 +65,7 @@ export default async function PurchaseOrdersPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
+  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
@@ -75,7 +77,13 @@ export default async function PurchaseOrdersPage({
     const facets = await facetsFor('/inventory/purchase-orders');
 
     const connection = {
-      nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      // `EntityList` prints a date as the wire wrote it. The route is what
+      // knows the reader's locale, so the expected day is formatted here.
+      nodes: withMerchantDates(
+        response.data as ({ id: string } & Record<string, unknown>)[],
+        'expectedAt',
+        locale,
+      ),
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

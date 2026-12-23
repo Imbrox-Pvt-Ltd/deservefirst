@@ -12,11 +12,22 @@ import { randomUUID } from 'node:crypto';
 
 import type { RequestContext, StoreRequestContext } from '@deservefirst/contracts';
 
+import { placementInMemory, provisionShard, withResolvedShardKey } from './shard-directory';
+
 const storage = new AsyncLocalStorage<RequestContext>();
 
 /** Runs `fn` with `context` bound for the whole async subtree. */
 export function withRequestContext<T>(context: RequestContext, fn: () => T): T {
-  return storage.run(context, fn);
+  /**
+   * Shard placement is resolved here, once, because this is the function every
+   * request already goes through. Leaving it to `main.ts` would mean a worker,
+   * a seed and a storefront each remembered or forgot on their own — and the
+   * one that forgot would route by assumption, which is the bug the directory
+   * exists to make impossible.
+   *
+   * Resolve, not provision. Binding a context is not yet using the store.
+   */
+  return storage.run(withResolvedShardKey(context), fn);
 }
 
 export function getRequestContext(): RequestContext | undefined {
@@ -48,6 +59,18 @@ export function requireStoreContext(operation: string): StoreRequestContext {
   if (!context || context.storeId === null) {
     throw new MissingStoreContextError(operation);
   }
+  /**
+   * First store-scoped operation is use. Binding a context only names the
+   * tenant; a repository asking for the store is the store being used, which
+   * is when the directory row is allowed to appear.
+   *
+   * Persistence is kicked off rather than awaited: this function is
+   * synchronous because every caller is, and routing does not need the write.
+   */
+  void provisionShard(context.storeId).catch(() => {
+    // Routing already resolved. A directory write that fails must not become
+    // an unhandled rejection on a merchant's request.
+  });
   return context as StoreRequestContext;
 }
 
@@ -112,13 +135,29 @@ export function jobContext(storeId: string): RequestContext {
     ...platformContext(),
     storeId: storeId as RequestContext['storeId'],
     actorType: 'system',
+    shardKey: placementInMemory(storeId).shardKey,
   };
 }
 
 export function storefrontContext(storeId: string): RequestContext {
+  /**
+   * First storefront hit is use. The directory row is allocated here rather
+   * than when the store id was minted, which is the lazy rule: a store that
+   * has never been asked for still resolves, and still has no row.
+   *
+   * Persistence is kicked off rather than awaited: this function is
+   * synchronous because every caller is, and a shopper should not wait on a
+   * directory write that routing does not need. Memory records the use
+   * immediately so a second request in this process sees the row.
+   */
+  void provisionShard(storeId).catch(() => {
+    // Routing already resolved. A directory write that fails must not become
+    // an unhandled rejection on a shopper's page.
+  });
   return {
     ...platformContext(),
     storeId: storeId as RequestContext['storeId'],
     accessType: 'storefront',
+    shardKey: placementInMemory(storeId).shardKey,
   };
 }

@@ -29,15 +29,15 @@ import type { MenuDto, MenuItemDto } from '../lib/types';
 /** Mirrors MAX_MENU_DEPTH in the domain — see the note in `addChild`. */
 const MAX_DEPTH = 3;
 
-const TARGETS: { value: MenuItemDto['target']; label: string }[] = [
-  { value: 'home', label: 'Home page' },
-  { value: 'collection', label: 'Collection' },
-  { value: 'product', label: 'Product' },
-  { value: 'page', label: 'Page' },
-  { value: 'blog', label: 'Blog' },
-  { value: 'policy', label: 'Policy' },
-  { value: 'search', label: 'Search' },
-  { value: 'http', label: 'External link' },
+const TARGETS: { value: MenuItemDto['target']; labelKey: string }[] = [
+  { value: 'home', labelKey: 'menu.target.home' },
+  { value: 'collection', labelKey: 'menu.target.collection' },
+  { value: 'product', labelKey: 'menu.target.product' },
+  { value: 'page', labelKey: 'menu.target.page' },
+  { value: 'blog', labelKey: 'menu.target.blog' },
+  { value: 'policy', labelKey: 'menu.target.policy' },
+  { value: 'search', labelKey: 'menu.target.search' },
+  { value: 'http', labelKey: 'menu.target.http' },
 ];
 
 /** Targets that point at one of our records, so they need a subject id. */
@@ -107,21 +107,26 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         <InlineStack gap="200" blockAlign="center" align="space-between">
           <InlineStack gap="200" blockAlign="center">
             <Text as="span" fontWeight="medium">
-              {item.title || 'Untitled item'}
+              {item.title || t('menu.item.untitled')}
             </Text>
-            <Badge>{TARGETS.find((t) => t.value === item.target)?.label ?? item.target}</Badge>
+            <Badge>
+              {(() => {
+                const entry = TARGETS.find((target) => target.value === item.target);
+                return entry ? t(entry.labelKey) : item.target;
+              })()}
+            </Badge>
           </InlineStack>
           <Button
             variant="tertiary"
             tone="critical"
             onClick={() => setItems((tree) => edit(tree, item.id, () => null))}
           >
-            Remove
+            {t('variants.remove')}
           </Button>
         </InlineStack>
 
         <TextField
-          label="Title"
+          label={t('menu.field.title')}
           value={item.title}
           autoComplete="off"
           onChange={(value) =>
@@ -130,9 +135,9 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         />
 
         <Select
-          label="Links to"
+          label={t('menu.field.linksTo')}
           value={item.target}
-          options={TARGETS}
+          options={TARGETS.map((entry) => ({ value: entry.value, label: t(entry.labelKey) }))}
           onChange={(value) =>
             setItems((tree) =>
               edit(tree, item.id, (entry) => ({
@@ -148,13 +153,11 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         />
 
         <TextField
-          label={item.target === 'http' ? 'URL' : 'Path'}
+          label={item.target === 'http' ? t('pages.column.url') : t('menu.field.path')}
           value={item.url}
           autoComplete="off"
           helpText={
-            item.target === 'http'
-              ? 'Must be http or https.'
-              : 'A path inside your store, starting with /'
+            item.target === 'http' ? t('menu.field.url.help') : t('menu.field.path.help')
           }
           onChange={(value) =>
             setItems((tree) => edit(tree, item.id, (entry) => ({ ...entry, url: value })))
@@ -163,10 +166,10 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
 
         {NEEDS_SUBJECT.has(item.target) ? (
           <TextField
-            label="Links to which one"
+            label={t('menu.field.subject')}
             value={item.subjectId ?? ''}
             autoComplete="off"
-            helpText="The id of the record this points at."
+            helpText={t('menu.field.subject.help')}
             onChange={(value) =>
               setItems((tree) =>
                 edit(tree, item.id, (entry) => ({ ...entry, subjectId: value || null })),
@@ -195,7 +198,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
                 )
               }
             >
-              Add sub-item
+              {t('menu.item.addSub')}
             </Button>
           </InlineStack>
         ) : null}
@@ -206,7 +209,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
   return (
     <Page
       title={menu.title}
-      backAction={{ content: 'Menus', url: storePaths.menus(handle) }}
+      backAction={{ content: t('nav.store.menus'), url: storePaths.menus(handle) }}
     >
       <BlockStack gap="400">
         {error ? (
@@ -217,16 +220,15 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
 
         {saved && !dirty ? (
           <Banner tone="success" title={t('state.saved')}>
-            <Text as="p">Your storefront navigation is updated.</Text>
+            <Text as="p">{t('menu.saved.body')}</Text>
           </Banner>
         ) : null}
 
         <Card>
           <BlockStack gap="300">
-            <TextField label="Menu title" value={title} onChange={setTitle} autoComplete="off" />
+            <TextField label={t('menu.field.menuTitle')} value={title} onChange={setTitle} autoComplete="off" />
             <Text as="p" tone="subdued" variant="bodySm">
-              Handle: <code>{menu.handle}</code> — themes reference the menu by this, so it cannot
-              be changed.
+              {t('menu.handle.help', { handle: menu.handle })}
             </Text>
           </BlockStack>
         </Card>
@@ -234,26 +236,26 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         <Card>
           <BlockStack gap="400">
             <Text as="h2" variant="headingMd">
-              Items
+              {t('menu.items')}
             </Text>
 
             {items.length === 0 ? (
               <Text as="p" tone="subdued">
-                This menu is empty, so nothing shows in your storefront navigation.
+                {t('menu.empty')}
               </Text>
             ) : (
               items.map((item) => renderItem(item, 1))
             )}
 
             <InlineStack>
-              <Button onClick={() => setItems((tree) => [...tree, blankItem()])}>Add item</Button>
+              <Button onClick={() => setItems((tree) => [...tree, blankItem()])}>{t('menu.item.add')}</Button>
             </InlineStack>
           </BlockStack>
         </Card>
 
         <InlineStack gap="200">
           <Button variant="primary" disabled={pending || !dirty} onClick={save}>
-            Save menu
+            {t('menu.save')}
           </Button>
           {dirty ? (
             <Button
@@ -265,7 +267,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
                 setError(null);
               }}
             >
-              Discard changes
+              {t('menu.discard')}
             </Button>
           ) : null}
         </InlineStack>

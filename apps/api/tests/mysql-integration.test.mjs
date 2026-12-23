@@ -98,8 +98,9 @@ describe('MySQL integration', { concurrency: 1 }, () => {
       pool = await createMysqlPool(url);
       await pool.query('SELECT 1');
       available = true;
-    } catch {
-      // No database in this environment — the suite reports skipped, not failed.
+    } catch (error) {
+      // Named, and still skipped: a dead suite that says nothing stays dead.
+      console.log(`      (skipped — ${error.message})`);
       return;
     }
 

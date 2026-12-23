@@ -57,10 +57,10 @@ const LABELS: Record<string, string> = {
 };
 
 const OUTCOMES = [
-  { label: 'Any outcome', value: '' },
-  { label: 'Succeeded', value: 'ok' },
-  { label: 'App error (4xx)', value: 'client_error' },
-  { label: 'Platform error (5xx)', value: 'server_error' },
+  { labelKey: 'app.logs.outcome.any', value: '' },
+  { labelKey: 'app.logs.outcome.ok', value: 'ok' },
+  { labelKey: 'app.logs.outcome.clientError', value: 'client_error' },
+  { labelKey: 'app.logs.outcome.serverError', value: 'server_error' },
 ];
 
 export interface AppLogsProps {
@@ -89,7 +89,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
   };
 
   const typeOptions = [
-    { label: `All types (${logs.total})`, value: '' },
+    { label: t('app.logs.types.all', { count: logs.total }), value: '' },
     ...logs.types.map((entry) => ({
       value: entry,
       label: EMITTED.has(entry)
@@ -113,7 +113,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
         <InlineStack gap="200" blockAlign="center" align="space-between">
           <InlineStack gap="200" blockAlign="center">
             <Select
-              label="Type"
+              label={t('app.logs.filter.type')}
               labelHidden
               size="slim"
               options={typeOptions}
@@ -121,10 +121,10 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
               onChange={(value: string) => go({ type: value })}
             />
             <Select
-              label="Outcome"
+              label={t('app.logs.filter.outcome')}
               labelHidden
               size="slim"
-              options={OUTCOMES}
+              options={OUTCOMES.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
               value={outcome}
               onChange={(value: string) => go({ outcome: value })}
             />
@@ -159,12 +159,12 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
               resourceName={{ singular: 'call', plural: 'calls' }}
               itemCount={logs.entries.length}
               headings={[
-                { title: 'When' },
-                { title: 'Type' },
-                { title: 'Request' },
-                { title: 'Status' },
-                { title: 'Took' },
-                { title: 'Store' },
+                { title: t('app.logs.column.when') },
+                { title: t('app.logs.column.type') },
+                { title: t('app.logs.column.request') },
+                { title: t('app.logs.column.status') },
+                { title: t('app.logs.column.took') },
+                { title: t('app.logs.column.store') },
               ]}
             >
               {logs.entries.map((entry, index) => (

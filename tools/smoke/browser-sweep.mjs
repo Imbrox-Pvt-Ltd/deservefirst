@@ -20,12 +20,15 @@
  * honest; one that quietly passes is not.
  *
  * Usage:
- *   node tools/smoke/browser-sweep.mjs [--admin URL] [--store HOST] [--json]
+ *   node tools/smoke/browser-sweep.mjs --admin URL --store ORIGIN [--json]
+ *
+ * Both URLs are required. A default of localhost:5100 / :5200 would walk
+ * whichever stack happened to be listening there, which on a shared machine is
+ * somebody else's lane.
+ *
  * Layer: tools.
  */
 
-const ADMIN = argValue('--admin') ?? process.env.DF_ADMIN_URL ?? 'http://localhost:5200';
-const STORE = argValue('--store') ?? process.env.DF_STORE_ORIGIN ?? 'http://demo.localhost:5100';
 const AS_JSON = process.argv.includes('--json');
 
 /**
@@ -47,6 +50,17 @@ function argValue(flag) {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
+function requiredUrl(flag, envName) {
+  const value = argValue(flag) ?? process.env[envName];
+  if (!value) {
+    console.error(
+      `browser-sweep: pass ${flag} or set ${envName}. This harness does not guess a port.`,
+    );
+    process.exit(2);
+  }
+  return value;
+}
+
 let chromium;
 try {
   ({ chromium } = await import('playwright'));
@@ -58,6 +72,9 @@ try {
   );
   process.exit(0);
 }
+
+const ADMIN = requiredUrl('--admin', 'DF_ADMIN_URL');
+const STORE = requiredUrl('--store', 'DF_STORE_ORIGIN');
 
 const STOREFRONT_PATHS = [
   { path: '/', expect: 200 },

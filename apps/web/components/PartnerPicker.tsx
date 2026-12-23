@@ -96,11 +96,11 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
               Create a partner account
             </Text>
             <TextField
-              label="Agency name"
+              label={t('partner.agencyName')}
               value={name}
               onChange={setName}
               autoComplete="organization"
-              helpText="Shown to merchants when you ask them for access to their store."
+              helpText={t('partner.agencyName.help')}
             />
             <InlineStack>
               <Button variant="primary" disabled={pending || !name.trim()} onClick={create}>

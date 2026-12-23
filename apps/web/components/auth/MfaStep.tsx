@@ -74,7 +74,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField
-            label={useRecovery ? 'Recovery code' : 'Verification code'}
+            label={useRecovery ? t('auth.field.recovery') : t('auth.field.verification')}
             value={code}
             autoFocus
             // Lets the OS offer a code it has just seen, and brings up digits.

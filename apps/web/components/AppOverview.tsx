@@ -22,35 +22,34 @@ export interface AppOverviewProps {
 }
 
 export function AppOverview({ orgId, app }: AppOverviewProps) {
+  const t = useTranslate();
   const destinations = [
     {
-      label: 'Versions',
+      label: t('app.overview.versions'),
       href: developerPaths.appVersions(orgId, app.id),
-      hint: 'What this app has asked merchants to approve, and what they approved.',
+      hint: t('app.overview.hint.versions'),
     },
     {
-      label: 'Functions',
+      label: t('app.overview.functions'),
       href: developerPaths.appFunctionMonitoring(orgId, app.id),
-      hint: 'Code this app runs inside the platform’s own decisions.',
+      hint: t('app.overview.hint.functions'),
     },
     {
-      label: 'API health',
+      label: t('app.overview.apiHealth'),
       href: developerPaths.appApiHealth(orgId, app.id),
-      hint: 'What this app called, and what came back.',
+      hint: t('app.overview.hint.apiHealth'),
     },
     {
-      label: 'Logs',
+      label: t('app.overview.logs'),
       href: developerPaths.appLogs(orgId, app.id),
-      hint: 'Every call, filterable by type and outcome.',
+      hint: t('app.overview.hint.logs'),
     },
     {
-      label: 'Webhooks',
+      label: t('app.overview.webhooks'),
       href: developerPaths.appWebhookMonitoring(orgId, app.id),
-      hint: 'The topics this app asked for, and whether we reached it.',
+      hint: t('app.overview.hint.webhooks'),
     },
   ];
-
-  const t = useTranslate();
 
   return (
     <Page title={app.name} subtitle={t('page.apps.sub')} backAction={{ content: 'Apps', url: developerPaths.apps(orgId) }}>

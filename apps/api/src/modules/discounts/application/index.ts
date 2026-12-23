@@ -8,6 +8,7 @@ import {
   assertDiscountValid,
   evaluate,
   normaliseCode,
+  normaliseCurrency,
   DiscountRuleError,
   type Discount,
   type DiscountKind,
@@ -81,7 +82,7 @@ export class DiscountService {
       // Draft, so a code cannot be typed at a checkout the moment somebody
       // presses Save with the dates still wrong.
       status: 'draft',
-      currency: input.kind === 'fixed' ? input.currency : null,
+      currency: input.kind === 'fixed' && input.currency ? normaliseCurrency(input.currency) : null,
       startsAt: input.startsAt,
       endsAt: input.endsAt,
       minimumSubtotalMinor: input.minimumSubtotalMinor,
@@ -139,7 +140,7 @@ export class DiscountService {
 
     const result = evaluate(discount, {
       subtotalMinor: input.subtotalMinor,
-      currency: input.currency,
+      currency: normaliseCurrency(input.currency),
       at: this.ports.now(),
     });
 

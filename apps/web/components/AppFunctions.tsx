@@ -146,7 +146,7 @@ export function AppFunctions({
             </Text>
 
             <Select
-              label="Runs at"
+              label={t('app.function.runsAt')}
               value={point}
               onChange={setPoint}
               options={points.map((entry) => ({ value: entry.key, label: entry.label }))}
@@ -193,7 +193,7 @@ export function AppFunctions({
               </BlockStack>
             </Banner>
 
-            <TextField label="Name" value={name} onChange={setName} autoComplete="off" />
+            <TextField label={t('locations.field.name')} value={name} onChange={setName} autoComplete="off" />
 
             <BlockStack gap="100">
               <Text as="span" variant="bodySm">

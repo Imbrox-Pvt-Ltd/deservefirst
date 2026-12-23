@@ -20,17 +20,17 @@ import { saveCompanyContacts, saveCompanyLocations, setCompanyStatus } from '../
 import type { CompanyContactDto, CompanyDto, CompanyLocationDto, CustomerDto } from '../lib/types';
 
 const TERMS = [
-  { label: 'Due on receipt', value: 'due-on-receipt' },
-  { label: 'Net 15', value: 'net-15' },
-  { label: 'Net 30', value: 'net-30' },
-  { label: 'Net 60', value: 'net-60' },
-  { label: 'Prepaid', value: 'prepaid' },
+  { labelKey: 'company.terms.dueOnReceipt', value: 'due-on-receipt' },
+  { labelKey: 'company.terms.net15', value: 'net-15' },
+  { labelKey: 'company.terms.net30', value: 'net-30' },
+  { labelKey: 'company.terms.net60', value: 'net-60' },
+  { labelKey: 'company.terms.prepaid', value: 'prepaid' },
 ];
 
 const ROLES = [
-  { label: 'Can order', value: 'ordering' },
-  { label: 'Can view only', value: 'viewing' },
-  { label: 'Administrator', value: 'admin' },
+  { labelKey: 'company.role.ordering', value: 'ordering' },
+  { labelKey: 'company.role.viewing', value: 'viewing' },
+  { labelKey: 'company.role.admin', value: 'admin' },
 ];
 
 const STATUS_TONE = { active: 'success', 'on-hold': 'attention', closed: undefined } as const;
@@ -81,13 +81,13 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
       subtitle={
         company.externalId ? t('company.theirReference', { reference: company.externalId }) : undefined
       }
-      backAction={{ content: 'Companies', onAction: () => router.push(`/store/${handle}/companies`) }}
+      backAction={{ content: t('nav.store.companies'), onAction: () => router.push(`/store/${handle}/companies`) }}
       secondaryActions={
         company.status === 'closed'
           ? []
           : [
               {
-                content: company.status === 'active' ? 'Put on hold' : 'Resume trading',
+                content: company.status === 'active' ? t('company.hold') : t('company.resume'),
                 onAction: () =>
                   run(() =>
                     setCompanyStatus(
@@ -99,7 +99,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   ),
               },
               {
-                content: 'Close account',
+                content: t('company.close'),
                 destructive: true,
                 onAction: () => run(() => setCompanyStatus(handle, company.id, company.version, 'closed')),
               },
@@ -115,10 +115,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
 
         {company.status === 'on-hold' ? (
           <Banner tone="warning" title={t('banner.company.onHold')}>
-            <Text as="p">
-              Nobody at this company can place an order while it is on hold. The relationship and
-              its terms are kept — resuming picks up exactly where it left off.
-            </Text>
+            <Text as="p">{t('company.onHold.body')}</Text>
           </Banner>
         ) : null}
 
@@ -126,10 +123,9 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
               <BlockStack gap="50">
-                <Text as="h2" variant="headingSm">Locations</Text>
+                <Text as="h2" variant="headingSm">{t('companies.column.locations')}</Text>
                 <Text as="p" tone="subdued" variant="bodySm">
-                  Terms belong to a location, not the company — sites of the same group genuinely
-                  differ.
+                  {t('company.locations.help')}
                 </Text>
               </BlockStack>
               <InlineStack gap="200">
@@ -140,7 +136,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     loading={pending}
                     onClick={() => run(() => saveCompanyLocations(handle, company.id, company.version, locations))}
                   >
-                    Save locations
+                    {t('company.locations.save')}
                   </Button>
                 ) : null}
                 <Button
@@ -162,7 +158,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     ])
                   }
                 >
-                  Add location
+                  {t('company.locations.add')}
                 </Button>
               </InlineStack>
             </InlineStack>
@@ -174,7 +170,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                 <InlineStack gap="300" blockAlign="end" wrap={false}>
                   <Box minWidth="220px">
                     <TextField
-                      label="Name"
+                      label={t('locations.field.name')}
                       value={location.name}
                       autoComplete="off"
                       disabled={pending}
@@ -185,7 +181,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   </Box>
                   <Box minWidth="110px">
                     <TextField
-                      label="Country"
+                      label={t('locations.field.country')}
                       value={location.countryCode}
                       autoComplete="off"
                       maxLength={2}
@@ -199,8 +195,8 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   </Box>
                   <Box minWidth="180px">
                     <Select
-                      label="Payment terms"
-                      options={TERMS}
+                      label={t('company.field.paymentTerms')}
+                      options={TERMS.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
                       value={location.paymentTerms}
                       disabled={pending}
                       onChange={(value) =>
@@ -222,7 +218,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                       setLocations((c) => c.map((l, at) => ({ ...l, isDefault: at === index })))
                     }
                   >
-                    {location.isDefault ? 'Default location' : 'Make default'}
+                    {location.isDefault ? t('company.locations.default') : t('company.locations.makeDefault')}
                   </Button>
                   <Button
                     variant="tertiary"
@@ -230,7 +226,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     disabled={pending || locations.length === 1}
                     onClick={() => setLocations((c) => c.filter((_, at) => at !== index))}
                   >
-                    Remove
+                    {t('variants.remove')}
                   </Button>
                 </InlineStack>
               </BlockStack>
@@ -241,7 +237,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
-              <Text as="h2" variant="headingSm">Contacts</Text>
+              <Text as="h2" variant="headingSm">{t('companies.column.contacts')}</Text>
               <InlineStack gap="200">
                 {contactsDirty ? (
                   <Button
@@ -250,7 +246,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     loading={pending}
                     onClick={() => run(() => saveCompanyContacts(handle, company.id, company.version, contacts))}
                   >
-                    Save contacts
+                    {t('company.contacts.save')}
                   </Button>
                 ) : null}
                 <Button
@@ -272,7 +268,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     ]);
                   }}
                 >
-                  Add contact
+                  {t('company.contacts.add')}
                 </Button>
               </InlineStack>
             </InlineStack>
@@ -280,7 +276,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
 
           {contacts.length === 0 ? (
             <Box padding="500">
-              <Text as="p" tone="subdued">Nobody can act for this company yet.</Text>
+              <Text as="p" tone="subdued">{t('company.contacts.empty')}</Text>
             </Box>
           ) : (
             contacts.map((contact, index) => (
@@ -288,7 +284,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                 <InlineStack gap="300" blockAlign="end" wrap={false}>
                   <Box minWidth="240px">
                     <Select
-                      label="Person"
+                      label={t('company.field.person')}
                       options={customers.map((customer) => ({
                         label: customer.displayName,
                         value: customer.id,
@@ -304,8 +300,8 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                   </Box>
                   <Box minWidth="180px">
                     <Select
-                      label="Role"
-                      options={ROLES}
+                      label={t('team.field.role')}
+                      options={ROLES.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
                       value={contact.role}
                       disabled={pending}
                       onChange={(value) =>
@@ -320,7 +316,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                       router.push(`/store/${handle}/customers/${contact.customerId}`)
                     }
                   >
-                    Open {nameOf(contact.customerId)}
+                    {t('company.contacts.open', { name: nameOf(contact.customerId) })}
                   </Button>
                   <Button
                     variant="tertiary"
@@ -328,7 +324,7 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
                     disabled={pending}
                     onClick={() => setContacts((c) => c.filter((_, at) => at !== index))}
                   >
-                    Remove
+                    {t('variants.remove')}
                   </Button>
                 </InlineStack>
               </Box>

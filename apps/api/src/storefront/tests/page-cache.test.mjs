@@ -355,6 +355,7 @@ const subscribeInvalidation = (events, cache) => {
     CATALOG_EVENTS.productUpdated,
     CATALOG_EVENTS.productPublished,
     CATALOG_EVENTS.productArchived,
+    CATALOG_EVENTS.collectionUpdated,
     CONTENT_EVENTS.pagePublished,
     CONTENT_EVENTS.pageUnpublished,
   ];

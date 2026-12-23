@@ -44,11 +44,11 @@ const BRAND = themeMeta.platformName;
 
 /** What the organisation mainly does. Shapes what we suggest to them later. */
 const FOCUS_OPTIONS = [
-  { value: 'build-stores', label: `Build new ${BRAND} stores for clients` },
-  { value: 'build-apps', label: 'Build apps' },
-  { value: 'build-themes', label: 'Build themes' },
-  { value: 'services', label: 'Provide services for existing businesses' },
-  { value: 'other', label: 'Other' },
+  { value: 'build-stores', labelKey: 'partner.focus.buildStores' },
+  { value: 'build-apps', labelKey: 'partner.focus.buildApps' },
+  { value: 'build-themes', labelKey: 'partner.focus.buildThemes' },
+  { value: 'services', labelKey: 'partner.focus.services' },
+  { value: 'other', labelKey: 'partner.focus.other' },
 ] as const;
 
 type Step = 'focus' | 'location' | 'details';
@@ -102,7 +102,10 @@ export function CreateOrganization() {
            */}
           <Select
             label={t('createOrg.focus')}
-            options={[...FOCUS_OPTIONS]}
+            options={FOCUS_OPTIONS.map((entry) => ({
+              value: entry.value,
+              label: t(entry.labelKey, { brand: BRAND }),
+            }))}
             value={focus}
             onChange={setFocus}
           />
@@ -177,7 +180,7 @@ export function CreateOrganization() {
             value={name}
             autoFocus
             onChange={setName}
-            helpText={`This is how your business appears to ${BRAND} merchants.`}
+            helpText={t('createOrg.businessName.help', { brand: BRAND })}
           />
 
           <InlineGrid columns={2} gap="300">

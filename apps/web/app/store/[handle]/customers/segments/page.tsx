@@ -25,6 +25,9 @@ const FILTERS = [
   {
     field: 'match',
     label: 'segments.filters.match',
+    // `segments.match.*` — the keys the Correspondances column already
+    // resolves. The chip said « Toutes les conditions » beside a cell
+    // reading `all` (**B82-019** shape, one list later).
     options: [
       { label: 'segments.match.all', value: 'all' },
       { label: 'segments.match.any', value: 'any' },
@@ -77,6 +80,7 @@ export default async function SegmentsPage({
         connection={connection}
         views={VIEWS}
         createLabel="segments.add"
+        statusNamespaces={{ match: 'segments.match' }}
       />
     );
   } catch (error) {

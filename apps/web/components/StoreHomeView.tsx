@@ -24,9 +24,9 @@ export function StoreHomeView({
     <Page title={t('nav.store.home')}>
       <BlockStack gap="400">
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
-          <Metric label="Products" value={String(total)} />
-          <Metric label="Active" value={String(active)} />
-          <Metric label="Drafts" value={String(draft)} />
+          <Metric label={t('store.home.products')} value={String(total)} />
+          <Metric label={t('store.home.active')} value={String(active)} />
+          <Metric label={t('store.home.drafts')} value={String(draft)} />
         </InlineGrid>
 
         <Card>

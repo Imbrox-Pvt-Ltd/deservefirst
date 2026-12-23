@@ -25,11 +25,11 @@ const BRAND = themeMeta.platformName;
 
 /** What they plan to do. Several can be true at once. */
 const INTENTS = [
-  { id: 'online', label: 'Sell online' },
-  { id: 'in-person', label: 'Sell in person' },
-  { id: 'dropshipping', label: 'Dropshipping' },
-  { id: 'digital', label: 'Sell digital products' },
-  { id: 'migrate', label: 'Move an existing store' },
+  { id: 'online', labelKey: 'store.intent.online' },
+  { id: 'in-person', labelKey: 'store.intent.inPerson' },
+  { id: 'dropshipping', labelKey: 'store.intent.dropshipping' },
+  { id: 'digital', labelKey: 'store.intent.digital' },
+  { id: 'migrate', labelKey: 'store.intent.migrate' },
 ] as const;
 
 export function CreateStore() {
@@ -92,17 +92,17 @@ export function CreateStore() {
                 pressed={chosen.includes(intent.id)}
                 onClick={() => toggle(intent.id)}
               >
-                {intent.label}
+                {t(intent.labelKey)}
               </Button>
             ))}
           </InlineStack>
 
           <TextField
-            label="What should we call your store?"
+            label={t('store.create.name')}
             value={name}
             onChange={setName}
             placeholder="My Store"
-            helpText="You can change this at any time. We will pick a web address for you."
+            helpText={t('store.create.name.help')}
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>

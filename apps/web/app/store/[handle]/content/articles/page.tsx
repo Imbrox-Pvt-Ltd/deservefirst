@@ -10,8 +10,9 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { withMerchantDates } from '../../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
-import { listQueryFrom } from '../../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'articles.column.title', defaultVisible: true },
@@ -51,6 +52,7 @@ export default async function BlogPostsPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
+  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
@@ -67,7 +69,11 @@ export default async function BlogPostsPage({
     const facets = await facetsFor('/content/blog_posts');
 
     const connection = {
-      nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      nodes: withMerchantDates(
+        response.data as ({ id: string } & Record<string, unknown>)[],
+        'publishedAt',
+        locale,
+      ),
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

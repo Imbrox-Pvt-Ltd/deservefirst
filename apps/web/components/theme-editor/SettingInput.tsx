@@ -198,9 +198,9 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
         label={label}
         helpText={help}
         options={[
-          { value: 'left', label: 'Left' },
-          { value: 'center', label: 'Centre' },
-          { value: 'right', label: 'Right' },
+          { value: 'left', label: t('theme.align.left') },
+          { value: 'center', label: t('theme.align.center') },
+          { value: 'right', label: t('theme.align.right') },
         ]}
         value={String(value ?? 'left')}
         onChange={onChange}
@@ -297,7 +297,7 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
     return (
       <TextField
         label={label}
-        helpText={help ?? 'One handle per line.'}
+        helpText={help ?? t('themes.editor.handlePerLine')}
         value={entries.map(String).join('\n')}
         onChange={(next) =>
           onChange(

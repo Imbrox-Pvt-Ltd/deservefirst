@@ -18,7 +18,24 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
+import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
+import { nextSort, sortDirectionFor } from './list-sort';
+import { appliedFilterLabel } from './applied-filter-label';
 import { useTranslate } from '../i18n/provider';
+
+export {
+  NO_LIST_COLUMNS,
+  columnIsVisible,
+  columnSelectionToken,
+  isDefaultColumnSelection,
+  isNoColumnSelection,
+  toggleColumn,
+  visibleColumns,
+} from './column-visibility';
+export { ariaSortFor, nextSort, sortDirectionFor } from './list-sort';
+export type { ListSort, ListSortDirection } from './list-sort';
+export { appliedFilterLabel } from './applied-filter-label';
+export type { AppliedFilterChoice, AppliedFilterToken } from './applied-filter-label';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -83,14 +100,25 @@ export function ListScreen<T extends { id: string }>({
     views.findIndex((view) => view.id === activeView),
   );
 
-  const visibleColumns =
-    state.query.columns.length > 0
-      ? columns.filter((column) => state.query.columns.includes(column.id))
-      : columns;
+  /**
+   * Empty `selectedColumns` is the default — every column, clean URL.
+   * The none-token is the other empty: no columns, and it stays that way
+   * across a reload (**B82-035**).
+   */
+  const visibleColumns = columnsForToken(columns, state.query.columns);
 
+  /**
+   * The chip says what the chooser said, not the token the URL stores.
+   *
+   * `filterChoices` already carry the merchant's words — the products list
+   * hands Status / Active, and a French seat hands Statut / Actif. Building
+   * `${filter.field}: ${filter.value}` threw those away, so applying Active
+   * left a chip that read `status: active` beside a column that already
+   * said Active. The URL still holds the wire token; only the chip changes.
+   */
   const appliedFilters = state.query.filters.map((filter) => ({
     key: filter.field,
-    label: `${filter.field}: ${filter.value}`,
+    label: appliedFilterLabel(filter, filterChoices),
     onRemove: () => state.removeFilter(filter.field),
   }));
 
@@ -143,12 +171,22 @@ export function ListScreen<T extends { id: string }>({
             selectedItemsCount={selectedResources.length}
             allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}
-            headings={
-              visibleColumns.map((column) => ({ title: column.title })) as [
-                { title: string },
-                ...{ title: string }[],
-              ]
-            }
+            headings={visibleColumns.map((column) => ({
+              title: column.title,
+              /**
+               * Sort lives on the heading, and only when the column asked
+               * for it. `sortable` was declared on `ListColumn` and read by
+               * nobody — products and orders marked columns sortable, the
+               * URL already carried `order`, and the template never called
+               * `setSort`. A merchant who wanted title A–Z had to type the
+               * query string.
+               */
+              sortable: column.sortable === true,
+              sorted: sortDirectionFor(column.id, state.query.sort),
+              onSort: column.sortable
+                ? () => state.setSort(nextSort(state.query.sort, column.id))
+                : undefined,
+            }))}
             promotedBulkActions={bulkActions
               .filter((action) => !action.destructive)
               .map((action) => ({
@@ -255,20 +293,14 @@ export function ColumnPicker({
   // The group's own word. Plain JSX text rather than an attribute, which is why
   // the sweep that keyed this file's row labels walked past it (**B73-004**).
   const t = useTranslate();
-  const isVisible = (id: string) => selected.length === 0 || selected.includes(id);
+  const allIds = columns.map((column) => column.id);
   return (
     <ButtonGroup>
       {columns.map((column) => (
         <Button
           key={column.id}
-          pressed={isVisible(column.id)}
-          onClick={() =>
-            onChange(
-              isVisible(column.id)
-                ? (selected.length === 0 ? columns.map((c) => c.id) : selected).filter((id) => id !== column.id)
-                : [...selected, column.id],
-            )
-          }
+          pressed={columnIsVisible(column.id, selected)}
+          onClick={() => onChange(toggleColumn(column.id, selected, allIds))}
         >
           {column.title}
         </Button>

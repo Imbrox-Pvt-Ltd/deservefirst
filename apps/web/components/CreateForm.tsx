@@ -121,7 +121,7 @@ export function CreateForm({ kind, handle, sources = {}, currency = 'USD' }: Cre
                           label={label}
                           helpText={
                             options.length === 0
-                              ? 'Nothing to choose from yet — add one in Settings first.'
+                              ? t('createForm.help.empty')
                               : field.helpText
                           }
                           options={options as { label: string; value: string }[]}

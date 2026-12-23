@@ -61,21 +61,21 @@ export function CatalogCreate({ orgId }: { orgId: string }) {
           <Box padding="200">
             <BlockStack gap="400">
               <TextField
-                label="Name"
+                label={t('catalog.field.name')}
                 value={name}
                 autoComplete="off"
                 disabled={pending}
                 onChange={setName}
-                helpText="What you and your merchants will call it. Its address is made from this and does not change if you rename it."
+                helpText={t('catalog.field.name.help')}
               />
               <TextField
-                label="Description"
+                label={t('catalog.field.description')}
                 value={description}
                 multiline={4}
                 autoComplete="off"
                 disabled={pending}
                 onChange={setDescription}
-                helpText="Optional. What is in it, and who it is for."
+                helpText={t('catalog.field.description.help')}
               />
 
               <InlineStack gap="200">

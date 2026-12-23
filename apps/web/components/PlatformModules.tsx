@@ -113,12 +113,12 @@ export function PlatformModules({ modules }: { modules: readonly PlatformModuleS
                 Every screen and every endpoint this module owns stops responding, on every store.
               </Text>
               <TextField
-                label="Reason"
+                label={t('platform.reason')}
                 value={reason}
                 onChange={setReason}
                 autoComplete="off"
                 multiline={2}
-                helpText="Recorded against the module, so the next operator knows why it is off."
+                helpText={t('platform.modules.reason.help')}
               />
               <InlineStack gap="200">
                 <Button

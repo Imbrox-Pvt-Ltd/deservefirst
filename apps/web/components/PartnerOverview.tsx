@@ -25,10 +25,12 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
   const waiting = stores.filter((entry) => entry.status === 'pending');
   const built = stores.filter((entry) => entry.createdByPartner && entry.status !== 'revoked');
 
+  const t = useTranslate();
+
   const tiles = [
-    { label: 'Client stores', value: active.length, hint: 'You have access today' },
-    { label: 'Waiting on a merchant', value: waiting.length, hint: 'They decide, not you' },
-    { label: 'Stores you built', value: built.length, hint: 'Yours until you transfer them' },
+    { label: t('partner.overview.clientStores'), value: active.length, hint: t('partner.overview.hint.clientStores') },
+    { label: t('partner.overview.waiting'), value: waiting.length, hint: t('partner.overview.hint.waiting') },
+    { label: t('partner.overview.built'), value: built.length, hint: t('partner.overview.hint.built') },
   ];
 
   /**
@@ -42,38 +44,39 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
    */
   const destinations = [
     {
-      label: 'Stores',
+      label: t('nav.partner.stores'),
       href: developerPaths.stores(partnerId),
-      hint: 'Development stores, client transfers, and stores you collaborate on.',
+      hint: t('partner.overview.hint.stores'),
     },
     {
-      label: 'Sales',
+      label: t('nav.partner.sales'),
       href: partnerPaths.leads(partnerId),
-      hint: 'Merchants you have referred, and what came of them.',
+      hint: t('partner.overview.hint.sales'),
     },
     {
-      label: 'Apps',
+      // The rail says `App distribution`; this tile says `Apps`. Same slot,
+      // different words, so a dedicated key rather than a reuse that would
+      // change one of the two screens' English.
+      label: t('partner.overview.apps'),
       href: partnerPaths.apps(partnerId),
-      hint: 'The apps this organisation publishes.',
+      hint: t('partner.overview.hint.apps'),
     },
     {
-      label: 'Themes',
+      label: t('nav.partner.themes'),
       href: partnerPaths.themes(partnerId),
-      hint: 'Themes you offer to merchants.',
+      hint: t('partner.overview.hint.themes'),
     },
     {
-      label: 'Payouts',
+      label: t('nav.partner.payouts'),
       href: partnerPaths.payouts(partnerId),
-      hint: 'Earnings from referrals, and how they are paid out.',
+      hint: t('partner.overview.hint.payouts'),
     },
     {
-      label: 'Settings',
+      label: t('nav.partner.settings'),
       href: partnerPaths.settings(partnerId),
-      hint: 'The organisation, its people, and API access.',
+      hint: t('partner.overview.hint.settings'),
     },
   ];
-
-  const t = useTranslate();
 
   /**
    * The organisation's own name, or the stand-in KEY the route hands down when

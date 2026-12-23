@@ -470,6 +470,40 @@ export function catalogController(services: CatalogServices): ModuleController {
           }),
         ),
     },
+    /**
+     * A manual collection's members, replaced as a set.
+     *
+     * `setProducts` has existed since collections were built, and the import
+     * has called it since Batch 44. Nothing a merchant could call over HTTP
+     * did, so Staff picks stayed empty unless somebody imported a CSV, and
+     * `PUT /collections/:id/products` answered 404. PUT replaces the set,
+     * matching `setProducts`: a second save is the merchant's current list,
+     * not an append. Automated collections refuse the write — their members
+     * come from conditions, and two sources of truth is a collection that
+     * disagrees with itself.
+     */
+    {
+      method: 'PUT',
+      path: '/collections/:id/products',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        if (!Array.isArray(request.body.productIds)) {
+          throw Object.assign(new Error('Product ids must be a list of strings.'), {
+            status: 422,
+            code: 'validation_failed',
+            pointer: 'productIds',
+          });
+        }
+        const productIds = request.body.productIds.map((id) => String(id));
+        return toCollectionDto(
+          await collections(request).setProducts({
+            id: request.params.id!,
+            expectedVersion: expectedVersion(request),
+            productIds,
+          }),
+        );
+      },
+    },
   ]);
 }
 

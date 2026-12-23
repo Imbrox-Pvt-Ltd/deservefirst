@@ -24,16 +24,36 @@ import { CREATE_FORMS } from '../lib/create-forms';
 /** Kinds that use draft-on-enter rather than the thin CreateForm. */
 export type BeginCreateKind = 'product' | 'page' | 'collection' | 'blog-post';
 
+/**
+ * The generated draft title, written into the merchant's own record.
+ *
+ * English on purpose (**B67-003**): this is data the merchant then renames, the
+ * same class as `Field ${n}`. It lives under a named function so a `title:`
+ * sweep does not have to exempt it.
+ */
+function seedDraftTitle(kind: BeginCreateKind): string {
+  switch (kind) {
+    case 'product':
+      return 'Untitled product';
+    case 'page':
+      return 'Untitled page';
+    case 'collection':
+      return 'Untitled collection';
+    case 'blog-post':
+      return 'Untitled blog post';
+  }
+}
+
 const DRAFT_VALUES: Readonly<Record<BeginCreateKind, (currency: string) => Record<string, string>>> = {
   product: (currency) => ({
-    title: 'Untitled product',
+    title: seedDraftTitle('product'),
     description: '',
     price: '0',
     currency,
   }),
-  page: () => ({ title: 'Untitled page', body: '' }),
-  collection: () => ({ title: 'Untitled collection', description: '' }),
-  'blog-post': () => ({ title: 'Untitled blog post', body: '' }),
+  page: () => ({ title: seedDraftTitle('page'), body: '' }),
+  collection: () => ({ title: seedDraftTitle('collection'), description: '' }),
+  'blog-post': () => ({ title: seedDraftTitle('blog-post'), body: '' }),
 };
 
 export function BeginCreate({

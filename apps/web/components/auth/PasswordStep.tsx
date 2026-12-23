@@ -94,7 +94,7 @@ export function PasswordStep({
           <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
 
           <TextField
-            label="Password"
+            label={t('auth.field.password')}
             type="password"
             value={password}
             autoComplete="current-password"

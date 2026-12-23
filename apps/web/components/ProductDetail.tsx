@@ -265,7 +265,7 @@ export function ProductDetail({
       setBanner({
         tone: result.conflict ? 'warning' : 'critical',
         message: result.conflict
-          ? `${result.error} Reload to see the current version, then reapply your change.`
+          ? t('product.conflict', { error: result.error ?? '' })
           : (result.error ?? t('state.saveFailed')),
       });
     });
@@ -298,7 +298,7 @@ export function ProductDetail({
     },
     {
       id: 'variants',
-      title: 'Variants',
+      title: t('variants.title'),
       // Rendered from `saved`, not `draft`: options and variants have their own
       // saves, so showing them against unsaved edits to the title would suggest
       // the two commit together.
@@ -306,7 +306,7 @@ export function ProductDetail({
     },
     {
       id: 'pricing',
-      title: 'Pricing',
+      title: t('product.section.pricing'),
       content: (
         <BlockStack gap="300">
           <FieldPair>
@@ -328,15 +328,14 @@ export function ProductDetail({
             />
           </FieldPair>
           <Text as="p" tone="subdued" variant="bodySm">
-            Amounts are stored as exact integer minor units in {draft.price.currency}; what you
-            type is parsed, never rounded through a float.
+            {t('product.pricing.help', { currency: draft.price.currency })}
           </Text>
         </BlockStack>
       ),
     },
     {
       id: 'organization',
-      title: 'Product organization',
+      title: t('product.section.organization'),
       placement: 'aside',
       content: (
         <BlockStack gap="300">
@@ -364,23 +363,22 @@ export function ProductDetail({
     },
     {
       id: 'status',
-      title: 'Status',
+      title: t('product.field.status'),
       placement: 'aside',
       content: (
         <BlockStack gap="300">
           <Select
             label={t('product.field.status')}
             options={[
-              { label: 'Draft', value: 'draft' },
-              { label: 'Active', value: 'active' },
-              { label: 'Archived', value: 'archived' },
+              { label: t('products.status.draft'), value: 'draft' },
+              { label: t('products.status.active'), value: 'active' },
+              { label: t('products.status.archived'), value: 'archived' },
             ]}
             value={draft.status}
             onChange={(value) => set('status', value as ProductDto['status'])}
           />
           <Text as="p" variant="bodySm" tone="subdued">
-            Publishing is a rule-checked transition: archived products must be unarchived first,
-            and a product with no price cannot go live.
+            {t('product.status.help')}
           </Text>
           <Checkbox
             label={t('product.field.onlineStore')}
@@ -415,7 +413,7 @@ export function ProductDetail({
       }}
       secondaryActions={[
         {
-          label: 'Publish',
+          label: t('page.visibility.publish'),
           onAction: () =>
             startTransition(async () => {
               const result = await publishProduct(handle, saved.id, saved.version);
@@ -429,7 +427,7 @@ export function ProductDetail({
             }),
         },
         {
-          label: 'Archive',
+          label: t('products.archive.action'),
           destructive: true,
           onAction: () =>
             startTransition(async () => {
@@ -564,7 +562,7 @@ export function ProductDetail({
                   entry.changes.length > 0
                     ? `${entry.message} (${entry.changes.map((change) => change.field).join(', ')})`
                     : entry.message,
-                occurredAt: formatWhen(entry.at),
+                occurredAt: formatWhen(entry.at, t),
                 kind: entry.kind,
               }))}
               onComment={comment}
@@ -584,19 +582,19 @@ export function ProductDetail({
  * reads "4,213 hours ago". Computed in the browser deliberately: the server
  * sends an instant and the reader's own clock and locale decide the words.
  */
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, t: (key: string, values?: Record<string, string | number>) => string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
 
   const minutes = Math.round((Date.now() - at.getTime()) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t('product.when.now');
+  if (minutes < 60) return t('product.when.minutes', { count: minutes });
 
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('product.when.hours', { count: hours });
 
   const days = Math.round(hours / 24);
-  if (days <= 7) return `${days}d ago`;
+  if (days <= 7) return t('product.when.days', { count: days });
 
   return at.toLocaleDateString();
 }

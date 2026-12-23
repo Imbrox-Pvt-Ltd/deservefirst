@@ -126,14 +126,14 @@ export function BlogPostEditor({
               ) : null}
             </InlineStack>
 
-            <TextField label="Title" value={title} onChange={setTitle} autoComplete="off" />
+            <TextField label={t('article.field.title')} value={title} onChange={setTitle} autoComplete="off" />
             <TextField
-              label="Content"
+              label={t('article.field.content')}
               value={body}
               onChange={setBody}
               autoComplete="off"
               multiline={10}
-              helpText="Publishing needs content."
+              helpText={t('article.field.content.help')}
             />
           </BlockStack>
         </Card>
@@ -176,12 +176,12 @@ export function BlogPostEditor({
             </Text>
 
             <TextField
-              label="Publish date"
+              label={t('article.field.publishDate')}
               type="datetime-local"
               value={publishedAt}
               onChange={setPublishedAt}
               autoComplete="off"
-              helpText="Leave empty to publish immediately. A future date schedules it."
+              helpText={t('article.field.publishDate.help')}
             />
 
             <InlineStack gap="200">
