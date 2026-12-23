@@ -9,11 +9,12 @@
  * Layer: web/actions.
  */
 
-import type { CustomFieldDefinition } from '@deservefirst/contracts';
+import type { CustomFieldDefinition, FieldOwner } from '@deservefirst/contracts';
 
 import { refusedWrite } from '../../lib/action-refusal';
 import { apiFetch } from '../../lib/api';
 import type { ContentResult } from '../../lib/content-admin';
+import type { EntryChoice, FieldFormData } from '../../lib/custom-field-form';
 
 const PATH = '/content/field-definitions';
 
@@ -37,4 +38,29 @@ export async function saveFieldDefinition(
 
 export async function deleteFieldDefinition(id: string): Promise<ContentResult<{ deleted: true }>> {
   return write(`${PATH}/${encodeURIComponent(id)}`, 'DELETE', {});
+}
+
+/** One record's fields as they now stand, after something other than the form changed them. */
+export async function readFieldForm(owner: FieldOwner, id: string): Promise<ContentResult<FieldFormData>> {
+  try {
+    const { data } = await apiFetch<FieldFormData>(`/content/custom-fields/${owner}/${encodeURIComponent(id)}`);
+    return { ok: true, data };
+  } catch (error) {
+    return refusedWrite(error);
+  }
+}
+
+/** Entries of one content type to choose from. */
+export async function findEntries(
+  contentTypeId: string,
+  search: string,
+): Promise<ContentResult<readonly EntryChoice[]>> {
+  try {
+    const { data } = await apiFetch<readonly EntryChoice[]>(
+      `/content/metaobject-definitions/${encodeURIComponent(contentTypeId)}/choices?search=${encodeURIComponent(search)}`,
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return refusedWrite(error);
+  }
 }

@@ -6,6 +6,16 @@
  * Layer: application.
  */
 
+import {
+  fieldsMove,
+  withFieldValues,
+  type EntryLabel,
+  type FieldReader,
+  type FieldSnapshot,
+  type FieldValues,
+  type RecordFields,
+  type WithFields,
+} from './custom-field-values';
 import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
 
 import { pageResource, policyResource } from '../contracts';
@@ -86,6 +96,8 @@ export interface DefinitionRepository {
 
 export interface EntryRepository {
   findById(id: string): Promise<MetaobjectEntry | null>;
+  withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
+  newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
   listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
   countFor(definitionId: string): Promise<number>;
@@ -123,6 +135,7 @@ export interface PageRevision {
   readonly pageVersion: number;
   readonly title: string;
   readonly body: string;
+  readonly customFields: FieldSnapshot | null;
   readonly authorName: string | null;
   readonly reason: 'saved' | 'restored';
   readonly restoredFromVersion: number | null;
@@ -229,7 +242,14 @@ export class PageService {
      * three times (**B60-003**).
      */
     private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
+    /** The store's own fields on its pages. */
+    private readonly fields?: RecordFields,
   ) {}
+
+  /** What a page holds in the store's own fields, by `namespace.key`. */
+  async fieldsOf(id: string): Promise<FieldValues> {
+    return this.fields ? this.fields.read(id) : {};
+  }
 
   /**
    * This page in one of the store's other languages (**B53-005**).
@@ -332,8 +352,17 @@ export class PageService {
   }
 
   async create(
-    input: { title: string; body?: string; handle?: string; templateSuffix?: string | null },
+    input: {
+      title: string;
+      body?: string;
+      handle?: string;
+      templateSuffix?: string | null;
+      fields?: FieldValues;
+    },
     author: string | null = null,
+    reader: FieldReader = {},
+    /** A page whose field values this one starts with, as they are. */
+    copyFieldsFrom: string | null = null,
   ): Promise<Page> {
     const base = this.toolkit.slugify(input.handle ?? input.title);
     assertPageHandleAvailable(base);
@@ -361,7 +390,10 @@ export class PageService {
     };
 
     assertPageValid(page);
+    const fields = await this.fields?.prepare(null, input.fields, reader);
     const saved = await this.repository.insert(page);
+    if (fields) await this.fields!.write(saved.id, fields);
+    if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
     // The first version. Without it, restoring the earliest edit would have
     // nothing to go back TO — the state the page was created in.
     await this.snapshot(saved, 'saved', null, author);
@@ -389,10 +421,12 @@ export class PageService {
   async duplicate(id: string): Promise<Page> {
     const original = await this.get(id);
 
-    const copy = await this.create({
-      title: `${original.title} copy`,
-      body: original.body,
-    });
+    const copy = await this.create(
+      { title: `${original.title} copy`, body: original.body },
+      null,
+      {},
+      original.id,
+    );
 
     /**
      * The search listing comes too, including the canonical URL.
@@ -435,8 +469,11 @@ export class PageService {
       templateSuffix?: string | null;
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
+      /** Only the fields that changed, by `namespace.key`. Null clears one. */
+      fields?: FieldValues;
     },
     author: string | null = null,
+    reader: FieldReader = {},
   ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
 
@@ -469,7 +506,9 @@ export class PageService {
 
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
+    const fields = await this.fields?.prepare(id, patch.fields, reader);
     const saved = await this.repository.update(next, expectedVersion);
+    if (fields) await this.fields!.write(id, fields);
 
     /**
      * A handle change leaves a redirect behind.
@@ -514,7 +553,8 @@ export class PageService {
      * check means was never stored — a merchant restoring it would be restoring
      * to a state the page never had.
      */
-    if (contentChanged(current, saved)) await this.snapshot(saved, 'saved', null, author);
+    const fieldsMoved = fields !== undefined && fieldsMove(fields);
+    if (fieldsMoved || contentChanged(current, saved)) await this.snapshot(saved, 'saved', null, author);
 
     const removedFromBody = patch.body === undefined ? [] : cleaned.removed;
 
@@ -557,6 +597,7 @@ export class PageService {
         pageVersion: page.version,
         title: page.title,
         body: page.body,
+        customFields: (await this.fields?.snapshot(page.id)) ?? null,
         authorName,
         reason,
         restoredFromVersion,
@@ -567,9 +608,9 @@ export class PageService {
   }
 
   /** The saved versions of a page, newest first. */
-  async revisionsFor(id: string, limit = 25): Promise<readonly PageRevision[]> {
+  async revisionsFor(id: string, limit = 25): Promise<readonly WithFields<PageRevision>[]> {
     await this.get(id);
-    return this.revisions ? this.revisions.list(id, limit) : [];
+    return withFieldValues((await this.revisions?.list(id, limit)) ?? [], this.fields);
   }
 
   /**
@@ -580,12 +621,17 @@ export class PageService {
    * who restores the wrong version can come back the way they went — which is
    * what makes the button safe enough to press.
    *
-   * Title and body only. A revision does not carry the handle, so restoring
+   * Title, body and the store's own fields. A revision does not carry the handle, so restoring
    * cannot silently move a page's URL out from under every link to it, and it
    * does not carry status, so restoring old wording cannot republish a page the
    * merchant has since taken down.
    */
-  async restoreRevision(id: string, revisionId: string, author: string | null = null): Promise<Page> {
+  async restoreRevision(
+    id: string,
+    revisionId: string,
+    author: string | null = null,
+    reader: FieldReader = {},
+  ): Promise<Page & { readonly fieldsKept: readonly string[] }> {
     const page = await this.get(id);
     const revision = this.revisions ? await this.revisions.find(id, revisionId) : null;
     if (!revision) throw new PageRevisionNotFoundError(revisionId);
@@ -600,7 +646,9 @@ export class PageService {
 
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(page));
+    const fields = await this.fields?.prepareRestore(id, revision.customFields, reader);
     const saved = await this.repository.update(next, page.version);
+    if (fields) await this.fields!.write(id, fields);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
@@ -608,7 +656,7 @@ export class PageService {
       changes: [{ field: 'body', from: page.body, to: saved.body }],
     });
     await this.announceEdit(saved);
-    return saved;
+    return { ...saved, fieldsKept: fields?.kept ?? [] };
   }
 
   /** A cached copy of a published page is wrong the moment it is edited. */
@@ -991,6 +1039,17 @@ export class PolicyService {
   }
 }
 
+/** How many entries a chooser shows, and how many it looks through for a name. */
+const CHOICES = 50;
+const SEARCHED = 500;
+
+const labelOf = (definition: MetaobjectDefinition, entry: MetaobjectEntry): EntryLabel => ({
+  id: entry.id,
+  contentTypeId: definition.id,
+  name: entryDisplayName(definition, entry),
+  status: entry.status,
+});
+
 export class MetaobjectService {
   constructor(
     private readonly definitions: DefinitionRepository,
@@ -1085,6 +1144,42 @@ export class MetaobjectService {
   ): Promise<{ definition: MetaobjectDefinition; entries: Connection<MetaobjectEntry> }> {
     const definition = await this.getDefinition(definitionId);
     return { definition, entries: await this.entries.listFor(definitionId, query) };
+  }
+
+  /** What these entries are called. One that is not this store's is left out. */
+  async labels(ids: readonly string[]): Promise<readonly EntryLabel[]> {
+    const entries = await this.entries.withIds(ids);
+    const types = new Map<string, MetaobjectDefinition>();
+    for (const id of new Set(entries.map((entry) => entry.definitionId))) {
+      const definition = await this.definitions.findById(id);
+      if (definition) types.set(id, definition);
+    }
+    return entries.flatMap((entry) => {
+      const definition = types.get(entry.definitionId);
+      return definition ? [labelOf(definition, entry)] : [];
+    });
+  }
+
+  /**
+   * Entries of one type to choose from, narrowed by name.
+   *
+   * A name is matched among the entries changed most recently, and by the
+   * handle an entry was first given among all of them, so a large type stays
+   * findable without reading all of it.
+   */
+  async choices(definitionId: string, search: string): Promise<readonly EntryLabel[]> {
+    const definition = await this.getDefinition(definitionId);
+    const term = search.trim().toLowerCase();
+    if (term === '') {
+      return (await this.entries.newestOf(definitionId, CHOICES)).map((entry) => labelOf(definition, entry));
+    }
+    const recent = (await this.entries.newestOf(definitionId, SEARCHED))
+      .map((entry) => labelOf(definition, entry))
+      .filter((label) => label.name.toLowerCase().includes(term));
+    const handle = this.toolkit.slugify(term);
+    const named = handle === '' ? [] : await this.entries.newestOf(definitionId, CHOICES, handle);
+    const found = new Map([...recent, ...named.map((entry) => labelOf(definition, entry))].map((label) => [label.id, label]));
+    return [...found.values()].slice(0, CHOICES);
   }
 
   async getEntry(id: string): Promise<{ definition: MetaobjectDefinition; entry: MetaobjectEntry }> {
@@ -1234,3 +1329,4 @@ function changeOf(field: string, from: unknown, to: unknown) {
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';
+export * from './custom-field-values';

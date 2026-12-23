@@ -17,8 +17,9 @@ import type {
   MetaobjectService,
   PageService,
   PolicyService,
+  RecordFields,
 } from '../application';
-import { acceptOnly, listOf, refusePageStatus } from './accept';
+import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
 import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes } from './custom-field.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
@@ -33,7 +34,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { parseListQuery, storefrontPaths } from '@deservefirst/contracts';
+import { type FieldOwner, parseListQuery, storefrontPaths } from '@deservefirst/contracts';
 
 export interface ContentServices extends BlogServices {
   readonly pages: PageService;
@@ -41,6 +42,7 @@ export interface ContentServices extends BlogServices {
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
+  readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -84,13 +86,15 @@ const toEntryDto = (definition: MetaobjectDefinition, entry: MetaobjectEntry) =>
   version: entry.version,
 });
 
-const PAGE_FIELDS = ['title', 'body', 'handle', 'templateSuffix'];
+const PAGE_FIELDS = ['title', 'body', 'handle', 'templateSuffix', 'fields'];
 const MENU_FIELDS = ['title', 'handle', 'items'];
 
 const expectedVersion = (request: RouteRequest): number => Number(request.body.version ?? -1);
 
 export function contentController(services: ContentServices): ModuleController {
   const { pages, metaobjects } = services;
+  /** One page read by itself, with what it holds in the store's own fields. */
+  const onePage = async (page: Page) => ({ ...toPageDto(page), fields: await pages.fieldsOf(page.id) });
 
   return controller('content', [
     // --- pages ----------------------------------------------------------------
@@ -115,7 +119,7 @@ export function contentController(services: ContentServices): ModuleController {
             ? await services.storefrontUrlFor(request.storeId as string, `/pages/${page.handle}`)
             : null;
 
-        return { ...toPageDto(page), previewUrl };
+        return { ...(await onePage(page)), previewUrl };
       },
     },
     {
@@ -138,7 +142,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/pages/:id/duplicate',
       permission: 'content.manage',
       status: 201,
-      handle: async (request) => toPageDto(await pages.duplicate(request.params.id!)),
+      handle: async (request) => onePage(await pages.duplicate(request.params.id!)),
     },
     /**
      * The page's search listing, read and written separately from the page:
@@ -215,7 +219,7 @@ export function contentController(services: ContentServices): ModuleController {
           (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
           'scheduledAt',
         );
-        return toPageDto(await pages.schedule(request.params.id!, expectedVersion(request), at));
+        return onePage(await pages.schedule(request.params.id!, expectedVersion(request), at));
       },
     },
     {
@@ -238,12 +242,15 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'POST',
       path: '/pages/:id/revisions/:revisionId/restore',
       permission: 'content.manage',
-      handle: async (request) =>
-        pages.restoreRevision(
+      handle: async (request) => {
+        const restored = await pages.restoreRevision(
           request.params.id!,
           request.params.revisionId!,
           request.context.userId,
-        ),
+          fieldReader(request),
+        );
+        return { ...restored, fields: await pages.fieldsOf(restored.id) };
+      },
     },
 
     // --- policies --------------------------------------------------------------
@@ -369,15 +376,17 @@ export function contentController(services: ContentServices): ModuleController {
         const { body } = request;
         refusePageStatus(body);
         acceptOnly(body, PAGE_FIELDS);
-        return toPageDto(
+        return onePage(
           await pages.create(
             {
               title: String(body.title ?? ''),
               body: body.body === undefined ? undefined : String(body.body),
               handle: body.handle === undefined ? undefined : String(body.handle),
               templateSuffix: cleanTemplateSuffix(body.templateSuffix),
+              fields: fieldValuesFrom(body.fields),
             },
             request.context.userId,
+            fieldReader(request),
           ),
         );
       },
@@ -402,8 +411,10 @@ export function contentController(services: ContentServices): ModuleController {
                 ? undefined
                 : cleanTemplateSuffix(body.templateSuffix),
             createRedirect: yesNo(body, 'createRedirect'),
+            fields: fieldValuesFrom(body.fields),
           },
           request.context.userId,
+          fieldReader(request),
         );
 
         /**
@@ -413,7 +424,7 @@ export function contentController(services: ContentServices): ModuleController {
          * succeeded and the page is safe. What the merchant needs is to know
          * their embed is gone, not to have the edit refused.
          */
-        return { ...toPageDto(saved), removedFromBody: saved.removedFromBody ?? [] };
+        return { ...(await onePage(saved)), removedFromBody: saved.removedFromBody ?? [] };
       },
     },
     {
@@ -460,13 +471,13 @@ export function contentController(services: ContentServices): ModuleController {
             'content.pageStatus.invalid',
           );
         }
-        return toPageDto(
+        return onePage(
           await pages.setStatus(request.params.id!, expectedVersion(request), status),
         );
       },
     },
 
-    ...customFieldRoutes(services.customFields),
+    ...customFieldRoutes(services),
 
     // --- content types ---------------------------------------------------------
     {

@@ -496,6 +496,10 @@ export interface PageDto {
   /** When it will publish itself, if a moment was promised. */
   readonly scheduledAt?: string | null;
   readonly version: number;
+  /** The store's own fields, by `namespace.key`. Absent on the list. */
+  readonly fields?: Readonly<Record<string, unknown>>;
+  /** After a restore: fields that kept what they hold now. */
+  readonly fieldsKept?: readonly string[];
   /**
    * Where this page can be read on the live storefront, when it is published
    * and the platform knows the store's host. Built by the API — the admin has

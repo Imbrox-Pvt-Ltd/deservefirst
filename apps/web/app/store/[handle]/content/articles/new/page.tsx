@@ -9,7 +9,7 @@ import { storePaths } from '@deservefirst/contracts';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import {
-  allBlogs, alternateTemplates, contentRights, staffAuthors, usedTags,
+  allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../../lib/store-clock';
 import { currentSession } from '../../../../../../lib/stores';
@@ -28,8 +28,9 @@ export default async function NewPostPage({ params }: { params: Promise<{ handle
       />
     );
   }
-  const [blogs, authors, tags, templates, clock, session] = await Promise.all([
+  const [blogs, authors, tags, templates, clock, session, fields] = await Promise.all([
     allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(), currentSession(),
+    customFields('article'),
   ]);
 
   return (
@@ -44,6 +45,7 @@ export default async function NewPostPage({ params }: { params: Promise<{ handle
       clock={clock}
       rights={rights}
       viewerId={session?.userId}
+      fields={fields}
     />
   );
 }

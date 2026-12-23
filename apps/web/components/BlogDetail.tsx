@@ -25,12 +25,14 @@ import {
   listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
+import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { contentWasEdited } from './content/use-fresh-list';
+import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -40,6 +42,7 @@ interface BlogForm {
   readonly commentPolicy: string;
   readonly templateSuffix: string;
   readonly listing: ListingForm;
+  readonly fields: FieldValues;
 }
 
 const formOf = (blog: BlogRecord | null, listing: ListingForm): BlogForm => ({
@@ -48,6 +51,7 @@ const formOf = (blog: BlogRecord | null, listing: ListingForm): BlogForm => ({
   commentPolicy: blog?.commentPolicy ?? 'disabled',
   templateSuffix: blog?.templateSuffix ?? '',
   listing,
+  fields: fieldForm(blog?.fields),
 });
 
 export function BlogDetail({
@@ -58,6 +62,7 @@ export function BlogDetail({
   translations,
   rights,
   others = [],
+  fields,
 }: {
   handle: string;
   /** Null for a blog nobody has saved yet. */
@@ -68,6 +73,8 @@ export function BlogDetail({
   rights: ContentRights;
   /** The store's other blogs, where this one's posts could go. */
   others?: readonly BlogRecord[];
+  /** The store's own fields for a blog. */
+  fields?: FieldData;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -80,6 +87,8 @@ export function BlogDetail({
   const [deleting, setDeleting] = useState(false);
   const [moveTo, setMoveTo] = useState('');
   const [redirects, setRedirects] = useState({ blog: false, posts: false });
+
+  const own = useFieldData('blog', fields);
 
   const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
@@ -101,6 +110,7 @@ export function BlogDetail({
       ...(!record || form.templateSuffix !== base.templateSuffix
         ? { templateSuffix: form.templateSuffix || null }
         : {}),
+      ...fieldsPatch(record ? base.fields : {}, form.fields),
       ...(REDIRECT_CHOICE_READY && moved
         ? { createRedirect: redirects.blog, createPostRedirects: redirects.posts }
         : {}),
@@ -187,6 +197,15 @@ export function BlogDetail({
                 readOnly={!rights.manage}
                 errorFor={errorFor}
               />
+              <FieldsCard
+                handle={handle}
+                fields={own}
+                value={form.fields}
+                disabled={locked}
+                onChange={(fields) => set({ fields })}
+                errorFor={errorFor}
+              />
+
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}

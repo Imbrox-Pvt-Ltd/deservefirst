@@ -189,3 +189,79 @@ export class SqlFieldDefinitionRepository {
     }
   }
 }
+
+/** One value as it lies in its row. */
+export interface StoredFieldValue {
+  readonly definitionId: string;
+  readonly namespace: string;
+  readonly key: string;
+  readonly valueType: string;
+  readonly value: string;
+}
+
+/**
+ * One entity's `*_metafields`, for any entity.
+ *
+ * A value belongs to the definition it was written under, not to the name: a
+ * field deleted and added again as something else must not show what the first
+ * one held.
+ */
+export class SqlFieldValueRepository {
+  private readonly query: Query;
+
+  constructor(
+    executor: QueryExecutor,
+    /** The satellite, e.g. `pages_metafields`. */
+    private readonly tableName: string,
+    dialect: SqlDialect = postgresDialect,
+  ) {
+    this.query = new Query(executor, dialect, { storeScopedTables: [tableName] });
+  }
+
+  private table() {
+    requireStoreContext(`${this.tableName}.values`);
+    return this.query.table<Row>(this.tableName);
+  }
+
+  /** What a record holds, by definition id. A value with no definition is left out. */
+  async forOwner(ownerId: string): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.table()
+      .select('definition_id', 'value')
+      .where('owner_id', ownerId)
+      .get();
+    return new Map(
+      rows
+        .filter((row) => row.definition_id && row.value !== null)
+        .map((row) => [String(row.definition_id), String(row.value)]),
+    );
+  }
+
+  /** In one statement, so a failure cannot leave a field with neither value. */
+  async put(ownerId: string, values: readonly StoredFieldValue[]): Promise<void> {
+    if (values.length === 0) return;
+    await this.table().upsert(
+      values.map((field) => ({
+        id: randomUUID(),
+        owner_id: ownerId,
+        definition_id: field.definitionId,
+        namespace: field.namespace,
+        metafield_key: field.key,
+        value_type: field.valueType,
+        value: field.value,
+      })),
+      {
+        conflict: ['store_id', 'owner_id', 'namespace', 'metafield_key'],
+        update: ['definition_id', 'value_type', 'value'],
+      },
+    );
+  }
+
+  /** Absent, not empty: a theme asks whether the field is there. */
+  async clear(ownerId: string, definitionIds: readonly string[]): Promise<void> {
+    if (definitionIds.length === 0) return;
+    await this.table()
+      .where('owner_id', ownerId)
+      .whereIn('definition_id', [...definitionIds])
+      .delete();
+  }
+}

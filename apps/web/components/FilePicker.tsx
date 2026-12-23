@@ -48,6 +48,7 @@ const UNKNOWN_LIMITS = { maxBytes: Number.POSITIVE_INFINITY, maxVideoBytes: Numb
 
 export interface PickedFile {
   readonly id: string;
+  readonly name: string;
   readonly url: string;
   readonly alt: string;
   readonly width: number | null;
@@ -133,8 +134,8 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   const upload = (files: readonly File[]) => queue.add(multiple ? files : files.slice(0, 1));
 
   const finish = () => {
-    for (const { id, url, alt, width, height, mimeType } of chosen) {
-      onSelect({ id, url, alt, width, height, mimeType });
+    for (const { id, name, url, alt, width, height, mimeType } of chosen) {
+      onSelect({ id, name, url, alt, width, height, mimeType });
     }
     onClose();
   };

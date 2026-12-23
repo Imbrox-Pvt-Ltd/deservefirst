@@ -138,7 +138,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
-import { fullName, isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { fullName, isStoreGrantable, type FieldOwner, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -172,6 +172,7 @@ import {
   createToolkitPorts,
   parseEnabledLocales,
   SqlFieldDefinitionRepository,
+  SqlFieldValueRepository,
   SqlTranslationRepository,
   redirectForRenameEvent,
   dialectFor,
@@ -241,6 +242,7 @@ import {
 import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
+  RecordFields,
   MetaobjectService,
   PageService,
   PolicyService,
@@ -1286,6 +1288,44 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       products,
     );
 
+  /**
+   * A store's own fields on its posts, pages and blogs: what they are, and
+   * what each record holds in them.
+   */
+  const metaobjectToolkit = createToolkitPorts({
+    executor,
+    events,
+    dialect,
+    ownerEntity: 'MetaobjectEntry',
+    // The entity is MetaobjectEntry but the table is metaobject_entries — the
+    // plural is irregular, so it is stated rather than guessed at.
+    ownerTable: 'metaobject_entries',
+  });
+  const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
+    contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
+    emit: metaobjectToolkit.emit,
+  });
+  const fieldsOn = (owner: FieldOwner, table: string) =>
+    new RecordFields(owner, customFieldService, new SqlFieldValueRepository(executor, table, dialect), {
+      entries: (ids) => metaobjectService.labels(ids),
+      file: async (id) => {
+        const file = await libraryFile(id);
+        const storeId = requireStoreContext('content.fields').storeId as StoreId;
+        return file && {
+          id: file.id,
+          name: file.name,
+          url: storageUrlFor(storeId, file.storageKey, file.contentVersion),
+          alt: file.alt,
+          mimeType: file.mimeType,
+        };
+      },
+    });
+  const recordFields = {
+    article: fieldsOn('article', 'blog_posts_metafields'),
+    page: fieldsOn('page', 'pages_metafields'),
+    blog: fieldsOn('blog', 'blogs_metafields'),
+  };
+
   const pageService = new PageService(
     pageRecords,
     pageToolkit,
@@ -1344,6 +1384,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * this platform records is written by one thing and labelled the same way.
      */
     recordSystemRedirect,
+    recordFields.page,
   );
 
   /**
@@ -1388,6 +1429,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
       comments: commentService,
+      fields: recordFields.article,
       staff: {
         nameOf: async (userId) => {
           const row = await staffHere().where('u.id', userId).first();
@@ -1418,25 +1460,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   );
 
   /** Same two questions `imageOf` asks: is the library open, and is it in there. */
-  const fileHere = async (fileId: string): Promise<boolean> => {
+  const libraryFile = async (fileId: string) => {
     const storeId = requireStoreContext('content.files').storeId as string;
-    if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return false;
-    return (await new SqlFileRepository(executor, storeId, dialect).get(fileId)) !== null;
+    if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return null;
+    return new SqlFileRepository(executor, storeId, dialect).get(fileId);
   };
-  const metaobjectToolkit = createToolkitPorts({
-    executor,
-    events,
-    dialect,
-    ownerEntity: 'MetaobjectEntry',
-    // The entity is MetaobjectEntry but the table is metaobject_entries — the
-    // plural is irregular, so it is stated rather than guessed at.
-    ownerTable: 'metaobject_entries',
-  });
-  /** A store's own fields on its posts, pages and blogs. */
-  const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
-    contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
-    emit: metaobjectToolkit.emit,
-  });
+  const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
+  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere);
 
   /**
    * What a store trades in.
@@ -3202,7 +3232,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ),
     inventory,
     pages: pageService,
-    metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere),
+    metaobjects: metaobjectService,
     purchaseOrders: new PurchaseOrderService(purchaseOrders, locations, inventory, purchaseOrderToolkit),
     transfers: new TransferService(transfers, locations, inventory, transferToolkit),
     // Built here because a controller needs its module's services, and this is
@@ -3419,8 +3449,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             expiresAt: expiresAt.toISOString(),
           };
         },
-        metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere),
+        metaobjects: metaobjectService,
         customFields: customFieldService,
+        recordFields,
         /**
          * The legal pages. The table, the resource and the storefront's reader
          * have existed since this module was written and nothing ever wrote a
@@ -3469,6 +3500,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             toolkit: blogToolkit,
             remove: (id) => blogRecords.softDelete(id),
             posts: blogPostService,
+            fields: recordFields.blog,
           },
         ),
         blogPosts: blogPostService,

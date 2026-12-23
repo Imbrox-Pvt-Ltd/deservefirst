@@ -8,7 +8,7 @@ import { storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
-import { alternateTemplates, contentRights } from '../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../lib/store-clock';
 
 export default async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
@@ -25,7 +25,9 @@ export default async function NewPagePage({ params }: { params: Promise<{ handle
       />
     );
   }
-  const [templates, clock] = await Promise.all([alternateTemplates('page'), storeClock()]);
+  const [templates, clock, fields] = await Promise.all([
+    alternateTemplates('page'), storeClock(), customFields('page'),
+  ]);
   return (
     <PageEditor
       key="new"
@@ -34,6 +36,7 @@ export default async function NewPagePage({ params }: { params: Promise<{ handle
       templates={templates}
       clock={clock}
       rights={rights}
+      fields={fields}
     />
   );
 }

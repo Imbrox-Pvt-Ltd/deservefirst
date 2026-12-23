@@ -17,6 +17,7 @@ import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../.
 import { Query, now } from '../../../core/query';
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
+import { snapshotFrom } from './field-snapshot';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
@@ -184,6 +185,7 @@ export class SqlPageRevisionRepository {
       pageVersion: Number(row.page_version),
       title: String(row.title ?? ''),
       body: row.body === null || row.body === undefined ? '' : String(row.body),
+      customFields: snapshotFrom(row.custom_fields),
       authorName: row.author_name === null || row.author_name === undefined ? null : String(row.author_name),
       reason: row.reason === 'restored' ? 'restored' : 'saved',
       restoredFromVersion:
@@ -202,6 +204,7 @@ export class SqlPageRevisionRepository {
         page_version: revision.pageVersion,
         title: revision.title,
         body: revision.body,
+        custom_fields: revision.customFields ? JSON.stringify(revision.customFields) : null,
         author_name: revision.authorName,
         reason: revision.reason,
         restored_from_version: revision.restoredFromVersion,
@@ -477,6 +480,37 @@ export class SqlEntryRepository
       .where('definition_id', definitionId)
       .whereNull('deleted_at')
       .count();
+  }
+
+  /** This store's entries among these ids. A deleted one is not among them. */
+  async withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.adapter
+      .table<EntryRow>(this.tableName)
+      .whereIn('id', [...ids])
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  /**
+   * Entries of one type to choose from, the ones last changed first.
+   *
+   * What an entry is called lives inside its values, where the database cannot
+   * search it the same way on both engines, so the caller matches names over a
+   * bounded number of them. `handle` widens that to any entry first named so.
+   */
+  async newestOf(definitionId: string, limit: number, handle = ''): Promise<readonly MetaobjectEntry[]> {
+    const entries = this.adapter
+      .table<EntryRow>(this.tableName)
+      .where('definition_id', definitionId)
+      .whereNull('deleted_at');
+    const rows = await (handle === '' ? entries : entries.whereContains('handle', handle))
+      .orderBy('updated_at', 'DESC')
+      .orderBy('id', 'ASC')
+      .limit(limit)
+      .get();
+    return rows.map((row) => this.toDomain(row));
   }
 
   /**

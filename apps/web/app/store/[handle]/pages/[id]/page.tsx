@@ -10,7 +10,7 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
-import { alternateTemplates, contentRights } from '../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 
@@ -26,7 +26,7 @@ export default async function PageDetail({
 
   try {
     const { data: page } = await apiFetch<PageDto>(`/content/pages/${id}/detail`);
-    const [seo, history, revisions, translations, templates, clock, rights] = await Promise.all([
+    const [seo, history, revisions, translations, templates, clock, rights, fields] = await Promise.all([
       orElse<PageSeoDto | null>('seo', null),
       orElse<readonly PageHistoryEntry[]>('history', []),
       orElse<readonly SavedRevision[]>('revisions', []),
@@ -34,6 +34,7 @@ export default async function PageDetail({
       alternateTemplates('page'),
       storeClock(),
       contentRights(),
+      customFields('page', id),
     ]);
 
     return (
@@ -48,6 +49,7 @@ export default async function PageDetail({
         templates={templates}
         clock={clock}
         rights={rights}
+        fields={fields}
       />
     );
   } catch (error) {

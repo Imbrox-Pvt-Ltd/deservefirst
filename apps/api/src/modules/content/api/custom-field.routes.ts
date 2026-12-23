@@ -19,9 +19,9 @@ import {
 } from '@deservefirst/contracts';
 
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
-import type { CustomFieldService } from '../application';
+import type { CustomFieldService, MetaobjectService, RecordFields } from '../application';
 import { ContentInvariantError } from '../domain';
-import { acceptOnly } from './accept';
+import { acceptOnly, fieldReader } from './accept';
 import { yesNo } from './blog.routes';
 
 function ownerFrom(value: unknown): FieldOwner {
@@ -31,9 +31,39 @@ function ownerFrom(value: unknown): FieldOwner {
 
 const words = (value: unknown): string => (value === undefined || value === null ? '' : String(value));
 
-export function customFieldRoutes(fields: CustomFieldService): RouteDefinition[] {
+export interface CustomFieldRouteServices {
+  readonly customFields: CustomFieldService;
+  readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
+  readonly metaobjects: MetaobjectService;
+}
+
+export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefinition[] {
+  const { customFields: fields, metaobjects } = services;
+
+  /** Everything a form needs to draw the fields: what they are, hold and point at. */
+  const form = async (request: RouteRequest) => {
+    const owner = ownerFrom(request.params.owner);
+    const own = services.recordFields[owner];
+    const values = request.params.id ? await own.read(request.params.id) : {};
+    return {
+      definitions: await fields.list(owner),
+      values,
+      ...(await own.labels(values, fieldReader(request))),
+    };
+  };
+
   const versionOf = (request: RouteRequest) => Number(request.body.version ?? -1);
   return [
+    { method: 'GET', path: '/custom-fields/:owner', permission: 'content.read', handle: form },
+    { method: 'GET', path: '/custom-fields/:owner/:id', permission: 'content.read', handle: form },
+    {
+      /** Entries of one content type to choose from. `?search=` narrows by name. */
+      method: 'GET',
+      path: '/metaobject-definitions/:id/choices',
+      permission: 'content.read',
+      handle: async (request) =>
+        metaobjects.choices(request.params.id!, request.query.get('search') ?? ''),
+    },
     {
       method: 'GET',
       path: '/field-definitions',

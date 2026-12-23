@@ -61,6 +61,14 @@ import {
 } from '../domain';
 import { CONTENT_EVENTS, type BlogPostUpdatedPayload } from '../events';
 import { ContentNotFoundError, PageRevisionNotFoundError } from './index';
+import {
+  fieldsMove,
+  withFieldValues,
+  type FieldSnapshot,
+  type FieldValues,
+  type RecordFields,
+  type WithFields,
+} from './custom-field-values';
 import { defined, mergeListing, type Store } from './menu-blog-service';
 
 /** One saved version of a post's wording. */
@@ -71,6 +79,7 @@ export interface BlogPostRevision {
   readonly title: string;
   readonly body: string;
   readonly excerpt: string | null;
+  readonly customFields: FieldSnapshot | null;
   readonly authorName: string | null;
   readonly reason: 'saved' | 'restored';
   readonly restoredFromVersion: number | null;
@@ -135,6 +144,7 @@ export interface BlogPostExtras {
   readonly staff?: StaffPort;
   readonly imageOf?: LibraryImagePort;
   readonly comments?: CommentCountPort;
+  readonly fields?: RecordFields;
   readonly toolkit?: Pick<ToolkitPorts, 'emit' | 'recordTimeline'>;
   readonly now?: () => Date;
 }
@@ -145,6 +155,8 @@ export interface BlogPostRecord extends BlogPost {
   readonly seo: SeoFields;
   /** Absent, rather than 0, where this store has nothing that counts comments. */
   readonly commentsCount?: number;
+  /** The store's own fields. On one post read by itself, not on a list. */
+  readonly fields?: FieldValues;
 }
 
 /** What a create or a save may carry. Absent means "leave it alone". */
@@ -162,6 +174,8 @@ export interface BlogPostInput {
   readonly publishedAt?: Date | null;
   readonly templateSuffix?: string | null;
   readonly seo?: { readonly title?: string | null; readonly description?: string | null };
+  /** Only the fields that changed, by `namespace.key`. Null clears one. */
+  readonly fields?: FieldValues;
   /** `false` leaves no redirect behind a moved address. Absent leaves one. */
   readonly createRedirect?: boolean;
 }
@@ -173,6 +187,8 @@ export interface Actor {
    * transport decides, and code with no caller — a job, a seed — is trusted.
    */
   readonly canPublish?: boolean;
+  /** Whether they may look in the file library. Absent means yes, for the same reason. */
+  readonly canSeeFiles?: boolean;
 }
 
 const NOBODY: Actor = { userId: null };
@@ -411,7 +427,7 @@ export class BlogPostService {
 
   async record(id: string): Promise<BlogPostRecord> {
     const [record] = await this.complete([await this.get(id)]);
-    return record!;
+    return this.extras.fields ? { ...record!, fields: await this.extras.fields.read(id) } : record!;
   }
 
   private async complete(posts: readonly BlogPost[]): Promise<readonly BlogPostRecord[]> {
@@ -468,7 +484,12 @@ export class BlogPostService {
 
   // --- writing ---------------------------------------------------------------
 
-  async create(input: BlogPostInput & { title: string }, actor: Actor = NOBODY): Promise<BlogPostRecord> {
+  async create(
+    input: BlogPostInput & { title: string },
+    actor: Actor = NOBODY,
+    /** A post whose field values this one starts with, as they are. */
+    copyFieldsFrom: string | null = null,
+  ): Promise<BlogPostRecord> {
     const blogId = input.blogId?.trim() || (await this.defaultBlog()).id;
     if (input.blogId?.trim()) await this.requireBlog(blogId);
 
@@ -506,6 +527,7 @@ export class BlogPostService {
     };
     const post = this.withVisibility(draft, input, null);
     const listing = input.seo ? await this.listing(null, input.seo) : null;
+    const fields = await this.extras.fields?.prepare(null, input.fields, actor);
     this.assertMayPublish(draft, post, actor);
     assertPostValid(post);
     assertHasContentToShow(this.shown(post), null);
@@ -513,6 +535,8 @@ export class BlogPostService {
     const saved = await this.posts.insert(post);
     if (tags.length > 0) await this.extras.tags!.replace(saved.id, tags);
     if (listing) await writeSeo(this.seo, saved.id, listing, 'blog posts');
+    if (fields) await this.extras.fields!.write(saved.id, fields);
+    if (copyFieldsFrom) await this.extras.fields?.copy(copyFieldsFrom, saved.id);
     await this.snapshot(saved, 'saved', null, actor);
     await this.note(saved.id, `post "${saved.title}" created`);
     await this.emit(CONTENT_EVENTS.blogPostCreated, identity(saved));
@@ -573,6 +597,7 @@ export class BlogPostService {
     };
     const next = this.withVisibility(edited, patch, current);
     const listing = patch.seo ? await this.listing(id, patch.seo) : null;
+    const fields = await this.extras.fields?.prepare(id, patch.fields, actor);
     this.assertMayPublish(current, next, actor);
     assertPostValid(next);
     assertHasContentToShow(this.shown(next), this.shown(current));
@@ -580,7 +605,11 @@ export class BlogPostService {
     const saved = await this.write(next, version);
     if (tags) await this.extras.tags!.replace(id, tags);
     if (listing) await writeSeo(this.seo, id, listing, 'blog posts');
-    await this.afterSave(current, saved, 'saved', null, actor, patch.createRedirect !== false);
+    if (fields) await this.extras.fields!.write(id, fields);
+    await this.afterSave(current, saved, 'saved', null, actor, {
+      createRedirect: patch.createRedirect !== false,
+      fieldsMoved: fields !== undefined && fieldsMove(fields),
+    });
 
     return { ...(await this.record(id)), removedFromBody: cleaned?.removed ?? [] };
   }
@@ -604,6 +633,7 @@ export class BlogPostService {
         templateSuffix: original.templateSuffix,
       },
       actor,
+      original.id,
     );
 
     // The image and account are carried as stored rather than looked up again,
@@ -708,18 +738,23 @@ export class BlogPostService {
 
   // --- versions --------------------------------------------------------------
 
-  async revisionsFor(id: string, limit = 25): Promise<readonly BlogPostRevision[]> {
+  async revisionsFor(id: string, limit = 25): Promise<readonly WithFields<BlogPostRevision>[]> {
     await this.get(id);
-    return this.extras.revisions ? this.extras.revisions.list(id, limit) : [];
+    return withFieldValues((await this.extras.revisions?.list(id, limit)) ?? [], this.extras.fields);
   }
 
   /**
    * Puts an earlier version's wording back, as a new save.
    *
    * Title, body and excerpt only — the page's rule. A restore cannot move a
-   * URL, change a byline or publish a post somebody has since hidden.
+   * URL, change a byline or publish a post somebody has since hidden. The
+   * store's own fields come back too, except what `prepareRestore` leaves out.
    */
-  async restoreRevision(id: string, revisionId: string, actor: Actor = NOBODY): Promise<BlogPostRecord> {
+  async restoreRevision(
+    id: string,
+    revisionId: string,
+    actor: Actor = NOBODY,
+  ): Promise<BlogPostRecord & { readonly fieldsKept: readonly string[] }> {
     const current = await this.get(id);
     const revision = await this.extras.revisions?.find(id, revisionId);
     if (!revision) throw new PageRevisionNotFoundError(revisionId, 'post');
@@ -734,9 +769,13 @@ export class BlogPostService {
     };
     assertPostValid(next);
     assertHasContentToShow(this.shown(next), this.shown(current));
+    const fields = await this.extras.fields?.prepareRestore(id, revision.customFields, actor);
     const saved = await this.write(next, current.version);
-    await this.afterSave(current, saved, 'restored', revision.postVersion, actor);
-    return this.record(id);
+    if (fields) await this.extras.fields!.write(id, fields);
+    await this.afterSave(current, saved, 'restored', revision.postVersion, actor, {
+      fieldsMoved: fields !== undefined && fieldsMove(fields),
+    });
+    return { ...(await this.record(id)), fieldsKept: fields?.kept ?? [] };
   }
 
   // --- schedule --------------------------------------------------------------
@@ -922,7 +961,7 @@ export class BlogPostService {
     reason: 'saved' | 'restored',
     restoredFrom: number | null,
     actor: Actor,
-    createRedirect = true,
+    { createRedirect = true, fieldsMoved = false }: { createRedirect?: boolean; fieldsMoved?: boolean } = {},
   ): Promise<void> {
     const moved = (['title', 'body', 'excerpt', 'handle', 'blogId', 'status'] as const).filter(
       (field) => before[field] !== after[field],
@@ -936,7 +975,7 @@ export class BlogPostService {
     );
 
     // Written after the save, and only when the wording moved, as for a page.
-    if (moved.some((field) => field === 'title' || field === 'body' || field === 'excerpt')) {
+    if (fieldsMoved || moved.some((field) => field === 'title' || field === 'body' || field === 'excerpt')) {
       await this.snapshot(after, reason, restoredFrom, actor);
     }
     await this.note(
@@ -977,6 +1016,7 @@ export class BlogPostService {
         title: post.title,
         body: post.body,
         excerpt: post.excerpt,
+        customFields: (await this.extras.fields?.snapshot(post.id)) ?? null,
         authorName: actor.userId ? publicName(await this.extras.staff?.nameOf(actor.userId)) : null,
         reason,
         restoredFromVersion,

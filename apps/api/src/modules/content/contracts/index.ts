@@ -85,6 +85,8 @@ export const pageRevisionResource: ResourceDefinition = {
     { name: 'pageVersion', type: 'integer', required: true, sortable: true },
     { name: 'title', type: 'string', required: true },
     { name: 'body', type: 'richtext' },
+    /** Its custom fields then, by definition id. Null for a version from before they were kept. */
+    { name: 'customFields', type: 'json' },
     /** Who saved it, so the list can say more than when. */
     { name: 'authorName', type: 'string' },
     /** How this version came to exist — a save, or a restore of an earlier one. */
@@ -380,6 +382,7 @@ export const blogPostRevisionResource: ResourceDefinition = {
     { name: 'title', type: 'string', required: true },
     { name: 'body', type: 'richtext' },
     { name: 'excerpt', type: 'text' },
+    { name: 'customFields', type: 'json' },
     { name: 'authorName', type: 'string' },
     { name: 'reason', type: 'enum', values: ['saved', 'restored'], required: true, filterable: true },
     { name: 'restoredFromVersion', type: 'integer' },
