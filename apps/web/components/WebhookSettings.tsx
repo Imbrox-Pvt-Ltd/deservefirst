@@ -31,7 +31,8 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
-import { registerWebhook, removeWebhook, replayDelivery } from '../app/actions/webhooks';
+import { addWebhook } from '../app/actions/webhook-registration';
+import { removeWebhook, replayDelivery } from '../app/actions/webhooks';
 import type { WebhookDeliveryDto, WebhookSubscriptionDto } from '../lib/types';
 
 export interface WebhookSettingsProps {
@@ -81,9 +82,9 @@ export function WebhookSettings({
   const submit = () =>
     startTransition(async () => {
       setError(null);
-      const result = await registerWebhook(handle, { eventType, url: url.trim() });
+      const result = await addWebhook(handle, { eventType, url: url.trim() });
       if (!result.ok) {
-        setError(result.error ?? t('state.actionFailed'));
+        setError(result.error ? t(result.error) : t('state.actionFailed'));
         return;
       }
       setIssuedSecret(result.data?.secret ?? null);

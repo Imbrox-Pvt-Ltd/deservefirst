@@ -19,6 +19,8 @@
  * Layer: core.
  */
 
+import { isIP } from 'node:net';
+
 /** Why an address was refused, in words a merchant's error can carry. */
 export type BlockedAddressReason =
   | 'loopback'
@@ -33,35 +35,46 @@ export type BlockedAddressReason =
  * The reason this address may not be connected to, or null.
  *
  * IPv4 and IPv6 both, because a host that resolves to `::1` is the same attack
- * as one that resolves to `127.0.0.1`, and an IPv6-mapped IPv4 address
- * (`::ffff:127.0.0.1`) is that attack wearing a hat — it is unwrapped before
- * the v4 rules run rather than being matched as a string.
+ * as one that resolves to `127.0.0.1`.
  */
 export function blockedAddressReason(address: string, family: 4 | 6): BlockedAddressReason | null {
   const value = address.trim().toLowerCase();
 
   if (family === 6) {
-    /**
-     * An IPv4 address written as IPv6, in either spelling.
-     *
-     * `::ffff:127.0.0.1` reaches the loopback interface exactly as
-     * `127.0.0.1` does — and `new URL()` rewrites it to `::ffff:7f00:1`, which
-     * is the same address in hex. Matching only the dotted spelling was a real
-     * gap: the test that dressed loopback as IPv6 failed against the first
-     * version of this file, because by the time the URL had been parsed the
-     * dots were gone. Both spellings are unwrapped and judged by the v4 rules.
-     */
-    const embedded = embeddedIpv4(value);
-    if (embedded) return blockedAddressReason(embedded, 4);
+    const groups = ipv6Groups(value);
+    if (!groups) return 'reserved';
+    const [a, b, c, d, e, f, g, h] = groups as [
+      number, number, number, number, number, number, number, number,
+    ];
+    const v4 = (high: number, low: number) =>
+      blockedAddressReason(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`, 4);
 
-    if (value === '::' ) return 'unspecified';
-    if (value === '::1') return 'loopback';
+    /**
+     * An IPv4 address written as IPv6, in any spelling.
+     *
+     * `::ffff:127.0.0.1` reaches the loopback interface exactly as `127.0.0.1`
+     * does, and so do its hex form, the translated `::ffff:0:…`, the 64:ff9b
+     * gateway prefix and a 2002: tunnel. All are judged by the v4 rules. Read
+     * as numbers rather than matched as text, because one address has many
+     * spellings and a pattern only ever knows some of them.
+     */
+    const zeroTo4 = (a | b | c | d) === 0;
+    if (zeroTo4 && (e | f | g) === 0 && h <= 1) return h === 1 ? 'loopback' : 'unspecified';
+    if (zeroTo4 && ((e === 0 && (f === 0 || f === 0xffff)) || (e === 0xffff && f === 0))) return v4(g, h);
+    if (a === 0x64 && b === 0xff9b && (c | d | e | f) === 0) return v4(g, h);
+    if (a === 0x2002) return v4(b, c);
+
+    if (a >= 0xff00) return 'multicast';
     // fe80::/10 — link-local, which is where IPv6 neighbours live.
-    if (/^fe[89ab][0-9a-f]:/.test(value)) return 'link-local';
-    // fc00::/7 — unique local addresses, the IPv6 answer to 10.0.0.0/8.
-    if (/^f[cd][0-9a-f]{2}:/.test(value)) return 'private';
-    // ff00::/8 — multicast.
-    if (value.startsWith('ff')) return 'multicast';
+    if ((a & 0xffc0) === 0xfe80) return 'link-local';
+    // fc00::/7, and the fec0::/10 it replaced: IPv6's answer to 10.0.0.0/8.
+    if ((a & 0xfe00) === 0xfc00 || (a & 0xffc0) === 0xfec0) return 'private';
+    // Only 2000::/3 is the public internet. Within it, 2001::/23 is protocol
+    // machinery (tunnels among it), and the last two are for documentation.
+    if ((a & 0xe000) !== 0x2000) return 'reserved';
+    if ((a === 0x2001 && b < 0x200) || (a === 0x2001 && b === 0xdb8) || (a === 0x3fff && b < 0x1000)) {
+      return 'reserved';
+    }
     return null;
   }
 
@@ -88,6 +101,8 @@ export function blockedAddressReason(address: string, family: 4 | 6): BlockedAdd
   if (a === 169 && b === 254) {
     return c === 169 && d === 254 ? 'cloud-metadata' : 'link-local';
   }
+  // One cloud answers its machines' own questions here, from a public range.
+  if (a === 168 && b === 63 && c === 129 && d === 16) return 'cloud-metadata';
   // 100.64.0.0/10 — carrier-grade NAT, which is internal space in practice.
   if (a === 100 && b >= 64 && b <= 127) return 'private';
   // 192.0.0.0/24, 192.0.2.0/24, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24
@@ -102,23 +117,21 @@ export function blockedAddressReason(address: string, family: 4 | 6): BlockedAdd
   return null;
 }
 
-/**
- * The IPv4 address inside an IPv6 one, or null.
- *
- * Covers `::ffff:127.0.0.1`, its hex form `::ffff:7f00:1`, and the deprecated
- * IPv4-compatible `::7f00:1`. All three reach the v4 address they contain, so
- * all three are that address as far as this decision is concerned.
- */
-function embeddedIpv4(value: string): string | null {
-  const dotted = /^::(?:ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
-  if (dotted?.[1]) return dotted[1];
-
-  const hex = /^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
-  if (!hex?.[1] || !hex[2]) return null;
-
-  const high = Number.parseInt(hex[1], 16);
-  const low = Number.parseInt(hex[2], 16);
-  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+/** The eight numbers of an IPv6 address, or null when it is not one. */
+function ipv6Groups(value: string): number[] | null {
+  if (isIP(value) !== 6) return null;
+  // The zone names an interface on this machine and is not part of the address.
+  let text = value.replace(/%.*$/, '');
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [w = 0, x = 0, y = 0, z = 0] = dotted.slice(1).map(Number);
+    text = `${text.slice(0, dotted.index)}${((w << 8) | x).toString(16)}:${((y << 8) | z).toString(16)}`;
+  }
+  const [head = '', tail] = text.split('::');
+  const parse = (part: string) => (part === '' ? [] : part.split(':').map((group) => Number.parseInt(group, 16)));
+  const before = parse(head);
+  const after = parse(tail ?? '');
+  return [...before, ...Array<number>(8 - before.length - after.length).fill(0), ...after];
 }
 
 /** The sentence a merchant sees. Names the shape of the problem, not their network. */

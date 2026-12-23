@@ -87,7 +87,7 @@ test('a mail that cannot be sent does not give a real address away', async () =>
   const h = harness();
   h.mailer.send = async () => { throw new Error('mail is down'); };
   await h.service.requestPasswordReset('ada@example.test');
-  assert.deepEqual(h.state.audits.map((event) => event.action), ['auth.password_reset.not_sent']);
+  assert.deepEqual(h.state.audits.map((event) => event.action), ['auth.password_reset.send_failed']);
 });
 
 test('an unknown address is still audited, without a user id', async () => {

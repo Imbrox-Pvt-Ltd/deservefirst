@@ -2,12 +2,8 @@
 
 /**
  * Web · app/actions/webhooks.ts
- * Registering, removing and re-sending webhook endpoints.
- *
- * The create action is the only place in the admin that returns a secret. It is
- * passed straight back to the caller and never stored anywhere on this side —
- * the screen shows it once and then it is gone, which is the whole point of
- * generating it server-side.
+ * Removing and re-sending webhook endpoints. Adding one is in
+ * ./webhook-registration, because it alone returns a secret.
  * Layer: web/actions.
  */
 
@@ -23,22 +19,6 @@ export interface WebhookResult<T> {
 
 function failure(error: unknown): { ok: false; error: string } {
   return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
-}
-
-export async function registerWebhook(
-  handle: string,
-  input: { eventType: string; url: string },
-): Promise<WebhookResult<{ id: string; secret: string }>> {
-  try {
-    const response = await apiFetch<{ id: string; secret: string }>('/platform/webhooks', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    revalidatePath(`/store/${handle}/settings/notifications`);
-    return { ok: true, data: response.data };
-  } catch (error) {
-    return failure(error);
-  }
 }
 
 export async function removeWebhook(handle: string, id: string): Promise<WebhookResult<null>> {

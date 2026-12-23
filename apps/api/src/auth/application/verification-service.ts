@@ -151,6 +151,9 @@ export class VerificationService {
    * on something that would leak the answer.
    */
   async requestPasswordReset(rawEmail: string): Promise<void> {
+    // Before the lookup, so the answer is the same for every address.
+    this.mailer.assertEnabled();
+
     const email = normalizeEmail(rawEmail);
     const user = await this.identity.findUserByEmail(email);
 
@@ -169,14 +172,14 @@ export class VerificationService {
 
     try {
       await this.issue(user.id, user.email, 'password-reset');
-    } catch {
-      // The mailer has logged it. Failing here would answer the question this
-      // method never answers: only an address with an account is mailed.
+    } catch (error) {
+      // Not thrown on: an error only a registered address can cause tells a
+      // stranger which addresses are registered.
       await this.ports.audit({
-        action: 'auth.password_reset.not_sent',
+        action: 'auth.password_reset.send_failed',
         userId: user.id,
-        severity: 'warning',
-        metadata: {},
+        severity: 'critical',
+        metadata: { error: error instanceof Error ? error.message : String(error) },
       });
       return;
     }

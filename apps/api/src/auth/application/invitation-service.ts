@@ -177,6 +177,9 @@ export class InvitationService {
       }
     }
 
+    // Before anything is written, so nobody is left invited by an email that was never sent.
+    this.mailer.assertEnabled();
+
     const userId = existing?.id ?? (await this.ports.createUser(email)).id;
     const membershipId = this.ports.newId();
 
@@ -225,13 +228,13 @@ export class InvitationService {
       expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
     });
 
-    const delivery = await this.mailer.send({
+    const sent = await this.mailer.send({
       to: email,
       subject: template.subject,
       html: template.html,
       text: template.text,
       metadata: { kind: 'invitation', organizationId: input.organizationId },
-    });
+    }).then((delivery) => delivery.status === 'sent', () => false);
 
     /**
      * A failed send un-invites.
@@ -240,7 +243,7 @@ export class InvitationService {
      * would tell the merchant their colleague was contacted when nobody was,
      * and they would wait instead of trying another address.
      */
-    if (delivery.status !== 'sent') {
+    if (!sent) {
       await this.ports.setMembershipStatus(membershipId, 'revoked');
       throw new InvitationError(
         'email',

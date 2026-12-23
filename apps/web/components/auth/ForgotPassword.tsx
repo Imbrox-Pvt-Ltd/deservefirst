@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { isValidEmail } from '@deservefirst/contracts';
 import { AuthShell, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
-import { requestPasswordReset } from '../../app/actions/auth';
+import { requestResetLink } from '../../app/actions/email-requests';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
@@ -27,7 +27,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
 
   const form = useAuthForm();
   const { pending, run } = useAction(async () => {
-    if (await form.ask(() => requestPasswordReset(email))) setSent(true);
+    if (await form.ask(() => requestResetLink(email))) setSent(true);
   });
 
   if (sent) {
@@ -35,7 +35,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
       <AuthShell
         brandName={BRAND}
         title={t('auth.checkInbox')}
-        subtitle="auth.resetSent"
+        subtitle="auth.reset.sent"
         pageNote={t('auth.needHelp.store')}
       >
         <BlockStack gap="400">

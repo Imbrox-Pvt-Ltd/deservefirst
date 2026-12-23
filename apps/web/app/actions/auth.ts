@@ -148,18 +148,6 @@ export async function signOut(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
 }
 
-/**
- * Starts a password reset.
- *
- * The API answers the same way whether or not the address has an account, so
- * the only thing passed on is that it could not be asked at all. That used to
- * be reported as sent, and people waited for an email nobody was sending.
- */
-export async function requestPasswordReset(email: string): Promise<{ ok: true } | AuthRefusal> {
-  const answer = await askAuth('/auth/forgot-password', { body: { email } });
-  return answer.ok ? { ok: true } : answer;
-}
-
 export async function resetPassword(input: {
   token: string;
   password: string;

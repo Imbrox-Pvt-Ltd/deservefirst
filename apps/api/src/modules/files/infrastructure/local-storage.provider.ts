@@ -31,11 +31,10 @@ export class LocalStorageProvider implements StorageProvider {
   constructor(
     private readonly config: StorageConfig,
     /**
-     * Signs the URLs `signedUrl` hands out. Falls back to a constant in
-     * development so a missing secret does not stop a laptop working — the
-     * local provider's URLs are unguessable by their key alone anyway.
+     * Signs the URLs `signedUrl` hands out. Given, never read or defaulted
+     * here: the platform decides once what to do when there is no secret.
      */
-    private readonly secret: string = process.env.SESSION_SECRET ?? 'local-development',
+    private readonly secret: string = '',
   ) {
     this.root = resolve(config.root);
   }
@@ -122,6 +121,7 @@ export class LocalStorageProvider implements StorageProvider {
    * not just the object stores.
    */
   async signedUrl(storeId: StoreId, path: string, expiresInSeconds: number): Promise<string> {
+    if (!this.secret) throw new Error('A file URL cannot be signed without a secret.');
     const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
     const signature = createHmac('sha256', this.secret)
       .update(`${storeId}:${path}:${expires}`)

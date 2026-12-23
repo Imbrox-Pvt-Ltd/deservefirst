@@ -69,12 +69,3 @@ export async function regenerateRecoveryCodes(
     return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
   }
 }
-
-export async function resendVerification(): Promise<{ ok: boolean; error?: string }> {
-  try {
-    await apiFetch('/auth/resend-verification', { method: 'POST', body: '{}' });
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
-  }
-}

@@ -15,6 +15,8 @@ import {
   SmtpTransport,
   assertSendable,
   createMailTransport,
+  isLocalCaller,
+  mailboxExists,
   normalizeRecipients,
   passwordResetTemplate,
   verifyEmailTemplate,
@@ -149,4 +151,41 @@ test('a reset email says that ignoring it is safe, in both parts', () => {
   // Someone who did not ask for this needs to know nothing has happened yet.
   assert.match(template.text, /did not ask for this/);
   assert.match(template.html, /did not ask for this/);
+});
+
+// --- production --------------------------------------------------------------
+
+test('production does not start until somebody says where mail goes', () => {
+  const production = (config) => createMailTransport({ env: 'production', ...config });
+  for (const config of [{}, { transport: 'memory' }, { transport: 'smtp' }, { transport: 'log' }]) {
+    assert.throws(() => production(config), (e) => e.name === 'MailConfigError' && /Email is not configured/.test(e.message), JSON.stringify(config));
+  }
+  assert.equal(production({ smtpHost: 'mail.example.test' }).mode, 'smtp');
+  assert.equal(production({ transport: 'disabled' }).mode, 'disabled');
+});
+
+test('with email off, every send is refused and startup says so', async () => {
+  const warnings = [];
+  const mailer = new Mailer(createMailTransport({ transport: 'disabled' }), {
+    newId: () => 'm', now: () => new Date(), warn: (line) => warnings.push(line), info: () => {},
+  });
+  assert.match(warnings.join(), /EMAIL IS TURNED OFF/);
+  await assert.rejects(mailer.send(message()), (e) => e.reason === 'mail.error.disabled' && e.status === 422);
+  assert.throws(() => mailer.assertEnabled(), /turned off/);
+});
+
+test('the mailbox exists only where somebody said development, and nothing is sent', () => {
+  assert.equal(mailboxExists('development', 'memory'), true);
+  assert.equal(mailboxExists('test', 'memory'), true);
+  for (const env of [undefined, '', 'production', 'staging', 'dev']) assert.equal(mailboxExists(env, 'memory'), false);
+  for (const mode of ['smtp', 'disabled']) assert.equal(mailboxExists('development', mode), false);
+});
+
+test('the mailbox answers this machine, and a header cannot say otherwise', () => {
+  assert.equal(isLocalCaller('127.0.0.1', undefined), true);
+  assert.equal(isLocalCaller('::ffff:127.0.0.1', '::1'), true);
+  assert.equal(isLocalCaller('192.168.1.9', '127.0.0.1'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '203.0.113.9'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '127.0.0.1, 203.0.113.9'), false);
+  assert.equal(isLocalCaller(undefined, undefined), false);
 });

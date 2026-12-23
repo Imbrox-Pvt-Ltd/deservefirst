@@ -42,6 +42,7 @@ const build = (over = {}) => {
   let ids = 0;
 
   const mailer = {
+    assertEnabled() {},
     send: async (message) => {
       state.sent.push(message);
       return { status: over.deliveryStatus ?? 'sent' };

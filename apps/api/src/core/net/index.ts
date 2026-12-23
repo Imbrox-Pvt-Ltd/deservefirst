@@ -5,4 +5,5 @@
  */
 
 export * from './private-address';
+export * from './guarded-request';
 export * from './fetch-remote-file';
