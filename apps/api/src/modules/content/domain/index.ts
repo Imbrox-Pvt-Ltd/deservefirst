@@ -15,3 +15,7 @@ export * from './publish-moment';
 export * from './comment';
 export * from './spam-score';
 export * from './policy';
+export * from './custom-fields';
+export * from './custom-field-values';
+export * from './entry-values';
+export * from './content-type';

@@ -1,11 +1,14 @@
 {% comment %}
   Folio · sections/main-page.liquid
-  A page's title and body.
+  A page's title and body, then any custom fields the merchant adds.
   Layer: theme (first-party blog theme).
 {% endcomment %}
 <div class="wrap wrap--text page">
   {%- if section.settings.show_title %}<h1 dir="auto">{{ page.title | escape }}</h1>{% endif %}
   <div class="rte" dir="auto">{{ page.content }}</div>
+  {%- for block in section.blocks %}
+  {% render 'custom-field', metafields: page.metafields, block: block %}
+  {%- endfor %}
 </div>
 {% schema %}
 {
@@ -14,6 +17,12 @@
   "class": "section section--main",
   "limit": 1,
   "enabled_on": { "templates": ["page"] },
-  "settings": [{ "type": "checkbox", "id": "show_title", "label": "t:settings.show_title", "default": true }]
+  "settings": [{ "type": "checkbox", "id": "show_title", "label": "t:settings.show_title", "default": true }],
+  "blocks": [
+    { "type": "custom_field", "name": "t:blocks.custom_field", "settings": [
+      { "type": "text", "id": "field", "label": "t:settings.custom_field", "info": "t:settings.custom_field_info" },
+      { "type": "text", "id": "heading", "label": "t:settings.heading" }
+    ] }
+  ]
 }
 {% endschema %}

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  ACTION_TEXT_MAX_BYTES, ADDRESS_MAX, EMAIL_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES, RICH_TEXT_REQUEST_BYTES,
+  ACTION_TEXT_MAX_BYTES, ADDRESS_MAX, CUSTOM_FIELD_LIMITS, EMAIL_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES, RICH_TEXT_REQUEST_BYTES,
   addressFits, bytesIn, tooLongIn, tooLongReason,
 } from '../dist/index.js';
 
@@ -28,6 +28,11 @@ test('a document is measured in the bytes it takes, so the limit is what really 
     field: 'body', max: RICH_TEXT_MAX_BYTES, unit: 'bytes', size: bytesIn(japanese) + 3,
   });
   assert.equal(tooLongIn({ values: { title: 'a', body: 'x'.repeat(RICH_TEXT_MAX_BYTES) } }), null);
+});
+
+test('a store’s own field may hold a long text, wherever it is saved from', () => {
+  assert.equal(tooLongIn({ fields: { 'custom.story': 'x'.repeat(CUSTOM_FIELD_LIMITS.value) } }), null);
+  assert.equal(tooLongIn({ fields: { 'custom.story': '漢'.repeat(CUSTOM_FIELD_LIMITS.value) } }), null);
 });
 
 test('what is allowed also fits in the request that carries it, at its worst', () => {

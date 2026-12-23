@@ -7,7 +7,7 @@
  * Layer: domain (pure).
  */
 
-import { wouldShowNothing, type ContentToShow } from '@deservefirst/contracts';
+import { holdsEntries, wouldShowNothing, type ContentToShow, type ContentTypeSettings, type CustomFieldType } from '@deservefirst/contracts';
 
 export type PageStatus = 'draft' | 'published';
 
@@ -44,6 +44,11 @@ export type ContentRefusal =
   | 'blog.commentPolicy.unknown'
   | 'blog.move.sameBlog'
   | 'content.choice.invalid'
+  | 'content.error.fieldContentType'
+  | 'content.error.setting'
+  | 'content.error.settingField'
+  | 'content.error.typeAddress'
+  | 'content.error.typeAddressMissing'
   | 'content.field.unknown'
   | 'content.list.invalid'
   | 'content.pageStatus.separate'
@@ -72,6 +77,7 @@ export type ContentRefusal =
   | 'menu.error.handleProtected'
   | 'menu.error.deleteProtected'
   | 'menu.error.handleTaken'
+  | `customField.error.${string}`
   | `content.error.${string}`;
 
 /** Values a catalogue interpolates into the message for a refusal. */
@@ -149,17 +155,8 @@ export function assertPageHandleAvailable(handle: string): void {
 
 // --- metaobjects ------------------------------------------------------------
 
-export type MetaobjectFieldType =
-  | 'single_line_text'
-  | 'multi_line_text'
-  | 'rich_text'
-  | 'integer'
-  | 'decimal'
-  | 'boolean'
-  | 'date'
-  | 'url'
-  | 'file_reference'
-  | 'metaobject_reference';
+/** An entry holds the same kinds of value a post's own fields do. */
+export type MetaobjectFieldType = CustomFieldType;
 
 export interface MetaobjectFieldDefinition {
   readonly key: string;
@@ -167,6 +164,12 @@ export interface MetaobjectFieldDefinition {
   readonly type: MetaobjectFieldType;
   readonly required: boolean;
   readonly description: string | null;
+  /** The content type an entry field takes its entries from. Absent on ones made before this was asked. */
+  readonly contentTypeId?: string | null;
+  /** Rules beyond the kind, by the rule's name. */
+  readonly rules?: Readonly<Record<string, unknown>>;
+  readonly filterable?: boolean;
+  readonly uniqueValues?: boolean;
 }
 
 /**
@@ -182,6 +185,9 @@ export interface MetaobjectDefinition {
   readonly fields: readonly MetaobjectFieldDefinition[];
   /** The field whose value names an entry in lists. */
   readonly displayNameKey: string | null;
+  /** Taken off the type while entries held values in them. Those values are kept. */
+  readonly hiddenFields: readonly MetaobjectFieldDefinition[];
+  readonly settings: ContentTypeSettings;
   readonly version: number;
 }
 
@@ -189,8 +195,18 @@ export interface MetaobjectEntry {
   readonly id: string;
   readonly definitionId: string;
   readonly handle: string;
+  /** Holds the values of hidden fields too. `shownValues` leaves those out. */
   readonly values: Readonly<Record<string, unknown>>;
   readonly status: PageStatus;
+  /** Null on one published before dates were kept, which readers see. */
+  readonly publishedAt: Date | null;
+  readonly announcedAt: Date | null;
+  readonly authorUserId: string | null;
+  readonly authorName: string | null;
+  readonly templateSuffix: string | null;
+  /** Kept beside the values for lists and search; see `withEntryText`. */
+  readonly displayName: string | null;
+  readonly searchText: string | null;
   readonly version: number;
 }
 
@@ -223,89 +239,15 @@ export function assertDefinitionValid(definition: MetaobjectDefinition): void {
   }
 }
 
-/**
- * Validates an entry against its definition. Unknown keys are rejected rather
- * than ignored: silently dropping a value the merchant typed is worse than
- * telling them the field does not exist.
- */
-export function assertEntryValid(
-  definition: MetaobjectDefinition,
-  entry: MetaobjectEntry,
-): void {
-  const byKey = new Map(definition.fields.map((field) => [field.key, field]));
-
-  for (const key of Object.keys(entry.values)) {
-    if (!byKey.has(key)) {
-      throw new ContentInvariantError('values', `"${key}" is not a field on ${definition.type}`, 'content.field.unknown', { field: key });
-    }
-  }
-
-  for (const field of definition.fields) {
-    const value = entry.values[field.key];
-    // Whitespace does not satisfy a required field. A merchant who typed spaces
-    // has not filled it in, and storing "   " as an author's name is worse than
-    // refusing it.
-    const missing =
-      value === undefined ||
-      value === null ||
-      (typeof value === 'string' && value.trim() === '');
-
-    if (field.required && missing) {
-      throw new ContentInvariantError('values', `"${field.name}" is required`, 'content.error.valueRequired', { field: field.name });
-    }
-    if (missing) continue;
-
-    switch (field.type) {
-      case 'integer':
-        if (!Number.isInteger(value)) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a whole number`, 'content.error.wholeNumber', { field: field.name });
-        }
-        break;
-      case 'decimal':
-        if (typeof value !== 'number' || Number.isNaN(value)) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a number`, 'content.error.number', { field: field.name });
-        }
-        break;
-      case 'boolean':
-        if (typeof value !== 'boolean') {
-          throw new ContentInvariantError('values', `"${field.name}" must be true or false`, 'content.error.yesNo', { field: field.name });
-        }
-        break;
-      case 'date':
-        if (Number.isNaN(new Date(String(value)).getTime())) {
-          throw new ContentInvariantError('values', `"${field.name}" must be a valid date`, 'content.error.date', { field: field.name });
-        }
-        break;
-      case 'url':
-        try {
-          new URL(String(value));
-        } catch {
-          throw new ContentInvariantError('values', `"${field.name}" must be a valid URL`, 'content.error.url', { field: field.name });
-        }
-        break;
-      case 'single_line_text':
-        if (typeof value !== 'string') {
-          throw new ContentInvariantError('values', `"${field.name}" must be text`, 'content.error.text', { field: field.name });
-        }
-        if (value.includes('\n')) {
-          throw new ContentInvariantError('values', `"${field.name}" is single-line`, 'content.error.oneLine', { field: field.name });
-        }
-        break;
-      default:
-        if (typeof value !== 'string') {
-          throw new ContentInvariantError('values', `"${field.name}" must be text`, 'content.error.text', { field: field.name });
-        }
-    }
-  }
-}
-
 /** Name for an entry in a list, falling back rather than showing blank. */
 export function entryDisplayName(
   definition: MetaobjectDefinition,
   entry: MetaobjectEntry,
 ): string {
-  if (definition.displayNameKey) {
-    const value = entry.values[definition.displayNameKey];
+  const named = definition.fields.find((field) => field.key === definition.displayNameKey);
+  // A file or another entry would give its id, which names nothing to anybody.
+  if (named && named.type !== 'file_reference' && !holdsEntries(named.type)) {
+    const value = entry.values[named.key];
     if (typeof value === 'string' && value.trim()) return value;
   }
   return entry.handle;

@@ -36,6 +36,7 @@ import {
   type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
+import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -48,6 +49,7 @@ import { VersionsCard } from './content/VersionsCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
+import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -67,6 +69,7 @@ interface PostForm {
   readonly templateSuffix: string;
   readonly visibility: VisibilityValue;
   readonly listing: ListingForm;
+  readonly fields: FieldValues;
 }
 
 function formOf(
@@ -89,6 +92,7 @@ function formOf(
       ? postVisibility(post, timeZone, Date.now())
       : { state: 'hidden', at: '' },
     listing,
+    fields: fieldForm(post?.fields),
   };
 }
 
@@ -107,6 +111,7 @@ export function BlogPostEditor({
   rights,
   revisions,
   viewerId,
+  fields,
 }: {
   handle: string;
   /** Null for a post nobody has saved yet. */
@@ -122,6 +127,8 @@ export function BlogPostEditor({
   rights: ContentRights;
   revisions?: readonly SavedRevision[];
   viewerId?: string;
+  /** The store's own fields for a post. */
+  fields?: FieldData;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -146,6 +153,8 @@ export function BlogPostEditor({
   const [deleting, setDeleting] = useState(false);
   const [newBlog, setNewBlog] = useState<string | null>(null);
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
+
+  const own = useFieldData('article', fields);
 
   const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
@@ -198,6 +207,7 @@ export function BlogPostEditor({
         ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
         : {}),
       ...postVisibilityPatch(record ? base.visibility : null, form.visibility, clock.timeZone),
+      ...fieldsPatch(record ? base.fields : {}, form.fields),
       ...(REDIRECT_CHOICE_READY && moved && live ? { createRedirect: redirect } : {}),
     };
 
@@ -220,6 +230,7 @@ export function BlogPostEditor({
       );
       setRefusal(null);
       setRemoved(result.data.removedFromBody ?? []);
+      own.saved();
       setRedirect(true);
       setBase(saved);
       setForm(saved);
@@ -265,6 +276,7 @@ export function BlogPostEditor({
         setForm(saved);
         contentWasEdited();
         void after.refresh(record!.id, false);
+        void own.restored(record!.id, result.data.fieldsKept);
       }),
     );
 
@@ -418,6 +430,15 @@ export function BlogPostEditor({
                 errorFor={errorFor}
               />
 
+              <FieldsCard
+                handle={handle}
+                fields={own}
+                value={form.fields}
+                disabled={locked}
+                onChange={(fields) => set({ fields })}
+                errorFor={errorFor}
+              />
+
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
@@ -548,6 +569,7 @@ export function BlogPostEditor({
                   clock={clock}
                   pending={pending}
                   onRestore={rights.manage ? restore : undefined}
+                  fieldLines={(version) => own.lines(version.fields)}
                 />
               ) : null}
             </BlockStack>

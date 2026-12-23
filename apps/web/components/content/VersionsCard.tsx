@@ -25,6 +25,7 @@ export function VersionsCard({
   clock,
   pending,
   onRestore,
+  fieldLines,
 }: {
   /**
    * The words the record holds now. Compared, rather than its version number:
@@ -38,6 +39,8 @@ export function VersionsCard({
   pending: boolean;
   /** Absent for somebody who may read versions and not restore them. */
   onRestore?(versionId: string): void;
+  /** The store's own fields as a version held them, a line for each. */
+  fieldLines?(version: SavedRevision): readonly string[];
 }) {
   const t = useTranslate();
   /** Which version is expanded for a look before anybody restores it. */
@@ -91,7 +94,7 @@ export function VersionsCard({
                   {/* The stored markup, shown as markup: rendering it would
                       hide the very changes somebody is choosing between. */}
                   <Text as="p" variant="bodySm">{version.title}</Text>
-                  {[version.excerpt ?? '', version.body || t('page.versions.empty.body')]
+                  {[version.excerpt ?? '', version.body || t('page.versions.empty.body'), ...(fieldLines?.(version) ?? [])]
                     .filter((text) => text !== '')
                     .map((text, index) => (
                       <pre

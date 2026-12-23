@@ -6,7 +6,28 @@
  * Layer: application.
  */
 
-import { sanitiseRichText, type Connection, type ContentToShow, type ListQuery } from '@deservefirst/contracts';
+import {
+  fieldsMove,
+  withFieldValues,
+  type EntryLabel,
+  type FieldReader,
+  type FieldSnapshot,
+  type FieldValues,
+  type RecordFields,
+  type WithFields,
+} from './custom-field-values';
+import {
+  CONTENT_TYPE_LIMITS,
+  entryFieldKey,
+  holdsEntries,
+  NEW_CONTENT_TYPE,
+  publishesPages,
+  sanitiseRichText,
+  type Connection,
+  type ContentToShow,
+  type ContentTypeSettings,
+  type ListQuery,
+} from '@deservefirst/contracts';
 
 import { pageResource, policyResource } from '../contracts';
 
@@ -37,7 +58,19 @@ import {
   type Policy,
   type PolicyKind,
   assertDefinitionValid,
-  assertEntryValid,
+  assertSettingsValid,
+  canNameEntry,
+  hiddenValues,
+  isEntryLive,
+  movesVisibility,
+  settingsWithout,
+  withEntryText,
+  withEntryVisibility,
+  type EntryVisibility,
+  checkedEntryValues,
+  entryTarget,
+  idsIn,
+  valueRefusal,
   assertHasContentToShow,
   assertPageHandleAvailable,
   assertPageValid,
@@ -50,6 +83,8 @@ import {
 } from '../domain';
 
 import { CONTENT_EVENTS } from '../events';
+import { publishNotAllowed, type Actor } from './blog-post-service';
+import { entryIdentity, NO_EXTRAS, type EntryExtras } from './content-type-ports';
 import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 
@@ -78,6 +113,8 @@ export interface PageRepository {
 export interface DefinitionRepository {
   findById(id: string): Promise<MetaobjectDefinition | null>;
   findByType(type: string): Promise<MetaobjectDefinition | null>;
+  findByAddress(address: string): Promise<MetaobjectDefinition | null>;
+  count(): Promise<number>;
   list(query: ListQuery): Promise<Connection<MetaobjectDefinition>>;
   insert(definition: MetaobjectDefinition): Promise<MetaobjectDefinition>;
   update(definition: MetaobjectDefinition, expectedVersion: number): Promise<MetaobjectDefinition>;
@@ -86,9 +123,12 @@ export interface DefinitionRepository {
 
 export interface EntryRepository {
   findById(id: string): Promise<MetaobjectEntry | null>;
+  withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
+  newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
   listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
   countFor(definitionId: string): Promise<number>;
+  softDeleteAllOf(definitionId: string): Promise<void>;
   insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
   update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
   softDelete(id: string): Promise<void>;
@@ -123,6 +163,7 @@ export interface PageRevision {
   readonly pageVersion: number;
   readonly title: string;
   readonly body: string;
+  readonly customFields: FieldSnapshot | null;
   readonly authorName: string | null;
   readonly reason: 'saved' | 'restored';
   readonly restoredFromVersion: number | null;
@@ -229,7 +270,14 @@ export class PageService {
      * three times (**B60-003**).
      */
     private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
+    /** The store's own fields on its pages. */
+    private readonly fields?: RecordFields,
   ) {}
+
+  /** What a page holds in the store's own fields, by `namespace.key`. */
+  async fieldsOf(id: string): Promise<FieldValues> {
+    return this.fields ? this.fields.read(id) : {};
+  }
 
   /**
    * This page in one of the store's other languages (**B53-005**).
@@ -332,8 +380,17 @@ export class PageService {
   }
 
   async create(
-    input: { title: string; body?: string; handle?: string; templateSuffix?: string | null },
+    input: {
+      title: string;
+      body?: string;
+      handle?: string;
+      templateSuffix?: string | null;
+      fields?: FieldValues;
+    },
     author: string | null = null,
+    reader: FieldReader = {},
+    /** A page whose field values this one starts with, as they are. */
+    copyFieldsFrom: string | null = null,
   ): Promise<Page> {
     const base = this.toolkit.slugify(input.handle ?? input.title);
     assertPageHandleAvailable(base);
@@ -361,7 +418,10 @@ export class PageService {
     };
 
     assertPageValid(page);
+    const fields = await this.fields?.prepare(null, input.fields, reader);
     const saved = await this.repository.insert(page);
+    if (fields) await this.fields!.write(saved.id, fields);
+    if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
     // The first version. Without it, restoring the earliest edit would have
     // nothing to go back TO — the state the page was created in.
     await this.snapshot(saved, 'saved', null, author);
@@ -389,10 +449,12 @@ export class PageService {
   async duplicate(id: string): Promise<Page> {
     const original = await this.get(id);
 
-    const copy = await this.create({
-      title: `${original.title} copy`,
-      body: original.body,
-    });
+    const copy = await this.create(
+      { title: `${original.title} copy`, body: original.body },
+      null,
+      {},
+      original.id,
+    );
 
     /**
      * The search listing comes too, including the canonical URL.
@@ -435,8 +497,11 @@ export class PageService {
       templateSuffix?: string | null;
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
+      /** Only the fields that changed, by `namespace.key`. Null clears one. */
+      fields?: FieldValues;
     },
     author: string | null = null,
+    reader: FieldReader = {},
   ): Promise<Page & { removedFromBody?: readonly string[] }> {
     const current = await this.get(id);
 
@@ -469,7 +534,9 @@ export class PageService {
 
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
+    const fields = await this.fields?.prepare(id, patch.fields, reader);
     const saved = await this.repository.update(next, expectedVersion);
+    if (fields) await this.fields!.write(id, fields);
 
     /**
      * A handle change leaves a redirect behind.
@@ -514,7 +581,8 @@ export class PageService {
      * check means was never stored — a merchant restoring it would be restoring
      * to a state the page never had.
      */
-    if (contentChanged(current, saved)) await this.snapshot(saved, 'saved', null, author);
+    const fieldsMoved = fields !== undefined && fieldsMove(fields);
+    if (fieldsMoved || contentChanged(current, saved)) await this.snapshot(saved, 'saved', null, author);
 
     const removedFromBody = patch.body === undefined ? [] : cleaned.removed;
 
@@ -557,6 +625,7 @@ export class PageService {
         pageVersion: page.version,
         title: page.title,
         body: page.body,
+        customFields: (await this.fields?.snapshot(page.id)) ?? null,
         authorName,
         reason,
         restoredFromVersion,
@@ -567,9 +636,9 @@ export class PageService {
   }
 
   /** The saved versions of a page, newest first. */
-  async revisionsFor(id: string, limit = 25): Promise<readonly PageRevision[]> {
+  async revisionsFor(id: string, limit = 25): Promise<readonly WithFields<PageRevision>[]> {
     await this.get(id);
-    return this.revisions ? this.revisions.list(id, limit) : [];
+    return withFieldValues((await this.revisions?.list(id, limit)) ?? [], this.fields);
   }
 
   /**
@@ -580,12 +649,17 @@ export class PageService {
    * who restores the wrong version can come back the way they went — which is
    * what makes the button safe enough to press.
    *
-   * Title and body only. A revision does not carry the handle, so restoring
+   * Title, body and the store's own fields. A revision does not carry the handle, so restoring
    * cannot silently move a page's URL out from under every link to it, and it
    * does not carry status, so restoring old wording cannot republish a page the
    * merchant has since taken down.
    */
-  async restoreRevision(id: string, revisionId: string, author: string | null = null): Promise<Page> {
+  async restoreRevision(
+    id: string,
+    revisionId: string,
+    author: string | null = null,
+    reader: FieldReader = {},
+  ): Promise<Page & { readonly fieldsKept: readonly string[] }> {
     const page = await this.get(id);
     const revision = this.revisions ? await this.revisions.find(id, revisionId) : null;
     if (!revision) throw new PageRevisionNotFoundError(revisionId);
@@ -600,7 +674,9 @@ export class PageService {
 
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(page));
+    const fields = await this.fields?.prepareRestore(id, revision.customFields, reader);
     const saved = await this.repository.update(next, page.version);
+    if (fields) await this.fields!.write(id, fields);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
@@ -608,7 +684,7 @@ export class PageService {
       changes: [{ field: 'body', from: page.body, to: saved.body }],
     });
     await this.announceEdit(saved);
-    return saved;
+    return { ...saved, fieldsKept: fields?.kept ?? [] };
   }
 
   /** A cached copy of a published page is wrong the moment it is edited. */
@@ -991,6 +1067,19 @@ export class PolicyService {
   }
 }
 
+/** How many entries a chooser shows, and how many it looks through for a name. */
+const CHOICES = 50;
+const SEARCHED = 500;
+
+const NOBODY: Actor = { userId: null };
+
+const labelOf = (definition: MetaobjectDefinition, entry: MetaobjectEntry): EntryLabel => ({
+  id: entry.id,
+  contentTypeId: definition.id,
+  name: entryDisplayName(definition, entry),
+  status: entry.status,
+});
+
 export class MetaobjectService {
   constructor(
     private readonly definitions: DefinitionRepository,
@@ -998,6 +1087,7 @@ export class MetaobjectService {
     private readonly toolkit: ToolkitPorts,
     /** Whether this store's own library holds that file. */
     private readonly fileHere: (fileId: string) => Promise<boolean>,
+    private readonly extras: EntryExtras = NO_EXTRAS,
   ) {}
 
   // --- definitions -----------------------------------------------------------
@@ -1018,7 +1108,11 @@ export class MetaobjectService {
     description?: string | null;
     fields: readonly MetaobjectFieldDefinition[];
     displayNameKey?: string | null;
+    settings?: Partial<ContentTypeSettings>;
   }): Promise<MetaobjectDefinition> {
+    if ((await this.definitions.count()) >= CONTENT_TYPE_LIMITS.types) {
+      throw new ContentInvariantError('type', 'this store has as many content types as it can', 'content.error.typeLimit', { max: CONTENT_TYPE_LIMITS.types });
+    }
     if (await this.definitions.findByType(input.type)) {
       throw new ContentInvariantError('type', `"${input.type}" is already defined in this store`, 'content.error.typeTaken', { type: input.type });
     }
@@ -1029,18 +1123,26 @@ export class MetaobjectService {
       name: input.name,
       description: input.description ?? null,
       fields: input.fields,
-      displayNameKey: input.displayNameKey ?? input.fields[0]?.key ?? null,
+      displayNameKey: input.displayNameKey ?? input.fields.find(({ type }) => canNameEntry(type))?.key ?? null,
+      hiddenFields: [],
+      settings: { ...NEW_CONTENT_TYPE, ...input.settings },
       version: 1,
     };
 
     assertDefinitionValid(definition);
-    return this.definitions.insert(definition);
+    assertFieldCount(definition.fields, 0);
+    await this.assertSettings(definition, null);
+    await this.assertTargetsHere(definition.fields, []);
+    const saved = await this.definitions.insert(definition);
+    await this.toolkit.emit(CONTENT_EVENTS.definitionCreated, typeIdentity(saved));
+    return saved;
   }
 
   /**
    * Changing a definition must not invalidate what is already stored, so
-   * removing a field, changing its type, or adding a required one is refused
-   * while entries exist.
+   * changing a field's type or adding a required one is refused while entries
+   * exist. A field that is removed is hidden: entries keep what they hold in it,
+   * and adding the same key again brings those values back.
    *
    * The alternative — accept it and let existing entries fail validation the
    * next time anyone opens them — turns one careless edit into a pile of records
@@ -1054,27 +1156,97 @@ export class MetaobjectService {
       description?: string | null;
       fields?: readonly MetaobjectFieldDefinition[];
       displayNameKey?: string | null;
+      settings?: Partial<ContentTypeSettings>;
     },
   ): Promise<MetaobjectDefinition> {
     const current = await this.getDefinition(id);
 
+    const fields = patch.fields ?? current.fields;
+    const gone = current.fields.filter(({ key }) => !fields.some((field) => field.key === key));
+    let hiddenFields = current.hiddenFields;
     if (patch.fields) {
+      assertFieldCount(patch.fields, current.fields.length);
       const entryCount = await this.entries.countFor(id);
-      if (entryCount > 0) assertFieldsCompatible(current.fields, patch.fields, entryCount);
+      if (entryCount > 0) assertFieldsCompatible([...current.fields, ...hiddenFields], patch.fields, entryCount);
+      hiddenFields =
+        entryCount > 0 ? [...hiddenFields.filter(({ key }) => !fields.some((field) => field.key === key)), ...gone] : [];
     }
 
     const next: MetaobjectDefinition = {
       ...current,
       name: patch.name ?? current.name,
       description: patch.description === undefined ? current.description : patch.description,
-      fields: patch.fields ?? current.fields,
+      fields,
+      hiddenFields,
       displayNameKey:
         patch.displayNameKey === undefined ? current.displayNameKey : patch.displayNameKey,
+      settings: { ...settingsWithout(current.settings, gone), ...patch.settings },
       version: current.version + 1,
     };
 
     assertDefinitionValid(next);
-    return this.definitions.update(next, expectedVersion);
+    await this.assertSettings(next, current);
+    await this.assertTargetsHere(next.fields, current.fields);
+    const saved = await this.definitions.update(next, expectedVersion);
+    await this.extras.index.typeChanged(id);
+    await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
+      ...typeIdentity(saved),
+      previousAddress: current.settings.address,
+      hadPages: publishesPages(current.settings),
+    });
+    return saved;
+  }
+
+  /**
+   * Removes a type with everything in it.
+   *
+   * Whoever asks says how many entries they were shown. A number that is no
+   * longer right is refused with the right one, so nobody deletes entries they
+   * did not know about.
+   */
+  async deleteDefinition(id: string, entriesSeen: number): Promise<void> {
+    const definition = await this.getDefinition(id);
+    const count = await this.entries.countFor(id);
+    if (count !== entriesSeen) {
+      throw new ContentInvariantError('entries', `this type has ${count} entries`, 'content.error.typeInUse', { count });
+    }
+    // The type first: without it no entry of it can be read, by anybody.
+    await this.definitions.softDelete(id);
+    await this.entries.softDeleteAllOf(id);
+    await this.extras.index.typeChanged(id);
+    await this.toolkit.emit(CONTENT_EVENTS.definitionDeleted, {
+      ...typeIdentity(definition),
+      hadPages: publishesPages(definition.settings),
+      entries: count,
+    });
+  }
+
+  private async assertSettings(next: MetaobjectDefinition, before: MetaobjectDefinition | null): Promise<void> {
+    assertSettingsValid(next);
+    const { address } = next.settings;
+    if (address === null || address === before?.settings.address) return;
+    const other = await this.definitions.findByAddress(address);
+    const taken = other && other.id !== next.id ? other.name : await this.extras.addresses.takenBy(address, next.id);
+    if (taken !== null) {
+      throw new ContentInvariantError('settings.address', 'is already in use', 'content.error.typeAddressTaken', { address, name: taken });
+    }
+  }
+
+  /** An entry field says which type of entry, and only one this store has. */
+  private async assertTargetsHere(
+    fields: readonly MetaobjectFieldDefinition[],
+    before: readonly MetaobjectFieldDefinition[],
+  ): Promise<void> {
+    for (const field of fields) {
+      if (!holdsEntries(field.type)) continue;
+      const target = field.contentTypeId ?? null;
+      const was = before.find(({ key, type }) => key === field.key && type === field.type);
+      // Fields made before the question was asked stay editable without an answer.
+      if (was && (was.contentTypeId ?? null) === target) continue;
+      if (target === null || !(await this.definitions.findById(target))) {
+        throw new ContentInvariantError('fields', `"${field.name}" must name the content type its entries come from`, 'content.error.fieldContentType', { field: field.name });
+      }
+    }
   }
 
   // --- entries ---------------------------------------------------------------
@@ -1082,9 +1254,49 @@ export class MetaobjectService {
   async listEntries(
     definitionId: string,
     query: ListQuery,
-  ): Promise<{ definition: MetaobjectDefinition; entries: Connection<MetaobjectEntry> }> {
+  ): Promise<{ definition: MetaobjectDefinition; entries: Connection<MetaobjectEntry>; total: number }> {
     const definition = await this.getDefinition(definitionId);
-    return { definition, entries: await this.entries.listFor(definitionId, query) };
+    const [entries, total] = await Promise.all([
+      this.entries.listFor(definitionId, query),
+      this.entries.countFor(definitionId),
+    ]);
+    return { definition, entries, total };
+  }
+
+  /** What these entries are called. One that is not this store's is left out. */
+  async labels(ids: readonly string[]): Promise<readonly EntryLabel[]> {
+    const entries = await this.entries.withIds(ids);
+    const types = new Map<string, MetaobjectDefinition>();
+    for (const id of new Set(entries.map((entry) => entry.definitionId))) {
+      const definition = await this.definitions.findById(id);
+      if (definition) types.set(id, definition);
+    }
+    return entries.flatMap((entry) => {
+      const definition = types.get(entry.definitionId);
+      return definition ? [labelOf(definition, entry)] : [];
+    });
+  }
+
+  /**
+   * Entries of one type to choose from, narrowed by name.
+   *
+   * A name is matched among the entries changed most recently, and by the
+   * handle an entry was first given among all of them, so a large type stays
+   * findable without reading all of it.
+   */
+  async choices(definitionId: string, search: string): Promise<readonly EntryLabel[]> {
+    const definition = await this.getDefinition(definitionId);
+    const term = search.trim().toLowerCase();
+    if (term === '') {
+      return (await this.entries.newestOf(definitionId, CHOICES)).map((entry) => labelOf(definition, entry));
+    }
+    const recent = (await this.entries.newestOf(definitionId, SEARCHED))
+      .map((entry) => labelOf(definition, entry))
+      .filter((label) => label.name.toLowerCase().includes(term));
+    const handle = this.toolkit.slugify(term);
+    const named = handle === '' ? [] : await this.entries.newestOf(definitionId, CHOICES, handle);
+    const found = new Map([...recent, ...named.map((entry) => labelOf(definition, entry))].map((label) => [label.id, label]));
+    return [...found.values()].slice(0, CHOICES);
   }
 
   async getEntry(id: string): Promise<{ definition: MetaobjectDefinition; entry: MetaobjectEntry }> {
@@ -1097,52 +1309,98 @@ export class MetaobjectService {
     definitionId: string;
     handle?: string;
     values: Record<string, unknown>;
-  }): Promise<MetaobjectEntry> {
+    templateSuffix?: string | null;
+  } & EntryVisibility, actor: Actor = NOBODY): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
 
     const draft: MetaobjectEntry = {
       id: this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: input.values,
+      values: checkedEntryValues(definition, input.values),
       status: 'draft',
+      publishedAt: null,
+      announcedAt: null,
+      authorUserId: actor.userId,
+      authorName: null,
+      templateSuffix: input.templateSuffix ?? null,
+      displayName: null,
+      searchText: null,
       version: 1,
     };
+    const settled = withEntryVisibility(draft, input, null, this.extras.now());
+    assertMayMove(draft, settled, actor);
 
-    // Validated before a handle is derived: naming a record we are about to
-    // reject would consume a handle from the store's namespace for nothing.
-    assertEntryValid(definition, draft);
-    await this.assertReferencesHere(definition, draft.values, {});
+    // Before a handle is derived: naming a record we are about to reject would
+    // consume a handle from the store's namespace for nothing.
+    await this.assertReferencesHere(definition, draft.values, {}, actor);
 
     const base = this.toolkit.slugify(input.handle ?? entryDisplayName(definition, draft));
-    const entry: MetaobjectEntry = {
-      ...draft,
+    const entry = withEntryText(definition, {
+      ...settled,
       handle: this.toolkit.disambiguate(base, await this.entries.takenHandlesFor(definition.id, base)),
-    };
+    });
 
-    return this.entries.insert(entry);
+    const saved = await this.store(definition, entry, () => this.entries.insert(entry));
+    await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
+    if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
+    return saved;
   }
 
   async updateEntry(
     id: string,
     expectedVersion: number,
-    patch: { values?: Record<string, unknown>; status?: MetaobjectEntry['status'] },
+    patch: { values?: Record<string, unknown>; templateSuffix?: string | null } & EntryVisibility,
+    actor: Actor = NOBODY,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
 
-    const next: MetaobjectEntry = {
+    const edited: MetaobjectEntry = {
       ...entry,
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
-      values: patch.values ?? entry.values,
-      status: patch.status ?? entry.status,
+      values: patch.values
+        ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
+        : entry.values,
+      templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
       version: entry.version + 1,
     };
+    const next = withEntryText(definition, withEntryVisibility(edited, patch, entry, this.extras.now()));
+    assertMayMove(entry, next, actor);
 
-    assertEntryValid(definition, next);
-    await this.assertReferencesHere(definition, next.values, entry.values);
-    return this.entries.update(next, expectedVersion);
+    // Taking an entry down must work whatever an earlier version let it hold.
+    if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
+    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
+
+    const wasVisible = this.isLive(entry);
+    const what = entryIdentity(definition, saved);
+    await this.toolkit.emit(CONTENT_EVENTS.entryUpdated, { ...what, wasVisible });
+    if (!wasVisible && this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, what);
+    if (wasVisible && !this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryUnpublished, what);
+    return saved;
+  }
+
+  isLive(entry: MetaobjectEntry): boolean {
+    return isEntryLive(entry, this.extras.now());
+  }
+
+  /** Every way an entry is stored: with its index, and then as a version. */
+  private async store(
+    definition: MetaobjectDefinition,
+    entry: MetaobjectEntry,
+    write: () => Promise<MetaobjectEntry>,
+  ): Promise<MetaobjectEntry> {
+    const fields = definition.fields.map((field) => ({
+      fieldKey: entryFieldKey(definition.id, field.key),
+      type: field.type,
+      value: entry.values[field.key] ?? null,
+      filterable: field.filterable === true,
+      uniqueValues: field.uniqueValues === true,
+    }));
+    const saved = await this.extras.index.saving({ kind: 'entry', id: entry.id }, fields, write);
+    await this.extras.history.record(saved, 'saved', saved.authorName);
+    return saved;
   }
 
   /**
@@ -1156,31 +1414,65 @@ export class MetaobjectService {
     definition: MetaobjectDefinition,
     values: MetaobjectEntry['values'],
     held: MetaobjectEntry['values'],
+    reader: FieldReader,
   ): Promise<void> {
     for (const field of definition.fields) {
-      const value = values[field.key];
-      if (typeof value !== 'string' || value.trim() === '' || value === held[field.key]) continue;
+      const before = new Set(idsHeld(field, held));
+      const added = idsHeld(field, values).filter((id) => !before.has(id));
+      if (added.length === 0) continue;
 
-      const known =
-        field.type === 'file_reference'
-          ? await this.fileHere(value)
-          : field.type === 'metaobject_reference'
-            ? (await this.entries.findById(value)) !== null
-            : true;
-      if (!known) {
-        throw new ContentInvariantError(
-          'values',
-          `"${field.name}" links to something this store does not have`,
-          'metaobject.reference.unknown',
-          { field: field.name },
-        );
+      const here = holdsEntries(field.type)
+        ? (await this.entries.withIds(added))
+            .filter(({ definitionId }) => !field.contentTypeId || definitionId === field.contentTypeId)
+            .map(({ id }) => id)
+        : reader.canSeeFiles !== false && (await this.fileHere(added[0]!))
+          ? added
+          : [];
+      if (new Set(here).size < added.length) {
+        throw valueRefusal(entryTarget(field), 'links to something this store does not have', 'metaobject.reference.unknown');
       }
     }
   }
 
   async deleteEntry(id: string): Promise<void> {
-    await this.getEntry(id);
+    const { definition, entry } = await this.getEntry(id);
     await this.entries.softDelete(id);
+    await this.extras.index.clear([id]);
+    await this.toolkit.emit(CONTENT_EVENTS.entryDeleted, {
+      ...entryIdentity(definition, entry),
+      wasVisible: this.isLive(entry),
+    });
+  }
+}
+
+/** The entries or the file one of an entry's fields points at. */
+const idsHeld = (field: MetaobjectFieldDefinition, values: MetaobjectEntry['values']): readonly string[] => {
+  const value = values[field.key];
+  if (value === undefined || value === null || value === '') return [];
+  return idsIn(field.type, Array.isArray(value) ? JSON.stringify(value) : String(value));
+};
+
+/** Everything an entry points at, for a form to name. */
+export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) => ({
+  entries: definition.fields.filter(({ type }) => holdsEntries(type)).flatMap((field) => idsHeld(field, values)),
+  files: definition.fields.filter(({ type }) => type === 'file_reference').flatMap((field) => idsHeld(field, values)),
+});
+
+const typeIdentity = (definition: MetaobjectDefinition) => ({
+  definitionId: definition.id,
+  type: definition.type,
+  address: definition.settings.address,
+});
+
+/** Changing what readers see is `content.publish`, wherever it is done from. */
+function assertMayMove(before: MetaobjectEntry, after: MetaobjectEntry, actor: Actor): void {
+  if (actor.canPublish === false && movesVisibility(before, after)) throw publishNotAllowed();
+}
+
+/** A type that already has more fields than the limit may keep them, and gains none. */
+function assertFieldCount(fields: readonly MetaobjectFieldDefinition[], before: number): void {
+  if (fields.length > CONTENT_TYPE_LIMITS.fields && fields.length > before) {
+    throw new ContentInvariantError('fields', 'has more fields than a type can', 'content.error.fieldLimit', { max: CONTENT_TYPE_LIMITS.fields });
   }
 }
 
@@ -1196,15 +1488,11 @@ function assertFieldsCompatible(
   for (const field of before) {
     const replacement = now.get(field.key);
 
-    if (!replacement) {
-      throw new ContentInvariantError(
-        'fields',
-        `"${field.name}" cannot be removed while ${records} still use this type`,
-        'content.error.fieldInUse',
-        { field: field.name, count: entryCount },
-      );
-    }
-    if (replacement.type !== field.type) {
+    if (!replacement) continue;
+    if (
+      replacement.type !== field.type ||
+      (field.contentTypeId && replacement.contentTypeId !== field.contentTypeId)
+    ) {
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot change type while ${records} still use this type`,
@@ -1231,5 +1519,8 @@ function assertFieldsCompatible(
 function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
+export * from './content-type-ports';
 export * from './menu-blog-service';
 export * from './blog-post-service';
+export * from './custom-field-service';
+export * from './custom-field-values';

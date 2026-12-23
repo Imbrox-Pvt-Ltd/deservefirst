@@ -24,6 +24,14 @@ test('a text over the limit is refused here, by the limit the API has, and nothi
   assert.equal(asked.length, 0);
 });
 
+test('a new entry carries its fields under `values`, and they are measured there', async () => {
+  const entry = (story) => saveLongText('shop', 'entryForm', null, { definitionId: 'd1', values: { story } });
+  api(() => ({ id: 'e1' }));
+  assert.equal((await entry('a'.repeat(1_000_000))).ok, true);
+  assert.equal(asked[0].body.values.story.length, 1_000_000);
+  assert.equal((await entry('a'.repeat(2_000_000))).reason, 'error.textTooLong');
+});
+
 test('a megabyte of Japanese is saved whole', async () => {
   api(() => ({ id: 'p1', version: 2 }));
   const body = '漢'.repeat(349_000);
@@ -35,7 +43,7 @@ test('a megabyte of Japanese is saved whole', async () => {
 test('a field with a name of the merchant’s own may be as long as the API lets it', async () => {
   const story = 'a'.repeat(1_000_000);
   for (const [kind, ...args] of [
-    ['createEntry', 'd1'], ['translations', 'blog_posts', 'p1', 'fr'], ['policyTranslations', 'refund', 'fr'],
+    ['translations', 'blog_posts', 'p1', 'fr'], ['policyTranslations', 'refund', 'fr'],
   ]) {
     api(() => ({ id: 'e1' }));
     assert.equal((await saveLongText('shop', kind, ...args, { story })).ok, true, kind);

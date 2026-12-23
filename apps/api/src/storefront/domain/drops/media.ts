@@ -48,7 +48,16 @@ export interface MetafieldRow {
   readonly key: string;
   readonly type: string;
   readonly value: unknown;
+  /** For a field that points at something: how to fetch it, when a theme asks. */
+  readonly read?: () => Promise<unknown>;
 }
+
+/** Nothing at all, in any of the ways a value can say so. */
+const isNothing = (value: unknown): boolean =>
+  value === null ||
+  value === undefined ||
+  value === '' ||
+  (Array.isArray(value) && value.length === 0);
 
 /**
  * A record's metafields, grouped the way a theme addresses them.
@@ -114,7 +123,9 @@ export const metafieldDrop = defineDrop<MetafieldRow>('metafield', {
   key: (field) => field.key,
   /** The declared type, which is what `metafield_tag` dispatches on. */
   type: (field) => field.type,
-  value: (field) => field.value,
+  value: (field) => (field.read ? field.read() : field.value),
+  /** Read as `list?`. */
+  list: (field) => field.type.startsWith('list.'),
   /**
    * True when there is genuinely nothing here.
    *
@@ -122,10 +133,5 @@ export const metafieldDrop = defineDrop<MetafieldRow>('metafield', {
    * and an empty string, an empty array and a missing value all have to answer
    * the same way or the check is unreliable.
    */
-  empty: (field) => {
-    const { value } = field;
-    if (value === null || value === undefined || value === '') return true;
-    if (Array.isArray(value)) return value.length === 0;
-    return false;
-  },
+  empty: async (field) => isNothing(field.read ? await field.read() : field.value),
 });

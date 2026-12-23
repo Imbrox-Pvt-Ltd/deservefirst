@@ -16,6 +16,7 @@ import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dial
 import { as, col, compare, contains, Query } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { BlogPostRevision, BlogPostRevisionPort, PostTagPort } from '../application';
+import { snapshotFrom } from './field-snapshot';
 
 type Row = Record<string, unknown>;
 
@@ -111,6 +112,7 @@ export class SqlBlogPostRevisions implements BlogPostRevisionPort {
       title: String(row.title ?? ''),
       body: text(row.body) ?? '',
       excerpt: text(row.excerpt),
+      customFields: snapshotFrom(row.custom_fields),
       authorName: text(row.author_name),
       reason: row.reason === 'restored' ? 'restored' : 'saved',
       restoredFromVersion:
@@ -130,6 +132,7 @@ export class SqlBlogPostRevisions implements BlogPostRevisionPort {
         title: revision.title,
         body: revision.body,
         excerpt: revision.excerpt,
+        custom_fields: revision.customFields ? JSON.stringify(revision.customFields) : null,
         author_name: revision.authorName,
         reason: revision.reason,
         restored_from_version: revision.restoredFromVersion,

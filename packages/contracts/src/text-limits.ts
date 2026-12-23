@@ -41,6 +41,8 @@ const DOCUMENTS: Readonly<Record<string, number>> = {
   /** These go through a server action, which takes one megabyte once encoded. */
   description: ACTION_TEXT_MAX_BYTES,
   content: ACTION_TEXT_MAX_BYTES,
+  /** The store's own fields on a post, a page or a blog; the API has a lower limit for each. */
+  fields: ACTION_TEXT_MAX_BYTES,
   /** A setting of a theme, or a custom field: either may hold a document. */
   value: ACTION_TEXT_MAX_BYTES,
   /** The same settings, sent back all together by an undo. */

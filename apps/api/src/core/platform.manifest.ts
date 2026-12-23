@@ -180,6 +180,11 @@ export const platformManifest: ModuleManifest = {
         { name: 'categoryId', type: 'string', indexed: true, filterable: true },
         { name: 'translatable', type: 'boolean', filterable: true },
         { name: 'pinned', type: 'boolean', filterable: true },
+        // Where it stands on a form. Without one it follows the ones that have.
+        { name: 'position', type: 'integer' },
+        // Whether lists can be narrowed and sorted by it, which costs a row a value.
+        { name: 'filterable', type: 'boolean' },
+        { name: 'uniqueValues', type: 'boolean' },
       ],
     },
     {

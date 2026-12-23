@@ -148,5 +148,10 @@
     "total": "Total",
     "update": "Update cart",
     "checkout": "Check out"
+  },
+  "custom_field": {
+    "yes": "Yes",
+    "no": "No",
+    "empty": "This custom field is empty here, or visitors cannot see it. Nothing is shown on your site."
   }
 }

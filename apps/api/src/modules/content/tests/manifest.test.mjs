@@ -15,7 +15,7 @@ import { contentManifest } from '../../../../dist/modules/content/content.manife
 import { pageResource } from '../../../../dist/modules/content/contracts/index.js';
 import {
   assertDefinitionValid,
-  assertEntryValid,
+  checkedEntryValues,
   assertPageHandleAvailable,
   assertHasContentToShow,
   assertPageValid,
@@ -130,35 +130,35 @@ const entry = (values, overrides = {}) => ({
 
 test('an entry is validated against its definition, which is data not schema', () => {
   assert.doesNotThrow(() =>
-    assertEntryValid(definition(), entry({ full_name: 'Ada Lovelace', articles: 3 })),
+    checkedEntryValues(definition(), { full_name: 'Ada Lovelace', articles: 3 }),
   );
 });
 
 test('a required field must be present', () => {
-  assert.throws(() => assertEntryValid(definition(), entry({ bio: 'x' })), /"Full name" is required/);
-  assert.throws(() => assertEntryValid(definition(), entry({ full_name: '  ' })), /is required/);
+  assert.throws(() => checkedEntryValues(definition(), { bio: 'x' }), /"Full name" is required/);
+  assert.throws(() => checkedEntryValues(definition(), { full_name: '  ' }), /is required/);
 });
 
 test('an unknown key is rejected rather than silently dropped', () => {
   // Dropping a value the merchant typed is worse than telling them the field
   // does not exist.
   assert.throws(
-    () => assertEntryValid(definition(), entry({ full_name: 'Ada', nickname: 'A' })),
+    () => checkedEntryValues(definition(), { full_name: 'Ada', nickname: 'A' }),
     /"nickname" is not a field on author/,
   );
 });
 
 test('field types are enforced', () => {
   assert.throws(
-    () => assertEntryValid(definition(), entry({ full_name: 'Ada', articles: 1.5 })),
+    () => checkedEntryValues(definition(), { full_name: 'Ada', articles: 1.5 }),
     /must be a whole number/,
   );
   assert.throws(
-    () => assertEntryValid(definition(), entry({ full_name: 'Ada', website: 'not a url' })),
-    /must be a valid URL/,
+    () => checkedEntryValues(definition(), { full_name: 'Ada', website: 'not a url' }),
+    /must be a web address/,
   );
   assert.throws(
-    () => assertEntryValid(definition(), entry({ full_name: 'Line\nBreak' })),
+    () => checkedEntryValues(definition(), { full_name: 'Line\nBreak' }),
     /is single-line/,
   );
 });

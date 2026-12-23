@@ -23,6 +23,7 @@ export function PageHistory({
   clock,
   pending,
   onRestore,
+  fieldLines,
 }: {
   page: PageDto;
   revisions: readonly SavedRevision[];
@@ -31,6 +32,7 @@ export function PageHistory({
   pending: boolean;
   /** Absent for somebody who may not change the page. */
   onRestore?(revisionId: string): void;
+  fieldLines?(version: SavedRevision): readonly string[];
 }) {
   const t = useTranslate();
   const when = (iso: string) => formatStoreTime(iso, { ...clock, withTime: true });
@@ -46,6 +48,7 @@ export function PageHistory({
         clock={clock}
         pending={pending}
         onRestore={onRestore}
+        fieldLines={fieldLines}
       />
 
       <Card>

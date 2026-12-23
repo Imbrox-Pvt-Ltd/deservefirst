@@ -55,6 +55,7 @@ import {
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
 import { CONTENT_EVENTS } from '../events';
+import type { FieldReader, FieldValues, RecordFields } from './custom-field-values';
 import { ContentNotFoundError } from './index';
 
 /**
@@ -329,6 +330,8 @@ export interface BlogInput {
   readonly commentPolicy?: Blog['commentPolicy'];
   readonly templateSuffix?: string | null;
   readonly seo?: { readonly title?: string | null; readonly description?: string | null };
+  /** Only the store's own fields that changed, by `namespace.key`. Null clears one. */
+  readonly fields?: FieldValues;
   /**
    * Whether a moved handle leaves redirects: for the blog's own address, and
    * separately for its posts. Neither is on unless it is asked for.
@@ -348,6 +351,7 @@ export interface BlogExtras {
   readonly toolkit?: Pick<ToolkitPorts, 'emit'>;
   readonly remove?: (blogId: string) => Promise<void>;
   readonly posts?: BlogPostsPort;
+  readonly fields?: RecordFields;
 }
 
 /**
@@ -436,6 +440,11 @@ export class BlogService {
     return blog;
   }
 
+  /** What a blog holds in the store's own fields, by `namespace.key`. */
+  async fieldsOf(id: string): Promise<FieldValues> {
+    return this.extras.fields ? this.extras.fields.read(id) : {};
+  }
+
   /** The search listing; empty when never set. */
   async seoFor(id: string): Promise<SeoFields> {
     await this.get(id);
@@ -449,7 +458,7 @@ export class BlogService {
     return saved;
   }
 
-  async create(input: BlogInput & { title: string }): Promise<Blog> {
+  async create(input: BlogInput & { title: string }, reader: FieldReader = {}): Promise<Blog> {
     const base = handleFrom(input.handle?.trim() || input.title);
     const listing = input.seo ? mergeListing(EMPTY_SEO, input.seo) : null;
     if (listing) assertSeoValid(listing);
@@ -464,7 +473,9 @@ export class BlogService {
       version: 1,
     };
     assertBlogValid(blog);
+    const fields = await this.extras.fields?.prepare(null, input.fields, reader);
     const saved = await this.blogs.insert(blog);
+    if (fields) await this.extras.fields!.write(saved.id, fields);
     if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'blogs');
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogCreated, {
       blogId: saved.id,
@@ -492,6 +503,7 @@ export class BlogService {
     id: string,
     version: number,
     patch: BlogInput,
+    reader: FieldReader = {},
   ): Promise<Blog> {
     const current = await this.get(id);
     const listing = patch.seo
@@ -525,7 +537,9 @@ export class BlogService {
       version: version + 1,
     };
     assertBlogValid(next);
+    const fields = await this.extras.fields?.prepare(id, patch.fields, reader);
     const saved = await this.write(next, version);
+    if (fields) await this.extras.fields!.write(id, fields);
     if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
     /** A translation is only as current as its source (**B53-005**). */

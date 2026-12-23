@@ -18,6 +18,7 @@ import { publicName } from '@deservefirst/contracts';
 
 import { defineDrop, dropList, type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
+import { ownFields } from './custom-fields';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
 import { openingOf, plainText } from '../plain-text';
 import { storeMoment } from '../store-moment';
@@ -100,6 +101,7 @@ export const pageDrop = defineDrop<PageRow>('page', {
   published_at: (page, context) => storeMoment(page.publishedAt, context.timeZone),
   created_at: (page, context) => storeMoment(page.createdAt, context.timeZone),
   updated_at: (page, context) => storeMoment(page.updatedAt, context.timeZone),
+  metafields: (page, context) => ownFields('Page', page.id, context),
 });
 
 export const commentDrop = defineDrop<CommentRow>('comment', {
@@ -162,6 +164,7 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
     return { name, first_name: first, last_name: rest.join(' ') };
   },
   id: (article) => article.id,
+  metafields: (article, context) => ownFields('Article', article.id, context),
   handle: (article) => article.handle,
   title: (article) => article.title,
   content: (article) => article.body ?? '',
@@ -294,6 +297,7 @@ export const policyDrop = defineDrop<PolicyRow>('policy', {
 
 export const blogDrop = defineDrop<BlogRow>('blog', {
   id: (blog) => blog.id,
+  metafields: (blog, context) => ownFields('Blog', blog.id, context),
   handle: (blog) => blog.handle,
   title: (blog) => blog.title,
   url: (blog, context) => `${context.rootPath ?? ''}/blogs/${blog.handle}`,

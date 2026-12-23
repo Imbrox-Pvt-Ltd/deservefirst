@@ -95,6 +95,14 @@ export {
 } from './localization';
 
 export {
+  entrySystemDrop,
+  genericFileDrop,
+  ownFields,
+  type EntryRow,
+  type LibraryFileRow,
+} from './custom-fields';
+
+export {
   mediaDrop,
   mediaSourceDrop,
   metafieldDrop,

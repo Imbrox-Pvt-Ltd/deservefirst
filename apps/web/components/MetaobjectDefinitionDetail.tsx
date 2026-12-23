@@ -5,8 +5,7 @@
  * A content type: the fields it has, and the entries that use them.
  *
  * The field list is deliberately conservative about editing. The API refuses to
- * remove a field, change its type, or add a required one while entries exist —
- * so this screen says so up front rather than letting someone build a change the
+ * change a field's type or add a required one while entries exist, so this screen says so up front rather than letting someone build a change the
  * save will reject.
  * Layer: web.
  */
@@ -14,37 +13,21 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { CUSTOM_FIELD_TYPES, holdsEntries, type Connection, type CustomFieldType } from '@deservefirst/contracts';
+import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { saveDefinition } from '../app/actions/content';
+import { deleteContentType } from '../app/actions/content-types';
+import { saveContentType } from '../app/actions/custom-fields';
+import { attempt } from '../lib/content-attempt';
 import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
   MetaobjectFieldDto,
-  MetaobjectFieldType,
 } from '../lib/types';
+import { ConfirmDelete } from './content/ConfirmDelete';
+import { ReadOnlyNote, useRefusalText } from './content/SaveFrame';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
-
-/**
- * The field types this definition can hold, as KEYS (**B82-038**).
- *
- * Declared here and resolved at the render edge, like the rail: a module-level
- * table has no hook in scope. `URL` keeps its own key rather than being left a
- * literal — it is the same three letters in French, but a literal in this table
- * is a literal whatever it spells, and the next type somebody adds would be
- * written beside it.
- */
-const FIELD_TYPES: { labelKey: string; value: MetaobjectFieldType }[] = [
-  { labelKey: 'metaobject.fieldType.single_line_text', value: 'single_line_text' },
-  { labelKey: 'metaobject.fieldType.multi_line_text', value: 'multi_line_text' },
-  { labelKey: 'metaobject.fieldType.rich_text', value: 'rich_text' },
-  { labelKey: 'metaobject.fieldType.integer', value: 'integer' },
-  { labelKey: 'metaobject.fieldType.decimal', value: 'decimal' },
-  { labelKey: 'metaobject.fieldType.boolean', value: 'boolean' },
-  { labelKey: 'metaobject.fieldType.date', value: 'date' },
-  { labelKey: 'metaobject.fieldType.url', value: 'url' },
-];
 
 /**
  * The seed name of a field nobody has named yet — and the one literal on this
@@ -67,13 +50,27 @@ const seedFieldName = (position: number) => `Field ${position}`;
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
+  /** One page of them. */
   readonly entries: readonly MetaobjectEntryDto[];
+  readonly pageInfo: Connection<unknown>['pageInfo'];
+  /** How many there are on every page together. */
+  readonly total: number;
+  /** Whether this person may change the fields, and whether they may write entries. */
+  readonly canDefine: boolean;
+  readonly canAdd: boolean;
+  /** Every content type here, for a field that points at an entry. */
+  readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
 }
 
 export function MetaobjectDefinitionDetail({
   handle,
   definition,
   entries,
+  pageInfo,
+  total,
+  contentTypes,
+  canDefine,
+  canAdd,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const go = useGuardedPush();
@@ -84,7 +81,11 @@ export function MetaobjectDefinitionDetail({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
 
-  const locked = entries.length > 0;
+  const refusalText = useRefusalText();
+  const [deleting, setDeleting] = useState(false);
+  const here = `/store/${handle}/content/metaobjects`;
+  const fixed = pending || !canDefine;
+  const locked = total > 0;
   const dirty =
     name !== definition.name ||
     displayKey !== (definition.displayNameKey ?? '') ||
@@ -93,16 +94,14 @@ export function MetaobjectDefinitionDetail({
 
   const save = () =>
     startTransition(async () => {
-      const result = await saveDefinition(handle, definition.id, definition.version, {
-        name,
-        fields,
-        displayNameKey: displayKey || null,
-      });
+      const result = await attempt(() =>
+        saveContentType(definition, { name, fields, displayNameKey: displayKey || null }),
+      );
       if (result.ok) {
         setError(null);
         router.refresh();
       } else {
-        setError(result.error ?? t('state.saveFailed'));
+        setError(refusalText(result));
       }
     });
 
@@ -135,16 +134,15 @@ export function MetaobjectDefinitionDetail({
       }}
       primaryAction={{
         content: t('kit.save'),
-        disabled: !dirty,
+        disabled: !dirty || !canDefine,
         loading: pending,
         onAction: save,
       }}
       secondaryActions={[
-        {
-          content: t('metaobject.entry.add'),
-          onAction: () =>
-            go(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
-        },
+        ...(canAdd
+          ? [{ content: t('metaobject.entry.add'), onAction: () => go(`${here}/${definition.id}/entries/new`) }]
+          : []),
+        ...(canDefine ? [{ content: t('metaobject.type.delete'), onAction: () => setDeleting(true) }] : []),
       ]}
     >
       <BlockStack gap="400">
@@ -154,8 +152,9 @@ export function MetaobjectDefinitionDetail({
           </Banner>
         ) : null}
 
+        {canDefine ? null : <ReadOnlyNote />}
         {locked ? (
-          <Banner tone="info" title={t(entries.length === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: entries.length })}>
+          <Banner tone="info" title={t(total === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: total })}>
             <Text as="p">{t('metaobject.locked.note')}</Text>
           </Banner>
         ) : null}
@@ -168,7 +167,7 @@ export function MetaobjectDefinitionDetail({
                 value={name}
                 autoComplete="off"
                 onChange={setName}
-                disabled={pending}
+                disabled={fixed}
               />
               <Select
                 label={t('metaobject.displayName')}
@@ -180,10 +179,12 @@ export function MetaobjectDefinitionDetail({
                  * translates the platform's words and never the tenant's
                  * (**B67-003**).
                  */
-                options={fields.map((field) => ({ label: field.name, value: field.key }))}
+                options={fields
+                  .filter(({ key, type }) => key === displayKey || !(type === 'file_reference' || holdsEntries(type)))
+                  .map((field) => ({ label: field.name, value: field.key }))}
                 value={displayKey}
                 onChange={setDisplayKey}
-                disabled={pending}
+                disabled={fixed}
                 helpText={t('metaobject.displayName.help')}
               />
             </BlockStack>
@@ -194,7 +195,7 @@ export function MetaobjectDefinitionDetail({
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
               <Text as="h2" variant="headingSm">{t('metaobject.fields')}</Text>
-              <Button size="slim" onClick={addField} disabled={pending}>
+              <Button size="slim" onClick={addField} disabled={fixed}>
                 {t('metaobject.field.add')}
               </Button>
             </InlineStack>
@@ -211,7 +212,7 @@ export function MetaobjectDefinitionDetail({
                         label={t('metaobject.field.name')}
                         value={field.name}
                         autoComplete="off"
-                        disabled={pending}
+                        disabled={fixed}
                         onChange={(value) => patchField(index, { name: value })}
                       />
                     </Box>
@@ -222,7 +223,7 @@ export function MetaobjectDefinitionDetail({
                         autoComplete="off"
                         // Renaming a key on a saved field orphans every stored
                         // value under the old name.
-                        disabled={pending || existing}
+                        disabled={fixed || existing}
                         onChange={(value) => patchField(index, { key: value })}
                         /**
                          * `lower_snake_case` is the SHAPE the key must take, not
@@ -236,23 +237,37 @@ export function MetaobjectDefinitionDetail({
                     <Box minWidth="220px">
                       <Select
                         label={t('metaobjects.column.type')}
-                        options={FIELD_TYPES.map((entry) => ({
-                          label: t(entry.labelKey),
-                          value: entry.value,
+                        options={CUSTOM_FIELD_TYPES.map((value) => ({
+                          label: t(`metaobject.fieldType.${value}`),
+                          value,
                         }))}
                         value={field.type}
-                        disabled={pending || (locked && existing)}
+                        disabled={fixed || (locked && existing)}
                         onChange={(value) =>
-                          patchField(index, { type: value as MetaobjectFieldType })
+                          patchField(index, { type: value as CustomFieldType })
                         }
                       />
                     </Box>
+                    {holdsEntries(field.type) ? (
+                      <Box minWidth="220px">
+                        <Select
+                          label={t('customField.contentType')}
+                          options={[
+                            ...(field.contentTypeId ? [] : [{ value: '', label: t('customField.contentType.choose') }]),
+                            ...contentTypes.map(({ id, name: label }) => ({ value: id, label })),
+                          ]}
+                          value={field.contentTypeId ?? ''}
+                          disabled={fixed || (locked && existing && Boolean(field.contentTypeId))}
+                          onChange={(contentTypeId) => patchField(index, { contentTypeId })}
+                        />
+                      </Box>
+                    ) : null}
                   </InlineStack>
 
                   <Checkbox
                     label={t('metaobject.field.required')}
                     checked={field.required}
-                    disabled={pending || (locked && !existing)}
+                    disabled={fixed || (locked && !existing)}
                     onChange={(value) => patchField(index, { required: value })}
                   />
                 </BlockStack>
@@ -294,8 +309,27 @@ export function MetaobjectDefinitionDetail({
               </Box>
             ))
           )}
+          {pageInfo.hasNextPage || pageInfo.hasPreviousPage ? (
+            <Box padding="300">
+              <Pagination
+                hasPrevious={pageInfo.hasPreviousPage}
+                hasNext={pageInfo.hasNextPage}
+                onPrevious={() => go(`${here}/${definition.id}?before=${encodeURIComponent(pageInfo.startCursor ?? '')}`)}
+                onNext={() => go(`${here}/${definition.id}?after=${encodeURIComponent(pageInfo.endCursor ?? '')}`)}
+              />
+            </Box>
+          ) : null}
         </Card>
       </BlockStack>
+
+      <ConfirmDelete
+        open={deleting}
+        title={t('metaobject.type.delete.title', { name: definition.name })}
+        body={t(total === 0 ? 'metaobject.type.delete.none' : total === 1 ? 'metaobject.type.delete.one' : 'metaobject.type.delete.many', { count: total })}
+        run={() => deleteContentType(definition.id, total)}
+        onClose={() => setDeleting(false)}
+        onDone={() => router.push(here)}
+      />
     </Page>
   );
 }

@@ -33,9 +33,38 @@ function asMetafield(value: unknown): MetafieldValue | null {
   return { type: 'single_line_text_field', value };
 }
 
+/**
+ * A field that points at an entry or a file has to be fetched first. Every
+ * other kind is answered at once, as the engine's other filters are.
+ */
+function rendered(value: unknown, render: (field: MetafieldValue) => string): string | Promise<string> {
+  const field = asMetafield(value);
+  if (!field) return '';
+  const held = field.value;
+  const { type } = field;
+  return held instanceof Promise
+    ? held.then((found: unknown) => render({ type, value: found }))
+    : render({ type, value: held });
+}
+
+/** A file from the library: a picture, or a link to anything else. */
+function fileTag(value: unknown): string {
+  if (!value || typeof value !== 'object') return '';
+  const file = value as { src?: unknown; url?: unknown; alt?: unknown; name?: unknown; width?: unknown; height?: unknown };
+  if (typeof file.src === 'string') {
+    const size = file.width && file.height ? ` width="${Number(file.width)}" height="${Number(file.height)}"` : '';
+    return `<img src="${escapeHtml(file.src)}" alt="${escapeHtml(stringify(file.alt))}"${size} loading="lazy">`;
+  }
+  return `<a href="${escapeHtml(stringify(file.url))}">${escapeHtml(stringify(file.name))}</a>`;
+}
+
 /** The plain text of a metafield, whatever its type. */
 function textOf(field: MetafieldValue): string {
   const { type, value } = field;
+  if (type === 'file_reference') {
+    const file = value as { alt?: unknown; name?: unknown } | null;
+    return stringify(file?.name ?? file?.alt);
+  }
 
   if (Array.isArray(value)) return value.map((entry) => stringify(entry)).join(', ');
 
@@ -63,11 +92,9 @@ export const metafieldFilters: FilterGroup = {
     {
       name: 'metafield_tag',
       returnsHtml: true,
-      apply: (_context, value) => {
-        const field = asMetafield(value);
-        if (!field) return '';
-
+      apply: (_context, value) => rendered(value, (field) => {
         const { type } = field;
+        if (type === 'file_reference') return fileTag(field.value);
 
         /**
          * Rich text is the one type that is already markup.
@@ -103,15 +130,12 @@ export const metafieldFilters: FilterGroup = {
         }
 
         return escapeHtml(textOf(field));
-      },
+      }),
     },
 
     {
       name: 'metafield_text',
-      apply: (_context, value) => {
-        const field = asMetafield(value);
-        return field ? textOf(field) : '';
-      },
+      apply: (_context, value) => rendered(value, textOf),
     },
   ],
 };

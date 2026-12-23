@@ -6,7 +6,7 @@
 
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
-import { alternateTemplates, contentRights } from '../../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights, customFields } from '../../../../../../lib/content-admin-read';
 
 export default async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
@@ -29,6 +29,7 @@ export default async function NewBlogPage({ params }: { params: Promise<{ handle
       blog={null}
       templates={await alternateTemplates('blog')}
       rights={rights}
+      fields={await customFields('blog')}
     />
   );
 }

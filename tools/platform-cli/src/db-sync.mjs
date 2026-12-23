@@ -94,6 +94,14 @@ export async function dbSync(root, options = {}) {
         applied += 1;
       }
 
+      // A rule this table used to have, and which now refuses what is allowed.
+      // Only after the one that takes its place exists, below.
+      const superseded = [];
+      for (const name of ddl.superseded ?? []) {
+        const [found] = await pool.query(`SHOW INDEX FROM \`${ddl.table}\` WHERE Key_name = ?`, [name]);
+        if (found.length > 0) superseded.push(name);
+      }
+
       for (const index of ddl.indexes) {
         try {
           await pool.query(index.sql);
@@ -103,6 +111,11 @@ export async function dbSync(root, options = {}) {
           // CREATE INDEX IF NOT EXISTS, so an existing index is expected.
           if (!/Duplicate key name/i.test(String(error?.message ?? ''))) throw error;
         }
+      }
+
+      for (const name of superseded) {
+        await pool.query(`ALTER TABLE \`${ddl.table}\` DROP INDEX \`${name}\``);
+        applied += 1;
       }
     }
     // A store with no row is private, so the stores that were here before the

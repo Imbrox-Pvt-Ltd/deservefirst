@@ -4,33 +4,53 @@
  * Layer: web.
  */
 
+import { LIST_QUERY_PARAMS, type Connection } from '@deservefirst/contracts';
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MetaobjectDefinitionDetail } from '../../../../../../components/MetaobjectDefinitionDetail';
-import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
+import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
+import { currentSession } from '../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../lib/types';
 
 export default async function DefinitionDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string; id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
+  const asked = await searchParams;
+  const place = new URLSearchParams();
+  for (const side of [LIST_QUERY_PARAMS.cursor, LIST_QUERY_PARAMS.before]) {
+    if (typeof asked[side] === 'string') place.set(side, asked[side]);
+  }
 
   try {
     // One call: the entry list already carries its definition, because rendering
     // entries without it would mean guessing which field names each row.
-    const response = await apiFetch<{
-      definition: MetaobjectDefinitionDto;
-      entries: MetaobjectEntryDto[];
-    }>(`/content/metaobject-definitions/${id}/entries`);
+    const [session, response, types] = await Promise.all([
+      currentSession(),
+      apiFetch<{
+        definition: MetaobjectDefinitionDto;
+        entries: MetaobjectEntryDto[];
+        pageInfo: Connection<unknown>['pageInfo'];
+        total: number;
+      }>(withSearch(`/content/metaobject-definitions/${id}/entries`, place)),
+      apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
+    ]);
 
     return (
       <MetaobjectDefinitionDetail
         handle={handle}
         definition={response.data.definition}
         entries={response.data.entries}
+        pageInfo={response.data.pageInfo}
+        total={response.data.total}
+        contentTypes={types.data}
+        canDefine={session?.permissions.includes('content.definitions.manage') ?? false}
+        canAdd={session?.permissions.includes('content.manage') ?? false}
       />
     );
   } catch (error) {

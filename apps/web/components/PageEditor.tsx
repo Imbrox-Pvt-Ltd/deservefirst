@@ -29,6 +29,7 @@ import {
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
+import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
 import { saveLongText } from '../lib/save-long-text';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -40,6 +41,7 @@ import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
+import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -50,6 +52,7 @@ interface PageForm {
   readonly templateSuffix: string;
   readonly visibility: VisibilityValue;
   readonly listing: ListingForm;
+  readonly fields: FieldValues;
 }
 
 const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): PageForm => ({
@@ -59,6 +62,7 @@ const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): P
   templateSuffix: page?.templateSuffix ?? '',
   visibility: page ? pageVisibility(page, timeZone) : { state: 'hidden', at: '' },
   listing,
+  fields: fieldForm(page?.fields),
 });
 
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
@@ -84,6 +88,7 @@ export function PageEditor({
   rights,
   history,
   revisions,
+  fields,
 }: {
   handle: string;
   /** Null for a page nobody has saved yet. */
@@ -95,6 +100,8 @@ export function PageEditor({
   rights: ContentRights;
   history?: readonly PageHistoryEntry[];
   revisions?: readonly SavedRevision[];
+  /** The store's own fields for a page. */
+  fields?: FieldData;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -108,6 +115,8 @@ export function PageEditor({
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [redirect, setRedirect] = useState(true);
   const [deleting, setDeleting] = useState(false);
+
+  const own = useFieldData('page', fields);
 
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
@@ -145,6 +154,7 @@ export function PageEditor({
       ...(!record || form.body !== base.body ? { body: form.body } : {}),
       ...(record ? (moved ? { handle: form.handle.trim() } : {}) : form.handle.trim() ? { handle: form.handle.trim() } : {}),
       ...(form.templateSuffix !== base.templateSuffix ? { templateSuffix: form.templateSuffix || null } : {}),
+      ...fieldsPatch(record ? base.fields : {}, form.fields),
       ...(REDIRECT_CHOICE_READY && moved && live ? { createRedirect: redirect } : {}),
     };
 
@@ -161,6 +171,7 @@ export function PageEditor({
       if (!result.ok || !result.data) return setRefusal(result);
 
       setRemoved(result.data.removedFromBody ?? []);
+      own.saved();
       settle(formOf(result.data, form.listing, clock.timeZone));
       contentWasEdited();
       // Still pending until the saved page's own screen is there, so nothing is typed into this one.
@@ -192,6 +203,7 @@ export function PageEditor({
         settle(formOf(result.data, base.listing, clock.timeZone));
         contentWasEdited();
         void after.refresh(record!.id, false);
+        void own.restored(record!.id, result.data.fieldsKept);
       }),
     );
 
@@ -290,6 +302,15 @@ export function PageEditor({
                 errorFor={errorFor}
               />
 
+              <FieldsCard
+                handle={handle}
+                fields={own}
+                value={form.fields}
+                disabled={locked}
+                onChange={(fields) => set({ fields })}
+                errorFor={errorFor}
+              />
+
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
@@ -329,6 +350,7 @@ export function PageEditor({
                   clock={clock}
                   pending={pending}
                   onRestore={rights.manage ? restore : undefined}
+                  fieldLines={(version) => own.lines(version.fields)}
                 />
               ) : null}
             </BlockStack>

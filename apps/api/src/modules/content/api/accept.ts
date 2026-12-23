@@ -9,6 +9,8 @@
  * Layer: api.
  */
 
+import type { RouteRequest } from '../../../core/http/controller';
+import type { FieldReader, FieldValues } from '../application';
 import { ContentInvariantError } from '../domain';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -37,3 +39,15 @@ export function listOf(value: unknown, field: string): readonly unknown[] | unde
   if (value === undefined || Array.isArray(value)) return value as readonly unknown[] | undefined;
   throw new ContentInvariantError(field, 'must be a list', 'content.list.invalid');
 }
+
+/** Values by field; what each may hold is the service's to say. `within` is what the sender calls them. */
+export function fieldValuesFrom(value: unknown, within = 'fields'): FieldValues | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as FieldValues;
+  throw new ContentInvariantError(within, 'must name each field and its value', 'content.field.unknown', { field: within });
+}
+
+/** What this caller may be shown of a field that points somewhere else. */
+export const fieldReader = (request: RouteRequest): FieldReader => ({
+  canSeeFiles: request.context.permissions.includes('files.read'),
+});

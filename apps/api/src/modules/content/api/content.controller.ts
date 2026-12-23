@@ -12,13 +12,21 @@ import { controller, type ModuleController, type RouteRequest } from '../../../c
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
+  CustomFieldService,
   MenuService,
   MetaobjectService,
   PageService,
   PolicyService,
+  RecordFields,
+  FileLabel,
 } from '../application';
-import { acceptOnly, listOf, refusePageStatus } from './accept';
-import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { entryReferences } from '../application';
+import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
+import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { customFieldRoutes } from './custom-field.routes';
+import { entryHistoryRoutes } from './entry-history.routes';
+import { entryImportRoutes } from './entry-import.routes';
+import { entryIndexRoutes } from './entry-index.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -26,18 +34,35 @@ import {
   publishMoment,
   isPolicyKind,
   entryDisplayName,
+  entryFieldsFrom,
   readMenuItems,
+  settingsFrom,
+  shownValues,
+  type EntryVisibility,
   type MetaobjectDefinition,
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+
+export interface EntryUse {
+  readonly kind: string;
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly title: string;
+}
 
 export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly menus: MenuService;
+  readonly customFields: CustomFieldService;
+  readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
+  /** Which posts, pages, blogs and entries point at this entry. */
+  readonly entryUsage: (entryId: string) => Promise<readonly EntryUse[]>;
+  /** What a file is called and looks like. Null when this store has none such. */
+  readonly fileLabel: (id: string) => Promise<FileLabel | null>;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -64,6 +89,8 @@ const toDefinitionDto = (definition: MetaobjectDefinition) => ({
   description: definition.description,
   fields: definition.fields,
   displayNameKey: definition.displayNameKey,
+  hiddenFields: definition.hiddenFields,
+  settings: definition.settings,
   version: definition.version,
 });
 
@@ -75,19 +102,36 @@ const toEntryDto = (definition: MetaobjectDefinition, entry: MetaobjectEntry) =>
   id: entry.id,
   definitionId: entry.definitionId,
   handle: entry.handle,
-  values: entry.values,
+  values: shownValues(definition, entry.values),
   status: entry.status,
+  publishedAt: entry.publishedAt?.toISOString() ?? null,
+  templateSuffix: entry.templateSuffix,
   displayName: entryDisplayName(definition, entry),
   version: entry.version,
 });
 
-const PAGE_FIELDS = ['title', 'body', 'handle', 'templateSuffix'];
+const PAGE_FIELDS = ['title', 'body', 'handle', 'templateSuffix', 'fields'];
 const MENU_FIELDS = ['title', 'handle', 'items'];
 
 const expectedVersion = (request: RouteRequest): number => Number(request.body.version ?? -1);
 
 export function contentController(services: ContentServices): ModuleController {
-  const { pages, metaobjects } = services;
+  const { pages, metaobjects, entryUsage, fileLabel } = services;
+  /** One page read by itself, with what it holds in the store's own fields. */
+  const onePage = async (page: Page) => ({ ...toPageDto(page), fields: await pages.fieldsOf(page.id) });
+
+  /** When readers may see an entry, and the template it asks for. Only what was sent. */
+  const visibilityOf = async ({ body, storeId }: RouteRequest): Promise<EntryVisibility & { templateSuffix?: string | null }> => {
+    const { status, publishedAt, templateSuffix } = body;
+    if (status !== undefined && status !== 'published' && status !== 'draft') {
+      throw new ContentInvariantError('status', 'must be draft or published', 'content.pageStatus.invalid');
+    }
+    return {
+      ...(status === undefined ? {} : { status }),
+      ...(publishedAt === undefined ? {} : { publishedAt: publishMoment(publishedAt, (await services.timeZoneFor?.(storeId as string)) ?? 'UTC') }),
+      ...(templateSuffix === undefined ? {} : { templateSuffix: cleanTemplateSuffix(templateSuffix) }),
+    };
+  };
 
   return controller('content', [
     // --- pages ----------------------------------------------------------------
@@ -112,7 +156,7 @@ export function contentController(services: ContentServices): ModuleController {
             ? await services.storefrontUrlFor(request.storeId as string, `/pages/${page.handle}`)
             : null;
 
-        return { ...toPageDto(page), previewUrl };
+        return { ...(await onePage(page)), previewUrl };
       },
     },
     {
@@ -135,7 +179,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/pages/:id/duplicate',
       permission: 'content.manage',
       status: 201,
-      handle: async (request) => toPageDto(await pages.duplicate(request.params.id!)),
+      handle: async (request) => onePage(await pages.duplicate(request.params.id!)),
     },
     /**
      * The page's search listing, read and written separately from the page:
@@ -212,7 +256,7 @@ export function contentController(services: ContentServices): ModuleController {
           (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
           'scheduledAt',
         );
-        return toPageDto(await pages.schedule(request.params.id!, expectedVersion(request), at));
+        return onePage(await pages.schedule(request.params.id!, expectedVersion(request), at));
       },
     },
     {
@@ -235,12 +279,15 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'POST',
       path: '/pages/:id/revisions/:revisionId/restore',
       permission: 'content.manage',
-      handle: async (request) =>
-        pages.restoreRevision(
+      handle: async (request) => {
+        const restored = await pages.restoreRevision(
           request.params.id!,
           request.params.revisionId!,
           request.context.userId,
-        ),
+          fieldReader(request),
+        );
+        return { ...restored, fields: await pages.fieldsOf(restored.id) };
+      },
     },
 
     // --- policies --------------------------------------------------------------
@@ -368,15 +415,17 @@ export function contentController(services: ContentServices): ModuleController {
         const { body } = request;
         refusePageStatus(body);
         acceptOnly(body, PAGE_FIELDS);
-        return toPageDto(
+        return onePage(
           await pages.create(
             {
               title: String(body.title ?? ''),
               body: body.body === undefined ? undefined : String(body.body),
               handle: body.handle === undefined ? undefined : String(body.handle),
               templateSuffix: cleanTemplateSuffix(body.templateSuffix),
+              fields: fieldValuesFrom(body.fields),
             },
             request.context.userId,
+            fieldReader(request),
           ),
         );
       },
@@ -402,8 +451,10 @@ export function contentController(services: ContentServices): ModuleController {
                 ? undefined
                 : cleanTemplateSuffix(body.templateSuffix),
             createRedirect: yesNo(body, 'createRedirect'),
+            fields: fieldValuesFrom(body.fields),
           },
           request.context.userId,
+          fieldReader(request),
         );
 
         /**
@@ -413,7 +464,7 @@ export function contentController(services: ContentServices): ModuleController {
          * succeeded and the page is safe. What the merchant needs is to know
          * their embed is gone, not to have the edit refused.
          */
-        return { ...toPageDto(saved), removedFromBody: saved.removedFromBody ?? [] };
+        return { ...(await onePage(saved)), removedFromBody: saved.removedFromBody ?? [] };
       },
     },
     {
@@ -460,11 +511,13 @@ export function contentController(services: ContentServices): ModuleController {
             'content.pageStatus.invalid',
           );
         }
-        return toPageDto(
+        return onePage(
           await pages.setStatus(request.params.id!, expectedVersion(request), status),
         );
       },
     },
+
+    ...customFieldRoutes(services),
 
     // --- content types ---------------------------------------------------------
     {
@@ -486,8 +539,9 @@ export function contentController(services: ContentServices): ModuleController {
             type: String(body.type ?? ''),
             name: String(body.name ?? ''),
             description: (body.description ?? null) as string | null,
-            fields: (body.fields ?? []) as never,
+            fields: entryFieldsFrom(body.fields ?? []),
             displayNameKey: (body.displayNameKey ?? null) as string | null,
+            settings: settingsFrom(body.settings),
           }),
         );
       },
@@ -502,10 +556,22 @@ export function contentController(services: ContentServices): ModuleController {
           await metaobjects.updateDefinition(request.params.id!, expectedVersion(request), {
             name: body.name === undefined ? undefined : String(body.name),
             description: body.description as string | null | undefined,
-            fields: body.fields as never,
+            fields: body.fields === undefined ? undefined : entryFieldsFrom(body.fields),
             displayNameKey: body.displayNameKey as string | null | undefined,
+            settings: settingsFrom(body.settings),
           }),
         );
+      },
+    },
+    {
+      /** `entries` is how many the person was told would go with it. */
+      method: 'DELETE',
+      path: '/metaobject-definitions/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        const seen = request.query.get('entries');
+        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        return { deleted: true };
       },
     },
     {
@@ -515,13 +581,16 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.read',
       handle: async (request) => {
-        const { definition, entries } = await metaobjects.listEntries(
+        const { definition, entries, total } = await metaobjects.listEntries(
           request.params.id!,
           parseListQuery(request.query),
         );
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
+          pageInfo: entries.pageInfo,
+          /** Of the whole type, whatever the list was narrowed to. */
+          total,
         };
       },
     },
@@ -533,7 +602,16 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.read',
       handle: async (request) => {
         const { definition, entry } = await metaobjects.getEntry(request.params.id!);
-        return { definition: toDefinitionDto(definition), entry: toEntryDto(definition, entry) };
+        const pointed = entryReferences(definition, entry.values);
+        const files = fieldReader(request).canSeeFiles
+          ? await Promise.all([...new Set(pointed.files)].map((id) => fileLabel(id)))
+          : [];
+        return {
+          definition: toDefinitionDto(definition),
+          entry: toEntryDto(definition, entry),
+          entries: await metaobjects.labels([...new Set(pointed.entries)]),
+          files: files.filter((file) => file !== null),
+        };
       },
     },
     {
@@ -547,9 +625,20 @@ export function contentController(services: ContentServices): ModuleController {
         const entry = await metaobjects.createEntry({
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
-          values: (body.values ?? {}) as Record<string, unknown>,
-        });
+          values: fieldValuesFrom(body.values, 'values') ?? {},
+          ...(await visibilityOf(request)),
+        }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
+      },
+    },
+    {
+      /** Asked before an entry is taken down, because everything here loses it. */
+      method: 'GET',
+      path: '/metaobjects/:id/usage',
+      permission: 'content.read',
+      handle: async (request) => {
+        const { entry } = await metaobjects.getEntry(request.params.id!);
+        return (await entryUsage(entry.id)).filter((use) => use.id !== entry.id);
       },
     },
     {
@@ -560,13 +649,24 @@ export function contentController(services: ContentServices): ModuleController {
       handle: async (request) => {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
-          values: body.values as Record<string, unknown> | undefined,
-          status:
-            body.status === 'published' ? 'published' : body.status === 'draft' ? 'draft' : undefined,
-        });
+          values: fieldValuesFrom(body.values, 'values'),
+          ...(await visibilityOf(request)),
+        }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
+    {
+      method: 'DELETE',
+      path: '/metaobjects/:id',
+      permission: 'content.manage',
+      handle: async (request) => {
+        await metaobjects.deleteEntry(request.params.id!);
+        return { deleted: true };
+      },
+    },
+    ...entryIndexRoutes(services),
+    ...entryHistoryRoutes(services),
+    ...entryImportRoutes(services),
   ]);
 }
 

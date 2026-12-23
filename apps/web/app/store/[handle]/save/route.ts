@@ -11,8 +11,8 @@
 
 import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
-import { createEntry, saveEntry } from '../../../actions/content';
 import { savePageRecord, savePost, saveTranslations } from '../../../actions/content-admin';
+import { saveEntryForm } from '../../../actions/custom-fields';
 import { savePolicy, savePolicyTranslations } from '../../../actions/policies';
 
 const saves = () => ({
@@ -20,8 +20,7 @@ const saves = () => ({
   page: savePageRecord,
   policy: savePolicy,
   policyTranslations: savePolicyTranslations,
-  createEntry,
-  entry: saveEntry,
+  entryForm: (_handle: string, ...rest: Parameters<typeof saveEntryForm>) => saveEntryForm(...rest),
   translations: (_handle: string, ...rest: Parameters<typeof saveTranslations>) => saveTranslations(...rest),
 });
 export type LongSaves = ReturnType<typeof saves>;

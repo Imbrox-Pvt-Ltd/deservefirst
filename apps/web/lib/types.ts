@@ -6,6 +6,8 @@
  * Layer: web/lib.
  */
 
+import type { ContentTypeSettings, CustomFieldType } from '@deservefirst/contracts';
+
 export interface ApiResponse<T> {
   readonly data: T | null;
   readonly meta: {
@@ -496,6 +498,10 @@ export interface PageDto {
   /** When it will publish itself, if a moment was promised. */
   readonly scheduledAt?: string | null;
   readonly version: number;
+  /** The store's own fields, by `namespace.key`. Absent on the list. */
+  readonly fields?: Readonly<Record<string, unknown>>;
+  /** After a restore: fields that kept what they hold now. */
+  readonly fieldsKept?: readonly string[];
   /**
    * Where this page can be read on the live storefront, when it is published
    * and the platform knows the store's host. Built by the API — the admin has
@@ -505,16 +511,14 @@ export interface PageDto {
   readonly previewUrl?: string | null;
 }
 
-export type MetaobjectFieldType =
-  | 'single_line_text' | 'multi_line_text' | 'rich_text' | 'integer' | 'decimal'
-  | 'boolean' | 'date' | 'url' | 'file_reference' | 'metaobject_reference';
-
 export interface MetaobjectFieldDto {
   readonly key: string;
   readonly name: string;
-  readonly type: MetaobjectFieldType;
+  readonly type: CustomFieldType;
   readonly required: boolean;
   readonly description: string | null;
+  /** The content type an entry field takes its entries from. */
+  readonly contentTypeId?: string | null;
 }
 
 export interface MetaobjectDefinitionDto {
@@ -525,6 +529,8 @@ export interface MetaobjectDefinitionDto {
   readonly fields: readonly MetaobjectFieldDto[];
   /** The field whose value names an entry in lists. */
   readonly displayNameKey: string | null;
+  readonly hiddenFields: readonly MetaobjectFieldDto[];
+  readonly settings: ContentTypeSettings;
   readonly version: number;
 }
 
@@ -534,6 +540,8 @@ export interface MetaobjectEntryDto {
   readonly handle: string;
   readonly values: Readonly<Record<string, unknown>>;
   readonly status: 'draft' | 'published';
+  readonly publishedAt: string | null;
+  readonly templateSuffix: string | null;
   /** Resolved server-side: the naming rule belongs with the definition. */
   readonly displayName: string;
   readonly version: number;

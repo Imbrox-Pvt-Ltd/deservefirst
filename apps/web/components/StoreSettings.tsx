@@ -35,7 +35,7 @@ import { StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
-import { CustomDataSettings } from './CustomDataSettings';
+import { CustomDataSettings, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
@@ -93,7 +93,8 @@ export interface StoreSettingsProps {
   readonly locations: readonly LocationSettingsDto[];
   /** From the store profile's own list, so both screens offer the same set. */
   readonly countries: readonly { value: string; label: string }[];
-  readonly definitionCount: number;
+  /** Read only for its own section. */
+  readonly customData?: CustomData;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
   readonly platformHost: string;
@@ -165,7 +166,7 @@ export function StoreSettings({
   storeId,
   locations,
   countries,
-  definitionCount,
+  customData,
   domains,
   platformHost,
   storeDomain,
@@ -301,8 +302,8 @@ export function StoreSettings({
         />
       ) : null}
 
-      {section === 'custom_data' ? (
-        <CustomDataSettings handle={handle} definitionCount={definitionCount} />
+      {section === 'custom_data' && customData ? (
+        <CustomDataSettings handle={handle} data={customData} />
       ) : null}
 
       {section === 'policies' ? (

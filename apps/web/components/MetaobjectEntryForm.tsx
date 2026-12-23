@@ -12,65 +12,78 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, Modal, Page, Text, useTranslate } from '@deservefirst/ui';
 
-import { saveEntry, type ActionResult } from '../app/actions/content';
+import { deleteEntry } from '../app/actions/content-types';
+import { saveEntryForm } from '../app/actions/custom-fields';
+import type { ContentRights } from '../lib/content-admin';
+import { attempt } from '../lib/content-attempt';
+import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
 import { saveLongText } from '../lib/save-long-text';
-import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
+import type { FileUsageDto } from '../lib/media';
+import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
+import { ConfirmDelete } from './content/ConfirmDelete';
+import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
+import { FieldInput } from './custom-fields/FieldInput';
+import { UsageList } from './FileParts';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
-import { useFormWork } from './platform/use-form-work';
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
   /** Absent when creating. */
   readonly entry?: MetaobjectEntryDto;
+  /** What this person may do. The API refuses again, whatever this says. */
+  readonly rights: ContentRights;
+  /** What points at this entry. Null when it could not be read. */
+  readonly usedIn?: readonly FileUsageDto[] | null;
+  /** Names for the entries and files it points at. */
+  readonly entries?: readonly EntryChoice[];
+  readonly files?: readonly FileChoice[];
 }
 
-export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEntryFormProps) {
+const byId = <T extends { readonly id: string }>(list: readonly T[]) => new Map(list.map((item) => [item.id, item]));
+const NONE: readonly never[] = [];
+
+export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn = null, entries = NONE, files = NONE }: MetaobjectEntryFormProps) {
   const router = useRouter();
   const go = useGuardedPush();
-  const stored = Object.fromEntries(
-    definition.fields.map((field) => [field.key, entry?.values[field.key] ?? defaultFor(field)]),
-  );
-  const [values, setValues] = useState<Record<string, unknown>>(stored);
-  useUnsavedChanges(
-    definition.fields.some((field) => (values[field.key] ?? '') !== (stored[field.key] ?? '')),
-  );
-  const [error, setError] = useState<string | null>(null);
+  const stored = useMemo(() => fieldForm(entry?.values), [entry]);
+  const [values, setValues] = useState<FieldValues>(stored);
+  const [picked, setPicked] = useState<{ entries: readonly EntryChoice[]; files: readonly FileChoice[] }>({ entries: [], files: [] });
+  const entryNames = useMemo(() => byId([...entries, ...picked.entries]), [entries, picked]);
+  const fileNames = useMemo(() => byId([...files, ...picked.files]), [files, picked]);
+  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(stored));
   const t = useTranslate();
-  const [conflict, setConflict] = useState(false);
-  const [pending, startTransition] = useFormWork(setError);
+  const refusalText = useRefusalText();
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [takingDown, setTakingDown] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const backPath = `/store/${handle}/content/metaobjects/${definition.id}`;
 
+  const target = entry ? { id: entry.id, version: entry.version } : null;
   const submit = () =>
     startTransition(async () => {
-      const result: ActionResult<MetaobjectEntryDto> = entry
-        ? await saveLongText(handle, 'entry', definition.id, entry.id, entry.version, { values })
-        : await saveLongText(handle, 'createEntry', definition.id, values);
-
-      if (result.ok) {
-        setError(null);
-        setConflict(false);
-        router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
-        router.refresh();
-        return;
-      }
-      setError(result.reason ? t(result.reason, result.params) : (result.error ?? t('state.saveFailed')));
-      setConflict(Boolean(result.conflict));
+      const result = await attempt(() =>
+        saveLongText(handle, 'entryForm', target, target ? { values } : { definitionId: definition.id, values }),
+      );
+      setRefusal(result.ok ? null : result);
+      if (!result.ok) return;
+      router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
+      router.refresh();
     });
 
   const toggleStatus = () =>
-    entry &&
     startTransition(async () => {
-      const result = await saveEntry(handle, definition.id, entry.id, entry.version, {
-        status: entry.status === 'published' ? 'draft' : 'published',
-      });
+      const result = await attempt(() =>
+        saveEntryForm(target, { status: entry?.status === 'published' ? 'draft' : 'published' }),
+      );
+      setRefusal(result.ok ? null : result);
       if (result.ok) router.refresh();
-      else setError(result.error ?? t('state.saveFailed'));
     });
 
   return (
@@ -84,21 +97,25 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         ) : undefined
       }
       backAction={{ content: definition.name, onAction: () => go(backPath) }}
-      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, onAction: submit }}
+      primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, disabled: !rights.manage, onAction: submit }}
       secondaryActions={
         entry
-          ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: toggleStatus }]
+          ? [
+              ...(rights.publish ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: entry.status === 'published' && usedIn?.length !== 0 ? () => setTakingDown(true) : toggleStatus }] : []),
+              ...(rights.manage ? [{ content: t('metaobject.entry.delete'), onAction: () => setDeleting(true) }] : []),
+            ]
           : []
       }
     >
       <BlockStack gap="400">
-        {error ? (
+        {rights.manage ? null : <ReadOnlyNote />}
+        {refusal ? (
           <Banner
-            tone={conflict ? 'warning' : 'critical'}
-            title={conflict ? t('banner.metaobject.conflict') : t('state.saveFailed')}
+            tone={refusal.conflict ? 'warning' : 'critical'}
+            title={refusal.conflict ? t('banner.metaobject.conflict') : t('state.saveFailed')}
           >
-            <Text as="p">{error}</Text>
-            {conflict ? (
+            <Text as="p">{refusalText(refusal)}</Text>
+            {refusal.conflict ? (
               <Box paddingBlockStart="200">
                 <Button onClick={() => router.refresh()}>{t('page.reload')}</Button>
               </Box>
@@ -112,89 +129,77 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
               {definition.fields.map((field) => (
                 <FieldInput
                   key={field.key}
-                  field={field}
+                  handle={handle}
+                  field={{
+                    ...field,
+                    name: field.required ? t('field.required', { label: field.name }) : field.name,
+                    contentTypeId: field.contentTypeId ?? null,
+                  }}
                   value={values[field.key]}
-                  disabled={pending}
-                  onChange={(value) =>
-                    setValues((current) => ({ ...current, [field.key]: value }))
+                  entries={entryNames}
+                  files={fileNames}
+                  disabled={pending || !rights.manage}
+                  error={refusal?.field === `values.${field.key}` && !refusal.conflict ? refusalText(refusal) : undefined}
+                  onPicked={({ entry: chosen, file }) =>
+                    setPicked((current) => ({
+                      entries: chosen ? [...current.entries, chosen] : current.entries,
+                      files: file ? [...current.files, file] : current.files,
+                    }))
                   }
+                  onChange={(value) => setValues((current) => withField(current, field.key, value))}
                 />
               ))}
             </BlockStack>
           </Box>
         </Card>
+
+        {entry ? (
+          <Card>
+            <Box padding="400">
+              <BlockStack gap="200">
+                <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
+                {usedIn === null ? (
+                  <Text as="p">{t('metaobject.used.unread')}</Text>
+                ) : usedIn.length === 0 ? (
+                  <Text as="p">{t('files.used.nowhere')}</Text>
+                ) : (
+                  <UsageList handle={handle} usedIn={usedIn} />
+                )}
+              </BlockStack>
+            </Box>
+          </Card>
+        ) : null}
       </BlockStack>
+
+      <Modal
+        open={takingDown}
+        title={t('metaobject.takeDown.title')}
+        onClose={() => setTakingDown(false)}
+        primaryAction={{
+          content: t('metaobject.entry.unpublish'),
+          onAction: () => {
+            setTakingDown(false);
+            toggleStatus();
+          },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setTakingDown(false) }}
+      >
+        <BlockStack gap="200">
+          <Text as="p">{t(usedIn === null ? 'metaobject.takeDown.unknown' : 'metaobject.takeDown.body')}</Text>
+          {usedIn ? <UsageList handle={handle} usedIn={usedIn} /> : null}
+        </BlockStack>
+      </Modal>
+
+      {entry ? (
+        <ConfirmDelete
+          open={deleting}
+          title={t('metaobject.entry.delete.title')}
+          body={t('metaobject.entry.delete.body')}
+          run={() => deleteEntry(entry.id)}
+          onClose={() => setDeleting(false)}
+          onDone={() => router.push(backPath)}
+        />
+      ) : null}
     </Page>
   );
-}
-
-function FieldInput({
-  field,
-  value,
-  disabled,
-  onChange,
-}: {
-  field: MetaobjectFieldDto;
-  value: unknown;
-  disabled: boolean;
-  onChange: (value: unknown) => void;
-}) {
-  const t = useTranslate();
-  const label = field.required ? t('field.required', { label: field.name }) : field.name;
-  const help = field.description ?? undefined;
-
-  if (field.type === 'boolean') {
-    return (
-      <Checkbox
-        label={label}
-        helpText={help}
-        checked={value === true}
-        disabled={disabled}
-        onChange={onChange}
-      />
-    );
-  }
-
-  if (field.type === 'multi_line_text' || field.type === 'rich_text') {
-    return (
-      <TextField
-        label={label}
-        helpText={help}
-        value={String(value ?? '')}
-        multiline={6}
-        autoComplete="off"
-        disabled={disabled}
-        onChange={onChange}
-      />
-    );
-  }
-
-  const numeric = field.type === 'integer' || field.type === 'decimal';
-
-  return (
-    <TextField
-      label={label}
-      helpText={help}
-      type={numeric ? 'number' : field.type === 'date' ? 'date' : 'text'}
-      value={String(value ?? '')}
-      autoComplete="off"
-      disabled={disabled}
-      onChange={(next) => {
-        // Numbers cross the wire as numbers: the API validates integer and
-        // decimal by type, so sending "12" as a string fails validation with a
-        // message about the value not being a number, which reads as nonsense
-        // next to a field showing 12.
-        if (!numeric) return onChange(next);
-        if (next.trim() === '') return onChange(null);
-        const parsed = Number(next);
-        onChange(Number.isNaN(parsed) ? next : parsed);
-      }}
-    />
-  );
-}
-
-/** An empty value of the right shape, so the first render is not "undefined". */
-function defaultFor(field: MetaobjectFieldDto): unknown {
-  if (field.type === 'boolean') return false;
-  return '';
 }

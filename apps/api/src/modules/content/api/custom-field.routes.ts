@@ -1,0 +1,128 @@
+/**
+ * Content · api/custom-field.routes.ts
+ * The fields a store defines for its posts, pages and blogs.
+ *
+ * Reading them needs no more than reading content does, because the editors
+ * show them to everybody who opens one. Changing them is the content-type
+ * permission: a field is structure, and structure outlives the post it was
+ * thought of for.
+ * Layer: api.
+ */
+
+import {
+  type CustomFieldType,
+  DEFAULT_FIELD_NAMESPACE,
+  fieldKeyFrom,
+  FIELD_OWNERS,
+  isFieldOwner,
+  type FieldOwner,
+} from '@deservefirst/contracts';
+
+import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
+import type { CustomFieldService, MetaobjectService, RecordFields } from '../application';
+import { ContentInvariantError } from '../domain';
+import { acceptOnly, fieldReader } from './accept';
+import { yesNo } from './blog.routes';
+
+function ownerFrom(value: unknown): FieldOwner {
+  if (isFieldOwner(value)) return value;
+  throw new ContentInvariantError('owner', `must be one of ${FIELD_OWNERS.join(', ')}`, 'customField.error.owner');
+}
+
+const words = (value: unknown): string => (value === undefined || value === null ? '' : String(value));
+
+export interface CustomFieldRouteServices {
+  readonly customFields: CustomFieldService;
+  readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
+  readonly metaobjects: MetaobjectService;
+}
+
+export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefinition[] {
+  const { customFields: fields, metaobjects } = services;
+
+  /** Everything a form needs to draw the fields: what they are, hold and point at. */
+  const form = async (request: RouteRequest) => {
+    const owner = ownerFrom(request.params.owner);
+    const own = services.recordFields[owner];
+    const values = request.params.id ? await own.read(request.params.id) : {};
+    return {
+      definitions: await fields.list(owner),
+      values,
+      ...(await own.labels(values, fieldReader(request))),
+    };
+  };
+
+  const versionOf = (request: RouteRequest) => Number(request.body.version ?? -1);
+  return [
+    { method: 'GET', path: '/custom-fields/:owner', permission: 'content.read', handle: form },
+    { method: 'GET', path: '/custom-fields/:owner/:id', permission: 'content.read', handle: form },
+    {
+      /** Entries of one content type to choose from. `?search=` narrows by name. */
+      method: 'GET',
+      path: '/metaobject-definitions/:id/choices',
+      permission: 'content.read',
+      handle: async (request) =>
+        metaobjects.choices(request.params.id!, request.query.get('search') ?? ''),
+    },
+    {
+      method: 'GET',
+      path: '/field-definitions',
+      permission: 'content.read',
+      handle: async (request) => {
+        const owner = request.query.get('owner');
+        return fields.list(owner === null ? undefined : ownerFrom(owner));
+      },
+    },
+    {
+      method: 'GET',
+      path: '/field-definitions/:id',
+      permission: 'content.read',
+      handle: async (request) => fields.get(request.params.id!),
+    },
+    {
+      /** Without a key, the name makes one. Visible to themes unless told otherwise. */
+      method: 'POST',
+      path: '/field-definitions',
+      permission: 'content.definitions.manage',
+      status: 201,
+      handle: async (request) => {
+        const { body } = request;
+        acceptOnly(body, ['owner', 'namespace', 'key', 'name', 'description', 'type', 'contentTypeId', 'onStorefront']);
+        const name = words(body.name);
+        return fields.create({
+          owner: ownerFrom(body.owner),
+          namespace: words(body.namespace) || DEFAULT_FIELD_NAMESPACE,
+          key: words(body.key) || fieldKeyFrom(name),
+          name,
+          description: words(body.description) || null,
+          type: words(body.type) as CustomFieldType,
+          contentTypeId: words(body.contentTypeId) || null,
+          onStorefront: yesNo(body, 'onStorefront') ?? true,
+        });
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/field-definitions/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        const { body } = request;
+        acceptOnly(body, ['version', 'name', 'description', 'onStorefront']);
+        return fields.update(request.params.id!, versionOf(request), {
+          name: body.name === undefined ? undefined : words(body.name),
+          description: body.description === undefined ? undefined : words(body.description) || null,
+          onStorefront: yesNo(body, 'onStorefront'),
+        });
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/field-definitions/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        await fields.delete(request.params.id!);
+        return { deleted: true };
+      },
+    },
+  ];
+}

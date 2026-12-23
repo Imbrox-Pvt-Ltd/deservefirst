@@ -7,10 +7,13 @@
  * Layer: web/lib (server).
  */
 
+import type { FieldOwner } from '@deservefirst/contracts';
+
 import { apiFetch } from './api';
 import {
   contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor,
 } from './content-admin';
+import type { FieldFormData } from './custom-field-form';
 import { screenSession } from './store-clock';
 
 async function orElse<T>(path: string, fallback: T): Promise<T> {
@@ -39,6 +42,10 @@ export async function staffAuthors(): Promise<readonly PostAuthor[]> {
   const all = await orElse<readonly PostAuthor[]>('/content/blog_posts/authors', []);
   return all.filter((author) => author.authorUserId !== null);
 }
+
+/** The store's own fields for one record, or for a new one. Null when they cannot be read. */
+export const customFields = (owner: FieldOwner, id?: string) =>
+  orElse<FieldFormData | null>(`/content/custom-fields/${owner}${id ? `/${id}` : ''}`, null);
 
 export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tags', []);
 

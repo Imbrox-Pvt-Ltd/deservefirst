@@ -148,5 +148,10 @@
     "total": "Total",
     "update": "Mettre à jour le panier",
     "checkout": "Passer la commande"
+  },
+  "custom_field": {
+    "yes": "Oui",
+    "no": "Non",
+    "empty": "Ce champ personnalisé est vide ici, ou les visiteurs ne peuvent pas le voir. Rien ne s’affiche sur votre site."
   }
 }

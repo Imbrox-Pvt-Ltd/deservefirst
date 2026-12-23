@@ -48,11 +48,14 @@ export function previewScript(input: {
   readonly preview: ThemePreview;
   readonly nonce: string | null;
   readonly sectionIdPrefix: string;
+  /** The editor says when the page shows less than the theme asked for. */
+  readonly referencesCut?: boolean;
 }): string {
   const settings = JSON.stringify({
     query: previewQuery(input.preview),
     design: input.preview.designMode,
     prefix: input.sectionIdPrefix,
+    cut: input.referencesCut ?? false,
   }).replace(/</g, '\\u003c');
 
   return `<script${input.nonce ? ` nonce="${input.nonce}"` : ''} data-theme-preview>(${browserSide.toString()})(${settings});</script>`;
@@ -75,6 +78,7 @@ function browserSide(settings: {
   query: Record<string, string>;
   design: boolean;
   prefix: string;
+  cut: boolean;
 }): void {
   const keep = (link: any): void => {
     if (link.origin !== location.origin) return;
@@ -149,5 +153,5 @@ function browserSide(settings: {
   const before = sessionStorage.getItem(place);
   if (before) window.scrollTo(0, Number(before));
   window.addEventListener('pagehide', () => sessionStorage.setItem(place, String(window.scrollY)));
-  window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname }, '*');
+  window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut }, '*');
 }

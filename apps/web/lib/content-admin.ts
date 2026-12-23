@@ -9,6 +9,8 @@
 
 import { instantFromStoreTime, storeTimeFrom, type ContentToShow, stripTags } from '@deservefirst/contracts';
 
+import type { FieldValues } from './custom-field-form';
+
 export interface PostImage {
   readonly fileId: string;
   readonly url: string;
@@ -39,6 +41,10 @@ export interface PostRecord {
   readonly updatedAt?: string | null;
   readonly previewUrl?: string | null;
   readonly removedFromBody?: readonly string[];
+  /** The store's own fields, by `namespace.key`. */
+  readonly fields?: FieldValues;
+  /** After a restore: fields that kept what they hold now. */
+  readonly fieldsKept?: readonly string[];
 }
 
 export interface BlogRecord {
@@ -49,6 +55,7 @@ export interface BlogRecord {
   readonly templateSuffix: string | null;
   readonly seo: Listing;
   readonly version: number;
+  readonly fields?: FieldValues;
 }
 
 export interface PostAuthor {
@@ -166,6 +173,7 @@ export interface SavedRevision {
   readonly authorName: string | null;
   readonly reason: 'saved' | 'restored';
   readonly restoredFromVersion: number | null;
+  readonly fields?: FieldValues;
   readonly createdAt: string;
 }
 

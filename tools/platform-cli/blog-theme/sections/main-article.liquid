@@ -38,6 +38,8 @@
     {%- endif %}
   {%- when 'share' %}
     <div class="article__share" {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: article.title %}</div>
+  {%- when 'custom_field' %}
+    {% render 'custom-field', metafields: article.metafields, block: block %}
   {%- endcase %}
   {%- endfor %}
 </article>
@@ -58,7 +60,11 @@
     { "type": "image", "name": "t:blocks.image", "limit": 1 },
     { "type": "content", "name": "t:blocks.content", "limit": 1 },
     { "type": "tags", "name": "t:blocks.tags", "limit": 1 },
-    { "type": "share", "name": "t:blocks.share", "limit": 1 }
+    { "type": "share", "name": "t:blocks.share", "limit": 1 },
+    { "type": "custom_field", "name": "t:blocks.custom_field", "settings": [
+      { "type": "text", "id": "field", "label": "t:settings.custom_field", "info": "t:settings.custom_field_info" },
+      { "type": "text", "id": "heading", "label": "t:settings.heading" }
+    ] }
   ]
 }
 {% endschema %}

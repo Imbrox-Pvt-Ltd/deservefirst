@@ -38,7 +38,7 @@ import {
   publishMoment,
   type Blog,
 } from '../domain';
-import { acceptOnly } from './accept';
+import { acceptOnly, fieldReader, fieldValuesFrom } from './accept';
 
 export interface BlogServices {
   readonly blogPosts: BlogPostService;
@@ -84,6 +84,7 @@ const toPostDto = (post: BlogPostRecord) => ({
   status: post.status,
   publishedAt: iso(post.publishedAt),
   templateSuffix: post.templateSuffix ?? null,
+  ...(post.fields === undefined ? {} : { fields: post.fields }),
   seo: { title: post.seo.title, description: post.seo.description },
   ...(post.commentsCount === undefined ? {} : { commentsCount: post.commentsCount }),
   version: post.version,
@@ -104,9 +105,10 @@ const toBlogDto = (blog: Blog, seo: { title: string | null; description: string 
   updatedAt: iso(blog.updatedAt),
 });
 
-const actorOf = (request: RouteRequest): Actor => ({
+export const actorOf = (request: RouteRequest): Actor => ({
   userId: request.context.userId,
   canPublish: request.context.permissions.includes('content.publish'),
+  ...fieldReader(request),
 });
 
 /** Undefined stays undefined (leave alone); null stays null (clear). */
@@ -117,9 +119,9 @@ const text = (value: unknown): string | undefined =>
 
 const POST_FIELDS = [
   'blogId', 'title', 'handle', 'body', 'excerpt', 'author', 'authorName', 'authorUserId', 'tags',
-  'image', 'status', 'publishedAt', 'templateSuffix', 'seo',
+  'image', 'status', 'publishedAt', 'templateSuffix', 'seo', 'fields',
 ];
-const BLOG_FIELDS = ['title', 'handle', 'commentPolicy', 'templateSuffix', 'seo'];
+const BLOG_FIELDS = ['title', 'handle', 'commentPolicy', 'templateSuffix', 'seo', 'fields'];
 
 function listingFrom(value: unknown): BlogInput['seo'] {
   if (value === undefined) return undefined;
@@ -190,6 +192,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
             ),
       templateSuffix: textOr(body.templateSuffix),
       seo: listingFrom(body.seo),
+      fields: fieldValuesFrom(body.fields),
       createRedirect: yesNo(body, 'createRedirect'),
     };
   };
@@ -205,12 +208,14 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
           : commentPolicyFrom(request.body.commentPolicy),
       templateSuffix: textOr(request.body.templateSuffix),
       seo: listingFrom(request.body.seo),
+      fields: fieldValuesFrom(request.body.fields),
       createRedirect: yesNo(request.body, 'createRedirect'),
       createPostRedirects: yesNo(request.body, 'createPostRedirects'),
     };
   };
 
   const blogDto = async (blog: Blog) => toBlogDto(blog, await blogs.seoFor(blog.id));
+  const oneBlog = async (blog: Blog) => ({ ...(await blogDto(blog)), fields: await blogs.fieldsOf(blog.id) });
 
   /** A post's screen also needs somewhere to look at it, when there is one. */
   const postDetail = async (request: RouteRequest) => {
@@ -374,14 +379,14 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       method: 'POST',
       path: '/blog_posts/:id/revisions/:revisionId/restore',
       permission: 'content.manage',
-      handle: async (request) =>
-        toPostDto(
-          await blogPosts.restoreRevision(
-            request.params.id!,
-            request.params.revisionId!,
-            actorOf(request),
-          ),
-        ),
+      handle: async (request) => {
+        const restored = await blogPosts.restoreRevision(
+          request.params.id!,
+          request.params.revisionId!,
+          actorOf(request),
+        );
+        return { ...toPostDto(restored), fieldsKept: restored.fieldsKept };
+      },
     },
     /**
      * The whole search listing (**B42-003**). The fallback description is the
@@ -431,7 +436,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       method: 'GET',
       path: '/blogs/:id',
       permission: 'content.read',
-      handle: async (request) => blogDto(await blogs.get(request.params.id!)),
+      handle: async (request) => oneBlog(await blogs.get(request.params.id!)),
     },
     {
       method: 'POST',
@@ -440,7 +445,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       status: 201,
       handle: async (request) => {
         const input = blogInput(request);
-        return blogDto(await blogs.create({ ...input, title: input.title ?? '' }));
+        return oneBlog(await blogs.create({ ...input, title: input.title ?? '' }, fieldReader(request)));
       },
     },
     {
@@ -448,11 +453,12 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       path: '/blogs/:id',
       permission: 'content.manage',
       handle: async (request) =>
-        blogDto(
+        oneBlog(
           await blogs.update(
             request.params.id!,
             versionOf(request),
             blogInput(request, ['version', 'createRedirect', 'createPostRedirects']),
+            fieldReader(request),
           ),
         ),
     },

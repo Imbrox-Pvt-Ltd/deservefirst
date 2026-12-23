@@ -67,3 +67,6 @@ export type { ThemeGlobalFacts } from './theme-global';
 export { openPreview, signPreview } from './preview-token';
 export * from './editor-documents';
 export * from './render-guard';
+export { FOLLOWED_REFERENCES, followReferences, referenceBudget } from './followed-references';
+export { safeUrl } from './safe-url';
+export * from './content-types';
