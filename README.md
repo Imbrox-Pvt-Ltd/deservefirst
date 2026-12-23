@@ -110,6 +110,7 @@ pnpm typecheck                   # the same typecheck `ci` runs, on its own
 pnpm ci                          # build · typecheck · fitness · test, exactly as CI runs
 pnpm platform routes             # every composed route, and who owns it
 pnpm platform module:new <name>  # scaffold a module to the Standard
+pnpm platform doctor             # is this server ready for other people? See docs/LAUNCH.md
 pnpm platform doctor <name>      # validate one module
 ```
 
