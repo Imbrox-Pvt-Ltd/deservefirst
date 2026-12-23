@@ -10,8 +10,9 @@
 
 import { PlatformModules } from '../../../components/PlatformModules';
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
-import { apiFetch, refusal } from '../../../lib/api';
+import { refusal } from '../../../lib/api';
 import { isReleaseState } from '../../../lib/module-release';
+import { moduleStates } from '../../../lib/module-states';
 import type { PlatformModuleStateDto } from '../../../lib/types';
 
 export default async function PlatformModulesPage({
@@ -20,9 +21,9 @@ export default async function PlatformModulesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { query, state } = await searchParams;
-  let modules: PlatformModuleStateDto[];
+  let modules: readonly PlatformModuleStateDto[];
   try {
-    modules = (await apiFetch<PlatformModuleStateDto[]>('/platform/module-states')).data;
+    modules = await moduleStates();
   } catch (error) {
     return (
       <PlatformLoadError

@@ -3376,6 +3376,71 @@ export const EN: Catalogue = {
   'platform.leave.body': 'Your changes to this page have not been saved.',
   'platform.leave.stay': 'Keep editing',
   'platform.leave.confirm': 'Leave without saving',
+  // What an operator calls each module. English repeats the manifest; a test holds them equal.
+  'platform.moduleName.platform': 'Platform',
+  'platform.moduleAbout.platform':
+    'Module availability and layered settings — the controls an operator uses.',
+  'platform.moduleName.apps': 'Apps',
+  'platform.moduleAbout.apps':
+    'Third-party apps, their installations, and the tokens they call with.',
+  'platform.moduleName.auth': 'Identity',
+  'platform.moduleAbout.auth':
+    'Users, organizations, business entities, stores, memberships and roles.',
+  'platform.moduleName.billing': 'App billing',
+  'platform.moduleAbout.billing':
+    'How third-party apps charge merchants through the platform.',
+  'platform.moduleName.functions': 'Functions',
+  'platform.moduleAbout.functions':
+    'Third-party WebAssembly running on a sandboxed tier (§22.3).',
+  'platform.moduleName.storefront': 'Online store',
+  'platform.moduleAbout.storefront':
+    'The public storefront: themes, templates and the URLs customers arrive on.',
+  'platform.moduleName.ads': 'App ads',
+  'platform.moduleAbout.ads':
+    'Requests from partners to promote their apps, and the platform’s answer.',
+  'platform.moduleName.catalog': 'Catalog',
+  'platform.moduleAbout.catalog':
+    'Products, variants and collections for a store.',
+  'platform.moduleName.catalogs': 'Catalogs',
+  'platform.moduleAbout.catalogs':
+    'What a partner offers: sets of products packaged for the merchants they work with.',
+  'platform.moduleName.checkout': 'Checkout',
+  'platform.moduleAbout.checkout':
+    'The last step between a basket and an order: address, delivery, payment.',
+  'platform.moduleName.content': 'Content',
+  'platform.moduleAbout.content':
+    'Pages and merchant-defined content types.',
+  'platform.moduleName.customers': 'Customers',
+  'platform.moduleAbout.customers':
+    'Shoppers, their consent state, addresses and segments.',
+  'platform.moduleName.delivery': 'Delivery',
+  'platform.moduleAbout.delivery':
+    'How things get to a customer: the rates a merchant sets and the carriers that quote them.',
+  'platform.moduleName.developer': 'Developer',
+  'platform.moduleAbout.developer':
+    'What a builder does: the apps they build and the catalogs they publish.',
+  'platform.moduleName.discounts': 'Discounts',
+  'platform.moduleAbout.discounts':
+    'Codes a shopper types at checkout, and what comes off the basket.',
+  'platform.moduleName.distribution': 'Distribution',
+  'platform.moduleAbout.distribution':
+    'What a partner sells: referrals they put forward, themes they list, and what they are paid.',
+  'platform.moduleName.files': 'Files',
+  'platform.moduleAbout.files':
+    'The media library: what a merchant has uploaded, and where it is stored.',
+  'platform.moduleName.giftCards': 'Gift cards',
+  'platform.moduleAbout.giftCards':
+    'Balances a shop has already been paid for, spent down at checkout.',
+  'platform.moduleName.inventory': 'Inventory',
+  'platform.moduleAbout.inventory':
+    'Locations, stock levels, purchase orders and transfers.',
+  'platform.moduleName.orders': 'Requests',
+  'platform.moduleAbout.orders':
+    'Requests for quote: what a buyer asked for, and what the merchant offered.',
+  'platform.moduleName.payments': 'Payments',
+  'platform.moduleAbout.payments':
+    'Payment providers a merchant installs, and the sessions that move money through them.',
+
   'platform.modules.subtitle': 'Who each module is released to.',
   'platform.modules.warning':
     'A release set here overrides each store’s own setting. A store cannot turn on a module it has not been given.',

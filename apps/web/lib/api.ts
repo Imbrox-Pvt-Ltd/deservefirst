@@ -8,9 +8,8 @@
 
 import { cookies, headers } from 'next/headers';
 
-import { EN, FR, createTranslator } from '@deservefirst/ui';
-
 import { withReadRetry } from './read-retry';
+import { translatorFor } from './server-translate';
 import type { ApiResponse } from './types';
 import { UnreachableError, answerOf, browserLocale } from './unreachable';
 
@@ -116,7 +115,7 @@ export async function apiFetch<T>(
 /** In the browser's language: whose session this is, is what could not be asked. */
 async function unreachableText(): Promise<string> {
   const accepted = await headers().then((entries) => entries.get('accept-language'), () => null);
-  return createTranslator({ en: EN, fr: FR }, browserLocale(accepted))('error.unreachable');
+  return translatorFor(browserLocale(accepted))('error.unreachable');
 }
 
 /** Passes the caller's URL search params straight through — list state is the URL. */

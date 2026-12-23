@@ -5,15 +5,14 @@
  */
 
 import { PlatformSearch, type ModuleMatches } from '../../../components/platform/PlatformSearch';
-import { apiFetch, refusal } from '../../../lib/api';
+import { refusal } from '../../../lib/api';
 import { filterModules } from '../../../lib/module-release';
-import type { PlatformModuleStateDto } from '../../../lib/types';
+import { moduleStates } from '../../../lib/module-states';
 import { findPlatformStores } from '../../actions/platform-modules';
 
 async function matchingModules(query: string): Promise<ModuleMatches> {
   try {
-    const { data } = await apiFetch<PlatformModuleStateDto[]>('/platform/module-states');
-    return { ok: true, modules: filterModules(data, query, null) };
+    return { ok: true, modules: filterModules(await moduleStates(), query, null) };
   } catch (error) {
     return { ok: false, error: refusal(error) };
   }

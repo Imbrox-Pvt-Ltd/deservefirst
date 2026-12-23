@@ -9,7 +9,9 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../components/ErrorState';
 import { PlatformStoreDetail } from '../../../../components/platform/PlatformStoreDetail';
 import { apiFetch, isNotFound, refusal } from '../../../../lib/api';
+import { inOperatorsWords } from '../../../../lib/module-names';
 import { formatMoment, type PlatformStoreDetailDto } from '../../../../lib/platform-tenancy';
+import { translatorFor } from '../../../../lib/server-translate';
 import { currentSession } from '../../../../lib/stores';
 import { formatMerchantDate } from '../../../format-merchant-date';
 
@@ -26,6 +28,7 @@ export default async function PlatformStorePage({ params }: { params: Promise<{ 
         canManage={session?.permissions.includes('platform.stores.manage') ?? false}
         store={{
           ...data,
+          modules: inOperatorsWords(data.modules, translatorFor(locale)),
           createdAt: formatMerchantDate(data.createdAt, locale) ?? '',
           history: data.history.map((entry) => ({ ...entry, at: formatMoment(entry.at, locale) })),
         }}

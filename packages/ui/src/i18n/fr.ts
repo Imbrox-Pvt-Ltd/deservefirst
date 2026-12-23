@@ -3164,6 +3164,71 @@ export const FR: Catalogue = {
   'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
+  // Le nom de chaque module pour l’opérateur. Par identifiant, sans toucher aux manifestes.
+  'platform.moduleName.platform': 'Plateforme',
+  'platform.moduleAbout.platform':
+    'La disponibilité des modules et les réglages par niveau : les commandes de l’opérateur.',
+  'platform.moduleName.apps': 'Applications',
+  'platform.moduleAbout.apps':
+    'Les applications tierces, leurs installations et les jetons qu’elles utilisent.',
+  'platform.moduleName.auth': 'Identité',
+  'platform.moduleAbout.auth':
+    'Les utilisateurs, organisations, entités juridiques, boutiques, appartenances et rôles.',
+  'platform.moduleName.billing': 'Facturation des applications',
+  'platform.moduleAbout.billing':
+    'Comment les applications tierces facturent les marchands par l’intermédiaire de la plateforme.',
+  'platform.moduleName.functions': 'Fonctions',
+  'platform.moduleAbout.functions':
+    'Du WebAssembly tiers, exécuté dans un environnement isolé.',
+  'platform.moduleName.storefront': 'Boutique en ligne',
+  'platform.moduleAbout.storefront':
+    'Le site public : les thèmes, les modèles et les adresses où arrivent les visiteurs.',
+  'platform.moduleName.ads': 'Publicité des applications',
+  'platform.moduleAbout.ads':
+    'Les demandes des partenaires pour promouvoir leurs applications, et la réponse de la plateforme.',
+  'platform.moduleName.catalog': 'Produits',
+  'platform.moduleAbout.catalog':
+    'Les produits, variantes et collections d’une boutique.',
+  'platform.moduleName.catalogs': 'Catalogues partenaires',
+  'platform.moduleAbout.catalogs':
+    'Ce que propose un partenaire : des ensembles de produits préparés pour les marchands avec lesquels il travaille.',
+  'platform.moduleName.checkout': 'Paiement de la commande',
+  'platform.moduleAbout.checkout':
+    'La dernière étape entre le panier et la commande : adresse, livraison, paiement.',
+  'platform.moduleName.content': 'Contenu',
+  'platform.moduleAbout.content':
+    'Les pages et les types de contenu définis par le marchand.',
+  'platform.moduleName.customers': 'Clients',
+  'platform.moduleAbout.customers':
+    'Les acheteurs, leurs consentements, leurs adresses et les segments.',
+  'platform.moduleName.delivery': 'Livraison',
+  'platform.moduleAbout.delivery':
+    'Comment les articles arrivent chez le client : les tarifs du marchand et les transporteurs qui les chiffrent.',
+  'platform.moduleName.developer': 'Développeur',
+  'platform.moduleAbout.developer':
+    'Ce que fait un développeur : les applications qu’il crée et les catalogues qu’il publie.',
+  'platform.moduleName.discounts': 'Réductions',
+  'platform.moduleAbout.discounts':
+    'Les codes saisis au moment de payer, et ce qu’ils retirent du panier.',
+  'platform.moduleName.distribution': 'Distribution',
+  'platform.moduleAbout.distribution':
+    'Ce que vend un partenaire : ses recommandations, ses thèmes et ce qui lui est versé.',
+  'platform.moduleName.files': 'Fichiers',
+  'platform.moduleAbout.files':
+    'La médiathèque : ce que le marchand a importé, et où c’est conservé.',
+  'platform.moduleName.giftCards': 'Cartes-cadeaux',
+  'platform.moduleAbout.giftCards':
+    'Des soldes déjà payés à la boutique, utilisés au moment de payer.',
+  'platform.moduleName.inventory': 'Stocks',
+  'platform.moduleAbout.inventory':
+    'Les emplacements, niveaux de stock, bons de commande et transferts.',
+  'platform.moduleName.orders': 'Demandes',
+  'platform.moduleAbout.orders':
+    'Les demandes de devis : ce que l’acheteur a demandé et ce que le marchand a proposé.',
+  'platform.moduleName.payments': 'Paiements',
+  'platform.moduleAbout.payments':
+    'Les prestataires de paiement installés par le marchand, et les sessions qui font circuler l’argent.',
+
   'platform.modules.subtitle': 'À qui chaque module est ouvert.',
   'platform.modules.warning':
     'La diffusion choisie ici l’emporte sur le réglage de chaque boutique. Une boutique ne peut pas activer un module qui ne lui a pas été ouvert.',
