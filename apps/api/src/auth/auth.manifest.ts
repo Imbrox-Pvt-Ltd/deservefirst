@@ -154,6 +154,7 @@ const IDENTITY_TOOLKIT = {
 export const authManifest: ModuleManifest = {
   id: 'auth',
   version: '0.1.0',
+  initialRelease: 'public',
   label: 'Identity',
   description: 'Users, organizations, business entities, stores, memberships and roles.',
 

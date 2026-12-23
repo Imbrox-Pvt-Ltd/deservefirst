@@ -24,6 +24,7 @@ const STOREFRONT_TOOLKIT = {
 export const storefrontManifest: ModuleManifest = {
   id: 'storefront',
   version: '0.1.0',
+  initialRelease: 'public',
   label: 'Online store',
   description: 'The public storefront: themes, templates and the URLs customers arrive on.',
 

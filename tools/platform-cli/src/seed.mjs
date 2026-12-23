@@ -19,6 +19,8 @@ import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 
+import { manifestsOf } from './manifests.mjs';
+
 const require = createRequire(import.meta.url);
 
 /**
@@ -235,6 +237,37 @@ const REQUESTS = [
   ['declined', 'Powder Co', 'buyer@powder.test', [['p-wax', 'Selling Plans Ski Wax', 500, 999]], 950],
 ];
 
+/**
+ * Releases every module, so development has the whole product to work on.
+ *
+ * A module nobody released is off, commerce included. That is the release
+ * setup, and `DF_SEED_RELEASE=cms` seeds it: the rows written here are taken
+ * away and none are added. Neither one touches a decision an operator made.
+ */
+async function seedModuleReleases(root, executor) {
+  if (process.env.DF_SEED_RELEASE === 'cms') {
+    await executor.query("DELETE FROM `platform_module_states` WHERE `id` LIKE 'seed-release-%'", []);
+    return 0;
+  }
+
+  const waiting = manifestsOf(root).filter((manifest) => manifest.initialRelease !== 'public');
+  let released = 0;
+  for (const { id } of waiting) {
+    const decided = await executor.query(
+      'SELECT `id` FROM `platform_module_states` WHERE `handle` = ?',
+      [id],
+    );
+    if (decided.length > 0) continue;
+    await executor.query(
+      `INSERT INTO platform_module_states (id, handle, module_id, enabled, release_state, reason, version)
+       VALUES (?,?,?,1,'public','Development seed.',1)`,
+      [`seed-release-${id}`, id, id],
+    );
+    released += 1;
+  }
+  return released;
+}
+
 export async function seed(root, options = {}) {
   const dist = join(root, 'apps/api/dist');
   const { createMysqlPool, MysqlExecutor } = require(join(dist, 'core/database/mysql-executor.js'));
@@ -296,6 +329,8 @@ export async function seed(root, options = {}) {
     const base = { organizationId: SEED.org, type: 'live', status: 'active', defaultLocale: 'en-US', timeZone: 'UTC', featurePreviews: ['extended-variants'], createdAt: now };
     await identity.createStore({ ...base, id: SEED.storeA, handle: STORE_HANDLES[SEED.storeA], name: 'Acme US', businessEntityId: SEED.entityUs, baseCurrency: 'USD' });
     await identity.createStore({ ...base, id: SEED.storeB, handle: STORE_HANDLES[SEED.storeB], name: 'Acme India', businessEntityId: SEED.entityIn, baseCurrency: 'INR' });
+
+    const modulesReleased = await seedModuleReleases(root, executor);
 
     /**
      * A storefront, which is two rows and a directory.
@@ -640,6 +675,7 @@ export async function seed(root, options = {}) {
       requests,
       themes,
       domains,
+      'modules released': modulesReleased,
       /**
        * Reported, not merely done.
        *

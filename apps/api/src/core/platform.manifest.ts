@@ -35,6 +35,7 @@ const OPERATOR_TOOLKIT = {
 export const platformManifest: ModuleManifest = {
   id: 'platform',
   version: '1.0.0',
+  initialRelease: 'public',
   label: 'Platform',
   description: 'Module availability and layered settings — the controls an operator uses.',
   // `permissions` was missing while three were already declared below. Nothing

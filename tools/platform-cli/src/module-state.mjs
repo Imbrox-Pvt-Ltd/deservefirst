@@ -11,18 +11,20 @@
 
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { manifestsOf } from './manifests.mjs';
 
 const require = createRequire(import.meta.url);
 
-/** Module ids the build actually contains, so a typo cannot be recorded. */
-function knownModules(root) {
-  const ids = ['platform', 'auth'];
-  const modulesDir = join(root, 'apps/api/dist/modules');
-  if (existsSync(modulesDir)) ids.push(...readdirSync(modulesDir));
-  return ids;
-}
+/**
+ * Module ids the build actually contains, so a typo cannot be recorded.
+ *
+ * From the manifests rather than the modules directory: the online store, apps
+ * and billing live beside that directory, and could not be switched from here.
+ */
+const knownModules = (root) => manifestsOf(root).map((manifest) => manifest.id);
 
 export async function setModuleState(root, { moduleId, enabled, reason, storeHandle, url }) {
   const distCore = join(root, 'apps/api/dist/core');
@@ -89,14 +91,14 @@ export async function listModuleStates(root, { url } = {}) {
     );
     const decided = new Map(rows.map((row) => [row.handle, row]));
 
-    // A module with no row has had no decision made about it, which resolves to
-    // available — shown as "default on" rather than silently omitted.
-    return knownModules(root).map((moduleId) => {
+    // A module with no row has had no decision made about it, and is what its
+    // manifest starts it as.
+    return manifestsOf(root).map(({ id: moduleId, initialRelease }) => {
       const row = decided.get(moduleId);
       return {
         moduleId,
         // `selected` is on for some stores, so it is not reported as disabled.
-        enabled: row ? Boolean(row.enabled) || row.release_state === 'selected' : true,
+        enabled: row ? Boolean(row.enabled) || row.release_state === 'selected' : initialRelease === 'public',
         decided: Boolean(row),
         reason: row?.reason ?? null,
       };

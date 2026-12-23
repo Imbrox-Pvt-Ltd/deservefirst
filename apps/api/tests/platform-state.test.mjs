@@ -37,12 +37,13 @@ beforeEach(() => {
     dialect: mysqlDialect,
     cache: new CacheService(new MemoryCacheStore()),
     known: () => KNOWN,
+    initial: () => 'public',
   });
 });
 
 // --- module availability: the platform is absolute ---------------------------
 
-test('a module with no decision recorded is available', async () => {
+test('a module that starts public is available before anybody decides', async () => {
   assert.equal(await modules.isEnabledPlatformWide('catalog'), true);
   assert.equal(await modules.isEnabledForStore(STORE, 'catalog'), true);
 });

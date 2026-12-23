@@ -392,6 +392,7 @@ test('a module a store does not have delivers nothing, and its neighbour does', 
 
 test('without apps, a store’s own endpoint still hears and an app’s does not', async () => {
   const { service, subs } = harness(undefined, async (_store, id) => id !== 'apps');
+  subs.set('sub-1', subscription({ appId: null }));
   subs.set('sub-app', subscription({ id: 'sub-app', appId: 'app-1' }));
   const count = await service.enqueue({
     storeId: 'store-1', moduleId: 'catalog', eventId: 'e', eventType: 'catalog.product.published',

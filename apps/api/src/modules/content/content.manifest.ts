@@ -26,6 +26,7 @@ import {
 export const contentManifest: ModuleManifest = {
   id: 'content',
   version: '0.1.0',
+  initialRelease: 'public',
   label: 'Content',
   description: 'Pages and merchant-defined content types.',
 

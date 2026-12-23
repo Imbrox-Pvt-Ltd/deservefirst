@@ -94,7 +94,7 @@ export class WebhookDeliveryService {
     const subject = (input.payload ?? {}) as { appId?: string | null };
     const listening = (await this.options.subscriptions.listening(input.storeId, input.eventType))
       .filter(isListening)
-      .filter((subscription) => !subscription.appId || appsAvailable)
+      .filter((subscription) => subscription.appId === null || appsAvailable)
       .filter((subscription) => deliversTo(subscription, subject));
 
     const body = webhookBody({

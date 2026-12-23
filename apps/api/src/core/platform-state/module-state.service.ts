@@ -16,9 +16,12 @@
  * A store's toggle only narrows what the platform already permits (§5.2). The
  * asymmetry is deliberate: "on" is a request, "off" is a guarantee.
  *
- * An absent row means "no decision recorded", which resolves to public. A newly
- * deployed module is available unless somebody says otherwise — the alternative
- * makes every release a scavenger hunt for the toggle that turns it on.
+ * An absent row means nobody has decided, and then the module's own manifest
+ * answers: `public` for what the platform and a plain website need, `off` for
+ * everything else, including a module nobody here has heard of. Deploying code
+ * and giving it to every store are two decisions, and this is the second one.
+ * The operator's list says which modules are still waiting for it, so a release
+ * is something to look up and not a scavenger hunt.
  *
  * Both levels are cached, because every authorised request asks. The caches are
  * dropped on write, never left to expire.
@@ -59,6 +62,8 @@ export interface ModuleStateOptions {
   readonly cache: CacheService;
   /** Modules the registry actually loaded, so an unknown id is not silently "on". */
   readonly known: () => readonly string[];
+  /** What a module is before anybody decided, from its manifest. Absent is `off`. */
+  readonly initial?: (moduleId: string) => ReleaseState | undefined;
   /** The modules one module cannot work without, from its manifest. */
   readonly requires?: (moduleId: string) => readonly string[];
 }
@@ -66,6 +71,8 @@ export interface ModuleStateOptions {
 export interface ModuleRelease {
   readonly moduleId: string;
   readonly releaseState: ReleaseState;
+  /** False while the state is only the module's starting one. */
+  readonly decided: boolean;
   /** Why it is in this state — or, when `switchable` is false, why it cannot leave it. */
   readonly reason: string | null;
   /** Stores on the allow-list, whatever the state — it survives a switch. */
@@ -230,7 +237,7 @@ export class ModuleStateService {
    * it. Whether a PARTICULAR store has it is `isEnabledForStore`.
    */
   async isEnabledPlatformWide(moduleId: string): Promise<boolean> {
-    return ((await this.platformStates()).get(moduleId)?.state ?? 'public') !== 'off';
+    return this.stateIn(await this.platformStates(), moduleId) !== 'off';
   }
 
   async isEnabledForStore(storeId: StoreId, moduleId: string): Promise<boolean> {
@@ -240,13 +247,19 @@ export class ModuleStateService {
   /** The full answer, including which level said no — support needs to know. */
   async availability(storeId: StoreId, moduleId: string): Promise<ModuleAvailability> {
     // The platform's decision is checked first and cannot be overridden below.
-    const platform = (await this.platformStates()).get(moduleId);
-    if (platform?.state === 'off') {
-      return { available: false, blockedBy: 'platform', reason: platform.reason ?? NO_REASON };
+    const states = await this.platformStates();
+    const state = this.stateIn(states, moduleId);
+    if (state === 'off') {
+      const decision = states.get(moduleId);
+      return {
+        available: false,
+        blockedBy: 'platform',
+        reason: decision ? (decision.reason ?? NO_REASON) : 'Not released yet.',
+      };
     }
 
     const store = await this.storeAccess(storeId);
-    if (platform?.state === 'selected' && !store.granted.includes(moduleId)) {
+    if (state === 'selected' && !store.granted.includes(moduleId)) {
       return {
         available: false,
         blockedBy: 'platform',
@@ -282,17 +295,21 @@ export class ModuleStateService {
     const [states, counts] = await Promise.all([this.platformStates(), this.storeCounts()]);
 
     return this.options.known().map((moduleId) => {
-      const { state, reason } = states.get(moduleId) ?? { state: 'public' as const, reason: null };
+      const decided = states.has(moduleId);
+      const state = this.stateIn(states, moduleId);
+      const recorded = states.get(moduleId)?.reason ?? null;
+      const reason = state === 'off' && decided ? (recorded ?? NO_REASON) : recorded;
       return {
         moduleId,
         releaseState: state,
-        reason: notSwitchableBecause(moduleId) ?? (state === 'off' ? (reason ?? NO_REASON) : reason),
+        decided,
+        reason: notSwitchableBecause(moduleId) ?? reason,
         storeCount: counts.get(moduleId) ?? 0,
         switchable: isSwitchable(moduleId),
         dependsOn: this.requires(moduleId),
         requiredBy: this.requiredBy(moduleId),
         enabled: state !== 'off',
-        disabledReason: state === 'off' ? (reason ?? NO_REASON) : null,
+        disabledReason: state === 'off' ? reason : null,
       };
     });
   }
@@ -599,6 +616,11 @@ export class ModuleStateService {
     await this.options.cache.invalidateTags([storeCacheTag(storeId)]);
   }
 
+  /** The recorded state, or the one the module starts in. */
+  private stateIn(states: ReadonlyMap<string, PlatformState>, moduleId: string): ReleaseState {
+    return states.get(moduleId)?.state ?? this.options.initial?.(moduleId) ?? 'off';
+  }
+
   // --- rules ----------------------------------------------------------------
 
   private assertKnown(moduleId: string): void {
@@ -706,7 +728,7 @@ export class ModuleStateService {
       stores.set(row.module_id, (stores.get(row.module_id) ?? new Set()).add(row.store_id));
     }
     return {
-      of: (id) => ({ state: states.get(id)?.state ?? 'public', stores: stores.get(id) ?? new Set() }),
+      of: (id) => ({ state: this.stateIn(states, id), stores: stores.get(id) ?? new Set() }),
       reasonOf: (id) => states.get(id)?.reason ?? null,
     };
   }

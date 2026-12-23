@@ -21,7 +21,7 @@ import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { makeExecutor } from './memory-executor.mjs';
 
 const REQUIRES = { orders: ['catalog', 'auth', 'core'], storefront: ['catalog', 'content'] };
-const KNOWN = ['platform', 'auth', 'catalog', 'content', 'orders', 'storefront', 'ads'];
+const KNOWN = ['platform', 'auth', 'catalog', 'content', 'orders', 'storefront', 'ads', 'gift-cards'];
 
 let executor;
 let modules;
@@ -35,6 +35,8 @@ beforeEach(() => {
     cache: new CacheService(new MemoryCacheStore()),
     known: () => KNOWN,
     requires: (id) => REQUIRES[id] ?? [],
+    // `gift-cards` declares nothing, like a module that has just been deployed.
+    initial: (id) => (KNOWN.slice(0, 7).includes(id) ? 'public' : undefined),
   });
 });
 
@@ -83,7 +85,29 @@ describe('who has a module', () => {
     const byId = await modules.availableModules('s1');
     assert.equal(byId.has('ads'), true);
     assert.equal(byId.has('orders'), false);
-    assert.equal(byId.has('content'), true, 'no row still means public');
+  });
+
+  test('a module nobody decided about is what it declares, and off when it declares nothing', async () => {
+    const listed = async (id) => (await modules.platformOverview()).find((m) => m.moduleId === id);
+    assert.equal(await modules.isEnabledForStore('s1', 'gift-cards'), false);
+    assert.equal(await modules.isEnabledForStore('s1', 'never-heard-of-it'), false);
+    const waiting = await listed('gift-cards');
+    assert.deepEqual([waiting.releaseState, waiting.decided, waiting.disabledReason], ['off', false, null]);
+    assert.deepEqual([(await listed('content')).releaseState, (await listed('content')).decided], ['public', false]);
+
+    await modules.setReleaseState('gift-cards', 'public');
+    assert.equal(await modules.isEnabledForStore('s1', 'gift-cards'), true);
+    assert.equal((await listed('gift-cards')).decided, true);
+  });
+
+  test('selected, off, selected again: the same stores', async () => {
+    await releaseTo('ads', 's1');
+    await modules.setReleaseState('ads', 'off', { reason: 'Incident' });
+    await modules.setReleaseState('ads', 'selected');
+    assert.deepEqual(
+      [await modules.isEnabledForStore('s1', 'ads'), await modules.isEnabledForStore('s2', 'ads')],
+      [true, false],
+    );
   });
 
   test('a state this code cannot read is off, not public', async () => {
@@ -150,7 +174,7 @@ describe('the caches', () => {
 
   test('a storefront page asking about six modules costs three reads cold and none warm', async () => {
     const page = () =>
-      Promise.all(KNOWN.slice(1).map((id) => modules.isEnabledForStore('s2', id)));
+      Promise.all(KNOWN.slice(1, 7).map((id) => modules.isEnabledForStore('s2', id)));
     assert.equal((await page()).length, 6);
     assert.equal(executor.reads.length, 3);
     for (let request = 0; request < 20; request += 1) await page();

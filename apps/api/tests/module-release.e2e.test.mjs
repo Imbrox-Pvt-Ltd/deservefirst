@@ -103,7 +103,7 @@ suite('a module release over HTTP', () => {
   test('the list has the shape the operator screen is built on', async () => {
     const orders = (await states()).find((entry) => entry.moduleId === 'orders');
     assert.deepEqual(Object.keys(orders).sort(), [
-      'dependsOn', 'description', 'disabledReason', 'enabled', 'label', 'moduleId',
+      'decided', 'dependsOn', 'description', 'disabledReason', 'enabled', 'label', 'moduleId',
       'reason', 'releaseState', 'requiredBy', 'storeCount', 'switchable',
     ]);
     assert.deepEqual(orders.dependsOn, ['auth', 'catalog', 'customers']);

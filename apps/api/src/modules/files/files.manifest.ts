@@ -79,6 +79,7 @@ const fileResource: ResourceDefinition = {
 export const filesManifest: ModuleManifest = {
   id: 'files',
   version: '0.1.0',
+  initialRelease: 'public',
   label: 'Files',
   description: 'The media library: what a merchant has uploaded, and where it is stored.',
 

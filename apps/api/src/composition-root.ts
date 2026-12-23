@@ -638,6 +638,7 @@ export async function bootstrap(): Promise<Platform> {
     dialect,
     cache,
     known: () => registry.all().map((entry) => entry.manifest.id),
+    initial: (moduleId) => registry.get(moduleId)?.manifest.initialRelease,
     requires: (moduleId) =>
       (registry.get(moduleId)?.manifest.dependsOn ?? [])
         .filter((dependency) => dependency.type === 'required')
