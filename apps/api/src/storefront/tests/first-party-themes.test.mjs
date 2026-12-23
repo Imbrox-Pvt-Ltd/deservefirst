@@ -98,3 +98,15 @@ test('a menu in the footer has the heading a merchant typed, or none', async () 
   const titled = await siteOn(own, { options: { linklists } }).get('/');
   assert.match(titled.html, /<h2>Read more<\/h2>/);
 });
+
+test('a comment that is too long is told so, in both languages', async () => {
+  const { post } = siteOn('blog-theme');
+  const send = (path, body) =>
+    post(path, { form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': body });
+  const long = await send('/blogs/news/december-15/comments', 'x'.repeat(5001));
+  assert.equal(long.status, 422);
+  assert.match(long.html, /Comment: Use 5000 characters or fewer\./);
+  assert.doesNotMatch(long.html, /Write a message/);
+  assert.match((await send('/blogs/news/december-15/comments', '')).html, /Comment: Write a comment before posting\./);
+  assert.match((await send('/fr/blogs/news/december-15/comments', 'x'.repeat(5001))).html, /Commentaire\s: Utilisez 5000 caractères au maximum\./);
+});

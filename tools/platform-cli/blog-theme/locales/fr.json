@@ -109,7 +109,8 @@
     "errors": {
       "email": "Saisissez une adresse e-mail valide.",
       "author": "Saisissez votre nom.",
-      "body": "Rédigez un message."
+      "body": "Rédigez un message.",
+      "in_field": "{{ field }} : {{ message }}"
     },
     "contact": {
       "submit": "Envoyer le message",
