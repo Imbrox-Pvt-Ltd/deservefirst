@@ -24,7 +24,15 @@
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { Query } from '../../core/query';
-import { reconcileSystemRoles, type DeclaredPermission, type RoleSnapshot } from '../domain';
+import { isStoreGrantable, type PermissionDeclaration } from '@deservefirst/contracts';
+
+import {
+  presetHandle,
+  reconcileSystemRoles,
+  STORE_ADMINISTRATOR,
+  type DeclaredPermission,
+  type RoleSnapshot,
+} from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -64,15 +72,36 @@ export async function syncSystemRoles(
     .whereNull('deleted_at')
     .get();
 
-  const snapshots: RoleSnapshot[] = rows.map((row) => ({
+  const snapshotOf = (row: Row): RoleSnapshot => ({
     id: String(row.id),
     name: String(row.name ?? ''),
     category: row.category === null || row.category === undefined ? null : String(row.category),
     system: row.system === 1 || row.system === true,
     permissions: parseList(row.permissions),
-  }));
+  });
 
-  const changes = reconcileSystemRoles(snapshots, declared);
+  /**
+   * The ready-made administrator of one store promises everything a store has,
+   * so it follows the modules too, for as long as nobody has edited it: an
+   * edited role is the organisation's own, and its first version is the only
+   * one that is not.
+   */
+  const administrators = await table()
+    .select('id', 'name', 'category', 'system', 'permissions')
+    .where('handle', presetHandle(STORE_ADMINISTRATOR))
+    .where('version', 1)
+    .whereNull('deleted_at')
+    .get();
+
+  const changes = [
+    ...reconcileSystemRoles(rows.map(snapshotOf), declared),
+    ...reconcileSystemRoles(
+      administrators.map((row) => ({ ...snapshotOf(row), category: 'store', system: true })),
+      declared
+        .filter((entry) => isStoreGrantable(entry as PermissionDeclaration))
+        .map(({ key }) => ({ key, categories: ['store'] })),
+    ),
+  ];
   if (changes.length === 0) return { rolesUpdated: 0, permissionsGranted: [] };
 
   const granted = new Set<string>();

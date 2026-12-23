@@ -258,10 +258,13 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
 
   /**
    * The store keeps no owner column. Whoever holds it without having been
-   * invited is the person it was created for, and the earliest wins.
+   * invited is the person it was created for, and the earliest wins. When that
+   * person has left, or came back by invitation, whoever holds the built-in
+   * role over the whole organisation answers for it.
    */
   private async ownerOf(storeId: string): Promise<PlatformStoreRecord['owner']> {
-    const row = await this.from('memberships', 'm')
+    const seats = () =>
+      this.from('memberships', 'm')
       .select(
         as(col('u.id'), 'id'),
         as(col('u.email'), 'email'),
@@ -271,12 +274,27 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
       .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
       .where('m.store_id', storeId)
       .where('m.status', 'active')
-      .whereNull('m.invited_by')
       .whereNull('m.deleted_at')
       .whereNull('u.deleted_at')
       .orderBy('m.created_at')
-      .orderBy('m.id')
-      .first();
+      .orderBy('m.id');
+    const row =
+      (await seats().whereNull('m.invited_by').first()) ??
+      (await seats()
+        .join(
+          'role_assignments',
+          and(
+            compare(col('ra.user_id'), '=', col('m.user_id')),
+            compare(col('ra.organization_id'), '=', col('m.organization_id')),
+          ),
+          'ra',
+        )
+        .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+        .whereNull('ra.store_id')
+        .where('r.system', 1)
+        .where('r.category', 'organization')
+        .whereNull('r.deleted_at')
+        .first());
     return row ? { id: String(row.id), email: String(row.email), name: personName(row) } : null;
   }
 

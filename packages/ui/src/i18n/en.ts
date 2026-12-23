@@ -1478,10 +1478,14 @@ export const EN: Catalogue = {
   'organization.invitations.role': 'Can act as',
   'organization.invitations.send': 'Send invitation',
   'organization.invitations.sent.body':
-    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the invitation is withdrawn.',
+    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the list below says so and you can correct it.',
   'organization.invitations.cannot': 'Your seat cannot invite people.',
   'organization.invitations.invited': 'Invited',
   'organization.invitations.withdrawn': 'Withdrawn',
+  'organization.invitations.undelivered': 'Not delivered',
+  'organization.invitations.undelivered.body':
+    'The email came back from {email}, so nobody was invited. Check the address and send it again.',
+  'organization.invitations.correct': 'Correct and send again',
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
@@ -2449,11 +2453,15 @@ export const EN: Catalogue = {
   'staff.role.blog-author':
     'Blog author',
   'staff.role.blog-author.help':
-    'Writes and edits pages and posts, and adds images. Cannot publish, or decide on comments.',
+    'Writes and edits drafts of pages and posts, and adds images. Cannot publish, change anything already on the site, or decide on comments.',
   'staff.role.content-editor':
     'Content editor',
   'staff.role.content-editor.help':
-    'Everything a blog author can do, and publishes and moderates comments.',
+    'Everything a blog author can do, and publishes, edits what is on the site, including menus, blogs and policies, and decides on comments.',
+  'staff.role.store-administrator':
+    'Store administrator',
+  'staff.role.store-administrator.help':
+    'Runs the chosen stores: content, design, settings, apps and their people. Has no say over the organization, its other stores or its billing.',
   'staff.error.lastOwner':
     'That person is the only owner of the organization. Make somebody else an owner first.',
   'staff.error.lastAdministrator':
@@ -2789,12 +2797,8 @@ export const EN: Catalogue = {
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
   'team.add.title': 'Add someone',
-  'team.add.help':
-    'Their role here applies in every client store, up to whatever each merchant granted the agency — never beyond it.',
-  'team.add.action': 'Add',
-  'team.field.userId': 'User ID',
-  'team.field.userId.help': 'They need an account already.',
   'team.field.role': 'Role',
+  'team.add.help': 'Adding people to a partner account is not available yet.',
   // `EntityList` rendered a boolean column as `Yes` / `No` in every locale.
   'common.yes': 'Yes',
   'common.no': 'No',
@@ -3479,9 +3483,11 @@ export const EN: Catalogue = {
   'platform.storeStatus.paused': 'Suspended',
   'platform.storeStatus.closed': 'Closed',
   'platform.userStatus.active': 'Active',
+  'platform.userStatus.invited': 'Invited',
   'platform.userStatus.suspended': 'Suspended',
   'platform.userStatus.closed': 'Closed',
   'platform.membershipStatus.pending': 'Invited',
+  'platform.membershipStatus.undelivered': 'Invitation not delivered',
   'platform.membershipStatus.revoked': 'Removed',
   'platform.domainStatus.verified': 'Verified',
   'platform.domainStatus.pending': 'Pending',
@@ -4051,6 +4057,8 @@ export const EN: Catalogue = {
     'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
   'content.live.file':
     'This file is shown on your site, so only somebody who may publish can change or delete it.',
+  'files.delete.kept':
+    'Files that will be kept: {count}',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':

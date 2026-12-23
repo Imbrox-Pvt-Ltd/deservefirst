@@ -292,7 +292,7 @@ export function succession(input: {
 }
 
 /**
- * Ready-made roles, for the two jobs a blog has.
+ * Ready-made roles, for the two jobs a blog has and for running one store.
  *
  * Templates, not system roles: a system role is topped up with every
  * permission of its category at boot, and an author who gained `orders.refund`
@@ -302,7 +302,8 @@ export function succession(input: {
 export const READY_MADE_ROLES: readonly {
   readonly preset: string;
   readonly name: string;
-  readonly permissions: readonly string[];
+  /** `store`: everything one store can be run with, and nothing of the organisation's own. */
+  readonly permissions: readonly string[] | 'store';
 }[] = [
   {
     preset: 'blog-author',
@@ -321,7 +322,11 @@ export const READY_MADE_ROLES: readonly {
       'files.write',
     ],
   },
+  { preset: 'store-administrator', name: 'Store administrator', permissions: 'store' },
 ];
+
+/** Given to somebody who runs one store. Kept in step with the modules; see `system-role-sync`. */
+export const STORE_ADMINISTRATOR = 'store-administrator';
 
 export const presetHandle = (preset: string): string => `preset:${preset}`;
 

@@ -11,7 +11,7 @@ import type { Connection } from '@deservefirst/contracts';
 import type { ApiResponse } from './types';
 
 export type PlatformStoreStatus = 'active' | 'paused' | 'closed';
-export type PlatformUserStatus = 'active' | 'suspended' | 'closed';
+export type PlatformUserStatus = 'active' | 'invited' | 'suspended' | 'closed';
 
 export interface PlatformStoreDto {
   readonly id: string;

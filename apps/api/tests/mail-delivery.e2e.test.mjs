@@ -136,7 +136,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     assert.equal((await statusOf(email)).status, 'pending');
   });
 
-  test('an invitation arrives and can be accepted; a refused address withdraws it', async () => {
+  test('an invitation arrives and can be accepted; a refused address is said, and can be corrected', async () => {
     const { body } = await call('/auth/login', { email: 'dev@acme.test' });
     const signedIn = await call('/auth/login', { rid: body.data.rid, email: 'dev@acme.test', password: PASSWORD });
     const switched = await call('/auth/switch-store', { storeId: 'seed-store-us' }, signedIn.cookie);
@@ -154,12 +154,36 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     const refused = mine('gone');
     smtp.on = { rcpt: '550 5.1.1 no such user' };
     assert.equal((await call('/auth/organization/invitations', { email: refused, ...access }, cookie)).status, 201);
-    await until('withdrawn', async () => {
-      const { invitations } = await staff();
-      return invitations.find((entry) => entry.email === refused)?.status === 'revoked';
-    });
+    const listed = async (address) => (await staff()).invitations.filter((entry) => entry.email === address);
+    const back = await until('undelivered', async () =>
+      (await listed(refused)).find((entry) => entry.status === 'undelivered'));
+    assert.equal(back.rolePreset, 'blog-author', 'what was meant is kept');
     smtp.on = {};
-    assert.equal((await call('/auth/organization/invitations', { email: refused, ...access }, cookie)).status, 201, 'and it can be tried again');
+
+    // Only the address is sent: the access is the one chosen the first time.
+    const corrected = mine('right');
+    const resend = (to, who = cookie) =>
+      call(`/auth/organization/invitations/${back.membershipId}/resend`, { email: to }, who);
+    assert.equal((await resend('not an address')).status, 422);
+    const author = await call('/auth/login', { email });
+    const guest = await call('/auth/login', { rid: author.body.data.rid, email, password: PASSWORD });
+    assert.equal((await resend(corrected, guest.cookie)).status, 403, 'a writer cannot');
+    assert.equal((await resend(corrected)).status, 201);
+    assert.deepEqual(await listed(refused), [], 'the address that failed is no longer listed');
+    const again = linkIn(await mailTo(corrected), '/invitation');
+    assert.equal((await call('/auth/invitations/accept', { token: again, password: PASSWORD })).status, 200);
+    const joined = (await staff()).people.find((person) => person.email === corrected);
+    assert.deepEqual(joined.stores.map((store) => [store.id, store.roles[0].preset]), [['seed-store-us', 'blog-author']]);
+    assert.equal((await resend(corrected)).body.errors[0].reason, 'staff.error.notWaiting');
+
+    // The same address again is the other way to put it right.
+    const full = mine('full');
+    smtp.on = { rcpt: '550 5.1.1 no such user' };
+    await call('/auth/organization/invitations', { email: full, ...access }, cookie);
+    await until('undelivered', async () => (await listed(full))[0]?.status === 'undelivered');
+    smtp.on = {};
+    assert.equal((await call('/auth/organization/invitations', { email: full, ...access }, cookie)).status, 201);
+    assert.deepEqual((await listed(full)).map((entry) => entry.status), ['pending']);
   });
 
   test('an operator, and nobody else, reads what became of each email, without what it said', async () => {

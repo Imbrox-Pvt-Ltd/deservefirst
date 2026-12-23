@@ -401,7 +401,8 @@ test('deleting and exporting need more than reading, and no ready-made role has 
   assert.equal(contactMessageResource.permissions.write, 'store.messages.manage');
   assert.equal(contactMessageResource.permissions.delete, 'store.messages.manage');
 
-  for (const role of READY_MADE_ROLES) {
+  // Whoever runs the store reads its messages; the two writers do not.
+  for (const role of READY_MADE_ROLES.filter(({ permissions }) => permissions !== 'store')) {
     assert.ok(!role.permissions.some((key) => key.startsWith('store.messages')), role.name);
   }
   assert.deepEqual(narrowByPartnerRole('member', ['store.messages.read', 'store.messages.manage']), ['store.messages.read']);

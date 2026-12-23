@@ -1510,6 +1510,14 @@ async function start(): Promise<void> {
    * the partner dashboard, the app registry, the consent decision. An app is
    * never the person, however it got its token.
    */
+  /** Nobody at all, rather than somebody who has not chosen a store. */
+  const signedOut = (context: RequestContext): boolean =>
+    context.userId === null && context.actorType === 'user';
+  const notSignedIn = (context: RequestContext) =>
+    failure([apiError('unauthenticated', 'Not signed in', 'Sign in first.')], {
+      requestId: context.requestId,
+    });
+
   const requireUser = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1577,11 +1585,7 @@ async function start(): Promise<void> {
     }
 
     if (context.userId === null) {
-      reply.status(401).send(
-        failure([apiError('unauthenticated', 'Not signed in', 'Sign in first.')], {
-          requestId: context.requestId,
-        }),
-      );
+      reply.status(401).send(notSignedIn(context));
       return null;
     }
     return context;
@@ -2130,6 +2134,9 @@ async function start(): Promise<void> {
       );
     }
 
+    // Every store, legal entity and head count: not for somebody who runs one store.
+    await platform.access.assert({ context, permission: 'organization.read', moduleId: 'auth' });
+
     const profile = await platform.organizations.profile(context.organizationId);
     if (!profile) {
       return reply.status(404).send(
@@ -2286,6 +2293,22 @@ async function start(): Promise<void> {
         membershipId: (request.params as { membershipId: string }).membershipId,
       });
       return success({ revoked: true }, { requestId: context.requestId });
+    },
+  );
+
+  // The one whose email came back, to the corrected address.
+  app.post(
+    `/${API_VERSION}/auth/organization/invitations/:membershipId/resend`,
+    async (request, reply) => {
+      const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+      if (!context) return reply;
+      const invited = await platform.invitations.resend({
+        organizationId: context.organizationId,
+        invitedBy: context.userId,
+        membershipId: (request.params as { membershipId: string }).membershipId,
+        email: String((request.body as { email?: unknown } | null)?.email ?? ''),
+      });
+      return reply.status(201).send(success(invited, { requestId: context.requestId }));
     },
   );
 
@@ -3897,6 +3920,7 @@ async function start(): Promise<void> {
   ) => {
     const context = await contextFor(request);
     if (context.storeId === null) {
+      if (signedOut(context)) return reply.status(401).send(notSignedIn(context));
       return reply.status(400).send(
         failure(
           [
@@ -4021,6 +4045,10 @@ async function start(): Promise<void> {
         return null;
       }
 
+      if (context.storeId === null && signedOut(context)) {
+        reply.status(401).send(notSignedIn(context));
+        return null;
+      }
       if (context.storeId === null) {
         reply
           .status(400)
@@ -4235,6 +4263,7 @@ async function start(): Promise<void> {
         if (refusedAutomation) return reply.status(403).send(refusedAutomation);
 
         if (context.storeId === null) {
+          if (signedOut(context)) return reply.status(401).send(notSignedIn(context));
           return reply.status(400).send(
             failure(
               [

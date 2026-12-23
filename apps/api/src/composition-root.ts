@@ -997,6 +997,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const storePermissions = () =>
+    registry
+      .permissions()
+      .filter((entry) => isStoreGrantable(entry.item))
+      .map((entry) => entry.item.key);
   const ownerPermissions = () =>
     registry
       .permissions()
@@ -2799,7 +2804,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  const staffRecords = new SqlStaffAccessRepository(query);
+  const staffRecords = new SqlStaffAccessRepository(query, storePermissions);
   /** Permissions that reach past any one store, into the organisation's own settings. */
   const isOrganizationOnly = (key: string): boolean => {
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
@@ -3067,11 +3072,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * merchant's own store role, and handing them out with a store would be
        * an escalation.
        */
-      storePermissions: () =>
-        registry
-          .permissions()
-          .filter((entry) => isStoreGrantable(entry.item))
-          .map((entry) => entry.item.key),
+      storePermissions,
       ownerPermissions,
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
