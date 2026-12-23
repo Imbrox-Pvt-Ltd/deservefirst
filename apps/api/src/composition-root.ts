@@ -1205,7 +1205,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const blogPostAddresses = new SqlBlogPostAddresses(executor, dialect);
   const definitions = new SqlDefinitionRepository(executor, dialect);
   const entries = new SqlEntryRepository(executor, dialect);
-  const pageToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Page' });
+  const pageToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Page', anyScript: true });
 
   /**
    * Blog comments. `SqlCommentPolicy` is the only thing that knows where a
@@ -1358,6 +1358,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     executor,
     events,
     dialect,
+    anyScript: true,
     ownerEntity: 'MetaobjectEntry',
     // The entity is MetaobjectEntry but the table is metaobject_entries — the
     // plural is irregular, so it is stated rather than guessed at.

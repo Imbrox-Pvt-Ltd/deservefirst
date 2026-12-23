@@ -70,7 +70,8 @@ export function TypeFieldRow({
               label={t('metaobjects.column.type')}
               options={CUSTOM_FIELD_TYPES.map((value) => ({ label: t(`metaobject.fieldType.${value}`), value }))}
               value={field.type}
-              disabled={disabled || (held && saved) || (locked && saved)}
+              // Another kind rewrites what every entry holds, one put back included.
+              disabled={disabled || (held && saved)}
               // Rules belong to a kind, so they go with it.
               onChange={(value) => onChange({ type: value as CustomFieldType, rules: undefined, filterable: undefined, uniqueValues: undefined })}
             />

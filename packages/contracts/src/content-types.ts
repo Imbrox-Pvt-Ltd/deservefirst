@@ -7,6 +7,8 @@
  * Layer: contracts (pure).
  */
 
+import { handleFrom } from './handles';
+
 export const CONTENT_TYPE_LIMITS = {
   /** Types in one store. */
   types: 128,
@@ -75,11 +77,10 @@ export const publishesPages = (
 ): type is typeof type & { readonly address: string } =>
   type.hasPages && type.onStorefront && type.address !== null && type.address !== '';
 
-/** Lowercase words and single hyphens, as every address here is spelled. */
-const ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** The address a type's name makes, and the only way one may be spelled. */
+export const typeAddressFrom = (name: string): string => handleFrom(name, CONTENT_TYPE_LIMITS.address).replace(/-+$/, '');
 
-export const isContentTypeAddress = (value: string): boolean =>
-  value.length <= CONTENT_TYPE_LIMITS.address && ADDRESS.test(value);
+export const isContentTypeAddress = (value: string): boolean => value !== '' && typeAddressFrom(value) === value;
 
 /** What a record that can be named by a field, a menu or an index is called. */
 export const CONTENT_KINDS = ['entry', 'article', 'page', 'blog'] as const;

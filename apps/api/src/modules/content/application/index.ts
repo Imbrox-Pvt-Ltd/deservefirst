@@ -52,6 +52,8 @@ import {
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
+  type WantedHandle,
+  writeNamed,
   type ToolkitPorts,
   type TranslationPort,
   type TranslationSubject,
@@ -89,6 +91,8 @@ import {
   entryDisplayName,
   type MetaobjectDefinition,
   type MetaobjectEntry,
+  fieldTypeChanges,
+  type FieldTypeChange,
   type MetaobjectFieldDefinition,
   type Page,
 } from '../domain';
@@ -101,7 +105,7 @@ import {
 import { assertMayChangeEntry, type EntryActor, type entryReach } from './entry-live';
 import { changesWhatReadersSee, typeReach } from './type-live';
 import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from './entry-versions';
-import { cleanTranslatedBody } from './body';
+import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
 
@@ -154,8 +158,18 @@ export interface EntryRepository {
   eraseValues(definitionId: string, key: string): Promise<void>;
   /** Marks entries whose date has come, and answers with the ones it marked. */
   claimNewlyVisible(now: Date): Promise<readonly MetaobjectEntry[]>;
-  insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
-  update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
+  /** `checkedAgainst` is the fields the values were checked by. Refused as stale when a kind has changed since. */
+  insert(entry: MetaobjectEntry, checkedAgainst: readonly MetaobjectFieldDefinition[]): Promise<MetaobjectEntry>;
+  update(entry: MetaobjectEntry, expectedVersion: number, checkedAgainst: readonly MetaobjectFieldDefinition[]): Promise<MetaobjectEntry>;
+  /**
+   * Saves the type with its new kinds of field, and every entry's values as
+   * those keep them. Answers with what does not fit, and then nothing is saved.
+   */
+  changeFieldTypes(
+    next: MetaobjectDefinition,
+    expectedVersion: number,
+    changes: readonly FieldTypeChange[],
+  ): Promise<{ readonly key: string; readonly count: number } | null>;
   softDelete(id: string): Promise<void>;
 }
 
@@ -301,11 +315,11 @@ export class PageService {
     private readonly types?: PageAddresses,
   ) {}
 
-  private async freeHandle(wanted: string): Promise<string> {
-    const base = this.toolkit.slugify(wanted);
+  private async wantedHandle(wanted: string): Promise<WantedHandle> {
+    const base = this.toolkit.slugify(wanted) || 'page';
     assertPageHandleAvailable(base);
     const [pages, types] = await Promise.all([this.repository.takenHandles(base), this.types?.typesStarting(base)]);
-    return this.toolkit.disambiguate(base, new Set([...pages, ...(types ?? [])]));
+    return { base, taken: new Set([...pages, ...(types ?? [])]) };
   }
 
   /** What a page holds in the store's own fields, by `namespace.key`. */
@@ -347,7 +361,7 @@ export class PageService {
     values: Readonly<Record<string, string>>,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
-    const address = values.handle?.trim() ?? '';
+    const address = (cleanTranslatedHandle(values).handle ?? values.handle ?? '').trim();
     const holder = address === '' ? null : ((await this.types?.typeAt(address)) ?? null);
     if (holder !== null) {
       throw new ContentInvariantError('handle', 'is the address of a content type', 'content.error.pageAddressTaken', { address, name: holder });
@@ -358,6 +372,7 @@ export class PageService {
     const saved = await writeTranslations(this.translationSubject(page), id, locale, {
       ...values,
       ...cleanTranslatedBody(values),
+      ...cleanTranslatedHandle(values),
     });
     await this.announceEdit(page);
 
@@ -431,9 +446,10 @@ export class PageService {
     /** A page whose field values this one starts with, as they are. */
     copyFieldsFrom: string | null = null,
   ): Promise<Page> {
+    const wanted = await this.wantedHandle(input.handle ?? input.title);
     const page: Page = {
       id: this.toolkit.newId(),
-      handle: await this.freeHandle(input.handle ?? input.title),
+      handle: this.toolkit.disambiguate(wanted.base, wanted.taken),
       title: input.title,
       /**
        * Sanitised on the way in, because the theme renders this unescaped.
@@ -455,7 +471,7 @@ export class PageService {
 
     assertPageValid(page);
     const fields = await this.fields?.prepare(null, input.fields, reader);
-    const saved = await this.repository.insert(page);
+    const saved = await writeNamed(wanted, (handle) => this.repository.insert({ ...page, handle }));
     if (fields) await this.fields!.write(saved.id, fields);
     if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
     // The first version. Without it, restoring the earliest edit would have
@@ -551,8 +567,14 @@ export class PageService {
     const cleaned = sanitiseRichText(patch.body ?? '', 'staffContent');
 
     let handle = current.handle;
+    let wanted: WantedHandle | null = null;
     if (patch.handle !== undefined && patch.handle !== current.handle) {
-      handle = await this.freeHandle(patch.handle);
+      const asked = await this.wantedHandle(patch.handle);
+      // Typed another way, it may be the address the page has.
+      if (asked.base !== current.handle) {
+        wanted = asked;
+        handle = this.toolkit.disambiguate(asked.base, asked.taken);
+      }
     }
 
     const next: Page = {
@@ -569,7 +591,8 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
     const fields = await this.fields?.prepare(id, patch.fields, reader);
-    const saved = await this.repository.update(next, expectedVersion);
+    const write = (address: string) => this.repository.update({ ...next, handle: address }, expectedVersion);
+    const saved = await (wanted ? writeNamed(wanted, write) : write(handle));
     if (fields) await this.fields!.write(id, fields);
 
     /**
@@ -1202,10 +1225,12 @@ export class MetaobjectService {
     const fields = patch.fields ?? current.fields;
     const gone = current.fields.filter(({ key }) => !fields.some((field) => field.key === key));
     let hiddenFields = current.hiddenFields;
+    let retyped: readonly FieldTypeChange[] = [];
     if (patch.fields) {
       assertFieldCount(patch.fields, current.fields.length);
       const entryCount = await this.entries.countFor(id);
       if (entryCount > 0) assertFieldsCompatible([...current.fields, ...hiddenFields], patch.fields, entryCount);
+      if (entryCount > 0) retyped = fieldTypeChanges([...current.fields, ...hiddenFields], patch.fields);
       hiddenFields =
         entryCount > 0 ? [...hiddenFields.filter(({ key }) => !fields.some((field) => field.key === key)), ...gone] : [];
     }
@@ -1226,7 +1251,7 @@ export class MetaobjectService {
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
-    const saved = await this.definitions.update(next, expectedVersion);
+    const saved = retyped.length > 0 ? await this.retype(next, expectedVersion, retyped) : await this.definitions.update(next, expectedVersion);
     await this.extras.index.typeChanged(id);
     if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
@@ -1247,6 +1272,22 @@ export class MetaobjectService {
   /** Asked before anything readers would see of a type is changed or destroyed. */
   async assertMayChangeType(id: string, actor: PublishRight): Promise<void> {
     if (!mayPublish(actor)) assertMayChangeLive(actor, typeReach(await this.reachOfType(id)));
+  }
+
+  private async retype(
+    next: MetaobjectDefinition,
+    expectedVersion: number,
+    changes: readonly FieldTypeChange[],
+  ): Promise<MetaobjectDefinition> {
+    const misfits = await this.entries.changeFieldTypes(next, expectedVersion, changes);
+    if (!misfits) return next;
+    const field = next.fields.find(({ key }) => key === misfits.key)?.name ?? misfits.key;
+    throw new ContentInvariantError(
+      'fields',
+      `"${field}" holds a value that does not fit the new kind in ${misfits.count} entries, so nothing was changed`,
+      'content.error.fieldValuesDoNotFit',
+      { field, count: misfits.count },
+    );
   }
 
   /** Fields taken off a type, and how many entries still hold a value in each. */
@@ -1410,7 +1451,7 @@ export class MetaobjectService {
       id: this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: checkedEntryValues(definition, input.values),
+      values: await checkedEntryValues(definition, input.values),
       status: 'draft',
       publishedAt: null,
       announcedAt: null,
@@ -1428,12 +1469,12 @@ export class MetaobjectService {
     // consume a handle from the store's namespace for nothing.
     await this.assertReferencesHere(definition, draft.values, copied, actor);
 
-    const entry = withEntryText(definition, {
-      ...settled,
-      handle: await this.freeEntryHandle(definition, input.handle?.trim() || entryDisplayName(definition, draft)),
-    });
+    const wanted = await this.wantedEntryHandle(definition, input.handle?.trim() || entryDisplayName(definition, draft));
 
-    const saved = await this.store(definition, entry, () => this.entries.insert(entry), { before: null, actor });
+    const saved = await writeNamed(wanted, (handle) => {
+      const entry = withEntryText(definition, { ...settled, handle });
+      return this.store(definition, entry, () => this.entries.insert(entry, definition.fields), { before: null, actor });
+    });
     if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'content entries');
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
@@ -1457,27 +1498,32 @@ export class MetaobjectService {
     this.assertMayChange(entry, actor);
     const listing = patch.seo && this.listingWith(await readSeo(this.extras.seo, id), patch.seo);
 
+    const wanted =
+      patch.handle === undefined || patch.handle === entry.handle
+        ? null
+        : await this.wantedEntryHandle(definition, patch.handle, entry.handle);
     const edited: MetaobjectEntry = {
       ...entry,
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
       values: patch.values
-        ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
+        ? { ...hiddenValues(definition, entry.values), ...(await checkedEntryValues(definition, patch.values)) }
         : entry.values,
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
-      handle:
-        patch.handle === undefined || patch.handle === entry.handle
-          ? entry.handle
-          : await this.freeEntryHandle(definition, patch.handle, entry.handle),
       version: entry.version + 1,
     };
-    const next = withEntryText(definition, withEntryVisibility(edited, patch, entry, this.extras.now()));
+    const settled = withEntryVisibility(edited, patch, entry, this.extras.now());
+    const next = withEntryText(definition, settled);
     assertMayMove(entry, next, actor);
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion), { before: entry, actor });
+    const write = (handle: string) => {
+      const named = withEntryText(definition, { ...settled, handle });
+      return this.store(definition, named, () => this.entries.update(named, expectedVersion, definition.fields), { before: entry, actor });
+    };
+    const saved = await (wanted ? writeNamed(wanted, write) : write(entry.handle));
     if (listing) await writeSeo(this.extras.seo, id, listing, 'content entries');
     await this.announce(definition, entry, saved, patch.createRedirect !== false);
     return saved;
@@ -1518,7 +1564,7 @@ export class MetaobjectService {
       ),
     );
     const next = withEntryText(definition, { ...entry, values, version: entry.version + 1 });
-    const saved = await this.store(definition, next, () => this.entries.update(next, entry.version), {
+    const saved = await this.store(definition, next, () => this.entries.update(next, entry.version, definition.fields), {
       before: entry,
       actor,
       restoredFrom: revision.entryVersion,
@@ -1590,12 +1636,12 @@ export class MetaobjectService {
   }
 
   /** A handle nobody else in the type has. Its own old one is free to it. */
-  private async freeEntryHandle(definition: MetaobjectDefinition, wanted: string, own?: string): Promise<string> {
-    // A name in another script leaves nothing to spell an address with: `recipe`, then, and `recipe-2`.
+  private async wantedEntryHandle(definition: MetaobjectDefinition, wanted: string, own?: string): Promise<WantedHandle> {
+    // A name of signs alone leaves nothing to spell an address with: `recipe`, then, and `recipe-2`.
     const base = this.toolkit.slugify(wanted) || (own === undefined ? this.toolkit.slugify(definition.type) : '');
     if (base === '') throw new ContentInvariantError('handle', 'needs letters or digits', 'content.error.entryHandle');
     const taken = await this.entries.takenHandlesFor(definition.id, base);
-    return this.toolkit.disambiguate(base, new Set([...taken].filter((handle) => handle !== own)));
+    return { base, taken: new Set([...taken].filter((handle) => handle !== own)) };
   }
 
   /**
@@ -1743,10 +1789,8 @@ function assertFieldsCompatible(
     const replacement = now.get(field.key);
 
     if (!replacement) continue;
-    if (
-      replacement.type !== field.type ||
-      (field.contentTypeId && replacement.contentTypeId !== field.contentTypeId)
-    ) {
+    // Another kind is allowed where every stored value fits it; see `retype`.
+    if (field.contentTypeId && holdsEntries(replacement.type) && replacement.contentTypeId !== field.contentTypeId) {
       throw new ContentInvariantError(
         'fields',
         `"${field.name}" cannot change type while ${records} still use this type`,

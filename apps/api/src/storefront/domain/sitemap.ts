@@ -18,6 +18,8 @@
  * Layer: domain (pure).
  */
 
+import { asSent } from './redirects';
+
 /** The protocol's ceiling. Not a preference. */
 export const MAX_URLS_PER_SITEMAP = 50_000;
 
@@ -83,7 +85,7 @@ function w3cDate(value: unknown): string | null {
 }
 
 function renderEntry(entry: SitemapEntry): string {
-  const parts = [`    <loc>${escapeXml(entry.loc)}</loc>`];
+  const parts = [`    <loc>${escapeXml(asSent(entry.loc))}</loc>`];
 
   const lastmod = w3cDate(entry.lastmod);
   if (lastmod) parts.push(`    <lastmod>${lastmod}</lastmod>`);
@@ -96,7 +98,7 @@ function renderEntry(entry: SitemapEntry): string {
   for (const alternate of entry.alternates ?? []) {
     parts.push(
       `    <xhtml:link rel="alternate" hreflang="${escapeXml(alternate.hreflang)}" ` +
-        `href="${escapeXml(alternate.href)}"/>`,
+        `href="${escapeXml(asSent(alternate.href))}"/>`,
     );
   }
 

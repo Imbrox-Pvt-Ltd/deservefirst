@@ -96,6 +96,7 @@ test('while readers have entries, somebody who may not publish sees why the type
     pages: named('Checkbox', 'contentType.hasPages').disabled,
     themes: named('Checkbox', 'contentType.onStorefront').disabled,
     address: named('TextField', 'contentType.address').disabled,
+    kind: all('Select', ({ label }) => label === 'metaobjects.column.type')[0].disabled,
     fieldName: all('TextField', ({ label }) => label === 'metaobject.field.name')[0].disabled,
     remove: one('Button', (props) => props.accessibilityLabel === 'customField.entry.remove {"name":"photo"}').disabled,
     erase: one('Button', (props) => props.accessibilityLabel === 'hiddenField.erase: old').disabled,

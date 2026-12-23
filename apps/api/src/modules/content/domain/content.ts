@@ -38,6 +38,7 @@ export interface Page {
  * because `reason` is undefined, not because a sentence looks slightly off.
  */
 export type ContentRefusal =
+  | 'content.error.fieldValuesDoNotFit'
   | 'blog.title.required'
   | 'blog.title.tooLong'
   | 'blog.handle.taken'

@@ -12,7 +12,7 @@
  */
 
 import {
-  CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, publishesPages, type ContentTypeSettings, type EntryOrder,
+  CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, mixesScripts, publishesPages, type ContentTypeSettings, type EntryOrder,
 } from '@deservefirst/contracts';
 import { BlockStack, Card, Checkbox, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
@@ -104,6 +104,7 @@ export function TypeSettingsCard({
                   ? t('contentType.address.help', { path: contentTypePath(value.address) })
                   : null,
                 moved ? t('contentType.address.moved') : null,
+                mixesScripts(value.address ?? '') ? t('cms.address.mixed') : null,
               ].filter(Boolean).join(' ') || undefined}
               onChange={(address) => set({ address: address || null })}
             />

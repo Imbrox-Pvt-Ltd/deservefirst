@@ -247,11 +247,4 @@ export const contentToShow = (
 });
 
 /** An address as the platform will store it, so the preview does not lie. */
-export function handleFrom(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+export { handleFrom } from '@deservefirst/contracts';

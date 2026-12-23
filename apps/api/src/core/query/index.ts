@@ -34,6 +34,7 @@ export {
   inList,
   isNotNull,
   escapeLikeTerm,
+  exactly,
   exists,
   isNull,
   jsonHas,

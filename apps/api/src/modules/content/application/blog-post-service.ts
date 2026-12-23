@@ -14,13 +14,15 @@
  * Layer: application.
  */
 
-import { cleanTranslatedBody } from './body';
+import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { eachOf, type BulkResult } from './bulk';
 import { randomUUID } from 'node:crypto';
 
 import {
   containsEmail,
   publicName,
+  freeHandle,
+  handleFrom,
   sanitiseRichText,
   type Connection,
   type ContentToShow,
@@ -29,12 +31,12 @@ import {
 
 import {
   assertSeoValid,
-  disambiguateHandle,
   EMPTY_SEO,
   markTranslationsOutdated,
   readSeo,
   readTranslations,
-  slugifyHandle,
+  writeNamed,
+  type WantedHandle,
   writeSeo,
   writeTranslations,
   type EntityTranslations,
@@ -291,6 +293,7 @@ export class BlogPostService {
     const saved = await writeTranslations(this.translationSubject(post), id, locale, {
       ...values,
       ...cleanTranslatedBody(values),
+      ...cleanTranslatedHandle(values),
       ...(values.excerpt === undefined ? {} : { excerpt: cleanExcerpt(values.excerpt) ?? '' }),
     });
     await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
@@ -500,8 +503,8 @@ export class BlogPostService {
      * as pages do: a second "Live probe CMS" is a second post, not a fight over
      * an address the merchant has to invent.
      */
-    const base = handleFrom(input.handle?.trim() || input.title);
-    const handle = disambiguateHandle(base, await this.posts.takenHandles(base));
+    const wanted = await this.wantedHandle(input.handle?.trim() || input.title);
+    const handle = freeHandle(wanted.base, wanted.taken);
 
     // Everything that can be refused is, before anything is written.
     const tags = input.tags === undefined ? [] : cleanTags(input.tags);
@@ -532,7 +535,7 @@ export class BlogPostService {
     assertPostValid(post);
     assertHasContentToShow(this.shown(post), null);
 
-    const saved = await this.posts.insert(post);
+    const saved = await writeNamed(wanted, (address) => this.posts.insert({ ...post, handle: address }));
     if (tags.length > 0) await this.extras.tags!.replace(saved.id, tags);
     if (listing) await writeSeo(this.seo, saved.id, listing, 'blog posts');
     if (fields) await this.extras.fields!.write(saved.id, fields);
@@ -561,10 +564,10 @@ export class BlogPostService {
     }
 
     let handle = current.handle;
-    const asked = patch.handle?.trim() ? handleFrom(patch.handle) : current.handle;
-    if (asked !== current.handle) {
-      handle = disambiguateHandle(asked, await this.posts.takenHandles(asked));
-    }
+    // An address that is not touched is never spelled again.
+    const moved = patch.handle?.trim() && patch.handle.trim() !== current.handle ? await this.wantedHandle(patch.handle) : null;
+    const wanted = moved && moved.base !== current.handle ? moved : null;
+    if (wanted) handle = freeHandle(wanted.base, wanted.taken);
 
     const cleaned = patch.body === undefined ? null : sanitiseRichText(patch.body, 'staffContent');
     const byline =
@@ -602,7 +605,9 @@ export class BlogPostService {
     assertPostValid(next);
     assertHasContentToShow(this.shown(next), this.shown(current));
 
-    const saved = await this.write(next, version);
+    const saved = await (wanted
+      ? writeNamed(wanted, (address) => this.write({ ...next, handle: address }, version))
+      : this.write(next, version));
     if (tags) await this.extras.tags!.replace(id, tags);
     if (listing) await writeSeo(this.seo, id, listing, 'blog posts');
     if (fields) await this.extras.fields!.write(id, fields);
@@ -612,6 +617,12 @@ export class BlogPostService {
     });
 
     return { ...(await this.record(id)), removedFromBody: cleaned?.removed ?? [] };
+  }
+
+  /** From a title or a typed address, so a merchant need not invent one. */
+  private async wantedHandle(text: string): Promise<WantedHandle> {
+    const base = handleFrom(text) || 'post';
+    return { base, taken: await this.posts.takenHandles(base) };
   }
 
   /**
@@ -1057,10 +1068,6 @@ function unavailable(what: string): Error {
   });
 }
 
-/** A handle from a title or a typed one, so a merchant need not invent it. */
-function handleFrom(raw: string): string {
-  return slugifyHandle(raw) || 'post';
-}
 
 /** The one shape every change is announced in; see `BlogPostUpdatedPayload`. */
 const updated = (
