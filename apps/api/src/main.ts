@@ -9,7 +9,7 @@
 
 import { listenHost, platformEnv } from '@deservefirst/config';
 
-import { discardRest, errorStatusOf } from './core/http';
+import { discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -315,8 +315,10 @@ async function start(): Promise<void> {
     done(Object.assign(new Error('This address does not take a file.'), { status: 415, code: 'validation_failed' }));
   });
   // Whatever refused it, an upload not read to its end must not block the connection.
-  app.addHook('onSend', async (request) => {
-    if (request.headers['content-type'] === 'application/octet-stream') discardRest(request.raw);
+  app.addHook('onSend', async (request, reply) => {
+    if (request.headers['content-type'] === 'application/octet-stream' || reply.statusCode === 415) {
+      discardRest(request.raw);
+    }
   });
 
   /**
@@ -4121,7 +4123,7 @@ async function start(): Promise<void> {
           const payload = await route.handle({
             params: (request.params ?? {}) as Record<string, string>,
             body: (route.streams ? {} : (request.body ?? {})) as Record<string, unknown>,
-            ...(route.streams ? { stream: (request.body ?? []) as AsyncIterable<Buffer> } : {}),
+            ...(route.streams ? { stream: streamedBody(request.body) } : {}),
             query: new URL(request.url, 'http://internal').searchParams,
             context,
             storeId: context.storeId as StoreId,
