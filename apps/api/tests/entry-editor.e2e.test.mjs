@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test';
 
 import { inviteAuthor } from './colleagues.mjs';
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
 const THERE = 'seed-store-in';
@@ -35,6 +35,7 @@ const at = ({ id }, rest = '') => `/content/metaobjects/${id}${rest}`;
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_eedit', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   ask = askerOf(api);
   owner = (await merchantOf(ask, { storeId: HERE })).admin;
   await ok('PUT', '/storefront/access', { state: 'open' });

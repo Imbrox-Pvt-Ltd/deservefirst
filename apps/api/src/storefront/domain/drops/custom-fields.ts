@@ -12,10 +12,12 @@
  * Layer: domain (pure).
  */
 
+import { pointsAt, referencesIn as storedReferences, type FieldReference } from '@deservefirst/contracts';
+
 import { imageDrop } from './catalog';
 import { articleDrop, blogDrop, pageDrop } from './content';
 import { defineDrop, dropList, type DropContext } from './define';
-import { printsAs } from './field-values';
+import { partsOf, printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { FOLLOWED_REFERENCES } from '../followed-references';
@@ -78,39 +80,16 @@ export const genericFileDrop = defineDrop<LibraryFileRow>('generic_file', {
   mime_type: (file) => file.mimeType,
 });
 
-/** One thing a field points at. */
-interface Reference {
-  readonly kind: FollowedKind;
-  readonly id: string;
-}
-
-const KIND_OF: Readonly<Record<string, FollowedKind>> = {
-  metaobject_reference: 'entry',
-  file_reference: 'file',
-  page_reference: 'page',
-  article_reference: 'article',
-  blog_reference: 'blog',
-};
-
 const isList = (type: string): boolean => type.startsWith('list.');
 
 /** What a field points at, or null when it holds a value of its own. */
-function referencesIn({ type, value }: MetafieldRow): readonly Reference[] | null {
-  const single = type.replace(/^list\./, '');
-  const kind = KIND_OF[single];
-  if (!kind && single !== 'mixed_reference') return null;
-  const held: readonly unknown[] = isList(type) ? (Array.isArray(value) ? value : []) : [value];
-  return held.flatMap((one): readonly Reference[] => {
-    if (kind) return typeof one === 'string' && one !== '' ? [{ kind, id: one }] : [];
-    if (typeof one === 'string') return one === '' ? [] : [{ kind: 'entry', id: one }];
-    const { kind: named, id } = (one ?? {}) as { kind?: unknown; id?: unknown };
-    return typeof named === 'string' && Object.hasOwn(FOLLOWED_LOADERS, named) && typeof id === 'string'
-      ? [{ kind: named as FollowedKind, id }]
-      : [];
-  });
+function referencesIn({ type, value }: MetafieldRow): readonly FieldReference[] | null {
+  if (pointsAt(type) === null) return null;
+  // A post's field is stored as text, and one reference of any kind is an object.
+  return storedReferences(type, pointsAt(type) === 'mixed' && !isList(type) ? partsOf(value) : value);
 }
 
-const idsOf = (references: readonly Reference[], kind: FollowedKind): readonly string[] =>
+const idsOf = (references: readonly FieldReference[], kind: FollowedKind): readonly string[] =>
   references.filter((one) => one.kind === kind).map(({ id }) => id);
 
 /**
@@ -125,7 +104,7 @@ class Beside {
   constructor(private readonly rows: readonly EntryRow[]) {}
 
   /** Reads what this field points at in every entry here, those asked for first. */
-  follow(key: string, first: readonly Reference[], context: DropContext): Promise<Beside> {
+  follow(key: string, first: readonly FieldReference[], context: DropContext): Promise<Beside> {
     const known = this.followed.get(key);
     if (known) return known;
     const ahead = context.load.readAhead as

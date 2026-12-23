@@ -323,7 +323,7 @@ export async function recordMoves(
 
   await rules().insert(
     [...leadsTo].map(([path, target]) => ({
-      id: randomUUID(), handle: null, created_at: now(), updated_at: now(), version: 1, path, target, created_by_system: 1,
+      id: randomUUID(), handle: null, created_at: now(), updated_at: now(), version: 1, path, target, created_by_system: true,
     })),
   );
 }

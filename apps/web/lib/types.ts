@@ -843,7 +843,8 @@ export interface MenuItemDto {
   readonly id: string;
   readonly title: string;
   readonly target:
-    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'search' | 'http';
+    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'content_type' | 'entry'
+    | 'search' | 'http';
   readonly url: string;
   readonly subjectId: string | null;
   readonly children: readonly MenuItemDto[];

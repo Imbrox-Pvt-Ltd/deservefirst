@@ -23,7 +23,10 @@
     "main_collection": "Collection",
     "main_list_collections": "Collections",
     "main_product": "Product",
-    "main_cart": "Cart"
+    "main_cart": "Cart",
+    "main_entry": "Entry",
+    "main_entries": "List of entries",
+    "featured_entries": "Featured entries"
   },
   "blocks": {
     "menu": "Menu",
@@ -36,7 +39,11 @@
     "content": "Content",
     "tags": "Tags",
     "share": "Share links",
-    "custom_field": "Custom field"
+    "custom_field": "Custom field",
+    "entry_image": "Image",
+    "facts": "Facts",
+    "entry_field": "Field",
+    "others": "Other fields"
   },
   "settings": {
     "contact_list_info": "Addresses are kept under Messages, Subscribers. No email is sent to them automatically.",
@@ -82,7 +89,28 @@
     "tagline": "Tagline",
     "tagline_info": "A line under the large name. Shows the store description when empty.",
     "custom_field": "Field",
-    "custom_field_info": "Its namespace and key, such as custom.reading_time. Find them in Settings, Metafields and metaobjects."
+    "custom_field_info": "Its namespace and key, such as custom.reading_time. Find them in Settings, Metafields and metaobjects.",
+    "show_type": "Show link to the list",
+    "entry_field": "Field key",
+    "entry_fields": "Field keys",
+    "entry_image_info": "Leave empty to use the picture chosen for the content type, or its first file.",
+    "facts_info": "Short fields, separated by commas, such as servings, author. Leave empty to show all short fields that no other block shows.",
+    "entry_field_info": "The key of the field, such as summary. Find it in the content type.",
+    "image_shape": "Image shape",
+    "look": "Look",
+    "show_name": "Show heading",
+    "entry_heading_info": "Leave empty to use the name of the field.",
+    "list_heading_info": "Leave empty to use the title of the list, set in the content type.",
+    "entries_per_page": "Entries per page",
+    "entry_count": "Number of entries",
+    "show_all_entries": "Show link to all entries",
+    "image_field": "Image field",
+    "text_field": "Text field",
+    "found_info": "The key of a field. Leave empty to use the first one that fits.",
+    "detail_fields": "Detail fields",
+    "detail_fields_info": "Keys of short fields, separated by commas, such as role, rating.",
+    "content_type": "Content type",
+    "content_type_info": "The key of the type, such as testimonial."
   },
   "options": {
     "left": "Left",
@@ -92,7 +120,21 @@
     "h2": "Heading 2",
     "h3": "Heading 3",
     "serif": "Serif",
-    "sans": "Sans serif"
+    "sans": "Sans serif",
+    "wide": "Wide",
+    "portrait": "Portrait",
+    "whole": "Uncropped",
+    "plain": "Plain",
+    "lead": "Large text",
+    "quote": "Quote",
+    "checklist": "List in columns",
+    "steps": "Numbered steps",
+    "button": "Button",
+    "rows": "Rows",
+    "cards": "Cards",
+    "people": "People",
+    "questions": "Questions and answers",
+    "quotes": "Quotes"
   },
   "theme": {
     "colors": "Colors",

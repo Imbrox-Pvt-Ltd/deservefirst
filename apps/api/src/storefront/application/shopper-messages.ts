@@ -150,6 +150,8 @@ const EN: Catalogue = {
   'storefront.error.requestEmpty': 'There is nothing in this request to send.',
   'storefront.list.previous': 'Previous page',
   'storefront.list.next': 'Next page',
+  'storefront.value.yes': 'Yes',
+  'storefront.value.no': 'No',
   'storefront.error.tooMany': 'Too many attempts. Please wait a moment and try again.',
   // --- a form the storefront would not take ---
   'storefront.form.unknown_form': 'That form is not one this store accepts.',
@@ -318,6 +320,8 @@ const FR: Catalogue = {
   'storefront.error.requestEmpty': 'Cette demande ne contient rien à envoyer.',
   'storefront.list.previous': 'Page précédente',
   'storefront.list.next': 'Page suivante',
+  'storefront.value.yes': 'Oui',
+  'storefront.value.no': 'Non',
   'storefront.error.tooMany': 'Trop de tentatives. Veuillez patienter un instant et réessayer.',
   // --- a form the storefront would not take ---
   'storefront.form.unknown_form': 'Cette boutique n’accepte pas ce formulaire.',
