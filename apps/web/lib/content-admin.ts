@@ -81,7 +81,7 @@ export interface ContentResult<T> {
  * On, because the API reads both. Off, every changed address leaves a redirect
  * and the screens say so in a sentence.
  */
-export const REDIRECT_CHOICE_READY = false;
+export const REDIRECT_CHOICE_READY = true;
 
 // --- visibility --------------------------------------------------------------
 
