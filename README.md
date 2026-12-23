@@ -83,14 +83,14 @@ pnpm platform doctor <name>      # validate one module
 
 ### The end-to-end suites
 
-Five suites in `apps/api/tests/` drive a running stack, and they **write** —
+Six suites in `apps/api/tests/` drive a running stack. Most of them **write** —
 they sign up users, create stores, fill carts and delete rows. They are told
 which stack to use and **never guess**; unset means skipped, not localhost.
 
 | Variable | Suite | Example |
 |---|---|---|
 | `API_TEST_URL` | `auth-journey` | `http://127.0.0.1:4000` |
-| `DF_STORE_ORIGIN` | `storefront-purchase`, `seed-cart` | `http://acme-us.localhost:4000` |
+| `DF_STORE_ORIGIN` | `storefront-purchase`, `seed-cart`, `seed-collections` | `http://acme-us.localhost:4000` |
 | `DF_STORE_PRODUCT` | `storefront-purchase`, `seed-cart` | optional — a handle to drive; otherwise taken from the product sitemap |
 | `DATABASE_URL` | `mysql-integration`, `identity-isolation` | the **server**; each worktree gets its own schema under it, provisioned on first run |
 | `DF_TEST_DATABASE_URL` | both of the above | names the schema yourself, verbatim, instead of deriving one |

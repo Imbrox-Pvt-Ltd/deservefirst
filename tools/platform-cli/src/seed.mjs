@@ -189,6 +189,37 @@ const COLLECTIONS = [
   ['Staff picks', 'staff-picks', 'manual', 'all', [], []],
 ];
 
+/**
+ * Manual members for Staff picks, per store.
+ *
+ * The collection row was written with `product_ids: []`, so `/collections/staff-picks`
+ * answered "Nothing in this collection yet" on a store whose catalogue was
+ * otherwise full. A merchant can now PUT the members over HTTP; a clean seed
+ * still has to put some there, or the one manual collection a shopper can
+ * open is empty until somebody does.
+ *
+ * The store-only product is first so a list rendering the other shop's picks
+ * cannot hide behind a shared snowboard.
+ */
+const STAFF_PICKS = {
+  [SEED.storeA]: ['portland-rain-shell', 'liquid-snowboard', 'oxygen-snowboard'],
+  [SEED.storeB]: ['jaipur-block-print-scarf', 'liquid-snowboard', 'oxygen-snowboard'],
+};
+
+/**
+ * Tags the Sale collection's rules actually read.
+ *
+ * The seed wrote the Sale row and no `products_tags` at all, so the
+ * automated collection matched nothing. Ski wax carries both Sale and
+ * Clearance: the exclusion is the reason that collection exists, and a seed
+ * that never produces a product the rule must hide has not exercised it.
+ */
+const PRODUCT_TAGS = [
+  ['liquid-snowboard', ['Sale']],
+  ['short-sleeve-tshirt', ['Sale']],
+  ['selling-plans-ski-wax', ['Sale', 'Clearance']],
+];
+
 const CUSTOMERS = [
   ['Ada', 'Lovelace', 'ada@example.test', 'active', 'subscribed', 4, 24999],
   ['Grace', 'Hopper', 'grace@example.test', 'active', 'not-subscribed', 2, 8500],
@@ -229,6 +260,10 @@ export async function seed(root, options = {}) {
       // variant row behind, and the next seed's unique index on
       // (product, option values) then refuses the combination it just removed.
       ['product_variants', 'store_id', [SEED.storeA, SEED.storeB]],
+      // Tags hang off the product. Leaving them behind after the product
+      // delete would make the next seed's Sale collection match rows whose
+      // owner no longer exists — or, worse, a later product that reused an id.
+      ['products_tags', 'store_id', [SEED.storeA, SEED.storeB]],
       ['products', 'store_id', [SEED.storeA, SEED.storeB]],
       ['role_assignments', 'organization_id', [SEED.org]],
       ['roles', 'organization_id', [SEED.org]],
@@ -451,6 +486,10 @@ export async function seed(root, options = {}) {
             await products.replaceVariants(productId, [variant]);
             count += 1;
           }
+
+          for (const [handle, tags] of PRODUCT_TAGS) {
+            await products.setTags(`seed-${storeId}-${handle}`, tags);
+          }
         },
       );
     }
@@ -463,11 +502,14 @@ export async function seed(root, options = {}) {
       await executor.query('DELETE FROM customers WHERE store_id = ?', [storeId]);
 
       for (const [title, handle, type, match, conditions, exclusions] of COLLECTIONS) {
+        const productIds = handle === 'staff-picks'
+          ? STAFF_PICKS[storeId].map((productHandle) => `seed-${storeId}-${productHandle}`)
+          : [];
         await executor.query(
           `INSERT INTO collections (id, store_id, handle, title, description, type, \`match\`, conditions, exclusions, product_ids, sort_order, version)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`,
           [`seed-${storeId}-${handle}`, storeId, handle, title, '', type, match,
-           JSON.stringify(conditions), JSON.stringify(exclusions), '[]', 'manual'],
+           JSON.stringify(conditions), JSON.stringify(exclusions), JSON.stringify(productIds), 'manual'],
         );
         collections += 1;
       }
