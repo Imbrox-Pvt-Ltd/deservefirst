@@ -133,6 +133,7 @@ const EN: Catalogue = {
   'storefront.error.emailRequired': 'A valid email address is required to send this request.',
   'storefront.error.requestEmpty': 'There is nothing in this request to send.',
   'storefront.error.tooMany': 'Too many attempts. Please wait a moment and try again.',
+  'storefront.error.contentPreviewRefused': 'This preview link has expired or is not valid. Open a new preview from the admin.',
 };
 
 const FR: Catalogue = {
@@ -233,6 +234,7 @@ const FR: Catalogue = {
     'Une adresse courriel valide est requise pour envoyer cette demande.',
   'storefront.error.requestEmpty': 'Cette demande ne contient rien à envoyer.',
   'storefront.error.tooMany': 'Trop de tentatives. Veuillez patienter un instant et réessayer.',
+  'storefront.error.contentPreviewRefused': 'Ce lien d’aperçu a expiré ou n’est pas valide. Ouvrez un nouvel aperçu depuis l’administration.',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

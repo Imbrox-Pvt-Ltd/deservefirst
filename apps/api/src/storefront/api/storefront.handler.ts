@@ -101,6 +101,7 @@ import {
   validateSubmission,
   type PageType,
   type RouteMatch,
+  CONTENT_PREVIEW_PARAM,
 } from '../domain';
 import {
   PageRenderer,
@@ -271,6 +272,11 @@ export interface StorefrontRequestInput {
 }
 
 export interface StorefrontOptions {
+  /** What a signed content preview link opens in this store, or null. */
+  readonly openContentPreview?: (
+    storeId: string,
+    token: string,
+  ) => { readonly kind: 'page' | 'article'; readonly id: string } | null;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -726,6 +732,48 @@ export class StorefrontHandler {
   }
 
   /**
+   * One page or post as it was last saved, for whoever holds its signed link.
+   *
+   * Rendered by the same code as the live one: only the reader differs, and only
+   * for the one record the link names. The link is good for that record's own
+   * address and no other, and one refusal covers every reason, so an answer
+   * never says whether a record exists.
+   */
+  private async serveContentPreview(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    proof: string,
+  ): Promise<StorefrontResponse> {
+    const sealed = {
+      'cache-control': 'private, no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      // The address IS the key. A link or an image on the page must not send it on.
+      'referrer-policy': 'no-referrer',
+    };
+    const opened = this.options.openContentPreview?.(store.storeId, proof) ?? null;
+    const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+    // Compared as a browser spells it, which is how the request arrives.
+    if (!saved || new URL(saved.path, 'http://store.invalid').pathname !== input.path) {
+      return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
+    }
+
+    // Inherits every other reader, so the rest of the page is the public site.
+    const data: StorefrontData = Object.assign(
+      Object.create(store.data) as StorefrontData,
+      saved.kind === 'page'
+        ? { pageByHandle: async (handle: string) =>
+            handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
+        : { articleByHandle: async (blog: string, handle: string) =>
+            blog === saved.blogHandle && handle === saved.row.handle
+              ? saved.row
+              : store.data.articleByHandle(blog, handle) },
+    );
+    // A site that has not opened yet is exactly when its pages are being written.
+    const response = await this.serve({ ...store, data, closed: false }, input);
+    return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
+  }
+
+  /**
    * The cache, wrapped around `serve`.
    *
    * Deliberately a wrapper rather than something `renderPage` consults. Every
@@ -737,6 +785,9 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    if (proof !== null) return this.serveContentPreview(store, input, proof);
+
     const cache = this.options.pageCache;
     // The editor's preview must never be served from a cache: a merchant
     // dragging a section expects to see the result, not a page from a minute ago.

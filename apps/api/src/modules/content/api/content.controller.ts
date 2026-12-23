@@ -17,7 +17,7 @@ import type {
   PageService,
   PolicyService,
 } from '../application';
-import { blogRoutes, yesNo, type BlogServices } from './blog.routes';
+import { blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -29,7 +29,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { parseListQuery } from '@deservefirst/contracts';
+import { parseListQuery, storefrontPaths } from '@deservefirst/contracts';
 
 export interface ContentServices extends BlogServices {
   readonly pages: PageService;
@@ -108,6 +108,17 @@ export function contentController(services: ContentServices): ModuleController {
             : null;
 
         return { ...toPageDto(page), previewUrl };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/pages/:id/preview-link',
+      permission: 'content.read',
+      handle: async (request) => {
+        const page = await pages.get(request.params.id!);
+        return previewLink(services, request, {
+          kind: 'page', id: page.id, path: storefrontPaths.page(page.handle),
+        });
       },
     },
     {

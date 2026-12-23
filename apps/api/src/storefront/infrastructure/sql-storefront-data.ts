@@ -21,6 +21,8 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { storefrontPaths } from '@deservefirst/contracts';
+
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
 import { EMPTY_SEO, parseEnabledLocales, type SeoFields } from '../../core/entity-toolkit';
@@ -69,6 +71,7 @@ import {
 } from '../domain';
 import type {
   ProductTranslationRow,
+  SavedContent,
   StorefrontData,
   TranslationTable,
 } from '../api/storefront-ports';
@@ -644,6 +647,30 @@ export class SqlStorefrontData implements StorefrontData {
       .whereNull('a.deleted_at')
       .first();
     return row ? toArticle(row) : null;
+  }
+
+  /** See the port: no status and no date condition, by design, and by id only. */
+  async savedContent(kind: 'page' | 'article', id: string): Promise<SavedContent | null> {
+    if (kind === 'page') {
+      const row = await this.query.table<Row>('pages').where('id', id).whereNull('deleted_at').first();
+      return row ? { kind, path: storefrontPaths.page(String(row.handle)), row: toPage(row) } : null;
+    }
+    const row = await this.query
+      .table<Row>('blog_posts', { alias: 'a' })
+      .select(star('a'), as(col('b.handle'), 'blog_handle'))
+      .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
+      .where('a.id', id)
+      .whereNull('a.deleted_at')
+      .whereNull('b.deleted_at')
+      .first();
+    if (!row) return null;
+    const blogHandle = String(row.blog_handle);
+    return {
+      kind,
+      blogHandle,
+      path: storefrontPaths.blogPost(blogHandle, String(row.handle)),
+      row: toArticle(row),
+    };
   }
 
   /**

@@ -23,6 +23,9 @@ import { billingManifest } from './billing/billing.manifest';
 import { resolveFromInstall } from './core/install-root';
 import { storefrontManifest } from './storefront/storefront.manifest';
 import {
+  CONTENT_PREVIEW_PARAM,
+  openContentPreview,
+  signContentPreview,
   previewTargetFor,
   previewUrlFor,
   resolveCompatMap,
@@ -2035,6 +2038,7 @@ export async function bootstrap(): Promise<Platform> {
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
+      openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
        * A CSP, report-only until it has been measured.
@@ -2780,6 +2784,21 @@ export async function bootstrap(): Promise<Platform> {
             scheme: storefrontScheme,
             port: storefrontPort,
           })}${path}`;
+        },
+        previewLinkFor: async (storeId, { kind, id, path }) => {
+          const row = await storeRow<{ handle: string }>(storeId, 'handle');
+          if (!row) return null;
+          const { token, expiresAt } = signContentPreview(sessionSecret, { storeId, kind, id });
+          const origin = storefrontOriginFor({
+            handle: String(row.handle),
+            storefrontHost: storefrontHostSuffix,
+            scheme: storefrontScheme,
+            port: storefrontPort,
+          });
+          return {
+            url: `${origin}${path}?${CONTENT_PREVIEW_PARAM}=${token}`,
+            expiresAt: expiresAt.toISOString(),
+          };
         },
         metaobjects: new MetaobjectService(definitions, entries, metaobjectToolkit),
         /**
