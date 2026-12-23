@@ -62,7 +62,7 @@ export function MenuItemRow({
   const state = link?.state ?? 'ok';
   const kind = t(`menu.target.${item.target}`);
   const leadsTo =
-    item.target === 'http' ? item.url : link?.subjectTitle ? `${kind}: ${link.subjectTitle}` : kind;
+    item.target === 'http' ? item.url : link?.subjectTitle ? t('menu.item.leadsTo', { kind, title: link.subjectTitle }) : kind;
 
   return (
     <li

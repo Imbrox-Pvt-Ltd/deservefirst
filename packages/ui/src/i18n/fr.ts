@@ -2305,6 +2305,7 @@ export const FR: Catalogue = {
   'menu.field.link.help': 'Choisissez une page de votre boutique, ou saisissez une adresse web, mailto: suivi d’un e-mail, ou # pour un titre sans lien.',
   'menu.pick.results': 'Liens correspondants',
   'menu.pick.none': 'Aucun résultat. Vérifiez l’orthographe ou saisissez une adresse web complète.',
+  'menu.item.leadsTo': '{kind} : {title}',
   'menu.item.edit': 'Modifier',
   'menu.item.edit.title': 'Modifier l’élément de menu',
   'menu.item.apply': 'Appliquer les modifications',

@@ -2516,6 +2516,7 @@ export const EN: Catalogue = {
   'menu.field.link.help': 'Choose a page of your store, or type a web address, mailto: and an email, or # for a heading with no link.',
   'menu.pick.results': 'Matching links',
   'menu.pick.none': 'Nothing matches. Check the spelling, or type a full web address.',
+  'menu.item.leadsTo': '{kind}: {title}',
   'menu.item.edit': 'Edit',
   'menu.item.edit.title': 'Edit menu item',
   'menu.item.apply': 'Apply changes',
