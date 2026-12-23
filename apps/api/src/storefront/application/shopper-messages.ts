@@ -155,6 +155,14 @@ const EN: Catalogue = {
   'storefront.comment.field.email': 'Email',
   'storefront.comment.field.body': 'Comment',
   'storefront.comment.field.form': 'Form',
+  // --- a private store's password page ---
+  'storefront.password.heading': 'This site is private',
+  'storefront.password.body': 'Enter the password to visit it.',
+  'storefront.password.shut': 'It is not open to visitors yet. Please come back later.',
+  'storefront.password.label': 'Password',
+  'storefront.password.submit': 'Enter',
+  'storefront.password.required': 'Enter the password.',
+  'storefront.password.wrong': 'That password is not right. Check it and try again.',
   'storefront.error.previewExpired': 'This preview link has expired. Open the preview again from the admin.',
   'storefront.error.contentPreviewRefused': 'This preview link has expired or is not valid. Open a new preview from the admin.',
 };
@@ -279,6 +287,14 @@ const FR: Catalogue = {
   'storefront.comment.field.email': 'Courriel',
   'storefront.comment.field.body': 'Commentaire',
   'storefront.comment.field.form': 'Formulaire',
+  // --- a private store's password page ---
+  'storefront.password.heading': 'Ce site est privé',
+  'storefront.password.body': 'Saisissez le mot de passe pour le visiter.',
+  'storefront.password.shut': 'Il n’est pas encore ouvert aux visiteurs. Merci de revenir plus tard.',
+  'storefront.password.label': 'Mot de passe',
+  'storefront.password.submit': 'Entrer',
+  'storefront.password.required': 'Saisissez le mot de passe.',
+  'storefront.password.wrong': 'Ce mot de passe est incorrect. Vérifiez-le et réessayez.',
   'storefront.error.previewExpired':
     'Ce lien d’aperçu a expiré. Ouvrez de nouveau l’aperçu depuis l’interface d’administration.',
   'storefront.error.contentPreviewRefused': 'Ce lien d’aperçu a expiré ou n’est pas valide. Ouvrez un nouvel aperçu depuis l’administration.',

@@ -307,6 +307,7 @@ export async function seed(root, options = {}) {
       ['role_assignments', 'organization_id', [SEED.org]],
       ['roles', 'organization_id', [SEED.org]],
       ['memberships', 'organization_id', [SEED.org]],
+      ['storefront_access', 'store_id', [SEED.storeA, SEED.storeB]],
       ['stores', 'organization_id', [SEED.org]],
       ['business_entities', 'organization_id', [SEED.org]],
       ['users', 'id', [SEED.user, SEED.operator]],
@@ -333,6 +334,14 @@ export async function seed(root, options = {}) {
     const base = { organizationId: SEED.org, type: 'live', status: 'active', defaultLocale: 'en-US', timeZone: 'UTC', featurePreviews: ['extended-variants'], createdAt: now };
     await identity.createStore({ ...base, id: SEED.storeA, handle: STORE_HANDLES[SEED.storeA], name: 'Acme US', businessEntityId: SEED.entityUs, baseCurrency: 'USD' });
     await identity.createStore({ ...base, id: SEED.storeB, handle: STORE_HANDLES[SEED.storeB], name: 'Acme India', businessEntityId: SEED.entityIn, baseCurrency: 'INR' });
+
+    // Open, where a store somebody creates starts private: these are for looking at.
+    for (const id of [SEED.storeA, SEED.storeB]) {
+      await executor.query(
+        "INSERT INTO `storefront_access` (`id`, `store_id`, `state`, `version`) VALUES (?, ?, 'open', 1)",
+        [id, id],
+      );
+    }
 
     const modulesReleased = await seedModuleReleases(root, executor);
 

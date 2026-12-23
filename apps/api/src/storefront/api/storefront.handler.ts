@@ -128,6 +128,12 @@ import {
   type PageType,
   type RouteMatch,
   CONTENT_PREVIEW_PARAM,
+  asksForPassword,
+  isMachinePath,
+  mayVisit,
+  STORE_PASSWORD_MAX,
+  visitCookie,
+  type StorefrontAccess,
 } from '../domain';
 import {
   keepInPreview,
@@ -138,6 +144,8 @@ import {
   linklistsScope,
   translatedData,
   dataForSurface,
+  sealedFrom,
+  renderPasswordPage,
   renderContentForHeader,
   money,
   renderCheckoutPage,
@@ -321,6 +329,21 @@ export interface StorefrontOptions {
    * expire. Absent means everything is on.
    */
   readonly surfaceFor?: (storeId: string) => Promise<StorefrontSurface>;
+  /**
+   * Whether the store is open to everybody, asked on EVERY request, so opening
+   * or closing one is true on the next. Absent, `ResolvedStore.closed` decides.
+   */
+  readonly accessFor?: (storeId: string) => Promise<StorefrontAccess>;
+  /** Letting a visitor into a private store. Absent, no password is accepted. */
+  readonly visits?: {
+    /** Signs the cookie. */
+    readonly secret: string;
+    /** Constant time in the password. */
+    readonly verify: (password: string, hash: string) => Promise<boolean>;
+    readonly limit: (key: string) => Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+    /** Gives an attempt back, so only wrong ones count. */
+    readonly refund: (key: string) => Promise<void>;
+  };
   /** The home page's search listing and the sharing image, per store. */
   readonly preferencesFor?: (storeId: string) => Promise<StorefrontPreferences>;
   /**
@@ -838,8 +861,167 @@ export class StorefrontHandler {
 
     return withRequestContext(storefrontContext(store.storeId), async () => {
       const present = await this.withSurface(store);
-      return input.method === 'POST' ? this.post(present, input) : this.serveCached(present, input);
+      /**
+       * After the suspension and the switched-off store, which nobody gets
+       * past, and before everything that reads or renders. No path is excused
+       * here: what a private store may answer is listed in one place.
+       */
+      const access = await this.options.accessFor?.(store.storeId);
+      const open = { ...present, closed: false };
+      if (access ? access.state === 'private' : store.closed) {
+        return this.servePrivate(open, access ?? null, input);
+      }
+
+      if (input.method === 'POST') {
+        // The store was opened while somebody was typing its password.
+        return routedPath(input.path) === '/password' ? sentTo('/') : this.post(open, input);
+      }
+      return this.serveCached(open, input);
     });
+  }
+
+  /**
+   * A store that is not open to everybody.
+   *
+   * Four ways past the password page: a signed preview link, the password, the
+   * theme's own files, which the page is drawn with, and the newsletter form a
+   * theme may put on it. Nothing here is stored or may be stored by anybody.
+   */
+  private async servePrivate(
+    store: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    const path = routedPath(input.path);
+    const isPost = input.method === 'POST';
+
+    if (!isPost) {
+      const preview = await this.previewed(store, input);
+      if (preview) return preview;
+    }
+
+    // Said to a crawler whoever's cookie the request carries.
+    const sealed = { ...sealedFrom(store), passwordMessage: access?.message ?? null };
+    if (path === '/robots.txt' || assetPathFor(path) !== null) {
+      const file = await this.serve(sealed, input);
+      return path === '/robots.txt' ? withHeader(file, 'cache-control', 'no-store') : file;
+    }
+
+    if (path === '/password' && isPost) return this.enter(sealed, access, input);
+
+    const { visits } = this.options;
+    if (visits && access && mayVisit(visits.secret, store.storeId, access, input.cookies, input.secure ?? false)) {
+      if (path === '/password') return sentTo('/');
+      return sealedAnswer(
+        isPost ? await this.post(store, input) : await this.serve(store, input),
+      );
+    }
+
+    if (isPost && path === '/contact' && input.form?.form_type === 'customer') {
+      return sealedAnswer(await this.submit(sealed, input));
+    }
+
+    // Every address gets the same page, so the answer never says what exists.
+    if (isPost) return this.passwordPage(sealed, access, { ...input, path: '/', query: '' }, 403);
+    return this.passwordPage(sealed, access, input, isMachinePath(path) ? 404 : 200);
+  }
+
+  /** Somebody typed the password of a private store. */
+  private async enter(
+    sealed: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse> {
+    const asked = safeReturnPath(input.form?.return_to, '/');
+    const back = routedPath(asked.split(/[?#]/)[0]!) === '/password' ? '/' : asked;
+    const again = (status: number, error: string, headers: Record<string, string> = {}) =>
+      this.passwordPage(sealed, access, { ...input, path: back, query: '' }, status, error, headers);
+
+    if (!this.sameOrigin(input)) return again(403, 'storefront.error.crossOrigin');
+    const password = input.form?.password ?? '';
+    if (password === '') return again(422, 'storefront.password.required');
+
+    const { visits } = this.options;
+    const hash = access?.passwordHash ?? null;
+    // Counted before the password is looked at, and per store as well as per
+    // visitor, so one store's guesser spends nothing of another's.
+    const key = `storefront:${sealed.storeId}:password:${input.clientIp ?? 'unknown'}`;
+    const budget = await visits?.limit(key);
+    if (budget && !budget.allowed) {
+      return again(429, 'storefront.error.tooMany', {
+        'retry-after': String(Math.max(1, budget.retryAfterSeconds)),
+      });
+    }
+
+    // Longer than any password can be: refused before the costly comparison.
+    const right =
+      visits !== undefined &&
+      hash !== null &&
+      password.length <= STORE_PASSWORD_MAX &&
+      (await visits.verify(password, hash));
+    if (!right) return again(422, 'storefront.password.wrong');
+
+    await visits.refund(key);
+    return withHeader(
+      sentTo(back),
+      'set-cookie',
+      visitCookie(visits.secret, sealed.storeId, hash, input.secure ?? false),
+    );
+  }
+
+  /**
+   * The theme's password page, or the platform's own when the theme's cannot
+   * do the job: no template, one that fails, or nowhere to type a password
+   * that exists.
+   */
+  private async passwordPage(
+    sealed: ResolvedStore,
+    access: StorefrontAccess | null,
+    input: StorefrontRequestInput,
+    status: number,
+    error?: string,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<StorefrontResponse> {
+    const languages = await this.languagesOf(sealed);
+    const route = looksLocalised(input.path) ? resolveLocalePath(input.path, languages) : undefined;
+    const locale = route?.locale || languages.defaultLocale;
+    const message = error ? shopperMessage(locale, error) : undefined;
+    const hasPassword = (access?.passwordHash ?? null) !== null;
+
+    let page: StorefrontResponse | null = null;
+    try {
+      page = await this.renderPage(
+        sealed,
+        { ...input, method: 'GET', form: undefined },
+        '/password',
+        message ? formStateFor('storefront_password', {}, [{ field: 'form', message }]) : undefined,
+        route,
+      );
+    } catch {
+      // A theme that throws must not turn a private store into a 500.
+    }
+
+    const drawn =
+      page !== null &&
+      page.status === 200 &&
+      typeof page.body === 'string' &&
+      (!hasPassword || asksForPassword(page.body));
+    const own: StorefrontResponse = drawn
+      ? page!
+      : {
+          status,
+          headers: { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8' },
+          body: renderPasswordPage({
+            storeName: (await sealed.data.shop()).name,
+            locale,
+            message: access?.message ?? null,
+            hasPassword,
+            returnTo: input.path,
+            error: message,
+          }),
+          cacheKey: null,
+        };
+    return { ...sealedAnswer(own), status, headers: { ...sealedAnswer(own).headers, ...headers } };
   }
 
   /** Posting a comment. The flow is `comment-post.ts`; this lends it the handler. */
@@ -861,9 +1043,6 @@ export class StorefrontHandler {
         formState,
         { ...route, path: target.articlePath },
       );
-
-    // A shop behind a password has no readable post, so nothing to comment on.
-    if (store.closed) return withHeader(await render(), 'cache-control', 'no-store');
 
     return postComment(input, {
       comments: store.comments,
@@ -974,8 +1153,6 @@ export class StorefrontHandler {
         ...store,
         theme: preview.theme,
         themeVersion: preview.versionRef,
-        // A site that has not opened yet is exactly when a theme is previewed.
-        closed: false,
         preview: {
           suffix: preview.suffix,
           // The page's own assets are asked for without the page's query, so
@@ -1049,9 +1226,25 @@ export class StorefrontHandler {
               ? saved.row
               : store.data.articleByHandle(blog, handle) },
     );
-    // A site that has not opened yet is exactly when its pages are being written.
-    const response = await this.serve({ ...store, data, closed: false }, input);
+    const response = await this.serve({ ...store, data }, input);
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
+  }
+
+  /** What a signed preview link in the address opens, or null without one. */
+  private async previewed(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+  ): Promise<StorefrontResponse | null> {
+    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
+    if (preview === 'expired') {
+      return this.said(store, '', 403, 'storefront.error.previewExpired', {
+        'cache-control': 'no-store',
+      });
+    }
+    if (preview) return this.servePreview(store, input, preview);
+
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    return proof === null ? null : this.serveContentPreview(store, input, proof);
   }
 
   /**
@@ -1066,16 +1259,10 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
-    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
-    if (preview === 'expired') {
-      return this.said(store, '', 403, 'storefront.error.previewExpired', {
-        'cache-control': 'no-store',
-      });
-    }
-    if (preview) return this.servePreview(store, input, preview);
-
-    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
-    if (proof !== null) return this.serveContentPreview(store, input, proof);
+    const preview = await this.previewed(store, input);
+    if (preview) return preview;
+    // An open store has nothing to type a password into.
+    if (routedPath(input.path) === '/password') return sentTo('/', 302);
 
     const cache = this.options.pageCache;
     // The editor's preview must never be served from a cache: a merchant
@@ -1339,14 +1526,11 @@ export class StorefrontHandler {
     }
 
     if (path === '/robots.txt') return this.robots(store);
-    // A closed shop's pages answer with the password page, so a list of their
-    // addresses would be the one thing about it still public.
-    if (store.closed && /^\/sitemap[._]/.test(path)) return text(404, 'Not found');
     if (path === '/sitemap.xml') return this.sitemapIndex(store);
     if (path.startsWith('/sitemap_')) return this.sitemap(store, path);
 
     // A blog's feed is a document rather than a page.
-    const asked = store.closed ? null : matchRoute(path);
+    const asked = matchRoute(path);
     if (asked?.pageType === 'blog' && asked.format === 'atom') {
       return this.feed(store, input, route, asked);
     }
@@ -1721,7 +1905,11 @@ export class StorefrontHandler {
      * there, so naming the subdomain gave each page a canonical that redirects.
      */
     const ownShop = await store.data.shop();
-    const shop = store.primaryHost ? { ...ownShop, domain: store.primaryHost } : ownShop;
+    const shop = {
+      ...ownShop,
+      ...(store.primaryHost ? { domain: store.primaryHost } : {}),
+      passwordMessage: store.passwordMessage ?? null,
+    };
     const access = readableParams(input.query);
     const budget = createLookupBudget();
 
@@ -2804,7 +2992,8 @@ export class StorefrontHandler {
         drops,
       ),
       linklists: linklistsScope(
-        (await this.options.linklists?.(canonicalPath(match))) ?? [],
+        // A menu names the posts and pages it leads to.
+        (store.closed ? null : await this.options.linklists?.(canonicalPath(match))) ?? [],
         drops,
       ),
       all_products: lookupDrop(
@@ -4468,6 +4657,39 @@ function pageSuffixFor(match: RouteMatch, page: number): string {
   return page > 1 && (match.pageType === 'blog' || match.pageType === 'collection')
     ? `?page=${page}`
     : '';
+}
+
+/** The path a request is about, without a language in front or a slash behind. */
+function routedPath(raw: string): string {
+  const path = canonicalPathOf(raw.split('?')[0] ?? '/');
+  return looksLocalised(path) ? path.replace(/^\/[^/]+(?=\/(password|robots\.txt|contact)$)/, '') : path;
+}
+
+/** Somewhere else on this store, for this visitor only. */
+function sentTo(path: string, status = 303): StorefrontResponse {
+  return {
+    status,
+    headers: { ...SECURITY_HEADERS, location: path, 'cache-control': 'private, no-store' },
+    body: '',
+    cacheKey: null,
+  };
+}
+
+/**
+ * An answer from a private store: kept by nobody and listed nowhere. The
+ * canonical link goes too, because it names an address nobody can open.
+ */
+function sealedAnswer(response: StorefrontResponse): StorefrontResponse {
+  const { link: _canonical, ...headers } = response.headers;
+  return {
+    ...response,
+    headers: {
+      ...headers,
+      'cache-control': 'private, no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+    cacheKey: null,
+  };
 }
 
 function text(
