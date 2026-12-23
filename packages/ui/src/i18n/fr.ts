@@ -4080,7 +4080,7 @@ export const FR: Catalogue = {
   'fieldRule.listMin': 'Nombre minimal de valeurs dans la liste',
   'fieldRule.listMax': 'Nombre maximal de valeurs dans la liste',
   'fieldRule.precision': 'Chiffres après la virgule',
-  'fieldRule.pattern': 'Modèle',
+  'fieldRule.pattern': 'Motif',
   'fieldRule.pattern.help': 'Une expression régulière, cherchée n’importe où dans le texte. Utilisez ^ et $ pour le texte entier : ^[A-Z]{3}$ correspond à trois majuscules.',
   'fieldRule.choices': 'Choix',
   'fieldRule.choices.help': 'Un par ligne, {max} au plus. On ne peut alors choisir que l’un d’eux.',

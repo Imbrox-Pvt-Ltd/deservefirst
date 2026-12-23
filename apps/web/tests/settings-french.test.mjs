@@ -37,6 +37,7 @@ const customData = (view) => ({
     id: 'f1', owner: 'article', namespace: 'datum', key: 'datum', name: 'datum', description: 'datum',
     type: 'list.metaobject_reference', contentTypeId: 'authors', onStorefront: false, version: 1,
   }],
+  hidden: [{ id: 'f2', key: 'datum', name: 'datum', type: 'rating', records: 2 }],
 });
 
 const screens = {

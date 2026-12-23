@@ -99,7 +99,7 @@ export function TypeFieldRow({
           </Button>
           <Button size="slim" disabled={disabled || first} accessibilityLabel={t('customField.entry.up', { name })} onClick={() => onMove(-1)}>↑</Button>
           <Button size="slim" disabled={disabled || last} accessibilityLabel={t('customField.entry.down', { name })} onClick={() => onMove(1)}>↓</Button>
-          <Button size="slim" tone="critical" disabled={disabled || (first && last)} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove}>
+          <Button size="slim" disabled={disabled || (first && last)} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove}>
             {t('contentType.field.remove')}
           </Button>
         </InlineStack>

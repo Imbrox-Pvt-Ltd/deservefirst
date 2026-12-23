@@ -14,6 +14,7 @@ import { InlineStack, RichTextEditor, Select, TextField, useTranslate } from '@d
 
 import { ImageChooser } from '../content/ImageChooser';
 import { useStoreClock } from '../StoreTime';
+import { GROWS } from './field-parts';
 
 export interface ValueInputProps {
   /** One value's kind; a list's is that of its items. */
@@ -124,17 +125,21 @@ export function ValueInput({ kind, label, labelHidden, value, rules = {}, disabl
       return (
         <div role="group" aria-label={label}>
           <InlineStack gap="200" blockAlign="start">
-            <TextField
-              label={labelHidden ? t('customField.link.text') : `${label}: ${t('customField.link.text')}`}
-              value={words} autoComplete="off" disabled={disabled} maxLength={255}
-              onChange={(next) => set({ text: next })}
-            />
-            <TextField
-              label={t('customField.link.url')}
-              value={url} autoComplete="off" disabled={disabled} inputMode="url" maxLength={CUSTOM_FIELD_LIMITS.url}
-              error={error} helpText={helpText}
-              onChange={(next) => set({ url: next })}
-            />
+            <div style={GROWS}>
+              <TextField
+                label={labelHidden ? t('customField.link.text') : `${label}: ${t('customField.link.text')}`}
+                value={words} autoComplete="off" disabled={disabled} maxLength={255}
+                onChange={(next) => set({ text: next })}
+              />
+            </div>
+            <div style={GROWS}>
+              <TextField
+                label={t('customField.link.url')}
+                value={url} autoComplete="off" disabled={disabled} inputMode="url" maxLength={CUSTOM_FIELD_LIMITS.url}
+                error={error} helpText={helpText}
+                onChange={(next) => set({ url: next })}
+              />
+            </div>
           </InlineStack>
         </div>
       );
