@@ -51,7 +51,7 @@
   <meta name="theme-color" content="{{ settings.color_background | default: '#ffffff' | escape }}">
   {% render 'theme-styles' %}
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
-  <script src="{{ 'theme.js' | asset_url }}" defer></script>
+  <script src="{{ 'theme.js' | asset_url }}" nonce="{{ content_security_policy_nonce | escape }}" defer></script>
   {{ content_for_header }}
 </head>
 <body class="template-{{ request.page_type | default: 'index' | handle }}">

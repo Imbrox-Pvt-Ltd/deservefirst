@@ -121,6 +121,7 @@ import {
   servesSitemapKind,
   surfaceKey,
   withoutUnavailableLinks,
+  withOwnScripts,
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
@@ -1972,7 +1973,10 @@ export class StorefrontHandler {
      * `section` and `block` stay locals, matching the reference product, which
      * is why themes pass them onward explicitly when a snippet needs one.
      */
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
@@ -3246,7 +3250,10 @@ export class StorefrontHandler {
       recommendations: recommendationsDrop({ performed: true, intent, products }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
@@ -3328,7 +3335,10 @@ export class StorefrontHandler {
       product_variant: variantDrop({ id: variantId, productId: '' }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
@@ -3427,7 +3437,10 @@ export class StorefrontHandler {
       predictive_search: predictiveSearchDrop(found, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
