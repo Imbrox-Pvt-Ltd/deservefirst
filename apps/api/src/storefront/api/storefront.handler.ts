@@ -368,7 +368,12 @@ export interface StorefrontOptions {
    * enforcing is one that takes existing storefronts down on the day it ships —
    * measuring first is how it becomes enforceable without a support queue.
    */
-  readonly csp?: { readonly enabled: boolean; readonly enforce?: boolean; readonly reportUri?: string | null };
+  readonly csp?: {
+    readonly enabled: boolean;
+    readonly enforce?: boolean;
+    readonly reportUri?: string | null;
+    readonly fileHosts?: readonly string[];
+  };
   /** Hosts allowed to frame a storefront — the admin, for the theme editor. */
   readonly frameAncestors?: readonly string[];
   /**
@@ -2166,6 +2171,7 @@ export class StorefrontHandler {
                  * nothing, which is the worst of both.
                  */
                 assetHosts: [publicOrigin],
+                fileHosts: this.options.csp?.fileHosts,
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
                 // `cspHeaderName` on the line above — see the note there.

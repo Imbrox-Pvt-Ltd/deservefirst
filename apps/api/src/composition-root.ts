@@ -2404,17 +2404,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
-       * A CSP, report-only until it has been measured.
+       * A CSP, on by default because a storefront renders untrusted third-party
+       * code on a merchant's domain.
        *
-       * On by default because a storefront renders untrusted third-party code
-       * on a merchant's domain — and report-only because a policy switched
-       * straight to enforcing takes existing storefronts down on the day it
-       * ships. `DF_CSP_ENFORCE` is how a store graduates.
+       * `DF_CSP_ENFORCE` makes browsers block rather than report. The settings
+       * a new install copies (`.env.example`) turn it on; an upgraded one keeps
+       * reporting until its operator does, because a theme with inline scripts
+       * of its own may need changing first.
        */
       csp: {
         enabled: process.env.DF_CSP !== 'off',
         enforce: process.env.DF_CSP_ENFORCE === 'true',
         reportUri: process.env.DF_CSP_REPORT_URI ?? null,
+        fileHosts: [new URL(storageConfig.publicBaseUrl).origin],
       },
 
       /**

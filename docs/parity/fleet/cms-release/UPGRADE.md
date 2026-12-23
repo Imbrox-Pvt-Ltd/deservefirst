@@ -46,6 +46,18 @@ commands above.
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
 
+- **Content policy.** Browsers can now be told to refuse any script or style on
+  a storefront that neither the platform nor the theme's own files wrote. An
+  upgraded install only reports, as before, until `DF_CSP_ENFORCE=true` is set;
+  a new one gets that line from `.env.example`. Set `DF_ADMIN_ORIGIN` with it,
+  or the theme editor's preview stays empty.
+  Both built-in themes run with it on. The platform marks a theme's own script
+  files by itself. It does not mark a theme's inline `<script>`, an `onclick`
+  attribute, or a script from another address: those stop. Run
+  `P theme:check <folder>` on an uploaded theme, which lists the inline scripts.
+  To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
+  `DF_CSP=off` sends no policy at all.
+
 ## A new install
 
 ```
