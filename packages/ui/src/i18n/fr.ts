@@ -756,7 +756,7 @@ export const FR: Catalogue = {
     'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
   'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
   'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
-  'page.storePicker.sub': 'Une organisation, deux entités commerciales',
+  'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
   'auth.resetPassword.sub': 'Nous vous enverrons un lien par courriel pour en choisir un nouveau.',
   'auth.setNewPassword.sub': 'Choisissez quelque chose que vous n’avez pas déjà utilisé ici.',
@@ -2034,6 +2034,10 @@ export const FR: Catalogue = {
     'Éditeur de contenu',
   'staff.role.content-editor.help':
     'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+  'staff.error.lastOwner':
+    'Cette personne est la seule propriétaire de l’organisation. Donnez d’abord ce rôle à quelqu’un d’autre.',
+  'staff.error.lastAdministrator':
+    'Cette personne est la seule à administrer une boutique : son accès ne peut pas être retiré.',
   'staff.error.notManager':
     'Vous ne gérez pas l’équipe ici.',
   'staff.error.role':

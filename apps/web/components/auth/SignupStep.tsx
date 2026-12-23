@@ -26,6 +26,7 @@ import { useState } from 'react';
 
 import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
+import { keepSignupLanguage } from '../../app/actions/account';
 import { createAccount } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
@@ -82,6 +83,7 @@ export function SignupStep({
   const { pending, run } = useAction(async () => {
     const result = await form.ask(() => createAccount({ rid, password, firstName, lastName, country }));
     if (!result) return;
+    await keepSignupLanguage().catch(() => undefined);
     /**
      * Where they were going, if they said.
      *

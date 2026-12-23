@@ -81,7 +81,10 @@ for (const [path, name, props, kept, passwords] of FORMS) {
       api(() => ({ step: 'password', rid: 'r2' }));
       for (const label of passwords) await act(() => field(label).onChange('a long passphrase'));
       await send();
-      assert.equal(asked.length, 1);
+      // A new account is also told the language it was signed up in.
+      const paths = asked.map((request) => request.path);
+      assert.deepEqual(paths.slice(1), name === 'SignupStep' ? ['/auth/me'] : []);
+      if (name === 'SignupStep') assert.equal(asked[1].body.locale, 'fr');
       assert.equal(all('Banner').length, 0);
       await leave();
     });

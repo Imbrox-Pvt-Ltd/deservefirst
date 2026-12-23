@@ -80,8 +80,8 @@ test('staff and account actions send the store of a store’s page, and none fro
       const headers = listen(answers);
       await call('x', 'x').catch(() => {});
       assert.ok(headers.length > 0, `${call.name} asked the API nothing`);
-      // One's own name belongs to no store, wherever it is changed.
-      const expected = call.name === 'saveAccount' ? null : store;
+      // One's own name and language belong to no store, wherever they are changed.
+      const expected = ['saveAccount', 'keepSignupLanguage'].includes(call.name) ? null : store;
       for (const header of headers) assert.equal(header.get('x-store-handle'), expected, `${call.name} from ${page}`);
     }
   }

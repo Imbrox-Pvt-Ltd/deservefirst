@@ -948,7 +948,7 @@ export const EN: Catalogue = {
     'Messages the local transport captured instead of sending. Newest first.',
   'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
   'page.partnerOverview.sub': 'What this organisation is waiting on, and what it can reach',
-  'page.storePicker.sub': 'One organization, two business entities',
+  'page.storePicker.sub': 'The stores you can open',
   'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
   'auth.resetPassword.sub': 'We will email you a link to set a new one.',
   'auth.setNewPassword.sub': 'Choose something you have not used here before.',
@@ -2445,6 +2445,10 @@ export const EN: Catalogue = {
     'Content editor',
   'staff.role.content-editor.help':
     'Everything a blog author can do, and publishes and moderates comments.',
+  'staff.error.lastOwner':
+    'That person is the only owner of the organization. Make somebody else an owner first.',
+  'staff.error.lastAdministrator':
+    'That person is the only administrator of a store, so their access to it cannot be taken away.',
   'staff.error.notManager':
     'You do not manage the staff here.',
   'staff.error.role':

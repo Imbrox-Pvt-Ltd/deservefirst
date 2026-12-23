@@ -33,6 +33,8 @@ export interface SetupStep {
    */
   readonly done: boolean;
   readonly href: string | null;
+  /** What doing it takes. Somebody without it is not shown the step. */
+  readonly permission?: string;
 }
 
 /** What a module supplies to answer its own widgets. */
@@ -94,7 +96,11 @@ export class DashboardService {
       if (!permissions.has(entry.item.permission)) continue;
       if (!(await this.options.isModuleAvailable(storeId, entry.moduleId))) continue;
 
-      resolved.push(await this.resolve(entry.moduleId, entry.item, byModule.get(entry.moduleId)));
+      const widget = await this.resolve(entry.moduleId, entry.item, byModule.get(entry.moduleId));
+      const steps = widget.steps?.filter((step) => !step.permission || permissions.has(step.permission));
+      // A guide with no step left for this person is no card.
+      if (steps && steps.length === 0 && widget.steps!.length > 0) continue;
+      resolved.push(steps ? { ...widget, steps } : widget);
     }
 
     return resolved.sort(

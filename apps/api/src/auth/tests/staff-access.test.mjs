@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { StaffAccessService } from '../../../dist/auth/application/staff-access-service.js';
-import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
+import { RUN_EVERYTHING, RUN_STORE, isOrganizationOnly, staffMemory } from './staff-memory.mjs';
 
 const build = (over) => {
   const memory = staffMemory(over);
@@ -173,4 +173,52 @@ test('a store manager sees the people of that store, and offers only what they m
   const all = await service.overview('org', 'ada');
   assert.equal(all.roles.find((role) => role.id === 'owner').wholeOrganization, true);
   assert.equal(all.people.length, 3);
+});
+
+const remove = ({ service }, actorId, userId) =>
+  service.remove({ organizationId: 'org', actorId, userId });
+
+test('the last owner is neither removed nor given a smaller role, whoever asks', async () => {
+  const org = build();
+  // As able as an owner, by a role the organisation wrote itself.
+  org.state.roles.push({ id: 'director', name: 'Director', preset: null, system: false, permissions: RUN_EVERYTHING });
+  await org.set('ada', 'gil', { roleId: 'director', wholeOrganization: true });
+  await assert.rejects(remove(org, 'gil', 'ada'), refusedWith('staff.error.lastOwner'));
+  for (const smaller of [
+    { roleId: 'author', storeIds: ['us'] },
+    { roleId: 'director', wholeOrganization: true },
+  ]) {
+    await assert.rejects(org.set('gil', 'ada', smaller), refusedWith('staff.error.lastOwner'));
+  }
+  assert.deepEqual(org.rolesOf('ada'), ['owner@everywhere']);
+  const { people } = await org.service.overview('org', 'gil');
+  assert.equal(people.find((entry) => entry.userId === 'ada').canChange, false);
+
+  // An owner who cannot sign in is nobody to leave it to.
+  await org.set('ada', 'sam', { roleId: 'owner', wholeOrganization: true });
+  org.state.users.find((user) => user.id === 'sam').suspended = true;
+  await assert.rejects(remove(org, 'gil', 'ada'), refusedWith('staff.error.lastOwner'));
+  org.state.users.find((user) => user.id === 'sam').suspended = false;
+  await remove(org, 'gil', 'ada');
+  assert.deepEqual(org.seatsOf('ada'), []);
+});
+
+test('a store keeps an administrator, or goes to the owner who takes it back', async () => {
+  const org = build();
+  org.state.stores.push({ id: 'de', name: 'Acme Berlin' });
+  // Sam opened a store by himself, so only he has a seat in it.
+  org.state.roles.push({ id: 'admin', name: 'Store administrator', preset: null, system: true, permissions: RUN_STORE });
+  org.state.assignments.push({ userId: 'sam', roleId: 'admin', storeId: 'de' });
+  org.state.memberships.push(
+    { id: 'm5', userId: 'sam', storeId: 'de', status: 'active', link: null },
+    { id: 'm6', userId: 'gil', storeId: 'de', status: 'active', link: null },
+  );
+  org.state.assignments.push({ userId: 'gil', roleId: 'manager', storeId: 'de' });
+  const fromBerlin = (actorId) =>
+    org.service.removeFromStore({ organizationId: 'org', actorId, userId: 'sam', storeId: 'de' });
+
+  await assert.rejects(fromBerlin('gil'), refusedWith('staff.error.lastAdministrator'));
+  await fromBerlin('ada');
+  assert.deepEqual(org.seatsOf('ada'), ['de', 'in', 'us']);
+  assert.deepEqual(org.seatsOf('sam'), ['us']);
 });

@@ -13,7 +13,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
-import { listQueryFrom } from '../../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 /**
  * The HEADERS are keys; the `type` column's VALUES stay as the merchant typed
@@ -40,6 +40,7 @@ export default async function MetaobjectsPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
+  const permissions = (await currentSession())?.permissions ?? [];
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
@@ -66,7 +67,7 @@ export default async function MetaobjectsPage({
         columns={COLUMNS}
         connection={connection}
         views={VIEWS}
-        createLabel="metaobjects.add"
+        createLabel={permissions.includes('content.definitions.manage') ? 'metaobjects.add' : undefined}
       />
     );
   } catch (error) {

@@ -8,7 +8,7 @@
  * Layer: contracts (pure functions; no React, no I/O).
  */
 
-import { SETTINGS_NAV, coreNavigation, type NavItem, type SettingsNavRow } from './navigation';
+import { SETTINGS_NAV, SETTINGS_ORG_NAV, coreNavigation, type NavItem, type SettingsNavRow } from './navigation';
 import { settingsPaths } from './urls';
 
 export interface StoreModuleAccess {
@@ -42,6 +42,30 @@ export interface UnavailableScreen {
 
 export function availableModuleIds(access: readonly StoreModuleAccess[]): ReadonlySet<string> {
   return new Set(access.filter((entry) => entry.available).map((entry) => entry.id));
+}
+
+/** Settings rows that would only refuse this person. The organisation's rows included. */
+export function closedSettings(permissions: readonly string[]): string[] {
+  return [...SETTINGS_ORG_NAV, ...SETTINGS_NAV]
+    .filter((row) => !row.permissions.some((key) => permissions.includes(key)))
+    .map((row) => row.id);
+}
+
+/**
+ * Where Settings leads for this person: General, or the first section they have.
+ * Null when there is none, and then the rail offers no Settings at all.
+ */
+export function settingsEntry(
+  handle: string,
+  permissions: readonly string[],
+  available: ReadonlySet<string>,
+): string | null {
+  const closed = new Set(closedSettings(permissions));
+  // The store's own rows first: Organization leaves the store.
+  const row = [...SETTINGS_NAV, ...SETTINGS_ORG_NAV].find(
+    (entry) => !closed.has(entry.id) && (entry.modules?.some((id) => available.has(id)) ?? true),
+  );
+  return row ? `${settingsPaths.root(handle)}/${row.id}` : null;
 }
 
 interface Owner {

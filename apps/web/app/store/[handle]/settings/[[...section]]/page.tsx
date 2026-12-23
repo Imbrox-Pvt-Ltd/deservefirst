@@ -9,7 +9,14 @@
 import { branding } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
-import { availableModuleIds, organizationPaths, settingsPaths } from '@deservefirst/contracts';
+import {
+  availableModuleIds,
+  closedSettings,
+  organizationPaths,
+  settingsEntry,
+  settingsPaths,
+  storePaths,
+} from '@deservefirst/contracts';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
 
@@ -74,6 +81,11 @@ export default async function SettingsPage({
   }
 
   const available = availableModuleIds(await moduleAccess());
+  const closed = closedSettings(session.permissions);
+  // An address of a section this person cannot use leads to one they can.
+  if (closed.includes(active)) {
+    redirect(settingsEntry(handle, session.permissions, available) ?? storePaths.root(handle));
+  }
   let contributed: SettingDto[] = [];
   let effective: ResolvedSettingDto[] = [];
   try {
@@ -103,7 +115,7 @@ export default async function SettingsPage({
   if (active === 'organization-details' && organizationId) {
     redirect(organizationPaths.details(organizationId));
   }
-  const hiddenSections = hiddenSettingsSections(contributed, available, organizationId);
+  const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
   if (!isSettingsSection(active, hiddenSections)) redirect(settingsPaths.general(handle));
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
