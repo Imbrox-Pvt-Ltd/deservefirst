@@ -2334,7 +2334,7 @@ export const FR: Catalogue = {
   'menu.error.deleteProtected': '« {handle} » est un menu par défaut et ne peut pas être supprimé.',
   'menu.error.handleTaken': 'Un autre menu utilise déjà l’identifiant « {handle} ».',
   'nav.store.themes': 'Thèmes',
-  'nav.store.preferences': 'Préférences',
+  'nav.store.onlineStorePreferences': 'Préférences',
   'setup.title': 'Configurez votre boutique',
   'setup.progress': '{done} sur {total} terminées.',
   'setup.addProduct.label': 'Ajoutez votre premier produit',

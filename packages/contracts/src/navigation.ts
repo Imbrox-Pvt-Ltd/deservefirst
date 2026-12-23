@@ -250,7 +250,7 @@ export function coreNavigation(handle: string): NavSection[] {
             { id: 'themes', modules: ['storefront'], label: 'Themes', labelKey: 'nav.store.themes', path: storePaths.themes(handle), permission: 'store.themes.read' },
             { id: 'pages', modules: ['content'], label: 'Pages', labelKey: 'nav.store.pages', path: storePaths.pages(handle), permission: 'content.read' },
             // Claimed by the storefront module when it has the screen.
-            soon({ id: 'online-store-preferences', modules: ['storefront'], label: 'Preferences', labelKey: 'nav.store.preferences', path: `/store/${handle}/preferences`, permission: 'store.read' }),
+            soon({ id: 'online-store-preferences', modules: ['storefront'], label: 'Preferences', labelKey: 'nav.store.onlineStorePreferences', path: `/store/${handle}/preferences`, permission: 'store.read' }),
           ],
         },
         soon({ id: 'agentic', label: 'Agentic', labelKey: 'nav.store.agentic', path: storePaths.agentic(handle), permission: 'store.read', icon: 'agentic', position: 20 }),

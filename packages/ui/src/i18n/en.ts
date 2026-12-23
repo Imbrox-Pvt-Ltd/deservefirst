@@ -2545,7 +2545,7 @@ export const EN: Catalogue = {
   'menu.error.deleteProtected': '"{handle}" is a default menu and cannot be deleted.',
   'menu.error.handleTaken': 'Another menu already uses the handle "{handle}".',
   'nav.store.themes': 'Themes',
-  'nav.store.preferences': 'Preferences',
+  'nav.store.onlineStorePreferences': 'Preferences',
   'setup.title': 'Set up your store',
   'setup.progress': '{done} of {total} done.',
   'setup.addProduct.label': 'Add your first product',
