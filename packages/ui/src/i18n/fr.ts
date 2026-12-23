@@ -401,6 +401,14 @@ export const FR: Catalogue = {
   'auth.twoStep.sub.app': 'Saisissez le code à six chiffres de votre application d’authentification.',
   'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
   'auth.storeStart': 'Que pouvons-nous faire pour vous ?',
+
+  // Les autres méthodes de connexion (**B82-036**, **B82-038**). Deux clés : le
+  // verbe s’accorde avec le nombre de méthodes nommées.
+  'signIn.or': 'ou',
+  'signIn.pending.one':
+    '{methods} arrive bientôt. Utilisez votre courriel et votre mot de passe pour l’instant.',
+  'signIn.pending.many':
+    '{methods} arrivent bientôt. Utilisez votre courriel et votre mot de passe pour l’instant.',
   'page.apiExplorer': 'Explorateur d’API',
   'page.modules': 'Modules',
   'page.developerMailbox': 'Boîte de réception du développeur',
@@ -444,6 +452,31 @@ export const FR: Catalogue = {
   'extension.notShowing': '{name} ne s’affiche pas',
   'metaobject.entriesUsing.one': '{count} entrée utilise ce type',
   'metaobject.entriesUsing.many': '{count} entrées utilisent ce type',
+
+  // L’éditeur de type de contenu (**B82-038**). Le nom du type lui-même et le
+  // type d’un champ viennent de `metaobjects.column.*`.
+  'metaobject.displayName': 'Les entrées sont nommées par',
+  'metaobject.displayName.help':
+    'La valeur de ce champ identifie une entrée dans les listes.',
+  'metaobject.locked.note':
+    'Un champ existant ne peut être ni retiré ni retypé, et un nouveau champ ne peut pas être obligatoire dès le départ : des entrées deviendraient impossibles à enregistrer. Ajoutez-le facultatif, remplissez-le, puis rendez-le obligatoire.',
+  'metaobject.fields': 'Champs',
+  'metaobject.field.add': 'Ajouter un champ',
+  'metaobject.field.name': 'Nom',
+  'metaobject.field.key': 'Clé',
+  'metaobject.field.key.fixed': 'Fixe une fois enregistré',
+  'metaobject.field.required': 'Obligatoire',
+  'metaobject.entries': 'Entrées',
+  'metaobject.entries.none': 'Pas encore d’entrée de ce type.',
+  'metaobject.entry.add': 'Ajouter une entrée',
+  'metaobject.fieldType.single_line_text': 'Texte (une ligne)',
+  'metaobject.fieldType.multi_line_text': 'Texte (plusieurs lignes)',
+  'metaobject.fieldType.rich_text': 'Texte enrichi',
+  'metaobject.fieldType.integer': 'Nombre entier',
+  'metaobject.fieldType.decimal': 'Nombre décimal',
+  'metaobject.fieldType.boolean': 'Vrai ou faux',
+  'metaobject.fieldType.date': 'Date',
+  'metaobject.fieldType.url': 'URL',
   'page.partnerSettings.sub': 'Paramètres du partenaire {name}',
   'variants.willBeRemoved.one': '{count} variante sera retirée',
   'variants.willBeRemoved.many': '{count} variantes seront retirées',
@@ -1006,6 +1039,49 @@ export const FR: Catalogue = {
   'collection.field.title': 'Titre',
   'collection.field.description': 'Description',
   'collection.field.handle': 'Identifiant d’URL',
+  'collection.untitled': 'Collection sans titre',
+
+  // Le générateur de conditions (**B82-038**).
+  'collection.section.conditions': 'Les produits doivent correspondre à',
+  'collection.section.exclusions': 'Mais exclure les produits correspondant à',
+  'collection.match.all': 'toutes les conditions',
+  'collection.match.any': 'au moins une condition',
+  'collection.condition.field': 'Champ',
+  'collection.condition.operator': 'Condition',
+  'collection.condition.value': 'Valeur',
+  'collection.condition.add': 'Ajouter une condition',
+  'collection.condition.remove': 'Retirer',
+  'collection.condition.minorUnits': 'En centièmes : 1000 correspond à 10,00',
+  'collection.condition.none':
+    'Sans condition, cette collection reste manuelle : vous en choisissez les produits vous-même.',
+  'collection.condition.field.title': 'Titre du produit',
+  'collection.condition.field.type': 'Type de produit',
+  'collection.condition.field.tag': 'Étiquette',
+  'collection.condition.field.compareAtPrice': 'Prix de comparaison',
+  'collection.condition.field.inventoryQuantity': 'Quantité en stock',
+  'collection.exclusion.add': 'Ajouter une exclusion',
+  'collection.exclusion.precedence':
+    'Une exclusion l’emporte toujours. Un produit visé par une exclusion est écarté, quel que soit le nombre de conditions qu’il remplit par ailleurs.',
+  /**
+   * Des opérateurs invariables, et c’est délibéré (**B77-002**).
+   *
+   * « est égal à » s’accorde avec le champ de la ligne — « Titre du produit »
+   * est masculin, « Quantité en stock » est féminin — et le sélecteur ne peut
+   * pas savoir lequel. « correspond à », « contient », « plus de » ne
+   * s’accordent avec rien : une seule chaîne reste juste pour les sept champs.
+   */
+  'collection.operator.equals': 'correspond à',
+  'collection.operator.notEquals': 'ne correspond pas à',
+  'collection.operator.contains': 'contient',
+  'collection.operator.notContains': 'ne contient pas',
+  'collection.operator.startsWith': 'commence par',
+  'collection.operator.endsWith': 'se termine par',
+  'collection.operator.greaterThan': 'plus de',
+  'collection.operator.lessThan': 'moins de',
+  'collection.type.automated.note':
+    'Les membres viennent des conditions. Ajouter un produit directement est refusé : l’appartenance aurait deux sources de vérité.',
+  'collection.type.manual.note':
+    'Vous en choisissez les membres. Ajouter une condition rend cette collection automatique.',
   'article.seo.fieldTitle': 'Titre de l’article',
   'page.field.body': 'Contenu',
   'page.field.handle': 'Identifiant d’URL',
@@ -1590,6 +1666,39 @@ export const FR: Catalogue = {
   'customers.consent.pending': 'En attente',
   'customers.consent.unknown': 'Inconnu',
 
+  // Le générateur de segments (**B82-038**). « Abonnement aux courriels » et
+  // « Statut du compte » viennent de `customers.filters.*`, qui les tient déjà
+  // pour les filtres de la liste de la clientèle.
+  'segment.field.name': 'Nom',
+  'segment.field.countryCode': 'Pays',
+  'segment.field.ordersCount': 'Nombre de commandes',
+  'segment.field.totalSpent': 'Total dépensé',
+  'segment.field.tag': 'Étiquette',
+  // Invariables, comme les opérateurs du générateur de collections : le champ
+  // de la ligne est masculin ou féminin selon la ligne (**B77-002**).
+  'segment.operator.equals': 'est',
+  'segment.operator.notEquals': 'n’est pas',
+  'segment.operator.greaterThan': 'plus de',
+  'segment.operator.lessThan': 'moins de',
+  'segment.match.label': 'La clientèle doit correspondre à',
+  'segment.match.all': 'toutes ces conditions',
+  'segment.match.any': 'au moins une de ces conditions',
+  'segment.conditions': 'Conditions',
+  'segment.condition.add': 'Ajouter une condition',
+  'segment.condition.field': 'Champ',
+  'segment.condition.operator': 'Est',
+  'segment.condition.value': 'Valeur',
+  'segment.condition.remove': 'Retirer',
+  'segment.counting': 'calcul en cours…',
+  // Le marqueur du plafond passe DEVANT le nombre en français, là où un suffixe
+  // ne peut pas aller : deux clés plutôt qu’un « + » collé au chiffre.
+  'segment.count': '{count} clients',
+  'segment.count.capped': 'au moins {count} clients',
+  'segment.members.title': 'Qui correspond en ce moment',
+  'segment.members.note':
+    'Calculé à l’ouverture de cette page. Un segment conserve la question, pas la réponse : le résultat change en même temps que la clientèle.',
+  'segment.members.none': 'Personne ne correspond à ces conditions aujourd’hui.',
+
   // Produits — archivage
   'products.archive.pending': 'Archivage…',
   'products.archive.body.one':
@@ -2062,4 +2171,68 @@ export const FR: Catalogue = {
   // Le sujet est une organisation, pas une personne : rien à accorder.
   'partners.organization.unnamed': 'Cette organisation',
   'partners.overview.unnamed': 'Vue d’ensemble',
+
+  // Le reste des déclarations `label:` / `name:` sous `apps/web/components`
+  // (**B82-038**). Les réemplois sont ceux du fichier anglais.
+  'company.terms.dueOnReceipt': 'Payable à réception',
+  'company.terms.net15': 'Net 15',
+  'company.terms.net30': 'Net 30',
+  'company.terms.net60': 'Net 60',
+  'company.terms.prepaid': 'Prépayé',
+  'company.role.ordering': 'Peut commander',
+  'company.role.viewing': 'Consultation seulement',
+  // Un rôle, pas une personne : rien à accorder (**B77-002**).
+  'company.role.admin': 'Administration',
+  'menu.target.home': 'Page d’accueil',
+  'menu.target.collection': 'Collection',
+  'menu.target.product': 'Produit',
+  'menu.target.page': 'Page',
+  'menu.target.blog': 'Blogue',
+  'menu.target.policy': 'Politique',
+  'menu.target.search': 'Recherche',
+  'menu.target.http': 'Lien externe',
+  'receiving.action.markOrdered': 'Marquer comme commandé',
+  'receiving.action.markShipped': 'Marquer comme expédié',
+  'app.health.calls': 'Appels',
+  'app.health.yourErrors': 'Erreurs de votre côté',
+  'app.health.ourErrors': 'Erreurs de notre côté',
+  'app.health.deprecated': 'Obsolète',
+  'app.logs.outcome.any': 'Tous les résultats',
+  'app.logs.outcome.ok': 'Réussi',
+  'app.logs.outcome.clientError': 'Erreur de l’application (4xx)',
+  'app.logs.outcome.serverError': 'Erreur de la plateforme (5xx)',
+  'app.logs.types.all': 'Tous les types ({count})',
+  // Un catalogue est masculin : « Tous », « Publiés », « Archivés ».
+  'catalogs.views.all': 'Tous',
+  'catalogs.views.draft': 'Brouillons',
+  'catalogs.views.published': 'Publiés',
+  'catalogs.views.archived': 'Archivés',
+  'developer.stores.tab.dev': 'Dév.',
+  'developer.stores.tab.collaborations': 'Collaborations',
+  'partnerStores.access.limited': 'Limité — le marchand choisit ce que vous pouvez atteindre',
+  'partnerStores.access.full': 'Complet — tout dans la boutique',
+  'partner.overview.clientStores': 'Boutiques clientes',
+  'partner.overview.waiting': 'En attente d’un marchand',
+  'partner.overview.built': 'Boutiques que vous avez créées',
+  'partner.overview.apps': 'Applications',
+  'app.overview.versions': 'Versions',
+  'app.overview.functions': 'Fonctions',
+  'app.overview.apiHealth': 'Santé de l’API',
+  'app.overview.logs': 'Journaux',
+  'app.overview.webhooks': 'Webhooks',
+  'store.intent.online': 'Vendre en ligne',
+  'store.intent.inPerson': 'Vendre en personne',
+  'store.intent.dropshipping': 'Dropshipping',
+  'store.intent.digital': 'Vendre des produits numériques',
+  'store.intent.migrate': 'Transférer une boutique existante',
+  'partner.focus.buildStores': 'Créer de nouvelles boutiques {brand} pour des clients',
+  'partner.focus.buildApps': 'Créer des applications',
+  'partner.focus.buildThemes': 'Créer des thèmes',
+  'partner.focus.services': 'Offrir des services à des entreprises existantes',
+  'partner.focus.other': 'Autre',
+  'theme.align.left': 'Gauche',
+  'theme.align.center': 'Centre',
+  'theme.align.right': 'Droite',
+  'themes.editor.chooseFrom': 'Choisir parmi {count}…',
+  'themes.editor.addBlock.placeholder': 'Ajouter un bloc…',
 };

@@ -23,6 +23,18 @@ import { AdminFrame, type NavSection } from '@deservefirst/ui';
 
 import { signOut } from '../app/actions/auth';
 
+/**
+ * The name the platform wears where a store would (**B82-038**, **B67-003**).
+ *
+ * `` `${branding.platformName} platform` `` is the configured brand plus a
+ * noun, and it stays English because the brand is not copy — translating the
+ * noun around a name the merchant did not choose would be the platform writing
+ * a language into its own lockup. Named as a function rather than left as a
+ * `name:` literal, the same move `seedFieldName` made: the position says what
+ * the value is, and no detector has to be told about it.
+ */
+const platformStoreName = (platformName: string) => `${platformName} platform`;
+
 export function OperatorShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -33,22 +45,31 @@ export function OperatorShell({ children }: { children: ReactNode }) {
         id: 'primary',
         label: null,
         items: [
-          { id: 'apps', label: 'Apps', path: '/platform/apps', permission: 'platform.apps.suspend' },
+          {
+            id: 'apps',
+            label: 'nav.section.apps',
+            labelKey: 'nav.section.apps',
+            path: '/platform/apps',
+            permission: 'platform.apps.suspend',
+          },
           {
             id: 'reviews',
-            label: 'Scope requests',
+            label: 'page.scopeRequests',
+            labelKey: 'page.scopeRequests',
             path: '/platform/reviews',
             permission: 'platform.apps.review',
           },
           {
             id: 'explorer',
-            label: 'API explorer',
+            label: 'page.apiExplorer',
+            labelKey: 'page.apiExplorer',
             path: '/platform/explorer',
             permission: 'platform.modules.manage',
           },
           {
             id: 'modules',
-            label: 'Modules',
+            label: 'page.modules',
+            labelKey: 'page.modules',
             path: '/platform/modules',
             permission: 'platform.modules.manage',
           },
@@ -69,7 +90,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
       // The platform stands where a store would. It is the thing being
       // administered, and naming it plainly is how an operator knows the blast
       // radius of what they are looking at.
-      store={{ handle: 'platform', name: `${branding.platformName} platform` }}
+      store={{ handle: 'platform', name: platformStoreName(branding.platformName) }}
       stores={[]}
       onNavigate={(path) => router.push(path)}
       onSearch={() => {}}

@@ -34,14 +34,13 @@ export function AppHealth({
    */
   backUrl: string;
 }) {
-  const tiles = [
-    { label: 'Calls', value: health.total, hint: `Last ${health.days} days` },
-    { label: 'Your errors', value: health.clientErrors, hint: '4xx — the app asked wrongly' },
-    { label: 'Our errors', value: health.serverErrors, hint: '5xx — our fault' },
-    { label: 'Deprecated', value: health.deprecatedCalls, hint: 'Calls that will stop working' },
-  ];
-
   const t = useTranslate();
+  const tiles = [
+    { label: t('app.health.calls'), value: health.total, hint: `Last ${health.days} days` },
+    { label: t('app.health.yourErrors'), value: health.clientErrors, hint: '4xx — the app asked wrongly' },
+    { label: t('app.health.ourErrors'), value: health.serverErrors, hint: '5xx — our fault' },
+    { label: t('app.health.deprecated'), value: health.deprecatedCalls, hint: 'Calls that will stop working' },
+  ];
 
   return (
     <Page

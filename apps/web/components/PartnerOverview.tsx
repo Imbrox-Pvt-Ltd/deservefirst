@@ -25,10 +25,12 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
   const waiting = stores.filter((entry) => entry.status === 'pending');
   const built = stores.filter((entry) => entry.createdByPartner && entry.status !== 'revoked');
 
+  const t = useTranslate();
+
   const tiles = [
-    { label: 'Client stores', value: active.length, hint: 'You have access today' },
-    { label: 'Waiting on a merchant', value: waiting.length, hint: 'They decide, not you' },
-    { label: 'Stores you built', value: built.length, hint: 'Yours until you transfer them' },
+    { label: t('partner.overview.clientStores'), value: active.length, hint: 'You have access today' },
+    { label: t('partner.overview.waiting'), value: waiting.length, hint: 'They decide, not you' },
+    { label: t('partner.overview.built'), value: built.length, hint: 'Yours until you transfer them' },
   ];
 
   /**
@@ -42,38 +44,39 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
    */
   const destinations = [
     {
-      label: 'Stores',
+      label: t('nav.partner.stores'),
       href: developerPaths.stores(partnerId),
       hint: 'Development stores, client transfers, and stores you collaborate on.',
     },
     {
-      label: 'Sales',
+      label: t('nav.partner.sales'),
       href: partnerPaths.leads(partnerId),
       hint: 'Merchants you have referred, and what came of them.',
     },
     {
-      label: 'Apps',
+      // The rail says `App distribution`; this tile says `Apps`. Same slot,
+      // different words, so a dedicated key rather than a reuse that would
+      // change one of the two screens' English.
+      label: t('partner.overview.apps'),
       href: partnerPaths.apps(partnerId),
       hint: 'The apps this organisation publishes.',
     },
     {
-      label: 'Themes',
+      label: t('nav.partner.themes'),
       href: partnerPaths.themes(partnerId),
       hint: 'Themes you offer to merchants.',
     },
     {
-      label: 'Payouts',
+      label: t('nav.partner.payouts'),
       href: partnerPaths.payouts(partnerId),
       hint: 'Earnings from referrals, and how they are paid out.',
     },
     {
-      label: 'Settings',
+      label: t('nav.partner.settings'),
       href: partnerPaths.settings(partnerId),
       hint: 'The organisation, its people, and API access.',
     },
   ];
-
-  const t = useTranslate();
 
   /**
    * The organisation's own name, or the stand-in KEY the route hands down when

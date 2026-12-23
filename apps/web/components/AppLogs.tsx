@@ -57,10 +57,10 @@ const LABELS: Record<string, string> = {
 };
 
 const OUTCOMES = [
-  { label: 'Any outcome', value: '' },
-  { label: 'Succeeded', value: 'ok' },
-  { label: 'App error (4xx)', value: 'client_error' },
-  { label: 'Platform error (5xx)', value: 'server_error' },
+  { labelKey: 'app.logs.outcome.any', value: '' },
+  { labelKey: 'app.logs.outcome.ok', value: 'ok' },
+  { labelKey: 'app.logs.outcome.clientError', value: 'client_error' },
+  { labelKey: 'app.logs.outcome.serverError', value: 'server_error' },
 ];
 
 export interface AppLogsProps {
@@ -89,7 +89,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
   };
 
   const typeOptions = [
-    { label: `All types (${logs.total})`, value: '' },
+    { label: t('app.logs.types.all', { count: logs.total }), value: '' },
     ...logs.types.map((entry) => ({
       value: entry,
       label: EMITTED.has(entry)
@@ -124,7 +124,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
               label="Outcome"
               labelHidden
               size="slim"
-              options={OUTCOMES}
+              options={OUTCOMES.map((entry) => ({ label: t(entry.labelKey), value: entry.value }))}
               value={outcome}
               onChange={(value: string) => go({ outcome: value })}
             />

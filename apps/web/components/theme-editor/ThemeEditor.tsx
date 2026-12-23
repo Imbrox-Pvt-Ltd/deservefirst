@@ -508,7 +508,7 @@ function AddSection({
       <Divider />
       <Select
         label={t('themes.editor.addSection')}
-        options={[{ value: '', label: `Choose from ${addable.length}…` }, ...addable.map((entry) => ({
+        options={[{ value: '', label: t('themes.editor.chooseFrom', { count: addable.length }) }, ...addable.map((entry) => ({
           value: entry.type,
           label: entry.name,
         }))]}
@@ -622,7 +622,7 @@ function Blocks({
           label={t('themes.editor.addBlock')}
           labelHidden
           options={[
-            { value: '', label: 'Add a block…' },
+            { value: '', label: t('themes.editor.addBlock.placeholder') },
             ...(schema.blocks ?? [])
               .filter((entry) => !entry.type.startsWith('@'))
               .map((entry) => ({ value: entry.type, label: entry.name ?? entry.type })),

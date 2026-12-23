@@ -19,20 +19,39 @@ import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select
 import { saveSegment } from '../app/actions/segments';
 import type { CustomerDto, SegmentConditionDto, SegmentDto } from '../lib/types';
 
+/**
+ * What a segment can ask about, as KEYS (**B82-038**).
+ *
+ * Declared here and resolved at the render edge below, for the reason the rail
+ * does it that way: a module-level table has no hook in scope, so the words
+ * cannot resolve where they are written.
+ *
+ * Not shared with the collection builder's operators, and that is a decision
+ * rather than an oversight. The two screens deliberately word the same token
+ * differently — `equals` reads `is equal to` against a product title and plain
+ * `is` against a customer's account state — so one shared key would mean
+ * CHANGING one screen's English, which is a copy decision and not this pack's.
+ * What they do share is the French property: every operator below is
+ * invariable, because the field beside it is masculine on one row and feminine
+ * on the next (**B77-002**).
+ */
 const FIELDS = [
-  { label: 'Email subscription', value: 'emailConsent' },
-  { label: 'Account state', value: 'state' },
-  { label: 'Country', value: 'countryCode' },
-  { label: 'Number of orders', value: 'ordersCount' },
-  { label: 'Total spent', value: 'totalSpent' },
-  { label: 'Tag', value: 'tag' },
+  // These two are the customer list's own filter words, resolved here rather
+  // than written again — the select said `Account state` while the chip one
+  // screen over said `Account status`, about the same stored field.
+  { labelKey: 'customers.filters.consent', value: 'emailConsent' },
+  { labelKey: 'customers.filters.status', value: 'state' },
+  { labelKey: 'segment.field.countryCode', value: 'countryCode' },
+  { labelKey: 'segment.field.ordersCount', value: 'ordersCount' },
+  { labelKey: 'segment.field.totalSpent', value: 'totalSpent' },
+  { labelKey: 'segment.field.tag', value: 'tag' },
 ];
 
 const OPERATORS = [
-  { label: 'is', value: 'equals' },
-  { label: 'is not', value: 'notEquals' },
-  { label: 'is more than', value: 'greaterThan' },
-  { label: 'is less than', value: 'lessThan' },
+  { labelKey: 'segment.operator.equals', value: 'equals' },
+  { labelKey: 'segment.operator.notEquals', value: 'notEquals' },
+  { labelKey: 'segment.operator.greaterThan', value: 'greaterThan' },
+  { labelKey: 'segment.operator.lessThan', value: 'lessThan' },
 ];
 
 export interface SegmentDetailProps {
@@ -75,21 +94,41 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
       current.map((condition, at) => (at === index ? { ...condition, ...next } : condition)),
     );
 
+  /** The render edge for the declared vocabularies above. */
+  const options = (entries: { labelKey: string; value: string }[]) =>
+    entries.map((entry) => ({ label: t(entry.labelKey), value: entry.value }));
+
   return (
     <Page
       title={segment.name}
       titleMetadata={
         <Badge tone="info">
           {segment.count === undefined
-            ? 'counting…'
-            : `${segment.count}${segment.capped ? '+' : ''} customers`}
+            ? t('segment.counting')
+            : /**
+               * The count, and the `+` that says it was capped.
+               *
+               * One sentence with one `{count}` hole rather than a translated
+               * noun glued to a number: French puts « clients » after the
+               * figure as English does, but « au moins 500 clients » puts the
+               * capped marker in FRONT of it, where a `+` suffix cannot go.
+               * So the cap is a key of its own and the suffix is gone.
+               */
+              t(segment.capped ? 'segment.count.capped' : 'segment.count', {
+                count: segment.count,
+              })}
         </Badge>
       }
       backAction={{
-        content: 'Segments',
+        content: t('nav.store.segments'),
         onAction: () => router.push(`/store/${handle}/customers/segments`),
       }}
-      primaryAction={{ content: 'Save', disabled: !dirty, loading: pending, onAction: save }}
+      primaryAction={{
+        content: t('kit.save'),
+        disabled: !dirty,
+        loading: pending,
+        onAction: save,
+      }}
     >
       <BlockStack gap="400">
         {error ? (
@@ -101,12 +140,18 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
         <Card>
           <Box padding="400">
             <BlockStack gap="400">
-              <TextField label="Name" value={name} autoComplete="off" disabled={pending} onChange={setName} />
+              <TextField
+                label={t('segment.field.name')}
+                value={name}
+                autoComplete="off"
+                disabled={pending}
+                onChange={setName}
+              />
               <Select
-                label="Customers must match"
+                label={t('segment.match.label')}
                 options={[
-                  { label: 'all of these conditions', value: 'all' },
-                  { label: 'any of these conditions', value: 'any' },
+                  { label: t('segment.match.all'), value: 'all' },
+                  { label: t('segment.match.any'), value: 'any' },
                 ]}
                 value={match}
                 disabled={pending}
@@ -119,7 +164,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
-              <Text as="h2" variant="headingSm">Conditions</Text>
+              <Text as="h2" variant="headingSm">{t('segment.conditions')}</Text>
               <Button
                 size="slim"
                 disabled={pending}
@@ -130,7 +175,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                   ])
                 }
               >
-                Add condition
+                {t('segment.condition.add')}
               </Button>
             </InlineStack>
           </Box>
@@ -140,9 +185,9 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
               <InlineStack gap="300" blockAlign="end" wrap={false}>
                 <Box minWidth="220px">
                   <Select
-                    label="Field"
+                    label={t('segment.condition.field')}
                     labelHidden={index > 0}
-                    options={FIELDS}
+                    options={options(FIELDS)}
                     value={condition.field}
                     disabled={pending}
                     onChange={(value) => patch(index, { field: value })}
@@ -150,9 +195,9 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                 </Box>
                 <Box minWidth="160px">
                   <Select
-                    label="Is"
+                    label={t('segment.condition.operator')}
                     labelHidden={index > 0}
-                    options={OPERATORS}
+                    options={options(OPERATORS)}
                     value={condition.operator}
                     disabled={pending}
                     onChange={(value) => patch(index, { operator: value as never })}
@@ -160,7 +205,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                 </Box>
                 <Box minWidth="200px">
                   <TextField
-                    label="Value"
+                    label={t('segment.condition.value')}
                     labelHidden={index > 0}
                     value={condition.value}
                     autoComplete="off"
@@ -174,7 +219,7 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
                   disabled={pending}
                   onClick={() => setConditions((current) => current.filter((_, at) => at !== index))}
                 >
-                  Remove
+                  {t('segment.condition.remove')}
                 </Button>
               </InlineStack>
             </Box>
@@ -184,17 +229,16 @@ export function SegmentDetail({ handle, segment, members }: SegmentDetailProps) 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">Who matches right now</Text>
+              <Text as="h2" variant="headingSm">{t('segment.members.title')}</Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                Worked out when you open this page. A segment stores the question, not the answer,
-                so this changes as customers do.
+                {t('segment.members.note')}
               </Text>
             </BlockStack>
           </Box>
 
           {members.length === 0 ? (
             <Box padding="500">
-              <Text as="p" tone="subdued">Nobody matches these conditions today.</Text>
+              <Text as="p" tone="subdued">{t('segment.members.none')}</Text>
             </Box>
           ) : (
             members.map((customer) => (

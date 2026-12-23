@@ -158,6 +158,51 @@ export const EN: Catalogue = {
   'customers.consent.pending': 'Pending',
   'customers.consent.unknown': 'Unknown',
 
+  /**
+   * The segment builder (**B82-038**).
+   *
+   * Two of its six fields are absent from this block on purpose: `Email
+   * subscription` and `Account status` resolve `customers.filters.consent` and
+   * `customers.filters.status`, which the customer list's own filter chips
+   * already hold. Reusing them changed one word of English — the select read
+   * `Account state` and the chip beside it on the next screen read `Account
+   * status` — and that disagreement about what one stored field is called is
+   * the drift the list pack closed between a badge and a chip.
+   */
+  'segment.field.name': 'Name',
+  'segment.field.countryCode': 'Country',
+  'segment.field.ordersCount': 'Number of orders',
+  'segment.field.totalSpent': 'Total spent',
+  'segment.field.tag': 'Tag',
+  'segment.operator.equals': 'is',
+  'segment.operator.notEquals': 'is not',
+  'segment.operator.greaterThan': 'is more than',
+  'segment.operator.lessThan': 'is less than',
+  'segment.match.label': 'Customers must match',
+  'segment.match.all': 'all of these conditions',
+  'segment.match.any': 'any of these conditions',
+  'segment.conditions': 'Conditions',
+  'segment.condition.add': 'Add condition',
+  'segment.condition.field': 'Field',
+  'segment.condition.operator': 'Is',
+  'segment.condition.value': 'Value',
+  'segment.condition.remove': 'Remove',
+  'segment.counting': 'counting…',
+  /**
+   * The member count, and the cap, as two sentences rather than a number with a
+   * `+` stuck on it.
+   *
+   * English puts the marker on the figure (`500+ customers`); French puts it in
+   * front of the figure (« au moins 500 clients »), where a suffix cannot go.
+   * One key per state, so neither language has to build the other's word order.
+   */
+  'segment.count': '{count} customers',
+  'segment.count.capped': '{count}+ customers',
+  'segment.members.title': 'Who matches right now',
+  'segment.members.note':
+    'Worked out when you open this page. A segment stores the question, not the answer, so this changes as customers do.',
+  'segment.members.none': 'Nobody matches these conditions today.',
+
   // Blog posts
   'articles.title': 'Blog posts',
   'articles.singular': 'post',
@@ -576,6 +621,17 @@ export const EN: Catalogue = {
   'auth.twoStep.sub.app': 'Enter the six-digit code from your authenticator app.',
   'auth.partnerStart': 'How would you like to get started as a partner?',
   'auth.storeStart': 'What can we help you do?',
+
+  /**
+   * The sign-in alternatives (**B82-036**, **B82-038**).
+   *
+   * Two keys for the coming-soon line rather than one, because the verb agrees
+   * with the number of methods in both languages and the single English
+   * sentence was already wrong for a list of one: `Google are coming soon.`
+   */
+  'signIn.or': 'or',
+  'signIn.pending.one': '{methods} is coming soon. Use your email and password for now.',
+  'signIn.pending.many': '{methods} are coming soon. Use your email and password for now.',
   'page.apiExplorer': 'API explorer',
   'page.modules': 'Modules',
   'page.developerMailbox': 'Developer mailbox',
@@ -627,6 +683,40 @@ export const EN: Catalogue = {
   'extension.notShowing': '{name} is not showing',
   'metaobject.entriesUsing.one': '{count} entry uses this type',
   'metaobject.entriesUsing.many': '{count} entries use this type',
+
+  /**
+   * The content-type editor (**B82-038**).
+   *
+   * The definition's own name and a field's type are absent: they resolve
+   * `metaobjects.column.name` and `metaobjects.column.type`, which the content
+   * type list already holds for exactly those two things.
+   *
+   * `metaobject.field.name` is separate and is NOT the same key, even though
+   * both read `Name`. It labels a field inside the type rather than the type —
+   * the same reason `pages.views.all` and `customers.views.all` are two keys
+   * for one English word, and the reason this catalogue can afford to be exact.
+   */
+  'metaobject.displayName': 'Entries are named by',
+  'metaobject.displayName.help': 'Which field’s value identifies an entry in lists.',
+  'metaobject.locked.note':
+    'Existing fields cannot be removed or retyped, and a new field cannot start out required — that would leave entries nobody can save. Add it optional, fill it in, then require it.',
+  'metaobject.fields': 'Fields',
+  'metaobject.field.add': 'Add field',
+  'metaobject.field.name': 'Name',
+  'metaobject.field.key': 'Key',
+  'metaobject.field.key.fixed': 'Fixed once saved',
+  'metaobject.field.required': 'Required',
+  'metaobject.entries': 'Entries',
+  'metaobject.entries.none': 'No entries of this type yet.',
+  'metaobject.entry.add': 'Add entry',
+  'metaobject.fieldType.single_line_text': 'Text (single line)',
+  'metaobject.fieldType.multi_line_text': 'Text (multi line)',
+  'metaobject.fieldType.rich_text': 'Rich text',
+  'metaobject.fieldType.integer': 'Whole number',
+  'metaobject.fieldType.decimal': 'Decimal',
+  'metaobject.fieldType.boolean': 'True or false',
+  'metaobject.fieldType.date': 'Date',
+  'metaobject.fieldType.url': 'URL',
   'page.partnerSettings.sub': 'Settings for {name}',
   'variants.willBeRemoved.one': '{count} variant will be removed',
   'variants.willBeRemoved.many': '{count} variants will be removed',
@@ -1014,6 +1104,59 @@ export const EN: Catalogue = {
   'collection.field.title': 'Title',
   'collection.field.description': 'Description',
   'collection.field.handle': 'Handle',
+  'collection.untitled': 'Untitled collection',
+
+  /**
+   * The condition builder, whose whole vocabulary was declared in English
+   * (**B82-038**).
+   *
+   * `Vendor` and `Price` are deliberately absent: those rows resolve
+   * `products.filters.vendor` and `products.column.price`, which hold the same
+   * words for the same reason on the product list. Two keys for one word is how
+   * two words start to drift.
+   */
+  'collection.section.conditions': 'Products must match',
+  'collection.section.exclusions': 'But exclude products matching',
+  'collection.match.all': 'all conditions',
+  'collection.match.any': 'any condition',
+  'collection.condition.field': 'Field',
+  'collection.condition.operator': 'Condition',
+  'collection.condition.value': 'Value',
+  'collection.condition.add': 'Add condition',
+  'collection.condition.remove': 'Remove',
+  'collection.condition.minorUnits': 'In minor units — 1000 means 10.00',
+  'collection.condition.none':
+    'With no conditions this stays a manual collection — you choose its products directly.',
+  'collection.condition.field.title': 'Product title',
+  'collection.condition.field.type': 'Product type',
+  'collection.condition.field.tag': 'Tag',
+  'collection.condition.field.compareAtPrice': 'Compare-at price',
+  'collection.condition.field.inventoryQuantity': 'Inventory quantity',
+  'collection.exclusion.add': 'Add exclusion',
+  'collection.exclusion.precedence':
+    'An exclusion always wins. A product matching an exclusion is out, however many conditions above it matched.',
+  /**
+   * The operators, which are the reason the French here is not a translation of
+   * the English word for word (**B77-002**).
+   *
+   * `is equal to` would be « est égal à », and the field beside it is `Product
+   * title` on one row and `Inventory quantity` on the next — « égal » agrees
+   * with the first and « égale » with the second, and the select has no way to
+   * know which. Every French operator below is invariable instead, so one
+   * string is right for all seven fields.
+   */
+  'collection.operator.equals': 'is equal to',
+  'collection.operator.notEquals': 'is not equal to',
+  'collection.operator.contains': 'contains',
+  'collection.operator.notContains': 'does not contain',
+  'collection.operator.startsWith': 'starts with',
+  'collection.operator.endsWith': 'ends with',
+  'collection.operator.greaterThan': 'is greater than',
+  'collection.operator.lessThan': 'is less than',
+  'collection.type.automated.note':
+    'Members come from the conditions. Adding a product directly is refused — membership would have two sources of truth.',
+  'collection.type.manual.note':
+    'You choose the members. Adding a condition makes this collection automated.',
   'article.seo.fieldTitle': 'Post title',
   'page.field.body': 'Content',
   'article.field.title': 'Title',
@@ -2221,4 +2364,76 @@ export const EN: Catalogue = {
   // Same shape on the partner home: the heading names the organisation, and
   // this is what it says on the day the `/partners` read fails.
   'partners.overview.unnamed': 'Overview',
+
+  /**
+   * Remaining `label:` / `name:` declarations under `apps/web/components`
+   * (**B82-038**). The three condition builders were keyed first because they
+   * held the vocabularies; these are the rest of the filed shape.
+   *
+   * Reuse where the same word is already held for the same reason:
+   * `products.status.*` for the product status select, `products.archive.action`
+   * for Archive, `page.visibility.publish` for Publish, `nav.partner.*` for the
+   * partner overview destinations, `nav.section.apps` / `page.scopeRequests` /
+   * `page.apiExplorer` / `page.modules` for the operator rail, and
+   * `stores.type.clientTransfer` for the developer-stores tab.
+   */
+  'company.terms.dueOnReceipt': 'Due on receipt',
+  'company.terms.net15': 'Net 15',
+  'company.terms.net30': 'Net 30',
+  'company.terms.net60': 'Net 60',
+  'company.terms.prepaid': 'Prepaid',
+  'company.role.ordering': 'Can order',
+  'company.role.viewing': 'Can view only',
+  'company.role.admin': 'Administrator',
+  'menu.target.home': 'Home page',
+  'menu.target.collection': 'Collection',
+  'menu.target.product': 'Product',
+  'menu.target.page': 'Page',
+  'menu.target.blog': 'Blog',
+  'menu.target.policy': 'Policy',
+  'menu.target.search': 'Search',
+  'menu.target.http': 'External link',
+  'receiving.action.markOrdered': 'Mark as ordered',
+  'receiving.action.markShipped': 'Mark as shipped',
+  'app.health.calls': 'Calls',
+  'app.health.yourErrors': 'Your errors',
+  'app.health.ourErrors': 'Our errors',
+  'app.health.deprecated': 'Deprecated',
+  'app.logs.outcome.any': 'Any outcome',
+  'app.logs.outcome.ok': 'Succeeded',
+  'app.logs.outcome.clientError': 'App error (4xx)',
+  'app.logs.outcome.serverError': 'Platform error (5xx)',
+  'app.logs.types.all': 'All types ({count})',
+  'catalogs.views.all': 'All',
+  'catalogs.views.draft': 'Drafts',
+  'catalogs.views.published': 'Published',
+  'catalogs.views.archived': 'Archived',
+  'developer.stores.tab.dev': 'Dev',
+  'developer.stores.tab.collaborations': 'Collaborations',
+  'partnerStores.access.limited': 'Limited — the merchant picks what you can reach',
+  'partnerStores.access.full': 'Full — everything in the store',
+  'partner.overview.clientStores': 'Client stores',
+  'partner.overview.waiting': 'Waiting on a merchant',
+  'partner.overview.built': 'Stores you built',
+  'partner.overview.apps': 'Apps',
+  'app.overview.versions': 'Versions',
+  'app.overview.functions': 'Functions',
+  'app.overview.apiHealth': 'API health',
+  'app.overview.logs': 'Logs',
+  'app.overview.webhooks': 'Webhooks',
+  'store.intent.online': 'Sell online',
+  'store.intent.inPerson': 'Sell in person',
+  'store.intent.dropshipping': 'Dropshipping',
+  'store.intent.digital': 'Sell digital products',
+  'store.intent.migrate': 'Move an existing store',
+  'partner.focus.buildStores': 'Build new {brand} stores for clients',
+  'partner.focus.buildApps': 'Build apps',
+  'partner.focus.buildThemes': 'Build themes',
+  'partner.focus.services': 'Provide services for existing businesses',
+  'partner.focus.other': 'Other',
+  'theme.align.left': 'Left',
+  'theme.align.center': 'Centre',
+  'theme.align.right': 'Right',
+  'themes.editor.chooseFrom': 'Choose from {count}…',
+  'themes.editor.addBlock.placeholder': 'Add a block…',
 };

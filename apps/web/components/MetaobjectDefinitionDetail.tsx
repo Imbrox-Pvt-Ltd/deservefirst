@@ -24,16 +24,43 @@ import type {
   MetaobjectFieldType,
 } from '../lib/types';
 
-const FIELD_TYPES: { label: string; value: MetaobjectFieldType }[] = [
-  { label: 'Text (single line)', value: 'single_line_text' },
-  { label: 'Text (multi line)', value: 'multi_line_text' },
-  { label: 'Rich text', value: 'rich_text' },
-  { label: 'Whole number', value: 'integer' },
-  { label: 'Decimal', value: 'decimal' },
-  { label: 'True or false', value: 'boolean' },
-  { label: 'Date', value: 'date' },
-  { label: 'URL', value: 'url' },
+/**
+ * The field types this definition can hold, as KEYS (**B82-038**).
+ *
+ * Declared here and resolved at the render edge, like the rail: a module-level
+ * table has no hook in scope. `URL` keeps its own key rather than being left a
+ * literal — it is the same three letters in French, but a literal in this table
+ * is a literal whatever it spells, and the next type somebody adds would be
+ * written beside it.
+ */
+const FIELD_TYPES: { labelKey: string; value: MetaobjectFieldType }[] = [
+  { labelKey: 'metaobject.fieldType.single_line_text', value: 'single_line_text' },
+  { labelKey: 'metaobject.fieldType.multi_line_text', value: 'multi_line_text' },
+  { labelKey: 'metaobject.fieldType.rich_text', value: 'rich_text' },
+  { labelKey: 'metaobject.fieldType.integer', value: 'integer' },
+  { labelKey: 'metaobject.fieldType.decimal', value: 'decimal' },
+  { labelKey: 'metaobject.fieldType.boolean', value: 'boolean' },
+  { labelKey: 'metaobject.fieldType.date', value: 'date' },
+  { labelKey: 'metaobject.fieldType.url', value: 'url' },
 ];
+
+/**
+ * The seed name of a field nobody has named yet — and the one literal on this
+ * screen that is deliberately NOT a key (**B67-003**).
+ *
+ * `Field 3` is not chrome. It is written into the merchant's own definition and
+ * saved there, and the next person to open the store reads it back as data
+ * whatever language they chose. Keying it would mean a French admin seeding
+ * « Champ 3 » and an English colleague reading « Champ 3 » for ever after,
+ * which is the platform writing one tenant's language into another's records.
+ *
+ * Named as a function rather than exempted from a rule, which is the same move
+ * `RichTextEditor`'s sample text made: a rule that arrives with an exemption
+ * list is a rule nobody believes, so the POSITION says what the value is and no
+ * rule has to be told about it. The `key` beside it is machine identity and was
+ * never in question.
+ */
+const seedFieldName = (position: number) => `Field ${position}`;
 
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
@@ -80,7 +107,7 @@ export function MetaobjectDefinitionDetail({
       ...current,
       {
         key: `field_${current.length + 1}`,
-        name: `Field ${current.length + 1}`,
+        name: seedFieldName(current.length + 1),
         type: 'single_line_text',
         // New fields start optional. The API refuses a required one while
         // entries exist, and offering it here would be offering a rejection.
@@ -99,13 +126,18 @@ export function MetaobjectDefinitionDetail({
       title={definition.name}
       titleMetadata={<Badge>{definition.type}</Badge>}
       backAction={{
-        content: 'Metaobjects',
+        content: t('nav.store.metaobjects'),
         onAction: () => router.push(`/store/${handle}/content/metaobjects`),
       }}
-      primaryAction={{ content: 'Save', disabled: !dirty, loading: pending, onAction: save }}
+      primaryAction={{
+        content: t('kit.save'),
+        disabled: !dirty,
+        loading: pending,
+        onAction: save,
+      }}
       secondaryActions={[
         {
-          content: 'Add entry',
+          content: t('metaobject.entry.add'),
           onAction: () =>
             router.push(`/store/${handle}/content/metaobjects/${definition.id}/entries/new`),
         },
@@ -120,25 +152,35 @@ export function MetaobjectDefinitionDetail({
 
         {locked ? (
           <Banner tone="info" title={t(entries.length === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: entries.length })}>
-            <Text as="p">
-              Existing fields cannot be removed or retyped, and a new field cannot start out
-              required — that would leave entries nobody can save. Add it optional, fill it in, then
-              require it.
-            </Text>
+            <Text as="p">{t('metaobject.locked.note')}</Text>
           </Banner>
         ) : null}
 
         <Card>
           <Box padding="400">
             <BlockStack gap="400">
-              <TextField label="Name" value={name} autoComplete="off" onChange={setName} disabled={pending} />
+              <TextField
+                label={t('metaobjects.column.name')}
+                value={name}
+                autoComplete="off"
+                onChange={setName}
+                disabled={pending}
+              />
               <Select
-                label="Entries are named by"
+                label={t('metaobject.displayName')}
+                /**
+                 * The merchant's own field names, unchanged.
+                 *
+                 * `field.name` is a value they typed (or the seed above, which
+                 * they then rename) and travels as a value — the catalogue
+                 * translates the platform's words and never the tenant's
+                 * (**B67-003**).
+                 */
                 options={fields.map((field) => ({ label: field.name, value: field.key }))}
                 value={displayKey}
                 onChange={setDisplayKey}
                 disabled={pending}
-                helpText="Which field's value identifies an entry in lists."
+                helpText={t('metaobject.displayName.help')}
               />
             </BlockStack>
           </Box>
@@ -147,8 +189,10 @@ export function MetaobjectDefinitionDetail({
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
             <InlineStack align="space-between" blockAlign="center">
-              <Text as="h2" variant="headingSm">Fields</Text>
-              <Button size="slim" onClick={addField} disabled={pending}>Add field</Button>
+              <Text as="h2" variant="headingSm">{t('metaobject.fields')}</Text>
+              <Button size="slim" onClick={addField} disabled={pending}>
+                {t('metaobject.field.add')}
+              </Button>
             </InlineStack>
           </Box>
 
@@ -160,7 +204,7 @@ export function MetaobjectDefinitionDetail({
                   <InlineStack gap="300" blockAlign="start">
                     <Box minWidth="240px">
                       <TextField
-                        label="Name"
+                        label={t('metaobject.field.name')}
                         value={field.name}
                         autoComplete="off"
                         disabled={pending}
@@ -169,20 +213,29 @@ export function MetaobjectDefinitionDetail({
                     </Box>
                     <Box minWidth="200px">
                       <TextField
-                        label="Key"
+                        label={t('metaobject.field.key')}
                         value={field.key}
                         autoComplete="off"
                         // Renaming a key on a saved field orphans every stored
                         // value under the old name.
                         disabled={pending || existing}
                         onChange={(value) => patchField(index, { key: value })}
-                        helpText={existing ? 'Fixed once saved' : 'lower_snake_case'}
+                        /**
+                         * `lower_snake_case` is the SHAPE the key must take, not
+                         * a sentence — it stays exactly as it is in French,
+                         * because the rule it states is about the characters
+                         * allowed and does not change with the reader.
+                         */
+                        helpText={existing ? t('metaobject.field.key.fixed') : 'lower_snake_case'}
                       />
                     </Box>
                     <Box minWidth="220px">
                       <Select
-                        label="Type"
-                        options={FIELD_TYPES}
+                        label={t('metaobjects.column.type')}
+                        options={FIELD_TYPES.map((entry) => ({
+                          label: t(entry.labelKey),
+                          value: entry.value,
+                        }))}
                         value={field.type}
                         disabled={pending || (locked && existing)}
                         onChange={(value) =>
@@ -193,7 +246,7 @@ export function MetaobjectDefinitionDetail({
                   </InlineStack>
 
                   <Checkbox
-                    label="Required"
+                    label={t('metaobject.field.required')}
                     checked={field.required}
                     disabled={pending || (locked && !existing)}
                     onChange={(value) => patchField(index, { required: value })}
@@ -206,12 +259,12 @@ export function MetaobjectDefinitionDetail({
 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
-            <Text as="h2" variant="headingSm">Entries</Text>
+            <Text as="h2" variant="headingSm">{t('metaobject.entries')}</Text>
           </Box>
 
           {entries.length === 0 ? (
             <Box padding="500">
-              <Text as="p" tone="subdued">No entries of this type yet.</Text>
+              <Text as="p" tone="subdued">{t('metaobject.entries.none')}</Text>
             </Box>
           ) : (
             entries.map((entry) => (

@@ -141,8 +141,8 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
   };
 
   const advance = props.kind === 'purchase-order'
-    ? { label: 'Mark as ordered', action: 'place' as const, when: props.status === 'draft' }
-    : { label: 'Mark as shipped', action: 'ship' as const, when: props.status === 'draft' };
+    ? { label: t('receiving.action.markOrdered'), action: 'place' as const, when: props.status === 'draft' }
+    : { label: t('receiving.action.markShipped'), action: 'ship' as const, when: props.status === 'draft' };
 
   const outstanding = props.lines.reduce(
     (total, line) => total + Math.max(0, line.expected - Number(received[line.id] ?? line.received)),

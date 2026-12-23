@@ -371,9 +371,9 @@ export function ProductDetail({
           <Select
             label={t('product.field.status')}
             options={[
-              { label: 'Draft', value: 'draft' },
-              { label: 'Active', value: 'active' },
-              { label: 'Archived', value: 'archived' },
+              { label: t('products.status.draft'), value: 'draft' },
+              { label: t('products.status.active'), value: 'active' },
+              { label: t('products.status.archived'), value: 'archived' },
             ]}
             value={draft.status}
             onChange={(value) => set('status', value as ProductDto['status'])}
@@ -415,7 +415,7 @@ export function ProductDetail({
       }}
       secondaryActions={[
         {
-          label: 'Publish',
+          label: t('page.visibility.publish'),
           onAction: () =>
             startTransition(async () => {
               const result = await publishProduct(handle, saved.id, saved.version);
@@ -429,7 +429,7 @@ export function ProductDetail({
             }),
         },
         {
-          label: 'Archive',
+          label: t('products.archive.action'),
           destructive: true,
           onAction: () =>
             startTransition(async () => {

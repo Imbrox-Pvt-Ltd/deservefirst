@@ -668,6 +668,24 @@ const FINISHED_SCREENS = [
   // Batch 77 keyed the failure page it falls back to, so the route is done in
   // both directions — which is the bar for joining this list.
   'apps/web/app/store/[handle]/redirects/page.tsx',
+  /**
+   * **B82-038**, the three condition builders — and three screens rather than
+   * nineteen on purpose.
+   *
+   * The register filed 115 declarations across 19 files in `components/`, and
+   * keying all 115 was the obvious pack and the wrong one: these screens hold
+   * English in their headings and their prose as well as in their tables, so a
+   * declaration-only sweep would have left nineteen screens that LOOK migrated
+   * — the reasoning that dated the theme placeholders in B81-004. Measured end
+   * to end rather than by the filed shape, the directory holds 490 readable
+   * literals, of which these three held 79.
+   */
+  'apps/web/components/CollectionDetail.tsx',
+  'apps/web/components/SegmentDetail.tsx',
+  'apps/web/components/MetaobjectDefinitionDetail.tsx',
+  // **B82-036**: its dead controls and its two remaining sentences went
+  // together, so it is finished rather than half-fixed.
+  'apps/web/components/SignInAlternatives.tsx',
 ];
 
 /**
@@ -779,6 +797,131 @@ test('a finished screen carries no English of its own', () => {
   }
 
   assert.deepEqual(offenders, [], 'a finished screen must say nothing a catalogue has not seen');
+});
+
+/**
+ * Names a COMPONENT carries that a route does not, added to the route layer's
+ * own set rather than instead of it.
+ *
+ * `NOT_COPY_IN_A_ROUTE` is the inverted list B82-028 argued for, and the
+ * argument was explicitly bounded: invert the question only where every name
+ * can be accounted for, which a route is and a whole directory of components is
+ * not. A SCREEN SOMEBODY HAS READ END TO END is also that scope, and it is a
+ * narrower claim than the directory — so the inversion moves here per file
+ * rather than per folder, and these are the extra names a screen needs: layout
+ * props, the `labelKey` a table declares, and the one `helpText` that states a
+ * character rule rather than a sentence.
+ */
+const NOT_COPY_ON_A_SCREEN = new Set([
+  /**
+   * The OTHER half of a `{ label, value }` pair, and the most load-bearing
+   * entry here.
+   *
+   * A select option is a word somebody reads and a token the wire understands,
+   * and this rule exists to separate them: `label` is guilty by default and
+   * `value` is the token. The route layer never needed it because a route's
+   * tokens are lower-case (`draft`, `transfers`) and `readableCopy` already
+   * drops those; a component's are camelCase — `compareAtPrice`,
+   * `inventoryQuantity` — which is a capital letter and therefore copy as far
+   * as shape alone can tell. The name axis is what tells them apart, which is
+   * the whole argument of this rule in one word.
+   */
+  'value',
+  // A handler carries behaviour. Any literal DECLARED inside one is still read
+  // by the pass above, which scans the file rather than this position.
+  'onClick', 'onChange', 'onAction', 'onRemove', 'onSave', 'onDiscard', 'onDismiss',
+  // Layout and spacing, which carry tokens rather than words.
+  'minWidth', 'maxWidth', 'width', 'height', 'borderBlockEndWidth', 'borderColor',
+  'borderWidth', 'borderRadius', 'inlineAlign', 'wrap', 'position', 'display',
+  'alignItems', 'flex', 'fontSize',
+  // A declared key is the FIX, and `readableCopy` already lets a key through —
+  // these are here for the day somebody writes `labelKey: 'Something'` by hand
+  // and the inversion has to catch it.
+  'labelKey', 'titleKey', 'emptyKey',
+]);
+
+test('a finished screen declares its words under EVERY name, not just the known ones', () => {
+  /**
+   * **B82-038**'s other half, and the reason the pack is three screens rather
+   * than a sweep.
+   *
+   * The rule above is the one that has guarded a finished screen since B75-001,
+   * and it reads `COPY_PROP` — a list of names somebody wrote. That list does
+   * not contain `name`, `hint`, `subtitle`, `singular` or `plural`, which is
+   * most of what this register row actually counted: a screen could pass it
+   * with `name: 'Vendor'` and `hint: 'You have access today'` still in it, and
+   * nineteen screens in this directory do exactly that today.
+   *
+   * So on a finished screen the question is inverted, on exactly the argument
+   * B82-028 made for the route layer and with its boundary respected: the
+   * inversion is honest where every name can be accounted for. It could not be
+   * honest for `apps/web/components` as a directory — `` `Field ${n}` `` and
+   * `` `${platformName} platform` `` live there and are not copy — and it is
+   * honest for a file somebody has read line by line, which is what joining
+   * `FINISHED_SCREENS` now means.
+   *
+   * The generated seed needed no exemption in the end. `Field 3` is written
+   * into the merchant's own definition and read back as data by whoever opens
+   * the store next, so it moved under a function called `seedFieldName` — the
+   * same move `RichTextEditor`'s sample text made when it was renamed rather
+   * than allow-listed, and for the same reason: a rule that arrives with an
+   * exemption list is a rule nobody believes.
+   */
+  const names = new Set([...NOT_COPY_IN_A_ROUTE, ...NOT_COPY_ON_A_SCREEN]);
+
+  /**
+   * The same shape allowance the rule above makes, for the same reason.
+   *
+   * `readableCopy` already drops a path, but not a CSV sample — the redirects
+   * importer's `placeholder` holds three lines of the merchant's own addresses,
+   * which stay exactly as they are in French because the store has no French
+   * URL to offer instead (**B67-003**).
+   */
+  const sample = (literal) => /^[/{]/.test(literal.trim()) || literal.includes(',');
+
+  /**
+   * A design token, told apart by SHAPE rather than by adding `color` and
+   * `background` to the name list.
+   *
+   * `var(--p-color-text-secondary)` is read by the style engine and by nobody
+   * else, and it is unmistakable: a CSS custom property reference cannot be
+   * confused with a sentence. By shape because the names it would otherwise
+   * need are the names a screen carries most of — every inline style on it —
+   * and because a `title="var(--p-color-text)"` would be just as much a token
+   * as a `color` is.
+   */
+  const token = (literal) => /^var\(--[\w-]+\)$/.test(literal.trim());
+
+  const offenders = [];
+
+  for (const file of FINISHED_SCREENS) {
+    const source = withoutTranslated(code(readFileSync(join(ROOT, file), 'utf8')));
+
+    const DECLARED = /\b([a-zA-Z][a-zA-Z0-9]*)\s*[:=]\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+    const FALLBACK = /\b([a-zA-Z][a-zA-Z0-9]*)\s*(?:\?\?|\|\|)\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+
+    for (const pattern of [DECLARED, FALLBACK]) {
+      for (const match of source.matchAll(pattern)) {
+        if (names.has(match[1])) continue;
+        const literal = match[2].slice(1, -1);
+        if (!readableCopy(match[2]) || sample(literal) || token(literal)) continue;
+        offenders.push(`${file}: ${match[1]} ${match[2]}`);
+      }
+    }
+
+    for (const match of source.matchAll(/\b([a-zA-Z][a-zA-Z0-9]*)=\{/g)) {
+      if (names.has(match[1])) continue;
+      const expression = braced(source, match.index + match[0].length - 1)
+        .replace(TYPE_CHECK, '')
+        .replace(COMPARISON, '');
+      for (const literal of literalsIn(expression).filter(readableCopy)) {
+        if (sample(literal.slice(1, -1))) continue;
+        offenders.push(`${file}: ${match[1]}={…} ${literal}`);
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a finished screen holds no readable literal under any name');
 });
 
 test('the redirects screen asks for every word it draws', () => {
@@ -1811,9 +1954,10 @@ test('a list route declares its words as keys, never as English', () => {
    * *Pas encore de purchase orders.* — a `{param}` carrying platform-written
    * English, which is **B58-005**.
    *
-   * What this does NOT claim: `apps/web/components` has the same shape in
-   * **115 literals across 19 files**, measured and filed rather than swept
-   * here, and two of those must stay English.
+   * What this does NOT claim: `apps/web/components` had the same shape in
+   * **115 literals across 19 files**. That layer is **B82-038**, closed by
+   * the rule below rather than by widening this one — a component directory
+   * cannot invert every name, because two of those literals must stay English.
    */
   const offenders = [];
 
@@ -1918,4 +2062,129 @@ test('the list vocabulary is in both catalogues, and reuses rather than repeats'
     'Pas encore de bons de commande.',
   );
   assert.equal(fr('list.empty', { plural: fr('requests.plural') }), 'Pas encore de demandes.');
+});
+
+// --- the words a COMPONENT declares (B82-038) ---------------------------------
+
+/** Every source file under `apps/web/components`, found rather than listed. */
+function componentSources(dir = join(ROOT, 'apps/web/components'), out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) componentSources(path, out);
+    else if (/\.tsx?$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+test('a component declares its label and name as keys, never as English', () => {
+  /**
+   * **B82-038**, the filed shape: `label:` / `name:` under `apps/web/components`.
+   *
+   * The route-layer rule above inverts every name, and that inversion stops at
+   * `app/` for a reason the register recorded: two of the 115 must stay
+   * English. `` `Field ${n}` `` is a metafield seed the merchant then renames
+   * (**B67-003**), and `` `${branding.platformName} platform` `` is the brand
+   * from config. Both now live under a named function rather than under
+   * `name:`, so this rule does not need an exemption list — the same move
+   * `RichTextEditor`'s sample text made.
+   *
+   * `(?<!\\.)` keeps `live.name : 'the app’s registered settings'` from
+   * counting as a declaration. That fallback is a different layer, dated
+   * beside the adjacent measurements rather than swept here.
+   *
+   * A key is the fix: `carriesCopy` already lets `nav.section.apps` through.
+   */
+  const DECLARED = /(?<!\.)\b(label|name)\s*:\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+  const offenders = [];
+
+  for (const file of componentSources()) {
+    const relative = file.slice(ROOT.length);
+    const source = code(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(DECLARED)) {
+      if (!carriesCopy(match[2])) continue;
+      offenders.push(`${relative}: ${match[1]} ${match[2]}`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a component that declares English declares it in every locale');
+});
+
+test('the two English exceptions stay English, by position rather than by exemption', () => {
+  /**
+   * The register named these two as the reason the inverted name list cannot
+   * walk `components/`. They stay English, and they stay findable: a later
+   * pack that keys either one has to change the function, not an allow-list.
+   */
+  const metaobject = readFileSync(join(ROOT, 'apps/web/components/MetaobjectDefinitionDetail.tsx'), 'utf8');
+  const operator = readFileSync(join(ROOT, 'apps/web/components/OperatorShell.tsx'), 'utf8');
+
+  assert.match(metaobject, /seedFieldName/, 'the metafield seed must stay a named function');
+  assert.match(metaobject, /`Field \$\{/, 'Field ${n} stays English — it is written into the merchant’s definition');
+  assert.doesNotMatch(
+    code(metaobject),
+    /(?<!\.)\bname\s*:\s*`Field \$\{/,
+    'the seed must not sit under name:, or the detector would have to exempt it',
+  );
+
+  assert.match(operator, /platformStoreName/, 'the brand lockup must stay a named function');
+  assert.match(operator, /\$\{platformName\} platform/, 'the configured brand stays English');
+  assert.doesNotMatch(
+    code(operator),
+    /(?<!\.)\bname\s*:\s*`\$\{branding\.platformName\} platform`/,
+    'the brand must not sit under name:, or the detector would have to exempt it',
+  );
+});
+
+test('every labelKey a component declares has an entry in BOTH catalogues', () => {
+  /**
+   * The coverage half. The rule above proves the English is gone; this proves
+   * what replaced it is real — a `labelKey` with no French entry falls back
+   * silently and a French merchant reads the English the key was meant to end.
+   */
+  const declared = new Set();
+  for (const file of componentSources()) {
+    const source = code(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(/\blabelKey:\s*'([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)'/g)) {
+      declared.add(match[1]);
+    }
+  }
+
+  assert.ok(declared.size >= 40, `expected the component vocabulary, found ${declared.size}`);
+  for (const key of declared) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+
+  // The reuse, named. Each of these is a key a component asks for that was
+  // written for something else and is deliberately not duplicated beside it.
+  for (const shared of [
+    'products.filters.vendor',
+    'products.column.price',
+    'customers.filters.consent',
+    'customers.filters.status',
+    'products.status.draft',
+    'products.archive.action',
+    'page.visibility.publish',
+    'stores.type.clientTransfer',
+    'nav.partner.stores',
+    'nav.section.apps',
+  ]) {
+    assert.ok(declared.has(shared) || [...componentSources()].some((file) =>
+      readFileSync(file, 'utf8').includes(`'${shared}'`),
+    ), `${shared} must be reused by a component, not duplicated beside it`);
+  }
+});
+
+test('the collection and segment operators stay invariable in French', () => {
+  /**
+   * **B77-002.** The field beside the operator is masculine on one row and
+   * feminine on the next, so a French operator that agreed with « égal »
+   * would be wrong half the time. These strings agree with nothing.
+   */
+  assert.equal(FR['collection.operator.equals'], 'correspond à');
+  assert.equal(FR['collection.operator.notEquals'], 'ne correspond pas à');
+  assert.equal(FR['segment.operator.equals'], 'est');
+  assert.equal(FR['segment.operator.notEquals'], 'n’est pas');
+  assert.doesNotMatch(FR['collection.operator.equals'], /égal/);
+  assert.doesNotMatch(FR['list.selected.all'], /tous les \{plural\}/);
 });

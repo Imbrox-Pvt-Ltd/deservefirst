@@ -29,15 +29,15 @@ import type { MenuDto, MenuItemDto } from '../lib/types';
 /** Mirrors MAX_MENU_DEPTH in the domain — see the note in `addChild`. */
 const MAX_DEPTH = 3;
 
-const TARGETS: { value: MenuItemDto['target']; label: string }[] = [
-  { value: 'home', label: 'Home page' },
-  { value: 'collection', label: 'Collection' },
-  { value: 'product', label: 'Product' },
-  { value: 'page', label: 'Page' },
-  { value: 'blog', label: 'Blog' },
-  { value: 'policy', label: 'Policy' },
-  { value: 'search', label: 'Search' },
-  { value: 'http', label: 'External link' },
+const TARGETS: { value: MenuItemDto['target']; labelKey: string }[] = [
+  { value: 'home', labelKey: 'menu.target.home' },
+  { value: 'collection', labelKey: 'menu.target.collection' },
+  { value: 'product', labelKey: 'menu.target.product' },
+  { value: 'page', labelKey: 'menu.target.page' },
+  { value: 'blog', labelKey: 'menu.target.blog' },
+  { value: 'policy', labelKey: 'menu.target.policy' },
+  { value: 'search', labelKey: 'menu.target.search' },
+  { value: 'http', labelKey: 'menu.target.http' },
 ];
 
 /** Targets that point at one of our records, so they need a subject id. */
@@ -109,7 +109,12 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
             <Text as="span" fontWeight="medium">
               {item.title || 'Untitled item'}
             </Text>
-            <Badge>{TARGETS.find((t) => t.value === item.target)?.label ?? item.target}</Badge>
+            <Badge>
+              {(() => {
+                const entry = TARGETS.find((target) => target.value === item.target);
+                return entry ? t(entry.labelKey) : item.target;
+              })()}
+            </Badge>
           </InlineStack>
           <Button
             variant="tertiary"
@@ -132,7 +137,7 @@ export function MenuEditor({ handle, menu }: { handle: string; menu: MenuDto }) 
         <Select
           label="Links to"
           value={item.target}
-          options={TARGETS}
+          options={TARGETS.map((entry) => ({ value: entry.value, label: t(entry.labelKey) }))}
           onChange={(value) =>
             setItems((tree) =>
               edit(tree, item.id, (entry) => ({
