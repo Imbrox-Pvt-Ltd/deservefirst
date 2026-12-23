@@ -107,7 +107,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('seed')}                  Seed deterministic development data, storefront included
   ${cyan('routes')}                Print the composed route registry  [--module=id] [--public] [--json]
   ${cyan('smoke')}                 Open every navigation destination against a running admin
-  ${cyan('dialect:check')}         Run the adapter's own statements against a real Postgres
+  ${cyan('dialect:check')}         Run the adapter's own statements against real Postgres and MariaDB
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
@@ -357,19 +357,30 @@ switch (command) {
   /**
    * The dialect claim, executed rather than compiled.
    *
-   * Separate from `check` and `ci` on purpose: it needs a Postgres server, and
+   * Separate from `check` and `ci` on purpose: it needs a live server, and
    * a rule that cannot run on a laptop without one would either be skipped
    * silently in the place everyone looks or block people who are not working
    * on it. It skips loudly here and fails hard under DIALECT_CHECK_REQUIRED=1,
    * which is what a pipeline sets.
+   *
+   * Both engines run. Postgres was the gap dialect:check closed in Batch 34;
+   * MariaDB is the engine the platform actually uses, and a statement that
+   * parses on one is not evidence it answers the same on the other (B26-002).
    */
   case 'dialect:check': {
-    const child = spawnSync(
+    const postgres = spawnSync(
       process.execPath,
       [join(ROOT, 'tools', 'dialect-check', 'postgres.mjs')],
       { stdio: 'inherit' },
     );
-    process.exit(child.status ?? 1);
+    const mysql = spawnSync(
+      process.execPath,
+      [join(ROOT, 'tools', 'dialect-check', 'mysql.mjs')],
+      { stdio: 'inherit' },
+    );
+    const postgresStatus = postgres.status ?? 1;
+    const mysqlStatus = mysql.status ?? 1;
+    process.exit(postgresStatus !== 0 || mysqlStatus !== 0 ? 1 : 0);
   }
   case 'db:sync': {
     const urlArg = args.find((arg) => arg.startsWith('--url='));
