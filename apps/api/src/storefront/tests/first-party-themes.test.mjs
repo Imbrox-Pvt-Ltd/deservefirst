@@ -9,9 +9,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { resolveCompatMap } from '../../../dist/storefront/domain/index.js';
+import { resolveCompatMap, surfaceFrom } from '../../../dist/storefront/domain/index.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
-import { THEMES, siteOn, themeSource } from './support/theme-site.mjs';
+import { POSTS, THEMES, siteOn, themeSource } from './support/theme-site.mjs';
 
 /** The text of the link with this class, and where it goes. */
 const linkOf = (html, name) => {
@@ -80,6 +80,38 @@ test('a theme written elsewhere still finds the names it asks for, and only thos
   assert.doesNotMatch(styled, new RegExp(`\\b${name}\\b`));
 
   assert.match(await home('1'), /<div id="section-a">/);
+});
+
+test('the starter theme is a blog: dates, pictures, tags, pages, and nothing about development', async () => {
+  const many = Array.from({ length: 12 }, (_, index) => ({ ...POSTS[1], id: `m${index}`, handle: `m${index}`, title: `Post ${index}` }));
+  const { get } = siteOn('seed-theme', { posts: many });
+  const home = (await get('/')).html;
+  assert.match(home, /<time datetime="2026-12-15[^>]*>December 15, 2026<\/time>/);
+  assert.match(home, /<img[^>]*src="https:\/\/cdn\.test\/a\.jpg/);
+  assert.match(home, /<a href="\/blogs\/news">Field notes<\/a>/);
+  const blogPage = (await get('/blogs/news')).html;
+  assert.match(blogPage, /href="\/blogs\/news\/tagged\/workshop"/);
+  assert.match(blogPage, /rel="next" href="[^"]*page=2/);
+  assert.match((await get('/fr/blogs/news')).html, />15 décembre 2026</);
+
+  const { html: post } = await siteOn('seed-theme').get('/blogs/news/december-15');
+  assert.equal(linkOf(post, 'article-older').text, 'Older post December 14');
+  assert.equal(linkOf(post, 'article-newer').text, 'Newer post December 16');
+
+  for (const path of PATHS) {
+    for (const prefix of ['', '/fr']) {
+      const { html } = await get(prefix + path);
+      assert.doesNotMatch(html, /seeded|development store|\d products|translation missing|Liquid error/i, prefix + path);
+    }
+  }
+});
+
+test('the starter theme offers a shop only where there is one', async () => {
+  const collections = { collectionCount: async () => 2, allCollections: async () => [] };
+  assert.match((await siteOn('seed-theme', { data: collections }).get('/')).html, /Browse the collections/);
+  const off = await surfaceFrom(async (id) => !['catalog', 'orders', 'checkout', 'customers'].includes(id));
+  const site = siteOn('seed-theme', { data: collections, options: { surfaceFor: async () => off } });
+  assert.doesNotMatch((await site.get('/')).html, /Collections|Cart/i);
 });
 
 test('a menu in the footer has the heading a merchant typed, or none', async () => {

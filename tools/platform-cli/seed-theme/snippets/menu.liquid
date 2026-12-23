@@ -1,0 +1,19 @@
+{% comment %}
+  Starter theme · snippets/menu.liquid
+  A menu with one level under it. Parameters: links.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<ul class="menu">
+  {%- for link in links %}
+  <li><a href="{{ link.url | escape }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+    {%- if link.links.size > 0 %}
+    <ul>
+      {%- for child in link.links %}
+      <li><a href="{{ child.url | escape }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ul>

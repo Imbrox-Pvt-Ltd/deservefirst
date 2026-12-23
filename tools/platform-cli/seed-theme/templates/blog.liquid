@@ -1,15 +1,30 @@
 {% comment %}
   Starter theme · templates/blog.liquid
-  A blog index.
+  A blog’s posts, newest first, a page at a time, with its tags as filters.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ blog.title | escape }}</h1>
+{%- assign tags = blog.all_tags -%}
+<h1 dir="auto">{{ blog.title | escape }}</h1>
 
+{%- if tags.size > 0 %}
+<nav class="tags" aria-label="{{ 'blogs.filter' | t }}">
+  <ul>
+    <li><a href="{{ blog.url | escape }}"{% unless current_tags %} aria-current="page"{% endunless %}>{{ 'blogs.all_posts' | t }}</a></li>
+    {%- for tag in tags %}
+    <li><a href="{{ blog.url | escape }}/tagged/{{ tag | handle }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
+    {%- endfor %}
+  </ul>
+</nav>
+{%- endif %}
+
+{% paginate blog.articles by 10 %}
 <ul class="article-list">
-  {% for article in blog.articles %}
-    <li class="article-card"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></li>
-  {% else %}
-    <li class="article-list-empty">Nothing published yet.</li>
-  {% endfor %}
+  {%- for article in blog.articles %}
+    {% render 'post-card', article: article, heading: 'h2' %}
+  {%- else %}
+    <li class="article-list-empty">{{ 'blogs.empty' | t }}</li>
+  {%- endfor %}
 </ul>
+{% render 'pagination', paginate: paginate %}
+{% endpaginate %}

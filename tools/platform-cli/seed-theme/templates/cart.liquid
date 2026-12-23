@@ -1,36 +1,32 @@
 {% comment %}
   Starter theme · templates/cart.liquid
-  What this visitor has gathered, and the two forms that change it.
-
-  `cart_change_url` and `cart_clear_url` are posted to rather than linked,
-  because a GET that empties a cart is a cart any crawler can empty.
+  What this visitor has gathered. Changes are posted: a link that empties a cart is one any crawler can follow.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>Cart</h1>
+<h1>{{ 'general.cart.title' | t }}</h1>
 
 {% if cart.empty %}
-  <p class="cart-empty">Your cart is empty.</p>
+  <p class="cart-empty">{{ 'general.cart.empty' | t }}</p>
 {% else %}
   <ul class="cart-items">
     {% for item in cart.items %}
       <li class="cart-item" data-key="{{ item.key | escape }}">
         <a href="{{ item.url | escape }}">{{ item.title | escape }}</a>
-        <span class="cart-item-quantity">{{ item.quantity }}</span>
         <span class="cart-item-price">{{ item.line_price | money }}</span>
 
         <form method="post" action="{{ routes.cart_change_url }}">
           <input type="hidden" name="id" value="{{ item.key | escape }}">
-          <input type="number" name="quantity" value="{{ item.quantity }}" min="0">
-          <button type="submit">Update</button>
+          <label>{{ 'products.product.quantity' | t }} <input type="number" name="quantity" value="{{ item.quantity }}" min="0"></label>
+          <button type="submit">{{ 'general.cart.update' | t }}</button>
         </form>
       </li>
     {% endfor %}
   </ul>
 
-  <p class="cart-total" data-total="{{ cart.total_price }}">{{ cart.total_price | money }}</p>
+  <p class="cart-total" data-total="{{ cart.total_price }}">{{ 'general.cart.total' | t }} {{ cart.total_price | money }}</p>
 
   <form method="post" action="{{ routes.cart_clear_url }}">
-    <button type="submit">Empty the cart</button>
+    <button type="submit">{{ 'general.cart.clear' | t }}</button>
   </form>
 {% endif %}

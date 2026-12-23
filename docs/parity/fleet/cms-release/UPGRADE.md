@@ -41,7 +41,16 @@ commands above.
   P theme:upgrade-starter            # reports, changes nothing
   P theme:upgrade-starter --write    # [--store=<id>] for one store
   ```
-  A file somebody edited is left alone, and each line to change is listed.
+  It also turns the copy into a plain blog theme: dates, pictures, tags, pages
+  and a menu, in place of the old development page. A file somebody edited is
+  left alone, and each line to change is listed. An edited translation keeps its
+  words and gains the missing ones.
+
+  **Comments become visible.** The older copies had no comment form. After the
+  update, every blog whose comments are open or moderated shows one. The report
+  names those blogs under COMMENTS before anything is written. The command
+  changes no blog's setting: to keep the form off, set that blog's comments to
+  Disabled first, under Content, Blog posts, Manage blogs.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.

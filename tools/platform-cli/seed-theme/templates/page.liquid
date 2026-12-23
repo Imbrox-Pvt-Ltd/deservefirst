@@ -1,10 +1,10 @@
 {% comment %}
   Starter theme · templates/page.liquid
-  A content page, and the policies the router loads as one.
+  A page or a policy.
 
   Layer: theme (seed fixture).
 {% endcomment %}
 <article class="page">
-  <h1>{{ page.title | escape }}</h1>
-  <div class="page-content">{{ page.content }}</div>
+  <h1 dir="auto">{{ page.title | escape }}</h1>
+  <div class="page-content rte" dir="auto">{{ page.content }}</div>
 </article>
