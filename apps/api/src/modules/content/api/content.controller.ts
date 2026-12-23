@@ -588,6 +588,8 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.read',
       handle: async (request) => {
         const typeId = request.params.id!;
+        // First, so that a type of another store is not found, whatever is asked of it.
+        await metaobjects.getDefinition(typeId);
         const { query, ...narrowed } = await services.fieldLists.refine({ kind: 'entry', typeId }, parseListQuery(request.query));
         const [{ definition, entries, total }, reach] = await Promise.all([
           metaobjects.listEntries(typeId, query, narrowed),

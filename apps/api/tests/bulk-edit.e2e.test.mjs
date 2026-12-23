@@ -129,20 +129,39 @@ test('an author changes fields and deletes, and decides nothing that readers see
   const draft = await newEntry(type.id, { name: 'Draft' });
   const live = await newEntry(type.id, { name: 'Live' }, { status: 'published' });
   const page = await ok(owner, 'POST', '/content/pages', { title: `Bulk ${run}`, body: 'x' });
-  const { blogs } = await ok(owner, 'GET', '/content/blogs').then((data) => ({ blogs: data.nodes ?? data.blogs ?? data }));
-  const post = await ok(owner, 'POST', `/content/blogs/${blogs[0].id}/posts`, { title: `Bulk ${run}` });
+  const blog = await ok(owner, 'POST', '/content/blogs', { title: `Author ${run}` });
+  const post = await ok(owner, 'POST', '/content/blog_posts', { blogId: blog.id, title: `Bulk ${run}` });
 
-  for (const [kind, item, action] of [['entry', draft, 'publish'], ['entry', live, 'hide'], ['page', page, 'publish'], ['article', post, 'publish']]) {
-    const refused = await bulk(author, kind, action, [item]);
-    const reasons = refused.data?.failed.map(({ reason }) => reason) ?? [refused.error.reason];
-    assert.deepEqual(reasons, ['access.denied.permissionMissing'], `${action} a ${kind}`);
-    assert.deepEqual(refused.data?.succeeded ?? [], []);
+  const reasonFor = async (kind, action, item, more) => {
+    const { data } = await bulk(author, kind, action, [item], more);
+    assert.deepEqual(data.succeeded, [], `${action} a ${kind}`);
+    return data.failed[0].reason;
+  };
+  for (const [kind, item] of [['entry', draft], ['page', page], ['article', post]]) {
+    assert.equal(await reasonFor(kind, 'publish', item), 'access.denied.permissionMissing', kind);
+  }
+  // What readers see, or will by itself, stays as it is: field, visibility and all.
+  const soon = new Date(Date.now() + 86_400_000).toISOString();
+  const waiting = await newEntry(type.id, { name: 'Waiting' }, { status: 'published', publishedAt: soon });
+  for (const [item, reason] of [[live, 'content.live.live'], [waiting, 'content.live.scheduled']]) {
+    for (const action of ['set', 'hide', 'delete']) {
+      // Not a word about the value: it is not for them to try.
+      assert.equal(await reasonFor('entry', action, item, { field: 'stars', value: 'many' }), reason, action);
+    }
   }
   assert.deepEqual((await listed(type.id, 'query=status:published')).names, ['Live']);
+  assert.equal((await ok(owner, 'GET', `/content/metaobjects/${waiting.id}`)).version, waiting.version);
+  await ok(owner, 'DELETE', `/content/metaobjects/${waiting.id}`);
 
   assert.equal((await bulk(author, 'entry', 'set', [draft], { field: 'stars', value: 2 })).data.succeeded.length, 1);
   for (const [kind, item] of [['page', page], ['article', post]]) {
     assert.deepEqual((await ok(owner, 'POST', '/content/bulk-edits', { kind, action: 'publish', items: [seen(item)] })).succeeded, [item.id]);
+  }
+  for (const [kind, item] of [['page', page], ['article', post]]) {
+    const shown = { id: item.id, version: (await ok(owner, 'GET', kind === 'page' ? `/content/pages/${item.id}` : `/content/blog_posts/${item.id}`)).version };
+    for (const action of ['set', 'hide', 'delete']) {
+      assert.equal(await reasonFor(kind, action, shown, { field: 'custom.none', value: 'x' }), 'content.live.live', `${action} a ${kind}`);
+    }
   }
   const all = (await listed(type.id)).entries;
   assert.equal((await bulk(owner, 'entry', 'publish', all)).data.succeeded.length, 2);
@@ -150,6 +169,52 @@ test('an author changes fields and deletes, and decides nothing that readers see
   assert.equal((await bulk(owner, 'entry', 'hide', (await listed(type.id)).entries)).data.succeeded.length, 2);
   assert.equal((await bulk(author, 'entry', 'delete', (await listed(type.id)).entries)).data.succeeded.length, 2);
   assert.equal((await listed(type.id)).matching, 0);
+});
+
+test('one request, several rights: a live item is refused and the drafts are saved', { skip }, async () => {
+  const type = await newType();
+  const drafts = [await newEntry(type.id, { name: 'One' }), await newEntry(type.id, { name: 'Two' })];
+  const live = await newEntry(type.id, { name: 'Live' }, { status: 'published' });
+  const { succeeded, failed } = (await bulk(author, 'entry', 'set', [drafts[0], live, drafts[1]], { field: 'stars', value: 4 })).data;
+  assert.deepEqual(succeeded, drafts.map(({ id }) => id));
+  assert.deepEqual(failed.map(({ id, reason }) => [id, reason]), [[live.id, 'content.live.live']]);
+  assert.deepEqual((await listed(type.id, stars(4))).names, ['One', 'Two']);
+});
+
+test('posts and pages: a field that filters lists, and one that must differ', { skip }, async () => {
+  const blog = await ok(owner, 'POST', '/content/blogs', { title: `Bulk ${run}` });
+  for (const [owns, kind, address, create] of [
+    ['article', 'article', '/content/blog_posts', (body) => ok(owner, 'POST', '/content/blog_posts', { blogId: blog.id, ...body })],
+    ['page', 'page', '/content/pages', (body) => ok(owner, 'POST', '/content/pages', { body: 'x', ...body })],
+  ]) {
+    const key = `n${run}`;
+    const define = (field) => ok(owner, 'POST', '/content/field-definitions', { owner: owns, namespace: 'custom', ...field });
+    await define({ key, name: 'Level', type: 'integer', filterable: true });
+    await define({ key: `u${run}`, name: 'Code', type: 'single_line_text', filterable: true, uniqueValues: true });
+    const level = (value) => ({ [`custom.${key}`]: value });
+    const items = [];
+    for (const at of [1, 2, 3]) items.push(await create({ title: `${owns} ${run} ${at}`, fields: level(at) }));
+    const list = async (query) => {
+      const answer = await ok(owner, 'GET', `${address}?query=${encodeURIComponent(query)}&total=true`);
+      return answer.map(({ title }) => title.split(' ').at(-1)).sort();
+    };
+    const token = `fields.custom.${key}`;
+    // A definition made just now is built in the background, and the list says so until it is.
+    for (const until = Date.now() + 90_000; !(await ok(owner, 'GET', `/content/field-lists/${owns}`)).ready; ) {
+      assert.ok(Date.now() < until, 'the list was never ready');
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    assert.deepEqual(await list(`${token}:>=2`), ['2', '3'], owns);
+    const { succeeded } = (await bulk(owner, kind, 'set', items, { field: `custom.${key}`, value: 7 })).data;
+    assert.equal(succeeded.length, 3);
+    assert.deepEqual(await list(`${token}:7`), ['1', '2', '3']);
+
+    const now = [];
+    for (const { id } of items) now.push(await ok(owner, 'GET', `${address}/${id}`));
+    const same = (await bulk(owner, kind, 'set', now, { field: `custom.u${run}`, value: 'one' })).data;
+    assert.equal(same.succeeded.length, 1, owns);
+    assert.deepEqual(same.failed.map(({ reason }) => reason), Array(2).fill('content.error.valueTaken'));
+  }
 });
 
 test('another store changes nothing here and learns nothing', { skip }, async () => {

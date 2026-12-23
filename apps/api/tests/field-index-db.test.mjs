@@ -31,6 +31,7 @@ const FIELDS = [
   field('sku', 'single_line_text', { filterable: true, uniqueValues: true }),
   field('photo', 'file_reference', { filterable: true }),
 ];
+const EDITOR = { userId: 'u1', canPublish: true };
 const listOf = (address) => ({ ...EMPTY_LIST_QUERY, ...parseListQuery(new URLSearchParams(address)) });
 
 for (const engine of ENGINES) {
@@ -44,7 +45,7 @@ for (const engine of ENGINES) {
 
     const type = (fields = FIELDS, from = shop) =>
       from.service.createDefinition({ type: `type_${++types}`, name: 'Type', fields, displayNameKey: fields[0].key });
-    const entry = (definitionId, values, from = shop) => from.service.createEntry({ definitionId, values });
+    const entry = (definitionId, values, from = shop) => from.service.createEntry({ definitionId, values }, EDITOR);
     const namesFrom = async (typeId, address, from = shop) => {
       const { query, ...narrowed } = await from.lists.refine({ kind: 'entry', typeId }, listOf(address));
       const { entries } = await from.service.listEntries(typeId, query, narrowed);
@@ -159,9 +160,9 @@ for (const engine of ENGINES) {
 
         const held = await entry(id, { name: 'Held', sku: 'once' });
         await entry(id, { name: 'Capital', sku: 'ONCE' });
-        const again = await shop.service.updateEntry(held.id, 1, { values: { name: 'Held still', sku: 'once' } });
+        const again = await shop.service.updateEntry(held.id, 1, { values: { name: 'Held still', sku: 'once' } }, EDITOR);
         assert.equal(again.version, 2);
-        await shop.service.deleteEntry(held.id);
+        await shop.service.deleteEntry(held.id, EDITOR);
         await entry(id, { name: 'Next', sku: 'once' });
         const known = (source, values) => shop.index.taken({ kind: 'entry', typeId: id }, source, values);
         const [next] = (await names(id, 'query=values.name:Next')).ids;
@@ -183,7 +184,7 @@ for (const engine of ENGINES) {
         for (let at = 1; ; at += 1) {
           let left = at;
           const broken = shopOn(stores, { spoil: () => { if (--left === 0) throw new Error('lost connection'); } });
-          const saved = await broken.service.updateEntry(two.id, 1, { values: { name: 'Changed', stars: 9, sku: 'c', kin: [] } }).then(() => true, (error) => {
+          const saved = await broken.service.updateEntry(two.id, 1, { values: { name: 'Changed', stars: 9, sku: 'c', kin: [] } }, EDITOR).then(() => true, (error) => {
             assert.match(error.message, /lost connection/);
             return false;
           });
@@ -209,7 +210,7 @@ for (const engine of ENGINES) {
         })));
 
         const definition = await shop.service.getDefinition(id);
-        await shop.service.updateDefinition(id, definition.version, { fields: FIELDS });
+        await shop.service.updateDefinition(id, definition.version, { fields: FIELDS }, EDITOR);
         assert.deepEqual(await shop.index.state(scope).then(({ ready, done, total }) => [ready, done, total]), [false, 200, 430]);
         await assert.rejects(names(id, 'query=values.stars:3'), { reason: 'content.error.listBuilding', params: { done: 200, total: 430 } });
 
@@ -217,7 +218,7 @@ for (const engine of ENGINES) {
         await Promise.all([
           finish(scope, another),
           finish(scope),
-          ...[1, 250, 420].map((at) => shop.service.updateEntry(made[at].id, 1, { values: { name: `N${at}`, stars: 100, sku: `S${at}` } })),
+          ...[1, 250, 420].map((at) => shop.service.updateEntry(made[at].id, 1, { values: { name: `N${at}`, stars: 100, sku: `S${at}` } }, EDITOR)),
           entry(id, { name: 'New', stars: 100, sku: 'new' }),
         ]);
         const state = await shop.index.state(scope);
@@ -226,10 +227,10 @@ for (const engine of ENGINES) {
 
         // Two had one value before it had to be different: the later can be saved, not copied.
         const later = made[429];
-        const shown = await shop.service.updateEntry(later.id, 1, { status: 'published' });
+        const shown = await shop.service.updateEntry(later.id, 1, { status: 'published' }, EDITOR);
         assert.equal(shown.status, 'published');
-        await assert.rejects(shop.service.updateEntry(made[5].id, 1, { values: { name: 'N5', sku: 'S0' } }), { reason: 'content.error.valueTaken' });
-        await shop.service.updateEntry(later.id, 2, { values: { name: 'N429', sku: 'own' } });
+        await assert.rejects(shop.service.updateEntry(made[5].id, 1, { values: { name: 'N5', sku: 'S0' } }, EDITOR), { reason: 'content.error.valueTaken' });
+        await shop.service.updateEntry(later.id, 2, { values: { name: 'N429', sku: 'own' } }, EDITOR);
         await agrees(id);
       }));
 
@@ -237,7 +238,7 @@ for (const engine of ENGINES) {
       within(newStore(), async () => {
         const { id, version } = await type();
         const { id: entryId } = await entry(id, { name: 'Called', sku: 'Numbered', stars: 1, photo: 'f' });
-        await shop.service.updateDefinition(id, version, { displayNameKey: 'sku' });
+        await shop.service.updateDefinition(id, version, { displayNameKey: 'sku' }, EDITOR);
         const renamed = await shop.entries.findById(entryId);
         assert.deepEqual([renamed.displayName, renamed.version], ['Numbered', 1]);
 
