@@ -71,8 +71,18 @@ export interface StoredFile {
 /** The types a merchant may upload: exactly those the library can recognise. */
 export const ALLOWED_MIME_TYPES: readonly string[] = Object.keys(EXTENSION_BY_TYPE);
 
-/** 20 MB. The route's own body limit is the other half of this bound. */
+/** 20 MB, for everything that has to be held in memory to be checked. */
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+/** 1 GB. Video is written to disk as it arrives, so its size costs no memory. */
+export const DEFAULT_MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+
+export interface UploadLimits {
+  readonly maxBytes: number;
+  readonly maxVideoBytes: number;
+}
+
+export const isVideo = (mimeType: string | null): boolean => mimeType?.startsWith('video/') ?? false;
 
 /** 25 megapixels, and nothing longer than a hundred times its own width. */
 export const MAX_IMAGE_PIXELS = 25_000_000;
@@ -131,6 +141,9 @@ export function safeFileName(name: string): string {
  * key unguessable, which matters because these are served without a session —
  * a media library's whole point is a URL you can paste into a page.
  *
+ * Settled once, at upload. A later rename changes the name and not this, so an
+ * address already in a post, a theme or somebody else's site goes on working.
+ *
  * The extension comes from the detected type, because the serving route reads
  * the type back from it without asking the database.
  */
@@ -142,17 +155,38 @@ export function storageKeyFor(id: string, name: string, mimeType?: string): stri
   return `files/${id}-${dot > 0 ? safe.slice(0, dot) : safe}.${extension}`;
 }
 
+const FILE_ID = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
+const ID_IN_KEY = new RegExp(`^files/(${FILE_ID})-`);
+
+/** The file an address names, whatever name follows the id. */
+export function fileIdOfKey(key: string): string | null {
+  return ID_IN_KEY.exec(key)?.[1] ?? null;
+}
+
+/** Every one of this store's files a piece of text links to. */
+export function fileIdsLinkedIn(text: string, storeId: string): readonly string[] {
+  const links = text.matchAll(new RegExp(`/files/([A-Za-z0-9_-]+)/files/(${FILE_ID})-`, 'g'));
+  return [...new Set([...links].filter((link) => link[1] === storeId).map((link) => link[2]!))];
+}
+
+/** Every id in a value that may name a file by its id alone. */
+export function idsIn(text: string): readonly string[] {
+  return [...new Set(text.match(new RegExp(FILE_ID, 'g')) ?? [])];
+}
+
 export interface UploadIntent {
   readonly name: string;
   /** What the bytes turned out to be; null when they are nothing we take. */
   readonly mimeType: string | null;
   readonly bytes: number;
+  /** The most this one may be; the ordinary limit when absent. */
+  readonly limitBytes?: number;
   /** A phone photo in a format most browsers cannot draw. */
   readonly unreadablePhoto?: boolean;
 }
 
-export function tooLarge(): FileRuleError {
-  const megabytes = Math.round(MAX_FILE_BYTES / (1024 * 1024));
+export function tooLarge(limitBytes: number = MAX_FILE_BYTES): FileRuleError {
+  const megabytes = Math.floor(limitBytes / (1024 * 1024));
   return new FileRuleError(`Files must be ${megabytes} MB or smaller.`, 'files.error.tooLarge', { megabytes });
 }
 
@@ -167,7 +201,8 @@ export function assertUploadAllowed(intent: UploadIntent): void {
   if (intent.bytes <= 0) {
     throw new FileRuleError('That file is empty.', 'files.error.empty');
   }
-  if (intent.bytes > MAX_FILE_BYTES) throw tooLarge();
+  const limit = intent.limitBytes ?? MAX_FILE_BYTES;
+  if (intent.bytes > limit) throw tooLarge(limit);
   if (intent.unreadablePhoto) {
     throw new FileRuleError(
       'HEIC photos cannot be used on a website. Save the photo as a JPEG, then upload that.',

@@ -43,6 +43,9 @@ import type { FileDto } from '../lib/types';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useUploads } from './use-uploads';
 
+/** Until they are read, the server is the only judge. */
+const UNKNOWN_LIMITS = { maxBytes: Number.POSITIVE_INFINITY, maxVideoBytes: Number.POSITIVE_INFINITY };
+
 export interface PickedFile {
   readonly id: string;
   readonly url: string;
@@ -119,7 +122,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
 
   const queue = useUploads({
     handle,
-    maxBytes: loaded?.limits.maxBytes ?? Number.POSITIVE_INFINITY,
+    limits: loaded?.limits ?? UNKNOWN_LIMITS,
     onUploaded: (file) => {
       if (isAccepted(file.mimeType, accept)) {
         setChosen((current) => (multiple ? [...current, file] : [file]));

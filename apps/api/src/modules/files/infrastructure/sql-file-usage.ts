@@ -8,17 +8,21 @@
  * picture the home page is using.
  *
  * The columns come from the declared resources, so a content module that adds
- * an image field is covered by declaring it. Reads by table name rather than
- * through another module's repository: this asks one question of text, and owns
- * none of it. Layer: infrastructure.
+ * an image field is covered by declaring it. Custom fields are read for every
+ * entity that has them, whether or not the library has a word for that entity.
+ *
+ * Reads by table name rather than through another module's repository: this asks
+ * one question of text, and owns none of it. Layer: infrastructure.
  */
 
 import type { EntityDeclaration, ResourceDefinition } from '@deservefirst/contracts';
 
+import { resolveToolkit } from '../../../core/entity-toolkit/toolkit';
 import { Query, asText, col, escapeLikeTerm, like, or, type Condition } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
-import { filesNamedIn, type FoundUsage, type UsageKind, type UsageSource } from '../application/ports';
+import type { FoundUsage, UsageKind, UsageSource } from '../application/ports';
+import { fileIdsLinkedIn, idsIn } from '../domain';
 
 const BATCH = 200;
 const TEXTUAL = new Set(['string', 'text', 'richtext', 'json', 'file']);
@@ -30,13 +34,15 @@ const KINDS: Readonly<Record<string, UsageKind>> = {
   Policy: 'policy',
   Product: 'product',
   Collection: 'collection',
-  Blog: 'other',
-  MetaobjectEntry: 'other',
+  Blog: 'blog',
+  MetaobjectEntry: 'metaobject',
 };
 
 interface Place {
   readonly table: string;
   readonly columns: readonly string[];
+  /** Those that may name a file by its id alone, with no address around it. */
+  readonly references?: readonly string[];
   /** The column naming the record this row belongs to. */
   readonly owner: string;
   readonly softDelete: boolean;
@@ -52,6 +58,23 @@ export interface UsageSpec {
 
 const snake = (name: string): string => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
+/** The home page's sharing image. One row per store, with no resource to declare it. */
+export const PREFERENCES_USAGE: UsageSpec = {
+  kind: 'preferences',
+  table: 'storefront_preferences',
+  title: 'home_title',
+  parent: null,
+  places: [
+    {
+      table: 'storefront_preferences',
+      columns: ['social_image_file_id'],
+      references: ['social_image_file_id'],
+      owner: 'id',
+      softDelete: true,
+    },
+  ],
+};
+
 export function usageSpecsFrom(
   entities: readonly EntityDeclaration[],
   resources: readonly ResourceDefinition[],
@@ -59,12 +82,29 @@ export function usageSpecsFrom(
   const specs: UsageSpec[] = [];
   for (const entity of entities) {
     const kind = KINDS[entity.name];
+    const { metafields } = resolveToolkit(entity);
     const resource = resources.find((candidate) => candidate.entity === entity.name);
-    if (!kind || !resource) continue;
+    if (!(kind && resource) && !metafields) continue;
 
-    const has = (name: string) => resource.fields.some((field) => field.name === name);
-    const own = resource.fields.filter((field) => TEXTUAL.has(field.type)).map((field) => snake(field.name));
-    const places: Place[] = [{ table: entity.tableName, columns: own, owner: 'id', softDelete: true }];
+    const has = (name: string) => resource?.fields.some((field) => field.name === name) ?? false;
+    const places: Place[] = [];
+    if (kind && resource) {
+      const own = resource.fields.filter((field) => TEXTUAL.has(field.type));
+      places.push({
+        table: entity.tableName,
+        columns: own.map((field) => snake(field.name)),
+        references: own
+          .filter((field) => field.type === 'json' || field.type === 'file' || field.name.endsWith('FileId'))
+          .map((field) => snake(field.name)),
+        owner: 'id',
+        softDelete: true,
+      });
+    }
+    if (metafields) {
+      places.push({
+        table: `${entity.tableName}_metafields`, columns: ['value'], references: ['value'], owner: 'owner_id', softDelete: false,
+      });
+    }
     if (entity.toolkit?.seo) {
       places.push({ table: `${entity.tableName}_seo`, columns: ['og_image_url'], owner: 'owner_id', softDelete: false });
     }
@@ -75,10 +115,10 @@ export function usageSpecsFrom(
       places.push({ table: 'product_images', columns: ['src'], owner: 'product_id', softDelete: true });
     }
     specs.push({
-      kind,
+      kind: kind ?? 'other',
       table: entity.tableName,
-      title: has('title') ? 'title' : 'handle',
-      parent: has('blogId') ? 'blog_id' : null,
+      title: ['title', 'name', 'handle'].find(has) ?? 'id',
+      parent: has('blogId') ? 'blog_id' : entity.name === 'MetaobjectEntry' ? 'definition_id' : null,
       places,
     });
   }
@@ -101,15 +141,18 @@ export class SqlFileUsageSource implements UsageSource {
   }
 
   async find(storeId: string, files: readonly string[] | null): Promise<readonly FoundUsage[]> {
-    const wanted = files === null ? null : new Set(files);
-    if (wanted?.size === 0) return [];
+    if (files?.length === 0) return [];
+    const wanted = files && new Set(files);
     /** Owner id to the files it shows. */
     const owners = new Map<string, Set<string>>();
 
     for (const place of this.spec.places) {
       for await (const row of this.rowsIn(storeId, place, files)) {
-        const text = place.columns.map((_, index) => String(row[`c${index}`] ?? '')).join('\n');
-        for (const file of filesNamedIn(text, storeId)) {
+        const named = place.columns.flatMap((column, index) => {
+          const text = String(row[`c${index}`] ?? '');
+          return place.references?.includes(column) ? idsIn(text) : fileIdsLinkedIn(text, storeId);
+        });
+        for (const file of named) {
           if (wanted && !wanted.has(file)) continue;
           const id = String(row.owner);
           owners.set(id, (owners.get(id) ?? new Set()).add(file));
@@ -121,13 +164,16 @@ export class SqlFileUsageSource implements UsageSource {
 
   private async *rowsIn(storeId: string, place: Place, files: readonly string[] | null) {
     /**
-     * Narrowed to the named files, or to anything holding one of this store's
-     * file addresses. Escaped, because `_` in a store id is a wildcard here.
+     * Narrowed to the named files, or to anything that could hold one.
+     * Escaped, because `_` in a store id is a wildcard here.
      */
-    const terms = files ?? [`/files/${storeId}/files/`];
-    const mentions: Condition[] = place.columns.flatMap((column) =>
-      terms.map((term) => like(asText(column), `%${escapeLikeTerm(term)}%`)),
-    );
+    const mentions: Condition[] = place.columns.flatMap((column) => {
+      const text = asText(column);
+      if (files) return files.map((id) => like(text, `%${escapeLikeTerm(id)}%`));
+      // Four hyphens is the least an id can have; the row is then read properly.
+      if (place.references?.includes(column)) return [like(text, '%-%-%-%-%')];
+      return [like(text, `%${escapeLikeTerm(`/files/${storeId}/files/`)}%`)];
+    });
     let after = '';
     for (;;) {
       const query = this.query

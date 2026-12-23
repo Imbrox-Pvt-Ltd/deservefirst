@@ -13,8 +13,14 @@
 import { cookies } from 'next/headers';
 
 import { askAuth, type AuthRefusal } from '../../lib/auth-call';
+import { FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
 
-const SESSION_COOKIE = 'df_session';
+const COOKIE = {
+  httpOnly: true,
+  sameSite: 'lax',
+  path: '/',
+  secure: process.env.NODE_ENV === 'production',
+} as const;
 
 export interface SignInResult {
   readonly ok: true;
@@ -32,17 +38,20 @@ async function adoptSessionCookie(header: string | null): Promise<void> {
   const value = /df_session=([^;]*)/.exec(header)?.[1];
   if (value === undefined) return;
 
-  const jar = await cookies();
-  if (value === '') {
-    jar.delete(SESSION_COOKIE);
-    return;
-  }
-  jar.set(SESSION_COOKIE, decodeURIComponent(value), {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    secure: process.env.NODE_ENV === 'production',
-  });
+  if (value === '') return forgetSession();
+  await dropFormerCookie();
+  (await cookies()).set(SESSION_COOKIE, decodeURIComponent(value), COOKIE);
+}
+
+/** Set and not deleted: a browser ignores a `__Host-` cookie that is not Secure. */
+async function forgetSession(): Promise<void> {
+  await dropFormerCookie();
+  (await cookies()).set(SESSION_COOKIE, '', { ...COOKIE, maxAge: 0 });
+}
+
+/** Nothing reads the name used before, and what it holds may still be a valid session. */
+async function dropFormerCookie(): Promise<void> {
+  if (SESSION_COOKIE !== FORMER_SESSION_COOKIE) (await cookies()).delete(FORMER_SESSION_COOKIE);
 }
 
 /** One POST for every step; the server decides which step it was. */
@@ -130,7 +139,7 @@ export async function scopeSessionToStore(storeId: string): Promise<void> {
 /** This browser's session, in the form the API expects it. */
 async function sessionCookie(): Promise<string | undefined> {
   const session = (await cookies()).get(SESSION_COOKIE);
-  return session ? `${SESSION_COOKIE}=${session.value}` : undefined;
+  return session ? `df_session=${session.value}` : undefined;
 }
 
 export async function chooseStore(storeId: string): Promise<{ ok: true } | AuthRefusal> {
@@ -145,7 +154,7 @@ export async function signOut(): Promise<void> {
 
   // Cleared locally too: the server has revoked it, and leaving it in the jar
   // means every later request carries a cookie that can only ever fail.
-  (await cookies()).delete(SESSION_COOKIE);
+  await forgetSession();
 }
 
 export async function resetPassword(input: {

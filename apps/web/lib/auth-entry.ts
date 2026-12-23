@@ -33,8 +33,17 @@ export const SIGN_IN_PATH = '/lookup';
  * the API, which holds the signing secret; the middleware has neither the
  * secret nor a database, and a gate that pretended to judge would be a second
  * opinion that can disagree with the real one.
+ *
+ * `__Host-` is a promise the browser keeps: only this exact host can have set
+ * it. Without that, a store under the same parent domain can plant a session of
+ * its own choosing here, and a merchant works in somebody else's account.
+ * Browsers want HTTPS for it, so development does without.
  */
-export const SESSION_COOKIE = 'df_session';
+export const SESSION_COOKIE =
+  process.env.NODE_ENV === 'production' ? '__Host-df_session' : 'df_session';
+
+/** The name it had before, cleared at the next sign-in or sign-out. */
+export const FORMER_SESSION_COOKIE = 'df_session';
 
 /**
  * A `returnPath` that is safe to redirect to, or null.

@@ -279,11 +279,13 @@ export function UsageList({
     <ul style={{ margin: 0, paddingInlineStart: SPACE['400'], maxHeight: 160, overflowY: 'auto' }}>
       {usedIn.map((usage) => {
         const path = usagePath(handle, usage);
-        const title = usage.title || t('files.used.untitled');
+        // One screen per store, so its own name is the only title it has.
+        const title =
+          usage.kind === 'preferences' ? t('files.used.preferences') : usage.title || t('files.used.untitled');
         return (
           <li key={`${usage.kind}-${usage.id}`}>
             {path ? <Link url={path}>{title}</Link> : title}
-            {` · ${t(`files.used.${usage.kind}`)}`}
+            {usage.kind === 'preferences' ? null : ` · ${t(`files.used.${usage.kind}`)}`}
           </li>
         );
       })}

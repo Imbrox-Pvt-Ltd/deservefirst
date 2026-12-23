@@ -146,7 +146,7 @@ const standIns = {
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
   'next/headers': {
-    cookies: async () => ({ get: () => undefined, set: () => {}, delete: (name) => void navigations.push(`forget ${name}`) }),
+    cookies: async () => ({ get: () => undefined, set: (name, value) => void (value === '' && navigations.push(`forget ${name}`)), delete: (name) => void navigations.push(`forget ${name}`) }),
     headers: async () => new Headers({ 'accept-language': 'fr-CA' }),
   },
   'next/link': { __esModule: true, default: recorder('Link') },

@@ -12,9 +12,10 @@ export {
   ALLOWED_MIME_TYPES,
   MAX_FILE_BYTES,
   isImage,
+  fileIdsLinkedIn,
   safeFileName,
   storageKeyFor,
   type FileStatus,
   type StoredFile,
 } from '../domain';
-export { filesNamedIn, type FileView, type FoundUsage, type UsageSource } from '../application';
+export type { FileView, FoundUsage, UsageSource } from '../application';

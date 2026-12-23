@@ -18,9 +18,12 @@ import { createHash } from 'node:crypto';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'public, max-age=60, stale-while-revalidate=600';
 
+/** How much of the hash an address carries. */
+export const VERSION_LENGTH = 16;
+
 /** Names one exact set of bytes; short, because it travels in every address. */
 export function versionOf(body: Buffer): string {
-  return createHash('sha256').update(body).digest('hex').slice(0, 16);
+  return createHash('sha256').update(body).digest('hex').slice(0, VERSION_LENGTH);
 }
 
 const INLINE = /^(?:image|video|audio)\/|^application\/pdf$|^text\/(?:plain|csv)/;

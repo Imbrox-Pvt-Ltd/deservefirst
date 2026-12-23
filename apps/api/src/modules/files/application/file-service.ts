@@ -23,7 +23,9 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
 import {
+  DEFAULT_MAX_VIDEO_BYTES,
   FileRuleError,
+  VERSION_LENGTH,
   asText,
   assertImageAllowed,
   assertUploadAllowed,
@@ -32,6 +34,7 @@ import {
   imageSizeOf,
   isHeic,
   isImage,
+  isVideo,
   nameForType,
   storageKeyFor,
   versionOf,
@@ -39,9 +42,10 @@ import {
   type FileStatus,
   type FocalPoint,
   type StoredFile,
+  type UploadLimits,
 } from '../domain';
 import type { FileChanges, FileQuery, SqlFileRepository } from '../infrastructure/sql-file.repository';
-import { fileNameOfKey, type FileUsage, type StorageQuota, type UsageKind, type UsageSource } from './ports';
+import type { FileUsage, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
 
 /** A file as the admin needs it: the row, plus where the bytes answer. */
 export interface FileView extends StoredFile {
@@ -56,7 +60,7 @@ export interface UploadCommand {
   readonly name: string;
   /** What the sender believes it is. Kept for callers; the bytes decide. */
   readonly mimeType?: string;
-  readonly body: Buffer;
+  readonly body: Buffer | SpooledFile;
   readonly alt?: string;
 }
 
@@ -77,6 +81,9 @@ export interface FilePage {
 export interface FileServicePorts {
   readonly usage?: readonly UsageSource[];
   readonly quota?: StorageQuota;
+  readonly limits?: UploadLimits;
+  /** Holds a video while it is replaced. */
+  readonly spool?: UploadSpool;
   readonly emit?: (
     type: 'files.file.uploaded' | 'files.file.replaced' | 'files.file.deleted',
     payload: Readonly<Record<string, unknown>>,
@@ -89,7 +96,8 @@ const MAX_PAGE_SIZE = 100;
 export const MAX_BULK = 100;
 
 interface Contents {
-  readonly body: Buffer;
+  readonly body: Buffer | SpooledFile;
+  readonly bytes: number;
   readonly mimeType: string;
   readonly width: number | null;
   readonly height: number | null;
@@ -124,7 +132,7 @@ export class FileService {
   async page(options: FilePageQuery = {}): Promise<FilePage> {
     const { usedIn, page: wantedPage, pageSize: wantedSize, ...filter } = options;
     const pageSize = Math.min(Math.max(1, wantedSize ?? PAGE_SIZE), MAX_PAGE_SIZE);
-    const query: FileQuery = { ...filter, ...(usedIn ? { keys: await this.keysUsedIn(usedIn) } : {}) };
+    const query: FileQuery = { ...filter, ...(usedIn ? { ids: await this.idsUsedIn(usedIn) } : {}) };
     const total = await this.files.count(query);
     // A page past the end — the last file on it was just deleted — is the last one.
     const page = Math.min(Math.max(1, wantedPage ?? 1), Math.max(1, Math.ceil(total / pageSize)));
@@ -132,13 +140,13 @@ export class FileService {
     return { items: rows.map((row) => this.view(row)), total, page, pageSize };
   }
 
-  private async keysUsedIn(usedIn: UsageKind | 'any' | 'none'): Promise<NonNullable<FileQuery['keys']>> {
+  private async idsUsedIn(usedIn: UsageKind | 'any' | 'none'): Promise<NonNullable<FileQuery['ids']>> {
     const sources = (this.ports.usage ?? []).filter(
       (source) => usedIn === 'any' || usedIn === 'none' || source.kind === usedIn,
     );
     const found = await Promise.all(sources.map((source) => source.find(this.storeId, null)));
-    const keys = [...new Set(found.flat().map((usage) => `files/${usage.file}`))];
-    return usedIn === 'none' ? { notIn: keys } : { in: keys };
+    const ids = [...new Set(found.flat().map((usage) => usage.file))];
+    return usedIn === 'none' ? { notIn: ids } : { in: ids };
   }
 
   async get(id: string): Promise<FileView | null> {
@@ -154,25 +162,18 @@ export class FileService {
 
   /** What would lose its picture if these files went. */
   async usage(ids: readonly string[]): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[] }[]> {
-    return this.usageOf(await this.files.list({ keys: { in: await this.keysOf(ids) } }));
-  }
-
-  private async keysOf(ids: readonly string[]): Promise<readonly string[]> {
-    const files = await Promise.all(bounded(ids).map((id) => this.files.get(id)));
-    return files.flatMap((file) => (file ? [file.storageKey] : []));
+    return this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
   }
 
   private async usageOf(files: readonly StoredFile[]) {
-    const names = files.map((file) => fileNameOfKey(file.storageKey));
+    const ids = files.map((file) => file.id);
     const found = (
-      await Promise.all((this.ports.usage ?? []).map((source) => source.find(this.storeId, names)))
+      await Promise.all((this.ports.usage ?? []).map((source) => source.find(this.storeId, ids)))
     ).flat();
-    return files.map((file, index) => ({
+    return files.map((file) => ({
       id: file.id,
       name: file.name,
-      usedIn: found
-        .filter((usage) => usage.file === names[index])
-        .map(({ file: _file, ...usage }) => usage),
+      usedIn: found.filter((usage) => usage.file === file.id).map(({ file: _file, ...usage }) => usage),
     }));
   }
 
@@ -191,7 +192,18 @@ export class FileService {
    * Everything about the contents comes from the contents. The sender's type
    * and extension are how a page called `photo.png` gets served as a page.
    */
-  private read(name: string, received: Buffer): Contents {
+  private read(name: string, received: Buffer | SpooledFile): Contents {
+    if (!Buffer.isBuffer(received)) {
+      const mimeType = detectType(received.head, name);
+      assertUploadAllowed({
+        name, mimeType, bytes: received.size,
+        limitBytes: this.ports.limits?.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
+      });
+      return {
+        body: received, bytes: received.size, mimeType: mimeType!,
+        width: null, height: null, version: received.sha256.slice(0, VERSION_LENGTH),
+      };
+    }
     const mimeType = detectType(received, name);
     assertUploadAllowed({ name, mimeType, bytes: received.byteLength, unreadablePhoto: isHeic(received) });
     const type = mimeType!;
@@ -204,7 +216,7 @@ export class FileService {
     }
     const size = imageSizeOf(type, body);
     assertImageAllowed(size);
-    return { body, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body) };
+    return { body, bytes: body.byteLength, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body) };
   }
 
   /** `freed` is what the write gives back, when it replaces something. */
@@ -219,17 +231,31 @@ export class FileService {
     }
   }
 
+  private async write(key: string, body: Buffer | SpooledFile, mimeType: string): Promise<void> {
+    if (Buffer.isBuffer(body)) await this.storage.put(this.storeId, key, body, mimeType);
+    else await this.storage.putFile(this.storeId, key, body, mimeType);
+  }
+
+  /** What is stored now, kept aside the way it will be put back if the edit fails. */
+  private async keep(file: StoredFile): Promise<Buffer | SpooledFile | null> {
+    if (!isVideo(file.mimeType) || !this.ports.spool) return this.storage.get(this.storeId, file.storageKey);
+    const size = await this.storage.sizeOf(this.storeId, file.storageKey);
+    if (!size) return null;
+    const bytes = await this.storage.read(this.storeId, file.storageKey, { start: 0, end: size - 1 });
+    return bytes ? this.ports.spool.receive(bytes, size) : null;
+  }
+
   async upload(command: UploadCommand): Promise<FileView> {
     // Before a byte is written anywhere: an upload that was going to be refused
     // should be refused while nothing has happened yet.
     const contents = this.read(command.name, command.body);
-    await this.assertRoomFor(contents.body.byteLength);
+    await this.assertRoomFor(contents.bytes);
 
     const id = this.files.nextId();
     const name = nameForType(command.name, contents.mimeType).slice(0, 255);
     const key = storageKeyFor(id, name, contents.mimeType);
 
-    await this.storage.put(this.storeId, key, contents.body, contents.mimeType);
+    await this.write(key, contents.body, contents.mimeType);
 
     let created: StoredFile;
     try {
@@ -237,7 +263,7 @@ export class FileService {
         name,
         alt: altText(command.alt ?? ''),
         mimeType: contents.mimeType,
-        sizeBytes: contents.body.byteLength,
+        sizeBytes: contents.bytes,
         storageKey: key,
         width: contents.width,
         height: contents.height,
@@ -263,38 +289,43 @@ export class FileService {
    * new one. The same kind only: the address ends in the type's extension, and
    * the type is served from it.
    */
-  async replace(id: string, received: Buffer, expectedVersion?: number): Promise<FileView> {
+  async replace(id: string, received: Buffer | SpooledFile, expectedVersion?: number): Promise<FileView> {
     const file = await this.existing(id);
     assertCurrent(file, expectedVersion);
     // Before anything else is asked of it: a text file is storable, only not
     // here, and "cannot be stored" would be the wrong refusal.
-    if (received.byteLength > 0 && detectType(received, file.name) !== file.mimeType) {
+    const [head, bytes] = Buffer.isBuffer(received) ? [received, received.byteLength] : [received.head, received.size];
+    if (bytes > 0 && detectType(head, file.name) !== file.mimeType) {
       throw new FileRuleError(
         'Choose a file of the same type as the one it replaces.', 'files.error.sameType',
       );
     }
     const contents = this.read(file.name, received);
-    await this.assertRoomFor(contents.body.byteLength, file.sizeBytes);
+    await this.assertRoomFor(contents.bytes, file.sizeBytes);
 
-    const previous = await this.storage.get(this.storeId, file.storageKey);
-    await this.storage.put(this.storeId, file.storageKey, contents.body, contents.mimeType);
+    const previous = await this.keep(file);
     const facts = {
-      sizeBytes: contents.body.byteLength,
+      sizeBytes: contents.bytes,
       width: contents.width,
       height: contents.height,
       contentVersion: contents.version,
     };
-    await this.commit(file, { contents: facts }, async () => {
-      if (previous) await this.storage.put(this.storeId, file.storageKey, previous, file.mimeType);
-    });
+    try {
+      await this.write(file.storageKey, contents.body, contents.mimeType);
+      await this.commit(file, { contents: facts }, async () => {
+        if (previous) await this.write(file.storageKey, previous, file.mimeType);
+      });
+    } finally {
+      if (previous && !Buffer.isBuffer(previous)) await previous.discard();
+    }
     await this.ports.emit?.('files.file.replaced', { fileId: id });
     return this.view({ ...file, ...facts, version: file.version + 1 });
   }
 
   /**
-   * A new name moves the file, because the name is part of its address. The
-   * old address stops answering — the screen says so, and lists what shows the
-   * file, before this is called.
+   * What a file is called and how it is described. None of it moves the bytes:
+   * the address was settled at upload, so nothing that shows the file has to be
+   * found and rewritten, and nothing can be missed.
    */
   async describe(
     id: string,
@@ -314,29 +345,17 @@ export class FileService {
       }
     }
     const name = fields.name === undefined ? file.name : nameForType(fields.name, file.mimeType).slice(0, 255);
-    const key = name === file.name ? file.storageKey : storageKeyFor(id, name, file.mimeType);
-    const moved = key !== file.storageKey;
-    if (moved) {
-      const body = await this.storage.get(this.storeId, file.storageKey);
-      if (!body) throw notFound();
-      await this.storage.put(this.storeId, key, body, file.mimeType);
-    }
     const changes = {
       ...(name === file.name ? {} : { name }),
-      ...(moved ? { storageKey: key } : {}),
       ...(fields.alt === undefined ? {} : { alt: altText(fields.alt) }),
       ...(fields.focalPoint === undefined ? {} : { focalPoint: fields.focalPoint }),
     };
-    await this.commit(file, changes, async () => {
-      if (moved) await this.storage.delete(this.storeId, key);
-    });
-    // Last, so there is no moment when neither address answers.
-    if (moved) await this.storage.delete(this.storeId, file.storageKey).catch(() => undefined);
+    await this.commit(file, changes);
     return this.view({ ...file, ...changes, version: file.version + 1 });
   }
 
   /** The row's half of a write; `undo` puts the bytes back if it does not land. */
-  private async commit(file: StoredFile, changes: FileChanges, undo: () => Promise<void>): Promise<void> {
+  private async commit(file: StoredFile, changes: FileChanges, undo = async (): Promise<void> => undefined): Promise<void> {
     let landed: boolean;
     try {
       landed = await this.files.change(file.id, file.version, changes);
