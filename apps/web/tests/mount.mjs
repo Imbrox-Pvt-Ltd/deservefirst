@@ -70,6 +70,7 @@ class Node extends Emitter {
     child.parentNode = null;
     return child;
   }
+  focus() { document.activeElement = this; }
   setAttribute() {}
   removeAttribute() {}
   get textContent() { return this.nodeValue ?? this.childNodes.map((node) => node.textContent).join(''); }
@@ -121,6 +122,7 @@ function recorder(name) {
 const say = (key, params) => (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
 const kit = {
   useTranslate: () => say,
+  createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),

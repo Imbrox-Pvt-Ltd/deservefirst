@@ -65,7 +65,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
         method: selected?.method ?? 'GET',
         path,
         body: body.trim() ? body : null,
-      });
+      }).catch((): ExplorerResponse => ({ status: 0, body: '', refused: { message: 'error.unreachable' } }));
       setResult(response);
     });
 

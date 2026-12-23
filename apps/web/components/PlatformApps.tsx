@@ -17,7 +17,8 @@ import { useRouter } from 'next/navigation';
 
 import { Badge, Banner, BlockStack, Button, Card, IndexTable, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { setSuspension } from '../app/actions/platform';
+import { setSuspension, type OperatorResult } from '../app/actions/platform';
+import { unansweredKey } from '../lib/content-attempt';
 import type { PlatformAppDto } from '../lib/types';
 
 const TONE = { published: 'success', draft: undefined, suspended: 'critical' } as const;
@@ -33,7 +34,9 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
   const run = (appId: string, suspend: boolean) =>
     startTransition(async () => {
       setError(null);
-      const result = await setSuspension(appId, { suspend, reason });
+      const result = await setSuspension(appId, { suspend, reason }).catch(
+        (cause: unknown): OperatorResult => ({ ok: false, error: { message: unansweredKey(cause) } }),
+      );
       if (!result.ok) {
         setError(
           result.error
