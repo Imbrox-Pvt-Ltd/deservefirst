@@ -37,7 +37,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { type FieldOwner, parseListQuery, storefrontPaths } from '@deservefirst/contracts';
+import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 export interface EntryUse {
   readonly kind: string;
@@ -285,6 +285,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'PATCH',
       path: '/policies/:kind',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       handle: async (request) => {
         const kind = request.params.kind!;
@@ -384,6 +385,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'POST',
       path: '/pages',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       status: 201,
       handle: async (request) => {
@@ -408,6 +410,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'PATCH',
       path: '/pages/:id',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;
@@ -575,6 +578,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'POST',
       path: '/metaobjects',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       status: 201,
       handle: async (request) => {
@@ -600,6 +604,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'PATCH',
       path: '/metaobjects/:id',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       permission: 'content.manage',
       handle: async (request) => {
         const { body } = request;

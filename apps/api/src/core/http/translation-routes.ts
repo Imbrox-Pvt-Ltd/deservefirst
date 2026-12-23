@@ -14,6 +14,7 @@
  * Layer: core/http.
  */
 
+import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 import type { EntityTranslations } from '../entity-toolkit/translation-panel';
 import type { RouteDefinition, RouteRequest } from './controller';
 
@@ -78,6 +79,7 @@ export function translationRoutes(config: TranslationRouteConfig): RouteDefiniti
     },
     {
       method: 'PATCH',
+      bodyLimit: RICH_TEXT_REQUEST_BYTES,
       path: config.path,
       permission: config.writePermission,
       /**

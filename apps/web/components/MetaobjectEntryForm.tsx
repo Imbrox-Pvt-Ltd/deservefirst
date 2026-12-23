@@ -19,6 +19,7 @@ import { Badge, Banner, BlockStack, Box, Button, Card, Modal, Page, Text, useTra
 import { saveEntryForm } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
+import { saveLongText } from '../lib/save-long-text';
 import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
 import { useRefusalText, type Refusal } from './content/SaveFrame';
@@ -61,7 +62,9 @@ export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null, 
   const target = entry ? { id: entry.id, version: entry.version } : null;
   const submit = () =>
     startTransition(async () => {
-      const result = await attempt(() => saveEntryForm(target, target ? { values } : { definitionId: definition.id, values }));
+      const result = await attempt(() =>
+        saveLongText(handle, 'entryForm', target, target ? { values } : { definitionId: definition.id, values }),
+      );
       setRefusal(result.ok ? null : result);
       if (!result.ok) return;
       router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);

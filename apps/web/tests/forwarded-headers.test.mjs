@@ -40,6 +40,15 @@ test('from a named proxy they stand', async () => {
   assert.deepEqual(await visit('127.0.0.1'), ['203.0.113.9', 'https', 'evil.test', '1']);
 });
 
+test('a browser’s name is left alone, and one no browser has is cut', async () => {
+  await visit('');
+  const seen = async (agent) =>
+    (await (await fetch(`http://127.0.0.1:${server.address().port}`, { headers: { 'user-agent': agent } })).json())['user-agent'];
+  const real = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  assert.equal(await seen(real), real);
+  assert.equal((await seen('a-'.repeat(6_000))).length, 1_000);
+});
+
 test('the API is told who is visiting, by both ways of asking it', async () => {
   createRequire(import.meta.url)('next/headers').headers = async () => new Headers({ 'x-forwarded-for': '203.0.113.9' });
   const told = [];
