@@ -5,10 +5,12 @@
  */
 
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import { test } from 'node:test';
 
 import { parseCsvLine } from '../../../../dist/core/entity-toolkit/index.js';
 import { csvHeader, csvRow, namesIn, planCsv, readCsvRow, withIds } from '../../../../dist/modules/content/domain/index.js';
+import { openEntryFile } from '../../../../dist/modules/content/infrastructure/entry-file-reader.js';
 
 const field = (key, type, more = {}) => ({ key, name: key.toUpperCase(), type, required: false, description: null, ...more });
 const KINDS = {
@@ -130,4 +132,34 @@ test('a handle that is there twice is told by its row, wherever reading begins',
   const { plan, rows } = read('handle,title\nApple Pie,1\n,2\n,3\napple-pie,4');
   assert.deepEqual(rows.map(({ problems }) => problems.map(({ reason, params }) => [reason, params.row])), [[], [], [], [['entryImport.error.handleTwice', 2]]]);
   assert.equal(readCsvRow(plan, plan.lines.at(-1), 'UTC').problems.length, 1);
+});
+
+test('a full file is read on a thread of its own: this one stays free', async () => {
+  const fields = Array.from({ length: 11 }, (_, n) => ({ key: `f${n}`, name: `f${n}`, type: 'rich_text', rules: {}, contentTypeId: null }));
+  const line = `never,${fields.map(() => '<b>x</b><p>z</p>').join()}`;
+  const csv = `status,${fields.map(({ key }) => key).join()}\n${`${line}\n`.repeat(4000)}`;
+  const here = () => {
+    const plan = planCsv(csv, { fields });
+    for (const each of plan.lines) readCsvRow(plan, each, 'UTC');
+  };
+  here();
+  const busy = async (work) => {
+    const from = performance.eventLoopUtilization();
+    await work();
+    return performance.eventLoopUtilization(from).active;
+  };
+  // Not by the clock alone: only what this thread itself did counts, so a busy machine changes little.
+  const read = await busy(async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    here();
+  });
+  let rows = 0;
+  const elsewhere = await busy(async () => {
+    const file = await openEntryFile({ csv, fields, timeZone: 'UTC', after: 0 });
+    for (let some = await file.next(); some; some = await file.next()) rows += some.length;
+    await file.close();
+  });
+  assert.equal(rows, 4000);
+  assert.ok(elsewhere < read * 0.7, `${Math.round(elsewhere)} ms of this thread, where reading it here takes ${Math.round(read)}`);
+  console.log(`# ${Math.round(elsewhere)} ms of this thread, where reading it here takes ${Math.round(read)}`);
 });
