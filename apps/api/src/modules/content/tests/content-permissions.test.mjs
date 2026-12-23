@@ -11,6 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { ModuleRegistry } from '../../../../dist/core/module-registry/registry.js';
+import { contentManifest } from '../../../../dist/modules/content/content.manifest.js';
 import { contentController } from '../../../../dist/modules/content/api/content.controller.js';
 
 const { routes } = contentController({});
@@ -39,7 +41,19 @@ test('an entry is written by an author, and its type by whoever may define types
   const writes = types.filter(({ method, path }) => method !== 'GET' && !path.endsWith('/preview-link'));
   assert.ok(writes.length >= 6, `found only ${writes.length} writes`);
   for (const { method, path, permission } of writes) {
-    const wanted = path.startsWith('/metaobject-definitions') ? ['content.definitions.manage'] : ['content.manage', 'content.publish'];
+    // An import into a type writes its entries.
+    const wanted = path.startsWith('/metaobject-definitions') && !path.endsWith('/imports') ? ['content.types.manage'] : ['content.entries.manage'];
     assert.ok(wanted.includes(permission), `${method} ${path}: ${permission}`);
   }
+});
+
+test('whoever held a broad permission holds the narrow ones made from it, and nobody else does', () => {
+  const registry = new ModuleRegistry();
+  registry.register(contentManifest);
+  const held = (...keys) => [...registry.withImplied(keys)].sort();
+  assert.deepEqual(held('content.read'), ['content.entries.read', 'content.read', 'content.types.read']);
+  assert.deepEqual(held('content.manage'), ['content.entries.manage', 'content.manage']);
+  assert.deepEqual(held('content.publish'), ['content.entries.publish', 'content.publish']);
+  assert.deepEqual(held('content.definitions.manage'), ['content.definitions.manage', 'content.types.manage']);
+  assert.deepEqual(held('content.entries.manage'), ['content.entries.manage'], 'and never the other way round');
 });
