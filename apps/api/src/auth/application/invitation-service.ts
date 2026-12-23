@@ -123,6 +123,9 @@ export class InvitationService {
       );
     }
 
+    // Said for what it is, before anything is written: no address would do.
+    this.mailer.assertEnabled();
+
     const secret = generateToken(32);
     const now = this.ports.now();
     const expiresAt = expiryFor('invitation', now);

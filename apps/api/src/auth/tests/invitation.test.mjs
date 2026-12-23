@@ -30,7 +30,7 @@ import {
 import { hashToken } from '../../../dist/auth/domain/credentials.js';
 import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
 
-const build = ({ sendFails = false } = {}) => {
+const build = ({ sendFails = false, off = false } = {}) => {
   const memory = staffMemory();
   const { state } = memory;
   state.sent = [];
@@ -51,7 +51,9 @@ const build = ({ sendFails = false } = {}) => {
       isOrganizationOnly,
     },
     {
-      assertEnabled() {},
+      assertEnabled() {
+        if (off) throw new Error('email is off');
+      },
       send: async (message) => {
         if (sendFails) throw new Error('the queue is not there');
         state.sent.push(message);
@@ -124,6 +126,21 @@ test('a failed send invites nobody — no pending row is left looking successful
   assert.equal(pending(state).length, 0, 'a Pending badge with no email sent is the half-invite R5 forbids');
   assert.equal(state.assignments.length, 3, 'nor a role waiting for a seat');
   assert.equal(state.tokens[0].status, 'revoked');
+});
+
+test('with email off nobody is blamed for the address, and nothing is written', async () => {
+  const { invite, state } = build({ off: true });
+  await assert.rejects(invite(), /email is off/);
+  assert.equal(pending(state).length, 0);
+  assert.equal(state.users.length, 3);
+});
+
+test('a form opened before a ready-made role was first used still means that role', async () => {
+  const { invite, state } = build();
+  Object.assign(state.roles.find((role) => role.id === 'author'), { preset: 'blog-author' });
+  await invite({}, { roleId: 'ready-made:blog-author' });
+  assert.equal(pending(state).length, 1);
+  await assert.rejects(invite({ email: 'b@acme.test' }, { roleId: 'ready-made:content-editor' }), refusedWith('staff.error.role'));
 });
 
 test('an address refused later withdraws the invitation, unless it was answered', async () => {
