@@ -23,10 +23,12 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { saveStoreAccess } from '../app/actions/store-access';
 import type { StoreAccessDto } from '../lib/store-access';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 const PASSWORD_MAX = 100;
 const MESSAGE_MAX = 1000;
@@ -65,12 +67,19 @@ export function StoreAccess({
   const [message, setMessage] = useState(access.message ?? '');
   const [asking, setAsking] = useState<keyof typeof QUESTIONS | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'critical'; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork((text) => {
+    // The sentence is on the page, under the question that was just answered.
+    setAsking(null);
+    setNotice({ tone: 'critical', text });
+  });
 
   const isOpen = access.state === 'open';
   const newMessage = message.trim() !== (access.message ?? '');
   const question = QUESTIONS[asking ?? 'open'];
   const dirty = password !== '' || newMessage;
+  // The password lives in this field only. It survives a failed save, and is
+  // written nowhere a later visit to the page could bring it back from.
+  useUnsavedChanges(dirty);
 
   const save = (change: Change, done: string) =>
     startTransition(async () => {

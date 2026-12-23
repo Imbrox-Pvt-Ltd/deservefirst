@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 
 import { act, all, api, element, mount, navigations, one, source } from './mount.mjs';
@@ -36,6 +37,14 @@ const forms = {
   preferences: {
     file: 'OnlineStorePreferences', props: { preferences: { homeTitle: 'Before', homeDescription: '', socialImage: null, version: 1 }, images: [] },
     field: 'preferences.home.title', save: 'preferences.save', actions: 'online-store-preferences',
+  },
+  'store access message': {
+    file: 'StoreAccess', props: { access: { state: 'open', hasPassword: false, message: null, version: 1 } },
+    field: 'access.message.label', save: 'submit', actions: 'store-access',
+  },
+  'store access password': {
+    file: 'StoreAccess', props: { access: { state: 'private', hasPassword: true, message: 'Soon', version: 1 } },
+    field: 'access.password.change', save: 'submit', actions: 'store-access',
   },
   'general settings': {
     file: 'StoreProfileSettings', props: { profile, canManage: true },
@@ -93,6 +102,13 @@ const press = (want) =>
     assert.ok(found.length > 0, `no ${want} among ${buttons().map((button) => button.content)}`);
     return found[0].onAction();
   });
+/** A `<form>` is a real element here, so its handler is read where React keeps it. */
+const submit = () => {
+  const below = (node) => node.childNodes.flatMap((child) => [child, ...below(child)]);
+  const form = below(document.body).find((node) => node.nodeName === 'FORM');
+  const kept = Object.keys(form).find((key) => key.startsWith('__reactProps'));
+  return act(() => form[kept].onSubmit({ preventDefault() {} }));
+};
 const said = () => all('Banner').flatMap((props) => [props.title, props.children, ...all('Text').map((text) => text.children)]).join(' | ');
 const question = () => all('Modal', (props) => props.open && props.title === 'platform.leave.title');
 
@@ -126,7 +142,8 @@ for (const [name, form] of Object.entries(forms)) {
     await act(() => field(form.field).onChange('Typed'));
     if (form.also) await act(() => field(form.also).onChange('Typed'));
     lost(form.actions);
-    if (form.save === 'form') await act(() => one('Page').primaryAction.onAction());
+    if (form.save === 'submit') await submit();
+    else if (form.save === 'form') await act(() => one('Page').primaryAction.onAction());
     else await press(form.save);
     assert.equal(field(form.field).value, 'Typed');
     assert.ok(said().includes('cms.save.unreachable'), said());
@@ -140,6 +157,29 @@ for (const [name, form] of Object.entries(forms)) {
     assert.equal(warned(), true);
   });
 }
+
+test('store access: a failed opening closes its question, says why and stays private', async () => {
+  await open(forms['store access password']);
+  await act(() => field('access.password.change').onChange('Typed'));
+  await press('access.open');
+  lost('store-access');
+  await act(() => all('Modal', (props) => props.title === 'access.confirm.open.title')[0].primaryAction.onAction());
+  assert.equal(all('Modal', (props) => props.open && props.title.startsWith('access.')).length, 0);
+  assert.ok(said().includes('cms.save.unreachable'), said());
+  assert.equal(field('access.password.change').value, 'Typed');
+});
+
+test('store access: a password is never there again on a later visit, nor offered to be filled in', async () => {
+  await open(forms['store access password']);
+  await act(() => field('access.password.change').onChange('Typed'));
+  await unmount();
+  await open(forms['store access password']);
+  const shown = field('access.password.change');
+  assert.deepEqual([shown.value, shown.type, shown.autoComplete], ['', 'password', 'new-password']);
+  for (const file of ['components/StoreAccess.tsx', 'components/platform/use-form-work.ts', 'components/platform/UnsavedGuard.tsx']) {
+    assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /(local|session)Storage|indexedDB/);
+  }
+});
 
 test('saving one card of General keeps what is typed in the others', async () => {
   await open(forms['general settings']);
