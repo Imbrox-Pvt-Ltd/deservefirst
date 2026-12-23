@@ -82,6 +82,8 @@ const child = spawn(
       // Whose pages may send a write here. See lib/own-requests.ts.
       WEB_PUBLIC_URL: process.env.WEB_PUBLIC_URL ?? file.WEB_PUBLIC_URL ?? `http://localhost:${port}`,
       DF_ADMIN_ORIGIN: process.env.DF_ADMIN_ORIGIN ?? file.DF_ADMIN_ORIGIN ?? '',
+      // Whose forwarded headers to believe. See lib/forwarded-headers.ts.
+      TRUSTED_PROXIES: process.env.TRUSTED_PROXIES ?? file.TRUSTED_PROXIES ?? '',
       PORT: String(port),
       ...(loopback
         ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --dns-result-order=ipv4first`.trim() }

@@ -286,6 +286,11 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
     return row ? (String(row.status ?? 'active') as StoreStatus) : null;
   }
 
+  async storeHandle(id: string): Promise<string | null> {
+    const row = await this.from('stores').select('handle').where('id', id).first();
+    return row ? String(row.handle) : null;
+  }
+
   async userStatus(id: string): Promise<UserStatus | null> {
     const row = await this.from('users').select('status').where('id', id).whereNull('deleted_at').first();
     return row ? (String(row.status ?? 'active') as UserStatus) : null;

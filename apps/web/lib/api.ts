@@ -9,6 +9,7 @@
 import { cookies, headers } from 'next/headers';
 
 import { SESSION_COOKIE } from './auth-entry';
+import { openedStoreHeaders, visitorHeaders } from './request-facts';
 import { withReadRetry } from './read-retry';
 import { translatorFor } from './server-translate';
 import type { ApiResponse } from './types';
@@ -84,6 +85,8 @@ export async function apiFetch<T>(
   const sent = {
     'content-type': 'application/json',
     ...(await sessionHeader()),
+    ...(await visitorHeaders()),
+    ...(await openedStoreHeaders(path)),
     ...(init.headers ?? {}),
   };
   const { response, body } = await answerOf<ApiResponse<T>>(() => withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
@@ -100,7 +103,10 @@ export async function apiFetch<T>(
     throw new ApiError(
       response.status,
       error?.code ?? 'internal_error',
-      error?.detail ?? `Request to ${path} failed with ${response.status}`,
+      // Most actions pass on the message alone, so this one is already in words.
+      error?.reason === 'error.otherStore'
+        ? await inTheirLanguage(error.reason, error.params)
+        : (error?.detail ?? `Request to ${path} failed with ${response.status}`),
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
       body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
@@ -117,6 +123,12 @@ export async function apiFetch<T>(
 async function unreachableText(): Promise<string> {
   const accepted = await headers().then((entries) => entries.get('accept-language'), () => null);
   return translatorFor(browserLocale(accepted))('error.unreachable');
+}
+
+/** For somebody whose session answers, which `unreachableText` cannot assume. */
+async function inTheirLanguage(key: string, params?: Readonly<Record<string, string | number>>): Promise<string> {
+  const session = await apiFetch<{ locale?: string } | null>('/auth/session').catch(() => null);
+  return translatorFor(session?.data?.locale ?? 'en')(key, params);
 }
 
 /** Passes the caller's URL search params straight through — list state is the URL. */

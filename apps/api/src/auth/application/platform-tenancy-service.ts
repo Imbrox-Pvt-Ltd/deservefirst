@@ -116,6 +116,7 @@ export interface PlatformTenancyRepository {
   listStores(request: PlatformListRequest<StoreStatus>): Promise<PlatformPage<PlatformStoreRow>>;
   findStore(id: string): Promise<PlatformStoreRecord | null>;
   storeStatus(id: string): Promise<StoreStatus | null>;
+  storeHandle(id: string): Promise<string | null>;
   listUsers(request: PlatformListRequest<UserStatus>): Promise<PlatformPage<PlatformUserRow>>;
   userStatus(id: string): Promise<UserStatus | null>;
   history(subjectType: 'store' | 'user', subjectId: string): Promise<readonly OperatorAction[]>;
@@ -220,6 +221,10 @@ export class PlatformTenancyService {
    */
   async isStoreSuspended(storeId: string): Promise<boolean> {
     return (await this.ports.repository.storeStatus(storeId)) === 'paused';
+  }
+
+  storeHandle(storeId: string): Promise<string | null> {
+    return this.ports.repository.storeHandle(storeId);
   }
 
   async isUserActive(userId: string): Promise<boolean> {
