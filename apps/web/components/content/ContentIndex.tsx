@@ -23,6 +23,7 @@ import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../..
 import { attempt } from '../../lib/content-attempt';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
 import { useRefusalText } from './SaveFrame';
+import { MenuItemsTo } from './MenuItemsTo';
 import { TagsField } from './TagsField';
 import { useFreshList } from './use-fresh-list';
 
@@ -230,7 +231,12 @@ export function ContentIndex({
         }}
         secondaryAction={{ content: t('cms.cancel'), onAction: () => setAsking(null) }}
       >
-        <Text as="p">{t('cms.bulk.delete.body')}</Text>
+        <BlockStack gap="300">
+          <Text as="p">{t('cms.bulk.delete.body')}</Text>
+          {asking?.action === 'delete' ? (
+            <MenuItemsTo target={kind === 'post' ? 'article' : 'page'} ids={asking.ids} />
+          ) : null}
+        </BlockStack>
       </Modal>
 
       <Modal

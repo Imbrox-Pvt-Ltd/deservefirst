@@ -581,6 +581,7 @@ export function BlogPostEditor({
         open={deleting}
         title={t('cms.post.delete.title', { title: record?.title ?? '' })}
         body={t('cms.post.delete.body')}
+        linked={{ target: 'article', id: record?.id }}
         run={() => deletePost(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {

@@ -338,6 +338,7 @@ export function PageEditor({
         open={deleting}
         title={t('cms.page.delete.title', { title: record?.title ?? '' })}
         body={t('cms.page.delete.body')}
+        linked={{ target: 'page', id: record?.id }}
         run={() => deletePage(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
