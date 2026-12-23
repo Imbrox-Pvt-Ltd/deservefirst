@@ -93,6 +93,12 @@ export const FR: Catalogue = {
   'richtext.video.invalid': 'Ce n’est pas une vidéo YouTube ou Vimeo.',
   'richtext.video.title': 'Titre',
   'richtext.video.title.help': 'Lu à voix haute aux personnes qui ne voient pas la vidéo.',
+  'richtext.video.file.choose': 'Choisir dans Fichiers',
+  'richtext.video.file.remove': 'Utiliser une autre vidéo',
+  'richtext.video.file.unplayable': 'Ce navigateur ne peut pas lire la vidéo : certains lecteurs ne la verront pas. Un fichier MP4 est lu presque partout.',
+  'richtext.video.cover.add': 'Ajouter une image de couverture',
+  'richtext.video.cover.change': 'Changer l’image de couverture',
+  'richtext.video.cover.remove': 'Retirer l’image de couverture',
   'richtext.image.hint': 'Texte alternatif, taille et alignement. Vous pouvez aussi double-cliquer sur l’image.',
   'richtext.image.edit': 'Détails de l’image',
   'richtext.image.remove': 'Supprimer l’image',
@@ -298,7 +304,9 @@ export const FR: Catalogue = {
     'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
   'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
   'access.also.private':
-    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.files':
+    'Une boutique privée est fermée aux visiteurs, mais toute personne qui a l’adresse d’un fichier peut ouvrir ce fichier. Ne téléversez rien qui doive rester secret.',
   'access.open': 'Ouvrir la boutique',
   'access.close': 'Rendre privée',
   'access.save': 'Enregistrer le mot de passe et le message',

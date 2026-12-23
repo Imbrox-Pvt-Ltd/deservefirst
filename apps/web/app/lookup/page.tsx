@@ -17,6 +17,7 @@ import { RedirectType, redirect } from 'next/navigation';
 
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
+import { ForgetKeptText } from '../../components/auth/ForgetKeptText';
 import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
 import { apiFetch } from '../../lib/api';
@@ -70,13 +71,16 @@ export default async function LookupPage({
   const { methods, accounts } = await signInOffer('login', intent);
 
   return (
-    <EmailStep
-      returnPath={returnPath}
-      intent={intent}
-      methods={methods}
-      invitedOnly={accounts === 'invited'}
-      initialEmail={email ?? ''}
-      startedAgain={one('again') !== undefined}
-    />
+    <>
+      <ForgetKeptText />
+      <EmailStep
+        returnPath={returnPath}
+        intent={intent}
+        methods={methods}
+        invitedOnly={accounts === 'invited'}
+        initialEmail={email ?? ''}
+        startedAgain={one('again') !== undefined}
+      />
+    </>
   );
 }

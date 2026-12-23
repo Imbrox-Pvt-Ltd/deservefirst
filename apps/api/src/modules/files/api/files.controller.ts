@@ -47,6 +47,11 @@ export interface FilesServices {
   /** Whether this install can make sized copies, so a screen offers only what works. */
   readonly resizesImages?: boolean;
   readonly limits: UploadLimits;
+  /**
+   * The one thing about the store the library says: a private store does not
+   * hide its files. Reading the store's access takes another permission.
+   */
+  readonly storeIsPrivate?: (storeId: string) => Promise<boolean>;
   readonly spool: UploadSpool;
 }
 
@@ -153,6 +158,7 @@ export function filesController(services: FilesServices): ModuleController {
         types: ALLOWED_MIME_TYPES,
         resizesImages: services.resizesImages === true,
         ...(await services.fileServiceFor(request.storeId).storageUsed()),
+        storeIsPrivate: (await services.storeIsPrivate?.(request.storeId)) ?? false,
       }),
     },
 

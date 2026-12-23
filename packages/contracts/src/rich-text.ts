@@ -28,11 +28,11 @@
  * Two profiles. The DEFAULT is the strict one and is what every caller gets
  * without asking. `staffContent` is asked for by name, for post and page bodies
  * written by the store's own staff, and adds a first-level heading, colour,
- * alignment, image layout and video embeds (see `rich-text-staff.ts`). Never pass it text a visitor can submit.
+ * alignment, image layout and video (see `rich-text-staff.ts`). Never pass it text a visitor can submit.
  * Layer: contracts (pure).
  */
 
-import { buildVideoEmbed, rebuildImageStyle, rebuildStaffStyle } from './rich-text-staff';
+import { buildVideoEmbed, buildVideoFile, rebuildImageStyle, rebuildStaffStyle } from './rich-text-staff';
 
 /** `default` is the strict grammar; `staffContent` must be asked for by name. */
 export type RichTextProfile = 'default' | 'staffContent';
@@ -59,6 +59,9 @@ const DROP_WITH_CONTENT = new Set([
   // supporting them properly is a bigger surface than a page body needs.
   'svg', 'math',
 ]);
+
+/** How far into a `<video>` its first source is looked for. Further would be slow on many of them. */
+const SOURCES_MAX = 4096;
 
 /** Tags that never have a closing partner. */
 const VOID_TAGS = new Set(['br', 'hr', 'img']);
@@ -232,6 +235,8 @@ export function sanitiseRichText(
   const open: string[] = [];
   /** How many of each are open, so a stray closer is known without looking. */
   const depths = new Map<string, number>();
+  /** Where the next `</video>` is. Looked for again only once it is behind. */
+  let videoEnd = 0;
   let out = '';
   let index = 0;
 
@@ -315,6 +320,18 @@ export function sanitiseRichText(
         index = close ? index + close.index + close[0].length : input.length;
       }
       continue;
+    }
+
+    if (staff && tag === 'video' && !closing) {
+      if (videoEnd !== -1 && videoEnd < index) videoEnd = findFrom(/<\/video/gi, input, index);
+      const player = staffVideo(inside, videoEnd === -1 ? '' : input.slice(index, Math.min(videoEnd, index + SOURCES_MAX)));
+      if (player) {
+        out += player;
+        // Its content is for a browser that has no player.
+        const end = videoEnd === -1 ? -1 : input.indexOf('>', videoEnd);
+        if (end !== -1) index = end + 1;
+        continue;
+      }
     }
 
     if (!ALLOWED_TAGS.has(tag) && !(staff && STAFF_TAGS.has(tag))) {
@@ -405,6 +422,41 @@ function staffEmbed(inside: string): string | null {
   return buildVideoEmbed({
     // `&amp;` is how an attribute spells `&`; any other reference fails the grammar.
     src: (value('src') ?? '').replace(/&amp;/g, '&'),
+    title: escapeAttribute((value('title') ?? '').trim(), false),
+    width: value('width'),
+    height: value('height'),
+  });
+}
+
+/** Where a pattern next matches, or -1. */
+function findFrom(pattern: RegExp, input: string, from: number): number {
+  pattern.lastIndex = from;
+  return pattern.exec(input)?.index ?? -1;
+}
+
+/** The address of something to load, escaped, or null when it is not one we allow. */
+function loadable(value: string | undefined): string | null {
+  const address = (value ?? '').trim();
+  if (!/^(?:https?:\/\/|\/)/i.test(address) || !isSafeEncodedUrl(address)) return null;
+  return escapeAttribute(address, true);
+}
+
+/** A video player rebuilt from its attributes, or from the first source inside it. */
+function staffVideo(inside: string, content: string): string | null {
+  const attributes = parseAttributes(inside);
+  const value = (name: string) => attributes.find((attribute) => attribute.name === name)?.value;
+  let src = loadable(value('src'));
+  if (!src) {
+    const at = content.search(/<source\s/i);
+    const end = at === -1 ? -1 : content.indexOf('>', at);
+    if (end === -1) return null;
+    const source = parseAttributes(content.slice(at + '<source'.length, end));
+    src = loadable(source.find((attribute) => attribute.name === 'src')?.value);
+  }
+  if (!src) return null;
+  return buildVideoFile({
+    src,
+    poster: loadable(value('poster')),
     title: escapeAttribute((value('title') ?? '').trim(), false),
     width: value('width'),
     height: value('height'),
