@@ -56,6 +56,7 @@ import {
   editorController,
   themeLibraryController,
   messagesController,
+  accessController,
   preferencesController,
   redirectsController,
 } from './storefront/api';
@@ -147,6 +148,7 @@ export function describePlatform(): {
       themeLibraryController(unused),
       domainsController(unused),
       preferencesController(unused),
+      accessController(unused),
       redirectsController(unused),
     ],
   };

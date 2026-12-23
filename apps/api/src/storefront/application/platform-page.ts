@@ -171,3 +171,92 @@ ${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex,
 </html>
 `;
 }
+
+export interface PasswordPageOptions {
+  readonly storeName: string;
+  readonly locale: string;
+  /** The merchant's plain text, line breaks kept. */
+  readonly message: string | null;
+  /** False when no password is set, so there is nothing to type. */
+  readonly hasPassword: boolean;
+  /** Where the right password leads. */
+  readonly returnTo: string;
+  readonly error?: string;
+}
+
+/**
+ * A private store's page when its theme cannot draw one.
+ *
+ * A theme somebody uploads may have no password template, one that fails, or
+ * one with nowhere to type the password. A store must be private whichever it
+ * is, and a visitor who was given the password must be able to use it. Like the
+ * page above it needs nothing else to work.
+ */
+export function renderPasswordPage(options: PasswordPageOptions): string {
+  const t = (key: string): string => escapeHtml(shopperMessage(options.locale, key));
+  const name = escapeHtml(options.storeName);
+  const lang = escapeHtml((options.locale === '' ? 'en' : options.locale).toLowerCase());
+  const message = options.message ? escapeHtml(options.message).replace(/\n/g, '<br>') : '';
+  const error = options.error ? escapeHtml(options.error) : '';
+
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name}</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #fafafa; color: #1a1a1a;
+  }
+  main { width: 100%; max-width: 24rem; overflow-wrap: anywhere; }
+  .name { margin: 0 0 1.5rem; font-weight: 600; }
+  h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 0.75rem; }
+  p { margin: 0 0 1rem; }
+  label { display: block; margin-bottom: 0.375rem; font-weight: 500; }
+  input[type="password"] {
+    width: 100%; padding: 0.625rem 0.75rem; font: inherit; color: inherit;
+    background: transparent; border: 1px solid #767676; border-radius: 8px;
+  }
+  button {
+    margin-top: 1rem; padding: 0.625rem 1.25rem; font: inherit; font-weight: 500; cursor: pointer;
+    background: #1a1a1a; color: #fff; border: 0; border-radius: 8px;
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid #0b6bcb; outline-offset: 2px; }
+  .error { margin: 0.5rem 0 0; color: #a51d1d; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #141414; color: #f2f2f2; }
+    button { background: #f2f2f2; color: #141414; }
+    .error { color: #ff9c9c; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="name">${name}</p>
+  <h1>${t('storefront.password.heading')}</h1>
+  ${message ? `<p>${message}</p>` : ''}
+  ${
+    options.hasPassword
+      ? `<p>${t('storefront.password.body')}</p>
+  <form action="/password" method="post" accept-charset="UTF-8">
+    <input type="hidden" name="return_to" value="${escapeHtml(options.returnTo)}">
+    <label for="password">${t('storefront.password.label')}</label>
+    <input id="password" type="password" name="password" autocomplete="current-password" required${
+      error ? ' aria-invalid="true" aria-describedby="password-error"' : ''
+    }>
+    ${error ? `<p class="error" id="password-error" role="alert">${error}</p>` : ''}
+    <button type="submit">${t('storefront.password.submit')}</button>
+  </form>`
+      : `<p>${t('storefront.password.shut')}</p>`
+  }
+</main>
+</body>
+</html>
+`;
+}
