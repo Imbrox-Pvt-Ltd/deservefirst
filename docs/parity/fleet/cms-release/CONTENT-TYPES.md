@@ -121,6 +121,34 @@ After lane 0 is frozen, a change to the manifest, a migration or a shared contra
 owner. `storefront.handler.ts` belongs to D; E sends D its changes. Each lane adds its English and
 French strings as one block under its own prefix.
 
+### What lane 0 froze
+
+Shared names are in `packages/contracts/src/content-types.ts`: the settings of a type, limits, orders,
+`contentTypePath`, `entryPath`, `publishesPages`, `entryFieldKey` and import states. A type's settings
+travel as `settings`, long field text under `values`, both within the input limits.
+
+| Part | Where a lane plugs in |
+|---|---|
+| Field rules (A) | `rules`, `filterable` and `uniqueValues` on an entry's field; `position`, `filterable` and `uniqueValues` on a post's. The API drops them until A reads them in `entryFieldsFrom` |
+| Erasing hidden values (A) | `hiddenFields` on the type. Removing a field hides it; erasing is a new confirmed route |
+| Indexes (B) | `FieldIndex` in `content-type-ports.ts`, called after every entry save and type change; `entry-index.routes.ts`. `typeChanged` also renames entries when the naming field moves |
+| History (C) | `EntryHistory`, `entry-history.routes.ts` |
+| Addresses (D) | `TypeAddresses.takenBy`; `contentTypeAt`, `entryAt`, `entriesOf` in `storefront-ports.ts`. Announcing entries whose date has come |
+| Themes (E) | `contentTypeNamed`, `entriesOf`, `PublicEntry` in `storefront/domain/content-types.ts` |
+| Import (G) | `content_imports`, `content_import_rows`, `entry-import.routes.ts`. A file is streamed: it does not fit a text field |
+
+New kinds of value, each also as `list.…`: `date_time`, `link`, `color`, `rating`, `page_reference`,
+`article_reference`, `blog_reference` and `mixed_reference`. Rule names: `min`, `max`, `minLength`,
+`maxLength`, `pattern`, `choices`, `precision`, `fileKinds` and `hosts`.
+
+Events: `content.entry.created`, `updated`, `published`, `unpublished` and `deleted`, and
+`content.definition.updated` and `deleted`. Each carries the type's address; `definition.updated` also
+carries `previousAddress` and `hadPages`, `entry.deleted` carries `wasVisible`.
+
+Permissions: entries are written with `content.manage`, shown or hidden with `content.publish`; types
+are written and deleted with `content.definitions.manage`. Deleting a type needs `?entries=` with the
+number of entries it has.
+
 ## 5. Migrations
 
 | Number | Holds |
