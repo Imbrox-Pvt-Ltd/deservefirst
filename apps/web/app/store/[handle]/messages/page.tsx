@@ -16,8 +16,9 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { withMerchantDates } from '../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { listQueryFrom } from '../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'email', label: 'messages.column.from', defaultVisible: true },
@@ -93,6 +94,7 @@ export default async function MessagesPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
+  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
@@ -104,7 +106,13 @@ export default async function MessagesPage({
     const facets = await facetsFor('/storefront/contact-messages');
 
     const connection = {
-      nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      // `EntityList` prints a date as the wire wrote it — an ISO timestamp
+      // in the Reçu le column. The route formats it in the reader's locale.
+      nodes: withMerchantDates(
+        response.data as ({ id: string } & Record<string, unknown>)[],
+        'createdAt',
+        locale,
+      ),
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,
