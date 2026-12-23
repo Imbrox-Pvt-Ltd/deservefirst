@@ -6,10 +6,9 @@
  * lives only in a log line. Without this, testing the email flows means reading
  * a URL out of server output and pasting it by hand.
  *
- * NO SESSION REQUIRED, and that is safe only because the API refuses this
- * outright unless it is capturing mail locally — on a real transport the
- * endpoint 404s and this page shows why. The guard is the transport mode rather
- * than a permission, because a permission can be granted by mistake.
+ * NO SESSION REQUIRED, because it is for whoever cannot sign in yet. So the
+ * BROWSER asks the API, which answers only to its own machine. Asked from this
+ * server, which is always local, it would answer for anybody who opened this.
  * Layer: web.
  */
 
@@ -29,20 +28,9 @@ export interface CapturedMail {
   readonly links: readonly string[];
 }
 
-export default async function DevMailPage() {
-  let messages: readonly CapturedMail[] | null = null;
+/** Read per request: the API's address is decided when this server starts. */
+export const dynamic = 'force-dynamic';
 
-  try {
-    const response = await fetch(`${BASE_URL}/${API_VERSION}/dev/mail?limit=50`, {
-      cache: 'no-store',
-    });
-    if (response.ok) {
-      const body = await response.json();
-      messages = body?.data?.messages ?? [];
-    }
-  } catch {
-    // Null below distinguishes "not available" from "nothing sent yet".
-  }
-
-  return <DevMailbox messages={messages} />;
+export default function DevMailPage() {
+  return <DevMailbox source={`${BASE_URL}/${API_VERSION}/dev/mail?limit=50`} />;
 }

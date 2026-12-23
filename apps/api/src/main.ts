@@ -61,6 +61,7 @@ import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
 import { contentTypeOf } from './modules/files/domain';
+import { isLocalCaller, localOrigin, mailboxExists } from './core/mail';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
   moneyFromDecimalString,
@@ -1115,29 +1116,34 @@ async function start(): Promise<void> {
    * exists only in a log line nobody is watching, and testing the flow locally
    * means standing up an SMTP server to read one URL.
    *
-   * REFUSED OUTRIGHT WHEN A REAL TRANSPORT IS CONFIGURED. On smtp these are
-   * genuine messages to real people, and an unauthenticated endpoint returning
-   * their bodies — password reset links included — is a way to take over every
-   * account on the platform. The guard is the mode, not a permission, because
-   * a permission can be granted by mistake and a mode cannot.
+   * REFUSED unless the process says it is for development, email is captured,
+   * and the caller is on this machine. An unauthenticated endpoint returning
+   * password reset links is a way to take over every account on the platform.
+   * Not a permission, because a permission can be granted by mistake.
    */
   app.get(`/${API_VERSION}/dev/mail`, async (request, reply) => {
     const context = await contextFor(request as never);
 
-    if (platform.mailer.mode !== 'memory') {
+    if (
+      !mailboxExists(process.env.NODE_ENV, platform.mailer.mode) ||
+      !isLocalCaller(request.socket.remoteAddress, request.headers['x-forwarded-for'])
+    ) {
       return reply.status(404).send(
         failure(
           [
             apiError(
               'not_found',
               'Not available',
-              'The developer mailbox only exists when email is captured locally.',
+              'The developer mailbox needs NODE_ENV=development, captured email and a caller on this machine.',
             ),
           ],
           { requestId: context.requestId },
         ),
       );
     }
+
+    const origin = localOrigin(request.headers.origin);
+    if (origin) void reply.header('access-control-allow-origin', origin).header('vary', 'origin');
 
     const query = (request.query ?? {}) as Record<string, string | undefined>;
     const limit = Math.min(Number(query.limit ?? 25) || 25, 100);

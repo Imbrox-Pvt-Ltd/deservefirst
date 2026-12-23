@@ -15,6 +15,9 @@ import {
   SmtpTransport,
   assertSendable,
   createMailTransport,
+  isLocalCaller,
+  localOrigin,
+  mailboxExists,
   normalizeRecipients,
   passwordResetTemplate,
   verifyEmailTemplate,
@@ -149,4 +152,27 @@ test('a reset email says that ignoring it is safe, in both parts', () => {
   // Someone who did not ask for this needs to know nothing has happened yet.
   assert.match(template.text, /did not ask for this/);
   assert.match(template.html, /did not ask for this/);
+});
+
+test('the mailbox exists only where somebody said development, and nothing is sent', () => {
+  assert.equal(mailboxExists('development', 'memory'), true);
+  assert.equal(mailboxExists('test', 'memory'), true);
+  for (const env of [undefined, '', 'production', 'staging', 'dev']) assert.equal(mailboxExists(env, 'memory'), false);
+  assert.equal(mailboxExists('development', 'smtp'), false);
+});
+
+test('the mailbox answers this machine, and a header cannot say otherwise', () => {
+  assert.equal(isLocalCaller('127.0.0.1', undefined), true);
+  assert.equal(isLocalCaller('::ffff:127.0.0.1', '::1'), true);
+  assert.equal(isLocalCaller('192.168.1.9', '127.0.0.1'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '203.0.113.9'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '127.0.0.1, 203.0.113.9'), false);
+  assert.equal(isLocalCaller(undefined, undefined), false);
+});
+
+test('only a page this machine served may read the mailbox from a browser', () => {
+  assert.equal(localOrigin('http://localhost:5200'), 'http://localhost:5200');
+  for (const origin of [undefined, 'null', 'https://evil.example', 'http://localhost.evil.example']) {
+    assert.equal(localOrigin(origin), null);
+  }
 });

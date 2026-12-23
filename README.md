@@ -13,7 +13,7 @@ cp .env.example .env             # MySQL/MariaDB for now — see docs/adr/0002
 pnpm platform db:sync            # create the schema from every module manifest
 pnpm platform seed               # org, entities, stores, products — and a storefront
 
-pnpm --filter @deservefirst/api run build && pnpm --filter @deservefirst/api start
+pnpm --filter @deservefirst/api run build && pnpm --filter @deservefirst/api run dev
 pnpm --filter @deservefirst/web dev          # http://localhost:3000
 ```
 
