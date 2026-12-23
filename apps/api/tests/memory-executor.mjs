@@ -3,7 +3,7 @@
  * An executor over in-memory tables, for services small enough to deserve one.
  *
  * Enough SQL to answer what the platform-state services ask: SELECT with
- * equality and IN filters, INSERT, upsert and DELETE. It parses the statements
+ * equality and IN filters, INSERT, upsert, UPDATE and DELETE. It parses the statements
  * the services actually emit rather than pretending to be a database; joins and
  * paging are proved against a real one, over HTTP.
  *
@@ -67,6 +67,15 @@ export function makeExecutor() {
           else rows.push(row);
         }
         return { affectedRows: parameters.length / columns.length };
+      }
+
+      if (/^\s*UPDATE/i.test(sql)) {
+        const [, sets, where] = /\bSET\b([\s\S]*)\bWHERE\b([\s\S]*)/i.exec(sql);
+        const columns = names(sets);
+        const matches = matcher(where, parameters.slice(columns.length));
+        const touched = rows.filter(matches);
+        for (const row of touched) columns.forEach((name, i) => { row[name] = parameters[i]; });
+        return { affectedRows: touched.length };
       }
 
       const matches = matcher(sql, parameters);

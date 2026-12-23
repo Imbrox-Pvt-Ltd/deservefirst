@@ -4232,14 +4232,17 @@ async function start(): Promise<void> {
     }
 
     if (name === 'ModuleStateError' || name === 'SettingsError') {
-      const rule = error as { field?: string; reason?: string; params?: Record<string, string | number> };
+      const rule = error as {
+        status?: number; field?: string; reason?: string; params?: Record<string, string | number>;
+      };
+      const [status, code, title] =
+        rule.status === 409
+          ? ([409, 'conflict', 'Modified by someone else'] as const)
+          : ([422, 'validation_failed', 'Refused'] as const);
       return reply
-        .status(422)
+        .status(status)
         .send(
-          failure(
-            [apiError('validation_failed', 'Refused', message, rule.field, rule.reason, rule.params)],
-            { requestId },
-          ),
+          failure([apiError(code, title, message, rule.field, rule.reason, rule.params)], { requestId }),
         );
     }
 

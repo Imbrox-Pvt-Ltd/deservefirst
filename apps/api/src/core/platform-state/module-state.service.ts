@@ -73,6 +73,8 @@ export interface ModuleRelease {
   readonly releaseState: ReleaseState;
   /** False while the state is only the module's starting one. */
   readonly decided: boolean;
+  /** Advances on every change to the state or the stores; 0 before the first. */
+  readonly version: number;
   /** Why it is in this state — or, when `switchable` is false, why it cannot leave it. */
   readonly reason: string | null;
   /** Stores on the allow-list, whatever the state — it survives a switch. */
@@ -109,6 +111,8 @@ export interface ReleaseHistoryEntry {
 export interface ReleaseChange {
   readonly reason?: string | null;
   readonly actorId?: string | null;
+  /** The version the change was decided on. Refused if the module moved since. */
+  readonly expectedVersion?: number | undefined;
 }
 
 const PLATFORM_TABLE = 'platform_module_states';
@@ -139,12 +143,15 @@ interface StateRow extends Record<string, unknown> {
   enabled: number | boolean | null;
   release_state?: string | null;
   reason: string | null;
-  version?: number;
+  version?: number | string;
+  deleted_at?: Date | string | null;
 }
 
 interface PlatformState {
-  readonly state: ReleaseState;
+  /** Null while the row only carries a version and nobody has decided. */
+  readonly state: ReleaseState | null;
   readonly reason: string | null;
+  readonly version: number;
 }
 
 /** What one store has been granted, and what it has turned off for itself. */
@@ -160,9 +167,14 @@ interface StoreAccess {
  * terminal kill switch writes, which knows only on and off. Both mean what
  * `enabled` says. A value nobody recognises is off: guessing "available" about
  * a decision this code cannot read is the wrong way to be wrong.
+ *
+ * With neither column set there is no decision at all: the row is there to
+ * carry a version, because the stores can be chosen before the state is.
  */
-function stateOf(row: StateRow): ReleaseState {
+function stateOf(row: StateRow): ReleaseState | null {
+  if (row.deleted_at) return null;
   if (row.release_state === null || row.release_state === undefined) {
+    if (row.enabled === null || row.enabled === undefined) return null;
     return Number(row.enabled) ? 'public' : 'off';
   }
   return isReleaseState(row.release_state) ? row.release_state : 'off';
@@ -254,7 +266,7 @@ export class ModuleStateService {
       return {
         available: false,
         blockedBy: 'platform',
-        reason: decision ? (decision.reason ?? NO_REASON) : 'Not released yet.',
+        reason: decision?.state ? (decision.reason ?? NO_REASON) : 'Not released yet.',
       };
     }
 
@@ -292,10 +304,14 @@ export class ModuleStateService {
 
   /** Every loaded module's release, for the platform admin screen. */
   async platformOverview(): Promise<readonly ModuleRelease[]> {
-    const [states, counts] = await Promise.all([this.platformStates(), this.storeCounts()]);
+    // Not cached: a version from the cache would be refused as out of date. And
+    // before the counts, so a change in between leaves the version behind the
+    // data, which is a refusal, and never ahead of it, which is a lost change.
+    const states = await this.readStates(this.query());
+    const counts = await this.storeCounts();
 
     return this.options.known().map((moduleId) => {
-      const decided = states.has(moduleId);
+      const decided = Boolean(states.get(moduleId)?.state);
       const state = this.stateIn(states, moduleId);
       const recorded = states.get(moduleId)?.reason ?? null;
       const reason = state === 'off' && decided ? (recorded ?? NO_REASON) : recorded;
@@ -303,6 +319,7 @@ export class ModuleStateService {
         moduleId,
         releaseState: state,
         decided,
+        version: states.get(moduleId)?.version ?? 0,
         reason: notSwitchableBecause(moduleId) ?? reason,
         storeCount: counts.get(moduleId) ?? 0,
         switchable: isSwitchable(moduleId),
@@ -419,7 +436,7 @@ export class ModuleStateService {
     moduleId: string,
     next: ReleaseState,
     change: ReleaseChange = {},
-  ): Promise<void> {
+  ): Promise<number> {
     this.assertKnown(moduleId);
     if (next !== 'public') this.assertSwitchable(moduleId);
 
@@ -433,7 +450,7 @@ export class ModuleStateService {
       );
     }
 
-    await this.query().transaction(async (tx) => {
+    const version = await this.changing(moduleId, change.expectedVersion, async (tx, version) => {
       const releases = await this.releases(tx, moduleId);
       const current = releases.of(moduleId);
       const proposed: Release = { state: next, stores: current.stores };
@@ -441,39 +458,18 @@ export class ModuleStateService {
       if (RANK[next] < RANK[current.state]) this.assertNoneStranded(moduleId, proposed, releases);
       if (RANK[next] > RANK[current.state]) this.assertSupported(moduleId, proposed, releases);
 
-      const row = await tx
-        .table<StateRow>(PLATFORM_TABLE, { scope: 'none' })
-        .select('version')
+      await tx
+        .table(PLATFORM_TABLE, { scope: 'none' })
         .where('handle', moduleId)
-        .first();
-
-      /**
-       * One statement, never a delete and an insert.
-       *
-       * Between those two a reader finds no row, and no row means public — so
-       * editing the reason on a module that was off used to switch it on for a
-       * moment, for everybody.
-       */
-      await tx.table(PLATFORM_TABLE, { scope: 'none' }).upsert(
-        [
-          {
-            id: randomUUID(),
-            handle: moduleId,
-            module_id: moduleId,
-            release_state: next,
-            // Only `public` is on for code that reads the old column alone:
-            // that code has no allow-list, and must not open one to everybody.
-            enabled: next === 'public',
-            reason,
-            version: Number(row?.version ?? 0) + 1,
-            deleted_at: null,
-          },
-        ],
-        {
-          conflict: ['handle'],
-          update: ['release_state', 'enabled', 'reason', 'version', 'deleted_at'],
-        },
-      );
+        .update({
+          release_state: next,
+          // Only `public` is on for code that reads the old column alone:
+          // that code has no allow-list, and must not open one to everybody.
+          enabled: next === 'public',
+          reason,
+          version: version + 1,
+          deleted_at: null,
+        });
 
       await this.audit(tx, moduleId, change.actorId, {
         message: `released ${moduleId}: ${current.state} -> ${next}`,
@@ -482,9 +478,11 @@ export class ModuleStateService {
           { field: 'reason', from: releases.reasonOf(moduleId), to: reason },
         ],
       });
+      return version + 1;
     });
 
     await this.options.cache.invalidateTags([PLATFORM_CACHE_TAG]);
+    return version;
   }
 
   /** The switch as it was before release states: on for everybody, or off. */
@@ -503,7 +501,11 @@ export class ModuleStateService {
     moduleId: string,
     edit: { readonly add: readonly string[]; readonly remove: readonly string[] },
     change: ReleaseChange = {},
-  ): Promise<{ readonly added: readonly string[]; readonly removed: readonly string[] }> {
+  ): Promise<{
+    readonly added: readonly string[];
+    readonly removed: readonly string[];
+    readonly version: number;
+  }> {
     this.assertKnown(moduleId);
     this.assertSwitchable(moduleId);
 
@@ -517,14 +519,14 @@ export class ModuleStateService {
       );
     }
 
-    const result = await this.query().transaction(async (tx) => {
+    const result = await this.changing(moduleId, change.expectedVersion, async (tx, version) => {
       const releases = await this.releases(tx, moduleId);
       const current = releases.of(moduleId);
       await this.assertStoresExist(tx, add, remove, current.stores);
 
       const added = add.filter((id) => !current.stores.has(id));
       const removed = remove.filter((id) => current.stores.has(id));
-      if (added.length + removed.length === 0) return { added, removed };
+      if (added.length + removed.length === 0) return { added, removed, version };
 
       const stores = new Set([...current.stores, ...added].filter((id) => !removed.includes(id)));
       if (current.state === 'selected') {
@@ -564,13 +566,57 @@ export class ModuleStateService {
           { field: 'reason', from: null, to: change.reason?.trim() || null },
         ],
       });
-      return { added, removed };
+      await tx
+        .table(PLATFORM_TABLE, { scope: 'none' })
+        .where('handle', moduleId)
+        .update({ version: version + 1 });
+      return { added, removed, version: version + 1 };
     });
 
     await this.options.cache.invalidateTags(
       [...result.added, ...result.removed].map(storeCacheTag),
     );
     return result;
+  }
+
+  /**
+   * Runs one change to a module with every other change to it waiting.
+   *
+   * Two operators deciding at once must not both read version 3 and both write
+   * 4. The row is locked by writing to it, which both engines honour, and only
+   * then read, so what is read is what the other one committed.
+   *
+   * A module nobody touched has no row to lock, so one is made first. On its
+   * own, before the transaction: an insert that is later rolled back hands its
+   * waiters a gap to fight over, and MySQL settles that with a deadlock. It
+   * records no decision and version 0, which is what its absence meant.
+   */
+  private async changing<T>(
+    moduleId: string,
+    expected: number | undefined,
+    change: (tx: Query, version: number) => Promise<T>,
+  ): Promise<T> {
+    await this.query()
+      .table(PLATFORM_TABLE, { scope: 'none' })
+      .upsert(
+        [{ id: randomUUID(), handle: moduleId, module_id: moduleId, enabled: null, version: 0 }],
+        { conflict: ['handle'], update: ['module_id'] },
+      );
+
+    return this.query().transaction(async (tx) => {
+      const row = () => tx.table<StateRow>(PLATFORM_TABLE, { scope: 'none' }).where('handle', moduleId);
+      await row().update({ module_id: moduleId });
+      const version = Number((await row().select('version').first())?.version ?? 0);
+
+      if (expected !== undefined && expected !== version) {
+        throw new ModuleStateError(
+          `"${moduleId}" was changed by someone else. Reload to see it, then try again.`,
+          'module.release.conflict',
+          { module: moduleId },
+        );
+      }
+      return change(tx, version);
+    });
   }
 
   /** A store's own toggle. It can only narrow what the platform permits. */
@@ -708,10 +754,15 @@ export class ModuleStateService {
   private async readStates(query: Query): Promise<ReadonlyMap<string, PlatformState>> {
     const rows = await query
       .table<StateRow>(PLATFORM_TABLE, { scope: 'none' })
-      .select('handle', 'enabled', 'release_state', 'reason')
-      .whereNull('deleted_at')
+      .select('handle', 'enabled', 'release_state', 'reason', 'version', 'deleted_at')
       .get();
-    return new Map(rows.map((row) => [row.handle, { state: stateOf(row), reason: row.reason }]));
+    return new Map(
+      rows.map((row) => {
+        const state = stateOf(row);
+        const reason = state ? row.reason : null;
+        return [row.handle, { state, reason, version: Number(row.version ?? 0) }];
+      }),
+    );
   }
 
   /** The module's release and its neighbours', read fresh inside the write. */

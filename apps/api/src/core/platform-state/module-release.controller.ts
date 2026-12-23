@@ -49,11 +49,16 @@ export class ModuleReleaseController {
   }
 
   async release(moduleId: string, body: Body, actorId: string | null) {
-    await this.moduleState.setReleaseState(moduleId, requestedState(body), {
+    const version = await this.moduleState.setReleaseState(moduleId, requestedState(body), {
       reason: typeof body.reason === 'string' ? body.reason : null,
       actorId,
+      expectedVersion: expectedVersion(body),
     });
-    return this.list();
+    // The version THIS change made, even if another landed before the list was
+    // read: handing out the later one would let the caller overwrite it unseen.
+    return (await this.list()).map((entry) =>
+      entry.moduleId === moduleId ? { ...entry, version } : entry,
+    );
   }
 
   stores(moduleId: string, query: URLSearchParams): Promise<Connection<ReleasedStore>> {
@@ -71,7 +76,11 @@ export class ModuleReleaseController {
     const result = await this.moduleState.changeReleasedStores(
       moduleId,
       { add: storeIds(body.add, 'add'), remove: storeIds(body.remove, 'remove') },
-      { reason: typeof body.reason === 'string' ? body.reason : null, actorId },
+      {
+        reason: typeof body.reason === 'string' ? body.reason : null,
+        actorId,
+        expectedVersion: expectedVersion(body),
+      },
     );
     return { moduleId, ...result };
   }
@@ -91,6 +100,19 @@ function requestedState(body: Body): ReleaseState {
     'module.release.stateInvalid',
     undefined,
     'releaseState',
+  );
+}
+
+/** Absent means "whatever is there". Anything else must be a version we gave out. */
+function expectedVersion(body: Body): number | undefined {
+  const value = body.expectedVersion;
+  if (value === undefined) return undefined;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) return value;
+  throw new ModuleStateError(
+    'expectedVersion must be a whole number, zero or more.',
+    'module.release.versionInvalid',
+    undefined,
+    'expectedVersion',
   );
 }
 

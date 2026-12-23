@@ -350,6 +350,10 @@ export const FR: Catalogue = {
   'module.release.offEverywhere':
     '{module} est désactivé pour toutes les boutiques et ne peut pas être activé ici.',
   'module.release.notReleasedHere': '{module} n’est pas encore disponible pour cette boutique.',
+  'module.release.versionInvalid':
+    'Cette modification n’a pas pu être vérifiée. Rechargez la page et réessayez.',
+  'module.release.conflict':
+    'Une autre personne a modifié {module}. Rechargez la page pour voir sa modification, puis réessayez.',
 
   /**
    * L’anglais qu’un composant garde dans son ÉTAT (**B74-001**), en regard de

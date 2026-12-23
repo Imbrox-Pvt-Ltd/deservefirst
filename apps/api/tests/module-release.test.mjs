@@ -100,6 +100,26 @@ describe('who has a module', () => {
     assert.equal((await listed('gift-cards')).decided, true);
   });
 
+  test('both kinds of change advance the version, and choosing stores decides nothing', async () => {
+    const ads = async () => (await modules.platformOverview()).find((m) => m.moduleId === 'gift-cards');
+    assert.equal((await ads()).version, 0);
+    const chosen = await modules.changeReleasedStores('gift-cards', { add: ['s1'], remove: [] }, { expectedVersion: 0 });
+    assert.equal(chosen.version, 1);
+    assert.deepEqual([(await ads()).decided, (await ads()).releaseState], [false, 'off']);
+    assert.equal(await modules.setReleaseState('gift-cards', 'selected', { expectedVersion: 1 }), 2);
+    const same = await modules.changeReleasedStores('gift-cards', { add: ['s1'], remove: [] }, { expectedVersion: 2 });
+    assert.equal(same.version, 2, 'nothing changed');
+
+    const stale = (error) => error.status === 409 && error.reason === 'module.release.conflict';
+    await assert.rejects(modules.setReleaseState('gift-cards', 'public', { expectedVersion: 1 }), stale);
+    await assert.rejects(
+      modules.changeReleasedStores('gift-cards', { add: ['s2'], remove: [] }, { expectedVersion: 1 }),
+      stale,
+    );
+    assert.deepEqual([(await ads()).version, (await ads()).releaseState], [2, 'selected']);
+    assert.equal(executor.tables.get('platform_module_stores').length, 1);
+  });
+
   test('selected, off, selected again: the same stores', async () => {
     await releaseTo('ads', 's1');
     await modules.setReleaseState('ads', 'off', { reason: 'Incident' });

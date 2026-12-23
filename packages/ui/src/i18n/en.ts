@@ -547,6 +547,9 @@ export const EN: Catalogue = {
     'Choose each store once, to add or to remove, and no more than {limit} at a time.',
   'module.release.offEverywhere': '{module} is off for every store, so it can’t be turned on here.',
   'module.release.notReleasedHere': '{module} hasn’t been released to this store.',
+  'module.release.versionInvalid': 'This change couldn’t be checked. Reload and try again.',
+  'module.release.conflict':
+    'Someone else changed {module}. Reload to see their change, then try again.',
 
   /**
    * The English a component holds in its STATE — **B74-001** (§4.9.1 / R20).

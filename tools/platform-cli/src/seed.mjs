@@ -254,13 +254,16 @@ async function seedModuleReleases(root, executor) {
   let released = 0;
   for (const { id } of waiting) {
     const decided = await executor.query(
-      'SELECT `id` FROM `platform_module_states` WHERE `handle` = ?',
+      'SELECT `id` FROM `platform_module_states` WHERE `handle` = ? ' +
+        'AND (`enabled` IS NOT NULL OR `release_state` IS NOT NULL)',
       [id],
     );
     if (decided.length > 0) continue;
     await executor.query(
       `INSERT INTO platform_module_states (id, handle, module_id, enabled, release_state, reason, version)
-       VALUES (?,?,?,1,'public','Development seed.',1)`,
+       VALUES (?,?,?,1,'public','Development seed.',1)
+       ON DUPLICATE KEY UPDATE enabled = 1, release_state = 'public', reason = VALUES(reason),
+         version = version + 1`,
       [`seed-release-${id}`, id, id],
     );
     released += 1;

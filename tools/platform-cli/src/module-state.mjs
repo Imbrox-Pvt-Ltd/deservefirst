@@ -66,9 +66,12 @@ export async function setModuleState(root, { moduleId, enabled, reason, storeHan
       return { scope: `store ${storeHandle}`, moduleId, enabled };
     }
 
-    await pool.query('DELETE FROM `platform_module_states` WHERE `handle` = ?', [moduleId]);
+    // One statement, and the version moves on: starting it again at 1 would let
+    // a screen that loaded version 1 last week overwrite this unchallenged.
     await pool.query(
-      'INSERT INTO `platform_module_states` (`id`,`handle`,`module_id`,`enabled`,`reason`,`version`) VALUES (?,?,?,?,?,1)',
+      'INSERT INTO `platform_module_states` (`id`,`handle`,`module_id`,`enabled`,`reason`,`version`) VALUES (?,?,?,?,?,1) ' +
+        'ON DUPLICATE KEY UPDATE `enabled` = VALUES(`enabled`), `reason` = VALUES(`reason`), ' +
+        '`release_state` = NULL, `deleted_at` = NULL, `version` = `version` + 1',
       [randomUUID(), moduleId, moduleId, enabled ? 1 : 0, reason ?? null],
     );
     return { scope: 'every store', moduleId, enabled, reason };
@@ -87,7 +90,8 @@ export async function listModuleStates(root, { url } = {}) {
 
   try {
     const [rows] = await pool.query(
-      'SELECT `handle`, `enabled`, `release_state`, `reason` FROM `platform_module_states` WHERE `deleted_at` IS NULL',
+      'SELECT `handle`, `enabled`, `release_state`, `reason` FROM `platform_module_states` ' +
+        'WHERE `deleted_at` IS NULL AND (`enabled` IS NOT NULL OR `release_state` IS NOT NULL)',
     );
     const decided = new Map(rows.map((row) => [row.handle, row]));
 

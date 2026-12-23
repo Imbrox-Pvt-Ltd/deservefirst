@@ -70,7 +70,9 @@ export type ModuleRefusal =
   | 'module.release.unknownStores'
   | 'module.release.storeListInvalid'
   | 'module.release.offEverywhere'
-  | 'module.release.notReleasedHere';
+  | 'module.release.notReleasedHere'
+  | 'module.release.versionInvalid'
+  | 'module.release.conflict';
 
 /**
  * A refused change.
@@ -79,7 +81,8 @@ export type ModuleRefusal =
  * keys; `reason` and `params` are what a screen translates (§4.9.4 / R32).
  */
 export class ModuleStateError extends Error {
-  readonly status = 422;
+  /** 409 when somebody else changed it first, which reloading resolves. */
+  readonly status: 409 | 422;
   constructor(
     message: string,
     readonly reason?: ModuleRefusal,
@@ -88,6 +91,7 @@ export class ModuleStateError extends Error {
   ) {
     super(message);
     this.name = 'ModuleStateError';
+    this.status = reason === 'module.release.conflict' ? 409 : 422;
   }
 }
 

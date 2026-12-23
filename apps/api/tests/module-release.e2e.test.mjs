@@ -104,7 +104,7 @@ suite('a module release over HTTP', () => {
     const orders = (await states()).find((entry) => entry.moduleId === 'orders');
     assert.deepEqual(Object.keys(orders).sort(), [
       'decided', 'dependsOn', 'description', 'disabledReason', 'enabled', 'label', 'moduleId',
-      'reason', 'releaseState', 'requiredBy', 'storeCount', 'switchable',
+      'reason', 'releaseState', 'requiredBy', 'storeCount', 'switchable', 'version',
     ]);
     assert.deepEqual(orders.dependsOn, ['auth', 'catalog', 'customers']);
     const auth = (await states()).find((entry) => entry.moduleId === 'auth');
@@ -262,6 +262,71 @@ suite('a module release over HTTP', () => {
     assert.equal((await india.get('/content/pages?limit=1')).status, 200, 'the admin still works');
     ok(await release('storefront', 'off', 'Incident'));
     assert.equal((await site('acme-us')).status, 503);
+  });
+
+  test('of many changes decided on one version, exactly one lands', async (t) => {
+    const find = async (id) => (await states()).find((entry) => entry.moduleId === id);
+    const put = (id, path, body) => operator.send('PUT', `/platform/module-states/${id}${path}`, body);
+    // A burst this size, repeated, meets the session's rate limit before the lock.
+    const breathe = () => new Promise((done) => setTimeout(done, 3_000));
+    const race = async (id, expectedVersion) => {
+      const latest = async () =>
+        (await operator.get(`/platform/module-states/${id}/history?limit=2`)).body.data.map((row) => row.id);
+      const [before] = await latest();
+      const answers = await Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          i % 2
+            ? put(id, '/stores', { add: [i % 4 === 1 ? US : IN], expectedVersion })
+            : put(id, '', { releaseState: 'off', reason: `Race ${i}`, expectedVersion }),
+        ),
+      );
+      const won = answers.filter((answer) => answer.status === 200);
+      assert.equal(won.length, 1, answers.map((answer) => answer.status).join());
+      for (const { status, body } of answers.filter((answer) => answer.status !== 200)) {
+        assert.equal(status, 409, JSON.stringify(body));
+        assert.deepEqual([body.errors[0].code, body.errors[0].reason], ['conflict', 'module.release.conflict']);
+      }
+      const { data } = won[0].body;
+      const version = Array.isArray(data) ? data.find((m) => m.moduleId === id).version : data.version;
+      assert.equal(version, expectedVersion + 1);
+      assert.equal((await find(id)).version, version);
+      const [now, previous] = await latest();
+      assert.notEqual(now, before);
+      assert.equal(previous, before, 'the refused ones left no trace');
+    };
+
+    // Emptied each time, so adding a store is always a change and never a no-op.
+    for (let round = 0; round < 3; round += 1) {
+      await breathe();
+      ok(await edit('ads', [], [US, IN]));
+      await race('ads', (await find('ads')).version);
+    }
+    await breathe();
+
+    // Without a version every change lands, and every one is counted.
+    const from = (await find('ads')).version;
+    const free = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => put('ads', '', { releaseState: 'off', reason: `Free ${i}` })),
+    );
+    assert.ok(free.every((answer) => answer.status === 200));
+    assert.equal((await find('ads')).version, from + 10);
+    assert.equal((await put('ads', '', { releaseState: 'public', expectedVersion: '3' })).status, 422);
+
+    if (!process.env.DATABASE_URL) return t.diagnostic('first-ever decisions need DATABASE_URL');
+    const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const pool = await createMysqlPool(process.env.DATABASE_URL);
+    try {
+      for (let round = 0; round < 3; round += 1) {
+        await breathe();
+        await pool.query("DELETE FROM platform_module_states WHERE handle = 'ads'");
+        await pool.query("DELETE FROM platform_module_stores WHERE module_id = 'ads'");
+        const never = await find('ads');
+        assert.deepEqual([never.version, never.decided], [0, false]);
+        await race('ads', 0);
+      }
+    } finally {
+      await pool.end();
+    }
   });
 
   test('history: newest first, by name, in pages', async () => {
