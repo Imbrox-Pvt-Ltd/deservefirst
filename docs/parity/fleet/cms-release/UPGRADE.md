@@ -107,6 +107,7 @@ about since is public again, and one an operator switched off stays off.
 P migrate            # applies 0001 to 0014 on an empty database
 ```
 
+For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.
 Commerce, apps and the developer tools are off until an operator releases them.
 A store created through the normal screens opens with the Folio theme and both
@@ -175,6 +176,11 @@ the API. A machine used for development now has to say so: `run dev` does.
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
   ```
+
+  **Uploads.** A video may now be 1 GB, and nginx refuses anything over 1 MB
+  unless told: set `client_max_body_size 1100m;` for the admin. A video waits in
+  the temporary directory while it arrives. If the API runs as a service that
+  may not write there, set `STORAGE_SPOOL_DIR` to a folder it may write.
 
   Those headers are ignored from any other address, so a proxy that changes
   `Host` needs this setting before anything can be saved.

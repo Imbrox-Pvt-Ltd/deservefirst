@@ -68,6 +68,8 @@ for (const [subject, change] of [
   ['DF_STOREFRONT_SCHEME', { DF_STOREFRONT_SCHEME: 'http' }],
   ['DF_PLATFORM_HOSTS', { DF_PLATFORM_HOSTS: 'static.example-shops.com' }],
   ['STORAGE_PUBLIC_URL', { STORAGE_PUBLIC_URL: '' }],
+  ['Uploads', { STORAGE_MAX_VIDEO_BYTES: '1GB' }],
+  ['Uploads', { STORAGE_QUOTA_BYTES: 'ten' }],
   ['DF_WEBHOOK_ALLOW_LOOPBACK', { DF_WEBHOOK_ALLOW_LOOPBACK: 'true' }],
   ['NODE_TLS_REJECT_UNAUTHORIZED', { NODE_TLS_REJECT_UNAUTHORIZED: '0' }],
   ['Email', { MAIL_TRANSPORT: 'memory' }],
@@ -115,6 +117,17 @@ test('no secret is printed, whatever fails, and the answer is no', async () => {
   assert.match(text, /PROBLEM {2}Mail server: /);
 });
 
+test('the proxy, the video limit and the service in the guide fit together', async () => {
+  const proxy = Number(/client_max_body_size (\d+)m;/.exec(guide)[1]) * 1024 ** 2;
+  assert.ok(proxy > Number(settings.STORAGE_MAX_VIDEO_BYTES), 'nginx refuses what the platform takes');
+  const writable = /ReadWritePaths=(\S+)/.exec(guide)[1];
+  for (const name of ['STORAGE_ROOT', 'DF_THEME_ROOT', 'STORAGE_SPOOL_DIR']) {
+    assert.ok(settings[name].startsWith(`${writable}/`), `the service may not write ${name}`);
+  }
+  const found = await inspectDeployment(ROOT, { ...nowhere, STORAGE_SPOOL_DIR: '' });
+  assert.equal(found.find((entry) => entry.subject === 'Arriving videos').level, 'warning');
+});
+
 test('a mail server that starts in the clear is not spoken to in TLS', async (t) => {
   const server = createServer((socket) => {
     socket.on('error', () => {});
@@ -137,7 +150,7 @@ test('the folder uploads wait in must be writable and hold the largest video', a
 
   await chmod(folder, 0o500);
   assert.equal((await look(1)).level, 'problem');
-  const said = (await inspectDeployment(ROOT, { ...nowhere, STORAGE_SPOOL_DIR: folder })).find((entry) => entry.subject === 'Uploads on their way');
+  const said = (await inspectDeployment(ROOT, { ...nowhere, STORAGE_SPOOL_DIR: folder })).find((entry) => entry.subject === 'Arriving videos');
   assert.equal(said.level, 'problem', 'and the whole check asks about it');
 });
 

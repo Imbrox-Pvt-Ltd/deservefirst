@@ -133,6 +133,12 @@ export function checkSettings(root, env) {
 
   found.push(...checkAddresses(env));
 
+  const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
+  fails('Uploads', () => {
+    const { maxVideoBytes } = storageConfigFromEnv(env);
+    found.push(ok('Uploads', `A video may be ${Math.round(maxVideoBytes / 1024 ** 2)} MB. The proxy has to let as much through.`));
+  });
+
   if (env.DF_CSP_ENFORCE !== 'true' || env.DF_CSP === 'off') {
     found.push(warning('DF_CSP_ENFORCE', 'Not "true": a script a theme should not have is reported and still runs.'));
   } else found.push(ok('DF_CSP_ENFORCE', 'Browsers refuse scripts the theme does not own.'));
@@ -362,6 +368,16 @@ export async function checkFolder(subject, folder, { root, inside, needs = 1024 
   return found;
 }
 
+/** What one video may be. A setting that cannot be read is told by `checkSettings`. */
+function largestVideo(root, env) {
+  const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
+  try {
+    return storageConfigFromEnv(env).maxVideoBytes;
+  } catch {
+    return undefined;
+  }
+}
+
 async function checkStorage(root, env) {
   const { resolveFromInstall } = require(join(root, 'apps/api/dist/core/install-root.js'));
   const themes = resolveFromInstall(env.DF_THEME_ROOT ?? 'theme');
@@ -374,16 +390,14 @@ async function checkStorage(root, env) {
     }
   }
 
-  const provider = env.STORAGE_PROVIDER ?? 'local';
-  if (['local', 's3'].includes(provider)) {
-    const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
-    try {
-      const { spoolDir, maxVideoBytes } = storageConfigFromEnv(env);
-      found.push(...(await checkFolder('Uploads on their way', spoolDir, { root, inside: 'STORAGE_SPOOL_DIR', needs: maxVideoBytes })));
-    } catch (error) {
-      found.push(problem('Upload settings', error.message));
-    }
+  if (given(env, 'STORAGE_SPOOL_DIR')) {
+    const waiting = resolveFromInstall(given(env, 'STORAGE_SPOOL_DIR'));
+    found.push(...(await checkFolder('Arriving videos', waiting, { root, inside: 'STORAGE_SPOOL_DIR', needs: largestVideo(root, env) })));
+  } else {
+    found.push(warning('Arriving videos', 'STORAGE_SPOOL_DIR is not set, so they wait in the temporary folder, which a locked-down service may not write.'));
   }
+
+  const provider = env.STORAGE_PROVIDER ?? 'local';
   if (provider === 'local') {
     return [...(await checkFolder('Uploaded files', resolveFromInstall(env.STORAGE_ROOT ?? '.data/files'), { root, inside: 'STORAGE_ROOT' })), ...found];
   }

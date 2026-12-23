@@ -20,7 +20,7 @@ trust everything under one domain a little more than they should.
 ## 1. What you need
 
 - **A server** with Linux (this guide uses Ubuntu or Debian), 4 GB of memory and
-  20 GB of free disk. Building needs the memory; running needs about 1 GB.
+  20 GB of free disk, more if people will upload videos. Building needs the memory; running needs about 1 GB.
 - **Node.js 22**, version 22.17 or later. Not 23 or 24.
 - **MariaDB 11** or MySQL 8. The release is tested on MariaDB 11.7.
 - **nginx**, and a TLS certificate for the three names below.
@@ -60,7 +60,7 @@ sudo certbot certonly --dns-<provider> -d example-shops.com -d '*.example-shops.
 
 ```
 sudo adduser --system --group --home /srv/blog blog
-sudo mkdir -p /srv/blog/releases /etc/blog /var/lib/blog/files /var/lib/blog/themes /var/lib/blog/spool /var/backups/blog
+sudo mkdir -p /srv/blog/releases /etc/blog /var/lib/blog/{files,themes,waiting} /var/backups/blog
 sudo chown -R blog:blog /srv/blog /var/lib/blog
 sudo chmod 700 /var/backups/blog
 sudo corepack enable
@@ -144,9 +144,12 @@ DF_DOMAIN_IPV4=203.0.113.20
 
 # Where uploads and installed themes are kept. Outside the code's folder.
 STORAGE_ROOT=/var/lib/blog/files
-# A video waits here until it has all arrived.
-STORAGE_SPOOL_DIR=/var/lib/blog/spool
 DF_THEME_ROOT=/var/lib/blog/themes
+# Where a video waits while it arrives. The service in step 7 may write nowhere
+# else, so without this line no video can be uploaded.
+STORAGE_SPOOL_DIR=/var/lib/blog/waiting
+# The most one video may be, in bytes. nginx has the same limit in step 8.
+STORAGE_MAX_VIDEO_BYTES=1073741824
 
 # Browsers refuse scripts a theme does not own.
 DF_CSP_ENFORCE=true
@@ -397,7 +400,7 @@ to=/var/backups/blog/$(date -u +%Y-%m-%dT%H%M%SZ)
 mkdir -p "$to.partial"
 mysqldump --defaults-extra-file=/etc/blog/backup.cnf --single-transaction --quick \
   --no-tablespaces --default-character-set=utf8mb4 blog | gzip > "$to.partial/database.sql.gz"
-tar -czf "$to.partial/files.tar.gz" --exclude=./spool -C /var/lib/blog .
+tar -czf "$to.partial/files.tar.gz" --exclude=./waiting -C /var/lib/blog .
 cp /etc/blog/platform.env "$to.partial/platform.env"
 # Only a finished backup gets the plain name.
 mv "$to.partial" "$to"
