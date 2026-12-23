@@ -92,7 +92,7 @@ export const window = Object.assign(new Emitter(), {
   document,
   HTMLIFrameElement: class {},
   location: { reload() {} },
-  history: { go() {} },
+  history: { state: null, go() {}, pushState() {}, replaceState() {} },
   getSelection: () => null,
 });
 document.defaultView = window;

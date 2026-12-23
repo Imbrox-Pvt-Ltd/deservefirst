@@ -58,7 +58,7 @@ export function Select({
   const errorMessage = typeof error === 'string' ? error : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
       <label
         htmlFor={id}
         style={

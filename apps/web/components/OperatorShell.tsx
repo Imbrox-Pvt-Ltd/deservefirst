@@ -21,7 +21,7 @@ import type { ReactNode } from 'react';
 import { branding } from '@deservefirst/config';
 import { AdminFrame, Button, useTranslate, type NavSection } from '@deservefirst/ui';
 
-import { signOut } from '../app/actions/auth';
+import { leaveAccount } from '../lib/leave-account';
 import { OPERATOR_DESTINATIONS } from '../lib/operator-nav';
 import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
 
@@ -95,7 +95,7 @@ function OperatorFrame({ children }: { children: ReactNode }) {
         if (query) go(`${SEARCH_PATH}?query=${encodeURIComponent(query)}`);
       }}
       onSwitchStore={() => {}}
-      onSignOut={() => leave(() => void signOut())}
+      onSignOut={() => leave(() => void leaveAccount())}
     >
       <nav className="df-opnav" aria-label={t('platform.nav.label')}>
         {OPERATOR_DESTINATIONS.map(({ id, labelKey, path }) => (

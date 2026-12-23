@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
 import { LanguageNames } from '../../../components/LanguageNames';
+import { DraftsOf } from '../../../components/platform/DeviceDraft';
 import { StoreTime } from '../../../components/StoreTime';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
@@ -149,7 +150,9 @@ export default async function StoreLayout({
         </div>
       ) : null}
       <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>
-        <LanguageNames names={languageNames(session.locale ?? 'en')}>{children}</LanguageNames>
+        <LanguageNames names={languageNames(session.locale ?? 'en')}>
+          <DraftsOf person={session.userId} store={store.id}>{children}</DraftsOf>
+        </LanguageNames>
       </StoreTime>
     </AdminShell>
   );
